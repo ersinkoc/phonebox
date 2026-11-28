@@ -48,11 +48,16 @@ public sealed class LanPortProblemTests
     public void AServiceIsToldFromAStartByHand()
     {
         string? None(string _) => null;
-        Assert.False(Lan.RunsUnderSupervisor(None));
-        Assert.False(Lan.RunsUnderSupervisor(k => k == "XPC_SERVICE_NAME" ? "0" : null)); // a Terminal shell on macOS
-        var service = Lan.RunsUnderSupervisor(k => k == "INVOCATION_ID" ? "5f2c" : null);
-        var job = Lan.RunsUnderSupervisor(k => k == "XPC_SERVICE_NAME" ? "net.oxog.phonebox.agent" : null);
-        Assert.Equal(!OperatingSystem.IsWindows(), service);
-        Assert.Equal(!OperatingSystem.IsWindows(), job);
+        Assert.False(Lan.RunsUnderSupervisor(None, () => "systemd"));
+        if (OperatingSystem.IsWindows()) { Assert.False(Lan.RunsUnderSupervisor(k => "x", () => "systemd")); return; }
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.True(Lan.RunsUnderSupervisor(k => k == "XPC_SERVICE_NAME" ? "net.oxog.phonebox.agent" : null, () => "launchd"));
+            Assert.False(Lan.RunsUnderSupervisor(k => k == "XPC_SERVICE_NAME" ? "0" : null, () => "launchd")); // a Terminal shell
+            Assert.False(Lan.RunsUnderSupervisor(k => k == "XPC_SERVICE_NAME" ? "net.oxog.phonebox.agent" : null, () => null));
+            return;
+        }
+        Assert.True(Lan.RunsUnderSupervisor(k => k == "INVOCATION_ID" ? "5f2c" : null, () => "systemd"));
+        Assert.False(Lan.RunsUnderSupervisor(k => k == "INVOCATION_ID" ? "5f2c" : null, () => "bash")); // a shell that inherited it
     }
 }

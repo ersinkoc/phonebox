@@ -158,11 +158,13 @@ public sealed class ListeningPortsTests
         Assert.Equal(74, ListeningPorts.OwnerOf(v4, ipv6: false, IPAddress.Loopback, port: 9000));
         Assert.Null(ListeningPorts.OwnerOf(v4, ipv6: false, IPAddress.Loopback, port: 9001));
 
-        // an IPv6 socket on every interface can hold the IPv4 port too; one on ::1 can't
+        // IPv6 rows answer for IPv6 addresses
         var v6 = Table(ListeningPorts.Ipv6RowSize,
             Row6(IPAddress.IPv6Loopback, 8765, pid: 75),
             Row6(IPAddress.IPv6Any, 8765, pid: 76));
-        Assert.Equal(76, ListeningPorts.OwnerOf(v6, ipv6: true, IPAddress.Loopback, port: 8765));
+        // the IPv6 table doesn't say whether [::] is dual-stack: it is not taken as the IPv4 port's holder
+        Assert.Null(ListeningPorts.OwnerOf(v6, ipv6: true, IPAddress.Loopback, port: 8765));
+        Assert.Equal(75, ListeningPorts.OwnerOf(v6, ipv6: true, IPAddress.IPv6Loopback, port: 8765)); // the first row that holds it
     }
 
     [Fact]

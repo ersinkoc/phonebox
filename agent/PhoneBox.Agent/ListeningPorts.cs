@@ -130,13 +130,15 @@ internal static class ListeningPorts
     }
 
     /// <summary>
-    /// The process listening on this address and port, or on every interface (an IPv6 one can hold the IPv4 port too).
+    /// The process listening on this address and port, or on every interface of the same family.
     /// Another loopback address on the same port (127.0.0.2) is a different endpoint and doesn't count.
     /// </summary>
     internal static int? OwnerOf(ReadOnlySpan<byte> table, bool ipv6, IPAddress address, int port)
     {
         foreach (var (pid, bound, boundPort) in ParseOwnerPidRows(table, ipv6))
-            if (boundPort == port && (bound.Equals(address) || bound.Equals(IPAddress.Any) || bound.Equals(IPAddress.IPv6Any))) return pid;
+            // the address itself, or the wildcard of its own family: an IPv6 wildcard may be IPv6-only, and the table doesn't say
+            if (boundPort == port && (bound.Equals(address)
+                || bound.Equals(address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any))) return pid;
         return null;
     }
 
