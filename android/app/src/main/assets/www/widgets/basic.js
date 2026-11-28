@@ -1847,7 +1847,7 @@ W.mqtt = {
       const rows = items.map(([k, it]) => {
         if (!it) return h('div', 'mq-row none', h('span', 'mq-k', k), h('span', 'mq-v', t('w.noDataYet')), h('span', 'mq-age'));
         const v = pushView(it), unit = v.unit ?? '';
-        const row = h('div', 'mq-row', h('span', 'mq-k', v.title || k), h('b', 'mq-v', String(fmtValue(v.value)).slice(0, 200), unit ? h('small', null, unit) : null), h('span', 'mq-age', ago(it.at)));
+        const row = h('div', 'mq-row', h('span', 'mq-k', v.title || k), h('b', 'mq-v', String(v.value === undefined && Array.isArray(v.items) ? v.items.map((x) => (x && typeof x === 'object' ? JSON.stringify(x) : fmtValue(x))).join(', ') : fmtValue(v.value)).slice(0, 200), unit ? h('small', null, unit) : null), h('span', 'mq-age', ago(it.at)));
         const c = v.color || LEVEL_COLOR[levelOf(v)];
         if (c) row.style.setProperty('--c', c);
         return row;
