@@ -26,6 +26,13 @@ public class OtherGamesTests : IDisposable
         return OtherGames.Unsafe(Path.GetDirectoryName(probe)!, probe) is null;
     }
 
+    /// <summary>A refusal for this reason, or, where the test folder itself is refused, a refusal for any reason.</summary>
+    private static void AssertChangeable(bool launchable, string? reason)
+    {
+        if (launchable) Assert.Equal("can be changed by other accounts", reason);
+        else Assert.NotNull(reason);
+    }
+
     private string MakeExe(string relative, int bytes)
     {
         var path = Path.Combine(_dir, relative);
@@ -892,12 +899,12 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void AProgramInAFolderEveryoneMayChangeIsNotStarted()
     {
-        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         if (!OperatingSystem.IsWindows()) return; // Windows permissions
         var game = Program("Shared Game");
         var sub = Program("Shared Game/bin/Shared Game") with { Dir = game.Dir };
         var other = Program("Users Game");
-        Assert.Null(OtherGames.Unsafe(game.Dir, game.Exe!));
+        var launchable = LaunchableHere(); // the refusals are checked even where the test folder is refused
+        if (launchable) Assert.Null(OtherGames.Unsafe(game.Dir, game.Exe!));
 
         // Everyone may modify the game's folder (and, inherited, the program in it)
         var dir = new DirectoryInfo(game.Dir);
@@ -913,9 +920,9 @@ public class OtherGamesTests : IDisposable
             System.Security.AccessControl.FileSystemRights.Write, System.Security.AccessControl.AccessControlType.Allow));
         file.SetAccessControl(facl);
 
-        Assert.Equal("can be changed by other accounts", OtherGames.Unsafe(game.Dir, game.Exe!));
-        Assert.Equal("can be changed by other accounts", OtherGames.Unsafe(sub.Dir, sub.Exe!)); // a program further down, by inheritance
-        Assert.Equal("can be changed by other accounts", OtherGames.Unsafe(other.Dir, other.Exe!));
+        AssertChangeable(launchable, OtherGames.Unsafe(game.Dir, game.Exe!));
+        AssertChangeable(launchable, OtherGames.Unsafe(sub.Dir, sub.Exe!)); // a program further down, by inheritance
+        AssertChangeable(launchable, OtherGames.Unsafe(other.Dir, other.Exe!));
         var on = Games(Config(BothOn), game, other);
         Assert.Equal("unsafe", on.Launch(null, "p/w", game.Id)?.Code);
         Assert.Equal("unsafe", on.Launch(null, "p/w", other.Id)?.Code);
@@ -973,18 +980,18 @@ public class OtherGamesTests : IDisposable
         Assert.Null(OtherGames.Unsafe(Environment.SystemDirectory, cmd));
         var dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
         if (File.Exists(dotnet)) Assert.Null(OtherGames.Unsafe(Path.GetDirectoryName(dotnet)!, dotnet));
-        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
 
         // a folder in your own profile where one other standard account (not a broad group) may modify
         var game = Program("Lent Game");
-        Assert.Null(OtherGames.Unsafe(game.Dir, game.Exe!));
+        var launchable = LaunchableHere(); // the refusals are checked even where the test folder is refused
+        if (launchable) Assert.Null(OtherGames.Unsafe(game.Dir, game.Exe!));
         var dir = new DirectoryInfo(game.Dir);
         var acl = dir.GetAccessControl();
         acl.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(new System.Security.Principal.SecurityIdentifier(Another),
             System.Security.AccessControl.FileSystemRights.Modify, System.Security.AccessControl.InheritanceFlags.None,
             System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Allow));
         dir.SetAccessControl(acl);
-        Assert.Equal("can be changed by other accounts", OtherGames.Unsafe(game.Dir, game.Exe!));
+        AssertChangeable(launchable, OtherGames.Unsafe(game.Dir, game.Exe!));
         Assert.Equal("unsafe", Games(Config(BothOn), game).Launch(null, "p/w", game.Id)?.Code);
         Assert.Empty(_started);
     }
