@@ -129,6 +129,14 @@
   const feedsCanOpen = (c) => shownWidgets(c).some((w) => w.type === 'feeds' && w.options?.open === true);
 
   // What the agent sends to a phone (AgentConfig.ToPublic): no commands, keys, tokens or what a rule matches on.
+  const mqttListed = (w) => [...new Set(String(w.options?.actions || '').split(',').map((s) => s.trim()).filter(Boolean))];
+  const mqttControls = (w) => w.type === 'mqtt' && w.options?.control === true;
+  function mqttActionsFor(c) {
+    const wanted = new Set(shownWidgets(c).filter(mqttControls).flatMap(mqttListed));
+    const shown = (c.mqtt?.actions || []).filter((a) => a && wanted.has(a.id)).map((a) => ({ id: a.id, name: a.name || a.id, kind: a.kind || 'button',
+      askFirst: a.askFirst !== false, stateKey: a.stateKey || null, range: a.range ? { min: a.range.min ?? 0, max: a.range.max ?? 100, step: a.range.step ?? 1 } : null }));
+    return shown.length ? shown : null;
+  }
   function publicConfig(c) {
     const options = (w) => w.type === 'command' ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval')) : w.options ?? null;
     return {
@@ -152,6 +160,9 @@
       shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, cycle, iconRev, iconUpload, iconSize }) => ({ id, label, icon, color, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
       rules: (c.rules || []).map(({ id, name, enabled, when }) => ({ id, name, enabled: enabled !== false, when })),
       charge: { enabled: !!c.charge?.enabled, min: c.charge?.min ?? 50, max: c.charge?.max ?? 80 },
+      // like MqttActions.ForPhone: the actions an MQTT widget on an enabled page lists with its control option on, without
+      // their topics, payloads, QoS or retain flags
+      mqttActions: mqttActionsFor(c),
       // bridge: the agent says whether this computer has a phone bridge (macOS) and whether its switch is on; the demo has
       // none, so only a config that sets it carries it (see bridge-overview.spec.js)
       ...(c.bridge ? { bridge: { clipboard: !!c.bridge.clipboard, supported: c.bridge.supported === true } } : {}),
@@ -792,6 +803,30 @@
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     // the MQTT widget: the state, the time of the last message and a kind of error, as the agent answers (never the broker or a topic)
     if (path === '/api/mqtt/status') { const c = await config(); return json(c.mqtt?.enabled === false ? { state: 'off', lastMessageAt: null, errorKind: null } : { state: 'connected', lastMessageAt: now() - 4000, errorKind: null }); }
+    // an MQTT widget's action: allowed only for a widget that lists it with control on, as the agent checks. The demo has
+    // no broker: a toggle's or a slider's state key takes the new state, as a device that reports it back would
+    if (path.startsWith('/api/mqtt/action/') && method === 'POST') {
+      const c = await config();
+      const id = decodeURIComponent(path.slice('/api/mqtt/action/'.length));
+      const a = (c.mqtt?.actions || []).find((x) => x && x.id === id);
+      if (!a || !shownWidgets(c).some((w) => mqttControls(w) && mqttListed(w).includes(id))) return json({ error: 'This action is not on an MQTT widget that may control it.' }, 403);
+      const value = q.get('value');
+      const kind = a.kind || 'button';
+      if (kind !== 'slider' && value !== null) return json({ error: 'This action takes no value.' }, 400);
+      const setState = (data) => { if (a.stateKey) setPush(a.stateKey, data); };
+      if (kind === 'toggle') {
+        const item = push[a.stateKey];
+        if (!item) return json({ error: 'The state of this toggle is not known yet.' }, 409);
+        let d = item.data; if (d && typeof d === 'object' && 'value' in d) d = d.value;
+        const on = d === true || (typeof d === 'number' && d !== 0) || (typeof d === 'string' && d.length > 0 && !['0', 'false', 'off', 'no'].includes(d.toLowerCase()));
+        setState(on ? (a.payloadOff || 'OFF') : (a.payload || 'ON'));
+      } else if (kind === 'slider') {
+        if (value === null || !/^-?[0-9]{1,15}(\.[0-9]{1,12})?$/.test(value)) return json({ error: 'The value must be a plain number, such as 37 or -2.5.' }, 400);
+        const r = a.range || {}; const min = r.min ?? 0, max = r.max ?? 100, step = r.step || 1;
+        setState(Math.min(max, Math.max(min, min + Math.round((Math.min(max, Math.max(min, +value)) - min) / step) * step)));
+      }
+      return json({ ok: true });
+    }
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
     if (path === '/api/discord') {
       const c = await config();

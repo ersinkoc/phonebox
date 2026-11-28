@@ -745,6 +745,12 @@ app.MapPost("/api/ha/test", async (HomeAssistantConfig body) =>
 // local only (not on the Wi-Fi allow-list in Lan.cs): no phone widget reads the state yet. Neither answers with the broker's
 // address, the user name, the password or an error's text, only a fixed kind of error.
 app.MapGet("/api/mqtt/status", (MqttConnection mqtt) => Results.Json(mqtt.Status));
+// An MQTT widget's action: the id, and for a slider a number; the message itself is set in the settings (MqttActions)
+app.MapPost("/api/mqtt/action/{id}", async (string id, string? value, ConfigStore cfg, PushStore push, MqttConnection mqtt, CancellationToken ct) =>
+{
+    var (status, error) = await MqttActions.RunAsync(cfg.Get(), id, value, push, mqtt.PublishAsync, ValueRateGate.Shared, ct);
+    return status == StatusCodes.Status200OK ? Results.Json(new { ok = true }) : Results.Json(new { error }, statusCode: status);
+});
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 
