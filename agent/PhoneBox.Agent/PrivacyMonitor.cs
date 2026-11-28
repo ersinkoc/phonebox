@@ -56,7 +56,7 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
         {
             // the Meeting status widget is drawn by the On air code and has no source option: both
             if (w.Type is not ("onair" or "meeting-status")) continue;
-            var source = w.Str("source") ?? "both";
+            var source = w.Str("source") is { Length: > 0 } set ? set : "both"; // as the phone reads it: empty is both
             mic |= source is "both" or "mic";
             camera |= source is "both" or "camera";
         }

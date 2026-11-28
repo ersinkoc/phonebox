@@ -19,7 +19,8 @@ public sealed class PrivacyWantedTests
     [InlineData("""[{"type":"onair","options":{"source":"push"}}]""", false, false)]       // a pushed value only
     [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"onair","options":{"source":"camera"}}]}}]""", false, true)]
     [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"onair","enabled":false}]}}]""", false, false)]
-    [InlineData("""[{"type":"meeting-status"}]""", true, true)]                            // drawn by the On air code
+    [InlineData("""[{"type":"meeting-status"}]""", true, true)]
+    [InlineData("""[{"type":"onair","options":{"source":""}}]""", true, true)]             // empty reads as both, as on the phone                            // drawn by the On air code
     [InlineData("""[{"type":"clock"},{"type":"audio-mixer"}]""", false, false)]
     [InlineData("[]", false, false)]
     public void OnAirWidgetsAskForWhatTheyLightUpFor(string widgets, bool mic, bool camera) =>
@@ -43,7 +44,18 @@ public sealed class PrivacyWantedTests
     {
         if (OperatingSystem.IsWindows()) return;
         Assert.True(Sh.CanList(Path.GetTempPath()));
-        if (Sh.Uid != 0) Assert.False(Sh.CanList("/proc/1/fd")); // init's open files belong to root (unless the tests run as root)
+        // a folder of its own that it may not list (root may list anything, so only as another user)
+        var closed = Directory.CreateTempSubdirectory("phonebox-closed-").FullName;
+        try
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.None);
+            if (Sh.Uid != 0) Assert.False(Sh.CanList(closed));
+        }
+        finally
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.Delete(closed);
+        }
         Assert.False(Sh.CanList("/no/such/folder"));
     }
 }
