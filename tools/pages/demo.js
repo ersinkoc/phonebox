@@ -131,11 +131,13 @@
   // What the agent sends to a phone (AgentConfig.ToPublic): no commands, keys, tokens or what a rule matches on.
   const mqttListed = (w) => [...new Set(String(w.options?.actions || '').split(',').map((s) => s.trim()).filter(Boolean))];
   const mqttControls = (w) => w.type === 'mqtt' && w.options?.control === true;
-  // a slider's range as the agent keeps it (ShortcutValues.Range): bounds in order, a step that is a positive number or 1
+  // a slider's range as the agent keeps it (ShortcutValues.Range): each bound within ±1e12 and at most 6 decimals, in
+  // order, and a step that is a positive number (at least 0.000001) or 1
+  const mqttBound = (x) => +Math.min(1e12, Math.max(-1e12, x)).toFixed(6);
   const mqttRange = (r) => {
-    let min = Number.isFinite(+r?.min) ? +r.min : 0, max = Number.isFinite(+r?.max) ? +r.max : 100;
+    let min = Number.isFinite(+r?.min) ? mqttBound(+r.min) : 0, max = Number.isFinite(+r?.max) ? mqttBound(+r.max) : 100;
     if (max < min) [min, max] = [max, min];
-    const step = Number.isFinite(+r?.step) && +r.step > 0 ? +r.step : 1;
+    const step = Number.isFinite(+r?.step) && +r.step > 0 ? mqttBound(Math.max(+r.step, 1e-6)) : 1;
     return { min, max, step };
   };
   function mqttActionsFor(c) {
@@ -835,13 +837,15 @@
       } else if (kind === 'slider') {
         if (value === null || !/^-?[0-9]{1,15}(\.[0-9]{1,12})?$/.test(value)) return json({ error: 'The value must be a plain number, such as 37 or -2.5.', code: 'value' }, 400);
         const { min, max, step } = mqttRange(a.range);
-        // as ShortcutValues.Clamp: into the range, to the nearest step, and one step back if that step is past the top. The
-        // arithmetic is cut to the decimals of the bounds and the step, so 0.1 steps give 0.3, not 0.30000000000000004
-        const decimals = Math.min(12, Math.max(...[min, max, step].map((x) => (String(x).split('.')[1] || '').length)));
-        const exact = (x) => +x.toFixed(decimals);
-        let n = exact(min + Math.round((Math.min(max, Math.max(min, +value)) - min) / step) * step);
-        if (n > max) n = exact(n - step);
-        setState(n);
+        // as ShortcutValues.Clamp, which counts in decimals: into the range, to the nearest step (a half step rounds up),
+        // and one step back if that step is past the top. Here in whole numbers of the smallest decimal the bounds, the
+        // step and the value use, so 0.15 with a 0.1 step is 2 steps (0.2) and 0.1 steps end on 0.3, not 0.30000000000000004
+        const decimals = Math.min(12, Math.max(...[min, max, step, value].map((x) => (String(x).split('.')[1] || '').length)));
+        const scale = 10 ** decimals, whole = (x) => Math.round(+x * scale);
+        const [lo, hi, st] = [whole(min), whole(max), whole(step)];
+        let n = lo + Math.round((Math.min(hi, Math.max(lo, whole(value))) - lo) / st) * st;
+        if (n > hi) n -= st;
+        setState(n / scale);
       }
       return json({ ok: true });
     }
