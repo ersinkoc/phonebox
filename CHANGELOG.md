@@ -183,6 +183,12 @@
   Discord's voice showed as "WEBRTC VoiceEngine" and now shows as Discord; an Electron app that reports "Chromium",
   and a program playing through the ALSA plug-in ("ALSA plug-in [program]"), get their program's name too (#798,
   [mikicolmena](https://github.com/mikicolmena)).
+- **MQTT, third step: the MQTT widget** (Web & data, #732, [t7spotter](https://github.com/t7spotter)): the
+  connection's state with a coloured dot (or what went wrong, in the settings page's words), how long ago the last
+  message arrived, and the values of the keys you list (usually your subscriptions' keys) with their unit and age. It is
+  read-only: the values come from the pushed values, like a Pushed value widget's, and the state from
+  `GET /api/mqtt/status`, which is now on the Wi-Fi allow-list for the phone's key only (still only the state, the time of
+  the last message and a kind of error). Strings in all 24 languages; documented in `docs/MQTT.md`.
 - **Corsair batteries** (Windows, off by default: Settings › General › Device batteries): wireless Corsair headsets,
   mice and keyboards from a known list show in the Device batteries widget with their level and charging state, through
   their receiver or on their cable, without iCUE (which can keep running). Only read requests are sent, only to devices
@@ -199,6 +205,14 @@
   every four seconds even when it did not exist (Linux starts usbmuxd only while an Apple device is plugged in), about
   16 exceptions a second for nothing; they now check for the socket first. macOS, where usbmuxd always runs, and
   Windows are unchanged (#807, [mikicolmena](https://github.com/mikicolmena)).
+- The microphone and camera are only checked while something uses them: an **On air** widget on an enabled page that
+  lights up for them, or a rule on mic-in-use or camera-in-use. Before, the agent probed every two seconds regardless.
+  On Linux that probe listed the open files of every process (thousands of them) and threw an exception for each
+  process of another user (hundreds every two seconds); those processes are now skipped with `access(2)` (#806, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: the built-in **Screen off** key works on Wayland. It ran `xset dpms force off`, which does nothing under
+  XWayland (no DPMS extension) and still reported success. KDE Plasma on Wayland now uses `kscreen-doctor -platform wayland --dpms off`,
+  GNOME on Wayland Mutter's PowerSaveMode over D-Bus (`busctl`), and X11 keeps `xset`; the screens come back at the next
+  input. On another Wayland desktop, or when the command fails, the key reports an error instead of success (#804, [mikicolmena](https://github.com/mikicolmena)).
 - The agent says why it cannot start when its port is taken by another program (named, on Windows) or reserved by
   Windows, in a message box on Windows and on stderr and as a notification on Linux and macOS, instead of stopping
   with the reason buried in the log. Under systemd or launchd it waits for the port and then starts, rather than
