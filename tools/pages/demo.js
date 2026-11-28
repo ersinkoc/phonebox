@@ -131,10 +131,17 @@
   // What the agent sends to a phone (AgentConfig.ToPublic): no commands, keys, tokens or what a rule matches on.
   const mqttListed = (w) => [...new Set(String(w.options?.actions || '').split(',').map((s) => s.trim()).filter(Boolean))];
   const mqttControls = (w) => w.type === 'mqtt' && w.options?.control === true;
+  // a slider's range as the agent keeps it (ShortcutValues.Range): bounds in order, a step that is a positive number or 1
+  const mqttRange = (r) => {
+    let min = Number.isFinite(+r?.min) ? +r.min : 0, max = Number.isFinite(+r?.max) ? +r.max : 100;
+    if (max < min) [min, max] = [max, min];
+    const step = Number.isFinite(+r?.step) && +r.step > 0 ? +r.step : 1;
+    return { min, max, step };
+  };
   function mqttActionsFor(c) {
     const wanted = new Set(shownWidgets(c).filter(mqttControls).flatMap(mqttListed));
     const shown = (c.mqtt?.actions || []).filter((a) => a && wanted.has(a.id)).map((a) => ({ id: a.id, name: a.name || a.id, kind: a.kind || 'button',
-      askFirst: a.askFirst !== false, stateKey: a.stateKey || null, range: a.range ? { min: a.range.min ?? 0, max: a.range.max ?? 100, step: a.range.step ?? 1 } : null }));
+      askFirst: a.askFirst !== false, stateKey: a.stateKey || null, range: a.range ? mqttRange(a.range) : null }));
     return shown.length ? shown : null;
   }
   function publicConfig(c) {
@@ -823,13 +830,17 @@
         if (!item) return json({ error: 'The state of this toggle is not known yet.', code: 'state-unknown' }, 409);
         let d = item.data; if (d && typeof d === 'object' && 'value' in d) d = d.value;
         const on = d === true || (typeof d === 'number' && d !== 0) || (typeof d === 'string' && d.length > 0 && !['0', 'false', 'off', 'no'].includes(d.toLowerCase()));
-        setState(on ? (a.payloadOff || 'OFF') : (a.payload || 'ON'));
+        // the state a device would report back, not the message itself: {"state":"OFF"} is a message, not "off"
+        setState(!on);
       } else if (kind === 'slider') {
         if (value === null || !/^-?[0-9]{1,15}(\.[0-9]{1,12})?$/.test(value)) return json({ error: 'The value must be a plain number, such as 37 or -2.5.', code: 'value' }, 400);
-        const r = a.range || {}; const min = r.min ?? 0, max = r.max ?? 100, step = r.step || 1;
-        // as ShortcutValues.Clamp: into the range, to the nearest step, and one step back if that step is past the top
-        let n = min + Math.round((Math.min(max, Math.max(min, +value)) - min) / step) * step;
-        if (n > max) n -= step;
+        const { min, max, step } = mqttRange(a.range);
+        // as ShortcutValues.Clamp: into the range, to the nearest step, and one step back if that step is past the top. The
+        // arithmetic is cut to the decimals of the bounds and the step, so 0.1 steps give 0.3, not 0.30000000000000004
+        const decimals = Math.min(12, Math.max(...[min, max, step].map((x) => (String(x).split('.')[1] || '').length)));
+        const exact = (x) => +x.toFixed(decimals);
+        let n = exact(min + Math.round((Math.min(max, Math.max(min, +value)) - min) / step) * step);
+        if (n > max) n = exact(n - step);
         setState(n);
       }
       return json({ ok: true });
