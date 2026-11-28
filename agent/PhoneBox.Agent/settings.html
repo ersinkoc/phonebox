@@ -4732,7 +4732,9 @@ $('updTop').onclick = () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
   $('updApply').onclick();
 };
+let updateRun = 0; // a newer click's wait owns the toast
 $('updApply').onclick = async () => {
+  const run = ++updateRun;
   await fetch('/api/update/apply', { method: 'POST' });
   toast(t('s.js.updating'));
   // why nothing was installed: the card is far down General, and the header button is on every section. Apply answers
@@ -4745,7 +4747,7 @@ $('updApply').onclick = async () => {
     try { ({ status } = await (await fetch('/api/update')).json()); misses = 0; } catch (_) { misses++; continue; } // the agent is restarting
     if (status.state !== 'idle' && status.state !== 'restarting') continue;
     await loadInfo();
-    if (status.error) toast(status.error, true);
+    if (status.error && run === updateRun) toast(status.error, true);
     return;
   }
 };
