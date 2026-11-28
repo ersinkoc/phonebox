@@ -19,15 +19,18 @@ import io.netty.channel.socket.nio.NioServerSocketChannel
 import io.netty.channel.socket.nio.NioSocketChannel
 import io.netty.handler.codec.ByteToMessageDecoder
 import io.netty.handler.codec.http.DefaultFullHttpResponse
-import io.netty.handler.codec.http.FullHttpRequest
+import io.netty.handler.codec.http.DefaultHttpRequest
 import io.netty.handler.codec.http.HttpHeaderNames
+import io.netty.handler.codec.http.HttpHeaders
 import io.netty.handler.codec.http.HttpMethod
-import io.netty.handler.codec.http.HttpObjectAggregator
+import io.netty.handler.codec.http.HttpRequest
 import io.netty.handler.codec.http.HttpResponseStatus
 import io.netty.handler.codec.http.HttpServerCodec
 import io.netty.handler.codec.http.HttpUtil
 import io.netty.handler.codec.http.HttpVersion
+import io.netty.handler.codec.http.LastHttpContent
 import io.netty.handler.codec.socksx.v5.*
+import io.netty.handler.flow.FlowControlHandler
 import io.netty.handler.proxy.Socks5ProxyHandler
 import io.netty.handler.proxy.HttpProxyHandler
 import io.netty.handler.timeout.IdleStateEvent
@@ -41,6 +44,7 @@ import java.net.InetAddress
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.URI
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
@@ -90,14 +94,19 @@ internal class ProxyListener(
                     channel.pipeline().addLast(object : ByteToMessageDecoder() {
                         override fun decode(ctx: ChannelHandlerContext, data: ByteBuf, out: MutableList<Any>) {
                             if (!data.isReadable) return
-                            val socks = data.getUnsignedByte(data.readerIndex()).toInt() == 5
+                            val first = data.getUnsignedByte(data.readerIndex()).toInt()
+                            if (first == 4) {
+                                ctx.close()
+                                return
+                            }
+                            val socks = first == 5
                             val pipeline = ctx.pipeline()
                             if (socks) {
                                 pipeline.addLast("encoder", Socks5ServerEncoder.DEFAULT)
                                 pipeline.addLast("decoder", Socks5InitialRequestDecoder())
                             } else {
                                 pipeline.addLast("http", HttpServerCodec(4096, 8192, 8192))
-                                pipeline.addLast("aggregate", HttpObjectAggregator(0))
+                                pipeline.addLast("flow", FlowControlHandler())
                             }
                             pipeline.addLast(Handshake(socks) { deadline.cancel(false) })
                             pipeline.remove(this)
@@ -122,11 +131,14 @@ internal class ProxyListener(
 
     private inner class Handshake(private val socks: Boolean, private val ready: () -> Unit) : ChannelInboundHandlerAdapter() {
         private var account: ProxyProfiles.Profile? = null
+        private var httpTunnel: Pair<ProxyProfiles.Profile, InetSocketAddress>? = null
+        private var rejectingHttp = false
         private var connecting = false
         private var backend: Channel? = null
 
         override fun channelRead(ctx: ChannelHandlerContext, message: Any) {
             try {
+                if (rejectingHttp) return
                 if (connecting) { ctx.close(); return }
                 when (message) {
                     is Socks5InitialRequest -> {
@@ -155,10 +167,17 @@ internal class ProxyListener(
                             else -> null
                         }
                         if (failure == null && profile != null && target != null) {
-                            connect(ctx, profile, target, message.dstAddrType())
-                        } else replyAndClose(ctx, DefaultSocks5CommandResponse(failure ?: Socks5CommandStatus.FAILURE, message.dstAddrType()))
+                            connect(ctx, profile, target)
+                        } else replyAndClose(ctx, DefaultSocks5CommandResponse(failure ?: Socks5CommandStatus.FAILURE, Socks5AddressType.IPv4))
                     }
-                    is FullHttpRequest -> httpConnect(ctx, message)
+                    is HttpRequest -> acceptHttp(ctx, message)
+                    is LastHttpContent -> {
+                        val tunnel = httpTunnel
+                        if (tunnel != null && message.decoderResult().isSuccess &&
+                            !message.content().isReadable && message.trailingHeaders().isEmpty) {
+                            connect(ctx, tunnel.first, tunnel.second)
+                        } else rejectHttp(ctx, proxyHttpError(HttpResponseStatus.BAD_REQUEST))
+                    }
                     else -> ctx.close()
                 }
             } finally {
@@ -166,41 +185,70 @@ internal class ProxyListener(
             }
         }
 
-        private fun httpConnect(ctx: ChannelHandlerContext, request: FullHttpRequest) {
-            if (!request.decoderResult().isSuccess || request.content().isReadable ||
-                HttpUtil.getContentLength(request, 0L) != 0L || request.headers().contains(HttpHeaderNames.TRANSFER_ENCODING)) {
-                replyAndClose(ctx, http(HttpResponseStatus.BAD_REQUEST))
+        private fun acceptHttp(ctx: ChannelHandlerContext, request: HttpRequest) {
+            val version = request.protocolVersion()
+            if (!request.decoderResult().isSuccess || httpTunnel != null ||
+                version != HttpVersion.HTTP_1_1 && version != HttpVersion.HTTP_1_0) {
+                rejectHttp(ctx, proxyHttpError(HttpResponseStatus.BAD_REQUEST))
                 return
             }
-            if (request.method() != HttpMethod.CONNECT) {
-                replyAndClose(ctx, http(HttpResponseStatus.METHOD_NOT_ALLOWED))
-                return
-            }
-            val basic = request.headers().getAll(HttpHeaderNames.PROXY_AUTHORIZATION).singleOrNull()
-            val profile = basic?.takeIf { it.startsWith("Basic ", ignoreCase = true) && it.length <= 180 }?.let {
-                val pair = runCatching { String(Base64.decode(it.substring(6), Base64.NO_WRAP), Charsets.US_ASCII) }.getOrNull()
-                val split = pair?.indexOf(':') ?: -1
-                if (pair == null || split < 1) null else accounts.authenticate(pair.substring(0, split), pair.substring(split + 1))
-            }
+            val profile = httpAccount(request.headers())
             if (profile == null) {
-                val response = http(HttpResponseStatus.PROXY_AUTHENTICATION_REQUIRED)
+                val response = proxyHttpError(HttpResponseStatus.PROXY_AUTHENTICATION_REQUIRED)
                 response.headers().set(HttpHeaderNames.PROXY_AUTHENTICATE, "Basic realm=\"PocketBox\"")
-                replyAndClose(ctx, response)
+                rejectHttp(ctx, response)
                 return
             }
-            val colon = request.uri().lastIndexOf(':')
-            val address = if (colon > 0) target(request.uri().substring(0, colon).removeSurrounding("[", "]"),
-                request.uri().substring(colon + 1).toIntOrNull() ?: 0) else null
-            if (address == null) replyAndClose(ctx, http(HttpResponseStatus.BAD_REQUEST))
-            else connect(ctx, profile, address, null)
+            if (request.method() == HttpMethod.CONNECT) {
+                val uri = request.uri()
+                val colon = uri.lastIndexOf(':')
+                val address = if (colon > 0) target(uri.substring(0, colon).removeSurrounding("[", "]"),
+                    uri.substring(colon + 1).toIntOrNull() ?: 0) else null
+                if (address == null || HttpUtil.getContentLength(request, 0L) != 0L ||
+                    request.headers().contains(HttpHeaderNames.TRANSFER_ENCODING)) {
+                    rejectHttp(ctx, proxyHttpError(HttpResponseStatus.BAD_REQUEST))
+                } else httpTunnel = profile to address
+                return
+            }
+
+            val uri = runCatching { URI(request.uri()) }.getOrNull()
+            val host = uri?.host
+            val address = if (uri != null && host != null && uri.scheme.equals("http", true) &&
+                uri.rawUserInfo == null && uri.rawFragment == null) {
+                target(host.removeSurrounding("[", "]"), if (uri.port == -1) 80 else uri.port)
+            } else null
+            if (uri == null || host == null || address == null || !supportedHttpFraming(request)) {
+                rejectHttp(ctx, proxyHttpError(HttpResponseStatus.BAD_REQUEST))
+                return
+            }
+            val path = uri.rawPath.ifEmpty { "/" } + (uri.rawQuery?.let { "?$it" } ?: "")
+            val forward = DefaultHttpRequest(version, request.method(), path)
+            forward.headers().set(request.headers())
+            cleanProxyHeaders(forward)
+            forward.headers().set(HttpHeaderNames.HOST, if (uri.port == -1) host else "$host:${uri.port}")
+            connect(ctx, profile, address, forward)
+        }
+
+        private fun httpAccount(headers: HttpHeaders): ProxyProfiles.Profile? {
+            val basic = headers.getAll(HttpHeaderNames.PROXY_AUTHORIZATION).singleOrNull() ?: return null
+            if (!basic.startsWith("Basic ", ignoreCase = true) || basic.length > 180) return null
+            val pair = runCatching { String(Base64.decode(basic.substring(6), Base64.NO_WRAP), Charsets.US_ASCII) }.getOrNull()
+                ?: return null
+            val split = pair.indexOf(':')
+            return if (split < 1) null else accounts.authenticate(pair.substring(0, split), pair.substring(split + 1))
+        }
+
+        private fun rejectHttp(ctx: ChannelHandlerContext, response: DefaultFullHttpResponse) {
+            rejectingHttp = true
+            replyAndClose(ctx, response)
         }
 
         private fun connect(ctx: ChannelHandlerContext, profile: ProxyProfiles.Profile, target: InetSocketAddress,
-                            type: Socks5AddressType?) {
+                            forward: HttpRequest? = null) {
             connecting = true
             ctx.channel().config().isAutoRead = false
             if (source != null) {
-                openTarget(ctx, profile, listOf(target), type)
+                openTarget(ctx, profile, listOf(target), forward)
                 return
             }
             try {
@@ -212,20 +260,20 @@ internal class ProxyListener(
                     runCatching {
                         ctx.executor().execute {
                             if (!ctx.channel().isActive) return@execute
-                            if (resolved.isEmpty()) unavailable(ctx, type) else openTarget(ctx, profile, resolved, type)
+                            if (resolved.isEmpty()) unavailable(ctx) else openTarget(ctx, profile, resolved, forward)
                         }
                     }
                 }
-            } catch (_: java.util.concurrent.RejectedExecutionException) { unavailable(ctx, type) }
+            } catch (_: java.util.concurrent.RejectedExecutionException) { unavailable(ctx) }
         }
 
-        private fun unavailable(ctx: ChannelHandlerContext, type: Socks5AddressType?) {
-            if (type == null) replyAndClose(ctx, http(HttpResponseStatus.BAD_GATEWAY))
-            else replyAndClose(ctx, DefaultSocks5CommandResponse(Socks5CommandStatus.HOST_UNREACHABLE, type))
+        private fun unavailable(ctx: ChannelHandlerContext) {
+            if (socks) replyAndClose(ctx, DefaultSocks5CommandResponse(Socks5CommandStatus.HOST_UNREACHABLE, Socks5AddressType.IPv4))
+            else replyAndClose(ctx, proxyHttpError(HttpResponseStatus.BAD_GATEWAY))
         }
 
         private fun openTarget(ctx: ChannelHandlerContext, profile: ProxyProfiles.Profile, addresses: List<InetSocketAddress>,
-                               type: Socks5AddressType?) {
+                               forward: HttpRequest?) {
             val client = ctx.channel()
             if (!accounts.current(profile)) { client.close(); return }
             val proxy = source?.handler()
@@ -252,8 +300,8 @@ internal class ProxyListener(
                 if (!client.isActive) { remote.close(); return@addListener }
                 if (!finished.isSuccess || !accounts.current(profile)) {
                     remote.close()
-                    if (addresses.size > 1 && accounts.current(profile)) openTarget(ctx, profile, addresses.drop(1), type)
-                    else unavailable(ctx, type)
+                    if (addresses.size > 1 && accounts.current(profile)) openTarget(ctx, profile, addresses.drop(1), forward)
+                    else unavailable(ctx)
                     return@addListener
                 }
                 ready()
@@ -266,13 +314,22 @@ internal class ProxyListener(
                 }
                 if (!accounts.current(profile)) { client.close(); return@addListener }
                 remote.config().isAutoRead = false
+                if (forward != null) {
+                    ctx.pipeline().remove(this)
+                    forwardHttp(client, remote, forward, profile)
+                    return@addListener
+                }
                 attachRelay(remote, client, profile.download)
                 // Queue the success reply before forwarding any bytes received with the upstream handshake.
-                val reply = if (type == null) http(HttpResponseStatus.OK) else DefaultSocks5CommandResponse(Socks5CommandStatus.SUCCESS, type)
+                val reply = if (socks) {
+                    val bound = remote.localAddress() as InetSocketAddress
+                    val type = if (bound.address is Inet4Address) Socks5AddressType.IPv4 else Socks5AddressType.IPv6
+                    DefaultSocks5CommandResponse(Socks5CommandStatus.SUCCESS, type, NetUtil.toAddressString(bound.address), bound.port)
+                } else DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)
                 ctx.writeAndFlush(reply).addListener { if (!it.isSuccess) client.close() }
                 val pipeline = ctx.pipeline()
                 if (socks) { pipeline.remove("decoder"); pipeline.remove("encoder") }
-                else { pipeline.remove("aggregate"); pipeline.remove("http") }
+                else { pipeline.remove("flow"); pipeline.remove("http") }
                 pipeline.remove(this)
                 attachRelay(client, remote, profile.upload)
                 client.read()
@@ -323,9 +380,6 @@ internal class ProxyListener(
         init { System.setProperty("io.netty.noUnsafe", "true") }
 
         private fun receiveBuffer() = FixedRecvByteBufAllocator(16384).maxMessagesPerRead(1)
-        private fun http(status: HttpResponseStatus) = DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status).apply {
-            headers().setInt(HttpHeaderNames.CONTENT_LENGTH, 0)
-        }
         private fun replyAndClose(ctx: ChannelHandlerContext, response: Any) {
             ctx.writeAndFlush(response).addListener { ctx.close() }
         }

@@ -247,6 +247,7 @@ W['proxy-service'] = {
       status.replaceChildren(
         row('Phone service', model?.service?.state || 'Unavailable'),
         row('Listener', proxy.running ? proxy.endpoint : proxy.state || 'Off'),
+        ...(proxy.running ? [row('Client protocols', 'SOCKS5 · HTTP')] : []),
         row('Internet source', proxy.mode === 'upstream' ? 'Upstream proxy' : 'Phone internet'),
         row('Public IP', identity),
         ...(proxy.error ? [h('p', 'pb-note', proxy.error)] : []),
@@ -331,18 +332,35 @@ W['proxy-enroll'] = {
         try {
           const result = await proxyAction('enroll', name.value);
           if (dialog !== sheet) return;
+          const types = [
+            { label: 'SOCKS5', uri: result.uri, qr: result.qr },
+            { label: 'HTTP', uri: result.httpUri, qr: result.httpQr },
+          ].filter(type => type.uri);
+          const select = h('select', '', ...types.map(type => h('option', '', type.label)));
           const qr = h('img', '');
-          qr.alt = 'SOCKS5 proxy configuration QR code';
-          if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(result.qr || '')) qr.src = result.qr;
           name.disabled = true;
           create.hidden = true;
-          const copy = control('Copy SOCKS5 URL');
+          const copy = control('');
+          const showProtocol = () => {
+            const type = types[select.selectedIndex];
+            qr.alt = type.label + ' proxy configuration QR code';
+            qr.hidden = !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(type.qr || '');
+            if (qr.hidden) qr.removeAttribute('src'); else qr.src = type.qr;
+            copy.textContent = 'Copy ' + type.label + ' URL';
+          };
+          select.onchange = showProtocol;
+          showProtocol();
           copy.onclick = async () => {
-            try { await navigator.clipboard.writeText(result.uri); copy.textContent = 'Copied'; }
+            const type = types[select.selectedIndex];
+            try {
+              await navigator.clipboard.writeText(type.uri);
+              if (type === types[select.selectedIndex]) copy.textContent = 'Copied';
+            }
             catch (_) { copy.textContent = 'Copy the address and credentials shown here'; }
           };
-          output.replaceChildren(h('p', 'pb-note', 'Save these credentials now. The QR code contains the password.'),
-            row('Address', result.endpoint), row('Username', result.username), row('Password', result.password), qr, copy);
+          output.replaceChildren(h('p', 'pb-note', 'Both protocols use the same login. Save it now. The QR code contains the password.'),
+            row('Address', result.endpoint), row('Username', result.username), row('Password', result.password),
+            h('label', '', 'Proxy type', select), qr, copy);
         } catch (failure) { if (dialog === sheet) { error.textContent = failure.message; create.disabled = false; } }
       };
       sheet.append(form);

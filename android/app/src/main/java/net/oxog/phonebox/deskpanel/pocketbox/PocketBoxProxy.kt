@@ -226,9 +226,12 @@ object PocketBoxProxy {
         check(listener?.running == true && bound != null) { "Start the authenticated proxy from the laptop's General settings." }
         val credential = checkNotNull(profiles).add(label)
         val endpoint = bound.address + ":" + bound.port
-        val uri = "socks5://" + credential.username + ":" + credential.password + "@" + endpoint
+        val authority = credential.username + ":" + credential.password + "@" + endpoint
+        val uri = "socks5://" + authority
+        val httpUri = "http://" + authority
         return JSONObject().put("endpoint", endpoint).put("username", credential.username)
             .put("password", credential.password).put("uri", uri).put("qr", qrCode(uri))
+            .put("httpUri", httpUri).put("httpQr", qrCode(httpUri))
     }
 
     private fun qrCode(uri: String): String {

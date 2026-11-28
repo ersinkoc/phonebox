@@ -26,9 +26,10 @@
 .pb-enroll::backdrop {background:#0009}
 .pb-enroll h2 {font-size:1.15em;margin:0 0 .65em}
 .pb-enroll label {display:grid;gap:.3em;margin-bottom:.6em}
-.pb-enroll input {border:1px solid #58708c;background:#182535;color:inherit;padding:7px;border-radius:6px;font:inherit}
+.pb-enroll input,.pb-enroll select {border:1px solid #58708c;background:#182535;color:inherit;padding:7px;border-radius:6px;font:inherit}
 .pb-enroll .pb-button {display:inline-block;margin:0 .45em 0 0}
 .pb-enroll-result img {width:min(160px,60vw);display:block;margin:.5em auto}
+.pb-enroll-result img[hidden] {display:none}
 .pb-login {margin:0;background:#101a27;color:#eef5ff;font:16px/1.5 system-ui;min-height:100vh;display:grid;place-items:center}
 .pb-login main {max-width:420px;margin:20px;padding:24px;border:1px solid #40516a;border-radius:16px}
 .pb-login input {box-sizing:border-box;display:block;width:100%;font:24px ui-monospace,monospace;padding:12px;margin:14px 0;border:1px solid #58708c;border-radius:8px;background:#182535;color:inherit}

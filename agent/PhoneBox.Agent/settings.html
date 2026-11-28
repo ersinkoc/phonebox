@@ -2476,7 +2476,7 @@ function renderPocketBox() {
     pocketBoxToggle('Run PocketBox foreground service', foreground), pocketBoxToggle('Enable authenticated proxy server', proxy),
     pocketBoxField('Internet source', mode), upstream,
     h('div', { class: 'grid2' }, pocketBoxField('Listen on this phone address', bind), pocketBoxField('Listen port', port)),
-    h('p', { class: 'hint' }, 'Use the Add proxy device widget to create a login. The proxy server uses the selected address and port.'),
+    h('p', { class: 'hint' }, 'Choose SOCKS5 or HTTP on the client. Both use this address and port with the login from the Add proxy device widget.'),
     pair, h('h3', {}, 'Mobile data allowance'),
     h('div', { class: 'grid2' }, pocketBoxField('Plan total (GB)', total), pocketBoxField('Remaining at baseline (GB)', remaining)),
     h('div', { class: 'grid2' }, pocketBoxField('Plan starts', start), pocketBoxField('Plan expires', expire)),
