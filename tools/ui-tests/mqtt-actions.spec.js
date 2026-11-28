@@ -155,3 +155,16 @@ test('a slider with a fine step shows the number it sends', async ({ page }) => 
   await expect(slider.locator('.mq-go')).toHaveText('Send 0.04');
 });
 
+test('a slider whose lowest value has more decimals than its step shows them too', async ({ page }) => {
+  await page.goto('/panel/');
+  const c = { night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en' },
+    mqtt: { enabled: true, host: 'b', actions: [{ id: 'q', name: 'Quarter', kind: 'slider', topic: 'a/b', payload: '{value}', range: { min: 0.25, max: 5, step: 0.5 } }] },
+    pages: [{ id: 'one', title: 'One', widgets: [{ id: 'mq', type: 'mqtt', x: 0, y: 0, w: 6, h: 4, options: { actions: 'q', control: true } }] }] };
+  await page.evaluate((cfg) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify(cfg)); }, c);
+  await page.reload();
+  const slider = page.locator('.w-mqtt .mq-slider');
+  await slider.locator('input[type=range]').evaluate((el) => { el.value = '1.25'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await expect(slider.locator('.mq-sv')).toHaveText('1.25');
+  await expect(slider.locator('.mq-go')).toHaveText('Send 1.25');
+});
+

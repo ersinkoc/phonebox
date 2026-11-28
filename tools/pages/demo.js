@@ -809,12 +809,9 @@
       const c = await config();
       const id = decodeURIComponent(path.slice('/api/mqtt/action/'.length));
       const a = (c.mqtt?.actions || []).find((x) => x && x.id === id);
-      // the asking widget only ("pageId/widgetId", or "pageId/stackId:cardId"), on an enabled page, as PanelWidgets.Find
-      const [pageId, widgetKey = ''] = String(q.get('widget') || '').split('/');
-      const [wid, cardId] = widgetKey.split(':');
-      const pg = (c.pages || []).find((p) => p.id === pageId && p.enabled !== false);
-      let asking = pg && (pg.widgets || []).find((x) => x.id === wid);
-      if (asking && cardId !== undefined) asking = asking.type === 'stack' ? (asking.options?.widgets || []).find((x) => x.id === cardId && x.enabled !== false) : null;
+      // the asking widget only ("pageId/widgetId", or "pageId/stackId:cardId", card-<i> for a card without an id), on an
+      // enabled page, as PanelWidgets.Find
+      const asking = panelWidget(c, q.get('widget'), 'mqtt');
       if (!a || !asking || !mqttControls(asking) || !mqttListed(asking).includes(id)) return json({ error: 'This action is not on an MQTT widget that may control it.', code: 'not-allowed' }, 403);
       const value = q.get('value');
       const kind = a.kind || 'button';
@@ -830,7 +827,10 @@
       } else if (kind === 'slider') {
         if (value === null || !/^-?[0-9]{1,15}(\.[0-9]{1,12})?$/.test(value)) return json({ error: 'The value must be a plain number, such as 37 or -2.5.', code: 'value' }, 400);
         const r = a.range || {}; const min = r.min ?? 0, max = r.max ?? 100, step = r.step || 1;
-        setState(Math.min(max, Math.max(min, min + Math.round((Math.min(max, Math.max(min, +value)) - min) / step) * step)));
+        // as ShortcutValues.Clamp: into the range, to the nearest step, and one step back if that step is past the top
+        let n = min + Math.round((Math.min(max, Math.max(min, +value)) - min) / step) * step;
+        if (n > max) n -= step;
+        setState(n);
       }
       return json({ ok: true });
     }

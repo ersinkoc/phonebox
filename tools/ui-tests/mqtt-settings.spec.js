@@ -248,5 +248,10 @@ test('a saved action that does not mention ask first or retain shows them as the
   await expect(row.getByRole('checkbox', { name: 'Retain' })).not.toBeChecked();
   // a message keeps its new line: it is a multi-line field, and the agent sends a message as it is
   await expect(row.getByPlaceholder('Message', { exact: true })).toHaveValue('OPEN\n');
+  // a message over 1024 characters is kept whole (not cut by the browser) and marked: the agent would drop the action
+  const long = '{"text":"' + 'x'.repeat(1020) + '"}';
+  await row.getByPlaceholder('Message', { exact: true }).fill(long);
+  expect(await page.evaluate(() => cfg.mqtt.actions[0].payload.length)).toBe(long.length);
+  await expect(row.getByPlaceholder('Message', { exact: true })).toHaveAttribute('aria-invalid', 'true');
 });
 

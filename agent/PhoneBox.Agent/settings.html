@@ -3050,7 +3050,9 @@ function renderMqttActions() {
     const kind = a.kind || 'button';
     const text = (key, label, flex, max) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { a[key] = e.target.value; markMqttActions(); changed(); } });
     // a message may hold new lines ("OPEN\n"), which a one-line input would drop: one row that grows as it is typed into
-    const area = (key, label, flex) => h('textarea', { rows: 1, placeholder: label, 'aria-label': label, maxlength: 1024, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0', resize: 'vertical' }, oninput: (e) => { a[key] = e.target.value; markMqttActions(); changed(); } }, a[key] ?? '');
+    // no maxlength: the browser would cut a longer pasted message (half a JSON object) before it is checked; the row is
+    // marked instead (mqttActionProblem), and a valid 1024-character message still passes
+    const area = (key, label, flex) => h('textarea', { rows: 1, placeholder: label, 'aria-label': label, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0', resize: 'vertical' }, oninput: (e) => { a[key] = e.target.value; markMqttActions(); changed(); } }, a[key] ?? '');
     const num = (key, label) => h('input', { type: 'number', value: a.range?.[key] ?? '', placeholder: label, 'aria-label': label, step: 'any', style: { flex: '1 1 70px', minWidth: '0' }, oninput: (e) => { a.range ??= { min: 0, max: 100, step: 1 }; a.range[key] = e.target.value === '' ? undefined : +e.target.value; markMqttActions(); changed(); } });
     // shown as the agent reads it: ask first is on unless it says false, retain is off unless it says true
     const check = (key, label, extra) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: key === 'askFirst' ? a[key] !== false : a[key] === true, onchange: (e) => { a[key] = e.target.checked; if (extra) renderMqttActions(); changed(); } }), label);

@@ -1888,8 +1888,10 @@ W.mqtt = {
       acts.replaceChildren(...defs.map((a) => {
         if (a.kind === 'slider') {
           const r = a.range || { min: 0, max: 100, step: 1 };
-          // as many decimals as the step has: a 0.01 step shows 0.04, not 0 (what is shown is what is sent)
-          const decimals = Math.min(6, (String(r.step).split('.')[1] || '').length);
+          // as many decimals as the lowest value or the step has: a 0.01 step shows 0.04, not 0, and a 0.25 minimum with a
+          // 0.5 step shows 1.25, not 1.3 (what is shown is what is sent)
+          const decimalsOf = (x) => Math.min(6, (String(x).split('.')[1] || '').length);
+          const decimals = Math.max(decimalsOf(r.min), decimalsOf(r.step));
           const shown = (x) => x.toFixed(decimals);
           const input = h('input', 'mq-range');
           Object.assign(input, { type: 'range', min: r.min, max: r.max, step: r.step });
