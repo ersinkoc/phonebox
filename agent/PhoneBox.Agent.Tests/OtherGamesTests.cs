@@ -14,6 +14,18 @@ public class OtherGamesTests : IDisposable
     public OtherGamesTests() => Directory.CreateDirectory(_dir);
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
+    /// <summary>
+    /// False when this machine's own test folder is one the launch check rightly refuses (a profile or temp folder that
+    /// grants Modify to a sandbox's group or to accounts that no longer exist, #817): a test that expects a start can say
+    /// nothing there. On CI the folder is clean and the tests always run, so a check that refused everything still fails.
+    /// </summary>
+    private bool LaunchableHere()
+    {
+        if (Environment.GetEnvironmentVariable("CI") is { Length: > 0 }) return true;
+        var probe = MakeExe("launch-probe/probe.exe", 10);
+        return OtherGames.Unsafe(Path.GetDirectoryName(probe)!, probe) is null;
+    }
+
     private string MakeExe(string relative, int bytes)
     {
         var path = Path.Combine(_dir, relative);
@@ -555,6 +567,7 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void WithStartingGamesOffNoGameFoundOutsideSteamStarts()
     {
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         // "Let the phone start games" off: the library is only shown, whatever the option for the games found here says
         var game = Program("Old Fort");
         foreach (var options in new[] { "{}", """{"allowLaunchOthers":true}""", """{"allowLaunch":false,"allowLaunchOthers":true}""" })
@@ -567,6 +580,7 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void OnlyAGameOfTheListStartsAndOnlyByItsId()
     {
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         var game = Program("Old Fort");
         var on = Games(Config(BothOn), game);
         Assert.Equal("notinstalled", on.Launch(null, "p/w", "x:0000000000000000")?.Code);
@@ -845,6 +859,7 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void AProgramInAFolderOnlyThisUserCanChangeIsStarted()
     {
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         var game = Program("Old Fort");
         Assert.Null(OtherGames.Unsafe(game.Dir, game.Exe!));
         Assert.Null(Games(Config(BothOn), game).Launch(null, "p/w", game.Id));
@@ -877,6 +892,7 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void AProgramInAFolderEveryoneMayChangeIsNotStarted()
     {
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         if (!OperatingSystem.IsWindows()) return; // Windows permissions
         var game = Program("Shared Game");
         var sub = Program("Shared Game/bin/Shared Game") with { Dir = game.Dir };
@@ -951,6 +967,7 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void ASystemProgramPassesAndAFolderAnotherAccountMayChangeDoesNot()
     {
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         if (!OperatingSystem.IsWindows()) return; // Windows permissions
         // the drive's root, Windows and System32 are owned and changed by trusted accounts only
         var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
