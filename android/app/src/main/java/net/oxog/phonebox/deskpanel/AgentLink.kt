@@ -293,8 +293,8 @@ class AgentLink(private val context: Context) {
     }
 
     private fun exchange(c: HttpURLConnection, method: String, readTimeout: Int, body: ByteArray?, contentType: String?): Reply {
-        // every POST acts on the computer (a container restart, a Home Assistant switch, a macro): none may run twice
-        val controlPost = method == "POST"
+        // Control POSTs can restart a container or run a macro. Status sync is safe to retry.
+        val controlPost = method == "POST" && c.url.path != "/api/pocketbox/phone"
         c.instanceFollowRedirects = false
         c.requestMethod = method
         c.setRequestProperty("X-PhoneBox-App", appVersion) // lets the agent offer updates

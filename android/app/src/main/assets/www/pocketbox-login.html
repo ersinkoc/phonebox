@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PocketBox sign in</title><link rel="stylesheet" href="/assets/www/pocketbox.css"></head>
+<body class="pb-login"><main><h1>PocketBox</h1><p>Open PocketBox on the phone and choose <b>Pair a local browser</b>. Enter its one-time code below.</p>
+<form id="login" method="post" action="/api/pocketbox/login"><label for="code">Pairing code</label>
+<input id="code" name="code" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="off">
+<button type="submit">Sign in</button><p id="error" class="pb-error" role="status"></p></form></main>
+<script src="/assets/www/pocketbox-login.js" defer></script></body></html>

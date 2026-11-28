@@ -16,6 +16,14 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import net.oxog.phonebox.deskpanel.pocketbox.PocketBoxRuntime
+import net.oxog.phonebox.deskpanel.pocketbox.PocketBoxDesktop
+import net.oxog.phonebox.deskpanel.pocketbox.PocketBoxService
+import net.oxog.phonebox.deskpanel.pocketbox.TouchGesture
+import net.oxog.phonebox.deskpanel.pocketbox.TopRegion
+import net.oxog.phonebox.deskpanel.pocketbox.VolumeHold
 import android.os.SystemClock
 import android.os.Bundle
 import android.os.Build
@@ -30,6 +38,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.Window
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.TextView
@@ -80,6 +89,51 @@ class MainActivity : Activity(), SensorEventListener {
     private var lastLux = -1f
     private var lastLuxAt = 0L
     private var near: Boolean? = null
+    private val touchGesture = TouchGesture()
+    private val guardHandler = Handler(Looper.getMainLooper())
+    private var guardKeyDown: KeyEvent? = null
+    private var guardShortDispatch: ((KeyEvent) -> Boolean)? = null
+    private val guardHold = VolumeHold()
+    private var pendingServerStart = false
+    private var pocketServing = PocketBoxRuntime.isRunning()
+    private var pocketReloadPending = false
+    private val pocketChanged: () -> Unit = {
+        runOnUiThread {
+            if (!destroyed && hasWeb) {
+                val serving = PocketBoxRuntime.isRunning()
+                if (!resumed) { if (serving != pocketServing) pocketReloadPending = true; return@runOnUiThread }
+                if (serving != pocketServing) { pocketServing = serving; web.reload() }
+                else web.evaluateJavascript("window.onPocketBoxState && window.onPocketBoxState()", null)
+            }
+        }
+    }
+    private val guardCountdown = object : Runnable {
+        override fun run() {
+            if (guardKeyDown == null || !resumed) return
+            val remaining = guardHold.remaining(SystemClock.uptimeMillis())
+            if (remaining <= 0) {
+                toggleGuardFromVolume()
+            } else {
+                if (hasWeb) web.evaluateJavascript("window.onPocketBoxUnlock && window.onPocketBoxUnlock(" + remaining / 1000.0 + ")", null)
+                guardHandler.postDelayed(this, minOf(remaining, 250))
+            }
+        }
+    }
+    private fun toggleGuardFromVolume() {
+        if (!guardHold.takeToggle(SystemClock.uptimeMillis())) return
+        val guard = PocketBoxRuntime.guard
+        val error = PocketBoxRuntime.setGuard(this, !guard.enabled, guard.height, guard.holdMs)
+        val message = error ?: if (guard.enabled) "Touch protection disabled" else "Touch protection enabled"
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        if (hasWeb) web.evaluateJavascript("window.onPocketBoxUnlock && window.onPocketBoxUnlock(0)", null)
+    }
+    private fun cancelGuardHold() {
+        guardHandler.removeCallbacks(guardCountdown)
+        guardHold.clear()
+        guardKeyDown = null
+        guardShortDispatch = null
+        if (hasWeb && !destroyed) web.evaluateJavascript("window.onPocketBoxUnlock && window.onPocketBoxUnlock(-1)", null)
+    }
 
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
@@ -90,6 +144,8 @@ class MainActivity : Activity(), SensorEventListener {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PocketBoxRuntime.initialize(applicationContext)
+        PocketBoxRuntime.observe(pocketChanged)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         link = AgentLink(this)
         stream = AgentStream(link) { event, data ->
@@ -133,6 +189,19 @@ class MainActivity : Activity(), SensorEventListener {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
+                if (url.host == ASSET_HOST && PocketBoxRuntime.isRunning()) {
+                    val api = url.path?.startsWith("/agent/") == true || url.path?.startsWith("/api/") == true
+                    if (api && !fromPanel(request)) return FORBIDDEN()
+                    val target = (url.encodedPath ?: "/") + (url.encodedQuery?.let { "?" + it } ?: "")
+                    val reply = PocketBoxRuntime.localRequest(request.method, target)
+                    if (reply != null) {
+                        val ct = reply.contentType ?: "application/octet-stream"
+                        val charset = if (ct.contains("charset=")) ct.substringAfter("charset=").trim() else null
+                        val status = if (reply.code in 100..599 && reply.code !in 300..399) reply.code else 502
+                        return WebResourceResponse(ct.substringBefore(';').trim(), charset, status,
+                            if (status < 400) "OK" else "Error", NO_STORE, reply.body)
+                    }
+                }
                 if (url.host == ASSET_HOST && url.path?.startsWith("/agent/") == true)
                     return if (fromPanel(request)) proxy(request) else FORBIDDEN()
                 val r = assetLoader.shouldInterceptRequest(url)
@@ -144,7 +213,13 @@ class MainActivity : Activity(), SensorEventListener {
             // Old WebView without document-start scripts: hand the bridge key to the main frame only (evaluateJavascript
             // never runs in iframes), and only when it shows the panel. Bridge calls before it arrives get nothing.
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) = giveKey(view, url)
-            override fun onPageFinished(view: WebView, url: String?) = giveKey(view, url)
+            override fun onPageFinished(view: WebView, url: String?) {
+                giveKey(view, url)
+                if (!resumed) view.evaluateJavascript("window.onAppPause && window.onAppPause(true)", null)
+                if (intent?.action == PocketBoxService.OPEN) {
+                    intent.action = null
+                }
+            }
         }
         if (documentStartKey)
             WebViewCompat.addDocumentStartJavaScript(web, panelBootstrap(), setOf("https://$ASSET_HOST"))
@@ -155,6 +230,7 @@ class MainActivity : Activity(), SensorEventListener {
         web.loadUrl("https://$ASSET_HOST/assets/www/index.html")
         hideSystemUi()
         handlePairingLink(intent)
+        if (PocketBoxRuntime.requested(applicationContext)) PocketBoxRuntime.start(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -179,7 +255,35 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Dialog buttons as written: the default all-caps follows the phone's language ("PAİR" on a Turkish phone). */
+    /** Apply the same screen-region policy to app-owned pairing dialogs, not system dialogs. */
+    private fun protectDialog(dialog: AlertDialog) {
+        val win = dialog.window ?: return
+        val original = win.callback ?: return
+        val gesture = TouchGesture()
+        win.callback = object : Window.Callback by original {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                val config = PocketBoxRuntime.guard
+                val root = IntArray(2); val position = IntArray(2)
+                window.decorView.getLocationOnScreen(root); win.decorView.getLocationOnScreen(position)
+                val protected = config.enabled && (0 until event.pointerCount).any {
+                    TopRegion.contains(event.getY(it) + position[1] - root[1], window.decorView.height.toFloat(), config.height)
+                }
+                val end = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
+                val decision = gesture.update(event.actionMasked == MotionEvent.ACTION_DOWN, end, protected)
+                if (decision == TouchGesture.Decision.FORWARD) return original.dispatchTouchEvent(event)
+                if (decision == TouchGesture.Decision.CANCEL_AND_BLOCK) {
+                    val cancel = MotionEvent.obtain(event); cancel.action = MotionEvent.ACTION_CANCEL
+                    try { original.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+                }
+                return true
+            }
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+                if (guardVolumeEvent(event, original::dispatchKeyEvent)) true else original.dispatchKeyEvent(event)
+        }
+    }
+
     private fun AlertDialog.pairingButtons(context: Context): AlertDialog = apply {
+        protectDialog(this)
         window?.decorView?.layoutDirection = context.resources.configuration.layoutDirection
         listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach { getButton(it)?.isAllCaps = false }
     }
@@ -223,7 +327,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemUi()
+        if (hasFocus) hideSystemUi() else cancelGuardHold()
     }
 
     @Suppress("DEPRECATION")
@@ -251,6 +355,23 @@ class MainActivity : Activity(), SensorEventListener {
     private var mouseAsFinger = false
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val g = PocketBoxRuntime.guard
+        val protected = g.enabled && (0 until event.pointerCount).any {
+            TopRegion.contains(event.getY(it), window.decorView.height.toFloat(), g.height)
+        }
+        val end = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
+        val decision = touchGesture.update(event.actionMasked == MotionEvent.ACTION_DOWN, end, protected)
+        if (decision != TouchGesture.Decision.FORWARD) {
+            if (decision == TouchGesture.Decision.CANCEL_AND_BLOCK) {
+                val cancel = MotionEvent.obtain(event)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                try {
+                    if (mouseAsFinger) sendAsFinger(cancel, MotionEvent.ACTION_CANCEL) else super.dispatchTouchEvent(cancel)
+                } finally { cancel.recycle() }
+            }
+            if (end || decision == TouchGesture.Decision.CANCEL_AND_BLOCK) mouseAsFinger = false
+            return true
+        }
         if (Build.VERSION.SDK_INT < 23 || event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE)
             return super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN)
@@ -300,7 +421,29 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Volume up / down flip to the previous / next page (unless turned off in the settings). */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    private fun guardVolumeEvent(event: KeyEvent, shortDispatch: (KeyEvent) -> Boolean): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && resumed) {
+            guardKeyDown = KeyEvent(event); guardShortDispatch = shortDispatch
+            guardHold.begin(SystemClock.uptimeMillis(), PocketBoxRuntime.guard.holdMs)
+            guardHandler.post(guardCountdown)
+            return true
+        }
+        val down = guardKeyDown ?: return false
+        if (event.action == KeyEvent.ACTION_UP) {
+            if (resumed && !event.isCanceled) toggleGuardFromVolume()
+            val toggled = guardHold.toggled()
+            val dispatch = guardShortDispatch
+            cancelGuardHold()
+            if (!toggled && !event.isCanceled && dispatch != null) { dispatch(down); dispatch(event) }
+        }
+        return true
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        if (guardVolumeEvent(event, ::dispatchPanelKey)) true else dispatchPanelKey(event)
+
+    private fun dispatchPanelKey(event: KeyEvent): Boolean {
         val key = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> "prev"
             KeyEvent.KEYCODE_VOLUME_DOWN -> "next"
@@ -323,6 +466,8 @@ class MainActivity : Activity(), SensorEventListener {
         super.onResume()
         if (!hasWeb) return
         resumed = true
+        PocketBoxDesktop.activityVisible(applicationContext, true)
+        if (pocketReloadPending) { pocketReloadPending = false; pocketServing = PocketBoxRuntime.isRunning(); web.reload() }
         web.onResume()
         web.evaluateJavascript("window.onAppPause && window.onAppPause(false)", null) // the panel catches up at once
         stream.start()
@@ -333,12 +478,19 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == POCKETBOX_NOTIFICATION_PERMISSION) {
+            if (pendingServerStart) { pendingServerStart = false; PocketBoxRuntime.start(applicationContext) }
+            return
+        }
         if (requestCode == Dictation.PERMISSION_REQUEST)
             dictation.onPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
     }
 
     override fun onPause() {
+        cancelGuardHold()
+        touchGesture.reset()
         resumed = false
+        PocketBoxDesktop.activityVisible(applicationContext, false)
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
         sensors?.unregisterListener(this)
         stream.stop()
@@ -352,6 +504,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onDestroy() {
         destroyed = true
+        PocketBoxRuntime.forget(pocketChanged)
+        cancelGuardHold()
         resumed = false
         dictation.cancel(0)
         sensors?.unregisterListener(this)
@@ -416,11 +570,46 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun giveKey(view: WebView, url: String?) {
         if (!documentStartKey && url?.startsWith("https://$ASSET_HOST/") == true)
-            view.evaluateJavascript(panelBootstrap(), null)
+            view.evaluateJavascript(panelBootstrap() + ";window.onPocketBoxState && window.onPocketBoxState();", null)
     }
 
     inner class Bridge {
         private fun ok(key: String) = key == bridgeKey
+
+        @JavascriptInterface
+        fun pocketBoxStatus(key: String): String = if (ok(key)) PocketBoxRuntime.status(applicationContext).toString() else "{}"
+
+        @JavascriptInterface
+        fun startPocketBox(key: String) {
+            if (!ok(key)) return
+            runOnUiThread {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    pendingServerStart = true
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), POCKETBOX_NOTIFICATION_PERMISSION)
+                } else PocketBoxRuntime.start(applicationContext)
+            }
+        }
+
+        @JavascriptInterface
+        fun stopPocketBox(key: String) { if (ok(key)) PocketBoxRuntime.stop(applicationContext) }
+
+        @JavascriptInterface
+        fun openPocketBoxBrowser(key: String) {
+            if (!ok(key)) return
+            runOnUiThread {
+                try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://127.0.0.1:" + PocketBoxRuntime.PORT + "/"))) }
+                catch (_: Exception) { Toast.makeText(this@MainActivity, "No browser available", Toast.LENGTH_SHORT).show() }
+            }
+        }
+
+        @JavascriptInterface
+        fun setPocketBoxGuard(key: String, enabled: Boolean, height: Float, holdMs: Int): String {
+            if (!ok(key)) return "{}"
+            val error = PocketBoxRuntime.setGuard(applicationContext, enabled, height, holdMs)
+            return if (error == null) PocketBoxRuntime.status(applicationContext).toString()
+            else JSONObject().put("error", error).toString()
+        }
 
         private val validTrackpadTypes = setOf("move", "click", "rightClick", "mousedown", "mouseup", "scroll", "hscroll") +
             // multi-finger gestures: three or four fingers swiping, four or five spreading or pinching (the agent follows the Mac's settings)
@@ -625,6 +814,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     companion object {
         private const val ASSET_HOST = "appassets.androidplatform.net"
+        private const val POCKETBOX_NOTIFICATION_PERMISSION = 74
         private val NO_STORE = mapOf("Cache-Control" to "no-store")
         private const val PANEL_HEADER = "X-PhoneBox-Panel"
         private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/procs/icon", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
