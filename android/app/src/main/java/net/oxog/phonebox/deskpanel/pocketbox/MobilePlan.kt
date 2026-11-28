@@ -25,22 +25,26 @@ object MobilePlan {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val revision = plan.optString("revision")
         if (revision.isBlank()) return false
-        if (revision == prefs.getString("revision", null)) return true
+        val enabled = plan.optBoolean("enabled")
+        val explicitStart = plan.optLong("startsAt")
+        val sameRevision = revision == prefs.getString("revision", null)
+        // A phone may have accepted this revision before the plan included a start date.
+        if (sameRevision && (!enabled || explicitStart <= 0 || explicitStart == prefs.getLong("starts", 0))) return true
         if (!StorageReserve.canWrite(DeviceStatus.availableBytes(context), 8192, 0)) return false
-        if (!plan.optBoolean("enabled")) return prefs.edit().clear().putString("revision", revision).commit()
+        if (!enabled) return prefs.edit().clear().putString("revision", revision).commit()
         val total = plan.optLong("totalBytes", -1)
         val remaining = plan.optLong("remainingBytes", -1)
         val expires = plan.optLong("expiresAt", -1)
         val now = System.currentTimeMillis()
-        val starts = plan.optLong("startsAt").takeIf { it > 0 } ?: now.coerceAtMost(expires - 1)
+        val starts = explicitStart.takeIf { it > 0 } ?: now.coerceAtMost(expires - 1)
         if (total !in 1..MAX_BYTES || remaining !in 0..total || starts !in 1 until expires) return false
         val previousStart = prefs.getLong("starts", prefs.getLong("baselineAt", now))
         val sameActiveBalance = prefs.getLong("total", 0) == total && prefs.getLong("remaining", -1) == remaining &&
             previousStart <= now && starts <= now && prefs.getLong("expires", 0) > now
         val edit = prefs.edit().putString("revision", revision).putLong("starts", starts).putLong("expires", expires)
             .putString("zone", plan.optString("timeZone").take(80))
-        if (sameActiveBalance) return edit.commit()
-        return edit.putLong("total", total).putLong("remaining", remaining).putLong("expires", expires)
+        if (sameRevision || sameActiveBalance) return edit.commit()
+        return edit.putLong("total", total).putLong("remaining", remaining)
             .putLong("baselineAt", now).putLong("counter", if (starts <= now) mobileBytes() else -1)
             .putInt("boot", bootCount(context))
             .putLong("sampled", SystemClock.elapsedRealtime()).putLong("used", 0).commit()
