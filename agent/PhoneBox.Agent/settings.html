@@ -4735,7 +4735,12 @@ $('updTop').onclick = () => {
 $('updApply').onclick = async () => {
   await fetch('/api/update/apply', { method: 'POST' });
   toast(t('s.js.updating'));
-  setTimeout(loadInfo, 3000);
+  setTimeout(async () => {
+    await loadInfo();
+    // why nothing was installed: the card is far down General, and the header button is on every section
+    const { status } = await (await fetch('/api/update')).json();
+    if (status.error) toast(status.error, true);
+  }, 3000);
 };
 $('lanRegen').onclick = () => {
   cfg.lan = { ...(cfg.lan || {}), token: '' };

@@ -65,3 +65,10 @@ test('a copy outside the installed folder gets no update button for itself, only
   await expect(top).toBeVisible();
   await expect(top).not.toHaveAttribute('title', /Agent:/);
 });
+
+test('an update that could not install says why, on whichever section the button was pressed', async ({ page }) => {
+  const top = await open(page, status({ appUpdate: true }));
+  await page.evaluate(() => { window.updateStatus.error = 'The phone app was not updated.'; });
+  await top.click();
+  await expect(page.locator('#toast')).toContainText('The phone app was not updated.', { timeout: 10_000 });
+});
