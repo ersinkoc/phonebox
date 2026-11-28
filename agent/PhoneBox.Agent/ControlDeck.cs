@@ -320,13 +320,14 @@ public sealed partial class ControlDeck : BackgroundService
                     break;
                 case "desktop": ok = value is -1 or 1 && await _native.PlatformAction("desktop", "", null, value.Value, ct); break;
                 case "power-plan":
-                    if (!_native.PowerPlans().Any(p => p.Id == id)) { ok = false; break; }
+                    var known = _native.PowerPlans();
+                    if (!known.Any(p => p.Id == id)) { ok = false; break; }
                     await _planGate.WaitAsync(ct);
                     try
                     {
                         ok = await _native.PlatformAction("power-plan", id, null, 0, ct);
                         // shown at once: the next read of the plans can be up to a minute away (#821)
-                        if (ok) lock (_state) { _plansGeneration++; _plans = _plans.Select(p => p with { State = p.Id == id ? "Active" : "Available" }).ToArray(); }
+                        if (ok) lock (_state) { _plansGeneration++; _plans = known.Select(p => p with { State = p.Id == id ? "Active" : "Available" }).ToArray(); }
                     }
                     finally { _planGate.Release(); }
                     break;
