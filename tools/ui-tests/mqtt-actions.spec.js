@@ -64,7 +64,7 @@ test('a button asks first: the first tap arms it, the second sends its id once',
   await expect(door).toContainText('Tap again to send');
   expect(await sent(page)).toEqual([]);
   await door.click();
-  await expect.poll(() => sent(page)).toEqual(['door']);
+  await expect.poll(() => sent(page)).toEqual(['door?widget=one%2Fmq']); // the id, and the widget that asks
   await expect(door).not.toHaveClass(/armed/);
 });
 
@@ -76,7 +76,7 @@ test('an armed button stays armed when a new value redraws the widget', async ({
   await expect(widget(page).locator('.mq-v')).toHaveText('30°C');
   await expect(door).toHaveClass(/armed/);
   await door.click();
-  await expect.poll(() => sent(page)).toEqual(['door']);
+  await expect.poll(() => sent(page)).toEqual(['door?widget=one%2Fmq']);
 });
 
 test('an armed button disarms by itself after a few seconds', async ({ page }) => {
@@ -92,7 +92,7 @@ test('an armed button disarms by itself after a few seconds', async ({ page }) =
 test('without ask first one tap sends', async ({ page }) => {
   await open(page, { actions: 'bell', control: true });
   await widget(page).locator('.mq-btn').first().click();
-  await expect.poll(() => sent(page)).toEqual(['bell']);
+  await expect.poll(() => sent(page)).toEqual(['bell?widget=one%2Fmq']);
 });
 
 test('a toggle shows its state from the pushed value and switches it', async ({ page }) => {
@@ -102,7 +102,7 @@ test('a toggle shows its state from the pushed value and switches it', async ({ 
   await push(page, 'lamp-state', 'OFF');
   await expect(lamp.locator('.mq-as')).toHaveText('Off');
   await lamp.click();
-  await expect.poll(() => sent(page)).toEqual(['lamp']); // the id only: the agent decides on or off
+  await expect.poll(() => sent(page)).toEqual(['lamp?widget=one%2Fmq']); // the id only: the agent decides on or off
   await expect(lamp).toHaveClass(/on/);
   await expect(lamp.locator('.mq-as')).toHaveText('On');
 });
@@ -122,7 +122,7 @@ test('a slider asks first, then sends its number, and shows the state that comes
   await expect(slider.locator('.mq-go')).toHaveText('Send 40');
   expect(await sent(page)).toEqual([]);
   await slider.locator('.mq-go').click();
-  await expect.poll(() => sent(page)).toEqual(['dim?value=40']);
+  await expect.poll(() => sent(page)).toEqual(['dim?widget=one%2Fmq&value=40']);
   await expect(slider.locator('.mq-sv')).toHaveText('40');
   await expect(slider.locator('.mq-go')).toBeHidden();
 });
@@ -140,5 +140,18 @@ test('a slider touched without moving keeps following its state', async ({ page 
   await push(page, 'dim-level', 60);
   await expect(slider.locator('.mq-sv')).toHaveText('60');
   expect(await sent(page)).toEqual([]);
+});
+
+test('a slider with a fine step shows the number it sends', async ({ page }) => {
+  await page.goto('/panel/');
+  const c = { night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en' },
+    mqtt: { enabled: true, host: 'b', actions: [{ id: 'fine', name: 'Fine', kind: 'slider', topic: 'a/b', payload: '{value}', range: { min: 0, max: 1, step: 0.01 } }] },
+    pages: [{ id: 'one', title: 'One', widgets: [{ id: 'mq', type: 'mqtt', x: 0, y: 0, w: 6, h: 4, options: { actions: 'fine', control: true } }] }] };
+  await page.evaluate((cfg) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify(cfg)); }, c);
+  await page.reload();
+  const slider = page.locator('.w-mqtt .mq-slider');
+  await slider.locator('input[type=range]').evaluate((el) => { el.value = '0.04'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await expect(slider.locator('.mq-sv')).toHaveText('0.04');
+  await expect(slider.locator('.mq-go')).toHaveText('Send 0.04');
 });
 

@@ -1820,6 +1820,15 @@ W.push = {
 // MQTT › Actions. The phone sends an action's id, and for a slider a number; the topic and the message stay on the computer.
 const MQTT_ERR = (kind) => 's.mqtt.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other');
 const MQTT_ARM_MS = 4000;
+// the agent's refusals by their code, in the panel's language (the agent's own English words when the code is not known)
+const MQTT_REFUSED = {
+  'not-allowed': () => tp('This widget may not send this action.'),
+  'not-connected': () => tp('MQTT is not connected.'),
+  'state-unknown': () => tp('The state of this toggle is not known yet.'),
+  rate: () => tp('Too many taps. Try again in a moment.'),
+  refused: () => tp('The broker did not take the message.'),
+  value: () => t('panel.valueRefused'),
+};
 // whether a pushed value is on, as the agent reads it for a toggle (Shortcuts.PushIsOn); null while there is none
 const mqttOn = (item) => {
   if (!item) return null;
@@ -1832,7 +1841,7 @@ const mqttOn = (item) => {
 };
 W.mqtt = {
   needs: ['push', 'tick'],
-  create(box, { o }) {
+  create(box, { o, page, w }) {
     // the subscriptions allow 32 keys, and a key is what a subscription row names
     const keys = [...new Set(String(o.keys || '').split(',').map((k) => k.trim()).filter(Boolean))].slice(0, 32);
     const actionIds = [...new Set(String(o.actions || '').split(',').map((k) => k.trim()).filter(Boolean))].slice(0, 32);
@@ -1865,9 +1874,10 @@ W.mqtt = {
       clearTimeout(armTimer); armed = null;
       busy.add(a.id); refresh();
       try {
-        const q = value == null ? '' : '?value=' + encodeURIComponent(String(+(+value).toFixed(12)));
+        // the agent checks this widget (and this phone's pages), not any other one that lists the action
+        const q = '?widget=' + encodeURIComponent(`${page.id}/${w.id}`) + (value == null ? '' : '&value=' + encodeURIComponent(String(+(+value).toFixed(12))));
         const r = await fetch(`${API}/mqtt/action/${encodeURIComponent(a.id)}${q}`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
-        if (!r.ok) toast((await r.json().catch(() => ({}))).error || tp('Could not send it'), 'err');
+        if (!r.ok) { const j = await r.json().catch(() => ({})); toast(MQTT_REFUSED[j.code]?.() || j.error || tp('Could not send it'), 'err'); }
       } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); }
       busy.delete(a.id); refresh();
     };
@@ -1878,16 +1888,19 @@ W.mqtt = {
       acts.replaceChildren(...defs.map((a) => {
         if (a.kind === 'slider') {
           const r = a.range || { min: 0, max: 100, step: 1 };
+          // as many decimals as the step has: a 0.01 step shows 0.04, not 0 (what is shown is what is sent)
+          const decimals = Math.min(6, (String(r.step).split('.')[1] || '').length);
+          const shown = (x) => x.toFixed(decimals);
           const input = h('input', 'mq-range');
           Object.assign(input, { type: 'range', min: r.min, max: r.max, step: r.step });
           input.setAttribute('aria-label', a.name);
           const val = h('b', 'mq-sv'), go = h('button', 'mq-go');
           const row = h('div', 'mq-slider', h('span', 'mq-an', a.name), input, val, go);
-          const p = { row, input, val, go, dragging: false, pending: null };
+          const p = { row, input, val, go, dragging: false, pending: null, shown };
           input.addEventListener('pointerdown', () => { p.dragging = true; });
           // a tap that does not move the thumb fires no change: the slider follows its state again when the finger lifts
           for (const end of ['pointerup', 'pointercancel']) input.addEventListener(end, () => { p.dragging = false; });
-          input.addEventListener('input', () => { val.textContent = fmtValue(+input.value); });
+          input.addEventListener('input', () => { val.textContent = shown(+input.value); });
           input.addEventListener('change', () => {
             p.dragging = false;
             if (a.askFirst !== false) { p.pending = +input.value; arm(a.id); } else send(a, +input.value);
@@ -1919,9 +1932,9 @@ W.mqtt = {
           const num = item ? +pushView(item).value : NaN;
           if (!p.dragging && armed !== a.id && Number.isFinite(num)) p.input.value = num;
           if (armed !== a.id) p.pending = null;
-          p.val.textContent = fmtValue(+p.input.value);
+          p.val.textContent = p.shown(+p.input.value);
           p.go.hidden = armed !== a.id;
-          p.go.textContent = tpv('Send {value}', { value: fmtValue(p.pending ?? +p.input.value) });
+          p.go.textContent = tpv('Send {value}', { value: p.shown(p.pending ?? +p.input.value) });
           continue;
         }
         const on = a.kind === 'toggle' ? mqttOn(item) : null;

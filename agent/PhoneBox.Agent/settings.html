@@ -3027,6 +3027,8 @@ function mqttActionProblem(rows, i) {
   const stateKey = String(a.stateKey ?? '').trim();
   if (i >= MQTT_ACTIONS_MAX || !mqttKeyOk(id) || !mqttTopicOk(topic) || rows.findIndex((r) => String(r.id ?? '').trim() === id) !== i) return true;
   if (stateKey && !mqttKeyOk(stateKey)) return true;
+  // a message over the limit drops the action (MqttConfig.MaxMessage): it is never cut
+  if (String(a.payload ?? '').length > 1024 || String(a.payloadOff ?? '').length > 1024) return true;
   if (kind === 'toggle') return !a.payload || !a.payloadOff || !stateKey;
   if (kind === 'slider') return !String(a.payload ?? '').includes('{value}') || !a.range;
   return kind !== 'button';
@@ -3036,7 +3038,7 @@ function markMqttActions() {
   [...$('mqttActions').children].forEach((row, i) => {
     const bad = mqttActionProblem(rows, i);
     row.title = bad ? t('s.mqtt.actionBad') : '';
-    for (const input of row.querySelectorAll('input[type=text], input[type=number]')) {
+    for (const input of row.querySelectorAll('input[type=text], input[type=number], textarea')) {
       input.setAttribute('aria-invalid', String(bad));
       input.setCustomValidity(bad ? t('s.mqtt.actionBad') : '');
     }
@@ -3047,6 +3049,8 @@ function renderMqttActions() {
   $('mqttActions').replaceChildren(...rows.map((a, i) => {
     const kind = a.kind || 'button';
     const text = (key, label, flex, max) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { a[key] = e.target.value; markMqttActions(); changed(); } });
+    // a message may hold new lines ("OPEN\n"), which a one-line input would drop: one row that grows as it is typed into
+    const area = (key, label, flex) => h('textarea', { rows: 1, placeholder: label, 'aria-label': label, maxlength: 1024, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0', resize: 'vertical' }, oninput: (e) => { a[key] = e.target.value; markMqttActions(); changed(); } }, a[key] ?? '');
     const num = (key, label) => h('input', { type: 'number', value: a.range?.[key] ?? '', placeholder: label, 'aria-label': label, step: 'any', style: { flex: '1 1 70px', minWidth: '0' }, oninput: (e) => { a.range ??= { min: 0, max: 100, step: 1 }; a.range[key] = e.target.value === '' ? undefined : +e.target.value; markMqttActions(); changed(); } });
     // shown as the agent reads it: ask first is on unless it says false, retain is off unless it says true
     const check = (key, label, extra) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: key === 'askFirst' ? a[key] !== false : a[key] === true, onchange: (e) => { a[key] = e.target.checked; if (extra) renderMqttActions(); changed(); } }), label);
@@ -3057,8 +3061,8 @@ function renderMqttActions() {
     return h('div', { class: 'ha-row mqtt-action' },
       h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('id', t('s.mqtt.actionId'), '1 1 110px', 64), text('name', t('s.mqtt.actionName'), '1 1 140px', 64), select,
         h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMqttActions(); changed(); } }, '✕')),
-      h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'wrap' } }, text('topic', t('s.mqtt.topic'), '2 1 180px', 256), text('payload', payloadLabel, '2 1 160px', 1024),
-        kind === 'toggle' ? text('payloadOff', t('s.mqtt.payloadOff'), '1 1 120px', 1024) : null),
+      h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'wrap' } }, text('topic', t('s.mqtt.topic'), '2 1 180px', 256), area('payload', payloadLabel, '2 1 160px'),
+        kind === 'toggle' ? area('payloadOff', t('s.mqtt.payloadOff'), '1 1 120px') : null),
       kind === 'button' ? null : h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'wrap' } }, text('stateKey', t('s.mqtt.stateKey'), '1 1 160px', 64),
         ...(kind === 'slider' ? [num('min', t('s.k.valueMin')), num('max', t('s.k.valueMax')), num('step', t('s.k.valueStep'))] : [])),
       h('div', { class: 'row', style: { gap: '10px', marginTop: '4px', flexWrap: 'wrap', alignItems: 'center' } }, qos, check('retain', t('s.mqtt.retain'), true), check('askFirst', t('s.mqtt.askFirst'))),
@@ -4724,7 +4728,7 @@ async function doSave() {
   // a subscription row the agent would drop is not saved: it is marked, and the page says so instead of reloading without it
   const badRow = $('mqttSubs').querySelector('input[aria-invalid="true"]');
   if (badRow) { toast(t('s.mqtt.subBad'), true); badRow.reportValidity(); return false; }
-  const badAction = $('mqttActions').querySelector('input[aria-invalid="true"]');
+  const badAction = $('mqttActions').querySelector('[aria-invalid="true"]');
   if (badAction) { toast(t('s.mqtt.actionBad'), true); badAction.reportValidity(); return false; }
   const headers = { 'Content-Type': 'application/json' };
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;

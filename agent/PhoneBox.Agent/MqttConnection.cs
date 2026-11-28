@@ -217,8 +217,9 @@ public sealed class MqttConnection(ConfigStore config, ILogger<MqttConnection> l
             _filters = [.. wanted, .. leftover];
             _filtersBySession[session] = _filters;
             if (wanted.Count > 0) await SubscribeAsync(client, wanted, ct);
-            _status = new(Connected, null, null);
+            // live before the state says connected: an action sent the moment it does finds the client
             _live = new(client, signature);
+            _status = new(Connected, null, null);
             connected();
             while (!ct.IsCancellationRequested && !lost.Task.IsCompleted && Signature(config.Get().Mqtt) == signature)
             {

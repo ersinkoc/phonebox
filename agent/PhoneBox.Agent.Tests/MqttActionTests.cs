@@ -61,8 +61,12 @@ public sealed class MqttActionTests : IDisposable
         public Task<MqttPublishResult> Publish(MqttAction a, string payload, CancellationToken _) { Sent.Add((a, payload)); return Task.FromResult(Answer); }
     }
 
-    private static Task<(int Status, string? Error)> Run(AgentConfig cfg, string id, string? value = null, PushStore? push = null, Publisher? publisher = null) =>
-        MqttActions.RunAsync(cfg, id, value, push, (publisher ?? new Publisher()).Publish, new ValueRateGate(), CancellationToken.None);
+    private const string Asking = "one/mq"; // the widget the phone names: page "one", widget "mq"
+
+    private static (int Status, string? Error) Status(MqttActions.Refusal? r) => r is null ? (200, null) : (r.Status, r.Error);
+
+    private static async Task<(int Status, string? Error)> Run(AgentConfig cfg, string id, string? value = null, PushStore? push = null, Publisher? publisher = null) =>
+        Status(await MqttActions.RunAsync(cfg, null, Asking, id, value, push, (publisher ?? new Publisher()).Publish, new ValueRateGate(), CancellationToken.None));
 
     // ---------------------------------------------------------------- the defaults the maintainer named
 
@@ -138,17 +142,76 @@ public sealed class MqttActionTests : IDisposable
     [Fact]
     public void OnlyAWidgetThatListsTheActionWithControlOnMaySendIt()
     {
-        Assert.True(MqttActions.Allowed(Config([Button()], Widget("door")), "door"));
-        Assert.True(MqttActions.Allowed(Config([Button()], Widget(" lamp , door ")), "door"));
-        Assert.False(MqttActions.Allowed(Config([Button()], Widget("door", control: null)), "door"));  // control is off by default
-        Assert.False(MqttActions.Allowed(Config([Button()], Widget("door", control: false)), "door"));
-        Assert.False(MqttActions.Allowed(Config([Button()], Widget("lamp")), "door"));                 // not listed
-        Assert.False(MqttActions.Allowed(Config([Button()]), "door"));                                 // no widget
+        Assert.True(MqttActions.Allowed(Config([Button()], Widget("door")), null, Asking, "door"));
+        Assert.True(MqttActions.Allowed(Config([Button()], Widget(" lamp , door ")), null, Asking, "door"));
+        Assert.False(MqttActions.Allowed(Config([Button()], Widget("door", control: null)), null, Asking, "door"));  // control is off by default
+        Assert.False(MqttActions.Allowed(Config([Button()], Widget("door", control: false)), null, Asking, "door"));
+        Assert.False(MqttActions.Allowed(Config([Button()], Widget("lamp")), null, Asking, "door"));                 // not listed
+        Assert.False(MqttActions.Allowed(Config([Button()]), null, Asking, "door"));                                 // no widget
         var hidden = Config([Button()], Widget("door"));
         hidden.Pages[0].Enabled = false;                                                               // a page that is off
-        Assert.False(MqttActions.Allowed(hidden, "door"));
+        Assert.False(MqttActions.Allowed(hidden, null, Asking, "door"));
         var other = Config([Button()], new WidgetConfig { Type = "push", Options = new() { ["actions"] = Json("door"), ["control"] = Json(true) } });
-        Assert.False(MqttActions.Allowed(other, "door"));                                              // another kind of widget
+        Assert.False(MqttActions.Allowed(other, null, Asking, "door"));                                              // another kind of widget
+    }
+
+    [Fact]
+    public void OnlyTheAskingWidgetDecidesNotAnotherOneThatListsTheSameAction()
+    {
+        // two widgets list "door"; only the first may control it. A request from the second is refused
+        var cfg = Config([Button()], Widget("door"), Widget("door", control: false));
+        cfg.Pages[0].Widgets![1].Id = "mq2";
+        Assert.True(MqttActions.Allowed(cfg, null, "one/mq", "door"));
+        Assert.False(MqttActions.Allowed(cfg, null, "one/mq2", "door"));
+        Assert.False(MqttActions.Allowed(cfg, null, null, "door"));          // no widget named
+        Assert.False(MqttActions.Allowed(cfg, null, "one/nope", "door"));    // a widget that is not there
+        Assert.False(MqttActions.Allowed(cfg, null, "two/mq", "door"));      // on a page that is not there
+    }
+
+    [Fact]
+    public void APhoneCannotUseAWidgetOnAPageItDoesNotShow()
+    {
+        var cfg = Config([Button()], Widget("door"));
+        cfg.Pages.Add(new PageConfig { Id = "two", Widgets = [] });
+        cfg.Phones = [new PhoneConfig { Id = "tablet", Pages = ["two"] }]; // this phone shows only page "two"
+        Assert.True(MqttActions.Allowed(cfg, null, Asking, "door"));         // the default phone shows page "one"
+        Assert.False(MqttActions.Allowed(cfg, "tablet", Asking, "door"));
+        // and what it gets matches: no action for that phone
+        Assert.DoesNotContain("mqttActions", JsonSerializer.Serialize(cfg.ToPublic("tablet"), ConfigStore.WriteOpts));
+    }
+
+    [Fact]
+    public void AMessageOverTheLimitDropsTheActionInsteadOfBeingCut()
+    {
+        var c = MqttConfig.Normalized(new MqttConfig
+        {
+            Actions =
+            [
+                Button(id: "long", payload: new string('x', MqttConfig.MaxMessage + 1)),
+                new MqttAction { Id = "longoff", Kind = MqttAction.Toggle, Topic = "a/b", Payload = "ON", PayloadOff = new string('y', MqttConfig.MaxMessage + 1), StateKey = "s" },
+                Button(id: "fits", payload: new string('z', MqttConfig.MaxMessage)),
+            ],
+        });
+        Assert.Equal(["fits"], c.Actions.Select(a => a.Id));
+        Assert.Equal(MqttConfig.MaxMessage, c.Actions[0].Payload!.Length);
+    }
+
+    [Fact]
+    public async Task EachRefusalHasACodeThePhoneCanTranslate()
+    {
+        var push = NewPush();
+        var codes = new List<string?>();
+        async Task Add(AgentConfig cfg, string id, string? value = null, MqttPublishResult answer = MqttPublishResult.Sent, ValueRateGate? gate = null) =>
+            codes.Add((await MqttActions.RunAsync(cfg, null, Asking, id, value, push, new Publisher { Answer = answer }.Publish, gate ?? new ValueRateGate(), CancellationToken.None))?.Code);
+        await Add(Config([Button()], Widget("door", control: false)), "door");
+        await Add(Config([Button()], Widget("door")), "door", "1");
+        await Add(Config([Toggle()], Widget("lamp")), "lamp");
+        await Add(Config([Button()], Widget("door")), "door", answer: MqttPublishResult.NotConnected);
+        await Add(Config([Button()], Widget("door")), "door", answer: MqttPublishResult.Refused);
+        var gate = new ValueRateGate();
+        for (var i = 0; i <= ValueRateGate.PerSecond; i++) await Add(Config([Button()], Widget("door")), "door", gate: gate);
+        Assert.Equal(["not-allowed", "value", "state-unknown", "not-connected", "refused"], codes.Take(5));
+        Assert.Equal("rate", codes.Last());
     }
 
     [Fact]
@@ -238,7 +301,7 @@ public sealed class MqttActionTests : IDisposable
         var publisher = new Publisher();
         var results = new List<int>();
         for (var i = 0; i < ValueRateGate.PerSecond + 2; i++)
-            results.Add((await MqttActions.RunAsync(cfg, "door", null, null, publisher.Publish, gate, CancellationToken.None)).Status);
+            results.Add(Status(await MqttActions.RunAsync(cfg, null, Asking, "door", null, null, publisher.Publish, gate, CancellationToken.None)).Status);
         Assert.Equal(ValueRateGate.PerSecond, results.Count(s => s == 200));
         Assert.Contains(429, results);
         Assert.Equal(ValueRateGate.PerSecond, publisher.Sent.Count);
@@ -335,8 +398,8 @@ public sealed class MqttActionTests : IDisposable
             var cfg = store.Get();
             var replies = new List<(int, string?)>
             {
-                await MqttActions.RunAsync(cfg, "door", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None),
-                await MqttActions.RunAsync(cfg, "q1", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None),
+                Status(await MqttActions.RunAsync(cfg, null, Asking, "door", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None)),
+                Status(await MqttActions.RunAsync(cfg, null, Asking, "q1", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None)),
             };
             Assert.All(replies, r => Assert.Equal(200, r.Item1));
             await Until(() => { lock (broker.Published) return broker.Published.Count >= 2; }, "the messages at the broker");
@@ -361,7 +424,7 @@ public sealed class MqttActionTests : IDisposable
         await connection.StartAsync(CancellationToken.None);
         try
         {
-            Assert.Equal((409, "MQTT is not connected."), await MqttActions.RunAsync(store.Get(), "door", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None));
+            Assert.Equal((409, "MQTT is not connected."), Status(await MqttActions.RunAsync(store.Get(), null, Asking, "door", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None)));
         }
         finally { await connection.StopAsync(CancellationToken.None); }
     }
@@ -378,7 +441,7 @@ public sealed class MqttActionTests : IDisposable
             await Until(() => connection.Status.State == MqttConnection.Connected, "the connection");
             // a new action: the subscriptions and the connection have nothing to do with it
             Assert.Null(store.Save(JsonSerializer.Serialize(new { mqtt = Mqtt(broker.Port, Button(), Button(id: "lamp2", topic: "home/lamp2")), pages = new[] { new { id = "one", widgets = new[] { Widget("door, lamp2") } } } }, ConfigStore.WriteOpts)));
-            var (status, _) = await MqttActions.RunAsync(store.Get(), "lamp2", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None);
+            var (status, _) = Status(await MqttActions.RunAsync(store.Get(), null, Asking, "lamp2", null, null, connection.PublishAsync, new ValueRateGate(), CancellationToken.None));
             Assert.Equal(200, status);
             await Task.Delay(1500); // a reconnect would have logged in again by now
             lock (broker.Logins) Assert.Single(broker.Logins);

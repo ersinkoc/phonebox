@@ -137,15 +137,18 @@ In **Settings › General › MQTT**, under **Actions**, each row is something t
 - **The phone sends only the ID.** The topic, the messages, the QoS and the retain flag are set here and stay on this
   computer; the phone gets an action's ID, name, kind, range, state key and whether to ask first, and only for the actions
   an MQTT widget on a page it shows lists with **Allow MQTT actions from the phone** on. It sends
-  `POST /api/mqtt/action/<id>` (with `?value=` for a slider), on the computer, over USB or over Wi-Fi with the phone's key
-  (never the webhook key), and the agent runs it only if such a widget, on an enabled page, lists it.
+  `POST /api/mqtt/action/<id>?widget=<page>/<widget>` (with `&value=` for a slider), on the computer, over USB or over
+  Wi-Fi with the phone's key (never the webhook key). The agent runs it only for that widget: it must be on an enabled page
+  this phone shows, have the option on and list the action. Another widget that lists the same action, or one on another
+  phone's pages, decides nothing for it.
 - **A toggle** sends its off message when its state key's value is on (`true`, a number other than 0, or text other than
   `0`, `false`, `off` or `no`, like a toggle shortcut) and its on message otherwise. While the state key has no value it
   sends nothing and the phone says the state is not known yet: guessing could open a lock that is open already.
 - **A slider** sends a plain number (such as `37` or `-2.5`), clamped into its range and moved to the nearest step, in place
   of `{value}`; it is sent when you let go.
 - At most 4 messages a second for one action; a row that breaks a rule is marked in the settings page and is not saved,
-  and there are at most 32 actions. Changing an action does not reconnect.
+  and there are at most 32 actions. A message is at most 1024 characters: a longer one (in a hand-edited `config.json`)
+  drops its action rather than being cut. Changing an action does not reconnect.
 
 ## The status
 

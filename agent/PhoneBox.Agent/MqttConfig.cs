@@ -140,6 +140,8 @@ public sealed class MqttConfig
             if (result.Count >= MaxActions) break;
             if (a?.Id?.Trim() is not { } id || !PushStore.ValidKey(id) || a.Topic?.Trim() is not { } topic || !ValidTopic(topic)) continue;
             var kind = (a.Kind ?? MqttAction.Button).Trim().ToLowerInvariant();
+            // a message over the limit drops the action: cut, it could publish half a JSON object or half a character
+            if (a.Payload?.Length > MaxMessage || a.PayloadOff?.Length > MaxMessage) continue;
             var payload = Message(a.Payload) ?? "";
             var stateKey = a.StateKey?.Trim() is { Length: > 0 } k ? k : null;
             if (stateKey is not null && !PushStore.ValidKey(stateKey)) continue;
@@ -171,8 +173,11 @@ public sealed class MqttConfig
         return result;
     }
 
-    // a message is sent as it is: not trimmed, new lines stay
-    private static string? Message(string? text) => string.IsNullOrEmpty(text) ? null : text.Length > 1024 ? text[..1024] : text;
+    /// <summary>The longest action message, in characters (the settings page caps the field there too).</summary>
+    public const int MaxMessage = 1024;
+
+    // a message is sent as it is: not trimmed, new lines stay (one over the limit drops its action, above)
+    private static string? Message(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
     /// <summary>A topic to publish to: no wildcard, no control character, and not one of the broker's own ($SYS…).</summary>
     internal static bool ValidTopic(string topic) =>

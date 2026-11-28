@@ -220,8 +220,9 @@
 - **MQTT, fourth step: actions** (Settings › General › MQTT › Actions and the MQTT widget, #732,
   [t7spotter](https://github.com/t7spotter)): buttons, toggles and sliders that publish what you define on the computer
   (topic, message, QoS, retain). The phone sends only an action's ID, and a slider its number, which the agent checks,
-  clamps into the range and puts in place of `{value}`; the agent runs an action only for an MQTT widget that lists it with
-  its new **Allow MQTT actions from the phone** option on, which is off by default. **Ask first** is on for new actions (a
+  clamps into the range and puts in place of `{value}`; the agent runs an action only for the asking MQTT widget, on a
+  page that phone shows, when it lists the action and has its new **Allow MQTT actions from the phone** option on, which
+  is off by default. **Ask first** is on for new actions (a
   second tap on the phone), **retain** is off with a warning, a toggle sends nothing while its state is not known, and at
   most 4 messages a second go out for one action. The topics and messages never reach the phone, the log or the status.
   The settings page marks a row it cannot save. Strings in all 24 languages; documented in `docs/MQTT.md`.

@@ -242,9 +242,11 @@ test('a new action asks first, is not retained, and a row the agent would drop i
 });
 
 test('a saved action that does not mention ask first or retain shows them as the agent reads them', async ({ page }) => {
-  await open(page, config({ enabled: true, host: 'broker.local', actions: [{ id: 'door', kind: 'button', topic: 'home/door/set', payload: 'OPEN' }] }));
+  await open(page, config({ enabled: true, host: 'broker.local', actions: [{ id: 'door', kind: 'button', topic: 'home/door/set', payload: 'OPEN\n' }] }));
   const row = page.locator('#mqttActions .mqtt-action').first();
   await expect(row.getByRole('checkbox', { name: 'Ask first' })).toBeChecked();
   await expect(row.getByRole('checkbox', { name: 'Retain' })).not.toBeChecked();
+  // a message keeps its new line: it is a multi-line field, and the agent sends a message as it is
+  await expect(row.getByPlaceholder('Message', { exact: true })).toHaveValue('OPEN\n');
 });
 

@@ -809,19 +809,26 @@
       const c = await config();
       const id = decodeURIComponent(path.slice('/api/mqtt/action/'.length));
       const a = (c.mqtt?.actions || []).find((x) => x && x.id === id);
-      if (!a || !shownWidgets(c).some((w) => mqttControls(w) && mqttListed(w).includes(id))) return json({ error: 'This action is not on an MQTT widget that may control it.' }, 403);
+      // the asking widget only ("pageId/widgetId", or "pageId/stackId:cardId"), on an enabled page, as PanelWidgets.Find
+      const [pageId, widgetKey = ''] = String(q.get('widget') || '').split('/');
+      const [wid, cardId] = widgetKey.split(':');
+      const pg = (c.pages || []).find((p) => p.id === pageId && p.enabled !== false);
+      let asking = pg && (pg.widgets || []).find((x) => x.id === wid);
+      if (asking && cardId !== undefined) asking = asking.type === 'stack' ? (asking.options?.widgets || []).find((x) => x.id === cardId && x.enabled !== false) : null;
+      if (!a || !asking || !mqttControls(asking) || !mqttListed(asking).includes(id)) return json({ error: 'This action is not on an MQTT widget that may control it.', code: 'not-allowed' }, 403);
       const value = q.get('value');
       const kind = a.kind || 'button';
-      if (kind !== 'slider' && value !== null) return json({ error: 'This action takes no value.' }, 400);
-      const setState = (data) => { if (a.stateKey) setPush(a.stateKey, data); };
+      if (kind !== 'slider' && value !== null) return json({ error: 'This action takes no value.', code: 'value' }, 400);
+      // the new state reaches the other tabs too, as a pushed value does
+      const setState = (data) => { if (!a.stateKey) return; setPush(a.stateKey, data); bc.postMessage({ type: 'push', key: a.stateKey, value: data, ttl: null }); };
       if (kind === 'toggle') {
-        const item = push[a.stateKey];
-        if (!item) return json({ error: 'The state of this toggle is not known yet.' }, 409);
+        const item = livePush()[a.stateKey]; // an expired state is no state
+        if (!item) return json({ error: 'The state of this toggle is not known yet.', code: 'state-unknown' }, 409);
         let d = item.data; if (d && typeof d === 'object' && 'value' in d) d = d.value;
         const on = d === true || (typeof d === 'number' && d !== 0) || (typeof d === 'string' && d.length > 0 && !['0', 'false', 'off', 'no'].includes(d.toLowerCase()));
         setState(on ? (a.payloadOff || 'OFF') : (a.payload || 'ON'));
       } else if (kind === 'slider') {
-        if (value === null || !/^-?[0-9]{1,15}(\.[0-9]{1,12})?$/.test(value)) return json({ error: 'The value must be a plain number, such as 37 or -2.5.' }, 400);
+        if (value === null || !/^-?[0-9]{1,15}(\.[0-9]{1,12})?$/.test(value)) return json({ error: 'The value must be a plain number, such as 37 or -2.5.', code: 'value' }, 400);
         const r = a.range || {}; const min = r.min ?? 0, max = r.max ?? 100, step = r.step || 1;
         setState(Math.min(max, Math.max(min, min + Math.round((Math.min(max, Math.max(min, +value)) - min) / step) * step)));
       }

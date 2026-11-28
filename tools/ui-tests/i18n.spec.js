@@ -606,7 +606,9 @@ test('every MQTT widget string is translated and not copied English', async ({ p
       'Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)',
       'Allow MQTT actions from the phone',
     ];
-    const panel = ['Last message', 'Turn on MQTT in Settings › General › MQTT.', 'Tap again to send', 'Send {value}', 'Could not send it'];
+    const panel = ['Last message', 'Turn on MQTT in Settings › General › MQTT.', 'Tap again to send', 'Send {value}', 'Could not send it',
+      // the agent's refusals by their code
+      'This widget may not send this action.', 'MQTT is not connected.', 'The state of this toggle is not known yet.', 'Too many taps. Try again in a moment.', 'The broker did not take the message.'];
     return I18n.LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) => {
       const check = (dict, k) => {
         const v = (dict || {})[k];
