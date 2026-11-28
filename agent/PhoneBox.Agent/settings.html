@@ -4737,10 +4737,12 @@ $('updApply').onclick = async () => {
   toast(t('s.js.updating'));
   // why nothing was installed: the card is far down General, and the header button is on every section. Apply answers
   // before the run is over, and an earlier failure stays in status.error until a retry succeeds, so wait for the end.
-  for (let i = 0; i < 60; i++) {
+  // No limit on a run that is still going: every download and install in it has its own time limit, so it ends. Only an
+  // agent that stays unreachable (it did not come back after a restart) ends the wait.
+  for (let misses = 0; misses < 30;) {
     await new Promise((r) => setTimeout(r, 1000));
     let status;
-    try { ({ status } = await (await fetch('/api/update')).json()); } catch (_) { continue; } // the agent is restarting
+    try { ({ status } = await (await fetch('/api/update')).json()); misses = 0; } catch (_) { misses++; continue; } // the agent is restarting
     if (status.state !== 'idle' && status.state !== 'restarting') continue;
     await loadInfo();
     if (status.error) toast(status.error, true);

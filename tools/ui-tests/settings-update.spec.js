@@ -96,3 +96,23 @@ test('a retry that is still running does not show the earlier failure', async ({
   expect(await page.evaluate(() => window.toasts)).not.toContain('The earlier failure.');
   await expect(top).toBeEnabled();
 });
+
+test('a run longer than a minute still ends with its error', async ({ page }) => {
+  // the APK download alone may take up to five minutes; a fixed number of polls would give up before it is done
+  await page.clock.install();
+  const top = await open(page, status({ appUpdate: true }));
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.polls = 0;
+    window.fetch = (url, options) => {
+      if (String(url) === '/api/update') {
+        const done = ++window.polls > 90;
+        window.updateStatus = { ...window.updateStatus, state: done ? 'idle' : 'updating phone app', error: done ? 'The late failure.' : null };
+      }
+      return original(url, options);
+    };
+  });
+  await top.click();
+  await page.clock.runFor(100_000);
+  await expect(page.locator('#toast')).toContainText('The late failure.');
+});
