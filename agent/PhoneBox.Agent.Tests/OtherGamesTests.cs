@@ -567,12 +567,12 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void WithStartingGamesOffNoGameFoundOutsideSteamStarts()
     {
-        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         // "Let the phone start games" off: the library is only shown, whatever the option for the games found here says
         var game = Program("Old Fort");
         foreach (var options in new[] { "{}", """{"allowLaunchOthers":true}""", """{"allowLaunch":false,"allowLaunchOthers":true}""" })
             Assert.Equal("off", Games(Config(options), game).Launch(null, "p/w", game.Id)?.Code);
         Assert.Empty(_started);
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         Assert.Null(Games(Config(BothOn), game).Launch(null, "p/w", game.Id));
         Assert.Single(_started);
     }
@@ -580,7 +580,6 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void OnlyAGameOfTheListStartsAndOnlyByItsId()
     {
-        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         var game = Program("Old Fort");
         var on = Games(Config(BothOn), game);
         Assert.Equal("notinstalled", on.Launch(null, "p/w", "x:0000000000000000")?.Code);
@@ -589,6 +588,7 @@ public class OtherGamesTests : IDisposable
         Assert.Equal("notinstalled", on.Launch(null, "p/w", game.Id + " & calc")?.Code);
         Assert.Empty(_started);
 
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         Assert.Null(on.Launch(null, "p/w", game.Id));
         var psi = Assert.Single(_started);
         Assert.Equal(Path.GetFullPath(game.Exe!), psi.FileName);
@@ -967,13 +967,13 @@ public class OtherGamesTests : IDisposable
     [Fact]
     public void ASystemProgramPassesAndAFolderAnotherAccountMayChangeDoesNot()
     {
-        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
         if (!OperatingSystem.IsWindows()) return; // Windows permissions
         // the drive's root, Windows and System32 are owned and changed by trusted accounts only
         var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
         Assert.Null(OtherGames.Unsafe(Environment.SystemDirectory, cmd));
         var dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
         if (File.Exists(dotnet)) Assert.Null(OtherGames.Unsafe(Path.GetDirectoryName(dotnet)!, dotnet));
+        if (!LaunchableHere()) return; // this machine's own test folder is refused (see LaunchableHere)
 
         // a folder in your own profile where one other standard account (not a broad group) may modify
         var game = Program("Lent Game");
