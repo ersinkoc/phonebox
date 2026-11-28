@@ -33,12 +33,18 @@ public sealed class LanPortProblemTests
             probe.Start();
             var port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
-            Assert.Null(Lan.PortProblem(port));
+            // the same race can take the port before the check, which then rightly says "in-use": try another port.
+            // Any other answer is a real failure.
+            if (Lan.PortProblem(port) is { } problem)
+            {
+                Assert.Equal("in-use", problem);
+                continue;
+            }
             // the check gives the port back: the agent can listen on it right after
             var again = new TcpListener(IPAddress.Any, port);
             try { again.Start(); again.Stop(); return; }
             catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse) { last = ex; }
         }
-        Assert.Fail("the port stayed taken after the check on every attempt: " + last?.Message);
+        Assert.Fail("no free port stayed free around the check in five attempts: " + last?.Message);
     }
 }
