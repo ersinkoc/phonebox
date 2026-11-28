@@ -312,7 +312,11 @@ public sealed partial class ControlDeck : BackgroundService
                     }
                     break;
                 case "desktop": ok = value is -1 or 1 && await _native.PlatformAction("desktop", "", null, value.Value, ct); break;
-                case "power-plan": ok = _native.PowerPlans().Any(p => p.Id == id) && await _native.PlatformAction("power-plan", id, null, 0, ct); break;
+                case "power-plan":
+                    ok = _native.PowerPlans().Any(p => p.Id == id) && await _native.PlatformAction("power-plan", id, null, 0, ct);
+                    // shown at once: the next read of the plans can be up to a minute away (#821)
+                    if (ok) lock (_state) _plans = _plans.Select(p => p with { State = p.Id == id ? "Active" : "Available" }).ToArray();
+                    break;
                 case "power-arm":
                     if (!_config.Get().Controls.AllowPower || id is not ("sleep" or "restart" or "shutdown")) return new(false, "Enable power controls in desktop settings");
                     return new(true, Lease: _power.Arm(id));
