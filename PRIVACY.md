@@ -118,10 +118,14 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   one, and a file someone else wrote at that path is left alone. While those switches are on, the extension sends the
   agent, on `127.0.0.1` only, each `bash`, `write` and `edit` tool call of that session: the tool name, its arguments
   (the command, the file path and its content or the edit) and the working folder. Every other tool call makes no
-  request. What comes back is one word — allow or deny — and a Deny blocks the call on this computer; anything else
-  (no phone, no answer within the card's seconds, PhoneBox closed) leaves the call alone, so the extension can stop a
-  tool but never run one. Nothing is stored or logged. *Remove hook* deletes the file. A Pi session that already loaded
-  the hook can keep sending permission requests to PhoneBox until it runs `/reload` or restarts.
+  request. What reaches the phone is what the card shows: the command, the file path and its content or the edit, plus
+  the working folder. The extension posts whenever it is installed and PhoneBox runs; while that agent's switch is
+  off, the agent drops the request and no card is shown. What comes back is `{ block, reason }` or nothing: only a
+  Deny blocks the call on this computer, and every other answer (Allow, no phone, no answer within the card's seconds,
+  PhoneBox closed) leaves the call alone, so the extension can stop a tool but never run one. PhoneBox keeps nothing
+  from this beyond its own log line naming the tool and the project: the command, the path and the content are never
+  stored or logged. *Remove hook* deletes the file; a Pi session that already loaded the hook keeps sending until it
+  runs `/reload` or restarts.
 - **llama-swap stats** (off by default; **Settings › General › llama-swap stats**): while a server address is set, the
   agent asks the [llama-swap](https://github.com/mostlygeek/llama-swap) router you point it at (its `/api/version`,
   `/v1/models` and `/api/metrics/activity` endpoints) on a configurable interval (default: every minute), and keeps
