@@ -8,17 +8,34 @@ import { W } from '../registry.js';
 /**
  * Standard calculation methods.
  * `fajr` / `isha` are solar depression angles in degrees below the horizon.
- * `ishaMin` is a fixed interval in minutes after Maghrib (used by Umm al-Qura).
+ * `ishaMin` is a fixed interval in minutes after Maghrib (used by Umm al-Qura; `ishaRamadanMin` during Ramadan).
  * `offsets` are fixed minute adjustments applied to the computed times (used by Diyanet).
  */
 export const PRAYER_METHODS = {
   mwl: { name: 'Muslim World League', fajr: 18.0, isha: 17.0 },
   isna: { name: 'ISNA', fajr: 15.0, isha: 15.0 },
   egypt: { name: 'Egyptian General Authority', fajr: 19.5, isha: 17.5 },
-  makkah: { name: 'Umm al-Qura', fajr: 18.5, ishaMin: 90 },
+  makkah: { name: 'Umm al-Qura', fajr: 18.5, ishaMin: 90, ishaRamadanMin: 120 },
   diyanet: { name: 'Diyanet', fajr: 18.0, isha: 17.0, offsets: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 } },
   karachi: { name: 'Karachi', fajr: 18.0, isha: 18.0 },
 };
+
+let ramadanFmt;
+// Returns true during Hijri month 9 (Ramadan) using the Umm al-Qura calendar,
+// falling back to false if the WebView lacks Islamic calendar support.
+function isRamadan(date) {
+  try {
+    if (ramadanFmt === undefined) {
+      const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { month: 'numeric' });
+      const cal = fmt.resolvedOptions().calendar || '';
+      ramadanFmt = cal.indexOf('islamic') !== -1 ? fmt : null;
+    }
+    return ramadanFmt ? ramadanFmt.format(date) === '9' : false;
+  } catch (_) {
+    ramadanFmt = null;
+    return false;
+  }
+}
 
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
@@ -137,6 +154,10 @@ export function computePrayerTimes(date, lat, lon, options) {
     return noon + (ccw ? -dt : dt);
   };
 
+  const fixedIshaMin = method.ishaMin != null
+    ? (method.ishaRamadanMin != null && isRamadan(new Date(y, m - 1, d, 12, 0, 0)) ? method.ishaRamadanMin : method.ishaMin)
+    : null;
+
   // Iterative pass: start from typical day fractions, then refine using the first-pass times.
   const pass = (t) => {
     const dhuhr = midDay(t.dhuhr);
@@ -146,8 +167,8 @@ export function computePrayerTimes(date, lat, lon, options) {
     const asrAngle = -acotD(asrFactor + tanD(Math.abs(lat - declAsr)));
     const asr = sunAngleTime(asrAngle, t.asr, false);
     const fajr = sunAngleTime(method.fajr, t.fajr, true);
-    const isha = method.ishaMin != null
-      ? sunset + method.ishaMin / 60
+    const isha = fixedIshaMin != null
+      ? sunset + fixedIshaMin / 60
       : sunAngleTime(method.isha, t.isha, false);
     return { fajr, sunrise, dhuhr, asr, sunset, isha };
   };
@@ -175,8 +196,8 @@ export function computePrayerTimes(date, lat, lon, options) {
   if (!Number.isFinite(times.fajr) || fixHour(times.sunrise - times.fajr) > fajrLimit) {
     times.fajr = times.sunrise - fajrLimit;
   }
-  if (method.ishaMin != null) {
-    times.isha = times.sunset + method.ishaMin / 60;
+  if (fixedIshaMin != null) {
+    times.isha = times.sunset + fixedIshaMin / 60;
   } else {
     const ishaLimit = highLatPortion(highLat, method.isha) * night;
     if (!Number.isFinite(times.isha) || fixHour(times.isha - times.sunset) > ishaLimit) {

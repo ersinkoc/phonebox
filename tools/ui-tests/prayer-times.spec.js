@@ -38,8 +38,13 @@ test('computed prayer times match published tables for Cairo, Mecca, New York, I
       method: 'egypt', asr: 'standard', tzHours: 2,
     }));
 
-    // Mecca, Saudi Arabia — 2026-06-21 (summer solstice), UTC+3, Umm al-Qura (18.5° / +90 min)
+    // Mecca, Saudi Arabia — 2026-06-21 (non-Ramadan), UTC+3, Umm al-Qura (18.5° / +90 min)
     const mecca = pack(computePrayerTimes(new Date(2026, 5, 21, 12, 0, 0), 21.4225, 39.8262, {
+      method: 'makkah', asr: 'standard', tzHours: 3,
+    }));
+
+    // Mecca, Saudi Arabia — 2027-02-15 (8 Ramadan 1448), UTC+3, Umm al-Qura (+120 min in Ramadan)
+    const meccaRamadan = pack(computePrayerTimes(new Date(2027, 1, 15, 12, 0, 0), 21.4225, 39.8262, {
       method: 'makkah', asr: 'standard', tzHours: 3,
     }));
 
@@ -78,6 +83,7 @@ test('computed prayer times match published tables for Cairo, Mecca, New York, I
       diyanetName: PRAYER_METHODS.diyanet.name,
       cairo,
       mecca,
+      meccaRamadan,
       nyStd,
       nyHanafi,
       istMwl,
@@ -114,6 +120,11 @@ test('computed prayer times match published tables for Cairo, Mecca, New York, I
   near(results.mecca.asr, 15, 42);
   near(results.mecca.maghrib, 19, 6);
   expect(results.mecca.isha - results.mecca.maghrib).toBe(90);
+
+  // Published Mecca 2027-02-15 (8 Ramadan 1448, Umm al-Qura +120m): Maghrib 18:18, Isha 20:18
+  near(results.meccaRamadan.maghrib, 18, 18);
+  near(results.meccaRamadan.isha, 20, 18);
+  expect(results.meccaRamadan.isha - results.meccaRamadan.maghrib).toBe(120);
 
   // Published New York 2026-01-15 (ISNA 15/15): Fajr 05:57, Sunrise 07:19, Dhuhr 12:05, Asr 14:32 (Hanafi ~15:09), Maghrib 16:52, Isha 18:14
   near(results.nyStd.fajr, 5, 57);
@@ -238,31 +249,35 @@ test('widget renders schedule, location label, optional Sunrise, 12h format, mis
   expect(errors).toEqual([]);
 });
 
-test('after Isha today Fajr is not highlighted, and polar day marks times as estimated', async ({ page }) => {
-  await page.addInitScript(() => {
-    // Pin to 2026-06-21 23:30 local time (after Isha in Cairo, and polar midnight sun in Tromsø)
-    const FIXED = new Date(2026, 5, 21, 23, 30, 0).getTime();
-    const RealDate = Date;
-    window.Date = class extends RealDate {
-      constructor(...args) { super(...(args.length ? args : [FIXED])); }
-      static now() { return FIXED; }
-    };
-  });
+test.describe('after Isha and polar day', () => {
+  test.use({ timezoneId: 'Africa/Cairo' });
 
-  await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'egypt' } }], {
-    display: { hour12: false },
-    weather: { city: 'Cairo', lat: 30.0444, lon: 31.2357 },
-  });
-  const w = page.locator('.w-prayer-times');
-  await expect(w.locator('.pt-next-name')).toHaveText('Fajr');
-  await expect(w.locator('.pt-row.now')).toHaveCount(0);
+  test('after Isha today Fajr is not highlighted, and polar day marks times as estimated', async ({ page }) => {
+    await page.addInitScript(() => {
+      // Pin to 2026-06-21 23:30 local time (after Isha in Cairo, and polar midnight sun in Tromsø)
+      const FIXED = new Date(2026, 5, 21, 23, 30, 0).getTime();
+      const RealDate = Date;
+      window.Date = class extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [FIXED])); }
+        static now() { return FIXED; }
+      };
+    });
 
-  // Tromsø in June: estimated notice visible and times prefixed with ~
-  await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'mwl' } }], {
-    display: { hour12: false },
-    weather: { city: 'Tromsø', lat: 69.6492, lon: 18.9553 },
+    await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'egypt' } }], {
+      display: { hour12: false },
+      weather: { city: 'Cairo', lat: 30.0444, lon: 31.2357 },
+    });
+    const w = page.locator('.w-prayer-times');
+    await expect(w.locator('.pt-next-name')).toHaveText('Fajr');
+    await expect(w.locator('.pt-row.now')).toHaveCount(0);
+
+    // Tromsø in June: estimated notice visible and times prefixed with ~
+    await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'mwl' } }], {
+      display: { hour12: false },
+      weather: { city: 'Tromsø', lat: 69.6492, lon: 18.9553 },
+    });
+    await expect(w.locator('.pt-est')).toBeVisible();
+    await expect(w.locator('.pt-est')).toHaveText('Estimated (polar day/night)');
+    await expect(w.locator('.pt-v').first()).toHaveText(/^~/);
   });
-  await expect(w.locator('.pt-est')).toBeVisible();
-  await expect(w.locator('.pt-est')).toHaveText('Estimated (polar day/night)');
-  await expect(w.locator('.pt-v').first()).toHaveText(/^~/);
 });
