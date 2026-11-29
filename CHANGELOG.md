@@ -7,8 +7,9 @@
   limit, only when the list is read again). Only the launchers' own records are read; no drive is looked through. With
   both *Let the phone start games* and *Let the phone start the games found outside Steam* on (both off by default), a
   game starts only through its launcher's address (`heroic://launch?appName=…&runner=…`, `lutris:rungameid/<id>`),
-  handed to `xdg-open` as one argument, after checking its id against the list found and that its folder is still
-  there. ([mikicolmena](https://github.com/mikicolmena))
+  handed as one argument to the copy of the launcher that listed it (a Flatpak through `flatpak run`, the native
+  Lutris itself, the native Heroic through `xdg-open`), after checking its id against the list found and that its
+  folder is still there. ([mikicolmena](https://github.com/mikicolmena))
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every

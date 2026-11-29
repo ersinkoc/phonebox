@@ -807,7 +807,7 @@ public sealed partial class OtherGames(ConfigStore config, ILogger<OtherGames> l
         }
         try
         {
-            StartProcess(g.Url is not null ? UrlStart(g.Url)
+            StartProcess(g.Url is not null ? UrlStart(g.Url, g.Source)
                 : new ProcessStartInfo { FileName = exe!, WorkingDirectory = Path.GetDirectoryName(exe!)!, UseShellExecute = true });
             log.LogInformation("game started from the phone: {Name} ({Source})", g.Name, g.Source);
             return null;

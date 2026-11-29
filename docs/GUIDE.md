@@ -173,7 +173,8 @@ The games found outside Steam need, on top of **Let the phone start games**, an 
 **Let the phone start games** off, no game starts from the phone. With both on, the phone sends only the game's id
 (`x:` and a hash of its folder); the agent starts the game only if that id is in the list it found, either by the
 launcher's own link (Epic Games Launcher, Ubisoft Connect; on Linux `heroic://launch?…` and `lutris:rungameid/…`,
-handed to `xdg-open` as one argument, and always so: no Linux game is started by its program), or by the game's program in its folder, with no arguments
+handed as one argument to the copy of the launcher that listed the game: `flatpak run` for a Flatpak, otherwise the native
+Lutris or `xdg-open`; no Linux game is started by its program), or by the game's program in its folder, with no arguments
 and only when it is still an existing `.exe` inside that folder. Nothing from the request reaches the command.
 A program started by its path is checked again right before it starts, so that no account outside your own, SYSTEM,
 Administrators and TrustedInstaller can change it. No junction or symbolic link may be on its path, from the drive's root down to the program.

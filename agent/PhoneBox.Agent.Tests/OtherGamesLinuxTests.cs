@@ -90,6 +90,68 @@ public sealed class OtherGamesLinuxTests : IDisposable
         Assert.ThrowsAny<System.Text.Json.JsonException>(() => OtherGames.FromHeroic(broken).ToList());
     }
 
+    [Theory]
+    [InlineData("[]", null)]
+    [InlineData(null, "[]")]
+    [InlineData(null, """{"installed": {}}""")]
+    public void ARecordOfTheWrongShapeFailsTheLook(string? legendary, string? gog)
+    {
+        var heroic = Heroic(legendary, gog);
+        Assert.Throws<InvalidDataException>(() => OtherGames.FromHeroic(heroic).ToList());
+    }
+
+    [Fact]
+    public void ANewGogStoreHasNoGamesYet() => Assert.Empty(OtherGames.FromHeroic(Heroic(gog: "{}")));
+
+    [Fact]
+    public void AGogInfoFileThatIsNotAnObjectFallsBackToTheFolder()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var dir = Folder("Hollow Knight");
+        File.WriteAllText(Path.Combine(dir, "goggame-1308320804.info"), "[]");
+        var heroic = Heroic(gog: "{\"installed\": [{\"install_path\": " + J(dir) + ", \"appName\": \"1308320804\"}]}");
+        Assert.Equal("Hollow Knight", Assert.Single(OtherGames.FromHeroic(heroic)).Name);
+    }
+
+    [Fact]
+    public void ARecordThatCantBeReachedFailsTheLookRatherThanLosingTheGames()
+    {
+        if (!OperatingSystem.IsLinux() || Environment.UserName == "root") return; // root reads anything
+        var heroic = Heroic(legendary: "{}");
+        var store = Path.Combine(heroic, "legendaryConfig");
+        File.SetUnixFileMode(store, UnixFileMode.None); // no search permission
+        try { Assert.ThrowsAny<UnauthorizedAccessException>(() => OtherGames.FromHeroic(heroic).ToList()); }
+        finally { File.SetUnixFileMode(store, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+    }
+
+    [Fact]
+    public void TheCopyThatListedAGameStartsIt()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        static string? Which(string tool) => tool switch { "flatpak" => "/usr/bin/flatpak", "lutris" => "/usr/bin/lutris", _ => null };
+        var url = "lutris:rungameid/3";
+        Assert.Equal(["/usr/bin/flatpak", "run", "net.lutris.Lutris", url], Line(OtherGames.UrlStart(url, "lutris-flatpak", Which)));
+        Assert.Equal(["/usr/bin/lutris", url], Line(OtherGames.UrlStart(url, "lutris", Which)));
+        var heroic = "heroic://launch?appName=Quail&runner=legendary";
+        Assert.Equal(["/usr/bin/flatpak", "run", "com.heroicgameslauncher.hgl", heroic], Line(OtherGames.UrlStart(heroic, "heroic-flatpak", Which)));
+        Assert.Equal(["xdg-open", heroic], Line(OtherGames.UrlStart(heroic, "heroic", Which)));
+        Assert.Equal(["xdg-open", url], Line(OtherGames.UrlStart(url, "lutris", _ => null))); // the native one is gone
+        Assert.All([OtherGames.UrlStart(url, "lutris-flatpak", Which), OtherGames.UrlStart(heroic, "heroic", Which)], p => Assert.False(p.UseShellExecute));
+    }
+
+    private static List<string> Line(ProcessStartInfo p) => [p.FileName, .. p.ArgumentList];
+
+    [Fact]
+    public void TheFlatpaksGamesAreMarkedAsItsOwn()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var dir = Folder("Celeste");
+        var heroic = Heroic(legendary: "{\"Salt\": {\"app_name\": \"Salt\", \"title\": \"Celeste\", \"install_path\": " + J(dir) + "}}");
+        Assert.Equal("heroic-flatpak", Assert.Single(OtherGames.FromHeroic(heroic, flatpak: true)).Source);
+        var lutris = $$"""[{"id": 7, "name": "Celeste", "runner": "linux", "directory": {{J(dir)}}}]""";
+        Assert.Equal("lutris-flatpak", Assert.Single(OtherGames.FromLutris(lutris, flatpak: true)).Source);
+    }
+
     [Fact]
     public void LutrisListsItsGamesButNotTheOnesSteamRuns()
     {
