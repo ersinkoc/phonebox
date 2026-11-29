@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Settings page: it works again when it was last left on **Pages › Live preview**. In 0.10.0 the page showed but its
+  script stopped while loading, so the sidebar links, Save and Revert did nothing until the stage was switched back
+  in the browser's storage. A browser test now opens the page with the live preview saved (#889, #882,
+  [Pacoaldev](https://github.com/Pacoaldev); report by [summerchoojk](https://github.com/summerchoojk)).
+
 ## 0.10.0 — 2026-11-29
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
