@@ -156,8 +156,9 @@ internal sealed partial class KWinFrontWindow : IDisposable
 
     private void StopLocked()
     {
-        if (_scriptLoaded) _busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", ScriptName]);
-        _scriptLoaded = false;
+        // an unload that failed keeps the script ours: Idle and Dispose try again
+        if (_scriptLoaded && _busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", ScriptName]) is not null)
+            _scriptLoaded = false;
         _startPending = false;
         var watcher = _watcher;
         _watcher = null;

@@ -14,6 +14,7 @@ public sealed class KWinFrontWindowTests
         public bool Loaded;
         public bool CanWatch = true;
         public int StartFailures;
+        public int UnloadFailures;
         public long Clock;
 
         public KWinFrontWindow Create() => new(args =>
@@ -21,6 +22,7 @@ public sealed class KWinFrontWindowTests
             var call = string.Join(' ', args);
             Calls.Add(call);
             if (call.Contains(" loadScript ")) { Loaded = true; return "i 0"; }
+            if (call.Contains(" unloadScript ") && UnloadFailures > 0) { UnloadFailures--; return null; }
             if (call.Contains(" unloadScript ")) { var was = Loaded; Loaded = false; return was ? "b true" : "b false"; }
             if (call.Contains(" isScriptLoaded ")) return Loaded ? "b true" : "b false";
             if (call.EndsWith("org.kde.kwin.Scripting start") && StartFailures > 0) { StartFailures--; return null; }
@@ -132,6 +134,24 @@ public sealed class KWinFrontWindowTests
         f.Ended!();
         kwin.Dispose();
         Assert.False(f.Loaded);
+    }
+
+    [Fact]
+    public void AnUnloadThatFailedIsTriedAgain()
+    {
+        var f = new Fake();
+        var kwin = f.Create();
+        kwin.Current();
+        f.UnloadFailures = 1;
+        f.Clock = KWinFrontWindow.IdleMs;
+        kwin.Idle();
+        Assert.True(f.Loaded); // KWin didn't take it
+        kwin.Idle();
+        Assert.False(f.Loaded);
+        kwin.Current();
+        f.UnloadFailures = 1;
+        kwin.Dispose(); // the agent stops: one try
+        Assert.True(f.Loaded);
     }
 
     [Fact]
