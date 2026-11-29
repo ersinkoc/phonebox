@@ -281,10 +281,16 @@ internal sealed class PortableDeckNative(
         try { process = Process.Start(psi); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return null; }
         if (process is null) return null;
-        _ = process.StandardError.ReadToEndAsync();
-        return new(process.StandardOutput.BaseStream, () =>
+        // stderr drained and dropped, not kept in memory; both pipes closed on Stop, since Process.Dispose leaves the
+        // streams it handed out open until they are collected
+        var output = process.StandardOutput.BaseStream;
+        var errors = process.StandardError.BaseStream;
+        _ = errors.CopyToAsync(Stream.Null).ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+        return new(output, () =>
         {
             try { if (!process.HasExited) process.Kill(); } catch { }
+            try { output.Dispose(); } catch { }
+            try { errors.Dispose(); } catch { }
             process.Dispose();
         });
     }

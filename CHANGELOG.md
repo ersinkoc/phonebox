@@ -9,7 +9,9 @@
   16-bit stereo, without the silence, at most to two phones, as on Windows; parec stops as soon as the phone leaves, and
   a slow phone's oldest packets are dropped. On both systems the agent now listens only for a phone that shows a
   Listen to PC audio widget on an enabled page (the panel names it with `widget=`), and PRIVACY.md has a row for
-  listening. (#855, [mikicolmena](https://github.com/mikicolmena))
+  listening. **Listening needs the updated phone app:** the panel ships in the app, and an older one doesn't name its
+  widget, so with only the agent updated it gets "Listening is unavailable", on Windows too, until the app is updated
+  (#855, [mikicolmena](https://github.com/mikicolmena)).
 
 ## 0.10.0 — 2026-11-29
 
