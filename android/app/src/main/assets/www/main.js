@@ -2511,7 +2511,7 @@ export function openOverview() {
   // the computer's address on this Wi-Fi: typed, or searched for (only inside the Android app)
   const oc = $('ovConn');
   oc.hidden = PREVIEW || !bridge?.connectionSettings;
-  oc.replaceChildren(icon('wifi', 'm'), 'Wi-Fi');
+  oc.replaceChildren(icon('wifi', 'm'), t('status.wiFi'));
   // several paired computers: switch between them here (a USB cable always wins)
   const pcs = pairedPcs();
   $('ovPcs').replaceChildren(...(pcs.length > 1 ? pcs.map((pc) => {
