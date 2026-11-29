@@ -2038,3 +2038,19 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .ls-spd > span:last-child { font-size: 16px; white-space: normal; overflow: visible; text-overflow: clip; }
 .ls-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 7px rgba(16, 185, 129, .7); margin-inline-end: 6px; position: relative; top: 2px; }
 .ls-dot.on { background: #f59e0b; box-shadow: 0 0 7px rgba(245, 158, 11, .8); }
+
+/* Game and work tools (widgets/gametools.js) and Phone notifications: the card's inner padding, like the other widgets */
+.w-fps, .w-game-ping, .w-game-mode, .w-clipboard, .w-mouse-dpi, .w-local-music, .w-phone-notifs {
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-height: 0;
+}
+.w-fps .w-head, .w-game-ping .w-head, .w-clipboard .w-head, .w-mouse-dpi .w-head, .w-local-music .w-head { margin-bottom: 2px; }
+.w-fps .w-head .s-label, .w-game-ping .w-head .s-label, .w-clipboard .w-head .s-label, .w-mouse-dpi .w-head .s-label, .w-local-music .w-head .s-label { flex: 1; }
+/* the FPS number and its words sit in the middle of the card */
+.w-fps > div:last-child { align-items: center; text-align: center; }
+.w-game-mode { padding: 8px; }
+.w-phone-notifs .w-title { color: var(--c, var(--muted)); flex: 0 0 auto; }
+.w-phone-notifs .pn-list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+.w-phone-notifs .dc-note { margin-top: 0; color: inherit; }
+.w-phone-notifs .dc-note b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-phone-notifs .dc-note small { color: var(--muted); font-size: 10.5px; }
+.w-phone-notifs .empty { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; }
