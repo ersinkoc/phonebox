@@ -100,9 +100,19 @@ public sealed partial class ControlDeck : BackgroundService
     internal static bool MetersShown(AgentConfig config) =>
         config.Widgets(enabledPagesOnly: true).Any(w => MeterWidgets.Contains(w.Type));
 
+    /// <summary>Whether a phone's state request may start meters: read now, not from a config taken before an await, so a
+    /// request in flight while "Show sound levels on Linux" is turned off starts nothing.</summary>
+    private bool LevelsAllowed()
+    {
+        var c = _config.Get();
+        return c.Controls.LinuxLevels && MetersShown(c);
+    }
+
     private DeckAudio AudioForPhone(bool wantLevels = false)
     {
         if (wantLevels) _native.WantLevels();
+        // the switch is off (or no page shows meters): what a phone asked for before stops now, not after IdleMs
+        else if (!LevelsAllowed()) _native.DropLevels();
         return ByApplication(Audio());
     }
 
@@ -218,7 +228,7 @@ public sealed partial class ControlDeck : BackgroundService
         lock (_state) sleep = _sleep.Select(p => (object)new { id = p.Key, at = p.Value }).ToArray();
         return new
         {
-            platform = AppPaths.Os, audio = AudioForPhone(wantLevels: levels && c.Controls.LinuxLevels && MetersShown(c)), media, mediaError,
+            platform = AppPaths.Os, audio = AudioForPhone(wantLevels: levels && LevelsAllowed()), media, mediaError,
             monitors = _monitors, powerPlans = _plans, midi = _midi, hardwareLoading = _hardwareJob?.IsCompleted == false,
             actions = c.Controls.Actions.Where(a => a.Enabled).Select(Describe).ToArray(),
             shortcuts = c.Shortcuts.Select(DescribeShortcut),
