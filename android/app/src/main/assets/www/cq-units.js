@@ -159,7 +159,13 @@
       el.style.removeProperty('--pb-ch' + (1 - depth % 2));
       observer.observe(el);
     };
-    const unobserve = (el) => { watched.delete(el); observer.unobserve(el); };
+    const unobserve = (el) => { watched.delete(el); observer.unobserve(el); sizes.delete(el); };
+    // no longer a container (a key that lost its icon size): its children take the units from the container above again
+    const release = (el) => {
+      unobserve(el);
+      el.removeAttribute('data-pb-cq');
+      for (const p of ['--pb-cw0', '--pb-ch0', '--pb-cw1', '--pb-ch1']) el.style.removeProperty(p);
+    };
     const each = (node, fn) => {
       if (node.nodeType !== 1) return;
       if (node.matches(selector)) fn(node);
@@ -168,7 +174,11 @@
     each(document.documentElement, observe);
     new MutationObserver((records) => {
       for (const r of records) {
-        if (r.type === 'attributes') { if (r.target.matches(selector)) observe(r.target); continue; }
+        if (r.type === 'attributes') {
+          if (r.target.matches(selector)) observe(r.target);
+          else if (watched.has(r.target)) release(r.target);
+          continue;
+        }
         r.removedNodes.forEach((node) => each(node, unobserve));
         r.addedNodes.forEach((node) => each(node, observe));
       }

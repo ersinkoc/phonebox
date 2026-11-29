@@ -154,6 +154,16 @@ test('the widget font scale applies to the filled-in font sizes', async ({ conte
   await expectSameSizes(native, old);
 });
 
+test('a key that loses its icon size is no longer a container', async ({ context }) => {
+  const native = await panel(context, { size: { width: 1024, height: 600 } });
+  const old = await panel(context, { old: true, size: { width: 1024, height: 600 } });
+  await expectSameSizes(native, old);
+  // a cycle key showing a face without an icon size loses its k-isz-* class (setKeyFace); its icon then takes the
+  // units from the widget again
+  for (const page of [native, old]) await page.locator('.key.k-isz-m').evaluate((key) => key.classList.remove('k-isz-m'));
+  await expectSameSizes(native, old);
+});
+
 test('the fallbacks for engines without container units are removed once the units are filled in', async ({ context }) => {
   const old = await panel(context, { old: true, size: { width: 780, height: 360 } });
   await expect(old.locator('style[data-cq-units]').first()).toBeAttached();
