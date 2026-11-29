@@ -13,6 +13,7 @@ public sealed class KWinFrontWindowTests
         public int Watchers, Stopped;
         public bool Loaded;
         public bool CanWatch = true;
+        public int StartFailures;
         public long Clock;
 
         public KWinFrontWindow Create() => new(args =>
@@ -22,6 +23,7 @@ public sealed class KWinFrontWindowTests
             if (call.Contains(" loadScript ")) { Loaded = true; return "i 0"; }
             if (call.Contains(" unloadScript ")) { var was = Loaded; Loaded = false; return was ? "b true" : "b false"; }
             if (call.Contains(" isScriptLoaded ")) return Loaded ? "b true" : "b false";
+            if (call.EndsWith("org.kde.kwin.Scripting start") && StartFailures > 0) { StartFailures--; return null; }
             return "";
         }, (line, ended) =>
         {
@@ -76,7 +78,7 @@ public sealed class KWinFrontWindowTests
         kwin.Idle();
         Assert.False(f.Loaded);
         Assert.Equal(1, f.Stopped);
-        f.Clock += KWinFrontWindow.RetryMs;
+        f.Clock += 1000; // an idle stop is no failure: the next ask starts at once
         Assert.Null(kwin.Current()); // asked again: loaded again, and nothing stale
         Assert.True(f.Loaded);
         kwin.Dispose();
@@ -112,6 +114,63 @@ public sealed class KWinFrontWindowTests
         f.Clock = KWinFrontWindow.RetryMs;
         kwin.Current();
         Assert.Equal(2, f.Watchers);
+    }
+
+    [Fact]
+    public void AScriptLeftByAWatcherThatEndedIsStillUnloaded()
+    {
+        var f = new Fake();
+        var kwin = f.Create();
+        kwin.Current();
+        f.Ended!(); // dbus-monitor exited while KWin runs on
+        Assert.Equal(1, f.Stopped); // its process is released
+        Assert.True(f.Loaded);
+        f.Clock = KWinFrontWindow.IdleMs;
+        kwin.Idle();
+        Assert.False(f.Loaded);
+        kwin.Current();
+        f.Ended!();
+        kwin.Dispose();
+        Assert.False(f.Loaded);
+    }
+
+    [Fact]
+    public void AStartThatFailedIsTriedAgain()
+    {
+        var f = new Fake { StartFailures = 1 };
+        using var kwin = f.Create();
+        kwin.Current();
+        var starts = () => f.Calls.Count(c => c.EndsWith("org.kde.kwin.Scripting start"));
+        Assert.Equal(1, starts());
+        f.Clock = KWinFrontWindow.PendingRetryMs - 1;
+        kwin.Current();
+        Assert.Equal(1, starts());
+        f.Clock = KWinFrontWindow.PendingRetryMs;
+        kwin.Current(); // registered but never run: started again, though isScriptLoaded says true
+        Assert.Equal(2, starts());
+        f.Clock = KWinFrontWindow.PendingRetryMs * 3;
+        kwin.Current();
+        Assert.Equal(2, starts()); // it ran: back to the slow check
+    }
+
+    [Fact]
+    public void ALineFromAStoppedWatcherChangesNothing()
+    {
+        var f = new Fake();
+        var kwin = f.Create();
+        kwin.Current();
+        var old = f.Line!;
+        f.Clock = KWinFrontWindow.IdleMs;
+        kwin.Idle();
+        old("method call time=1 sender=:1.25 -> destination=net.oxog.PhoneBox.Front serial=9 path=/Front; interface=net.oxog.PhoneBox.Front; member=Active");
+        old("   string \"org.kde.konsole\"");
+        Assert.Null(kwin.Current()); // restarted by this ask; the late line was the stopped watcher's
+        old("method call time=1 sender=:1.25 -> destination=net.oxog.PhoneBox.Front serial=9 path=/Front; interface=net.oxog.PhoneBox.Front; member=Active");
+        old("   string \"org.kde.konsole\"");
+        Assert.Null(kwin.Current());
+        f.Report("firefox"); // the new watcher's
+        Assert.Equal("firefox", kwin.Current());
+        kwin.Dispose();
     }
 
     [Fact]
@@ -160,6 +219,9 @@ public sealed class KWinFrontWindowTests
     public void TheScriptReportsTheClassNeverTheTitle()
     {
         Assert.Contains("resourceClass", KWinFrontWindow.Script);
+        // Plasma 6's names, and Plasma 5.27's
+        Assert.Contains("workspace.windowActivated || workspace.clientActivated", KWinFrontWindow.Script);
+        Assert.Contains("workspace.activeClient", KWinFrontWindow.Script);
         Assert.DoesNotContain("caption", KWinFrontWindow.Script);
         Assert.Contains("sender='org.kde.KWin'", KWinFrontWindow.Match);
         Assert.Contains("interface='net.oxog.PhoneBox.Front'", KWinFrontWindow.Match);

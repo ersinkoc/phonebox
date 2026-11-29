@@ -22,14 +22,17 @@ internal sealed partial class KWinFrontWindow : IDisposable
     internal const int CheckMs = 60_000;
     /// <summary>A watcher that ended this soon is not started again before <see cref="RetryMs"/>.</summary>
     internal const int RetryMs = 30_000;
+    /// <summary>How soon a <c>start</c> that failed is tried again.</summary>
+    internal const int PendingRetryMs = 5_000;
 
     internal const string Script = $$"""
         // PhoneBox: reports the active window's app (resourceClass, never the title) for "an app is in front" rules.
+        // Plasma 6 names: windowActivated / activeWindow; Plasma 5.27: clientActivated / activeClient.
         function report(w) {
             callDBus("{{Interface}}", "{{ObjectPath}}", "{{Interface}}", "Active", w ? String(w.resourceClass || "") : "");
         }
-        workspace.windowActivated.connect(report);
-        report(workspace.activeWindow);
+        (workspace.windowActivated || workspace.clientActivated).connect(report);
+        report(workspace.activeWindow !== undefined ? workspace.activeWindow : workspace.activeClient);
         """;
 
     /// <summary>The dbus-monitor match: only KWin's call to our interface, path and member.</summary>
@@ -43,7 +46,12 @@ internal sealed partial class KWinFrontWindow : IDisposable
     private IDisposable? _watcher;
     private Timer? _timer;
     private long _askedAt, _checkedAt, _startedAt = long.MinValue / 2;
-    private bool _awaitingValue;
+    /// <summary>Which watcher owns <see cref="_current"/>: a line from a stopped or replaced one changes nothing.</summary>
+    private int _generation;
+    /// <summary>The script is (or may be) loaded in KWin: unloaded when idle or disposed, even after the watcher ended.</summary>
+    private bool _scriptLoaded;
+    /// <summary>KWin registered the script but <c>start</c> failed: started again on a later ask.</summary>
+    private bool _startPending;
     private volatile string? _current;
 
     /// <param name="busctl">Runs <c>busctl --user</c> with these arguments: its output, or null when it failed.</param>
@@ -83,9 +91,10 @@ internal sealed partial class KWinFrontWindow : IDisposable
             _askedAt = now;
             if (_watcher is null)
             {
+                // the wait is for a start that failed or a watcher that ended by itself, not after an idle stop
                 if (now - _startedAt >= RetryMs) Start(now);
             }
-            else if (now - _checkedAt >= CheckMs) EnsureLoaded(now);
+            else if (_startPending ? now - _checkedAt >= PendingRetryMs : now - _checkedAt >= CheckMs) EnsureLoaded(now);
         }
         return _current;
     }
@@ -95,11 +104,22 @@ internal sealed partial class KWinFrontWindow : IDisposable
         _startedAt = now;
         try { AppPaths.WriteAllTextPrivate(_scriptPath, Script); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        var generation = ++_generation;
+        var awaiting = false; // this watcher's own reading state (its reader thread only)
         IDisposable? watcher = null;
-        watcher = _listen(OnLine, () => { lock (_gate) if (ReferenceEquals(_watcher, watcher)) { _watcher = null; _current = null; } });
+        watcher = _listen(line => OnLine(line, generation, ref awaiting), () =>
+        {
+            // ended by itself: its process is released, the script stays owned (Idle and Dispose unload it)
+            lock (_gate)
+                if (generation == _generation && _watcher is not null)
+                {
+                    _watcher = null;
+                    _current = null;
+                    watcher?.Dispose();
+                }
+        });
         if (watcher is null) return;
         _watcher = watcher;
-        _awaitingValue = false;
         // the watcher listens before the script's first report; a copy left by a crash is replaced, not doubled
         _busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", ScriptName]);
         Load(now);
@@ -110,45 +130,59 @@ internal sealed partial class KWinFrontWindow : IDisposable
     {
         _checkedAt = now;
         if (_busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", _scriptPath, ScriptName]) is null) return;
-        _busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "start"]);
+        _scriptLoaded = true;
+        RunScripts();
     }
+
+    /// <summary>KWin's <c>start</c> runs the registered scripts; until it succeeds the script is only registered.</summary>
+    private void RunScripts() =>
+        _startPending = _busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "start"]) is null;
 
     private void EnsureLoaded(long now)
     {
         _checkedAt = now;
+        // isScriptLoaded is true for a registered script that never ran, so a failed start is retried on its own
         if (_busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", ScriptName])?.Trim() != "b true")
             Load(now);
+        else if (_startPending) RunScripts();
     }
 
     /// <summary>Unloads the script once no rule has asked for <see cref="IdleMs"/>.</summary>
     internal void Idle()
     {
         lock (_gate)
-            if (_watcher is not null && _now() - _askedAt >= IdleMs) StopLocked();
+            if ((_watcher is not null || _scriptLoaded) && _now() - _askedAt >= IdleMs) StopLocked();
     }
 
     private void StopLocked()
     {
-        _busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", ScriptName]);
+        if (_scriptLoaded) _busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", ScriptName]);
+        _scriptLoaded = false;
+        _startPending = false;
         var watcher = _watcher;
         _watcher = null;
         _current = null;
+        _generation++; // a line still on its way from the stopped watcher changes nothing
+        _startedAt = long.MinValue / 2; // an intentional stop: the next ask starts at once
         watcher?.Dispose();
     }
 
-    /// <summary>One line of dbus-monitor's output: the call's header line, then its string argument.</summary>
-    internal void OnLine(string line)
+    /// <summary>One line of a watcher's output: the call's header line, then its string argument. Only the watcher that
+    /// owns the state (<paramref name="generation"/>) changes <see cref="_current"/>.</summary>
+    private void OnLine(string line, int generation, ref bool awaiting)
     {
         if (line.StartsWith("method call ", StringComparison.Ordinal))
         {
-            _awaitingValue = line.Contains($"interface={Interface};", StringComparison.Ordinal) && line.Contains("member=Active", StringComparison.Ordinal);
+            awaiting = line.Contains($"interface={Interface};", StringComparison.Ordinal) && line.Contains("member=Active", StringComparison.Ordinal);
             return;
         }
-        if (!_awaitingValue) return;
-        _awaitingValue = false;
+        if (!awaiting) return;
+        awaiting = false;
         var m = StringArgument().Match(line);
         // an app id, nothing else: a class that isn't one (or a title, should a script ever send one) is dropped
-        _current = m.Success && AppClass().IsMatch(m.Groups[1].Value) ? m.Groups[1].Value : null;
+        var value = m.Success && AppClass().IsMatch(m.Groups[1].Value) ? m.Groups[1].Value : null;
+        lock (_gate)
+            if (generation == _generation && _watcher is not null) _current = value;
     }
 
     public void Dispose()
@@ -157,7 +191,7 @@ internal sealed partial class KWinFrontWindow : IDisposable
         {
             _timer?.Dispose();
             _timer = null;
-            if (_watcher is not null) StopLocked();
+            if (_watcher is not null || _scriptLoaded) StopLocked();
         }
     }
 
