@@ -251,6 +251,11 @@
   session's own permission mode; **Done**, no phone or the time limit ends the turn as usual. Claude's last reply is
   on the card only with **Show the conversation on the phone**; the reply is never logged. Install the hook again
   to add it (#824, #830, [jonathandbdb](https://github.com/jonathandbdb)).
+- **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
+  live countdown to the next prayer, optional Sunrise row, six calculation methods (MWL, ISNA, Egyptian General
+  Authority, Umm al-Qura, Diyanet, Karachi), Standard / Hanafi Asr, high-latitude fallback rules (angle-based or middle
+  of the night), and `weather.lat`/`weather.lon` by default with per-widget coordinate overrides (#845,
+  [moaazali3](https://github.com/moaazali3)).
 
 ## 0.9.32 — 2026-11-27
 

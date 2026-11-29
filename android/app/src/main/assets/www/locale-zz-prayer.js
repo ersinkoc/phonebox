@@ -23,7 +23,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "İkindi",
       "Maghrib": "Akşam",
       "Isha": "Yatsı",
-      "Set a location in Weather or widget options": "Hava durumu veya araç ayarlarında bir konum belirleyin"
+      "Set a location in Weather or widget options": "Hava durumu veya araç ayarlarında bir konum belirleyin",
+      "Invalid coordinates in widget options": "Araç ayarlarındaki koordinatlar geçersiz",
+      "Estimated (polar day/night)": "Tahmini (kutup günü/gecesi)"
     },
     "catalog": {
       "Prayer times": "Namaz vakitleri",
@@ -33,7 +35,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Mısır Genel Kurumu",
       "Umm al-Qura": "Ümmü'l-Kura",
-      "Diyanet (approximate)": "Diyanet (yaklaşık)",
       "Karachi": "Karaçi",
       "Asr method": "İkindi yöntemi",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standart (Şafii / Maliki / Hanbeli)",
@@ -43,7 +44,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Gece yarısı",
       "Show Sunrise": "Güneş vaktini göster",
       "Latitude override (blank = Weather location)": "Enlem geçersiz kılma (boş = Hava durumu konumu)",
-      "Longitude override (blank = Weather location)": "Boylam geçersiz kılma (boş = Hava durumu konumu)"
+      "Longitude override (blank = Weather location)": "Boylam geçersiz kılma (boş = Hava durumu konumu)",
+      "Diyanet": "Diyanet"
     }
   },
   "de": {
@@ -55,7 +57,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Ischa",
-      "Set a location in Weather or widget options": "Ort in den Wetter- oder Widget-Optionen festlegen"
+      "Set a location in Weather or widget options": "Ort in den Wetter- oder Widget-Optionen festlegen",
+      "Invalid coordinates in widget options": "Ungültige Koordinaten in den Widget-Optionen",
+      "Estimated (polar day/night)": "Geschätzt (Polartag/-nacht)"
     },
     "catalog": {
       "Prayer times": "Gebetszeiten",
@@ -65,7 +69,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Ägyptische Generalbehörde",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (näherungsweise)",
       "Karachi": "Karatschi",
       "Asr method": "Asr-Methode",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standard (Schafiitisch / Malikitisch / Hanbalitisch)",
@@ -75,7 +78,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Mitte der Nacht",
       "Show Sunrise": "Sonnenaufgang anzeigen",
       "Latitude override (blank = Weather location)": "Breitengrad überschreiben (leer = Wetter-Ort)",
-      "Longitude override (blank = Weather location)": "Längengrad überschreiben (leer = Wetter-Ort)"
+      "Longitude override (blank = Weather location)": "Längengrad überschreiben (leer = Wetter-Ort)",
+      "Diyanet": "Diyanet"
     }
   },
   "fr": {
@@ -87,7 +91,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isha",
-      "Set a location in Weather or widget options": "Définissez un lieu dans Météo ou les options du widget"
+      "Set a location in Weather or widget options": "Définissez un lieu dans Météo ou les options du widget",
+      "Invalid coordinates in widget options": "Coordonnées invalides dans les options du widget",
+      "Estimated (polar day/night)": "Estimé (jour/nuit polaire)"
     },
     "catalog": {
       "Prayer times": "Horaires de prière",
@@ -97,7 +103,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Autorité générale égyptienne",
       "Umm al-Qura": "Oumm al-Qoura",
-      "Diyanet (approximate)": "Diyanet (approximatif)",
       "Karachi": "Karachi",
       "Asr method": "Méthode pour l'Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standard (Chaféite / Malikite / Hanbalite)",
@@ -107,7 +112,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Milieu de la nuit",
       "Show Sunrise": "Afficher le lever du soleil",
       "Latitude override (blank = Weather location)": "Latitude personnalisée (vide = lieu Météo)",
-      "Longitude override (blank = Weather location)": "Longitude personnalisée (vide = lieu Météo)"
+      "Longitude override (blank = Weather location)": "Longitude personnalisée (vide = lieu Météo)",
+      "Diyanet": "Diyanet"
     }
   },
   "es": {
@@ -119,7 +125,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isha",
-      "Set a location in Weather or widget options": "Establece una ubicación en Clima o en las opciones del widget"
+      "Set a location in Weather or widget options": "Establece una ubicación en Clima o en las opciones del widget",
+      "Invalid coordinates in widget options": "Coordenadas no válidas en las opciones del widget",
+      "Estimated (polar day/night)": "Estimado (día/noche polar)"
     },
     "catalog": {
       "Prayer times": "Horarios de oración",
@@ -129,7 +137,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Autoridad General Egipcia",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (aproximado)",
       "Karachi": "Karachi",
       "Asr method": "Método de Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Estándar (Shafi'i / Maliki / Hanbali)",
@@ -139,7 +146,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Mitad de la noche",
       "Show Sunrise": "Mostrar amanecer",
       "Latitude override (blank = Weather location)": "Latitud personalizada (vacío = ubicación de Clima)",
-      "Longitude override (blank = Weather location)": "Longitud personalizada (vacío = ubicación de Clima)"
+      "Longitude override (blank = Weather location)": "Longitud personalizada (vacío = ubicación de Clima)",
+      "Diyanet": "Diyanet"
     }
   },
   "it": {
@@ -151,7 +159,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isha",
-      "Set a location in Weather or widget options": "Imposta una località in Meteo o nelle opzioni del widget"
+      "Set a location in Weather or widget options": "Imposta una località in Meteo o nelle opzioni del widget",
+      "Invalid coordinates in widget options": "Coordinate non valide nelle opzioni del widget",
+      "Estimated (polar day/night)": "Stimato (giorno/notte polare)"
     },
     "catalog": {
       "Prayer times": "Orari di preghiera",
@@ -161,7 +171,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Autorità Generale Egiziana",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (approssimativo)",
       "Karachi": "Karachi",
       "Asr method": "Metodo Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standard (Shafi'i / Maliki / Hanbali)",
@@ -171,7 +180,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Metà della notte",
       "Show Sunrise": "Mostra alba",
       "Latitude override (blank = Weather location)": "Latitudine personalizzata (vuoto = località Meteo)",
-      "Longitude override (blank = Weather location)": "Longitudine personalizzata (vuoto = località Meteo)"
+      "Longitude override (blank = Weather location)": "Longitudine personalizzata (vuoto = località Meteo)",
+      "Diyanet": "Diyanet"
     }
   },
   "pt": {
@@ -183,7 +193,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isha",
-      "Set a location in Weather or widget options": "Defina um local em Meteorologia ou nas opções do widget"
+      "Set a location in Weather or widget options": "Defina um local em Meteorologia ou nas opções do widget",
+      "Invalid coordinates in widget options": "Coordenadas inválidas nas opções do widget",
+      "Estimated (polar day/night)": "Estimado (dia/noite polar)"
     },
     "catalog": {
       "Prayer times": "Horários de oração",
@@ -193,7 +205,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Autoridade Geral Egípcia",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (aproximado)",
       "Karachi": "Carachi",
       "Asr method": "Método de Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Padrão (Shafi'i / Maliki / Hanbali)",
@@ -203,7 +214,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Meio da noite",
       "Show Sunrise": "Mostrar nascer do sol",
       "Latitude override (blank = Weather location)": "Latitude personalizada (vazio = local de Meteorologia)",
-      "Longitude override (blank = Weather location)": "Longitude personalizada (vazio = local de Meteorologia)"
+      "Longitude override (blank = Weather location)": "Longitude personalizada (vazio = local de Meteorologia)",
+      "Diyanet": "Diyanet"
     }
   },
   "pt-BR": {
@@ -215,7 +227,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isha",
-      "Set a location in Weather or widget options": "Defina um local em Clima ou nas opções do widget"
+      "Set a location in Weather or widget options": "Defina um local em Clima ou nas opções do widget",
+      "Invalid coordinates in widget options": "Coordenadas inválidas nas opções do widget",
+      "Estimated (polar day/night)": "Estimado (dia/noite polar)"
     },
     "catalog": {
       "Prayer times": "Horários de oração",
@@ -225,7 +239,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Autoridade Geral Egípcia",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (aproximado)",
       "Karachi": "Carachi",
       "Asr method": "Método de Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Padrão (Shafi'i / Maliki / Hanbali)",
@@ -235,7 +248,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Meio da noite",
       "Show Sunrise": "Mostrar nascer do sol",
       "Latitude override (blank = Weather location)": "Latitude personalizada (vazio = local do Clima)",
-      "Longitude override (blank = Weather location)": "Longitude personalizada (vazio = local do Clima)"
+      "Longitude override (blank = Weather location)": "Longitude personalizada (vazio = local do Clima)",
+      "Diyanet": "Diyanet"
     }
   },
   "ro": {
@@ -247,7 +261,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isha",
-      "Set a location in Weather or widget options": "Setați o locație în Vreme sau în opțiunile widgetului"
+      "Set a location in Weather or widget options": "Setați o locație în Vreme sau în opțiunile widgetului",
+      "Invalid coordinates in widget options": "Coordonate nevalide în opțiunile widgetului",
+      "Estimated (polar day/night)": "Estimat (zi/noapte polară)"
     },
     "catalog": {
       "Prayer times": "Ore de rugăciune",
@@ -257,7 +273,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Autoritatea Generală Egipteană",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (aproximativ)",
       "Karachi": "Karachi",
       "Asr method": "Metoda Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standard (Shafi'i / Maliki / Hanbali)",
@@ -267,7 +282,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Mijlocul nopții",
       "Show Sunrise": "Afișează răsăritul",
       "Latitude override (blank = Weather location)": "Latitudine personalizată (gol = locația Vreme)",
-      "Longitude override (blank = Weather location)": "Longitudine personalizată (gol = locația Vreme)"
+      "Longitude override (blank = Weather location)": "Longitudine personalizată (gol = locația Vreme)",
+      "Diyanet": "Diyanet"
     }
   },
   "nl": {
@@ -279,7 +295,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isja",
-      "Set a location in Weather or widget options": "Stel een locatie in bij Weer of in de widgetopties"
+      "Set a location in Weather or widget options": "Stel een locatie in bij Weer of in de widgetopties",
+      "Invalid coordinates in widget options": "Ongeldige coördinaten in de widgetopties",
+      "Estimated (polar day/night)": "Geschat (pooldag/-nacht)"
     },
     "catalog": {
       "Prayer times": "Gebedstijden",
@@ -289,7 +307,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Egyptische Algemene Autoriteit",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (bij benadering)",
       "Karachi": "Karachi",
       "Asr method": "Asr-methode",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standaard (Sjafi'i / Maliki / Hanbali)",
@@ -299,7 +316,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Midden van de nacht",
       "Show Sunrise": "Zonsopgang tonen",
       "Latitude override (blank = Weather location)": "Breedtegraad overschrijven (leeg = Weerlocatie)",
-      "Longitude override (blank = Weather location)": "Lengtegraad overschrijven (leeg = Weerlocatie)"
+      "Longitude override (blank = Weather location)": "Lengtegraad overschrijven (leeg = Weerlocatie)",
+      "Diyanet": "Diyanet"
     }
   },
   "pl": {
@@ -311,7 +329,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Isza",
-      "Set a location in Weather or widget options": "Ustaw lokalizację w Pogodzie lub opcjach widżetu"
+      "Set a location in Weather or widget options": "Ustaw lokalizację w Pogodzie lub opcjach widżetu",
+      "Invalid coordinates in widget options": "Nieprawidłowe współrzędne w opcjach widżetu",
+      "Estimated (polar day/night)": "Szacunkowo (dzień/noc polarna)"
     },
     "catalog": {
       "Prayer times": "Godziny modlitw",
@@ -321,7 +341,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Egipski Urząd Generalny",
       "Umm al-Qura": "Umm al-Kura",
-      "Diyanet (approximate)": "Diyanet (przybliżone)",
       "Karachi": "Karaczi",
       "Asr method": "Metoda Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standardowa (szafiicka / malikicka / hanbalicka)",
@@ -331,7 +350,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Środek nocy",
       "Show Sunrise": "Pokaż wschód słońca",
       "Latitude override (blank = Weather location)": "Własna szerokość geogr. (puste = lokalizacja Pogody)",
-      "Longitude override (blank = Weather location)": "Własna długość geogr. (puste = lokalizacja Pogody)"
+      "Longitude override (blank = Weather location)": "Własna długość geogr. (puste = lokalizacja Pogody)",
+      "Diyanet": "Diyanet"
     }
   },
   "ru": {
@@ -343,7 +363,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Аср",
       "Maghrib": "Магриб",
       "Isha": "Иша",
-      "Set a location in Weather or widget options": "Укажите местоположение в Погоде или параметрах виджета"
+      "Set a location in Weather or widget options": "Укажите местоположение в Погоде или параметрах виджета",
+      "Invalid coordinates in widget options": "Неверные координаты в параметрах виджета",
+      "Estimated (polar day/night)": "Оценочно (полярный день/ночь)"
     },
     "catalog": {
       "Prayer times": "Время намаза",
@@ -353,7 +375,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Египетское генеральное управление",
       "Umm al-Qura": "Умм аль-Кура",
-      "Diyanet (approximate)": "Диянет (приблизительно)",
       "Karachi": "Карачи",
       "Asr method": "Метод Асра",
       "Standard (Shafi'i / Maliki / Hanbali)": "Стандартный (шафиитский / маликитский / ханбалитский)",
@@ -363,7 +384,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Середина ночи",
       "Show Sunrise": "Показывать восход",
       "Latitude override (blank = Weather location)": "Своя широта (пусто = локация Погоды)",
-      "Longitude override (blank = Weather location)": "Своя долгота (пусто = локация Погоды)"
+      "Longitude override (blank = Weather location)": "Своя долгота (пусто = локация Погоды)",
+      "Diyanet": "Диянет"
     }
   },
   "el": {
@@ -375,7 +397,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Ασρ",
       "Maghrib": "Μάγκριμπ",
       "Isha": "Ίσα",
-      "Set a location in Weather or widget options": "Ορίστε τοποθεσία στον Καιρό ή στις επιλογές του widget"
+      "Set a location in Weather or widget options": "Ορίστε τοποθεσία στον Καιρό ή στις επιλογές του widget",
+      "Invalid coordinates in widget options": "Μη έγκυρες συντεταγμένες στις επιλογές του widget",
+      "Estimated (polar day/night)": "Εκτίμηση (πολική ημέρα/νύχτα)"
     },
     "catalog": {
       "Prayer times": "Ώρες προσευχής",
@@ -385,7 +409,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Αιγυπτιακή Γενική Αρχή",
       "Umm al-Qura": "Ουμ αλ-Κούρα",
-      "Diyanet (approximate)": "Diyanet (κατά προσέγγιση)",
       "Karachi": "Καράτσι",
       "Asr method": "Μέθοδος Ασρ",
       "Standard (Shafi'i / Maliki / Hanbali)": "Τυπική (Σαφί / Μαλικί / Χανμπαλί)",
@@ -395,7 +418,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Μέσο της νύχτας",
       "Show Sunrise": "Εμφάνιση ανατολής",
       "Latitude override (blank = Weather location)": "Παράκαμψη γεωγρ. πλάτους (κενό = τοποθεσία Καιρού)",
-      "Longitude override (blank = Weather location)": "Παράκαμψη γεωγρ. μήκους (κενό = τοποθεσία Καιρού)"
+      "Longitude override (blank = Weather location)": "Παράκαμψη γεωγρ. μήκους (κενό = τοποθεσία Καιρού)",
+      "Diyanet": "Diyanet"
     }
   },
   "vi": {
@@ -407,7 +431,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr (Chiều)",
       "Maghrib": "Maghrib (Hoàng hôn)",
       "Isha": "Isha (Tối)",
-      "Set a location in Weather or widget options": "Đặt vị trí trong Thời tiết hoặc tùy chọn tiện ích"
+      "Set a location in Weather or widget options": "Đặt vị trí trong Thời tiết hoặc tùy chọn tiện ích",
+      "Invalid coordinates in widget options": "Tọa độ không hợp lệ trong tùy chọn tiện ích",
+      "Estimated (polar day/night)": "Ước tính (ngày/đêm vùng cực)"
     },
     "catalog": {
       "Prayer times": "Giờ cầu nguyện",
@@ -417,7 +443,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Cơ quan Khảo sát Ai Cập",
       "Umm al-Qura": "Umm al-Qura (Ả Rập Xê Út)",
-      "Diyanet (approximate)": "Diyanet (gần đúng)",
       "Karachi": "Karachi (Pakistan)",
       "Asr method": "Phương pháp tính Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Chuẩn (Shafi'i / Maliki / Hanbali)",
@@ -427,7 +452,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Nửa đêm",
       "Show Sunrise": "Hiện giờ mặt trời mọc",
       "Latitude override (blank = Weather location)": "Ghi đè vĩ độ (trống = vị trí Thời tiết)",
-      "Longitude override (blank = Weather location)": "Ghi đè kinh độ (trống = vị trí Thời tiết)"
+      "Longitude override (blank = Weather location)": "Ghi đè kinh độ (trống = vị trí Thời tiết)",
+      "Diyanet": "Diyanet (Thổ Nhĩ Kỳ)"
     }
   },
   "zh": {
@@ -439,7 +465,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "晡礼",
       "Maghrib": "昏礼",
       "Isha": "宵礼",
-      "Set a location in Weather or widget options": "请在天气或小组件选项中设置位置"
+      "Set a location in Weather or widget options": "请在天气或小组件选项中设置位置",
+      "Invalid coordinates in widget options": "小组件选项中的坐标无效",
+      "Estimated (polar day/night)": "估算值（极昼/极夜）"
     },
     "catalog": {
       "Prayer times": "礼拜时间",
@@ -449,7 +477,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "埃及测量总局",
       "Umm al-Qura": "乌姆古拉",
-      "Diyanet (approximate)": "土耳其宗教事务局（近似）",
       "Karachi": "卡拉奇",
       "Asr method": "晡礼计算法",
       "Standard (Shafi'i / Maliki / Hanbali)": "标准（沙斐仪 / 马立克 / 罕百里）",
@@ -459,7 +486,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "午夜法",
       "Show Sunrise": "显示日出时间",
       "Latitude override (blank = Weather location)": "自定义纬度（留空 = 天气位置）",
-      "Longitude override (blank = Weather location)": "自定义经度（留空 = 天气位置）"
+      "Longitude override (blank = Weather location)": "自定义经度（留空 = 天气位置）",
+      "Diyanet": "土耳其宗教事务局"
     }
   },
   "ja": {
@@ -471,7 +499,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "アスル",
       "Maghrib": "マグリブ",
       "Isha": "イシャー",
-      "Set a location in Weather or widget options": "天気またはウィジェット設定で場所を指定してください"
+      "Set a location in Weather or widget options": "天気またはウィジェット設定で場所を指定してください",
+      "Invalid coordinates in widget options": "ウィジェット設定の座標が無効です",
+      "Estimated (polar day/night)": "推定値（白夜・極夜）"
     },
     "catalog": {
       "Prayer times": "礼拝時刻",
@@ -481,7 +511,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "エジプト測量総局",
       "Umm al-Qura": "ウンム・アル・クラー",
-      "Diyanet (approximate)": "ディヤネット（近似）",
       "Karachi": "カラチ",
       "Asr method": "アスル計算方式",
       "Standard (Shafi'i / Maliki / Hanbali)": "標準（シャーフィイー / マーリキー / ハンバリー）",
@@ -491,7 +520,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "夜半方式",
       "Show Sunrise": "日の出を表示",
       "Latitude override (blank = Weather location)": "緯度の上書き（空欄 = 天気の場所）",
-      "Longitude override (blank = Weather location)": "経度の上書き（空欄 = 天気の場所）"
+      "Longitude override (blank = Weather location)": "経度の上書き（空欄 = 天気の場所）",
+      "Diyanet": "ディヤネット"
     }
   },
   "ko": {
@@ -503,7 +533,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "아스르",
       "Maghrib": "마그리브",
       "Isha": "이샤",
-      "Set a location in Weather or widget options": "날씨 또는 위젯 옵션에서 위치를 설정하세요"
+      "Set a location in Weather or widget options": "날씨 또는 위젯 옵션에서 위치를 설정하세요",
+      "Invalid coordinates in widget options": "위젯 옵션의 좌표가 올바르지 않습니다",
+      "Estimated (polar day/night)": "추정치 (백야/극야)"
     },
     "catalog": {
       "Prayer times": "예배 시간",
@@ -513,7 +545,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "이집트 측량청",
       "Umm al-Qura": "움 알쿠라",
-      "Diyanet (approximate)": "디야네트 (근사치)",
       "Karachi": "카라치",
       "Asr method": "아스르 계산 방식",
       "Standard (Shafi'i / Maliki / Hanbali)": "표준 (샤피이 / 말리키 / 한발리)",
@@ -523,7 +554,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "한밤중 기준",
       "Show Sunrise": "일출 표시",
       "Latitude override (blank = Weather location)": "위도 재정의 (비움 = 날씨 위치)",
-      "Longitude override (blank = Weather location)": "경도 재정의 (비움 = 날씨 위치)"
+      "Longitude override (blank = Weather location)": "경도 재정의 (비움 = 날씨 위치)",
+      "Diyanet": "디야네트"
     }
   },
   "id": {
@@ -535,7 +567,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Ashar",
       "Maghrib": "Maghrib",
       "Isha": "Isya",
-      "Set a location in Weather or widget options": "Atur lokasi di Cuaca atau opsi widget"
+      "Set a location in Weather or widget options": "Atur lokasi di Cuaca atau opsi widget",
+      "Invalid coordinates in widget options": "Koordinat tidak valid di opsi widget",
+      "Estimated (polar day/night)": "Perkiraan (siang/malam kutub)"
     },
     "catalog": {
       "Prayer times": "Jadwal sholat",
@@ -545,7 +579,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Otoritas Umum Mesir",
       "Umm al-Qura": "Umm al-Qura",
-      "Diyanet (approximate)": "Diyanet (perkiraan)",
       "Karachi": "Karachi",
       "Asr method": "Metode Ashar",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standar (Syafi'i / Maliki / Hanbali)",
@@ -555,7 +588,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Tengah malam",
       "Show Sunrise": "Tampilkan waktu terbit",
       "Latitude override (blank = Weather location)": "Lintang kustom (kosong = lokasi Cuaca)",
-      "Longitude override (blank = Weather location)": "Bujur kustom (kosong = lokasi Cuaca)"
+      "Longitude override (blank = Weather location)": "Bujur kustom (kosong = lokasi Cuaca)",
+      "Diyanet": "Diyanet"
     }
   },
   "th": {
@@ -567,7 +601,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "อัสริ",
       "Maghrib": "มัฆริบ",
       "Isha": "อิชาอ์",
-      "Set a location in Weather or widget options": "ตั้งค่าตำแหน่งในสภาพอากาศหรือตัวเลือกวิดเจ็ต"
+      "Set a location in Weather or widget options": "ตั้งค่าตำแหน่งในสภาพอากาศหรือตัวเลือกวิดเจ็ต",
+      "Invalid coordinates in widget options": "พิกัดไม่ถูกต้องในตัวเลือกวิดเจ็ต",
+      "Estimated (polar day/night)": "โดยประมาณ (กลางวัน/กลางคืนขั้วโลก)"
     },
     "catalog": {
       "Prayer times": "เวลาละหมาด",
@@ -577,7 +613,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "กรมสำรวจอียิปต์",
       "Umm al-Qura": "อุมมุลกุรอ",
-      "Diyanet (approximate)": "ดิยาเนต (โดยประมาณ)",
       "Karachi": "การาจี",
       "Asr method": "วิธีคำนวณอัสริ",
       "Standard (Shafi'i / Maliki / Hanbali)": "มาตรฐาน (ชาฟิอี / มาลิกี / ฮัมบาลี)",
@@ -587,7 +622,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "กลางคืน",
       "Show Sunrise": "แสดงเวลาดวงอาทิตย์ขึ้น",
       "Latitude override (blank = Weather location)": "กำหนดละติจูดเอง (ว่าง = ตำแหน่งสภาพอากาศ)",
-      "Longitude override (blank = Weather location)": "กำหนดลองจิจูดเอง (ว่าง = ตำแหน่งสภาพอากาศ)"
+      "Longitude override (blank = Weather location)": "กำหนดลองจิจูดเอง (ว่าง = ตำแหน่งสภาพอากาศ)",
+      "Diyanet": "ดิยาเนต"
     }
   },
   "uk": {
@@ -599,7 +635,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Аср",
       "Maghrib": "Магріб",
       "Isha": "Іша",
-      "Set a location in Weather or widget options": "Вкажіть місце у Погоді або налаштуваннях віджета"
+      "Set a location in Weather or widget options": "Вкажіть місце у Погоді або налаштуваннях віджета",
+      "Invalid coordinates in widget options": "Неправильні координати в налаштуваннях віджета",
+      "Estimated (polar day/night)": "Орієнтовно (полярний день/ніч)"
     },
     "catalog": {
       "Prayer times": "Час намазу",
@@ -609,7 +647,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Єгипетське генеральне управління",
       "Umm al-Qura": "Умм аль-Кура",
-      "Diyanet (approximate)": "Діянет (приблизно)",
       "Karachi": "Карачі",
       "Asr method": "Метод Асру",
       "Standard (Shafi'i / Maliki / Hanbali)": "Стандартний (шафіїтський / малікітський / ханбалітський)",
@@ -619,7 +656,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Середина ночі",
       "Show Sunrise": "Показувати схід сонця",
       "Latitude override (blank = Weather location)": "Власна широта (порожньо = локація Погоди)",
-      "Longitude override (blank = Weather location)": "Власна довгота (порожньо = локація Погоди)"
+      "Longitude override (blank = Weather location)": "Власна довгота (порожньо = локація Погоди)",
+      "Diyanet": "Діянет"
     }
   },
   "hi": {
@@ -631,7 +669,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "अस्र",
       "Maghrib": "मग़रिब",
       "Isha": "इशा",
-      "Set a location in Weather or widget options": "मौसम या विजेट विकल्पों में स्थान सेट करें"
+      "Set a location in Weather or widget options": "मौसम या विजेट विकल्पों में स्थान सेट करें",
+      "Invalid coordinates in widget options": "विजेट विकल्पों में अमान्य निर्देशांक",
+      "Estimated (polar day/night)": "अनुमानित (ध्रुवीय दिन/रात)"
     },
     "catalog": {
       "Prayer times": "नमाज़ का समय",
@@ -641,7 +681,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "मिस्र जनरल अथॉरिटी",
       "Umm al-Qura": "उम्म अल-क़ुरा",
-      "Diyanet (approximate)": "दियानेत (अनुमानित)",
       "Karachi": "कराची",
       "Asr method": "अस्र विधि",
       "Standard (Shafi'i / Maliki / Hanbali)": "मानक (शाफ़ई / मालिकी / हंबली)",
@@ -651,7 +690,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "आधी रात",
       "Show Sunrise": "सूर्योदय दिखाएँ",
       "Latitude override (blank = Weather location)": "अक्षांश ओवरराइड (खाली = मौसम स्थान)",
-      "Longitude override (blank = Weather location)": "देशांतर ओवरराइड (खाली = मौसम स्थान)"
+      "Longitude override (blank = Weather location)": "देशांतर ओवरराइड (खाली = मौसम स्थान)",
+      "Diyanet": "दियानेत"
     }
   },
   "cs": {
@@ -663,7 +703,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "Asr",
       "Maghrib": "Maghrib",
       "Isha": "Iša",
-      "Set a location in Weather or widget options": "Nastavte polohu v Počasí nebo v možnostech widgetu"
+      "Set a location in Weather or widget options": "Nastavte polohu v Počasí nebo v možnostech widgetu",
+      "Invalid coordinates in widget options": "Neplatné souřadnice v možnostech widgetu",
+      "Estimated (polar day/night)": "Odhad (polární den/noc)"
     },
     "catalog": {
       "Prayer times": "Časy modliteb",
@@ -673,7 +715,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "Egyptský generální úřad",
       "Umm al-Qura": "Umm al-Kurá",
-      "Diyanet (approximate)": "Diyanet (přibližně)",
       "Karachi": "Karáčí",
       "Asr method": "Metoda Asr",
       "Standard (Shafi'i / Maliki / Hanbali)": "Standardní (šáfiovská / málikovská / hanbalovská)",
@@ -683,7 +724,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "Polovina noci",
       "Show Sunrise": "Zobrazit východ slunce",
       "Latitude override (blank = Weather location)": "Vlastní zeměpisná šířka (prázdné = poloha Počasí)",
-      "Longitude override (blank = Weather location)": "Vlastní zeměpisná délka (prázdné = poloha Počasí)"
+      "Longitude override (blank = Weather location)": "Vlastní zeměpisná délka (prázdné = poloha Počasí)",
+      "Diyanet": "Diyanet"
     }
   },
   "ar": {
@@ -695,7 +737,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "العصر",
       "Maghrib": "المغرب",
       "Isha": "العشاء",
-      "Set a location in Weather or widget options": "حدد موقعاً في الطقس أو إعدادات الأداة"
+      "Set a location in Weather or widget options": "حدد موقعاً في الطقس أو إعدادات الأداة",
+      "Invalid coordinates in widget options": "إحداثيات غير صالحة في إعدادات الأداة",
+      "Estimated (polar day/night)": "تقديري (نهار/ليل قطبي)"
     },
     "catalog": {
       "Prayer times": "مواقيت الصلاة",
@@ -705,7 +749,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "الجمعية الإسلامية لأمريكا الشمالية (ISNA)",
       "Egyptian General Authority": "الهيئة المصرية العامة للمساحة",
       "Umm al-Qura": "أم القرى",
-      "Diyanet (approximate)": "رئاسة الشؤون الدينية التركية (تقريبي)",
       "Karachi": "جامعة العلوم الإسلامية بكراتشي",
       "Asr method": "مذهب العصر",
       "Standard (Shafi'i / Maliki / Hanbali)": "الجمهور (الشافعي / المالكي / الحنبلي)",
@@ -715,7 +758,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "منتصف الليل",
       "Show Sunrise": "إظهار الشروق",
       "Latitude override (blank = Weather location)": "خط العرض المخصص (فارغ = موقع الطقس)",
-      "Longitude override (blank = Weather location)": "خط الطول المخصص (فارغ = موقع الطقس)"
+      "Longitude override (blank = Weather location)": "خط الطول المخصص (فارغ = موقع الطقس)",
+      "Diyanet": "رئاسة الشؤون الدينية التركية"
     }
   },
   "zh-Hant": {
@@ -727,7 +771,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "晡禮",
       "Maghrib": "昏禮",
       "Isha": "宵禮",
-      "Set a location in Weather or widget options": "請在天氣或小工具選項中設定位置"
+      "Set a location in Weather or widget options": "請在天氣或小工具選項中設定位置",
+      "Invalid coordinates in widget options": "小工具選項中的座標無效",
+      "Estimated (polar day/night)": "估算值（永晝/永夜）"
     },
     "catalog": {
       "Prayer times": "禮拜時間",
@@ -737,7 +783,6 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "ISNA": "ISNA",
       "Egyptian General Authority": "埃及測量總局",
       "Umm al-Qura": "烏姆古拉",
-      "Diyanet (approximate)": "土耳其宗教事務局（近似）",
       "Karachi": "喀拉蚩",
       "Asr method": "晡禮計算法",
       "Standard (Shafi'i / Maliki / Hanbali)": "標準（沙斐儀 / 馬立克 / 罕百里）",
@@ -747,7 +792,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Middle of the night": "午夜法",
       "Show Sunrise": "顯示日出時間",
       "Latitude override (blank = Weather location)": "自訂緯度（留空 = 天氣位置）",
-      "Longitude override (blank = Weather location)": "自訂經度（留空 = 天氣位置）"
+      "Longitude override (blank = Weather location)": "自訂經度（留空 = 天氣位置）",
+      "Diyanet": "土耳其宗教事務局"
     }
   }
 }));

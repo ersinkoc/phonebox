@@ -9,14 +9,14 @@ import { W } from '../registry.js';
  * Standard calculation methods.
  * `fajr` / `isha` are solar depression angles in degrees below the horizon.
  * `ishaMin` is a fixed interval in minutes after Maghrib (used by Umm al-Qura).
- * Diyanet publishes its own locally adjusted tables; this preset is an angle-based approximation.
+ * `offsets` are fixed minute adjustments applied to the computed times (used by Diyanet).
  */
 export const PRAYER_METHODS = {
   mwl: { name: 'Muslim World League', fajr: 18.0, isha: 17.0 },
   isna: { name: 'ISNA', fajr: 15.0, isha: 15.0 },
   egypt: { name: 'Egyptian General Authority', fajr: 19.5, isha: 17.5 },
   makkah: { name: 'Umm al-Qura', fajr: 18.5, ishaMin: 90 },
-  diyanet: { name: 'Diyanet (approximate)', fajr: 18.0, isha: 17.0 },
+  diyanet: { name: 'Diyanet', fajr: 18.0, isha: 17.0, offsets: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 } },
   karachi: { name: 'Karachi', fajr: 18.0, isha: 18.0 },
 };
 
@@ -64,23 +64,42 @@ function parseCoord(value, min, max) {
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
+function hasValue(value) {
+  return value !== undefined && value !== null && String(value).trim() !== '';
+}
+
+/**
+ * Resolve location, display label, and whether an override was supplied with invalid coordinates.
+ */
+export function resolveLocation(opts, weather) {
+  const o = opts || {};
+  const hasOverride = hasValue(o.lat) || hasValue(o.lon);
+  if (hasOverride) {
+    const lat = parseCoord(o.lat, -90, 90);
+    const lon = parseCoord(o.lon, -180, 180);
+    if (lat !== null && lon !== null) {
+      return { coords: { lat, lon }, label: lat.toFixed(2) + ', ' + lon.toFixed(2), invalid: false };
+    }
+    return { coords: null, label: '', invalid: true };
+  }
+  const w = weather || {};
+  const hasWeather = hasValue(w.lat) || hasValue(w.lon);
+  if (!hasWeather) return { coords: null, label: '', invalid: false };
+  const lat = parseCoord(w.lat, -90, 90);
+  const lon = parseCoord(w.lon, -180, 180);
+  if (lat !== null && lon !== null) {
+    const city = w.city && String(w.city).trim();
+    return { coords: { lat, lon }, label: city || (lat.toFixed(2) + ', ' + lon.toFixed(2)), invalid: false };
+  }
+  return { coords: null, label: '', invalid: true };
+}
+
 /**
  * Resolve and range-check coordinates. Uses per-widget override if either override field is supplied
  * (invalid overrides fail rather than silently falling back), otherwise uses `weather.lat`/`weather.lon`.
  */
 export function resolveCoords(opts, weather) {
-  const o = opts || {};
-  const hasOverride = (o.lat !== undefined && o.lat !== null && String(o.lat).trim() !== '')
-    || (o.lon !== undefined && o.lon !== null && String(o.lon).trim() !== '');
-  if (hasOverride) {
-    const lat = parseCoord(o.lat, -90, 90);
-    const lon = parseCoord(o.lon, -180, 180);
-    return lat !== null && lon !== null ? { lat, lon } : null;
-  }
-  const w = weather || {};
-  const lat = parseCoord(w.lat, -90, 90);
-  const lon = parseCoord(w.lon, -180, 180);
-  return lat !== null && lon !== null ? { lat, lon } : null;
+  return resolveLocation(opts, weather).coords;
 }
 
 function highLatPortion(rule, angle) {
@@ -90,7 +109,8 @@ function highLatPortion(rule, angle) {
 /**
  * Compute local prayer times for a calendar date at `(lat, lon)`.
  * `tzHours` defaults to the panel's local timezone offset for `date`.
- * Returns `{ fajr, sunrise, dhuhr, asr, maghrib, isha }` as local `Date` objects.
+ * Returns `{ fajr, sunrise, dhuhr, asr, maghrib, isha, estimated }` where `estimated` is true
+ * during polar day or polar night when the sun never rises or sets.
  */
 export function computePrayerTimes(date, lat, lon, options) {
   const o = options || {};
@@ -144,6 +164,7 @@ export function computePrayerTimes(date, lat, lon, options) {
 
   // Polar-day / polar-night fallback for sunrise/sunset/asr so downstream high-latitude rules never see NaN.
   const noon = times.dhuhr;
+  const estimated = !Number.isFinite(times.sunrise) || !Number.isFinite(times.sunset);
   if (!Number.isFinite(times.sunrise)) times.sunrise = noon - 6;
   if (!Number.isFinite(times.sunset)) times.sunset = noon + 6;
   if (!Number.isFinite(times.asr)) times.asr = (noon + times.sunset) / 2;
@@ -163,16 +184,18 @@ export function computePrayerTimes(date, lat, lon, options) {
     }
   }
 
+  const adj = method.offsets || {};
   const offset = tzHours - lon / 15;
-  const toDate = (hr) => new Date(y, m - 1, d, 0, Math.round((hr + offset) * 60), 0);
+  const toDate = (hr, minAdj) => new Date(y, m - 1, d, 0, Math.round((hr + offset) * 60) + (minAdj || 0), 0);
 
   return {
-    fajr: toDate(times.fajr),
-    sunrise: toDate(times.sunrise),
-    dhuhr: toDate(times.dhuhr),
-    asr: toDate(times.asr),
-    maghrib: toDate(times.sunset),
-    isha: toDate(times.isha),
+    fajr: toDate(times.fajr, adj.fajr),
+    sunrise: toDate(times.sunrise, adj.sunrise),
+    dhuhr: toDate(times.dhuhr, adj.dhuhr),
+    asr: toDate(times.asr, adj.asr),
+    maghrib: toDate(times.sunset, adj.maghrib),
+    isha: toDate(times.isha, adj.isha),
+    estimated,
   };
 }
 
@@ -255,18 +278,21 @@ W['prayer-times'] = {
   needs: ['tick'],
   create(box, { o }) {
     const opts = o || {};
-    const title = h('div', 'w-title', en('Prayer times'));
+    const locEl = h('span', 'w-sub');
+    const title = h('div', 'w-title', en('Prayer times'), locEl);
     const nextRow = h('div', 'pt-next');
     const nextName = h('span', 'pt-next-name');
     const nextCd = h('span', 'pt-cd');
     nextRow.append(nextName, nextCd);
+    const estEl = h('div', 'pt-est');
+    estEl.hidden = true;
     const list = h('div', 'pt-list');
     const note = h('div', 'pt-note');
     note.hidden = true;
-    box.append(title, nextRow, list, note);
+    box.append(title, nextRow, estEl, list, note);
 
     const rows = {};
-    const keys = opts && opts.sunrise ? ALL_KEYS : PRAYER_KEYS;
+    const keys = opts.sunrise ? ALL_KEYS : PRAYER_KEYS;
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i][0];
       const nameEl = h('span', 'pt-k', prayerLabel(key));
@@ -277,16 +303,19 @@ W['prayer-times'] = {
     }
 
     let lastDayKey = '';
-    let cachedTimes = null;
 
     return {
       update() {
-        const coords = resolveCoords(opts, cfg.weather);
-        if (!coords) {
+        const loc = resolveLocation(opts, cfg.weather);
+        locEl.textContent = loc.label;
+        if (!loc.coords) {
           nextRow.hidden = true;
+          estEl.hidden = true;
           list.hidden = true;
           note.hidden = false;
-          note.textContent = tp('Set a location in Weather or widget options');
+          note.textContent = loc.invalid
+            ? tp('Invalid coordinates in widget options')
+            : tp('Set a location in Weather or widget options');
           return;
         }
         nextRow.hidden = false;
@@ -295,32 +324,38 @@ W['prayer-times'] = {
 
         const now = new Date();
         const calcOpts = {
-          method: (opts && opts.method) || 'mwl',
-          asr: (opts && opts.asr) || 'standard',
-          highLat: (opts && opts.highLat) || 'angle',
+          method: opts.method || 'mwl',
+          asr: opts.asr || 'standard',
+          highLat: opts.highLat || 'angle',
         };
         const dayKey = [
           now.getFullYear(), now.getMonth(), now.getDate(),
-          coords.lat, coords.lon, calcOpts.method, calcOpts.asr, calcOpts.highLat,
+          loc.coords.lat, loc.coords.lon, calcOpts.method, calcOpts.asr, calcOpts.highLat,
           cfg.display && cfg.display.hour12 ? '12' : '24',
         ].join(':');
 
-        const info = nextPrayer(now, coords.lat, coords.lon, calcOpts);
-        if (dayKey !== lastDayKey || !cachedTimes) {
+        const info = nextPrayer(now, loc.coords.lat, loc.coords.lon, calcOpts);
+        const est = info.today.estimated === true;
+        estEl.hidden = !est;
+        if (est) estEl.textContent = tp('Estimated (polar day/night)');
+
+        if (dayKey !== lastDayKey) {
           lastDayKey = dayKey;
-          cachedTimes = info.today;
+          const prefix = est ? '~' : '';
           for (let i = 0; i < keys.length; i++) {
             const key = keys[i][0];
-            rows[key].timeEl.textContent = fmtHM(info.today[key]);
+            rows[key].timeEl.textContent = prefix + fmtHM(info.today[key]);
           }
         }
 
         nextName.textContent = prayerLabel(info.key);
         nextCd.textContent = formatCountdown(info.time.getTime() - now.getTime());
 
+        // Highlight only when the upcoming prayer is one of today's listed rows (after Isha,
+        // the countdown targets tomorrow's Fajr, so today's Fajr is not highlighted).
         for (let i = 0; i < keys.length; i++) {
           const key = keys[i][0];
-          rows[key].row.classList.toggle('now', key === info.key);
+          rows[key].row.classList.toggle('now', !info.tomorrow && key === info.key);
         }
       },
     };

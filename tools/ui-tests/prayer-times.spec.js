@@ -1,5 +1,5 @@
-// Offline Prayer times widget: astronomical accuracy across cities/dates (including high latitudes),
-// countdown across midnight, location validation, Sunrise toggle and 12h/24h formatting.
+// Offline Prayer times widget: astronomical accuracy across cities/dates (including high latitudes & polar day),
+// Diyanet offsets, countdown across midnight, location label & validation, Sunrise toggle and 12h/24h formatting.
 const { test, expect } = require('@playwright/test');
 
 async function showPage(page, widgets, { display = {}, weather } = {}) {
@@ -18,11 +18,7 @@ async function showPage(page, widgets, { display = {}, weather } = {}) {
   await page.reload();
 }
 
-function toMinutes(d) {
-  return d.getHours() * 60 + d.getMinutes();
-}
-
-test('computed prayer times match published tables for Cairo, Mecca, New York and high-latitude Oslo', async ({ page }) => {
+test('computed prayer times match published tables for Cairo, Mecca, New York, Istanbul (Diyanet) and high-latitude Oslo', async ({ page }) => {
   await page.goto('/panel/');
   const results = await page.evaluate(async () => {
     const { computePrayerTimes, PRAYER_METHODS } = await import('./widgets/prayer-times.js');
@@ -34,6 +30,7 @@ test('computed prayer times match published tables for Cairo, Mecca, New York an
       asr: mins(t.asr),
       maghrib: mins(t.maghrib),
       isha: mins(t.isha),
+      estimated: t.estimated,
     });
 
     // Cairo, Egypt — 2026-03-21 (equinox), UTC+2, Egyptian General Authority (19.5° / 17.5°)
@@ -54,6 +51,14 @@ test('computed prayer times match published tables for Cairo, Mecca, New York an
       method: 'isna', asr: 'hanafi', tzHours: -5,
     }));
 
+    // Istanbul, Turkey — 2026-03-21, UTC+3: Diyanet applies fixed offsets vs MWL (-7 sunrise, +5 dhuhr, +4 asr, +7 maghrib)
+    const istMwl = pack(computePrayerTimes(new Date(2026, 2, 21, 12, 0, 0), 41.0082, 28.9784, {
+      method: 'mwl', asr: 'standard', tzHours: 3,
+    }));
+    const istDiyanet = pack(computePrayerTimes(new Date(2026, 2, 21, 12, 0, 0), 41.0082, 28.9784, {
+      method: 'diyanet', asr: 'standard', tzHours: 3,
+    }));
+
     // Oslo, Norway — 2026-06-21 (high latitude summer, sun never dips 18° below horizon), UTC+2, MWL
     const osloAngle = pack(computePrayerTimes(new Date(2026, 5, 21, 12, 0, 0), 59.9139, 10.7522, {
       method: 'mwl', asr: 'standard', highLat: 'angle', tzHours: 2,
@@ -62,11 +67,11 @@ test('computed prayer times match published tables for Cairo, Mecca, New York an
       method: 'mwl', asr: 'standard', highLat: 'midnight', tzHours: 2,
     }));
 
-    // Tromsø, Norway — 2026-06-21 (polar midnight sun), must never produce NaN
+    // Tromsø, Norway — 2026-06-21 (polar midnight sun), must never produce NaN and must flag estimated
     const tromso = computePrayerTimes(new Date(2026, 5, 21, 12, 0, 0), 69.6492, 18.9553, {
       method: 'mwl', highLat: 'angle', tzHours: 2,
     });
-    const tromsoFinite = Object.values(tromso).every((d) => Number.isFinite(d.getTime()));
+    const tromsoFinite = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].every((k) => Number.isFinite(tromso[k].getTime()));
 
     return {
       methods: Object.keys(PRAYER_METHODS),
@@ -75,17 +80,23 @@ test('computed prayer times match published tables for Cairo, Mecca, New York an
       mecca,
       nyStd,
       nyHanafi,
+      istMwl,
+      istDiyanet,
       osloAngle,
       osloMid,
       tromsoFinite,
+      tromsoEstimated: tromso.estimated,
     };
   });
 
-  expect(results.diyanetName).toBe('Diyanet (approximate)');
+  expect(results.diyanetName).toBe('Diyanet');
   expect(results.methods).toEqual(expect.arrayContaining(['mwl', 'isna', 'egypt', 'makkah', 'diyanet', 'karachi']));
 
-  // Helper: within ±2 minutes of published reference time (HH*60 + MM)
-  const near = (actual, h, m) => expect(Math.abs(actual - (h * 60 + m))).toBeLessThanOrEqual(2);
+  // Helper: within ±2 minutes of published reference time (handles wrap-around past midnight)
+  const near = (actual, h, m) => {
+    const diff = Math.abs(actual - (h * 60 + m));
+    expect(Math.min(diff, 1440 - diff)).toBeLessThanOrEqual(2);
+  };
 
   // Published Cairo 2026-03-21 (Egypt 19.5/17.5): Fajr 04:31, Sunrise 05:58, Dhuhr 12:02, Asr 15:30, Maghrib 18:07, Isha 19:24
   near(results.cairo.fajr, 4, 31);
@@ -94,6 +105,7 @@ test('computed prayer times match published tables for Cairo, Mecca, New York an
   near(results.cairo.asr, 15, 30);
   near(results.cairo.maghrib, 18, 7);
   near(results.cairo.isha, 19, 24);
+  expect(results.cairo.estimated).toBe(false);
 
   // Published Mecca 2026-06-21 (Umm al-Qura 18.5 / +90m): Fajr 04:11, Sunrise 05:39, Dhuhr 12:22, Asr 15:42, Maghrib 19:06, Isha 20:36
   near(results.mecca.fajr, 4, 11);
@@ -112,29 +124,36 @@ test('computed prayer times match published tables for Cairo, Mecca, New York an
   near(results.nyStd.isha, 18, 14);
   expect(results.nyHanafi.asr).toBeGreaterThan(results.nyStd.asr + 25);
 
-  // Oslo 2026-06-21: Sunrise ~03:54, Dhuhr ~13:19, Maghrib ~22:43 (night ≈ 5h 11m = 311m)
-  // Angle-based (MWL 18/60 = 0.3 of night ≈ 93m before sunrise -> ~02:21; 17/60 ≈ 88m after sunset -> ~00:11 next day or 24:11)
+  // Diyanet fixed offsets relative to MWL (Sunrise -7, Dhuhr +5, Asr +4, Maghrib +7)
+  expect(results.istDiyanet.sunrise - results.istMwl.sunrise).toBe(-7);
+  expect(results.istDiyanet.dhuhr - results.istMwl.dhuhr).toBe(5);
+  expect(results.istDiyanet.asr - results.istMwl.asr).toBe(4);
+  expect(results.istDiyanet.maghrib - results.istMwl.maghrib).toBe(7);
+
+  // Oslo 2026-06-21 (MWL angle-based): Fajr ~02:21, Sunrise ~03:54, Dhuhr ~13:19, Maghrib ~22:43, Isha ~00:12
+  near(results.osloAngle.fajr, 2, 21);
   near(results.osloAngle.sunrise, 3, 54);
   near(results.osloAngle.dhuhr, 13, 19);
   near(results.osloAngle.maghrib, 22, 43);
-  expect(Number.isFinite(results.osloAngle.fajr)).toBe(true);
-  expect(Number.isFinite(results.osloAngle.isha)).toBe(true);
-  expect(results.osloAngle.fajr).toBeLessThan(results.osloAngle.sunrise);
+  near(results.osloAngle.isha, 0, 12);
+  expect(results.osloAngle.estimated).toBe(false);
 
   // Middle-of-the-night places Fajr at half the night before sunrise (~01:18)
+  near(results.osloMid.fajr, 1, 18);
   expect(results.osloMid.fajr).toBeLessThan(results.osloAngle.fajr);
   expect(results.tromsoFinite).toBe(true);
+  expect(results.tromsoEstimated).toBe(true);
 });
 
-test('countdown crosses midnight to tomorrow Fajr and location validation rejects invalid coordinates', async ({ page }) => {
+test('countdown crosses midnight to tomorrow Fajr and location validation distinguishes missing vs invalid', async ({ page }) => {
   await page.goto('/panel/');
   const out = await page.evaluate(async () => {
-    const { nextPrayer, formatCountdown, resolveCoords } = await import('./widgets/prayer-times.js');
+    const { nextPrayer, formatCountdown, resolveLocation } = await import('./widgets/prayer-times.js');
     // 23:30:00 in Cairo (after Isha) -> must target tomorrow's Fajr
     const late = new Date(2026, 2, 21, 23, 30, 0);
     const np = nextPrayer(late, 30.0444, 31.2357, { method: 'egypt', tzHours: 2 });
     const diffMs = np.time.getTime() - late.getTime();
-    // 00:05 in Oslo summer -> previous day's post-midnight Isha (~00:11) must be selected before today's Fajr
+    // 00:05 in Oslo summer -> previous day's post-midnight Isha (~00:12) must be selected before today's Fajr
     const osloAfterMidnight = new Date(2026, 5, 22, 0, 5, 0);
     const osloNext = nextPrayer(osloAfterMidnight, 59.9139, 10.7522, { method: 'mwl', highLat: 'angle', tzHours: 2 });
     // Extreme longitude/timezone mismatch (e.g. lon=180 while panel is UTC-10): must still return a strictly future prayer
@@ -149,13 +168,13 @@ test('countdown crosses midnight to tomorrow Fajr and location validation reject
       osloNextKey: osloNext.key,
       osloNextTomorrow: osloNext.tomorrow,
       farNextAfterNow: farNext.time.getTime() > honoluluLate.getTime(),
-      coordsWeather: resolveCoords({}, { lat: 30.0444, lon: 31.2357 }),
-      coordsOverride: resolveCoords({ lat: '21.4225', lon: '39.8262' }, { lat: 30.0444, lon: 31.2357 }),
-      coordsZero: resolveCoords({ lat: '0', lon: '0' }, {}),
-      coordsWhitespace: resolveCoords({ lat: '30', lon: '   ' }, { lat: 30.0444, lon: 31.2357 }),
-      coordsOutOfRange: resolveCoords({ lat: '95', lon: '10' }, { lat: 30.0444, lon: 31.2357 }),
-      coordsPartial: resolveCoords({ lat: '30', lon: '' }, { lat: 30.0444, lon: 31.2357 }),
-      coordsMissing: resolveCoords({}, {}),
+      locWeather: resolveLocation({}, { city: 'Cairo', lat: 30.0444, lon: 31.2357 }),
+      locOverride: resolveLocation({ lat: '21.4225', lon: '39.8262' }, { city: 'Cairo', lat: 30.0444, lon: 31.2357 }),
+      locZero: resolveLocation({ lat: '0', lon: '0' }, {}),
+      locWhitespace: resolveLocation({ lat: '30', lon: '   ' }, { lat: 30.0444, lon: 31.2357 }),
+      locOutOfRange: resolveLocation({ lat: '95', lon: '10' }, { lat: 30.0444, lon: 31.2357 }),
+      locPartial: resolveLocation({ lat: '30', lon: '' }, { lat: 30.0444, lon: 31.2357 }),
+      locMissing: resolveLocation({}, {}),
     };
   });
 
@@ -168,44 +187,82 @@ test('countdown crosses midnight to tomorrow Fajr and location validation reject
   expect(out.osloNextKey).toBe('isha');
   expect(out.osloNextTomorrow).toBe(false);
   expect(out.farNextAfterNow).toBe(true);
-  expect(out.coordsWeather).toEqual({ lat: 30.0444, lon: 31.2357 });
-  expect(out.coordsOverride).toEqual({ lat: 21.4225, lon: 39.8262 });
-  expect(out.coordsZero).toEqual({ lat: 0, lon: 0 });
-  expect(out.coordsWhitespace).toBeNull();
-  expect(out.coordsOutOfRange).toBeNull();
-  expect(out.coordsPartial).toBeNull();
-  expect(out.coordsMissing).toBeNull();
+  expect(out.locWeather).toEqual({ coords: { lat: 30.0444, lon: 31.2357 }, label: 'Cairo', invalid: false });
+  expect(out.locOverride).toEqual({ coords: { lat: 21.4225, lon: 39.8262 }, label: '21.42, 39.83', invalid: false });
+  expect(out.locZero).toEqual({ coords: { lat: 0, lon: 0 }, label: '0.00, 0.00', invalid: false });
+  expect(out.locWhitespace).toEqual({ coords: null, label: '', invalid: true });
+  expect(out.locOutOfRange).toEqual({ coords: null, label: '', invalid: true });
+  expect(out.locPartial).toEqual({ coords: null, label: '', invalid: true });
+  expect(out.locMissing).toEqual({ coords: null, label: '', invalid: false });
 });
 
-test('widget renders schedule, optional Sunrise, 12h format and missing-location notice', async ({ page }) => {
+test('widget renders schedule, location label, optional Sunrise, 12h format, missing/invalid notices and polar estimate', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
 
-  // Default 5 rows (no Sunrise), 24h format
+  // Default 5 rows (no Sunrise), 24h format, shows city in title bar
   await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'egypt' } }], {
     display: { hour12: false },
     weather: { city: 'Cairo', lat: 30.0444, lon: 31.2357 },
   });
   const w = page.locator('.w-prayer-times');
-  await expect(w.locator('.w-title')).toHaveText('Prayer times');
+  await expect(w.locator('.w-title .w-sub')).toHaveText('Cairo');
   await expect(w.locator('.pt-row')).toHaveCount(5);
   await expect(w.locator('.pt-cd')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
   await expect(w.locator('.pt-note')).toBeHidden();
+  await expect(w.locator('.pt-est')).toBeHidden();
 
-  // With Sunrise enabled + 12h format
-  await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'egypt', sunrise: true } }], {
+  // With Sunrise enabled + 12h format + coordinate override shows formatted coords
+  await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'egypt', sunrise: true, lat: '21.4225', lon: '39.8262' } }], {
     display: { hour12: true },
     weather: { city: 'Cairo', lat: 30.0444, lon: 31.2357 },
   });
+  await expect(w.locator('.w-title .w-sub')).toHaveText('21.42, 39.83');
   await expect(w.locator('.pt-row')).toHaveCount(6);
   await expect(w.locator('.pt-v').first()).toHaveText(/\b(?:AM|PM)\b/i);
 
-  // Missing location shows clear notice instead of guessing
+  // Missing location shows missing-location notice
   await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: {} }], {
     weather: { city: '', lat: null, lon: null },
   });
   await expect(w.locator('.pt-note')).toBeVisible();
   await expect(w.locator('.pt-note')).toHaveText('Set a location in Weather or widget options');
   await expect(w.locator('.pt-list')).toBeHidden();
+
+  // Invalid override shows invalid-coordinates notice (not missing-location)
+  await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { lat: '95', lon: '10' } }], {
+    weather: { city: 'Cairo', lat: 30.0444, lon: 31.2357 },
+  });
+  await expect(w.locator('.pt-note')).toBeVisible();
+  await expect(w.locator('.pt-note')).toHaveText('Invalid coordinates in widget options');
   expect(errors).toEqual([]);
+});
+
+test('after Isha today Fajr is not highlighted, and polar day marks times as estimated', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Pin to 2026-06-21 23:30 local time (after Isha in Cairo, and polar midnight sun in Tromsø)
+    const FIXED = new Date(2026, 5, 21, 23, 30, 0).getTime();
+    const RealDate = Date;
+    window.Date = class extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [FIXED])); }
+      static now() { return FIXED; }
+    };
+  });
+
+  await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'egypt' } }], {
+    display: { hour12: false },
+    weather: { city: 'Cairo', lat: 30.0444, lon: 31.2357 },
+  });
+  const w = page.locator('.w-prayer-times');
+  await expect(w.locator('.pt-next-name')).toHaveText('Fajr');
+  await expect(w.locator('.pt-row.now')).toHaveCount(0);
+
+  // Tromsø in June: estimated notice visible and times prefixed with ~
+  await showPage(page, [{ id: 'p', type: 'prayer-times', x: 0, y: 0, w: 4, h: 3, options: { method: 'mwl' } }], {
+    display: { hour12: false },
+    weather: { city: 'Tromsø', lat: 69.6492, lon: 18.9553 },
+  });
+  await expect(w.locator('.pt-est')).toBeVisible();
+  await expect(w.locator('.pt-est')).toHaveText('Estimated (polar day/night)');
+  await expect(w.locator('.pt-v').first()).toHaveText(/^~/);
 });
