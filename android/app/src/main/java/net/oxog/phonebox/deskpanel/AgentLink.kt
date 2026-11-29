@@ -83,9 +83,11 @@ class AgentLink(private val context: Context) {
 
     /**
      * Guards every read-modify-save of the computer list (USB re-pairing, a QR pairing, select, forget): each one
-     * reads [pcs], filters it and saves it, and two at once would drop the other's change.
+     * reads [pcs], filters it and saves it, and two at once would drop the other's change. Shared by every instance
+     * ([PAIRING_LOCK]): the panel, the clipboard service and the notification listener each have an AgentLink, and a
+     * search result written by one must not bring back a computer another one has just forgotten.
      */
-    private val pcsLock = Any()
+    private val pcsLock = PAIRING_LOCK
 
     private fun savePcs(list: List<Pc>, active: String?) {
         pcs = list
@@ -222,7 +224,7 @@ class AgentLink(private val context: Context) {
         val candidates = links.flatMap { link ->
             val network = networkOwning(link)
             searchCandidates(listOf(link.address.hostAddress ?: ""), pc.hosts).filter { it !in own }.map { it to network }
-        }.distinctBy { it.first }
+        }.distinct() // a host and its network together: two links may use the same subnet numbers
         if (candidates.isEmpty()) return null
         val f = pinnedFactory(pc.id)
         val pool = Executors.newFixedThreadPool(48)
@@ -925,6 +927,9 @@ class AgentLink(private val context: Context) {
          * trackpad), several AgentLink instances exist, and a recreated activity must not restart the 45 s interval.
          */
         private val searchLock = Any()
+
+        /** The pairing lock of every AgentLink (see [pcsLock]). */
+        private val PAIRING_LOCK = Any()
         private var search: Pair<String, java.util.concurrent.FutureTask<String?>>? = null
         private var lastSearch = 0L
 
