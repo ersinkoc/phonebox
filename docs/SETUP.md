@@ -160,8 +160,12 @@ Update a portable copy manually. Wi-Fi pairing below works without Android USB d
 - **Over USB** (recommended): it wakes the phone on plug-in, updates the app and falls back to USB when Wi-Fi drops.
   The phone needs Android 5.0 or later (Android 6 or later recommended) with USB debugging turned on:
   1. *Settings › About phone*: tap *Build number* seven times.
-  2. *Developer options*: turn on *USB debugging*. On Xiaomi, Redmi and POCO, also turn on *Install via USB*.
-  3. Plug the phone in with a data cable and answer *Allow USB debugging?* with *Allow*.
+  2. *Developer options*: turn on *USB debugging*. On Xiaomi, Redmi and POCO (MIUI / HyperOS), also turn on
+     *Install via USB* and *USB debugging (Security settings)*, then **restart the phone**: without the second switch
+     MIUI refuses the wake-up and keep-awake commands, and it only takes effect after a restart.
+  3. Plug the phone in with a data cable and answer *Allow USB debugging?* with *Allow*. On MIUI, each install over
+     USB also asks for a confirmation on the phone, and the install is cancelled
+     (`INSTALL_FAILED_USER_RESTRICTED`) if nobody answers it in time.
 
   Setup installs the app, or use *Settings › General › Install the phone app* later. Then the phone wakes up and
   opens the panel whenever it is plugged in.
@@ -372,6 +376,20 @@ stop", the agent could only send `adb kill-server`, which a hung server may igno
 To recover at once from a local adb server, end `adb.exe` in Task Manager (`pkill adb` on Linux and macOS):
 `adb kill-server` asks the server itself, so a hung one may not answer it. With `ADB_SERVER_SOCKET` or
 `ANDROID_ADB_SERVER_ADDRESS` pointing at another machine, restart the adb server on that machine instead.
+</details>
+
+<details><summary><b>Xiaomi, Redmi or POCO: the phone doesn't wake, or the app won't install over USB.</b></summary>
+
+When `agent.log` says `failed to wake phone … ADB exited with code 255`, or adb reports
+`Injecting to another application requires INJECT_EVENTS permission`, MIUI is blocking input and settings changes
+over adb: turn on *Developer options › USB debugging (Security settings)* and **restart the phone**; the switch has no
+effect until then. MIUI may ask you to sign in to a Mi account to turn it on.
+
+When an install over USB ends with `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`, MIUI asked for a
+confirmation on the phone and nobody answered it in time. Install again and confirm on the phone, or copy the APK to
+the phone (`adb push PhoneBox-<version>.apk /sdcard/Download/`), check it against the release's
+`SHA256SUMS-<version>.txt`, and install it
+from the phone's file manager.
 </details>
 
 <details><summary><b>The phone keeps dropping off USB.</b></summary>
