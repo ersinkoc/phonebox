@@ -147,7 +147,9 @@ public sealed class LinuxDesktopNamesTests
         Assert.Contains("/usr/share/applications", dirs);
         if (Environment.GetEnvironmentVariable("XDG_DATA_HOME") is not { Length: > 0 })
             Assert.Equal(Path.Combine(home, ".local", "share", "applications"), dirs[0]);
-        Assert.Contains(dirs, d => d.EndsWith(Path.Combine("flatpak", "exports", "share", "applications")) && !d.StartsWith("/var/"));
+        // the user's Flatpak exports, under the user's data folder (wherever XDG_DATA_HOME puts it)
+        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } dh ? dh : Path.Combine(home, ".local", "share");
+        Assert.Contains(Path.Combine(dataHome, "flatpak", "exports", "share", "applications"), dirs);
     }
 
     private static string Desktop(params (string Name, string Text)[] files)
