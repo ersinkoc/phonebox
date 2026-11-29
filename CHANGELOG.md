@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Linux: the **Spectrum bars** widget works, behind **Show sound levels on Linux** (off by default, as for the level
+  meters). While the widget is on screen, the agent reads the default output's monitor with `parec` (PipeWire only;
+  the capture is never moved or first linked to a microphone), analyzes it in memory and sends only the 48 band levels,
+  as on Windows; it follows a new default output. The switch's hint, the widget's description and its message on a
+  computer that can't capture say so, in all 24 languages (the Korean message read "sending Windows message").
+  (#854, [mikicolmena](https://github.com/mikicolmena))
+
 ## 0.10.0 — 2026-11-29
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
