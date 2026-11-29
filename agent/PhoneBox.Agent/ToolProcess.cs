@@ -8,7 +8,14 @@ internal static class ToolProcess
     public static string? Find(string tool)
     {
         var names = OperatingSystem.IsWindows() ? new[] { tool + ".exe", tool } : [tool];
-        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+        // the agent's own PATH is the one it started with: a tool installed since (GitHub CLI by winget) is only on the
+        // PATH saved in the registry, which a new process gets but this one does not, so that one is read too
+        var paths = OperatingSystem.IsWindows()
+            ? new[] { Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User),
+                Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine) }
+            : [Environment.GetEnvironmentVariable("PATH")];
+        var dirs = string.Join(Path.PathSeparator, paths.Where(x => !string.IsNullOrEmpty(x)).Select(x => Environment.ExpandEnvironmentVariables(x!)))
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Concat(OperatingSystem.IsWindows() ? [] : new[] { "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin" });
         return dirs.SelectMany(d => names.Select(n => Path.Combine(d.Trim('"', ' '), n))).FirstOrDefault(File.Exists);
     }

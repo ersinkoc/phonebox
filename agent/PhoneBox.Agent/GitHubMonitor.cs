@@ -122,7 +122,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundServic
 
     internal static Task<string> Gh(string[] args, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo("gh");
+        var psi = new ProcessStartInfo(ToolProcess.Find("gh") ?? "gh"); // installed after the agent started: found anyway
         foreach (var a in args) psi.ArgumentList.Add(a);
         return RunGh(psi, ct);
     }
