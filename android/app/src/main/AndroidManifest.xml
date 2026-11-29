@@ -183,6 +183,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- Explicitly enabled personal server; specialUse avoids Android 15 dataSync time limits. -->
+        <service android:name=".pocketbox.PocketBoxService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled local authenticated personal web server" />
+        </service>
+
         <!-- Quick Settings tile (Edit tiles › PhoneBox): opens the panel. Tiles exist from Android 7.0; below that the
              service is disabled (values/bools.xml vs values-v24). -->
         <service

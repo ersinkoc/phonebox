@@ -108,7 +108,7 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         }
         // any request from the app shows the phone is there, not only a state poll: an app on the live stream polls
         // nothing, and a stream that is not yet (or no longer) open must not hide the phone from a permission prompt (#497)
-        if (ctx.Request.Headers.ContainsKey("X-PhoneBox-App"))
+        if (ctx.Request.Path != "/api/pocketbox/phone" && ctx.Request.Headers.ContainsKey("X-PhoneBox-App"))
             Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         if (ctx.Request.Headers.TryGetValue("X-PhoneBox-Device", out var device))
         {

@@ -723,6 +723,7 @@ public sealed class PhoneConfig
     public List<string>? Pages { get; set; }
     /// <summary>The page this device returns to (idle return, home button); null = the global home page.</summary>
     public string? HomePage { get; set; }
+    public PocketBoxPhone? PocketBox { get; set; }
 }
 
 public sealed class FeedSource
@@ -915,6 +916,8 @@ public sealed partial class ConfigStore(string path)
 
         var staleIds = Get().Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         cfg = Normalize(cfg, staleIds);
+        foreach (var phone in cfg.Phones)
+            if (phone.PocketBox?.Validate() is { } pocketBoxError) return pocketBoxError;
         foreach (var s in cfg.Shortcuts)
         {
             if (string.IsNullOrWhiteSpace(s.Cmd)) return $"Shortcut '{s.Label}' has no command";

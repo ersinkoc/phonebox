@@ -17,7 +17,7 @@ public static class PhoneRegistry
 
     public static string? Touch(string? id, string? model, string via, string? webView = null)
     {
-        if (string.IsNullOrWhiteSpace(id) || id.Length > 32 || !id.All(char.IsAsciiLetterOrDigit)) return null;
+        if (!ValidId(id)) return null;
         model = string.IsNullOrWhiteSpace(model) ? "Android phone" : new string(model.Where(c => c >= ' ' && c <= '~').Take(40).ToArray());
         var normalized = WebViewDoctor.Normalize(webView);
         var current = new PhoneSeen(id, model, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), via, normalized);
@@ -40,4 +40,7 @@ public static class PhoneRegistry
     }
 
     public static IReadOnlyCollection<PhoneSeen> All() => Seen.Values.ToList();
+
+    internal static bool ValidId([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? id) =>
+        !string.IsNullOrEmpty(id) && id.Length <= 32 && id.All(char.IsAsciiLetterOrDigit);
 }

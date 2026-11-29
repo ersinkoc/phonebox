@@ -586,6 +586,7 @@ nav a.on::before { color: var(--accent); }
       <h2 data-i18n="s.nav.general">General</h2>
       <div class="card" id="appearanceSettings"></div>
       <div class="card" id="controlSettings"></div>
+      <div class="card" id="pocketBoxSettings"></div>
       <p class="lead" data-i18n="s.general.lead">Weather, night mode, display behaviour and the phone connection.</p>
 
       <div class="card">
@@ -2816,7 +2817,11 @@ async function loadPhones(renderList = true) {
   if (!previewPhones.some(p => p.id === automaticPreviewDeviceId))
     automaticPreviewDeviceId = previewPhones[0]?.id ?? '';
   syncPreviewViewports();
-  if (renderList) renderPhones();
+  if (renderList) {
+    renderPhones();
+    renderPocketBox();
+    renderPocketBoxTouch();
+  }
 }
 
 setInterval(() => {
@@ -2861,6 +2866,121 @@ function renderPhones() {
             h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))));
   }));
 }
+
+let pocketBoxPhone = '';
+function pocketBoxObservation() {
+  const phone = phonesSeen.find((p) => p.id === pocketBoxPhone);
+  return phone?.pocketBox && Date.now() - phone.pocketBox.seenAt < 20000 ? phone.pocketBox.status : null;
+}
+function pocketBoxSettings() {
+  const phone = cfg.phones.find((p) => p.id === pocketBoxPhone);
+  return phone?.pocketBox || {};
+}
+function stagePocketBox(key, value) {
+  let phone = cfg.phones.find((p) => p.id === pocketBoxPhone);
+  if (!phone) { phone = { id: pocketBoxPhone, name: '' }; cfg.phones.push(phone); }
+  (phone.pocketBox ??= {})[key] = value;
+  changed();
+  renderPocketBoxStatus();
+}
+
+function renderPocketBoxStatus() {
+  const desired = pocketBoxSettings();
+  const actual = pocketBoxObservation();
+  const touch = $('pocketBoxTouchReported');
+  if (touch) {
+    const awaiting = desired.touch && desired.touch.revision !== actual?.appliedTouch;
+    touch.textContent = actual ? 'Touch protection ' + (actual.touchGuard?.enabled ? 'on' : 'off')
+      + (awaiting ? ' · waiting to apply settings' : '') : 'Open PhoneBox on the phone to receive touch settings.';
+    const guard = $('pocketBoxGuard');
+    if (guard && actual && !awaiting && document.activeElement !== guard) guard.checked = !!actual.touchGuard?.enabled;
+  }
+  const host = $('pocketBoxReported');
+  if (!host) return;
+  if (!actual) {
+    host.replaceChildren(h('p', { class: 'hint' }, 'Open PhoneBox on the Android device to receive settings and report its status.'));
+    return;
+  }
+  const serviced = !desired.service || actual.appliedService === desired.service.revision;
+  const browser = actual.browserPair;
+  host.replaceChildren(
+    h('p', { class: 'hint' }, 'Phone service ', actual.service?.state || 'unavailable'),
+    !serviced ? h('p', { class: 'hint' }, 'Settings are waiting to be applied by the phone.') : null,
+    actual.service?.error ? h('p', { class: 'hint' }, actual.service.error) : null,
+    browser?.request === desired.browserRequest && browser?.expiresAt > Date.now() && /^[0-9]{6}$/.test(browser.code)
+      ? h('p', { class: 'hint' }, 'On the phone, open http://127.0.0.1:8790/ and enter ', h('strong', {}, browser.code), '.') : null);
+}
+
+const pocketBoxField = (caption, field) => h('div', { class: 'field' }, h('label', { for: field.id }, caption), field);
+const pocketBoxToggle = (caption, field) => h('label', { class: 'check' }, field, caption);
+
+function pocketBoxPhonePicker(id) {
+  if (!phonesSeen.some(p => p.id === pocketBoxPhone)) pocketBoxPhone = phonesSeen[0]?.id || '';
+  if (!pocketBoxPhone) return null;
+  return pocketBoxField('Phone', h('select', { id, onchange: event => {
+    pocketBoxPhone = event.target.value;
+    renderPocketBox();
+    renderPocketBoxTouch();
+  } }, ...phonesSeen.map(p => h('option', { value: p.id, selected: p.id === pocketBoxPhone }, p.name || p.model || p.id))));
+}
+
+function renderPocketBoxTouch() {
+  const root = $('pocketBoxTouchSettings');
+  if (!root || !cfg) return;
+  const heading = h('h4', {}, 'Phone touch protection');
+  const choice = pocketBoxPhonePicker('pocketBoxTouchPhone');
+  if (!pocketBoxPhone) {
+    root.replaceChildren(heading, h('p', { class: 'hint' }, 'Open PhoneBox on the phone to configure touch protection.'),
+      h('button', { class: 'btn', type: 'button', onclick: loadPhones }, 'Refresh phones'));
+    return;
+  }
+  const actual = pocketBoxObservation() || {};
+  const touch = pocketBoxSettings().touch || {};
+  const checked = touch.revision && touch.revision !== actual.appliedTouch ? touch.enabled : !!actual.touchGuard?.enabled;
+  const guard = h('input', { type: 'checkbox', id: 'pocketBoxGuard', checked });
+  const height = h('input', { id: 'pocketBoxHeight', type: 'number', min: 1, max: 90, step: 1,
+    value: touch.heightPercent || Math.round((actual.touchGuard?.height || .2) * 100) });
+  const stageTouch = () => {
+    if (height.reportValidity() && height.value)
+      stagePocketBox('touch', { revision: crypto.randomUUID(), enabled: guard.checked, heightPercent: Number(height.value) });
+  };
+  guard.onchange = stageTouch;
+  height.onchange = stageTouch;
+  root.replaceChildren(heading, choice, pocketBoxToggle('Ignore touches in the top region', guard),
+    pocketBoxField('Protected height (%)', height), h('p', { class: 'hint' }, 'Save to apply. Hold Volume Up for 3 seconds in PhoneBox to toggle protection.'),
+    h('p', { class: 'hint', id: 'pocketBoxTouchReported', role: 'status' }));
+  renderPocketBoxStatus();
+}
+
+function renderPocketBox() {
+  const root = $('pocketBoxSettings');
+  if (!root || !cfg) return;
+  const choice = pocketBoxPhonePicker('pocketBoxProxyPhone');
+  const refresh = h('button', { class: 'btn', type: 'button', onclick: loadPhones }, 'Refresh phones');
+  const heading = h('div', { class: 'row' }, h('h3', {}, 'PocketBox phone service'), refresh);
+  if (!choice) {
+    root.replaceChildren(heading, h('p', { class: 'hint' }, 'Open PhoneBox on a connected device to configure it.'));
+    return;
+  }
+  const actual = pocketBoxObservation() || {};
+  const desired = pocketBoxSettings();
+  const service = desired.service || {};
+  const foreground = h('input', { type: 'checkbox', checked: service.enabled ?? !!actual.service?.requested });
+  foreground.onchange = () => stagePocketBox('service', { revision: crypto.randomUUID(), enabled: foreground.checked });
+  const pair = h('button', { type: 'button', class: 'btn', onclick: () => {
+    stagePocketBox('browserRequest', crypto.randomUUID());
+    toast('Save to request a one-time browser code from the phone');
+  } }, 'Request local browser code');
+  root.replaceChildren(heading, choice, h('p', { class: 'hint' }, 'Use Save at the top to apply changes.'),
+    h('div', { id: 'pocketBoxReported', role: 'status' }),
+    pocketBoxToggle('Run PocketBox foreground service', foreground), pair);
+  renderPocketBoxStatus();
+}
+
+setInterval(async () => {
+  if (!cfg || document.hidden || !$('general').getClientRects().length) return;
+  try { phonesSeen = await (await fetch('/api/phones')).json(); renderPocketBoxStatus(); } catch (_) { }
+}, 5000);
 
 // ---------------------------------------------------------------- import / export
 function download(name, obj) {
@@ -3985,7 +4105,8 @@ function renderControlSettings() {
   const btn = (text, fn) => h('button',{class:'btn',type:'button',onclick:async e=>{
     const b=e.currentTarget;b.disabled=true;try{await fn();}catch(error){toast(error.message,true);}finally{b.disabled=false;}
   }},text);
-  root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')));
+  root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')),h('div',{id:'pocketBoxTouchSettings'}));
+  renderPocketBoxTouch();
   root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'));
   const spotify=h('details',{},h('summary',{},t('s.cd.spotifyConn')));
   const auth=h('p',{class:'hint'},t('s.cd.spotifyAuthHint'));
@@ -4677,7 +4798,7 @@ async function doSave() {
 }
 
 $('save').onclick = save;
-$('revert').onclick = () => { cfg = JSON.parse(saved); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
+$('revert').onclick = () => { cfg = JSON.parse(saved); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderPocketBox(); renderCharge(); bindForm(); changed(); };
 // Over USB this also wakes the phone and brings the panel to the front (adb); over Wi-Fi the phone switches to the
 // page selected in the editor through the live stream.
 $('openPhone').onclick = async () => {

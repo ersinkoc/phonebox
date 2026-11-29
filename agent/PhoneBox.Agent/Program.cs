@@ -75,6 +75,7 @@ builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat =
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 
 builder.Services.AddSingleton(configStore);
+builder.Services.AddSingleton<PocketBoxPhoneStatus>();
 builder.Services.AddSingleton(endpoint);
 builder.Services.AddSingleton(usb);
 builder.Services.AddSingleton<AudioControl>();
@@ -1193,8 +1194,27 @@ app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, Wall
     }
 });
 
-// Phones that have talked to this agent, with their settings (Settings › Phones).
-app.MapGet("/api/phones", (ConfigStore cfg) =>
+// The phone syncs settings and observations through the pinned USB or authenticated Wi-Fi connection.
+app.MapPost("/api/pocketbox/phone", async (HttpContext ctx, ConfigStore cfg, PocketBoxPhoneStatus phones, CancellationToken ct) =>
+{
+    if (ctx.Connection.LocalPort == Port || !PhoneRegistry.ValidId(ctx.Request.Headers["X-PhoneBox-Device"].ToString()))
+        return Results.StatusCode(403);
+    var id = ctx.Request.Headers["X-PhoneBox-Device"].ToString();
+    if (!ctx.Request.HasJsonContentType()) return Results.StatusCode(415);
+    ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 32768;
+    try
+    {
+        using var report = await JsonDocument.ParseAsync(ctx.Request.Body, new JsonDocumentOptions { MaxDepth = 16 }, ct);
+        if (report.RootElement.ValueKind != JsonValueKind.Object) return Results.BadRequest();
+        phones.Record(id, report.RootElement);
+    }
+    catch (JsonException) { return Results.BadRequest(); }
+    catch (BadHttpRequestException error) { return Results.StatusCode(error.StatusCode); }
+    return Results.Json(cfg.Get().Phones.FirstOrDefault(phone => phone.Id == id)?.PocketBox ?? new PocketBoxPhone());
+});
+
+// Phones that have talked to this agent, with their settings (Settings › Phones and General).
+app.MapGet("/api/phones", (ConfigStore cfg, PocketBoxPhoneStatus pocketBox) =>
 {
     var c = cfg.Get();
     var seen = PhoneRegistry.All().ToDictionary(p => p.Id);
@@ -1210,6 +1230,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         webviewProblem = s is null ? null : WebViewDoctor.Diagnose(s.WebView, s.Model),
         name = c.Phones.FirstOrDefault(p => p.Id == id)?.Name,
         pages = c.Phones.FirstOrDefault(p => p.Id == id)?.Pages,
+        pocketBox = pocketBox.Get(id),
     }).OrderByDescending(p => p.lastSeen ?? 0));
 });
 
