@@ -234,7 +234,7 @@ test('widget renders schedule, location label, optional Sunrise, 12h format, mis
     weather: { city: 'Cairo', lat: 30.0444, lon: 31.2357 },
   });
   await expect(w.locator('.pt-note')).toBeVisible();
-  await expect(w.locator('.pt-note')).toHaveText('Invalid coordinates in widget options');
+  await expect(w.locator('.pt-note')).toHaveText('Invalid coordinates in Weather or widget options');
   expect(errors).toEqual([]);
 });
 

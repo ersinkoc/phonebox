@@ -24,8 +24,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Akşam",
       "Isha": "Yatsı",
       "Set a location in Weather or widget options": "Hava durumu veya araç ayarlarında bir konum belirleyin",
-      "Invalid coordinates in widget options": "Araç ayarlarındaki koordinatlar geçersiz",
-      "Estimated (polar day/night)": "Tahmini (kutup günü/gecesi)"
+      "Estimated (polar day/night)": "Tahmini (kutup günü/gecesi)",
+      "Invalid coordinates in Weather or widget options": "Hava durumu veya araç ayarlarındaki koordinatlar geçersiz"
     },
     "catalog": {
       "Prayer times": "Namaz vakitleri",
@@ -58,8 +58,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Ischa",
       "Set a location in Weather or widget options": "Ort in den Wetter- oder Widget-Optionen festlegen",
-      "Invalid coordinates in widget options": "Ungültige Koordinaten in den Widget-Optionen",
-      "Estimated (polar day/night)": "Geschätzt (Polartag/-nacht)"
+      "Estimated (polar day/night)": "Geschätzt (Polartag/-nacht)",
+      "Invalid coordinates in Weather or widget options": "Ungültige Koordinaten in den Wetter- oder Widget-Optionen"
     },
     "catalog": {
       "Prayer times": "Gebetszeiten",
@@ -92,8 +92,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isha",
       "Set a location in Weather or widget options": "Définissez un lieu dans Météo ou les options du widget",
-      "Invalid coordinates in widget options": "Coordonnées invalides dans les options du widget",
-      "Estimated (polar day/night)": "Estimé (jour/nuit polaire)"
+      "Estimated (polar day/night)": "Estimé (jour/nuit polaire)",
+      "Invalid coordinates in Weather or widget options": "Coordonnées invalides dans Météo ou les options du widget"
     },
     "catalog": {
       "Prayer times": "Horaires de prière",
@@ -126,8 +126,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isha",
       "Set a location in Weather or widget options": "Establece una ubicación en Clima o en las opciones del widget",
-      "Invalid coordinates in widget options": "Coordenadas no válidas en las opciones del widget",
-      "Estimated (polar day/night)": "Estimado (día/noche polar)"
+      "Estimated (polar day/night)": "Estimado (día/noche polar)",
+      "Invalid coordinates in Weather or widget options": "Coordenadas no válidas en Clima o en las opciones del widget"
     },
     "catalog": {
       "Prayer times": "Horarios de oración",
@@ -160,8 +160,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isha",
       "Set a location in Weather or widget options": "Imposta una località in Meteo o nelle opzioni del widget",
-      "Invalid coordinates in widget options": "Coordinate non valide nelle opzioni del widget",
-      "Estimated (polar day/night)": "Stimato (giorno/notte polare)"
+      "Estimated (polar day/night)": "Stimato (giorno/notte polare)",
+      "Invalid coordinates in Weather or widget options": "Coordinate non valide in Meteo o nelle opzioni del widget"
     },
     "catalog": {
       "Prayer times": "Orari di preghiera",
@@ -194,8 +194,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isha",
       "Set a location in Weather or widget options": "Defina um local em Meteorologia ou nas opções do widget",
-      "Invalid coordinates in widget options": "Coordenadas inválidas nas opções do widget",
-      "Estimated (polar day/night)": "Estimado (dia/noite polar)"
+      "Estimated (polar day/night)": "Estimado (dia/noite polar)",
+      "Invalid coordinates in Weather or widget options": "Coordenadas inválidas em Meteorologia ou nas opções do widget"
     },
     "catalog": {
       "Prayer times": "Horários de oração",
@@ -228,8 +228,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isha",
       "Set a location in Weather or widget options": "Defina um local em Clima ou nas opções do widget",
-      "Invalid coordinates in widget options": "Coordenadas inválidas nas opções do widget",
-      "Estimated (polar day/night)": "Estimado (dia/noite polar)"
+      "Estimated (polar day/night)": "Estimado (dia/noite polar)",
+      "Invalid coordinates in Weather or widget options": "Coordenadas inválidas em Clima ou nas opções do widget"
     },
     "catalog": {
       "Prayer times": "Horários de oração",
@@ -262,8 +262,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isha",
       "Set a location in Weather or widget options": "Setați o locație în Vreme sau în opțiunile widgetului",
-      "Invalid coordinates in widget options": "Coordonate nevalide în opțiunile widgetului",
-      "Estimated (polar day/night)": "Estimat (zi/noapte polară)"
+      "Estimated (polar day/night)": "Estimat (zi/noapte polară)",
+      "Invalid coordinates in Weather or widget options": "Coordonate nevalide în Vreme sau în opțiunile widgetului"
     },
     "catalog": {
       "Prayer times": "Ore de rugăciune",
@@ -296,8 +296,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isja",
       "Set a location in Weather or widget options": "Stel een locatie in bij Weer of in de widgetopties",
-      "Invalid coordinates in widget options": "Ongeldige coördinaten in de widgetopties",
-      "Estimated (polar day/night)": "Geschat (pooldag/-nacht)"
+      "Estimated (polar day/night)": "Geschat (pooldag/-nacht)",
+      "Invalid coordinates in Weather or widget options": "Ongeldige coördinaten bij Weer of in de widgetopties"
     },
     "catalog": {
       "Prayer times": "Gebedstijden",
@@ -330,8 +330,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isza",
       "Set a location in Weather or widget options": "Ustaw lokalizację w Pogodzie lub opcjach widżetu",
-      "Invalid coordinates in widget options": "Nieprawidłowe współrzędne w opcjach widżetu",
-      "Estimated (polar day/night)": "Szacunkowo (dzień/noc polarna)"
+      "Estimated (polar day/night)": "Szacunkowo (dzień/noc polarna)",
+      "Invalid coordinates in Weather or widget options": "Nieprawidłowe współrzędne w Pogodzie lub opcjach widżetu"
     },
     "catalog": {
       "Prayer times": "Godziny modlitw",
@@ -364,8 +364,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Магриб",
       "Isha": "Иша",
       "Set a location in Weather or widget options": "Укажите местоположение в Погоде или параметрах виджета",
-      "Invalid coordinates in widget options": "Неверные координаты в параметрах виджета",
-      "Estimated (polar day/night)": "Оценочно (полярный день/ночь)"
+      "Estimated (polar day/night)": "Оценочно (полярный день/ночь)",
+      "Invalid coordinates in Weather or widget options": "Неверные координаты в Погоде или параметрах виджета"
     },
     "catalog": {
       "Prayer times": "Время намаза",
@@ -398,8 +398,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Μάγκριμπ",
       "Isha": "Ίσα",
       "Set a location in Weather or widget options": "Ορίστε τοποθεσία στον Καιρό ή στις επιλογές του widget",
-      "Invalid coordinates in widget options": "Μη έγκυρες συντεταγμένες στις επιλογές του widget",
-      "Estimated (polar day/night)": "Εκτίμηση (πολική ημέρα/νύχτα)"
+      "Estimated (polar day/night)": "Εκτίμηση (πολική ημέρα/νύχτα)",
+      "Invalid coordinates in Weather or widget options": "Μη έγκυρες συντεταγμένες στον Καιρό ή στις επιλογές του widget"
     },
     "catalog": {
       "Prayer times": "Ώρες προσευχής",
@@ -432,8 +432,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib (Hoàng hôn)",
       "Isha": "Isha (Tối)",
       "Set a location in Weather or widget options": "Đặt vị trí trong Thời tiết hoặc tùy chọn tiện ích",
-      "Invalid coordinates in widget options": "Tọa độ không hợp lệ trong tùy chọn tiện ích",
-      "Estimated (polar day/night)": "Ước tính (ngày/đêm vùng cực)"
+      "Estimated (polar day/night)": "Ước tính (ngày/đêm vùng cực)",
+      "Invalid coordinates in Weather or widget options": "Tọa độ không hợp lệ trong Thời tiết hoặc tùy chọn tiện ích"
     },
     "catalog": {
       "Prayer times": "Giờ cầu nguyện",
@@ -466,8 +466,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "昏礼",
       "Isha": "宵礼",
       "Set a location in Weather or widget options": "请在天气或小组件选项中设置位置",
-      "Invalid coordinates in widget options": "小组件选项中的坐标无效",
-      "Estimated (polar day/night)": "估算值（极昼/极夜）"
+      "Estimated (polar day/night)": "估算值（极昼/极夜）",
+      "Invalid coordinates in Weather or widget options": "天气或小组件选项中的坐标无效"
     },
     "catalog": {
       "Prayer times": "礼拜时间",
@@ -500,8 +500,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "マグリブ",
       "Isha": "イシャー",
       "Set a location in Weather or widget options": "天気またはウィジェット設定で場所を指定してください",
-      "Invalid coordinates in widget options": "ウィジェット設定の座標が無効です",
-      "Estimated (polar day/night)": "推定値（白夜・極夜）"
+      "Estimated (polar day/night)": "推定値（白夜・極夜）",
+      "Invalid coordinates in Weather or widget options": "天気またはウィジェット設定の座標が無効です"
     },
     "catalog": {
       "Prayer times": "礼拝時刻",
@@ -534,8 +534,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "마그리브",
       "Isha": "이샤",
       "Set a location in Weather or widget options": "날씨 또는 위젯 옵션에서 위치를 설정하세요",
-      "Invalid coordinates in widget options": "위젯 옵션의 좌표가 올바르지 않습니다",
-      "Estimated (polar day/night)": "추정치 (백야/극야)"
+      "Estimated (polar day/night)": "추정치 (백야/극야)",
+      "Invalid coordinates in Weather or widget options": "날씨 또는 위젯 옵션의 좌표가 올바르지 않습니다"
     },
     "catalog": {
       "Prayer times": "예배 시간",
@@ -568,8 +568,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Isya",
       "Set a location in Weather or widget options": "Atur lokasi di Cuaca atau opsi widget",
-      "Invalid coordinates in widget options": "Koordinat tidak valid di opsi widget",
-      "Estimated (polar day/night)": "Perkiraan (siang/malam kutub)"
+      "Estimated (polar day/night)": "Perkiraan (siang/malam kutub)",
+      "Invalid coordinates in Weather or widget options": "Koordinat tidak valid di Cuaca atau opsi widget"
     },
     "catalog": {
       "Prayer times": "Jadwal sholat",
@@ -602,8 +602,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "มัฆริบ",
       "Isha": "อิชาอ์",
       "Set a location in Weather or widget options": "ตั้งค่าตำแหน่งในสภาพอากาศหรือตัวเลือกวิดเจ็ต",
-      "Invalid coordinates in widget options": "พิกัดไม่ถูกต้องในตัวเลือกวิดเจ็ต",
-      "Estimated (polar day/night)": "โดยประมาณ (กลางวัน/กลางคืนขั้วโลก)"
+      "Estimated (polar day/night)": "โดยประมาณ (กลางวัน/กลางคืนขั้วโลก)",
+      "Invalid coordinates in Weather or widget options": "พิกัดไม่ถูกต้องในสภาพอากาศหรือตัวเลือกวิดเจ็ต"
     },
     "catalog": {
       "Prayer times": "เวลาละหมาด",
@@ -636,8 +636,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Магріб",
       "Isha": "Іша",
       "Set a location in Weather or widget options": "Вкажіть місце у Погоді або налаштуваннях віджета",
-      "Invalid coordinates in widget options": "Неправильні координати в налаштуваннях віджета",
-      "Estimated (polar day/night)": "Орієнтовно (полярний день/ніч)"
+      "Estimated (polar day/night)": "Орієнтовно (полярний день/ніч)",
+      "Invalid coordinates in Weather or widget options": "Неправильні координати у Погоді або налаштуваннях віджета"
     },
     "catalog": {
       "Prayer times": "Час намазу",
@@ -670,8 +670,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "मग़रिब",
       "Isha": "इशा",
       "Set a location in Weather or widget options": "मौसम या विजेट विकल्पों में स्थान सेट करें",
-      "Invalid coordinates in widget options": "विजेट विकल्पों में अमान्य निर्देशांक",
-      "Estimated (polar day/night)": "अनुमानित (ध्रुवीय दिन/रात)"
+      "Estimated (polar day/night)": "अनुमानित (ध्रुवीय दिन/रात)",
+      "Invalid coordinates in Weather or widget options": "मौसम या विजेट विकल्पों में अमान्य निर्देशांक"
     },
     "catalog": {
       "Prayer times": "नमाज़ का समय",
@@ -704,8 +704,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "Maghrib",
       "Isha": "Iša",
       "Set a location in Weather or widget options": "Nastavte polohu v Počasí nebo v možnostech widgetu",
-      "Invalid coordinates in widget options": "Neplatné souřadnice v možnostech widgetu",
-      "Estimated (polar day/night)": "Odhad (polární den/noc)"
+      "Estimated (polar day/night)": "Odhad (polární den/noc)",
+      "Invalid coordinates in Weather or widget options": "Neplatné souřadnice v Počasí nebo v možnostech widgetu"
     },
     "catalog": {
       "Prayer times": "Časy modliteb",
@@ -738,8 +738,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "المغرب",
       "Isha": "العشاء",
       "Set a location in Weather or widget options": "حدد موقعاً في الطقس أو إعدادات الأداة",
-      "Invalid coordinates in widget options": "إحداثيات غير صالحة في إعدادات الأداة",
-      "Estimated (polar day/night)": "تقديري (نهار/ليل قطبي)"
+      "Estimated (polar day/night)": "تقديري (نهار/ليل قطبي)",
+      "Invalid coordinates in Weather or widget options": "إحداثيات غير صالحة في الطقس أو إعدادات الأداة"
     },
     "catalog": {
       "Prayer times": "مواقيت الصلاة",
@@ -772,8 +772,8 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Maghrib": "昏禮",
       "Isha": "宵禮",
       "Set a location in Weather or widget options": "請在天氣或小工具選項中設定位置",
-      "Invalid coordinates in widget options": "小工具選項中的座標無效",
-      "Estimated (polar day/night)": "估算值（永晝/永夜）"
+      "Estimated (polar day/night)": "估算值（永晝/永夜）",
+      "Invalid coordinates in Weather or widget options": "天氣或小工具選項中的座標無效"
     },
     "catalog": {
       "Prayer times": "禮拜時間",

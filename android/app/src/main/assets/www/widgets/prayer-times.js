@@ -314,7 +314,7 @@ W['prayer-times'] = {
           list.hidden = true;
           note.hidden = false;
           note.textContent = loc.invalid
-            ? tp('Invalid coordinates in widget options')
+            ? tp('Invalid coordinates in Weather or widget options')
             : tp('Set a location in Weather or widget options');
           return;
         }
@@ -328,8 +328,9 @@ W['prayer-times'] = {
           asr: opts.asr || 'standard',
           highLat: opts.highLat || 'angle',
         };
+        const tzOffset = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0).getTimezoneOffset();
         const dayKey = [
-          now.getFullYear(), now.getMonth(), now.getDate(),
+          now.getFullYear(), now.getMonth(), now.getDate(), tzOffset,
           loc.coords.lat, loc.coords.lon, calcOpts.method, calcOpts.asr, calcOpts.highLat,
           cfg.display && cfg.display.hour12 ? '12' : '24',
         ].join(':');
