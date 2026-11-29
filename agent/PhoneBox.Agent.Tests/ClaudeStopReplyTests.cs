@@ -86,6 +86,19 @@ public sealed class ClaudeStopReplyTests : IDisposable
     }
 
     [Fact]
+    public async Task AReplyThatReadsSkipIsStillAReply()
+    {
+        var hook = ClaudeHook.HandleStopAsync(StopInput, Config(true), _store, null, CancellationToken.None);
+        var card = await CardAsync();
+
+        Assert.True(_store.Decide(card.Id, "answer", "skip"));
+
+        var output = JsonSerializer.SerializeToElement(await hook.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("block", output.GetProperty("decision").GetString());
+        Assert.Equal("skip", output.GetProperty("reason").GetString());
+    }
+
+    [Fact]
     public async Task OnlyAReplyCardTakesDone()
     {
         using var abort = new CancellationTokenSource();

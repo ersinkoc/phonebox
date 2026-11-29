@@ -109,15 +109,23 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
         // A permission card takes allow / deny, and "always" only when the card offers it (OpenCode saves the
         // pattern) and not before the countdown. A question card takes an answer: one of the card's choices, or a
         // typed answer when the card allows one. "skip" ("Got it") ends a question the phone cannot answer, without
-        // a decision, and ("Done") a reply card the user leaves unanswered. Anything else is not this card's answer and is refused.
+        // a decision; on a reply card it is Done, handled first. Anything else is not this card's answer and is refused.
         string? result;
+        if (a.Kind == "question" && a.Reply && decision == "skip")
+        {
+            // Done on a reply card ends the wait with no answer at all, so it can never be mistaken for a reply that
+            // reads "skip"
+            if (!p.Decision.TrySetResult(null)) return false;
+            log.LogInformation("approval {Id}: {Decision} from the phone", id, decision);
+            return true;
+        }
         if (a.Kind == "question")
         {
             var raw = value ?? "";
             // the card's choices are matched exactly as they were offered (no trimming or capping first); a typed
             // answer is trimmed and capped for the reply
             string Typed(string s) { var t = s.Trim(); return t.Length > 500 ? t[..500] : t; }
-            if (decision == "skip" && (a.Reply || (a.Options is not { Length: > 0 } && !a.Custom))) result = "skip";
+            if (decision == "skip" && a.Options is not { Length: > 0 } && !a.Custom) result = "skip";
             else if (decision == "answer" && raw.Length > 0
                 && a.Options is { Length: > 0 } opts && Array.Find(opts, o => o.Value == raw) is { } hit)
                 result = hit.Value;

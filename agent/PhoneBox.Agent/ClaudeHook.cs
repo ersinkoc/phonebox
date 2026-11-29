@@ -77,7 +77,8 @@ public static class ClaudeHook
         var a = new Approval(ApprovalStore.NewId(), "Claude Code", sessionId, project, cwd.Length <= 1000 ? cwd : "…" + cwd[^999..],
             ReplyTitle, detail, null, now, now + Math.Clamp(c.TimeoutSec, 10, 3600) * 1000L, "question", Custom: true, Reply: true);
         var answer = await approvals.AskAsync(a, aborted);
-        return answer is { Length: > 0 } and not "skip" ? answer : null;
+        // Done completes the card with no answer (see ApprovalStore.Decide), so any text here is a reply, even "skip"
+        return answer is { Length: > 0 } ? answer : null;
     }
 
     /// <summary>Handles one hook call; returns the JSON for the hook to print, or null for "no decision".</summary>
