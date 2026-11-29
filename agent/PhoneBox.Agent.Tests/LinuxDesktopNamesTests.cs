@@ -115,6 +115,15 @@ public sealed class LinuxDesktopNamesTests
     }
 
     [Fact]
+    public void AnExactNameWinsOverAnotherProgramsFifteenCharacterAlias()
+    {
+        var user = Desktop(("long.desktop", "[Desktop Entry]\nName=Long One\nExec=abcdefghijklmnop\n"));
+        var system = Desktop(("exact.desktop", "[Desktop Entry]\nName=Exact One\nExec=abcdefghijklmno\n"));
+        try { Assert.Equal("Exact One", UnixProc.ReadDesktopFiles([user, system])["abcdefghijklmno"].Name); }
+        finally { Directory.Delete(user, true); Directory.Delete(system, true); }
+    }
+
+    [Fact]
     public void ALongProgramNameIsAlsoFoundByItsFifteenCharacterProcessName()
     {
         var dir = Desktop(("x.desktop", "[Desktop Entry]\nName=System Settings\nExec=systemsettings-extra --x\n"));

@@ -270,12 +270,12 @@ public static class UnixProc
             }
         }
         var map = new Dictionary<string, (string, string?)>(StringComparer.Ordinal);
-        foreach (var (bin, name, icon, _) in found.OrderBy(f => f.Own ? 0 : 1)) // stable: folder, then file order
-        {
-            map.TryAdd(bin, (name, icon));
-            // the kernel keeps 15 characters of a process name (/proc/PID/comm)
+        var ordered = found.OrderBy(f => f.Own ? 0 : 1).ToList(); // stable: folder, then file order
+        foreach (var (bin, name, icon, _) in ordered) map.TryAdd(bin, (name, icon));
+        // the kernel keeps 15 characters of a process name (/proc/PID/comm): those aliases come after every exact name,
+        // so a long program's alias never takes the name of a program that is exactly 15 characters long
+        foreach (var (bin, name, icon, _) in ordered)
             if (bin.Length > 15) map.TryAdd(bin[..15], (name, icon));
-        }
         return map;
     }
 
