@@ -33,6 +33,14 @@
   Credential Manager, where its sign-in is kept, and the card said "Not signed in to Antigravity CLI". Now the agent
   checks whether Credential Manager holds agy's sign-in (`gemini:antigravity`, its presence only) and then runs agy as
   it is; without one, agy runs as before, so a CLI without a sign-in still doesn't open a browser.
+- **Answer Claude Code's questions on the phone** (Settings › General, off by default; #874,
+  [chareca](https://github.com/chareca)): a Claude Code question (`AskUserQuestion`) with one question and one set of
+  choices shows the choices as buttons on the phone, and the pick goes back to Claude Code through the permission hook
+  (`decision.behavior` "allow" with `updatedInput.answers`). A second switch, also off by default and offered only
+  while the first one is on, adds a field for a typed answer, which Claude Code acts on like a reply (#830). Several
+  questions, a multi-select question or an unknown field keep the text card; with no phone or no answer the question
+  stays on the computer. Codex, WorkBuddy and Cursor are unchanged. A question card with choices, Claude Code's or OpenCode's,
+  no longer says "Answer it in the terminal". Tried with Claude Code 2.1.332.
 - Linux: **Listen to PC audio** works, behind its own **Allow PC audio listening** switch on Linux
   (`controls.linuxListening`, off by default, so an `allowListening` turned on before Linux could listen does not start
   capture; the hint says KDE Plasma's tray shows it as microphone use, in all 24 languages). It streams the default
@@ -43,6 +51,10 @@
   listening. **Listening needs the updated phone app:** the panel ships in the app, and an older one doesn't name its
   widget, so with only the agent updated it gets "Listening is unavailable", on Windows too, until the app is updated
   (#855, [mikicolmena](https://github.com/mikicolmena)).
+- Windows: monitors are asked for their brightness (DDC/CI) only while a **Display brightness** widget is on an
+  enabled page. Before, any Control Deck widget on screen, such as a volume or the mixer, or the open settings page
+  asked every 30 seconds, and some monitors and drivers blank the screen for a moment on that traffic. The monitor list
+  itself is still read; a brightness widget added later gets its levels at once (#902).
 
 ## 0.10.1 — 2026-11-29
 
