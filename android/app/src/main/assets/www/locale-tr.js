@@ -231,7 +231,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.lead": "Burada bağlantıları tanımlayın, sonra sayfaya widget' lar ekleyin. Kaydetme değişiklikleri uygular. Uygulanabilir yolları ve kimlik bilgileri bu bilgisayarda kalır.",
       "s.cd.audio": "PC ses dinlemesine izin ver",
       "s.cd.linuxLevels": "Linux'ta ses seviyelerini göster",
-      "s.cd.linuxLevelsHint": "Varsayılan olarak kapalı. Seviye göstergeli bir Control Deck widget'ı telefon ekranındayken ajan, seviyesini göstermek için her çıkışın ve uygulamanın çaldığını parec ile okur ve yalnızca bu tek sayıyı tutar. Ses asla kaydedilmez veya gönderilmez; telefona yalnızca her çıkış ve uygulama için tek bir seviye sayısı gider. PipeWire gerekir: PulseAudio ile seviyeler 0'da kalır. KDE Plasma bunu mikrofon kullanımı olarak gösterebilir. Tayf çubukları widget'ı ekrandayken varsayılan çıkışı aynı şekilde okur.",
+      "s.cd.linuxLevelsHint": "Varsayılan olarak kapalı. Seviye göstergeli bir Control Deck widget'ı telefon ekranındayken ajan, seviyesini göstermek için her çıkışın ve uygulamanın çaldığını parec ile okur ve yalnızca bu tek sayıyı tutar. Ses asla kaydedilmez veya gönderilmez; telefona yalnızca her çıkış ve uygulama için tek bir seviye sayısı gider. PipeWire gerekir: PulseAudio ile seviyeler 0'da kalır. KDE Plasma bunu mikrofon kullanımı olarak gösterebilir. Tayf çubukları widget'ı ekrandayken varsayılan çıkışı aynı şekilde okur ve yalnızca bant seviyelerini gönderir (kare başına 48 sayı).",
       "s.cd.power": "Güvenlik kontrollerini onaylamak için beklet",
       "s.cd.radioLogos": "Üçüncü taraf radyo logosu aramalarına izin ver (Radyo Tarayıcısı / TuneIn)",
       "s.cd.spotifyConn": "Spotify bağlantısı",

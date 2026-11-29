@@ -436,8 +436,9 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
                     _retryAt = Now + PulseMeters.RetryMs;
                     return;
                 }
-                // checked again: the switch or the widget may have gone, or the agent stopped, while pactl answered
-                if (_parec is not null || _disposed || !LinuxAllowed() || !Shown()) return;
+                // checked again: the switch or the widget may have gone, the lease run out, or the agent stopped, while pactl
+                // answered; a stream asking again before this point renews the lease and the capture still starts
+                if (_parec is not null || _disposed || Now >= Interlocked.Read(ref _wantedUntil) || !LinuxAllowed() || !Shown()) return;
                 var process = StartParec(ParecArgs(target.Value.Monitor));
                 if (process is null)
                 {

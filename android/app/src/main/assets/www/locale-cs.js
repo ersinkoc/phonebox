@@ -823,7 +823,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.lead": "Zde můžete definovat vazby a poté přidat widgety na stránku. Uložením změny použijete. Cesty spustitelných souborů a přihlašovací údaje zůstanou v tomto počítači.",
       "s.cd.audio": "Povolit poslech zvuku z počítače",
       "s.cd.linuxLevels": "Zobrazovat úrovně zvuku v Linuxu",
-      "s.cd.linuxLevelsHint": "Ve výchozím stavu vypnuto. Dokud je na obrazovce telefonu widget Control Deck s ukazateli úrovně, agent přes parec čte, co přehrává každý výstup a aplikace, aby ukázal úroveň, a uchovává jen toto jedno číslo. Zvuk se nikdy nenahrává ani neodesílá; do telefonu jde jen jedno číslo úrovně za každý výstup a aplikaci. Vyžaduje PipeWire: s PulseAudio zůstávají úrovně na 0. KDE Plasma to může zobrazit jako použití mikrofonu. Widget Spektrální pruhy čte výchozí výstup stejným způsobem, dokud je na obrazovce.",
+      "s.cd.linuxLevelsHint": "Ve výchozím stavu vypnuto. Dokud je na obrazovce telefonu widget Control Deck s ukazateli úrovně, agent přes parec čte, co přehrává každý výstup a aplikace, aby ukázal úroveň, a uchovává jen toto jedno číslo. Zvuk se nikdy nenahrává ani neodesílá; do telefonu jde jen jedno číslo úrovně za každý výstup a aplikaci. Vyžaduje PipeWire: s PulseAudio zůstávají úrovně na 0. KDE Plasma to může zobrazit jako použití mikrofonu. Widget Spektrální pruhy čte výchozí výstup stejným způsobem, dokud je na obrazovce, a posílá jen úrovně pásem (48 čísel na snímek).",
       "s.cd.power": "Povolit ovládací prvky napájení s podržením",
       "s.cd.radioLogos": "Povolit vyhledávání loga rádia třetí strany (Radio Browser / TuneIn)",
       "s.cd.spotifyConn": "Spotify připojení",

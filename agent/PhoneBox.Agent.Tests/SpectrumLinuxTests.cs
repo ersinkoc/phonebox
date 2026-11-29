@@ -167,6 +167,32 @@ public sealed class SpectrumLinuxTests : IDisposable
     }
 
     [Fact]
+    public void ALeaseThatRunsOutWhileTheMonitorIsLookedUpStartsNothing()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var path = Path.Combine(_dir, "lease.json");
+        File.WriteAllText(path, """{"controls":{"linuxLevels":true},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"s","type":"spectrum"}]}]}""");
+        var lease = typeof(SpectrumAnalyzer).GetField("_wantedUntil", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var starts = 0;
+        SpectrumAnalyzer? spectrum = null;
+        spectrum = new SpectrumAnalyzer(new ConfigStore(path), NullLogger<SpectrumAnalyzer>.Instance)
+        {
+            Pactl = args =>
+            {
+                // pactl answers slowly and nobody asks again meanwhile: the lease is over by the time it does
+                if (args is ["list", "sources"]) lease.SetValue(spectrum, 0L);
+                return Pactl(pipeWire: true)(args);
+            },
+            StartParec = _ => { starts++; return null; },
+        };
+        using (spectrum)
+        {
+            spectrum.Want();
+            Assert.Equal(0, starts);
+        }
+    }
+
+    [Fact]
     public void NothingStartsOnceDisposed()
     {
         if (!OperatingSystem.IsLinux()) return;
