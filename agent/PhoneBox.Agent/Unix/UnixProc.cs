@@ -280,10 +280,11 @@ public static class UnixProc
     }
 
     private static readonly string[] PngSizes = ["64x64", "48x48", "128x128", "96x96", "256x256", "512x512", "32x32"];
+    private static readonly string[] SvgFolders = ["scalable/apps", "apps/48", "apps/64", "apps/scalable", "64x64/apps", "48x48/apps"];
 
     /// <summary>
-    /// The file of an icon name: a PNG from a theme first (64 px preferred), then a scalable SVG (hicolor's
-    /// <c>scalable/apps</c>, Breeze's <c>apps/48</c>), then /usr/share/pixmaps. Most KDE and GNOME apps ship only SVG, so
+    /// The file of an icon name, theme by theme (the one in use first, hicolor last): in each a PNG (64 px preferred),
+    /// then a scalable SVG (hicolor's <c>scalable/apps</c>, Breeze's <c>apps/48</c>); then /usr/share/pixmaps. Most KDE and GNOME apps ship only SVG, so
     /// without it Konsole, Dolphin or System Settings had no icon. An absolute path is used as it is.
     /// </summary>
     internal static string? FindIcon(string icon, IReadOnlyList<string> bases, IReadOnlyList<string> themes)
@@ -295,23 +296,18 @@ public static class UnixProc
         if (icon.Contains('/') || icon.Contains("..")) return null;
         // "name.png" in Icon= is tolerated by most desktops
         if (icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || icon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) icon = icon[..^4];
+        // theme by theme, as the icon theme spec does: the theme in use wins over a PNG in another (Breeze's own
+        // utilities-terminal.svg over another theme's 48 px PNG); within a theme a PNG, 64 px first, then an SVG
         foreach (var theme in themes)
-            foreach (var root in bases)
-            {
-                var dir = Path.Combine(root, theme);
-                if (!Directory.Exists(dir)) continue;
+        {
+            var dirs = bases.Select(root => Path.Combine(root, theme)).Where(Directory.Exists).ToList();
+            foreach (var dir in dirs)
                 foreach (var size in PngSizes)
                     if (Path.Combine(dir, size, "apps", icon + ".png") is var png && File.Exists(png)) return png;
-            }
-        foreach (var theme in themes)
-            foreach (var root in bases)
-            {
-                var dir = Path.Combine(root, theme);
-                if (!Directory.Exists(dir)) continue;
-                foreach (var rel in new[] { Path.Combine("scalable", "apps"), Path.Combine("apps", "48"), Path.Combine("apps", "64"),
-                             Path.Combine("apps", "scalable"), Path.Combine("64x64", "apps"), Path.Combine("48x48", "apps") })
+            foreach (var dir in dirs)
+                foreach (var rel in SvgFolders)
                     if (Path.Combine(dir, rel, icon + ".svg") is var svg && File.Exists(svg)) return svg;
-            }
+        }
         foreach (var ext in new[] { ".png", ".svg" })
             if (Path.Combine("/usr/share/pixmaps", icon + ext) is var px && File.Exists(px)) return px;
         return null;

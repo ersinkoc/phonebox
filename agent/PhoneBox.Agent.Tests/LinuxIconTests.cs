@@ -35,10 +35,19 @@ public sealed class LinuxIconTests : IDisposable
     [Fact]
     public void APngIsPreferredAndSixtyFourPixelsFirst()
     {
-        Put("usr/breeze/apps/48/steam.svg");
+        Put("usr/hicolor/scalable/apps/steam.svg"); // within one theme a PNG comes before the SVG
         Put("usr/hicolor/32x32/apps/steam.png");
         var png64 = Put("usr/hicolor/64x64/apps/steam.png");
         Assert.Equal(png64, Find("steam"));
+    }
+
+    [Fact]
+    public void TheThemeInUseWinsOverAPngInAnotherTheme()
+    {
+        // Ubuntu's Yaru has a 48 px utilities-terminal.png; on a Breeze desktop Konsole must look like Breeze's
+        Put("usr/Yaru/48x48/apps/utilities-terminal.png");
+        var breeze = Put("usr/breeze-dark/apps/48/utilities-terminal.svg");
+        Assert.Equal(breeze, Find("utilities-terminal", "breeze-dark", "breeze", "Yaru", "hicolor"));
     }
 
     [Fact]
