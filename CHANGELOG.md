@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Settings: the hint under a Linux key shortcut says that **KDE Plasma**, like GNOME, needs `ydotool` under Wayland
+  (KWin offers no virtual keyboard to other programs, so `wtype` fails there), in all 24 languages, as SETUP.md already
+  does. ([mikicolmena](https://github.com/mikicolmena))
 - Linux: the Game library's **games found outside Steam** come from Heroic Games Launcher (Epic through Legendary, and
   GOG; the AppImage's and the Flatpak's records) and Lutris (`lutris --list-games --installed --json`, with a time
   limit, only when the list is read again). Only the launchers' own records are read; no drive is looked through. With
