@@ -114,4 +114,16 @@ public sealed class AppCatalogLinuxTests : IDisposable
         Assert.True(watch.ElapsedMilliseconds < 2000, $"waited {watch.ElapsedMilliseconds} ms for the app");
         Assert.False(AppCatalog.Launch(["/bin/sh", "-c", "exit 3"], 10_000));
     }
+
+    [Fact]
+    public void ALinkedLauncherIsListed()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        // Flatpak exports its launchers as links into the app's own folder
+        var app = Dir("app-share");
+        Put(app, "org.videolan.VLC.desktop", "[Desktop Entry]\nType=Application\nName=VLC media player\nExec=/usr/bin/flatpak run org.videolan.VLC\n");
+        var exports = Dir("exports");
+        File.CreateSymbolicLink(Path.Combine(exports, "org.videolan.VLC.desktop"), Path.Combine(app, "org.videolan.VLC.desktop"));
+        Assert.Equal(["VLC media player"], AppCatalog.ReadLaunchers([exports], "KDE", "C").Select(l => l.Name));
+    }
 }

@@ -38,7 +38,9 @@ public sealed partial class AppCatalog
 
     private static readonly EnumerationOptions Walk = new()
     {
-        RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint,
+        // linked launchers are the norm (Flatpak's exports, many packages' launchers): nothing is skipped for being a
+        // link, and the depth bounds a folder link that loops
+        RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.None,
     };
 
     /// <summary>The Name keys to try for a locale, as the desktop entry spec orders them: lang_COUNTRY@MODIFIER,
