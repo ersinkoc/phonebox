@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Linux: app icons come from the icon theme you use and from SVG icons. Most KDE and GNOME apps (Konsole, Dolphin, System
+  Settings, Files…) ship only an SVG, so their shortcuts and processes had no icon; the agent now draws it at 64 px with
+  `rsvg-convert` (package `librsvg2-bin`) or ImageMagick when either is installed. It looks in KDE's chosen theme
+  (`kdeglobals`), Breeze, Yaru, Adwaita and hicolor, in the user's icons, `$XDG_DATA_DIRS` and the Flatpak exports, and
+  prefers a 64 px PNG over 32 px.
+
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every
   5 seconds, and the log notes it once: the wait starts over after a connection has held for a minute or when the
