@@ -58,4 +58,23 @@ public sealed class LinuxMediaPlayerTests
         Assert.Equal(["--player", "firefox.instance_1_9", "play-pause"], MediaMonitor.PlayerctlArgs("firefox.instance_1_9", "play-pause"));
         Assert.Equal(["next"], MediaMonitor.PlayerctlArgs(null, "next"));
     }
+
+    [Fact]
+    public void AFailingPlayerAfterACompleteLineKeepsTheOneThatAnswered()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        // playerctl --all-players prints the players it read, then exits 1 when another one fails (a player leaving the
+        // bus): Now Playing keeps the one that answered, and a half-written line does not count
+        var printed = Line("spotify", "Playing", "Song", "spotify") + "\nvlc\tPlay";
+        string[] script = ["-c", "printf '%s' \"$1\"; echo 'Could not execute command: player vanished' >&2; exit 1", "sh", printed];
+        Assert.Null(Sh.Run("/bin/sh", script)); // a control command still fails on a nonzero exit
+        var kept = Sh.RunKeepingOutput("/bin/sh", script);
+        Assert.Equal(printed, kept);
+        var f = MediaMonitor.PickPlayer(kept, null)!;
+        Assert.Equal("spotify", f[0]);
+        Assert.Equal("Song", f[2]);
+    }
+
+    [Fact]
+    public void AMissingToolKeepsNoOutput() => Assert.Null(Sh.RunKeepingOutput("/nonexistent/playerctl", "metadata"));
 }

@@ -113,7 +113,9 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             // when the position was computed: for the now-playing info that is inside ReadMacSystemMedia, before the artwork is
             // decoded (a TIFF is converted with sips, which can take seconds); otherwise it was read just now
             var sampledAt = OperatingSystem.IsMacOS() && _macSystemMedia && LastSampleTicks != 0 ? LastSampleTicks : System.Diagnostics.Stopwatch.GetTimestamp();
-            if (snap is null) { _snap = null; Art = null; _macArtKey = ""; _macArtEncoded = ""; _macPositionKey = ""; _artUrl = ""; return; }
+            // the controls follow the player whose snapshot the phone sees, so they change over together (not while the
+            // new player's artwork is still loading)
+            if (snap is null) { _linuxPlayer = null; _snap = null; Art = null; _macArtKey = ""; _macArtEncoded = ""; _macPositionKey = ""; _artUrl = ""; return; }
             if (_macSystemMedia)
             {
                 _snap = snap with { ArtId = Art is null ? 0 : _artId, SampledAt = sampledAt };
@@ -127,6 +129,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
                 if (loaded is null) Art = null;
                 else if (Art is null || Art.Mime != loaded.Mime || !Art.Bytes.AsSpan().SequenceEqual(loaded.Bytes)) { Art = loaded; _artId++; }
             }
+            _linuxPlayer = _readPlayer;
             _snap = snap with { ArtId = Art is null ? 0 : _artId, SampledAt = sampledAt };
         }
         finally
@@ -148,16 +151,20 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         }
         // every player, not playerctl's default one: without playerctld that is simply the first on the bus, so a paused
         // browser tab hid the music playing in another player, and play/pause went to the tab
-        var lines = Sh.Run("playerctl", "--all-players", "metadata", "--format",
+        // kept whatever the exit code: playerctl prints the players it could read, then exits 1 when another one fails (a
+        // player dropping off the bus, a hung tab); only complete lines count (PickPlayer)
+        var lines = Sh.RunKeepingOutput("playerctl", "--all-players", "metadata", "--format",
             "{{playerInstance}}\t{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{playerName}}");
-        if (PickPlayer(lines, _linuxPlayer) is not { } f) { _linuxPlayer = null; return (null, ""); }
-        _linuxPlayer = f[0];
+        if (PickPlayer(lines, _linuxPlayer) is not { } f) { _readPlayer = null; return (null, ""); }
+        _readPlayer = f[0];
         long Us(string s) => long.TryParse(s, out var v) ? v / 1000 : 0;
         return (new MediaSnapshot(PlayerApp(f[8]), f[2], f[3], f[4], f[1] == "Playing", Us(f[5]), Us(f[6]), 0, Us(f[6]) > 0), f[7]);
     }
 
     /// <summary>The MPRIS player shown and controlled (playerctl's instance name, such as "firefox.instance_1_119290").</summary>
     private volatile string? _linuxPlayer;
+    /// <summary>The player just read, published as <see cref="_linuxPlayer"/> with its snapshot (only used under _pollGate).</summary>
+    private string? _readPlayer;
 
     /// <summary>
     /// The player to show from <c>playerctl --all-players metadata</c> (one tab-separated line per player, instance
