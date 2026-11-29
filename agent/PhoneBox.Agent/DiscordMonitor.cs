@@ -850,21 +850,25 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     /// <summary>The first of <paramref name="paths"/> that a Discord is listening on. A socket outside the user's own
     /// runtime folder must also belong to the user (<paramref name="ownerOf"/>, by default <c>stat</c>).</summary>
     internal static async Task<Stream> ConnectIpc(IEnumerable<(string Path, bool Private)> paths, CancellationToken ct,
-        Func<string, int?>? ownerOf = null)
+        Func<string, CancellationToken, Task<long?>>? ownerOf = null)
     {
         ownerOf ??= SocketOwner;
         foreach (var (path, isPrivate) in paths)
         {
             if (!File.Exists(path)) continue; // a socket is listed like a file; skips a connect per missing path
             // in a folder anyone can write (/tmp), another account could have made the socket to receive the handshake
-            if (!isPrivate && ownerOf(path) != MyUid) continue;
+            if (!isPrivate && await ownerOf(path, ct) != MyUid) continue;
             var sock = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             try
             {
                 await sock.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
                 return new NetworkStream(sock, true);
             }
-            catch (Exception ex) when (ex is IOException or SocketException) { sock.Dispose(); }
+            catch (Exception ex)
+            {
+                sock.Dispose(); // also when the connect was cancelled
+                if (ex is not (IOException or SocketException)) throw;
+            }
         }
         throw new IOException("Discord is not running");
     }
@@ -895,20 +899,26 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     }
 
     /// <summary>The user ID owning <paramref name="path"/> (<c>stat</c>: GNU's -c on Linux, BSD's -f on macOS), or null.</summary>
-    private static int? SocketOwner(string path)
+    private static async Task<long?> SocketOwner(string path, CancellationToken ct)
     {
 #if WINDOWS
+        await Task.CompletedTask;
         return null;
 #else
-        var output = OperatingSystem.IsMacOS() ? Sh.Run("stat", "-f", "%u", path) : Sh.Run("stat", "-c", "%u", path);
-        return int.TryParse(output?.Trim(), out var uid) ? uid : null;
+        if (Sh.Which("stat") is not { } stat) return null;
+        var start = new System.Diagnostics.ProcessStartInfo(stat);
+        foreach (var a in OperatingSystem.IsMacOS() ? new[] { "-f", "%u", path } : ["-c", "%u", path]) start.ArgumentList.Add(a);
+        // the monitor's token: stopping the agent kills a stat that hangs (a stuck network mount under TMPDIR)
+        var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(2), ct);
+        // a UID is unsigned: one above int.MaxValue is still a UID
+        return result.ExitCode == 0 && uint.TryParse(result.Output?.Trim(), out var uid) ? uid : null;
 #endif
     }
 
 #if WINDOWS
-    private const int MyUid = -1;
+    private const long MyUid = -1;
 #else
-    private static readonly int MyUid = (int)Sh.Uid;
+    private static readonly long MyUid = Sh.Uid;
 #endif
 
     private static async Task WriteFrame(Stream io, int op, JsonObject body, CancellationToken ct)

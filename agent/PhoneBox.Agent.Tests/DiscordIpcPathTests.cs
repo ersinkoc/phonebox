@@ -39,7 +39,9 @@ public sealed class DiscordIpcPathTests
     public async Task AFlatpakDiscordsSocketIsReached()
     {
         if (OperatingSystem.IsWindows()) return;
-        var root = Path.Combine(Path.GetTempPath(), "pb-ipc-" + Guid.NewGuid().ToString("N")[..8]); // a socket path has ~100 bytes
+        // /tmp, not the temp folder: on macOS that is /var/folders/…/T/, and with the Flatpak folders the socket path would
+        // pass the 104-byte limit (Linux: 108)
+        var root = Path.Combine("/tmp", "pb-ipc-" + Guid.NewGuid().ToString("N")[..8]);
         var path = Path.Combine(root, "app", "com.discordapp.Discord", "discord-ipc-0");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
@@ -57,14 +59,15 @@ public sealed class DiscordIpcPathTests
     public async Task ASocketAnotherAccountMadeInASharedFolderIsNotUsed()
     {
         if (OperatingSystem.IsWindows()) return;
-        var root = Path.Combine(Path.GetTempPath(), "pb-ipc-" + Guid.NewGuid().ToString("N")[..8]);
+        var root = Path.Combine("/tmp", "pb-ipc-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, "discord-ipc-0");
         try
         {
             using var listener = Listen(path);
             var shared = DiscordMonitor.IpcSockets(Env(("TMPDIR", root))).ToList();
-            await Assert.ThrowsAsync<IOException>(() => DiscordMonitor.ConnectIpc(shared, CancellationToken.None, _ => 4242));
+            await Assert.ThrowsAsync<IOException>(() => DiscordMonitor.ConnectIpc(shared, CancellationToken.None,
+                (_, _) => Task.FromResult<long?>((long)Sh.Uid + 1))); // another account, whatever this one is
             var accepted = listener.AcceptAsync();
             await using var stream = await DiscordMonitor.ConnectIpc(shared, CancellationToken.None); // ours: real stat
             using var server = await accepted.WaitAsync(TimeSpan.FromSeconds(5));
@@ -80,6 +83,23 @@ public sealed class DiscordIpcPathTests
         var root = Path.Combine(Path.GetTempPath(), "pb-ipc-" + Guid.NewGuid().ToString("N")[..8]);
         await Assert.ThrowsAsync<IOException>(() => DiscordMonitor.ConnectIpc(
             DiscordMonitor.IpcSockets(Env(("XDG_RUNTIME_DIR", root))), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ACancelledConnectIsCancelledNotSkipped()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var root = Path.Combine("/tmp", "pb-ipc-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var listener = Listen(Path.Combine(root, "discord-ipc-0"));
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                DiscordMonitor.ConnectIpc(DiscordMonitor.IpcSockets(Env(("XDG_RUNTIME_DIR", root))), cts.Token));
+        }
+        finally { Directory.Delete(root, true); }
     }
 
     private static Socket Listen(string path)
