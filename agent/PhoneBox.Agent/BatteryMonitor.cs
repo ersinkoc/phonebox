@@ -31,6 +31,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private IReadOnlyList<DeviceBattery> _corsairDevices = [];
     private IReadOnlyList<DeviceBattery> _logitechDevices = [];
     private Task? _logitechTask;
+    private Dictionary<string, (DeviceBattery Battery, long At)> _logitechSeen = new();
     private Task? _razerTask;
     private Task? _corsairTask;
 #endif
@@ -90,7 +91,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         if (error is not null) log.LogDebug("batteries (logitech): {Msg}", error);
                         lock (_publishLock)
                         {
-                            _logitechDevices = logitech;
+                            (_logitechDevices, _logitechSeen) = HoldRecentReadings(_logitechSeen, logitech, Environment.TickCount64, LogitechHoldMs);
                             PublishWindowsDevices();
                         }
                     }, ct);

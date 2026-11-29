@@ -490,8 +490,10 @@ public sealed partial class BatteryMonitor
     {
         var (knownName, knownKind) = RazerDeviceInfo(pid);
         var sb = new StringBuilder(256);
-        var name = HidD_GetProductString(handle, sb, (uint)(sb.Capacity * 2)) && sb.Length > 0
-            ? sb.ToString().Trim()
+        var product = HidD_GetProductString(handle, sb, (uint)(sb.Capacity * 2)) ? sb.ToString().Trim() : "";
+        // some receivers name their vendor collection generically ("Hid Interface" on the 2020 BlackShark V2 Pro)
+        var name = product.Length > 0 && !IsGenericHidProductName(product)
+            ? product
             : knownName ?? $"Razer Device ({pid:X4})";
         return (name, knownKind);
     }

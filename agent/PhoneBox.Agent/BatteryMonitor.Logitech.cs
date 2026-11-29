@@ -112,6 +112,29 @@ public sealed partial class BatteryMonitor
         _ => "mouse",
     };
 
+    internal static bool IsGenericHidProductName(string name)
+        => name.Equals("Hid Interface", StringComparison.OrdinalIgnoreCase)
+           || name.Equals("USB Receiver", StringComparison.OrdinalIgnoreCase)
+           || name.Equals("USB Input Device", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A wireless mouse sleeps seconds after it stops moving and then answers nothing, so a reading taken while it was
+    /// awake is kept for <paramref name="holdMs"/> when a later scan misses it. Returns the devices to show and the
+    /// updated memory (name → reading and when it was taken).
+    /// </summary>
+    internal static (List<DeviceBattery> Shown, Dictionary<string, (DeviceBattery Battery, long At)> Seen) HoldRecentReadings(
+        IReadOnlyDictionary<string, (DeviceBattery Battery, long At)> seen, IEnumerable<DeviceBattery> current, long now, long holdMs)
+    {
+        var next = new Dictionary<string, (DeviceBattery Battery, long At)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, entry) in seen)
+            if (now - entry.At < holdMs) next[name] = entry;
+        foreach (var device in current) next[device.Name] = (device, now);
+        return (next.Values.Select(e => e.Battery).ToList(), next);
+    }
+
+    /// <summary>How long a Logitech reading stays shown after the device stops answering (it sleeps while still).</summary>
+    internal const long LogitechHoldMs = 15 * 60_000;
+
 #if WINDOWS
     private sealed class HidppChannel(SafeFileHandle longHandle, SafeFileHandle? shortHandle, long deadline)
     {

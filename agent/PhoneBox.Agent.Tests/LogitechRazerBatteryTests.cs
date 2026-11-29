@@ -56,6 +56,25 @@ public sealed class LogitechRazerBatteryTests
     }
 
     [Fact]
+    public void SleepingMouseKeepsItsLastReadingForAWhile()
+    {
+        var mouse = new DeviceBattery("Logitech G Pro Wireless Gaming Mouse", 71, "mouse", false);
+        var (shown, seen) = BatteryMonitor.HoldRecentReadings(new Dictionary<string, (DeviceBattery, long)>(), [mouse], 1_000, 60_000);
+        Assert.Equal([mouse], shown);
+        (shown, seen) = BatteryMonitor.HoldRecentReadings(seen, [], 30_000, 60_000); // asleep: no answer
+        Assert.Equal([mouse], shown);
+        (shown, _) = BatteryMonitor.HoldRecentReadings(seen, [], 61_001, 60_000);
+        Assert.Empty(shown);
+    }
+
+    [Theory]
+    [InlineData("Hid Interface", true)]
+    [InlineData("USB Receiver", true)]
+    [InlineData("Razer BlackShark V2 Pro", false)]
+    public void GenericProductNamesAreReplaced(string name, bool generic)
+        => Assert.Equal(generic, BatteryMonitor.IsGenericHidProductName(name));
+
+    [Fact]
     public void BlackShark2020RequestAndReply()
     {
         var req = BatteryMonitor.BuildRazerNariRequest();
