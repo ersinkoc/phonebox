@@ -58,6 +58,9 @@ internal sealed class PulseMeters : IDisposable
         // pacat has no --no-move; this stream property makes PipeWire leave the capture unlinked instead, and
         // Retain() stops it at the next listing (also on PulseAudio, which ignores the property).
         "--property=node.dont-reconnect=true",
+        // and never linked to a fallback either: a stream or output gone between the listing and parec's start would
+        // otherwise be replaced by the default source, a microphone; parec then fails at once ("no such entity")
+        "--property=node.dont-fallback=true",
     ];
 
     private static Feed? Start(string path, IReadOnlyList<string> args)
