@@ -120,7 +120,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   (the command, the file path and its content or the edit) and the working folder. Every other tool call makes no
   request. What comes back is one word — allow or deny — and a Deny blocks the call on this computer; anything else
   (no phone, no answer within the card's seconds, PhoneBox closed) leaves the call alone, so the extension can stop a
-  tool but never run one. Nothing is stored or logged. *Remove hook* deletes the file, which stops this local transfer.
+  tool but never run one. Nothing is stored or logged. *Remove hook* deletes the file. A Pi session that already loaded
+  the hook can keep sending permission requests to PhoneBox until it runs `/reload` or restarts.
 - **llama-swap stats** (off by default; **Settings › General › llama-swap stats**): while a server address is set, the
   agent asks the [llama-swap](https://github.com/mostlygeek/llama-swap) router you point it at (its `/api/version`,
   `/v1/models` and `/api/metrics/activity` endpoints) on a configurable interval (default: every minute), and keeps
