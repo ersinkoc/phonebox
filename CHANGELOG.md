@@ -240,6 +240,11 @@
   list no displays (#834, [mikicolmena](https://github.com/mikicolmena)).
 - The panel's text and icons scale with their widget on iOS 15 and on Android WebViews older than Chromium 105, which
   lack container query units; current engines skip the fill-in (#832, [Dhananjay625](https://github.com/Dhananjay625)).
+- **Claude Code: reply from the phone when a turn ends** (Settings › General, off by default): a card with a text field
+  shows on the phone when Claude Code finishes a turn, and what you send becomes its next instruction, run under the
+  session's own permission mode; **Done**, no phone or the time limit ends the turn as usual. Claude's last reply is
+  on the card only with **Show the conversation on the phone**; the reply is never logged. Install the hook again
+  to add it (#824, #830, [jonathandbdb](https://github.com/jonathandbdb)).
 
 ## 0.9.32 — 2026-11-27
 
