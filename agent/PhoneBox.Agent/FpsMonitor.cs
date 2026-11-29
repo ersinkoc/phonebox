@@ -28,6 +28,9 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
     /// </summary>
     public Func<IReadOnlyList<string>>? GameFolders { get; set; }
 
+    /// <summary>The ETW session PresentMon uses (a second one, for a check beside the running agent, takes another name).</summary>
+    internal string SessionName { get; init; } = "PhoneBoxFps";
+
     /// <summary>Whether a program's file lies inside one of the game folders.</summary>
     internal static bool InGameFolder(string? exePath, IEnumerable<string> folders) =>
         exePath is { Length: > 0 } && folders.Any(f => f.Length > 0
@@ -190,7 +193,7 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         {
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
         };
-        foreach (var a in new[] { "--output_stdout", "--stop_existing_session", "--session_name", "PhoneBoxFps", "--no_console_stats", "--v1_metrics" })
+        foreach (var a in new[] { "--output_stdout", "--stop_existing_session", "--session_name", SessionName, "--no_console_stats", "--v1_metrics" })
             psi.ArgumentList.Add(a);
         using var proc = Process.Start(psi) ?? throw new InvalidOperationException("PresentMon did not start");
         var errors = proc.StandardError.ReadToEndAsync(ct);
