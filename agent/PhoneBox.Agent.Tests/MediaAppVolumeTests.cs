@@ -1,3 +1,6 @@
+using PhoneBox.Agent;
+using Xunit;
+
 namespace PhoneBox.Agent.Tests;
 
 // Now Playing's volume row changes the playing app's own volume in the mixer, not the whole computer's
