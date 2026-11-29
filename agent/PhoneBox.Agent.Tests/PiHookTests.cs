@@ -52,6 +52,50 @@ public sealed class PiHookTests
     }
 
     [Fact]
+    public void InstallWithNoAgentFolderFailsNamingBothFolders()
+    {
+        var dir = TempDir("missing");
+        try
+        {
+            var pi = Path.Combine(dir, "pi-agent");
+            var shell = Path.Combine(dir, "gentle-shell-agent");
+
+            // installing reports success for nothing written unless it says which folders it looked in
+            var error = PiHook.ConfigureAll(true, 18765, 30, pi, shell);
+            Assert.NotNull(error);
+            Assert.Contains(pi, error);
+            Assert.Contains(shell, error);
+            // and it created neither folder to write into
+            Assert.False(Directory.Exists(pi));
+            Assert.False(Directory.Exists(shell));
+
+            // removing with no folder is a success: there is nothing to delete
+            Assert.Null(PiHook.ConfigureAll(false, 18765, 30, pi, shell));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void TheExtensionStopsWaitingWhenPiAbortsTheCall()
+    {
+        var dir = TempDir("abort");
+        try
+        {
+            var path = Path.Combine(dir, "extensions", PiHook.FileName);
+            Assert.Null(PiHook.Configure(true, 18765, 30, path, PiHook.PiSource));
+            var text = File.ReadAllText(path);
+
+            // Pi hands the handler its context second: ctx.signal is the call's own abort signal
+            Assert.Contains("async (event: any, ctx: any) =>", text);
+            // ...and the fetch stops on either that signal or the answer timeout
+            Assert.Contains(
+                "signal: AbortSignal.any([AbortSignal.timeout(PHONEBOX_TIMEOUT_MS), ctx?.signal].filter(Boolean))",
+                text);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void AForeignFileAtTheHookPathIsLeftAlone()
     {
         var dir = TempDir("foreign");
@@ -96,14 +140,37 @@ public sealed class PiHookTests
         finally { Directory.Delete(dir, true); }
     }
     [Fact]
-    public void TargetsIgnoreTheEnvironmentOfThisProcess()
+    public void TargetsFollowPiCodingAgentDirAndListASharedFolderOnceAsGentleShell()
     {
-        // this process inherits PI_CODING_AGENT_DIR from whatever launched it (Gentle Shell does), which says nothing
-        // about the user's Pi: the folders are fixed, so the hook lands in ~/.pi/agent and in Gentle Shell's own folder
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var targets = PiHook.Targets();
-        Assert.Equal(Path.Combine(home, ".pi", "agent", "extensions", PiHook.FileName), targets[0].Path);
-        Assert.Equal(Path.Combine(home, ".gentle-shell", "agent", "extensions", PiHook.FileName), targets[1].Path);
+        var dir = TempDir("env");
+        var original = Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR");
+        try
+        {
+            var pi = Path.Combine(dir, "pi-agent");
+            Directory.CreateDirectory(pi);
+            var shell = Path.Combine(dir, "gentle-shell-agent");
+            // the hook resolves Pi's folder the way the session reader does, so the variable decides it
+            Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", pi);
+
+            var targets = PiHook.Targets(gentleShellDir: shell);
+            Assert.Equal(2, targets.Count);
+            Assert.Equal(PiHook.PiSource, targets[0].Label);
+            Assert.Equal(Path.Combine(pi, "extensions", PiHook.FileName), targets[0].Path);
+            Assert.True(targets[0].Exists);
+            Assert.Equal(PiHook.GentleShellSource, targets[1].Label);
+            Assert.Equal(Path.Combine(shell, "extensions", PiHook.FileName), targets[1].Path);
+            // a folder that is not there is listed but never written
+            Assert.False(targets[1].Exists);
+
+            // one folder both point at is one target, labelled Gentle Shell's, so its card settles by its switch
+            Assert.Equal(PiHook.GentleShellSource, Assert.Single(PiHook.Targets(pi, pi)).Label);
+            Assert.Equal(PiHook.GentleShellSource, Assert.Single(PiHook.Targets(gentleShellDir: pi)).Label);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", original);
+            Directory.Delete(dir, true);
+        }
     }
 
     [Fact]
@@ -204,6 +271,85 @@ public sealed class PiHookTests
             Assert.Contains("\"block\":true", JsonSerializer.Serialize(await pending));
         }
         finally { push.Dispose(); Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task ClaudeShapedWriteAndEditCardsAreUnchanged()
+    {
+        // Claude Code sends file_path, content and new_string, never path or edits: its cards read exactly as before
+        var dir = TempDir("claude-shape");
+        var (cfg, approvals, sessions, push) = Setup(dir, """{"claude":{"phoneApprovals":true,"timeoutSec":30},"pi":{"phoneApprovals":true}}""");
+        try
+        {
+            var write = await Card("""
+                {"hook_event_name":"PermissionRequest","source":"Pi","session_id":"","cwd":"/work/phonebox",
+                 "tool_name":"Write","tool_input":{"file_path":"/work/phonebox/notes.md","content":"hello\nworld"}}
+                """, cfg, approvals, sessions);
+            Assert.Equal("Write a file", write.Tool);
+            Assert.Equal("/work/phonebox/notes.md\n\nhello\nworld", write.Detail);
+
+            var edit = await Card("""
+                {"hook_event_name":"PermissionRequest","source":"Pi","session_id":"","cwd":"/work/phonebox",
+                 "tool_name":"Edit","tool_input":{"file_path":"/work/phonebox/a.cs","old_string":"before","new_string":"after"}}
+                """, cfg, approvals, sessions);
+            Assert.Equal("Edit a file", edit.Tool);
+            Assert.Equal("/work/phonebox/a.cs\n\nafter", edit.Detail);
+        }
+        finally { push.Dispose(); Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task PisWriteCardShowsThePathAndTheContent()
+    {
+        var dir = TempDir("pi-write");
+        var (cfg, approvals, sessions, push) = Setup(dir, """{"claude":{"phoneApprovals":true,"timeoutSec":30},"pi":{"phoneApprovals":true}}""");
+        try
+        {
+            // Pi's own write shape: { path, content }, which used to reach the phone as raw JSON
+            var card = await Card("""
+                {"hook_event_name":"PermissionRequest","source":"Pi","session_id":"","cwd":"/work/phonebox",
+                 "tool_name":"Write","tool_input":{"path":"/work/phonebox/.env","content":"API_KEY=1\nOTHER=2"}}
+                """, cfg, approvals, sessions);
+
+            Assert.Equal("Write a file", card.Tool);
+            Assert.Equal("/work/phonebox/.env\n\nAPI_KEY=1\nOTHER=2", card.Detail);
+            Assert.DoesNotContain("{\"path\"", card.Detail);
+        }
+        finally { push.Dispose(); Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task PisEditCardShowsThePathAndTheNewText()
+    {
+        var dir = TempDir("pi-edit");
+        var (cfg, approvals, sessions, push) = Setup(dir, """{"claude":{"phoneApprovals":true,"timeoutSec":30},"pi":{"phoneApprovals":true}}""");
+        try
+        {
+            // Pi's own edit shape: { path, edits: [{ oldText, newText }] }, and the removed text never reaches the phone
+            var card = await Card("""
+                {"hook_event_name":"PermissionRequest","source":"Pi","session_id":"","cwd":"/work/phonebox",
+                 "tool_name":"Edit","tool_input":{"path":"/work/phonebox/a.cs",
+                  "edits":[{"oldText":"REMOVED_ONE","newText":"first change"},{"oldText":"REMOVED_TWO","newText":"second change"}]}}
+                """, cfg, approvals, sessions);
+
+            Assert.Equal("Edit a file", card.Tool);
+            Assert.Equal("/work/phonebox/a.cs\n\nfirst change\n\nsecond change", card.Detail);
+            Assert.DoesNotContain("REMOVED_ONE", card.Detail);
+            Assert.DoesNotContain("REMOVED_TWO", card.Detail);
+            Assert.DoesNotContain("{\"path\"", card.Detail);
+        }
+        finally { push.Dispose(); Directory.Delete(dir, true); }
+    }
+
+    // one card as the phone receives it: the pending request, answered with an Allow so nothing is left waiting
+    private static async Task<Approval> Card(string inputJson, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions)
+    {
+        Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var pending = PiHook.HandleAsync(Json(inputJson), cfg, approvals, sessions, CancellationToken.None);
+        var card = Assert.Single(approvals.Snapshot());
+        Assert.True(approvals.Decide(card.Id, "allow"));
+        Assert.Null(await pending);
+        return card;
     }
 
     // the store lives as long as the test: a disposed one would swallow the card the phone is meant to see

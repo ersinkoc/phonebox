@@ -28,26 +28,21 @@ public static class PiHook
     public sealed record HookTarget(string Label, string Path, bool Exists, bool Installed);
 
     /// <summary>
-    /// The extensions file of each agent folder that exists on this machine: Pi's (~/.pi/agent) and Gentle Shell's
-    /// (~/.gentle-shell/agent). The folders are fixed on purpose: this process's own PI_CODING_AGENT_DIR says nothing
-    /// about where the user's Pi runs, and inheriting it wrote the hook into Gentle Shell's folder under Pi's label while
-    /// Pi's own folder kept the old file. A folder that is not there is not written: installing never creates an agent
-    /// folder. When Pi points at Gentle Shell's folder there is one target only, and it is Pi's, since that is the folder
-    /// the running agent reads.
+    /// The extensions file of each agent folder this machine has. Pi's folder is the one the session reader uses, so
+    /// <c>PI_CODING_AGENT_DIR</c> is honoured (a leading <c>~</c> expanded) and it falls back to <c>~/.pi/agent</c>;
+    /// Gentle Shell keeps its own agent folder, <c>~/.gentle-shell/agent</c>. A folder that is not there is not written:
+    /// installing never creates an agent folder. When the two point at one folder it is one target, labelled Gentle
+    /// Shell's — that folder is Gentle Shell's own, as <c>PiSources</c> treats the shared sessions root — so its prompts
+    /// settle by Gentle Shell's switch.
     /// </summary>
     public static List<HookTarget> Targets(string? piAgentDir = null, string? gentleShellDir = null)
     {
-        var pi = SessionMonitor.PiAgentDir(piAgentDir);
-        var shell = gentleShellDir ?? Path.Combine(Home, ".gentle-shell", "agent");
-        var list = new List<HookTarget>();
-        var seen = new HashSet<string>(PathComparison) { Path.GetFullPath(pi) };
-        list.Add(Target(PiSource, pi));
-        foreach (var d in new[] { shell })
-        {
-            var full = Path.GetFullPath(d);
-            if (seen.Add(full)) list.Add(Target(GentleShellSource, full));
-        }
-        return list;
+        // the same resolution as the session reader: PI_CODING_AGENT_DIR, or ~/.pi/agent when it is unset
+        var pi = SessionMonitor.PiAgentDir(piAgentDir ?? Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR"));
+        var shell = Path.GetFullPath(gentleShellDir ?? Path.Combine(Home, ".gentle-shell", "agent"));
+        // one folder, one target: it is Gentle Shell's own, so its label and its switch decide the card
+        if (PathComparison.Equals(Path.GetFullPath(pi), shell)) return [Target(GentleShellSource, shell)];
+        return [Target(PiSource, pi), Target(GentleShellSource, shell)];
 
         HookTarget Target(string label, string agentDir)
         {
@@ -75,8 +70,16 @@ public static class PiHook
     /// it; the first error is the one reported.</summary>
     public static string? ConfigureAll(bool install, int port, int timeoutSec, string? piAgentDir = null, string? gentleShellDir = null)
     {
+        var targets = Targets(piAgentDir, gentleShellDir);
+        // installing with no agent folder would report success for nothing written: name the folders it looked in.
+        // removing with no folder is a success: there is nothing to delete.
+        if (install && targets.All(t => !t.Exists))
+        {
+            var looked = targets.Select(t => Path.GetDirectoryName(Path.GetDirectoryName(t.Path))!);
+            return $"No agent folder to install into: looked in {string.Join(" and ", looked)}";
+        }
         string? error = null;
-        foreach (var t in Targets(piAgentDir, gentleShellDir).Where(t => t.Exists))
+        foreach (var t in targets.Where(t => t.Exists))
         {
             var e = Configure(install, port, timeoutSec, t.Path, t.Label);
             if (e is not null) error ??= e;
@@ -124,7 +127,8 @@ const PHONEBOX_TOOLS: Record<string, string> = { bash: "Bash", write: "Write", e
 // only the names above are dangerous: a name that merely exists on every object (toString, constructor) is not
 
 export default function (pi: any) {
-  pi.on("tool_call", async (event: any) => {
+  // Pi passes the call's context too: Esc in Pi aborts it, and the phone's card goes with the call
+  pi.on("tool_call", async (event: any, ctx: any) => {
     const tool = Object.hasOwn(PHONEBOX_TOOLS, event.toolName) ? PHONEBOX_TOOLS[event.toolName] : undefined;
     if (!tool) return;
     let answer: any;
@@ -140,7 +144,7 @@ export default function (pi: any) {
           tool_name: tool,
           tool_input: event.input,
         }),
-        signal: AbortSignal.timeout(PHONEBOX_TIMEOUT_MS),
+        signal: AbortSignal.any([AbortSignal.timeout(PHONEBOX_TIMEOUT_MS), ctx?.signal].filter(Boolean)),
       });
       // PhoneBox answers Pi in Pi's own shape: only a Deny comes back as { block: true }
       const body = await res.json();
