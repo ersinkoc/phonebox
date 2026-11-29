@@ -830,25 +830,62 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
 
     private static async Task<Stream> OpenIpc(CancellationToken ct)
     {
-        for (var i = 0; i < 10; i++)
+        if (OperatingSystem.IsWindows())
         {
-            try
+            for (var i = 0; i < 10; i++)
             {
-                if (OperatingSystem.IsWindows())
+                try
                 {
                     var pipe = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
                     await pipe.ConnectAsync(500, ct);
                     return pipe;
                 }
-                var dir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? Environment.GetEnvironmentVariable("TMPDIR") ?? "/tmp";
-                var sock = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-                try { await sock.ConnectAsync(new UnixDomainSocketEndPoint(Path.Combine(dir, $"discord-ipc-{i}")), ct); }
-                catch { sock.Dispose(); throw; }
+                catch (Exception ex) when (ex is TimeoutException or IOException) { }
+            }
+            throw new IOException("Discord is not running");
+        }
+        return await ConnectIpc(IpcSockets(Environment.GetEnvironmentVariable), ct);
+    }
+
+    /// <summary>The first of <paramref name="paths"/> that a Discord is listening on.</summary>
+    internal static async Task<Stream> ConnectIpc(IEnumerable<string> paths, CancellationToken ct)
+    {
+        foreach (var path in paths)
+        {
+            if (!File.Exists(path)) continue; // a socket is listed like a file; skips a connect per missing path
+            var sock = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            try
+            {
+                await sock.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
                 return new NetworkStream(sock, true);
             }
-            catch (Exception ex) when (ex is TimeoutException or IOException or SocketException) { }
+            catch (Exception ex) when (ex is IOException or SocketException) { sock.Dispose(); }
         }
         throw new IOException("Discord is not running");
+    }
+
+    /// <summary>
+    /// Where Discord listens on Linux and macOS, in order: the runtime folder itself (the .deb, .tar.gz and macOS
+    /// builds), then the folders a sandboxed Discord's runtime folder is mapped to: Flatpak's
+    /// <c>app/&lt;app id&gt;</c> (Discord, Canary, PTB, and Vesktop, which speaks the same protocol) and Snap's
+    /// <c>snap.&lt;name&gt;</c>. Each folder has discord-ipc-0 to discord-ipc-9. The runtime folder is $XDG_RUNTIME_DIR,
+    /// or $TMPDIR, $TMP, $TEMP and /tmp.
+    /// </summary>
+    internal static IEnumerable<string> IpcSockets(Func<string, string?> env)
+    {
+        var roots = new[] { "XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP" }
+            .Select(env).Where(d => !string.IsNullOrEmpty(d)).Select(d => d!).Append("/tmp").Distinct(StringComparer.Ordinal).ToList();
+        string[] sandboxes =
+        [
+            "", "app/com.discordapp.Discord", "app/com.discordapp.DiscordCanary", "app/com.discordapp.DiscordPTB",
+            "app/dev.vencord.Vesktop", "snap.discord", "snap.discord-canary", "snap.discord-ptb",
+        ];
+        foreach (var sandbox in sandboxes)
+            foreach (var root in roots)
+            {
+                var dir = sandbox.Length == 0 ? root : Path.Combine(root, sandbox);
+                for (var i = 0; i < 10; i++) yield return Path.Combine(dir, $"discord-ipc-{i}");
+            }
     }
 
     private static async Task WriteFrame(Stream io, int op, JsonObject body, CancellationToken ct)
