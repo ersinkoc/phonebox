@@ -95,6 +95,16 @@ public sealed class PiHookTests
         }
         finally { Directory.Delete(dir, true); }
     }
+    [Fact]
+    public void TargetsIgnoreTheEnvironmentOfThisProcess()
+    {
+        // this process inherits PI_CODING_AGENT_DIR from whatever launched it (Gentle Shell does), which says nothing
+        // about the user's Pi: the folders are fixed, so the hook lands in ~/.pi/agent and in Gentle Shell's own folder
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var targets = PiHook.Targets();
+        Assert.Equal(Path.Combine(home, ".pi", "agent", "extensions", PiHook.FileName), targets[0].Path);
+        Assert.Equal(Path.Combine(home, ".gentle-shell", "agent", "extensions", PiHook.FileName), targets[1].Path);
+    }
 
     [Fact]
     public async Task DenyFromThePhoneBlocksTheToolCall()

@@ -28,14 +28,16 @@ public static class PiHook
     public sealed record HookTarget(string Label, string Path, bool Exists, bool Installed);
 
     /// <summary>
-    /// The extensions file of each agent folder that exists on this machine: Pi's (<c>PI_CODING_AGENT_DIR</c> or
-    /// ~/.pi/agent) and Gentle Shell's (~/.gentle-shell/agent). A folder that is not there is not written: installing
-    /// the hook never creates an agent folder. When Pi points at Gentle Shell's folder there is one target only, and it
-    /// is Pi's, since that is the folder the running agent reads.
+    /// The extensions file of each agent folder that exists on this machine: Pi's (~/.pi/agent) and Gentle Shell's
+    /// (~/.gentle-shell/agent). The folders are fixed on purpose: this process's own PI_CODING_AGENT_DIR says nothing
+    /// about where the user's Pi runs, and inheriting it wrote the hook into Gentle Shell's folder under Pi's label while
+    /// Pi's own folder kept the old file. A folder that is not there is not written: installing never creates an agent
+    /// folder. When Pi points at Gentle Shell's folder there is one target only, and it is Pi's, since that is the folder
+    /// the running agent reads.
     /// </summary>
     public static List<HookTarget> Targets(string? piAgentDir = null, string? gentleShellDir = null)
     {
-        var pi = SessionMonitor.PiAgentDir(piAgentDir ?? Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR"));
+        var pi = SessionMonitor.PiAgentDir(piAgentDir);
         var shell = gentleShellDir ?? Path.Combine(Home, ".gentle-shell", "agent");
         var list = new List<HookTarget>();
         var seen = new HashSet<string>(PathComparison) { Path.GetFullPath(pi) };
