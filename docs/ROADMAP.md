@@ -53,9 +53,13 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Linux: spectrum bars and Listen to PC audio** ([#829](https://github.com/ersinkoc/phonebox/issues/829)): through
   `parec` on PipeWire after the level meters ([#792](https://github.com/ersinkoc/phonebox/pull/792)), the default
   output's monitor only and only while shown; Listen behind its own switch, off by default.
-- **Offline prayer times widget** ([#843](https://github.com/ersinkoc/phonebox/issues/843), PR
-  [#845](https://github.com/ersinkoc/phonebox/pull/845)): computed in the panel from the weather location, with the
-  usual calculation methods, a stated high-latitude rule and a countdown to the next prayer; nothing online.
+- **Slack mentions and direct messages** (PR [#901](https://github.com/ersinkoc/phonebox/pull/901)): a read-only widget
+  through the user's own Slack app and token, which stays on the computer; off by default. Message text only with a
+  widget option, off by default and enforced by the agent; links as their host only. In three pull requests: the
+  list, then the toast option, then a refresh button.
+- **Numpad widget** ([#909](https://github.com/ersinkoc/phonebox/issues/909)): the 17 keys of a PC keypad through the
+  existing key sender; the phone sends only fixed key ids, and the agent presses one only while that device's enabled
+  page holds the widget with Control on (off by default). One tap, one press.
 - **WorkBuddy progress on the phone** ([#852](https://github.com/ersinkoc/phonebox/issues/852), PR
   [#853](https://github.com/ersinkoc/phonebox/pull/853)): task progress, a change summary and a status light, read-only
   from WorkBuddy's own files; task subjects and file names only while session titles are shared.
@@ -204,6 +208,12 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 
 ## Waiting on a report
 
+- **Screen blackouts with an NVIDIA card while the agent runs** ([#902](https://github.com/ersinkoc/phonebox/issues/902),
+  after [#716](https://github.com/ersinkoc/phonebox/issues/716)): rarer with nvidia-smi off, gone with the agent closed.
+  Left are the GPU readings through Windows (`D3DKMT` and the GPU counters, every 2 s, even with LibreHardwareMonitor)
+  and monitor brightness over DDC/CI (at most every 30 s, whenever the controls' state is asked for: any Control
+  Deck widget on screen, such as a volume or mixer, or the settings page). Whether such a widget is on a page, and
+  whether Task Manager's GPU tab left open does the same, tell which needs a switch.
 - **Windows CPU usage lower than Task Manager** ([#891](https://github.com/ersinkoc/phonebox/issues/891)): the agent
   measures CPU time (like Resource Monitor), Task Manager shows "% Processor Utility", which is scaled by the clock
   speed; that explains about 1.3x on a boosting Ryzen, not the 2x total and 8x per process reported. The two
