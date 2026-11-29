@@ -35,6 +35,9 @@ public sealed class PiHookTests
             Assert.DoesNotContain("read:", text);
             // a name every object carries (toString, constructor) is not a dangerous tool
             Assert.Contains("Object.hasOwn(PHONEBOX_TOOLS, event.toolName)", text);
+            // the answer the panel sends back is Pi's own shape ({ block: true }), not Claude Code's
+            Assert.Contains("body?.block === true", text);
+            Assert.DoesNotContain("hookSpecificOutput", text);
             // fail-open: no answer returns before blocking anything
             Assert.Contains("return; // no answer of any kind: the call goes on", text);
 

@@ -125,7 +125,7 @@ export default function (pi: any) {
   pi.on("tool_call", async (event: any) => {
     const tool = Object.hasOwn(PHONEBOX_TOOLS, event.toolName) ? PHONEBOX_TOOLS[event.toolName] : undefined;
     if (!tool) return;
-    let decision: any;
+    let answer: any;
     try {
       const res = await fetch(PHONEBOX_ENDPOINT, {
         method: "POST",
@@ -140,11 +140,13 @@ export default function (pi: any) {
         }),
         signal: AbortSignal.timeout(PHONEBOX_TIMEOUT_MS),
       });
-      decision = (await res.json())?.hookSpecificOutput?.decision;
+      // PhoneBox answers Pi in Pi's own shape: only a Deny comes back as { block: true }
+      const body = await res.json();
+      answer = body?.block === true ? body : undefined;
     } catch {
       return; // no answer of any kind: the call goes on
     }
-    if (decision?.behavior === "deny") return { block: true, reason: decision.message ?? "Denied from the PhoneBox panel." };
+    if (answer) return { block: true, reason: answer.reason ?? "Denied from the PhoneBox panel." };
   });
 }
 """;
