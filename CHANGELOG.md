@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Pi and Gentle Shell permission prompts** (Settings › General › AI coding agent permission prompts › Pi, off by
+  default): the calls that change something on this computer — a command, a file write, an edit — now wait for
+  **Allow** or **Deny** on the phone, like the other coding agents. *Install hook* writes a small Pi extension into
+  Pi's and Gentle Shell's extensions folder (`~/.pi/agent` and `~/.gentle-shell/agent`) and *Remove hook* deletes it;
+  a folder that is not there is never created. With no phone, no answer before the card's seconds run out, or
+  PhoneBox closed, the call goes ahead as usual, so an unreachable phone can never wedge the agent, and reading or
+  any other tool is never sent. Each agent has its own switch and its own label on the card. Pi 1.7 or later is
+  needed for its `tool_call` event to block a call.
+
 ## 0.10.1 — 2026-11-29
 
 - Linux: **Now Playing shows the player that is playing.** It read playerctl's default player, which without playerctld is
