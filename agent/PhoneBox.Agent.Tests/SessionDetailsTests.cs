@@ -1246,6 +1246,27 @@ public sealed class SessionDetailsTests : IDisposable
         Assert.Equal(SessionMonitor.GentleShellTool, only.Tool);
     }
     [Fact]
+    public void PiSources_CaseDistinctFolders_FollowTheFilesystem()
+    {
+        var piDir = Path.Combine(_root, "Shell-Agent");
+        var shellDir = Path.Combine(_root, "shell-agent");
+        Directory.CreateDirectory(Path.Combine(piDir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(shellDir, "sessions"));
+        var sources = SessionMonitor.PiSources(new PiConfig { Sessions = true },
+            new GentleShellConfig { Sessions = true }, piDir, shellDir);
+        // The two names are two folders on Linux, so Pi's folder stays its own entry there; on Windows and macOS they
+        // are one folder and must not be read twice.
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Equal(2, sources.Count);
+            Assert.Contains(sources, s => s.Tool == SessionMonitor.PiTool);
+        }
+        else
+        {
+            Assert.Equal(SessionMonitor.GentleShellTool, Assert.Single(sources).Tool);
+        }
+    }
+    [Fact]
     public void PiSources_SwitchesDecideWhatIsRead()
     {
         var piDir = Path.Combine(_root, "pi-agent");

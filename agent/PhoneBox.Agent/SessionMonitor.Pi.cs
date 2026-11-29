@@ -212,13 +212,25 @@ public sealed partial class SessionMonitor
         if (pi?.Sessions == true)
         {
             var piRoot = SessionsRoot(piAgentDir ?? PiAgentDir(Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR")));
-            if (!sources.Any(s => string.Equals(s.SessionsRoot, piRoot, StringComparison.OrdinalIgnoreCase)))
+            if (!sources.Any(s => string.Equals(s.SessionsRoot, piRoot, PiPathComparison)))
                 sources.Add(new(PiTool, piRoot));
         }
         return sources;
     }
 
     private static string SessionsRoot(string agentDir) => Path.GetFullPath(Path.Combine(agentDir, "sessions"));
+
+    /// <summary>
+    /// Agent folders compare by the rules of the filesystem they are on: Linux keeps <c>~/.GENTLE-SHELL/agent</c> and
+    /// <c>~/.gentle-shell/agent</c> as two folders, while Windows and macOS' default volumes hold one. Ignoring case
+    /// everywhere would hide a real Pi folder on Linux; honouring it everywhere would read Pi's folder twice when both
+    /// settings name it, so the comparison follows the platform.
+    /// </summary>
+    internal static StringComparison PiPathComparison =>
+        OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+    private static StringComparer PiPathComparer =>
+        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
 
     /// <summary>
     /// The sessions files of one root, rescanned at most every 30 seconds. Files that left this root's scan are dropped
@@ -256,7 +268,7 @@ public sealed partial class SessionMonitor
     /// </summary>
     internal void TrimPiCache(IEnumerable<string> keepRoots)
     {
-        var keep = new HashSet<string>(keepRoots.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+        var keep = new HashSet<string>(keepRoots.Select(Path.GetFullPath), PiPathComparer);
         foreach (var root in _piDiscovery.Keys.Where(root => !keep.Contains(root)).ToArray())
         {
             if (!_piDiscovery.TryRemove(root, out var gone)) continue;
