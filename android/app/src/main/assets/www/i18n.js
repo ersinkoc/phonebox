@@ -5892,7 +5892,7 @@
       's.gentleShell.shareSessionTitles': 'Mostrar os títulos das sessões do Gentle Shell no celular (o Gentle Shell escreve um título para cada sessão)',
       's.pi.askOnPhone': 'Perguntar no celular por Pi',
       's.gentleShell.askOnPhone': 'Perguntar no celular por Gentle Shell',
-      's.pi.approvalsHint': 'Todas as chamadas das ferramentas bash, write e edit chegam ao celular, incluindo um comando somente leitura como pwd. Sem celular, sem resposta ou com o PhoneBox fechado, a chamada segue como sempre. O Install hook escreve uma pequena extensão do Pi em cada pasta de agente que encontra (a do Pi e a do Gentle Shell); o Remove hook apaga-a.',
+      's.pi.approvalsHint': 'Todas as chamadas das ferramentas bash, write e edit chegam ao celular, incluindo um comando somente leitura como pwd. Sem celular, sem resposta ou com o PhoneBox fechado, a chamada segue como sempre. O Install hook escreve uma pequena extensão do Pi em cada pasta de agente que encontra (a do Pi e a do Gentle Shell); o Remove hook a apaga.',
       's.updTop': 'Atualizar para {v}',
       's.updTop.busy': 'Atualizando…',
       's.kiosk.openOnConnect': 'Abrir o PhoneBox quando o telefone for conectado: acorda o telefone e traz o painel para frente sempre que ele conectar via USB (desative para abri-lo você mesmo, para um telefone que você também usa para testar aplicativos)',
