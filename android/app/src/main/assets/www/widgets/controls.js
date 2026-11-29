@@ -191,6 +191,7 @@ function audioView(box, options, mode) {
         const name = h('div', 'deck-channel-name', item.name);
         const signal = meter(item.peak, options.meterStyle === 'vertical');
         if (options.meterStyle === 'vertical') el.classList.add('deck-vmeter');
+        if (options.meterStyle === 'vertical' && mode === 'meter') el.classList.add('deck-vmeter-alone');
         const kind = mode === 'app' || mode === 'apps' ? 'session' : 'device';
         signal.dataset.level = (kind === 'session' ? 's:' : 'd:') + item.id; // the id /controls/levels answers with
         const controls = slider(tpv('{name} volume', { name: item.name }), value => deckCommand(kind, { id: item.id, value }));
