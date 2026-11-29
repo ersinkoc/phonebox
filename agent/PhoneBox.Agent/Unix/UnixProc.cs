@@ -206,40 +206,126 @@ public static class UnixProc
         return name;
     }
 
-    private static readonly Lazy<Dictionary<string, (string Name, string? Icon)>> Desktop = new(ReadDesktopFiles);
+    private static readonly Lazy<Dictionary<string, (string Name, string? Icon)>> Desktop = new(() => ReadDesktopFiles(DesktopDirs()));
 
     private static string? DesktopName(string exe) => Desktop.Value.TryGetValue(exe, out var d) ? d.Name : null;
 
-    /// <summary>Linux: maps executables to the Name and Icon of their .desktop launcher.</summary>
-    private static Dictionary<string, (string, string?)> ReadDesktopFiles()
+    /// <summary>Where launchers live, the user's first (XDG: a launcher in ~/.local/share/applications overrides the
+    /// system's of the same program): $XDG_DATA_HOME, the user's Flatpak exports, $XDG_DATA_DIRS (default /usr/local/share
+    /// and /usr/share), then Snap's and the system Flatpak's exports.</summary>
+    internal static IEnumerable<string> DesktopDirs()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } dh ? dh : Path.Combine(home, ".local", "share");
+        var dataDirs = Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dd ? dd.Split(':') : ["/usr/local/share", "/usr/share"];
+        return new[] { dataHome, Path.Combine(dataHome, "flatpak", "exports", "share") }
+            .Concat(dataDirs.Where(d => d.Length > 0))
+            .Concat(["/usr/local/share", "/usr/share", "/var/lib/snapd/desktop", "/var/lib/flatpak/exports/share"])
+            .Select(d => Path.Combine(d, "applications"))
+            .Distinct(StringComparer.Ordinal);
+    }
+
+    /// <summary>Linux: maps executables to the Name and Icon of their .desktop launcher; the first launcher of a program wins.</summary>
+    internal static Dictionary<string, (string Name, string? Icon)> ReadDesktopFiles(IEnumerable<string> dirs)
     {
         var map = new Dictionary<string, (string, string?)>(StringComparer.Ordinal);
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (var dir in new[] { "/usr/share/applications", "/usr/local/share/applications", "/var/lib/snapd/desktop/applications",
-                     "/var/lib/flatpak/exports/share/applications", Path.Combine(home, ".local/share/applications") })
+        foreach (var dir in dirs)
         {
             if (!Directory.Exists(dir)) continue;
-            foreach (var file in Directory.EnumerateFiles(dir, "*.desktop"))
+            IEnumerable<string> files;
+            try { files = Directory.EnumerateFiles(dir, "*.desktop").Order(StringComparer.Ordinal).ToList(); }
+            catch { continue; }
+            foreach (var file in files)
             {
                 try
                 {
                     string? name = null, exec = null, icon = null;
+                    var hidden = false;
+                    var inEntry = false;
                     foreach (var line in File.ReadLines(file))
                     {
-                        if (line.StartsWith('[') && line != "[Desktop Entry]" && name is not null) break;
-                        if (name is null && line.StartsWith("Name=")) name = line[5..];
+                        if (line.StartsWith('[')) { if (inEntry) break; inEntry = line.Trim() == "[Desktop Entry]"; continue; }
+                        if (!inEntry) continue;
+                        if (name is null && line.StartsWith("Name=")) name = line[5..].Trim();
                         else if (exec is null && line.StartsWith("Exec=")) exec = line[5..];
-                        else if (icon is null && line.StartsWith("Icon=")) icon = line[5..];
+                        else if (icon is null && line.StartsWith("Icon=")) icon = line[5..].Trim();
+                        else if (line.Trim() == "Hidden=true") hidden = true; // a launcher the user deleted
                     }
-                    if (name is null || exec is null) continue;
-                    var bin = Path.GetFileName(exec.Trim('"').Split(' ')[0].Trim('"'));
-                    if (bin.Length > 0 && bin.Length <= 15) map.TryAdd(bin.Length > 15 ? bin[..15] : bin, (name, icon));
+                    if (hidden || string.IsNullOrEmpty(name) || exec is null || LauncherProgram(exec) is not { } bin) continue;
                     map.TryAdd(bin, (name, icon));
+                    // the kernel keeps 15 characters of a process name (/proc/PID/comm)
+                    if (bin.Length > 15) map.TryAdd(bin[..15], (name, icon));
                 }
                 catch { }
             }
         }
         return map;
+    }
+
+    /// <summary>Wrappers a launcher starts its program through: their own process is not the app.</summary>
+    private static readonly HashSet<string> Wrappers = new(StringComparer.Ordinal)
+    {
+        "sh", "bash", "dash", "zsh", "env", "flatpak", "pkexec", "sudo", "gksu", "kdesu", "xdg-open", "gtk-launch",
+        "kioclient", "kioclient5", "kioclient6", "gio", "dbus-send", "gdbus", "qdbus", "qdbus6", "systemd-run", "nice",
+        "ionice", "taskset", "prime-run", "gamemoderun", "mangohud", "wine", "wine64", "java", "python", "python3", "perl",
+    };
+
+    /// <summary>
+    /// The program a launcher's Exec line starts, as its process is named: the first word without its folder, past
+    /// <c>env VAR=value</c> (Snap's launchers) and <c>pkexec</c>/<c>sudo</c>; for <c>flatpak run</c> its
+    /// <c>--command=</c>. Null for a shell, an interpreter or another wrapper whose process is not the app (a <c>sh</c> or
+    /// <c>flatpak</c> process would otherwise take the name of whichever launcher came first).
+    /// </summary>
+    internal static string? LauncherProgram(string exec)
+    {
+        var words = ExecWords(exec);
+        var i = 0;
+        while (i < words.Count)
+        {
+            var bin = Path.GetFileName(words[i]);
+            if (bin == "env")
+            {
+                i++;
+                while (i < words.Count && (words[i].Contains('=') || words[i].StartsWith('-')))
+                    i += words[i] is "-u" or "--unset" or "-C" or "--chdir" ? 2 : 1;
+                continue;
+            }
+            if (bin is "pkexec" or "sudo")
+            {
+                i++;
+                while (i < words.Count && words[i].StartsWith('-')) i++;
+                continue;
+            }
+            if (bin == "flatpak")
+                return words.Skip(i + 1).FirstOrDefault(w => w.StartsWith("--command=")) is { } command
+                    && Path.GetFileName(command["--command=".Length..]) is { Length: > 0 } inside && !Wrappers.Contains(inside) ? inside : null;
+            return bin.Length > 0 && !Wrappers.Contains(bin) ? bin : null;
+        }
+        return null;
+    }
+
+    /// <summary>An Exec line's words: double quotes group, a backslash escapes inside them, field codes (%u…) are dropped.</summary>
+    private static List<string> ExecWords(string exec)
+    {
+        var words = new List<string>();
+        var word = new System.Text.StringBuilder();
+        bool quoted = false, any = false;
+        for (var i = 0; i < exec.Length; i++)
+        {
+            var c = exec[i];
+            if (quoted && c == '\\' && i + 1 < exec.Length) { word.Append(exec[++i]); continue; }
+            if (c == '"') { quoted = !quoted; any = true; continue; }
+            if (!quoted && char.IsWhiteSpace(c))
+            {
+                if (any || word.Length > 0) words.Add(word.ToString());
+                word.Clear(); any = false;
+                continue;
+            }
+            word.Append(c);
+        }
+        if (any || word.Length > 0) words.Add(word.ToString());
+        words.RemoveAll(w => w.Length == 2 && w[0] == '%');
+        return words;
     }
 
     /// <summary>A PNG icon for the process, if one can be found (Linux icon themes, macOS app bundles).</summary>
