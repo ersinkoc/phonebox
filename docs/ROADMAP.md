@@ -50,9 +50,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   output Listen to PC audio captures, so a virtual cable can feed only the phone (PR
   [#884](https://github.com/ersinkoc/phonebox/pull/884)). Playing on while another page is shown (its own option)
   and a lighter audio transport are judged after that step.
-- **Linux: spectrum bars and Listen to PC audio** ([#829](https://github.com/ersinkoc/phonebox/issues/829)): through
-  `parec` on PipeWire after the level meters ([#792](https://github.com/ersinkoc/phonebox/pull/792)), the default
-  output's monitor only and only while shown; Listen behind its own switch, off by default.
 - **Slack mentions and direct messages** (PR [#901](https://github.com/ersinkoc/phonebox/pull/901)): a read-only widget
   through the user's own Slack app and token, which stays on the computer; off by default. Message text only with a
   widget option, off by default and enforced by the agent; links as their host only. In three pull requests: the
@@ -63,6 +60,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Numpad widget** ([#909](https://github.com/ersinkoc/phonebox/issues/909)): the 17 keys of a PC keypad through the
   existing key sender; the phone sends only fixed key ids, and the agent presses one only while that device's enabled
   page holds the widget with Control on (off by default). One tap, one press.
+- **Discord soundboard from the phone** ([#922](https://github.com/ersinkoc/phonebox/issues/922)): a Soundboard tab
+  in the Side by side layout, through Discord's local RPC with the scopes mute and deafen already have; the list read
+  only while the tab is shown, a sound played only with Control on and only from the list the agent read itself.
 - **WorkBuddy progress on the phone** ([#852](https://github.com/ersinkoc/phonebox/issues/852), PR
   [#853](https://github.com/ersinkoc/phonebox/pull/853)): task progress, a change summary and a status light, read-only
   from WorkBuddy's own files; task subjects and file names only while session titles are shared.
