@@ -847,12 +847,17 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
         return await ConnectIpc(IpcSockets(Environment.GetEnvironmentVariable), ct);
     }
 
-    /// <summary>The first of <paramref name="paths"/> that a Discord is listening on.</summary>
-    internal static async Task<Stream> ConnectIpc(IEnumerable<string> paths, CancellationToken ct)
+    /// <summary>The first of <paramref name="paths"/> that a Discord is listening on. A socket outside the user's own
+    /// runtime folder must also belong to the user (<paramref name="ownerOf"/>, by default <c>stat</c>).</summary>
+    internal static async Task<Stream> ConnectIpc(IEnumerable<(string Path, bool Private)> paths, CancellationToken ct,
+        Func<string, int?>? ownerOf = null)
     {
-        foreach (var path in paths)
+        ownerOf ??= SocketOwner;
+        foreach (var (path, isPrivate) in paths)
         {
             if (!File.Exists(path)) continue; // a socket is listed like a file; skips a connect per missing path
+            // in a folder anyone can write (/tmp), another account could have made the socket to receive the handshake
+            if (!isPrivate && ownerOf(path) != MyUid) continue;
             var sock = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             try
             {
@@ -865,28 +870,46 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     }
 
     /// <summary>
-    /// Where Discord listens on Linux and macOS, in order: the runtime folder itself (the .deb, .tar.gz and macOS
-    /// builds), then the folders a sandboxed Discord's runtime folder is mapped to: Flatpak's
+    /// Where Discord listens on Linux and macOS. With <c>XDG_RUNTIME_DIR</c> (Linux; only the user can write it): that
+    /// folder, then the folders a sandboxed Discord's runtime folder is mapped to under it, Flatpak's
     /// <c>app/&lt;app id&gt;</c> (Discord, Canary, PTB, and Vesktop, which speaks the same protocol) and Snap's
-    /// <c>snap.&lt;name&gt;</c>. Each folder has discord-ipc-0 to discord-ipc-9. The runtime folder is $XDG_RUNTIME_DIR,
-    /// or $TMPDIR, $TMP, $TEMP and /tmp.
+    /// <c>snap.&lt;name&gt;</c>. Without it, one folder as before: <c>TMPDIR</c> (macOS, per user), else <c>/tmp</c>; a
+    /// socket there must belong to the user (<c>Private</c> is false). Each folder has discord-ipc-0 to discord-ipc-9.
     /// </summary>
-    internal static IEnumerable<string> IpcSockets(Func<string, string?> env)
+    internal static IEnumerable<(string Path, bool Private)> IpcSockets(Func<string, string?> env)
     {
-        var roots = new[] { "XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP" }
-            .Select(env).Where(d => !string.IsNullOrEmpty(d)).Select(d => d!).Append("/tmp").Distinct(StringComparer.Ordinal).ToList();
-        string[] sandboxes =
-        [
-            "", "app/com.discordapp.Discord", "app/com.discordapp.DiscordCanary", "app/com.discordapp.DiscordPTB",
-            "app/dev.vencord.Vesktop", "snap.discord", "snap.discord-canary", "snap.discord-ptb",
-        ];
-        foreach (var sandbox in sandboxes)
-            foreach (var root in roots)
-            {
-                var dir = sandbox.Length == 0 ? root : Path.Combine(root, sandbox);
-                for (var i = 0; i < 10; i++) yield return Path.Combine(dir, $"discord-ipc-{i}");
-            }
+        static IEnumerable<string> Sockets(string dir) => Enumerable.Range(0, 10).Select(i => Path.Combine(dir, $"discord-ipc-{i}"));
+        if (env("XDG_RUNTIME_DIR") is { Length: > 0 } runtime)
+        {
+            string[] sandboxes =
+            [
+                "", "app/com.discordapp.Discord", "app/com.discordapp.DiscordCanary", "app/com.discordapp.DiscordPTB",
+                "app/dev.vencord.Vesktop", "snap.discord", "snap.discord-canary", "snap.discord-ptb",
+            ];
+            foreach (var sandbox in sandboxes)
+                foreach (var path in Sockets(sandbox.Length == 0 ? runtime : Path.Combine(runtime, sandbox)))
+                    yield return (path, true);
+            yield break;
+        }
+        foreach (var path in Sockets(env("TMPDIR") is { Length: > 0 } tmp ? tmp : "/tmp")) yield return (path, false);
     }
+
+    /// <summary>The user ID owning <paramref name="path"/> (<c>stat</c>: GNU's -c on Linux, BSD's -f on macOS), or null.</summary>
+    private static int? SocketOwner(string path)
+    {
+#if WINDOWS
+        return null;
+#else
+        var output = OperatingSystem.IsMacOS() ? Sh.Run("stat", "-f", "%u", path) : Sh.Run("stat", "-c", "%u", path);
+        return int.TryParse(output?.Trim(), out var uid) ? uid : null;
+#endif
+    }
+
+#if WINDOWS
+    private const int MyUid = -1;
+#else
+    private static readonly int MyUid = (int)Sh.Uid;
+#endif
 
     private static async Task WriteFrame(Stream io, int op, JsonObject body, CancellationToken ct)
     {
