@@ -13,7 +13,7 @@
   decided by the session's first desktop either list names, as GLib does; a `TryExec` found on PATH (`/bin:/usr/bin`
   when PATH is unset) must be an executable file; an SVG icon that failed to draw is tried again after 10 s instead
   of 60 s, so the phone's retry gets it; and opening an app stops waiting for the launcher tool when the phone's
-  request goes away (#888, [mikicolmena](https://github.com/mikicolmena)).
+  request goes away, on macOS too (#888, [mikicolmena](https://github.com/mikicolmena)).
 - Linux: the **Spectrum bars** widget works, behind **Show sound levels on Linux** (off by default, as for the level
   meters). While the widget is on screen, the agent reads the default output's monitor with `parec` (PipeWire only;
   the capture is never moved or first linked to a microphone), analyzes it in memory and sends only the 48 band levels,

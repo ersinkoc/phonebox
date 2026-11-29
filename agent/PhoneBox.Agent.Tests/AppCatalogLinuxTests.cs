@@ -172,6 +172,7 @@ public sealed class AppCatalogLinuxTests : IDisposable
     [InlineData("org..example", false)]
     [InlineData("org.example.", false)]
     [InlineData("org.exa mple", false)]
+    [InlineData("org.example.App\n", false)] // $ would match before a final newline
     public void TheFileNameMustBeAWellKnownBusName(string name, bool valid) => Assert.Equal(valid, AppCatalog.BusName(name));
 
     [Fact]

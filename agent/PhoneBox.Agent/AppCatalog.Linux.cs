@@ -103,8 +103,9 @@ public sealed partial class AppCatalog
         // TryExec names a program that must be there; gio refuses the launcher otherwise, so it is not listed
         if (!string.IsNullOrWhiteSpace(tryExec) && !(runnable ?? Runnable)(tryExec)) return null;
         var shown = nameKeys.Select(k => names.GetValueOrDefault(k)).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? name;
-        if (string.IsNullOrWhiteSpace(shown)) return null;
-        // an escaped \n or \t is a real control character now: the tile and the log line get a space instead
+        // an escaped \n or \t is a real control character now: the tile and the log line get a space instead, and a
+        // name made of control characters only is no name
+        if (string.IsNullOrWhiteSpace(shown) || string.IsNullOrWhiteSpace(Printable(shown))) return null;
         return new Launcher(file, Printable(shown), string.IsNullOrWhiteSpace(icon) ? null : icon);
     }
 
@@ -117,7 +118,7 @@ public sealed partial class AppCatalog
     /// </summary>
     internal static bool BusName(string name) => name.Length <= 255 && WellKnownBusName().IsMatch(name);
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z_-][A-Za-z0-9_-]*(\.[A-Za-z_-][A-Za-z0-9_-]*)+$")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z_-][A-Za-z0-9_-]*(\.[A-Za-z_-][A-Za-z0-9_-]*)+\z")]
     private static partial System.Text.RegularExpressions.Regex WellKnownBusName();
 
     /// <summary>
