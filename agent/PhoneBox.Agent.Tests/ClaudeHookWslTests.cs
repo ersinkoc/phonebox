@@ -142,13 +142,43 @@ public sealed class ClaudeHookWslTests : IDisposable
         Assert.Empty(WslHookInstalls.Remembered(s.State));
     }
 
+    // a second running distro where Claude Code has been used, next to the first one
+    private string AddDistro(FakeWsl wsl, string name)
+    {
+        var root = Path.Combine(_dir, "share", name);
+        var home = Path.Combine(root, "home", "dev");
+        Directory.CreateDirectory(Path.Combine(home, ".claude"));
+        wsl.Distros.Add(new WslHomes.Entry(name, root, home));
+        return Path.Combine(home, ".claude", "settings.json");
+    }
+
     [Fact]
-    public void TheRecordIsReplacedWholeAndNoTemporaryFileStays()
+    public void AnExistingRecordIsReplacedWithTheNewDistroAddedAndNoTemporaryFileStays()
     {
         var s = Setup();
         Assert.Null(Install(true, true, s));
-        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State));
+        var second = AddDistro(s.Wsl, "Debian");
+
+        Assert.Null(Install(true, true, s));
+        Assert.Equal(new[] { s.InDistro, second }.Order(StringComparer.Ordinal), WslHookInstalls.Remembered(s.State).Order(StringComparer.Ordinal));
+        Assert.True(ClaudeHook.Installed(second));
         Assert.False(File.Exists(s.State + ".tmp"));
+    }
+
+    [Fact]
+    public void AFailedRecordWriteKeepsThePreviousRecordAndWritesNoNewHook()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        var before = File.ReadAllText(s.State);
+        var second = AddDistro(s.Wsl, "Debian");
+        Directory.CreateDirectory(s.State + ".tmp"); // the temporary file cannot be written
+
+        Assert.Contains(s.State, Install(true, true, s));
+        Assert.Equal(before, File.ReadAllText(s.State)); // the previous record is whole and still readable
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State));
+        Assert.False(File.Exists(second)); // not recorded, so not written either
+        Assert.True(ClaudeHook.Installed(s.Native)); // the Windows hooks are still installed
     }
 
     [Fact]
