@@ -9,7 +9,7 @@
   coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
 - Linux: the app mixer no longer lists **speech-dispatcher-dummy**. Speech-dispatcher's placeholder module (no speech
   synthesizer set up) holds a silent stream open for as long as the daemon runs; a real voice such as espeak-ng is
-  still listed (#PR, [mikicolmena](https://github.com/mikicolmena)).
+  still listed (#915, [mikicolmena](https://github.com/mikicolmena)).
 
 ## 0.10.1 — 2026-11-29
 
