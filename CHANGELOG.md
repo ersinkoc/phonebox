@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Linux: an agent started at login **before the desktop session** now finds it. The systemd user service is wanted by
+  `default.target`, which is reached before KDE Plasma or GNOME start their compositor and import `WAYLAND_DISPLAY`,
+  `DISPLAY` and the rest into the user manager, so after a reboot the agent took Wayland for X11 (keys through
+  xdotool, the screen off through xset) until it was restarted. For the first three minutes it now takes the session's
+  variables it lacks from `systemctl --user show-environment`, for itself and the programs it starts. ([mikicolmena](https://github.com/mikicolmena))
 - Settings: the hint under a Linux key shortcut says that **KDE Plasma**, like GNOME, needs `ydotool` under Wayland
   (KWin offers no virtual keyboard to other programs, so `wtype` fails there), in all 24 languages, as SETUP.md already
   does. ([mikicolmena](https://github.com/mikicolmena))
