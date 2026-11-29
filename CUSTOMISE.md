@@ -53,6 +53,26 @@ claude.ai projects have no public API and claude.ai refuses to load inside other
 Add a shortcut whose command is `https://claude.ai/projects` to open them on the PC with one tap. What PhoneBox shows
 natively is your local Claude Code sessions (Sessions widgets) and your Claude usage limits (AI quotas widget).
 
+## 6. Game and work tools (code change)
+
+New widgets (Settings › Pages, category *Computer*), already placed on the **Game tools** and **Desk** pages:
+
+- **Game mode**: one tap sets the fastest power plan (Ultimate, else High performance), closes the apps listed in its
+  *Close these apps* option (none by default, a polite window close, never a kill) and turns the phone to the Gaming
+  page. Tap again to restore the previous plan. Windows Focus / Do Not Disturb has no supported API, so it is not touched.
+- **Game server ping**: ping, jitter and loss to the hosts in its *Servers* option.
+- **FPS counter**: needs Intel PresentMon (github.com/GameTechDev/PresentMon releases, MIT). Put `PresentMon*.exe` in
+  `%LOCALAPPDATA%\PhoneBox\tools`. Reading frame events needs the agent to run as administrator, or your account in the
+  *Performance Log Users* group (then sign out and in).
+- **Mouse DPI** (Logitech, HID++): shows the DPI and preset buttons. It only changes the working DPI, never the mouse's
+  memory. In onboard-profile mode (G HUB › the mouse › *On-board memory mode* on) it is read-only: turn that off in G HUB.
+- **Clipboard history**: the last 10 copied texts, in memory only, and only while the widget is on an enabled page.
+  Copies a password manager marks private are skipped. Tap one to paste it again.
+- **Local music**: plays a folder (blank = Music) in the default player through a temporary playlist, so Now Playing
+  controls it. Play from a track, queue tracks (+), play the queue, or shuffle.
+
+Pages added in config (backup: `%APPDATA%\PhoneBox\config.before-gaming-work.json`): **Gaming**, **Work**, **Game tools**,
+**Desk**; rules: Gaming page while a game runs, and a notification when the mouse or headset battery is at 20% or lower.
 ## Building
 
 - Agent (Windows): `scripts\build.ps1`, or `dotnet run --project agent\PhoneBox.Agent`.
