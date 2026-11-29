@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Windows: the Antigravity quota card works again with a signed-in Antigravity CLI. Since 0.10.0 the agent ran `agy`
+  as if over SSH, so that a CLI without a sign-in would not open a browser (#861), but agy then skips Windows
+  Credential Manager, where its sign-in is kept, and the card said "Not signed in to Antigravity CLI". Now the agent
+  checks that Credential Manager holds agy's sign-in (`gemini:antigravity`, its presence only) and then runs agy as it
+  is; without one it doesn't run agy at all.
+
 ## 0.10.1 — 2026-11-29
 
 - Linux: **Now Playing shows the player that is playing.** It read playerctl's default player, which without playerctld is

@@ -707,6 +707,48 @@ public sealed class AntigravityTests
         });
     }
 
+    [Fact]
+    public async Task ASignInInTheKeyringRunsAgyWithoutTheSshMarkers()
+    {
+        // agy skips the system keyring in a remote SSH session, so marking the run as one made a signed-in agy ask to
+        // sign in again: with a sign-in known to be stored, it runs as it is (BROWSER and the update switch stay)
+        var starts = new List<ProcessStartInfo>();
+        var read = await QuotaMonitor.ReadAntigravityCliOutcomeAsync("agy", CancellationToken.None, (start, _, _) =>
+        {
+            starts.Add(start);
+            return Task.FromResult(start.ArgumentList[0] == "--version"
+                ? new ToolProcess.Result(0, "1.5.20\n", "")
+                : new ToolProcess.Result(0, """
+                    {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models",
+                    "buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.5}]}]}}}
+                    """, ""));
+        }, signedIn: true);
+        Assert.Equal(QuotaMonitor.AntigravityCliOutcome.Ok, read.Outcome);
+        Assert.Equal(2, starts.Count);
+        Assert.All(starts, s =>
+        {
+            Assert.Equal("true", s.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
+            Assert.Equal("false", s.Environment["BROWSER"]);
+            Assert.False(s.Environment.ContainsKey("SSH_CONNECTION") && s.Environment["SSH_CONNECTION"] == "127.0.0.1 1 127.0.0.1 22");
+            Assert.False(s.Environment.ContainsKey("SSH_CLIENT") && s.Environment["SSH_CLIENT"] == "127.0.0.1 1 22");
+        });
+    }
+
+    [Fact]
+    public async Task NoStoredSignInIsNotSignedInWithoutRunningAgy()
+    {
+        // an unsigned agy opens a browser sign-in on Windows (#861): it is not started at all
+        var started = 0;
+        var read = await QuotaMonitor.ReadAntigravityCliOutcomeAsync("agy", CancellationToken.None, (_, _, _) =>
+        {
+            started++;
+            return Task.FromResult(new ToolProcess.Result(0, "1.5.20", ""));
+        }, signedIn: false);
+        Assert.Equal(QuotaMonitor.AntigravityCliOutcome.AuthRequired, read.Outcome);
+        Assert.Null(read.Provider);
+        Assert.Equal(0, started);
+    }
+
     [Theory]
     [InlineData("Authentication required. Please visit the URL to log in:\n  https://accounts.google.com/o/oauth2/auth\n", "")]
     [InlineData("Waiting for authentication (timeout 60s)...\nOr, paste the authorization code here and press Enter:", "")]
