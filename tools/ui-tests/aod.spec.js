@@ -120,3 +120,16 @@ test('a timer that ends under AOD lights the screen, then AOD comes back', async
   await page.clock.runFor(62_000);
   await expect(night(page)).toHaveClass(NIGHT);
 });
+
+test('an alarm that goes off while an earlier one has lit the screen gets its own minute', async ({ page }) => {
+  await open(page);
+  await turnOn(page);
+  await page.evaluate(async () => { (await import('/panel/main.js')).alarmWake(); });
+  await expect(night(page)).not.toHaveClass(NIGHT);
+  await page.clock.runFor(50_000);
+  await page.evaluate(async () => { (await import('/panel/main.js')).alarmWake(); });
+  await page.clock.runFor(30_000); // 80 s after the first alarm, 30 s after the second
+  await expect(night(page)).not.toHaveClass(NIGHT);
+  await page.clock.runFor(32_000);
+  await expect(night(page)).toHaveClass(NIGHT);
+});

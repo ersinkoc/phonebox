@@ -2979,10 +2979,11 @@ export function setAod(on) {
   renderAodBtn();
 }
 
-/** A timer or Pomodoro going off under AOD lights the screen for a minute, like a permission prompt; then AOD comes back. */
+/** A timer or Pomodoro going off under AOD lights the screen for a minute, like a permission prompt; then AOD comes back.
+ *  One that goes off while the screen is already lit gets its full minute too, and a longer wake is never cut short. */
 export function alarmWake() {
-  if (!aodOn || !nightOn) return;
-  wakeUntil = Date.now() + 60_000;
+  if (!aodOn) return;
+  wakeUntil = Math.max(wakeUntil, Date.now() + 60_000);
   setNight(false);
 }
 
