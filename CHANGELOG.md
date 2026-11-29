@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Linux: an agent started at login **before the desktop session** now finds it. The systemd user service is wanted by
+  `default.target`, which is reached before KDE Plasma or GNOME start their compositor and import `WAYLAND_DISPLAY`,
+  `DISPLAY` and the rest into the user manager, so after a reboot the agent took Wayland for X11 (keys through
+  xdotool, the screen off through xset) until it was restarted. For the first three minutes it now takes the session's
+  variables it lacks from `systemctl --user show-environment`, for itself and the programs it starts. ([mikicolmena](https://github.com/mikicolmena))
+
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every
   5 seconds, and the log notes it once: the wait starts over after a connection has held for a minute or when the
