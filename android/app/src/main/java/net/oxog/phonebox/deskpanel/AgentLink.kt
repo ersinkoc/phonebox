@@ -178,13 +178,19 @@ class AgentLink(private val context: Context) {
 
     /**
      * Searches the phone's network for computer [id] now (the dialog's button). When a search for it is already
-     * running, waits for that one instead, so "not found" is only said after a search finished. Blocks: call it off
-     * the main thread.
+     * running, waits for that one instead; when another computer's search is running, waits for it to end and then
+     * searches for [id]. So "not found" is only said after a search for [id] finished. Blocks: call it off the main
+     * thread.
      */
     fun discover(id: String): String? {
         val pc = pcs.firstOrNull { it.id == id } ?: return null
-        val task = startSearch(pc, automatic = false) ?: return null
-        return try { task.get() } catch (_: Exception) { null }
+        // a few turns at most: an automatic search for another computer may start again in between
+        repeat(3) {
+            startSearch(pc, automatic = false)?.let { mine -> return try { mine.get() } catch (_: Exception) { null } }
+            val other = synchronized(searchLock) { search?.second?.takeUnless { it.isDone } } ?: return@repeat
+            try { other.get() } catch (_: Exception) {}
+        }
+        return null
     }
 
     /**
