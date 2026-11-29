@@ -33,6 +33,9 @@ internal static class WslHookInstalls
             // an unreadable record stops here, before any hook is written or the record replaced
             if (ReadRecord(installsPath, out var remembered) is { } recordError) return recordError;
             var (targets, stopped) = install && !wsl ? ([], []) : Targets(wsl, running, remembered, folder, file);
+            // a remembered file whose tool folder was deleted since is not installed to again: that would make the folder
+            // anew. It stays recorded, so Remove still looks there.
+            if (install) targets = targets.Where(p => FolderExists(Path.GetDirectoryName(p))).ToList();
             string? error = null;
             if (install && targets.Count > 0)
             {
@@ -94,6 +97,12 @@ internal static class WslHookInstalls
         return (targets.Distinct(PathComparer).ToList(), stopped);
     }
 
+    private static bool FolderExists(string? dir)
+    {
+        try { return dir is not null && Directory.Exists(dir); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     // writes the record when it changed (removes the file when it is empty); an error, or null
     private static string? Record(string installsPath, IReadOnlyList<string> remembered, IEnumerable<string> next)
     {
@@ -105,7 +114,18 @@ internal static class WslHookInstalls
             else
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(installsPath)!);
-                AppPaths.WriteAllTextPrivate(installsPath, JsonSerializer.Serialize(list));
+                // written beside the record, then moved over it: a failed write leaves the previous record whole
+                var tmp = installsPath + ".tmp";
+                try
+                {
+                    AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(list));
+                    File.Move(tmp, installsPath, overwrite: true);
+                }
+                catch
+                {
+                    try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                    throw;
+                }
             }
             return null;
         }

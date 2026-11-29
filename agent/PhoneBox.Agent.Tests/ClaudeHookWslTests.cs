@@ -128,6 +128,30 @@ public sealed class ClaudeHookWslTests : IDisposable
     }
 
     [Fact]
+    public void InstallDoesNotMakeAClaudeFolderThatWasDeletedAgain()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        Directory.Delete(Path.GetDirectoryName(s.InDistro)!, recursive: true); // Claude Code removed from the distro
+
+        Assert.Null(Install(true, true, s));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(s.InDistro)));
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State)); // still looked at by Remove
+
+        Assert.Null(Install(false, false, s));
+        Assert.Empty(WslHookInstalls.Remembered(s.State));
+    }
+
+    [Fact]
+    public void TheRecordIsReplacedWholeAndNoTemporaryFileStays()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State));
+        Assert.False(File.Exists(s.State + ".tmp"));
+    }
+
+    [Fact]
     public void RemovingFromADistroWithoutTheFileDoesNotCreateIt()
     {
         var s = Setup();
