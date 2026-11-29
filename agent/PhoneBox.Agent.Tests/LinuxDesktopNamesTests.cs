@@ -58,6 +58,24 @@ public sealed class LinuxDesktopNamesTests
     }
 
     [Fact]
+    public void TheLauncherNamedAfterItsProgramWinsOverAnotherStartingIt()
+    {
+        // KDE: each settings page has a launcher that starts System Settings on it, and kcm_about-distro sorts first
+        var dir = Desktop(
+            ("kcm_about-distro.desktop", "[Desktop Entry]\nName=About this System\nExec=systemsettings kcm_about-distro\nIcon=hwinfo\n"),
+            ("systemsettings.desktop", "[Desktop Entry]\nName=System Settings\nExec=systemsettings\nIcon=preferences-system\n"),
+            ("org.kde.dolphin.desktop", "[Desktop Entry]\nName=Dolphin\nExec=dolphin %u\nIcon=org.kde.dolphin\n"),
+            ("a-open-folder.desktop", "[Desktop Entry]\nName=Open Folder\nExec=dolphin --select %u\n"));
+        try
+        {
+            var map = UnixProc.ReadDesktopFiles([dir]);
+            Assert.Equal(("System Settings", "preferences-system"), map["systemsettings"]);
+            Assert.Equal("Dolphin", map["dolphin"].Name);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void ALongProgramNameIsAlsoFoundByItsFifteenCharacterProcessName()
     {
         var dir = Desktop(("x.desktop", "[Desktop Entry]\nName=System Settings\nExec=systemsettings-extra --x\n"));

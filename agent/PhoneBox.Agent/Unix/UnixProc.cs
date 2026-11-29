@@ -225,16 +225,21 @@ public static class UnixProc
             .Distinct(StringComparer.Ordinal);
     }
 
-    /// <summary>Linux: maps executables to the Name and Icon of their .desktop launcher; the first launcher of a program wins.</summary>
+    /// <summary>
+    /// Linux: maps executables to the Name and Icon of their .desktop launcher. Folders in order (the user's first); within
+    /// one, a launcher named after its program wins (systemsettings.desktop, org.kde.konsole.desktop) over another that
+    /// starts the same program with arguments (KDE's kcm_about-distro.desktop: <c>Exec=systemsettings kcm_about-distro</c>), then the first.
+    /// </summary>
     internal static Dictionary<string, (string Name, string? Icon)> ReadDesktopFiles(IEnumerable<string> dirs)
     {
         var map = new Dictionary<string, (string, string?)>(StringComparer.Ordinal);
         foreach (var dir in dirs)
         {
             if (!Directory.Exists(dir)) continue;
-            IEnumerable<string> files;
+            List<string> files;
             try { files = Directory.EnumerateFiles(dir, "*.desktop").Order(StringComparer.Ordinal).ToList(); }
             catch { continue; }
+            var found = new List<(string Bin, string Name, string? Icon, bool Own)>();
             foreach (var file in files)
             {
                 try
@@ -252,11 +257,18 @@ public static class UnixProc
                         else if (line.Trim() == "Hidden=true") hidden = true; // a launcher the user deleted
                     }
                     if (hidden || string.IsNullOrEmpty(name) || exec is null || LauncherProgram(exec) is not { } bin) continue;
-                    map.TryAdd(bin, (name, icon));
-                    // the kernel keeps 15 characters of a process name (/proc/PID/comm)
-                    if (bin.Length > 15) map.TryAdd(bin[..15], (name, icon));
+                    var id = Path.GetFileNameWithoutExtension(file);
+                    var own = string.Equals(id, bin, StringComparison.OrdinalIgnoreCase)
+                        || id.EndsWith("." + bin, StringComparison.OrdinalIgnoreCase);
+                    found.Add((bin, name, icon, own));
                 }
                 catch { }
+            }
+            foreach (var (bin, name, icon, _) in found.OrderBy(f => f.Own ? 0 : 1)) // stable: file order within each
+            {
+                map.TryAdd(bin, (name, icon));
+                // the kernel keeps 15 characters of a process name (/proc/PID/comm)
+                if (bin.Length > 15) map.TryAdd(bin[..15], (name, icon));
             }
         }
         return map;
