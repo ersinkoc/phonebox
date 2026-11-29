@@ -158,7 +158,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         }
         if (!Directory.Exists(app.Path)) return $"{app.Name} is no longer installed";
         // open(1) with the bundle path as a single argument: no shell, nothing from the request but the id.
-        var ok = Run(10_000, "/usr/bin/open", app.Path) is not null;
+        var ok = Launch(["/usr/bin/open", app.Path], 10_000, ct);
         log.LogInformation("app {Name} opened from the phone: {Result}", app.Name, ok ? "ok" : "failed");
         return ok ? null : $"Could not open {app.Name}";
     }

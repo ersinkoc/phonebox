@@ -5,9 +5,11 @@
 - Linux, All apps follow-ups to #841: launcher names, icons and TryExec paths have their escapes read (`My\sApp`
   is "My App"); a `DBusActivatable=true` launcher without an `Exec` line is listed (gio starts it over D-Bus);
   `OnlyShowIn`/`NotShowIn` are decided by the session's first desktop either list names, as GLib does; a `TryExec`
-  found on PATH must be an executable file; an SVG icon that failed to draw is tried again after 10 s instead of 60 s,
+  found on PATH (or /bin:/usr/bin when PATH is unset) must be an executable file; an `Exec`-less D-Bus launcher is
+  listed only when its file name is a valid bus name, as GLib needs to start it; control characters in a name show as
+  spaces; an SVG icon that failed to draw is tried again after 10 s instead of 60 s,
   so the phone's retry gets it; and opening an app stops waiting for the launcher tool when the phone's request goes
-  away. ([mikicolmena](https://github.com/mikicolmena))
+  away, on macOS too (#888, [mikicolmena](https://github.com/mikicolmena)).
 
 ## 0.10.0 — 2026-11-29
 

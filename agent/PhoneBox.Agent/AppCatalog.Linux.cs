@@ -96,14 +96,29 @@ public sealed partial class AppCatalog
                     break;
             }
         }
-        // a D-Bus activated app may have no Exec line: gio starts it through its bus name
-        if (hidden || type != "Application" || (exec is null && !dbus)) return null;
+        // a D-Bus activated app may have no Exec line: gio starts it through its bus name, which is the file's name, so
+        // GLib activates it only when that name is a valid well-known bus name (else "didn't specify Exec field")
+        if (hidden || type != "Application" || (exec is null && !(dbus && BusName(System.IO.Path.GetFileNameWithoutExtension(file))))) return null;
         if (!ShownOn(desktops, only, not)) return null;
         // TryExec names a program that must be there; gio refuses the launcher otherwise, so it is not listed
         if (!string.IsNullOrWhiteSpace(tryExec) && !(runnable ?? Runnable)(tryExec)) return null;
         var shown = nameKeys.Select(k => names.GetValueOrDefault(k)).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? name;
-        return string.IsNullOrWhiteSpace(shown) ? null : new Launcher(file, shown, string.IsNullOrWhiteSpace(icon) ? null : icon);
+        if (string.IsNullOrWhiteSpace(shown)) return null;
+        // an escaped \n or \t is a real control character now: the tile and the log line get a space instead
+        return new Launcher(file, Printable(shown), string.IsNullOrWhiteSpace(icon) ? null : icon);
     }
+
+    internal static string Printable(string name) =>
+        string.Create(name.Length, name, (span, n) => { for (var i = 0; i < n.Length; i++) span[i] = char.IsControl(n[i]) ? ' ' : n[i]; });
+
+    /// <summary>
+    /// A well-known D-Bus name as GLib checks it before activating a launcher: two or more dot-separated elements, each
+    /// [A-Za-z_-][A-Za-z0-9_-]*, 255 characters at most.
+    /// </summary>
+    internal static bool BusName(string name) => name.Length <= 255 && WellKnownBusName().IsMatch(name);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z_-][A-Za-z0-9_-]*(\.[A-Za-z_-][A-Za-z0-9_-]*)+$")]
+    private static partial System.Text.RegularExpressions.Regex WellKnownBusName();
 
     /// <summary>
     /// Whether a launcher shows on this desktop, as GLib decides (g_desktop_app_info_get_show_in): the session's desktops
@@ -142,7 +157,8 @@ public sealed partial class AppCatalog
 
     /// <summary>
     /// Whether a TryExec program can run, as GLib checks it: an absolute path, or a name found on PATH, that is a file
-    /// with an execute bit (a folder or a plain file of that name does not count).
+    /// with an execute bit (a folder or a plain file of that name does not count). Only PATH is searched, as gio does with
+    /// the agent's PATH, so nothing is listed that gio would refuse; with PATH unset, GLib's own default /bin:/usr/bin.
     /// </summary>
     internal static bool Runnable(string program) => Runnable(program, Environment.GetEnvironmentVariable("PATH"));
 
@@ -151,7 +167,7 @@ public sealed partial class AppCatalog
         if (OperatingSystem.IsWindows()) return true;
         if (System.IO.Path.IsPathRooted(program)) return Executable(program);
         if (program.Contains('/')) return false; // a relative path is not looked up
-        return (path ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
+        return (path ?? "/bin:/usr/bin").Split(':', StringSplitOptions.RemoveEmptyEntries)
             .Any(dir => System.IO.Path.IsPathRooted(dir) && Executable(System.IO.Path.Combine(dir, program)));
     }
 
