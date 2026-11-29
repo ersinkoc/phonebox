@@ -574,9 +574,12 @@ public sealed class SessionDetailsTests : IDisposable
         Assert.True(monitor.HasCachedAntigravityDetails(file, fi.LastWriteTimeUtc, fi.Length));
     }
     // ---------------------------------------------------------------- Pi sessions
-    private string WritePiSession(string id, string lines, DateTime? writeUtc = null)
+    private string WritePiSession(string id, string lines, DateTime? writeUtc = null) =>
+        WritePiSessionAt(Path.Combine(_root, ".pi", "agent", "sessions"), id, lines, writeUtc);
+
+    private static string WritePiSessionAt(string sessionsRoot, string id, string lines, DateTime? writeUtc = null)
     {
-        var dir = Path.Combine(_root, ".pi", "agent", "sessions", "--home-test-work-phonebox--");
+        var dir = Path.Combine(sessionsRoot, "--home-test-work-phonebox--");
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, "2026-11-01T00-00-00-000Z_" + id + ".jsonl");
         File.WriteAllText(file, lines);
@@ -1125,5 +1128,110 @@ public sealed class SessionDetailsTests : IDisposable
         Assert.Equal("completed", Assert.Single(monitor.ReadPi(root)).Outcome);
     }
 
+    [Fact]
+    public void Pi_TwoAgentDirs_AreReadSideBySideAsTwoTools()
+    {
+        var piRoot = Path.Combine(_root, ".pi", "agent", "sessions");
+        var shellRoot = Path.Combine(_root, ".gentle-shell", "agent", "sessions");
+        var t0 = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O");
+        var piId = "aaaa1111-0000-0000-0000-00000000000a";
+        var shellId = "bbbb2222-0000-0000-0000-00000000000b";
+        WritePiSessionAt(piRoot, piId,
+            $$$"""{"type":"session","version":3,"id":"{{{piId}}}","timestamp":"{{{t0}}}","cwd":"/home/test/work/phonebox"}""" + "\n" +
+            PiMsg("assistant", new { role = "assistant", model = "m", provider = "p", stopReason = "stop", content = Array.Empty<object>() }, t0) + "\n");
+        WritePiSessionAt(shellRoot, shellId,
+            $$$"""{"type":"session","version":3,"id":"{{{shellId}}}","timestamp":"{{{t0}}}","cwd":"/home/test/work/phonebox"}""" + "\n" +
+            PiMsg("assistant", new { role = "assistant", model = "m", provider = "p", stopReason = "stop", content = Array.Empty<object>() }, t0) + "\n");
+        // Each agent dir is read for its own tool, so the same session shape stays two rows with two ids.
+        var piRow = Assert.Single(_monitor.ReadPi(piRoot));
+        Assert.Equal("pi", piRow.Tool);
+        Assert.Equal("pi:" + piId, piRow.Id);
+        var shellRow = Assert.Single(_monitor.ReadPi(shellRoot, tool: "gentle-shell"));
+        Assert.Equal("gentle-shell", shellRow.Tool);
+        Assert.Equal("gentle-shell:" + shellId, shellRow.Id);
+        Assert.NotEqual(piRow.Id, shellRow.Id);
+    }
+    [Fact]
+    public void Pi_SameProjectSlugInTwoAgentDirs_KeepsBothCaches()
+    {
+        var piRoot = Path.Combine(_root, ".pi", "agent", "sessions");
+        var shellRoot = Path.Combine(_root, ".gentle-shell", "agent", "sessions");
+        var t0 = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O");
+        var piId = "cccc1111-0000-0000-0000-00000000000c";
+        var shellId = "dddd2222-0000-0000-0000-00000000000d";
+        var piFile = WritePiSessionAt(piRoot, piId,
+            $$$"""{"type":"session","version":3,"id":"{{{piId}}}","timestamp":"{{{t0}}}","cwd":"/home/test/work/phonebox"}""" + "\n" +
+            PiMsg("assistant", new { role = "assistant", stopReason = "stop", content = Array.Empty<object>() }, t0) + "\n");
+        var shellFile = WritePiSessionAt(shellRoot, shellId,
+            $$$"""{"type":"session","version":3,"id":"{{{shellId}}}","timestamp":"{{{t0}}}","cwd":"/home/test/work/phonebox"}""" + "\n" +
+            PiMsg("assistant", new { role = "assistant", stopReason = "stop", content = Array.Empty<object>() }, t0) + "\n");
+        Assert.Single(_monitor.ReadPi(piRoot));
+        Assert.Single(_monitor.ReadPi(shellRoot, tool: "gentle-shell"));
+        // The second root's scan must not evict the first root's cached files.
+        var piFi = new FileInfo(piFile);
+        var shellFi = new FileInfo(shellFile);
+        Assert.True(_monitor.HasCachedPiDetails(piFile, piFi.LastWriteTimeUtc, piFi.Length));
+        Assert.True(_monitor.HasCachedPiDetails(shellFile, shellFi.LastWriteTimeUtc, shellFi.Length));
+        Assert.Equal("pi:" + piId, Assert.Single(_monitor.ReadPi(piRoot)).Id);
+        Assert.Equal("gentle-shell:" + shellId, Assert.Single(_monitor.ReadPi(shellRoot, tool: "gentle-shell")).Id);
+    }
+    [Fact]
+    public void Pi_MissingAgentDir_ReadsNothing()
+    {
+        Assert.Empty(_monitor.ReadPi(Path.Combine(_root, "absent", "agent", "sessions")));
+    }
+    [Fact]
+    public void GentleShell_ConfigDefaultsOff_AreNormalized()
+    {
+        Assert.False(new AgentConfig().GentleShell.Sessions);
+        Assert.False(new AgentConfig().GentleShell.ShareSessionTitles);
+        var path = Path.Combine(_root, "shell-cfg.json");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, """{"gentleShell":null}""");
+        var loaded = new ConfigStore(path).Get();
+        Assert.NotNull(loaded.GentleShell);
+        Assert.False(loaded.GentleShell.Sessions);
+        Assert.False(loaded.GentleShell.ShareSessionTitles);
+    }
+    [Fact]
+    public void PiSources_SeparateAgentFolders_AreTwoEntries()
+    {
+        var piDir = Path.Combine(_root, "pi-agent");
+        var shellDir = Path.Combine(_root, "shell-agent");
+        Directory.CreateDirectory(Path.Combine(piDir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(shellDir, "sessions"));
+        var sources = SessionMonitor.PiSources(new PiConfig { Sessions = true },
+            new GentleShellConfig { Sessions = true }, piDir, shellDir);
+        Assert.Equal(2, sources.Count);
+        Assert.Contains(sources, s => s.Tool == SessionMonitor.PiTool && s.SessionsRoot == Path.Combine(piDir, "sessions"));
+        Assert.Contains(sources, s => s.Tool == SessionMonitor.GentleShellTool && s.SessionsRoot == Path.Combine(shellDir, "sessions"));
+    }
+    [Fact]
+    public void PiSources_SameAgentFolder_IsOneGentleShellEntry()
+    {
+        var dir = Path.Combine(_root, "shared-agent");
+        Directory.CreateDirectory(Path.Combine(dir, "sessions"));
+        // PI_CODING_AGENT_DIR pointing at Gentle Shell's own folder is one agent, not two: it must not be read twice.
+        var sources = SessionMonitor.PiSources(new PiConfig { Sessions = true },
+            new GentleShellConfig { Sessions = true }, dir, dir);
+        var only = Assert.Single(sources);
+        Assert.Equal(SessionMonitor.GentleShellTool, only.Tool);
+    }
+    [Fact]
+    public void PiSources_SwitchesDecideWhatIsRead()
+    {
+        var piDir = Path.Combine(_root, "pi-agent");
+        var shellDir = Path.Combine(_root, "shell-agent");
+        Directory.CreateDirectory(Path.Combine(piDir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(shellDir, "sessions"));
+        Assert.Empty(SessionMonitor.PiSources(new PiConfig(), new GentleShellConfig(), piDir, shellDir));
+        var onlyPi = Assert.Single(SessionMonitor.PiSources(new PiConfig { Sessions = true }, new GentleShellConfig(), piDir, shellDir));
+        Assert.Equal(SessionMonitor.PiTool, onlyPi.Tool);
+        var onlyShell = Assert.Single(SessionMonitor.PiSources(new PiConfig(), new GentleShellConfig { Sessions = true }, piDir, shellDir));
+        Assert.Equal(SessionMonitor.GentleShellTool, onlyShell.Tool);
+        // Gentle Shell's switch never reads a folder that does not exist (the agent has not run on this machine).
+        var absent = Path.Combine(_root, "absent-agent");
+        Assert.Empty(SessionMonitor.PiSources(new PiConfig(), new GentleShellConfig { Sessions = true }, piDir, absent));
+    }
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }
