@@ -90,9 +90,14 @@ class AgentLink(private val context: Context) {
     private val pcsLock = PAIRING_LOCK
 
     private fun savePcs(list: List<Pc>, active: String?) {
+        // a computer that leaves the list (forgotten, Wi-Fi turned off on it, replaced by another certificate with the
+        // same name) takes its typed and found addresses with it; a refresh of the same id keeps them
+        val gone = pcs.map { it.id }.toSet() - list.map { it.id }.toSet()
         pcs = list
         activeId = active
-        prefs.edit().putString("pcs", JSONArray().apply { list.forEach { put(it.json()) } }.toString()).putString("active", active).apply()
+        val edit = prefs.edit().putString("pcs", JSONArray().apply { list.forEach { put(it.json()) } }.toString()).putString("active", active)
+        gone.forEach { edit.remove(manualKey(it)).remove(foundKey(it)) }
+        edit.apply()
     }
 
     internal fun activePc(): Pc? = pcs.firstOrNull { it.id == activeId } ?: pcs.firstOrNull()
@@ -117,6 +122,7 @@ class AgentLink(private val context: Context) {
     fun forget(id: String) = synchronized(pcsLock) {
         val rest = pcs.filter { it.id != id }
         savePcs(rest, if (activeId == id) rest.firstOrNull()?.id else activeId)
+        // also when this instance's list no longer had it (another instance forgot it first)
         prefs.edit().remove(manualKey(id)).remove(foundKey(id)).apply()
         trackpadSocket.close()
     }
@@ -203,7 +209,8 @@ class AgentLink(private val context: Context) {
             val running = search?.takeIf { !it.second.isDone }
             if (running != null) return if (running.first == pc.id) running.second else null
             val now = System.currentTimeMillis()
-            if (closed || (automatic && now - lastSearch < 45_000)) return null
+            // not for a computer another AgentLink has forgotten (this instance's list may still have it)
+            if (closed || !stillPaired(pc.id) || (automatic && now - lastSearch < 45_000)) return null
             lastSearch = now
             search = pc.id to task
         }
