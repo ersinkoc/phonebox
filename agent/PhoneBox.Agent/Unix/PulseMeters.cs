@@ -133,6 +133,7 @@ internal sealed class PulseMeters : IDisposable
     {
         lock (_gate) return !_disposed && _meters.TryGetValue(key, out var meter) ? meter.Within(PeekMs) : null;
     }
+
     /// <summary>Starts a meter's reader; for tests, one that fails as Thread.Start can when resources run out.</summary>
     internal Action<ThreadStart> StartReader { get; init; } = read => new Thread(read) { IsBackground = true, Name = "PhoneBox meter" }.Start();
 
