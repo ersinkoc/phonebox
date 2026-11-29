@@ -2,14 +2,38 @@
 
 ## Unreleased
 
+- **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
+  live countdown to the next prayer, optional Sunrise row, six calculation methods (MWL, ISNA, Egyptian General
+  Authority, Umm al-Qura with 120-minute Isha in Ramadan (90 where the phone's WebView lacks the Islamic calendar), Diyanet, Karachi), Standard / Hanafi Asr, high-latitude
+  fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
+  coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
 - Linux, All apps follow-ups to #841: launcher names, icons and TryExec paths have their escapes read (`My\sApp`
-  is "My App"); a `DBusActivatable=true` launcher without an `Exec` line is listed (gio starts it over D-Bus);
-  `OnlyShowIn`/`NotShowIn` are decided by the session's first desktop either list names, as GLib does; a `TryExec`
-  found on PATH (or /bin:/usr/bin when PATH is unset) must be an executable file; an `Exec`-less D-Bus launcher is
-  listed only when its file name is a valid bus name, as GLib needs to start it; control characters in a name show as
-  spaces; an SVG icon that failed to draw is tried again after 10 s instead of 60 s,
-  so the phone's retry gets it; and opening an app stops waiting for the launcher tool when the phone's request goes
-  away, on macOS too (#888, [mikicolmena](https://github.com/mikicolmena)).
+  is "My App"), and control characters in a name show as spaces; a `DBusActivatable=true` launcher without an `Exec`
+  line is listed when its file name is a valid bus name (gio starts it over D-Bus); `OnlyShowIn`/`NotShowIn` are
+  decided by the session's first desktop either list names, as GLib does; a `TryExec` found on PATH (`/bin:/usr/bin`
+  when PATH is unset) must be an executable file; an SVG icon that failed to draw is tried again after 10 s instead
+  of 60 s, so the phone's retry gets it; and opening an app stops waiting for the launcher tool when the phone's
+  request goes away (#888, [mikicolmena](https://github.com/mikicolmena)).
+
+## 0.10.1 — 2026-11-29
+
+- Linux: **Now Playing shows the player that is playing.** It read playerctl's default player, which without playerctld is
+  simply the first one on the bus, so a paused browser tab hid the music playing in Spotify or VLC, and play/pause,
+  next and the timer's pause went to the tab. Every player is read now; the one shown stays while it plays, and the
+  controls go to it. VLC, KDE Connect and Plasma Browser Integration read as "VLC", "KDE Connect" and
+  "Browser" (#833, [mikicolmena](https://github.com/mikicolmena)).
+- Settings page: it works again when it was last left on **Pages › Live preview**. In 0.10.0 the page showed but its
+  script stopped while loading, so the sidebar links, Save and Revert did nothing until the stage was switched back
+  in the browser's storage. A browser test now opens the page with the live preview saved (#889, #882,
+  [Pacoaldev](https://github.com/Pacoaldev); report by [summerchoojk](https://github.com/summerchoojk)).
+- **Gentle Shell sessions** (Settings › General › Gentle Shell sessions, off by default): Gentle Shell, the Pi-based
+  harness with its own agent folder (`~/.gentle-shell/agent`), shows its sessions on the AI sessions widget as their
+  own entry next to Pi's, read the same way and with its own title switch. Turning it off forgets what was read; a
+  folder Pi is pointed at too is listed once (#860, #883, [Pacoaldev](https://github.com/Pacoaldev)).
+- The Steam friend activity widget no longer shows `nullnull` under its title when there is no error (#877, #878,
+  [AndoniRueda](https://github.com/AndoniRueda)).
+- iOS: the pairing screens use narrower side margins on compact iPhones such as the iPhone 8 (#885,
+  [egortegas94](https://github.com/egortegas94)).
 
 ## 0.10.0 — 2026-11-29
 
