@@ -2,12 +2,37 @@
 
 ## Unreleased
 
+- **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
+  live countdown to the next prayer, optional Sunrise row, six calculation methods (MWL, ISNA, Egyptian General
+  Authority, Umm al-Qura with 120-minute Isha in Ramadan (90 where the phone's WebView lacks the Islamic calendar), Diyanet, Karachi), Standard / Hanafi Asr, high-latitude
+  fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
+  coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
 - Linux: the **Spectrum bars** widget works, behind **Show sound levels on Linux** (off by default, as for the level
   meters). While the widget is on screen, the agent reads the default output's monitor with `parec` (PipeWire only;
   the capture is never moved or first linked to a microphone), analyzes it in memory and sends only the 48 band levels,
   as on Windows; it follows a new default output. The switch's hint, the widget's description and its message on a
   computer that can't capture say so, in all 24 languages (the Korean message read "sending Windows message").
   (#854, [mikicolmena](https://github.com/mikicolmena))
+
+## 0.10.1 — 2026-11-29
+
+- Linux: **Now Playing shows the player that is playing.** It read playerctl's default player, which without playerctld is
+  simply the first one on the bus, so a paused browser tab hid the music playing in Spotify or VLC, and play/pause,
+  next and the timer's pause went to the tab. Every player is read now; the one shown stays while it plays, and the
+  controls go to it. VLC, KDE Connect and Plasma Browser Integration read as "VLC", "KDE Connect" and
+  "Browser" (#833, [mikicolmena](https://github.com/mikicolmena)).
+- Settings page: it works again when it was last left on **Pages › Live preview**. In 0.10.0 the page showed but its
+  script stopped while loading, so the sidebar links, Save and Revert did nothing until the stage was switched back
+  in the browser's storage. A browser test now opens the page with the live preview saved (#889, #882,
+  [Pacoaldev](https://github.com/Pacoaldev); report by [summerchoojk](https://github.com/summerchoojk)).
+- **Gentle Shell sessions** (Settings › General › Gentle Shell sessions, off by default): Gentle Shell, the Pi-based
+  harness with its own agent folder (`~/.gentle-shell/agent`), shows its sessions on the AI sessions widget as their
+  own entry next to Pi's, read the same way and with its own title switch. Turning it off forgets what was read; a
+  folder Pi is pointed at too is listed once (#860, #883, [Pacoaldev](https://github.com/Pacoaldev)).
+- The Steam friend activity widget no longer shows `nullnull` under its title when there is no error (#877, #878,
+  [AndoniRueda](https://github.com/AndoniRueda)).
+- iOS: the pairing screens use narrower side margins on compact iPhones such as the iPhone 8 (#885,
+  [egortegas94](https://github.com/egortegas94)).
 
 ## 0.10.0 — 2026-11-29
 
