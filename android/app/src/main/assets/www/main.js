@@ -63,7 +63,7 @@ export const ROWS = 6;
 export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
-const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
+const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
@@ -108,6 +108,10 @@ export let lastUserTouch = 0;     // last real touch or key (rules wait a while 
 export let wakeUntil = 0;
 export let rulesPaused = null;    // unix ms until which the agent's rules are paused
 export let nightOn = null;
+// AOD (#859): the night screen turned on by hand from the overview and kept until it is turned off, with a weather line.
+// Only on the phone: kept in the WebView's storage, and a storage that can't be read means off.
+export let aodOn = !PREVIEW && store.get('aod', false) === true;
+let aodExitTimer = 0;
 export let evSeq = null;          // last event seq the agent reported in a state (notifications, page switches…)
 let evReplay = false;             // the agent restarted: the next poll replays the events it kept (from 0)
 let evGen = 0;                    // bumped when a restart arms evReplay, so an answer already in flight cannot disarm a newer one
@@ -256,6 +260,7 @@ export function en(text) {
 const ICONS = {
   x: 'M18 6 6 18M6 6l12 12',
   hourglass: 'M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2',
+  wifi: 'M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.859a10 10 0 0 1 14 0M8.5 16.429a5 5 0 0 1 7 0',
   wifiOff: 'M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M12 20h.01M2 2l20 20',
   warn: 'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01',
   check: 'M20 6 9 17l-5-5',
@@ -700,9 +705,9 @@ export async function loadWeather(force = false) {
   else if (D.weather && unit !== unitShown) emit('weather');
   unitShown = unit;
   if (!force && cached && cached.key === key && Date.now() - cached.at < 14 * 60_000) return;
-  // only while a page shows the weather (PRIVACY.md): no widget, no request with the location;
+  // only while a page shows the weather or AOD is on (PRIVACY.md): no widget, no request with the location;
   // also wait for the first agent config when no cached config exists, so FALLBACK_PAGES never leaks default coordinates
-  if (!anyNeeds('weather') || (!PREVIEW && cfgVersion === null && !store.get('cfg', null))) return;
+  if (!(anyNeeds('weather') || aodWeatherWanted()) || (!PREVIEW && cfgVersion === null && !store.get('cfg', null))) return;
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,apparent_temperature,weather_code,is_day' +
@@ -1922,10 +1927,11 @@ export function runUpdate(m, kind, background = false) {
 }
 
 /** Delivers fresh data to the widgets on the visible pages; the others catch up when they come into view. */
-export function emit(kind) {
+export function emit(kind, alarmsOnly = false) {
   const act = activeSet();
   for (const m of mounted) {
     if (!m.def.needs.includes(kind)) continue;
+    if (alarmsOnly) { if (m.def.always && kind === 'tick') runUpdate(m, kind, true); continue; }
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
     if (act.has(m.pi)) runUpdate(m, kind);
     else if (m.def.always && kind === 'tick') runUpdate(m, kind, true);
@@ -2497,11 +2503,16 @@ export function openOverview() {
   };
   $('ovGrid').replaceChildren(...pages.map(tile));
   renderRulesBtn();
+  renderAodBtn();
   // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
   // says it has a bridge (macOS). A Windows or Linux agent, or one from before the bridge, sends no such flag: no button.
   const ob = $('ovBridge');
   ob.hidden = PREVIEW || !bridge?.openBridge || cfg.bridge?.supported !== true;
   ob.replaceChildren(icon('smartphone', 'm'), t('s.bridge.title'));
+  // the computer's address on this Wi-Fi: typed, or searched for (only inside the Android app)
+  const oc = $('ovConn');
+  oc.hidden = PREVIEW || !bridge?.connectionSettings;
+  oc.replaceChildren(icon('wifi', 'm'), t('status.wiFi'));
   // several paired computers: switch between them here (a USB cable always wins)
   const pcs = pairedPcs();
   $('ovPcs').replaceChildren(...(pcs.length > 1 ? pcs.map((pc) => {
@@ -2527,7 +2538,11 @@ export function switchPc(pc) {
 export function closeOverview() { $('overview').hidden = true; }
 $('overview').addEventListener('click', closeOverview);
 $('ovRules').addEventListener('click', (e) => { e.stopPropagation(); toggleRulesPause(); });
+$('ovAod').addEventListener('click', (e) => { e.stopPropagation(); haptic(); setAod(!aodOn); });
+$('nAodExit').addEventListener('click', (e) => { e.stopPropagation(); setAod(false); });
+document.body.classList.toggle('aod', aodOn);
 $('ovBridge').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.openBridge?.(); });
+$('ovConn').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.connectionSettings?.(); });
 
 let dotsHoldTimer = 0, dotsHoldStart = null, heldDots = false;
 // ---- the page bar: the dots shown as buttons with each page's icon and name (Settings › Display › Page navigation)
@@ -2790,9 +2805,11 @@ function isTouching(now = Date.now()) {
   for (const [id, at] of activeTouchMap) if (now - at >= TOUCH_STALE_MS) activeTouchMap.delete(id);
   return activePointers.size > 0 || activeTouchMap.size > 0;
 }
-const extendWake = (now = Date.now()) => { wakeUntil = Math.max(wakeUntil, now + WAKE_MS); };
+// In AOD a touch must not lift the night screen: only an alert's wake does (it sets wakeUntil itself).
+const extendWake = (now = Date.now()) => { if (aodOn && nightOn) return; wakeUntil = Math.max(wakeUntil, now + WAKE_MS); };
 
 function wakeFromNight(now = Date.now()) {
+  if (aodOn && nightOn) { showAodExit(); return; }
   extendWake(now);
   if (darkRoom) {
     darkRoom = false;
@@ -2951,6 +2968,62 @@ export function setNight(on) {
   document.body.classList.toggle('night', on);
   applyBrightness(true);
 }
+
+/** Turns AOD on (the night screen now, until turned off) or off (back to the page, like a tap on the night screen). */
+export function setAod(on) {
+  aodOn = !PREVIEW && on;
+  store.set('aod', aodOn);
+  document.body.classList.toggle('aod', aodOn);
+  clearTimeout(aodExitTimer);
+  $('nAodExit').hidden = true;
+  if (aodOn) {
+    closeOverview();
+    wakeUntil = 0;
+    setNight(true);
+    renderAodWeather();
+    loadWeather();
+  } else if (nightOn) wakeFromNight();
+  renderAodBtn();
+}
+
+/** A timer or Pomodoro going off under AOD lights the screen for a minute, like a permission prompt; then AOD comes back.
+ *  One that goes off while the screen is already lit gets its full minute too, and a longer wake is never cut short. */
+export function alarmWake() {
+  if (!aodOn) return;
+  wakeUntil = Math.max(wakeUntil, Date.now() + 60_000);
+  setNight(false);
+}
+
+// A tap in AOD shows the way out for a few seconds instead of waking the page, so a hand on the desk can't end it.
+function showAodExit() {
+  const b = $('nAodExit');
+  b.hidden = false;
+  clearTimeout(aodExitTimer);
+  aodExitTimer = setTimeout(() => { b.hidden = true; }, 5000);
+}
+
+// AOD's weather line needs a place: without one it is neither shown nor asked for (PRIVACY.md).
+function aodWeatherWanted() {
+  const w = cfg.weather;
+  return aodOn && !!w?.city && Number.isFinite(w.lat) && Number.isFinite(w.lon);
+}
+
+// The weather line under the night clock, only in AOD and only with a place set; no forecast, no line (never an error).
+function renderAodWeather() {
+  const l = aodWeatherWanted() ? wxLines() : null;
+  const el = $('nWx');
+  el.hidden = !l;
+  if (l) el.replaceChildren(h('span', 'nwx-icon', emo(l.icon)), h('span', 'nwx-temp', l.temp), h('span', 'nwx-desc', l.desc));
+}
+
+function renderAodBtn() {
+  const b = $('ovAod');
+  if (!b) return;
+  b.hidden = PREVIEW;
+  b.classList.toggle('on', aodOn);
+  b.title = t('panel.aodHint');
+  b.replaceChildren(icon('moon', 'm'), t('panel.aod'));
+}
 let unreachableSince = 0;
 
 function reconcileUnreachableNight(now = new Date()) {
@@ -2963,14 +3036,15 @@ function reconcileUnreachableNight(now = new Date()) {
   const dark = darkRoom && cfg.display?.nightWhenDark === true;
   // a running rule can hold the night screen up (its "night" action): the agent's active list carries ids only, so match them against cfg.rules
   const ruleNight = (D.state?.rules || []).some((id) => (cfg.rules || []).some((r) => r.id === id && r.then === 'night'));
-  setNight((isNight(now) || dark || unreachable || ruleNight) && Date.now() > wakeUntil && !isTouching());
+  setNight(aodOn ? Date.now() > wakeUntil
+    : (isNight(now) || dark || unreachable || ruleNight) && Date.now() > wakeUntil && !isTouching());
 }
 /**
  * Before widgets are built: a timer that ran out while the panel was closed rings during the build, so the night
  * screen must already be on if the schedule says so (nightOn is null at start, and new settings may move the night).
  * Only ever turns night on; tick() keeps the state up to date as before, so the day is unchanged.
  */
-function nightBeforeBuild() { if (isNight(new Date()) && Date.now() > wakeUntil) setNight(true); }
+function nightBeforeBuild() { if ((aodOn || isNight(new Date())) && Date.now() > wakeUntil) setNight(true); }
 
 // ---------------------------------------------------------------- phone sensors
 // Room light (lux) and proximity come from the Android shell. Brightness can follow the room, the night screen can
@@ -3017,7 +3091,7 @@ const NIGHT_SHIFT = [[0, 0], [4, -3], [-4, 3], [3, 4], [-4, -2], [2, -4], [-2, 2
 const SHIFT_MS = 120_000;
 let shiftStep = -1;
 let lastWake = Date.now();
-let dimmed = false;
+export let dimmed = false;
 
 /** Something happened that the user should see: brighten a dimmed panel and restart its idle time. */
 export function undim() {
@@ -3072,6 +3146,7 @@ export function tick() {
   const now = new Date();
   $('nClock').textContent = fmtNightClock(now);
   $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  if (aodOn && nightOn) renderAodWeather();
   const nowMs = now.getTime();
   const touching = isTouching(nowMs);
   if (touching) { lastTouch = lastUserTouch = nowMs; extendWake(nowMs); }
@@ -3085,6 +3160,8 @@ export function tick() {
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
   applyPageBar();
   if (!nightOn) { emit('tick'); updatePhotoBg(); }
+  // AOD can stay up for hours: a timer or Pomodoro set before it must still go off (alarmWake lights the screen)
+  else if (aodOn) emit('tick', true);
   setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
 }
 

@@ -941,6 +941,12 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="pi.sessions" aria-labelledby="piSessionsLabel"><span></span></label> <span id="piSessionsLabel" data-i18n="s.pi.sessions">Show Pi sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="pi.shareSessionTitles"> <span data-i18n="s.pi.shareSessionTitles">Show Pi session titles on the phone (Pi writes a title for each session)</span></label>
       </div>
+      <div class="card">
+        <h3 data-i18n="s.gentleShell.title">Gentle Shell sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.gentleShell.hint">Show recent Gentle Shell sessions on the AI sessions widget (off by default). Gentle Shell keeps its own agent folder (~/.gentle-shell/agent), so its sessions are listed as their own entry next to Pi's. Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent. (One entry when Pi is pointed at that same folder.)</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gentleShell.sessions" aria-labelledby="gentleShellSessionsLabel"><span></span></label> <span id="gentleShellSessionsLabel" data-i18n="s.gentleShell.sessions">Show Gentle Shell sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="gentleShell.shareSessionTitles"> <span data-i18n="s.gentleShell.shareSessionTitles">Show Gentle Shell session titles on the phone (Gentle Shell writes a title for each session)</span></label>
+      </div>
 
       <div class="card">
         <h3 data-i18n="s.antigravity.title">Antigravity sessions</h3>
@@ -1143,6 +1149,12 @@ nav a.on::before { color: var(--accent); }
 <script src="../panel/appearance.js"></script>
 <script>
 'use strict';
+// Declared before any other top-level statement runs: when the saved stage is "live", setStage() below calls
+// applyEditorScreen(), which reads t(), and the preview-ready listener reads these frames, so a declaration further
+// down the file would be in its temporal dead zone and the whole settings script would stop.
+const t = (k, v) => (window.PhoneBoxI18n ? window.PhoneBoxI18n.t(k, v) : k);
+const tc = (s) => (window.PhoneBoxI18n?.tc ? window.PhoneBoxI18n.tc(s) : s);
+let appearancePreviewFrame = null, appearancePreviewReady = false, appearancePreviewObserver = null;
 const $ = (id) => document.getElementById(id);
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -4058,7 +4070,8 @@ function renderControlSettings() {
     const b=e.currentTarget;b.disabled=true;try{await fn();}catch(error){toast(error.message,true);}finally{b.disabled=false;}
   }},text);
   root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')));
-  root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'));
+  root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
+    field(t('s.cd.linuxLevels'),c,'linuxLevels','checkbox'),h('p',{class:'hint'},t('s.cd.linuxLevelsHint')));
   const spotify=h('details',{},h('summary',{},t('s.cd.spotifyConn')));
   const auth=h('p',{class:'hint'},t('s.cd.spotifyAuthHint'));
   spotify.append(field(t('s.cd.clientId'),c,'spotifyClientId'),field(t('s.cd.deviceId'),c,'spotifyDevice'),auth,
@@ -4332,7 +4345,6 @@ function renderControlSettings() {
   }),hardware);
 }
 
-let appearancePreviewFrame = null, appearancePreviewReady = false, appearancePreviewObserver = null;
 
 function appearanceEditor(owner, parents, label, widget = false) {
   const root = h('details', { 'aria-label': label, class: 'appearance-editor', style: { marginTop: '12px' } });
@@ -4426,8 +4438,6 @@ function renderAppearanceSettings() {
   syncPreviewDeviceSelectors();
 }
 
-const t = (k, v) => (window.PhoneBoxI18n ? window.PhoneBoxI18n.t(k, v) : k);
-const tc = (s) => (window.PhoneBoxI18n?.tc ? window.PhoneBoxI18n.tc(s) : s);
 function renderLhmSetup() {
   const port = cfg?.libreHardwareMonitorPort;
   if (Number.isInteger(port) && port >= 1 && port <= 65535) $('lhmSetup').textContent = t('s.lhm.setup', { port });

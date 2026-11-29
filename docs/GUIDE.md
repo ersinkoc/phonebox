@@ -29,8 +29,13 @@ matching widgets in Pages. Executable shortcuts and macros are configured in Sho
 only configured IDs. PC audio listening and hold-to-confirm power buttons require separate desktop opt-ins.
 
 The audio device list, microphone controls, per-application volume, balance and switching the default device use
-Windows Core Audio, so for now they work only on Windows; on Linux and macOS the deck controls the system output's
-volume and mute and the media player, and those widgets say "only on Windows for now".
+Windows Core Audio on Windows and `pactl` on Linux (PulseAudio, or PipeWire through pipewire-pulse); on macOS, and on
+Linux without `pactl`, the deck controls the system output's volume and mute and the media player, and those widgets
+say "only on Windows for now". Level meters work on Windows and, with `parec` (from the same package as `pactl`), on
+Linux for outputs and applications: there they are off until **Show sound levels on Linux** is turned on (Settings ›
+General › Control Deck), and they need PipeWire; under PulseAudio itself the levels stay at 0. The meters read in dB
+(−60 dBFS empty); a widget's *Level meter* option shows them as a bar (the default) or as a vertical column with a peak
+mark that holds the loudest level for 1.5 s.
 
 **Emergency mute** mutes the computer's outputs and microphones. **Mics off, camera off** mutes only the microphones
 and stops the OBS virtual camera; the speakers stay as they are. It needs OBS connected for the camera part, and tells
@@ -52,7 +57,7 @@ Every page is a 12 × 6 grid. Start a page from one of the 30 templates (or from
 |---|---|
 | **Home** — clock, weather, now playing, CPU / GPU / RAM / network tiles | **Dashboard** — gauges, clock, media and a few shortcut keys |
 | <img src="screenshots/home.png" alt="Home"> | <img src="screenshots/dashboard.png" alt="Dashboard"> |
-| **AI quotas** — Claude, Codex and Grok limits, reset times, "at this pace: full in 1 d 5 h" | **Sessions** — Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity / Pi sessions and GitHub |
+| **AI quotas** — Claude, Codex and Grok limits, reset times, "at this pace: full in 1 d 5 h" | **Sessions** — Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity / Pi / Gentle Shell sessions and GitHub |
 | <img src="screenshots/ai.png" alt="AI quotas"> | <img src="screenshots/work.png" alt="Sessions"> |
 | **System** — CPU, GPU, memory, disks, network and ping charts | **Processes** — heaviest apps; tap one to end an instance or all of them |
 | <img src="screenshots/system.png" alt="System"> | <img src="screenshots/procs-sheet.png" alt="Processes"> |
@@ -79,6 +84,13 @@ Settings › Display › Page navigation can also show a page bar with each page
 returns to the home page when idle (each page can stay longer, or for good), can dim to a clock at night and keeps the
 screen on (unless [power standby](#power-standby) is on).
 
+**AOD.** The **AOD** button in the page overview turns the night screen on now and keeps it: the clock, the date and
+one line of current weather for the place set in Settings › General › Weather (no line when there is no place or no
+forecast). It uses the night brightness and the burn-in drift, ignores the night schedule and doesn't end by itself. A
+tap shows **Exit AOD** for a few seconds instead of bringing the page back, so a hand on the desk can't turn it off.
+Timers, permission prompts and notifications with `wake` still light the screen, and AOD comes back after them. It is
+kept on the phone and survives a reload of the panel.
+
 <p align="center"><img src="screenshots/overview.png" width="600" alt="Page overview"></p>
 
 ## Widgets
@@ -88,7 +100,7 @@ screen on (unless [power standby](#power-standby) is on).
 | **Time** | Clock (with status line and weather) · Analog clock (any time zone) · **Word clock** · World clocks · Calendar · **Next up** · Time progress (day / week / month / year) · Countdown · **Prayer times** (offline daily Islamic prayer times with live countdown) · Pomodoro · **Focus history** · Quick timer · Stopwatch |
 | **Weather & sky** | Weather · Forecast (hourly / 7 days) · Sun & moon (daylight left, UV, moon phase) · **Moon** · Air quality (European AQI, PM2.5, PM10, O₃, NO₂) |
 | **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows: a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
-| **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi) · GitHub · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
+| **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell) · GitHub · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily) · Counter · Breathe · Quote · Title · Phone battery · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
 | **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
 
@@ -147,7 +159,9 @@ an installer, uninstaller or crash reporter. A game one of the widget's **Other 
 that shortcut. The list and the icons go only to your phone; nothing is sent anywhere else, unless you turn on
 **Covers from the Steam store**: then each found game's name (its program's product name, then its folder's) is
 searched once in the Steam store, and when a result has the same name its portrait art replaces the icon; the store
-sees only the names searched for. **Games shown** sets how many appear (8 by default), and **Show only the favorite games** hides the rest. The agent reads
+sees only the names searched for. On Linux the widget finds the games Heroic Games Launcher (Epic and GOG, from
+its own records, the Flatpak's too) and Lutris (`lutris --list-games --installed --json`, run only when the list is read
+again; the games Lutris runs through Steam are left out) installed; no drive is looked through. **Games shown** sets how many appear (8 by default), and **Show only the favorite games** hides the rest. The agent reads
 Steam's own files, so the widget needs no Steam API key, no sign-in and no internet, and nothing is sent to Steam:
 `libraryfolders.vdf` and the `appmanifest_*.acf` file of each game in every library folder, `localconfig.vdf` for when a
 game was last played, covers from Steam's `appcache/librarycache`, and Steam's `RunningAppID` (the registry on Windows,
@@ -170,7 +184,9 @@ The games found outside Steam need, on top of **Let the phone start games**, an 
 **Let the phone start the games found outside Steam**, because it starts a program the agent picked, not Steam. With
 **Let the phone start games** off, no game starts from the phone. With both on, the phone sends only the game's id
 (`x:` and a hash of its folder); the agent starts the game only if that id is in the list it found, either by the
-launcher's own link (Epic Games Launcher, Ubisoft Connect), or by the game's program in its folder, with no arguments
+launcher's own link (Epic Games Launcher, Ubisoft Connect; on Linux `heroic://launch?…` and `lutris:rungameid/…`,
+handed as one argument to the copy of the launcher that listed the game: `flatpak run` for a Flatpak, otherwise the native
+Lutris or `xdg-open`; no Linux game is started by its program), or by the game's program in its folder, with no arguments
 and only when it is still an existing `.exe` inside that folder. Nothing from the request reaches the command.
 A program started by its path is checked again right before it starts, so that no account outside your own, SYSTEM,
 Administrators and TrustedInstaller can change it. No junction or symbolic link may be on its path, from the drive's root down to the program.
@@ -623,6 +639,13 @@ turn that writes nothing for half an hour settles as idle with no outcome, so a 
 "working" for hours nor claims a finish. The context window comes from Pi's cached model store, the file next to the
 sessions folder, so a built-in model that Pi has not cached shows the context size alone. Session titles reach the
 phone only when **Show Pi session titles on the phone** is also on; with it off no title is read at all.
+Gentle Shell sessions (opt-in: **Settings › General › Gentle Shell sessions**, off by default) are read the same way and
+shown as their own entry with their own glyph, because Gentle Shell is Pi with its own agent folder: recent
+`*.jsonl` sessions come from `~/.gentle-shell/agent/sessions`, with the same metadata and the same rules (prompts,
+replies and tool arguments are never retained or sent, titles only while **Show Gentle Shell session titles on the
+phone** is on, and a turn silent for half an hour settles as idle). Both switches are independent, so a computer that
+runs both agents lists both. When `$PI_CODING_AGENT_DIR` points at Gentle Shell's own folder, that folder is read once
+and only as Gentle Shell, never twice.
 
 The llama-swap stats widget (opt-in: **Settings › General › llama-swap stats**, off by default) shows the local
 [llama-swap](https://github.com/mostlygeek/llama-swap) router: which models are currently loaded, the requests in
@@ -685,7 +708,7 @@ To show whether a GitHub Copilot CLI session is working or waiting for you (also
 | an AI session needs you / is working (optionally for some projects) | show a page |
 | music or video plays (optionally in some apps: `Spotify\|Music`) | show a notification (`{detail}` = what happened) |
 | an app is running (`zoom\|Teams\|obs64`) | push a value (e.g. `onair`, shown by a Pushed value widget) |
-| an app is in front (`Code\|obs64\|Safari` — needs Accessibility on macOS, `xdotool` on Linux; not on Wayland) | |
+| an app is in front (`Code\|obs64\|Safari` — needs Accessibility on macOS; on Linux `xdotool` under X11, and under Wayland KDE Plasma only (5.27 and 6), through a small KWin script loaded while a rule needs it: there the name is the app's id, such as `org.kde.konsole` or `firefox`) | |
 | the microphone / the camera is in use (Windows, Linux, macOS. On macOS 14.2 and later the microphone is named by its app; before that a rule sees only "microphone", for an input device with no output side (a USB or built-in microphone), so an app filter cannot match. The camera is named by the camera itself, as macOS does not say which app runs it, and **the camera has not been tried on real hardware yet**: macOS may report it as running only while the agent has a run loop, so on a Mac with a built-in camera check once, with Photo Booth or FaceTime on and then off, and tell us if it stays "in use". On a browser call the name is the process macOS lists, so a filter has to match what the list shows: `Google Chrome Helper`, `com.apple.WebKit.GPU` and the like, not just the app's name) | |
 | a calendar event is on (optionally by title) | |
 | OBS is recording or streaming | |
@@ -776,7 +799,9 @@ disconnected and come back, or the receiver has been plugged in again.
   **Settings › General › Pi sessions**) come from recent `*.jsonl` files under `~/.pi/agent/sessions` (or
   `$PI_CODING_AGENT_DIR/sessions`); only the
   working directory, session id, model, thinking level, token counters, stop reasons, tool names and times are kept,
-  never prompts, replies or tool arguments.
+  never prompts, replies or tool arguments. Gentle Shell sessions (opt-in in **Settings › General › Gentle Shell
+  sessions**) come from the same kind of files under `~/.gentle-shell/agent/sessions`, read by the same reader and
+  listed separately.
 - **Claude Code and Cursor inside WSL** (Windows, opt-in): **Also watch Claude Code in WSL** (Settings › General, next to the Claude Code options)
   and **Also watch Cursor in WSL** (Settings › General › Cursor sessions) read the same files in the running distros'
   default users' homes, through `\\wsl.localhost\<distro>`, like OpenCode in WSL: only distros that are already

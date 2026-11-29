@@ -2,11 +2,33 @@
 
 ## Unreleased
 
-- Linux: the Discord widgets find a **Flatpak or Snap Discord** (Stable, Canary, PTB, and Vesktop's Flatpak), whose socket is
-  in the sandbox's runtime folder (`$XDG_RUNTIME_DIR/app/com.discordapp.Discord`, `snap.discord`) rather than in
-  `$XDG_RUNTIME_DIR` itself; before, they said Discord was not running. Sandbox folders are looked for only under
-  `$XDG_RUNTIME_DIR`, which only you can write; without it (macOS) the one folder as before, and there only a socket
-  your own account made is used, since anyone can create one in `/tmp`. ([mikicolmena](https://github.com/mikicolmena))
+- **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
+  live countdown to the next prayer, optional Sunrise row, six calculation methods (MWL, ISNA, Egyptian General
+  Authority, Umm al-Qura with 120-minute Isha in Ramadan, Diyanet, Karachi), Standard / Hanafi Asr, high-latitude
+  fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
+  coordinate overrides (#845, [moaazali3](https://github.com/moaazali3)).
+
+## 0.10.1 — 2026-11-29
+
+- Linux: **Now Playing shows the player that is playing.** It read playerctl's default player, which without playerctld is
+  simply the first one on the bus, so a paused browser tab hid the music playing in Spotify or VLC, and play/pause,
+  next and the timer's pause went to the tab. Every player is read now; the one shown stays while it plays, and the
+  controls go to it. VLC, KDE Connect and Plasma Browser Integration read as "VLC", "KDE Connect" and
+  "Browser" (#833, [mikicolmena](https://github.com/mikicolmena)).
+- Settings page: it works again when it was last left on **Pages › Live preview**. In 0.10.0 the page showed but its
+  script stopped while loading, so the sidebar links, Save and Revert did nothing until the stage was switched back
+  in the browser's storage. A browser test now opens the page with the live preview saved (#889, #882,
+  [Pacoaldev](https://github.com/Pacoaldev); report by [summerchoojk](https://github.com/summerchoojk)).
+- **Gentle Shell sessions** (Settings › General › Gentle Shell sessions, off by default): Gentle Shell, the Pi-based
+  harness with its own agent folder (`~/.gentle-shell/agent`), shows its sessions on the AI sessions widget as their
+  own entry next to Pi's, read the same way and with its own title switch. Turning it off forgets what was read; a
+  folder Pi is pointed at too is listed once (#860, #883, [Pacoaldev](https://github.com/Pacoaldev)).
+- The Steam friend activity widget no longer shows `nullnull` under its title when there is no error (#877, #878,
+  [AndoniRueda](https://github.com/AndoniRueda)).
+- iOS: the pairing screens use narrower side margins on compact iPhones such as the iPhone 8 (#885,
+  [egortegas94](https://github.com/egortegas94)).
+
+## 0.10.0 — 2026-11-29
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every
@@ -251,11 +273,100 @@
   session's own permission mode; **Done**, no phone or the time limit ends the turn as usual. Claude's last reply is
   on the card only with **Show the conversation on the phone**; the reply is never logged. Install the hook again
   to add it (#824, #830, [jonathandbdb](https://github.com/jonathandbdb)).
-- **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
-  live countdown to the next prayer, optional Sunrise row, six calculation methods (MWL, ISNA, Egyptian General
-  Authority, Umm al-Qura, Diyanet, Karachi), Standard / Hanafi Asr, high-latitude fallback rules (angle-based or middle
-  of the night), and `weather.lat`/`weather.lon` by default with per-widget coordinate overrides (#845,
-  [moaazali3](https://github.com/moaazali3)).
+- Linux: the Discord widgets find a **Flatpak or Snap Discord** (Stable, Canary, PTB, and Vesktop's Flatpak), whose socket is
+  in the sandbox's runtime folder (`$XDG_RUNTIME_DIR/app/com.discordapp.Discord`, `snap.discord`) rather than in
+  `$XDG_RUNTIME_DIR` itself; before, they said Discord was not running. Sandbox folders are looked for only under
+  `$XDG_RUNTIME_DIR`, which only you can write; without it (macOS) the one folder as before, and there only a socket
+  your own account made is used, since anyone can create one in `/tmp` (#828, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: processes are named after their own launcher, not after a wrapper's. A `sh` process showed as the first
+  launcher that starts through `sh -c` ("SlickSDDM Customize" on one KDE desktop), every `flatpak` process as the first
+  Flatpak app, and Snap's `env VAR=… /snap/bin/app` launchers named `env`. Flatpak apps are now named from their
+  `--command=`, the user's own launchers (`~/.local/share/applications`, the user's Flatpak installs, `$XDG_DATA_DIRS`)
+  are read and win over the system's, a launcher's actions and hidden (deleted) launchers are skipped, and a program
+  name longer than the 15 characters Linux keeps is found (#826, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: app icons come from the icon theme you use and from SVG icons. Most KDE and GNOME apps (Konsole, Dolphin, System
+  Settings, Files…) ship only an SVG, so their shortcuts and processes had no icon; the agent now draws it at 64 px with
+  `rsvg-convert` (package `librsvg2-bin`) or ImageMagick when either is installed. It looks in KDE's chosen theme
+  (`kdeglobals`), Breeze, Yaru, Adwaita and hicolor, in the user's icons, `$XDG_DATA_DIRS` and the Flatpak exports, and
+  prefers a 64 px PNG over 32 px. An SVG that can't be drawn falls through to the next icon found, such as one in
+  `/usr/share/pixmaps`, and `setup.sh` offers `rsvg-convert` with its other optional helpers (#827, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: **"An app is in front" rules work on KDE Plasma under Wayland.** xdotool can't see Wayland windows, so the rule
+  never fired there. While an enabled rule asks, a small KWin script (loaded with `busctl`, under a fixed name) reports
+  the active window's app id (`resourceClass`, never its title) as a D-Bus call that `dbus-monitor` watches for, matched
+  to KWin as the sender and to PhoneBox's own interface. It is unloaded ten seconds after the last ask and when the
+  agent stops; nothing new is installed. Other Wayland desktops still have no way to tell (#835, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: the Game library's **games found outside Steam** come from Heroic Games Launcher (Epic through Legendary, and
+  GOG; the AppImage's and the Flatpak's records) and Lutris (`lutris --list-games --installed --json`, with a time
+  limit, only when the list is read again). Only the launchers' own records are read; no drive is looked through. With
+  both *Let the phone start games* and *Let the phone start the games found outside Steam* on (both off by default), a
+  game starts only through its launcher's address (`heroic://launch?appName=…&runner=…`, `lutris:rungameid/<id>`),
+  handed as one argument to the copy of the launcher that listed it (a Flatpak through `flatpak run`, the native
+  Lutris itself, the native Heroic through `xdg-open`), after checking its id against the list found and that its
+  folder is still there (#836, [mikicolmena](https://github.com/mikicolmena)).
+- Settings: the hint under a Linux key shortcut says that **KDE Plasma**, like GNOME, needs `ydotool` under Wayland
+  (KWin offers no virtual keyboard to other programs, so `wtype` fails there), in all 24 languages, as SETUP.md already
+  does (#837, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: an agent started at login **before the desktop session** now finds it. The systemd user service is wanted by
+  `default.target`, which is reached before KDE Plasma or GNOME start their compositor and import `WAYLAND_DISPLAY`,
+  `DISPLAY` and the rest into the user manager, so after a reboot the agent took Wayland for X11 (keys through
+  xdotool, the screen off through xset) until it was restarted. For the first three minutes it now takes the session's
+  variables it lacks from `systemctl --user show-environment`, for itself and the programs it starts (#838, [mikicolmena](https://github.com/mikicolmena)).
+- **Antigravity** quotas: when the `agy` command gives no quota (most often because it is not signed in), it is run
+  again only after 30 minutes instead of on every refresh, so it no longer opens Antigravity's sign-in every
+  30 seconds (#861). The app's own server is still read on every refresh.
+- Panel: the **Now Playing** card keeps its **volume slider** on a small phone. On a 5" 720x1280 phone in landscape the
+  card's own default inner padding left it just under the 250px below which the volume row was hidden, while a smaller
+  "Widget inner padding" kept it. A narrow card now drops the volume number first and hides the row only when the
+  slider would be narrower than 32px (#858).
+- Linux: the Control Deck's **level meters** can move, with **Show sound levels on Linux** (Control Deck settings, off
+  by default, since KDE Plasma's tray shows the captures as microphone use). While an enabled page holds a widget that draws meters and the
+  phone's deck widgets ask for levels, the agent reads the level of each output and playing application stream with
+  `parec` (same package as `pactl`; 8 kHz, only the loudest sample of the last second is kept), and stops about ten
+  seconds after the phone stops asking. Microphones are never read, also not when an output or application goes away
+  mid-capture: meters need PipeWire, and under PulseAudio itself the levels stay at 0. KDE Plasma's tray lists the meters as using the microphone while they run. The guide no longer says the
+  audio device list, microphone and per-application volume work only on Windows (#792, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: the disk widgets list a second disk mounted under `/run/media/<user>`, where udisks mounts it on Fedora,
+  Arch, openSUSE and Bazzite (Ubuntu's `/media` was already listed), and the atomic distributions' `/var/home` and
+  `/var/mnt` (Fedora Silverblue and Kinoite, Bazzite) (#840, [mikicolmena](https://github.com/mikicolmena)).
+- Linux: the **Trackpad works under Wayland** (KDE Plasma, GNOME). It drove the pointer with xdotool only, which
+  reaches only XWayland windows there, so moves, clicks, drags and scrolls did nothing in native windows. Under
+  Wayland it now uses ydotool 1.x (relative moves, button codes, the wheel by notches), and says when only ydotool 0.1.x
+  is installed, which can't drag or scroll, or when nothing that can is. X11 keeps xdotool (#842, [mikicolmena](https://github.com/mikicolmena)).
+- Control Deck: the **level meters move smoothly**. Between the state requests (about once a second) the phone asks
+  `GET /api/controls/levels` about ten times a second: only the ids and peaks the state already sends, allowed over
+  Wi-Fi like the state, served to every phone from one reading kept for 100 ms. It asks only while a widget with
+  meters is on the page on screen and the app is in front, not on the night screen or while dimmed, and backs off up to
+  5 s after an error. On Linux the answer comes from the meters already running (the last 150 ms of each), so asking
+  starts no `pactl` or `parec` (#846, [mikicolmena](https://github.com/mikicolmena)).
+- Control Deck: a **vertical level meter with peak hold**, as the widget option *Level meter* (application mixer,
+  application volume, device volume, channel balance, audio levels): a column at the channel's side that fills upwards
+  on the same dB scale, with a mark that holds the loudest level for 1.5 s and then falls. The bar stays the default.
+  The option is in all 24 languages (#847, [mikicolmena](https://github.com/mikicolmena)).
+- Translations: "Fader layout" read as "father's layout" in Italian, Traditional Chinese and Hindi, and as "emitter
+  layout" in Simplified Chinese; it was left in English in French, Portuguese, Polish and Czech. The pinned application
+  fader's description said "install a sound app" in Arabic, "switch" in Ukrainian and "fade" in Japanese. All fixed (#848, [mikicolmena](https://github.com/mikicolmena)).
+- **AOD** in the page overview: the night screen at once, with the clock, the date and, when a forecast is available, one line of weather, kept
+  until you turn it off; a tap shows **Exit AOD** for a few seconds instead of bringing the page back, alerts still
+  light the screen, and it is kept across a reload (#859, #867, [gitnasr](https://github.com/gitnasr)).
+- **Antigravity**: unticking it among the quota providers (or showing no Antigravity quota) stops reading it from
+  the next refresh, and an `agy` that is not signed in no longer opens a browser sign-in: its prompt is caught, the run ends at
+  once and the card says "Not signed in to Antigravity CLI" (#861, #868, [OnurrUgur](https://github.com/OnurrUgur)).
+- **Phone app**: the phone finds the computer again on another Wi-Fi network, where it usually has another address.
+  The page overview has a **Wi-Fi** button: type the computer's address there (IPv4 addresses or host names), or press
+  **Search this Wi-Fi**, which looks through the phone's own private subnet (never more than the /24 around the
+  phone's address) for the paired computer's certificate. The search makes only a TLS handshake: the token goes only
+  to an address that shows the pinned certificate, typed ones included. **Search automatically when the computer does
+  not answer** (off by default, since probing every address can trip alarms on office and school networks) searches by
+  itself while the panel is on screen, at most every 45 seconds and, after repeated misses, up to 10 minutes apart.
+  **Wake the PC** sends only on a network of a paired or found address, never of a typed one
+  (#851, [upi20](https://github.com/upi20)).
+- Linux: the **All apps** widget works. It lists the applications the desktop's own menu shows (the launchers in
+  `~/.local/share/applications`, `$XDG_DATA_DIRS`, Flatpak and Snap; not NoDisplay or Hidden ones, and only the ones
+  shown on this desktop), named in the session's language, with their icons from the icon theme. A tap opens the
+  launcher with `gio launch` (KDE's `kioclient exec` without gio): the phone sends only the app's id, the agent opens
+  the launcher file of its own scan, and opening still needs an All apps widget on a page. SVG icons keep their
+  proportions, and `setup.sh` offers `rsvg-convert` whenever it is missing, since ImageMagick's policy may refuse SVG
+  (#841, [mikicolmena](https://github.com/mikicolmena)).
 
 ## 0.9.32 — 2026-11-27
 
