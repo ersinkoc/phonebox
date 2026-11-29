@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Linux: **Listen to PC audio** works, behind its own **Allow PC audio listening** switch on Linux
+  (`controls.linuxListening`, off by default, so an `allowListening` turned on before Linux could listen does not start
+  capture; the hint says KDE Plasma's tray shows it as microphone use, in all 24 languages). It streams the default
+  output's monitor through `parec` (PipeWire only; the capture is never moved or first linked to a microphone) as
+  16-bit stereo, without the silence, at most to two phones, as on Windows; parec stops as soon as the phone leaves, and
+  a slow phone's oldest packets are dropped. On both systems the agent now listens only for a phone that shows a
+  Listen to PC audio widget on an enabled page (the panel names it with `widget=`), and PRIVACY.md has a row for
+  listening. (#855, [mikicolmena](https://github.com/mikicolmena))
+
 ## 0.10.0 — 2026-11-29
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
