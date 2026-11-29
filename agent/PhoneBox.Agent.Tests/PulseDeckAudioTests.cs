@@ -877,6 +877,7 @@ public sealed class PulseDeckAudioTests
             Assert.DoesNotContain(started, a => a.Contains(Mic, StringComparison.Ordinal));
             Assert.All(started, a => Assert.StartsWith("--raw --format=s16le --rate=8000 --channels=2", a));
             Assert.All(started, a => Assert.Contains("--property=node.dont-reconnect=true", a)); // never moved to the mic
+            Assert.All(started, a => Assert.Contains("--property=node.dont-fallback=true", a));  // nor first linked to it
             Assert.Equal(2, started.Count);
         }
     }

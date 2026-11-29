@@ -129,8 +129,8 @@ function meter(value, vertical = false) {
 // backs off (up to 5 s) instead of asking again at 10 Hz. A widget's own update (each tick) starts it again.
 const meterViews = new Set();
 let levelsTimer = 0, levelsDelay = 100;
-export const levelsWanted = () => !idle() && !nightOn && !dimmed
-  && [...meterViews].some(v => v.page && pages[curPage]?.id === v.page.id && v.box.isConnected);
+const meterShown = v => !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected;
+export const levelsWanted = () => [...meterViews].some(meterShown);
 function kickLevels() { if (!levelsTimer && levelsWanted()) levelsTimer = setTimeout(pollLevels, levelsDelay); }
 async function pollLevels() {
   levelsTimer = 0;
@@ -739,7 +739,7 @@ export function registerDeckWidget(type, title, mode = type) {
         async update() {
           if (loading || !alive || (!render && !component)) return;
           loading = true;
-          try { const data = await deckState(false, METER_TYPES.has(type)); if (alive) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
+          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
           catch (_) { if (alive) box.classList.add('deck-offline'); }
           finally { loading = false; }
         },

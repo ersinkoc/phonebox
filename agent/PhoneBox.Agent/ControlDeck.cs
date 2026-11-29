@@ -198,7 +198,8 @@ public sealed partial class ControlDeck : BackgroundService
                     : new([], []);
             }
             catch (Exception ex) { _log.LogDebug(ex, "Control Deck levels failed"); value = new([], []); }
-            _levels = (now, value);
+            // timed from the end of the reading: the phones that waited for a slow one share it instead of each reading again
+            _levels = (_now(), value);
             return value;
         }
     }
