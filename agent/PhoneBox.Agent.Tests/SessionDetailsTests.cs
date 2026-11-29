@@ -1176,6 +1176,34 @@ public sealed class SessionDetailsTests : IDisposable
         Assert.Equal("gentle-shell:" + shellId, Assert.Single(_monitor.ReadPi(shellRoot, tool: "gentle-shell")).Id);
     }
     [Fact]
+    public void PiSwitchOff_ForgetsOnlyItsOwnCachedSessions()
+    {
+        var piRoot = Path.Combine(_root, ".pi", "agent", "sessions");
+        var shellRoot = Path.Combine(_root, ".gentle-shell", "agent", "sessions");
+        var t0 = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O");
+        var piFile = WritePiSessionAt(piRoot, "eeee1111-0000-0000-0000-00000000000e",
+            $$$"""{"type":"session","version":3,"id":"eeee1111-0000-0000-0000-00000000000e","timestamp":"{{{t0}}}","cwd":"/home/test/work/phonebox"}""" + "\n" +
+            PiMsg("assistant", new { role = "assistant", stopReason = "stop", content = Array.Empty<object>() }, t0) + "\n");
+        var shellFile = WritePiSessionAt(shellRoot, "ffff2222-0000-0000-0000-00000000000f",
+            $$$"""{"type":"session","version":3,"id":"ffff2222-0000-0000-0000-00000000000f","timestamp":"{{{t0}}}","cwd":"/home/test/work/phonebox"}""" + "\n" +
+            PiMsg("assistant", new { role = "assistant", stopReason = "stop", content = Array.Empty<object>() }, t0) + "\n");
+        Assert.Single(_monitor.ReadPi(piRoot));
+        Assert.Single(_monitor.ReadPi(shellRoot, tool: "gentle-shell"));
+        var piFi = new FileInfo(piFile);
+        var shellFi = new FileInfo(shellFile);
+        Assert.True(_monitor.HasCachedPiDetails(piFile, piFi.LastWriteTimeUtc, piFi.Length));
+
+        // Pi's switch goes off while Gentle Shell's stays on: what was read from Pi's folder is forgotten, as the
+        // privacy page promises, and the sibling's cache is untouched.
+        _monitor.TrimPiCache(new[] { shellRoot });
+
+        Assert.False(_monitor.HasCachedPiDetails(piFile, piFi.LastWriteTimeUtc, piFi.Length));
+        Assert.True(_monitor.HasCachedPiDetails(shellFile, shellFi.LastWriteTimeUtc, shellFi.Length));
+        // Both switches off forgets everything.
+        _monitor.TrimPiCache(Array.Empty<string>());
+        Assert.False(_monitor.HasCachedPiDetails(shellFile, shellFi.LastWriteTimeUtc, shellFi.Length));
+    }
+    [Fact]
     public void Pi_MissingAgentDir_ReadsNothing()
     {
         Assert.Empty(_monitor.ReadPi(Path.Combine(_root, "absent", "agent", "sessions")));
@@ -1233,5 +1261,25 @@ public sealed class SessionDetailsTests : IDisposable
         var absent = Path.Combine(_root, "absent-agent");
         Assert.Empty(SessionMonitor.PiSources(new PiConfig(), new GentleShellConfig { Sessions = true }, piDir, absent));
     }
+    [Fact]
+    public void Shown_StripsGentleShellTitlesWhileItsSwitchIsOff_AndKeepsPiTitles()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "pi-title-cfg.json");
+        File.WriteAllText(path, """{"pi":{"shareSessionTitles":true},"gentleShell":{"shareSessionTitles":false}}""");
+        var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance, new ConfigStore(path))
+        {
+            Sessions =
+            [
+                new AgentSession("pi:1", "pi", "phonebox-1", "phonebox", "idle", null, 1, 1, Title: "Pi title"),
+                new AgentSession("gentle-shell:2", "gentle-shell", "phonebox-2", "phonebox", "idle", null, 1, 1, Title: "Shell title"),
+            ],
+        };
+        var rows = monitor.Snapshot();
+        Assert.Equal("Pi title", Assert.Single(rows, s => s.Tool == "pi").Title);
+        // Tiles are followed per tool: sharing titles for one agent never leaks the other's.
+        Assert.Null(Assert.Single(rows, s => s.Tool == "gentle-shell").Title);
+    }
+
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }

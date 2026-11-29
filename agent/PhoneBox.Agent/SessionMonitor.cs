@@ -139,7 +139,9 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 try { list.AddRange(ReadPi(source.SessionsRoot, titles: source.Tool == PiTool ? piTitles : shellTitles, tool: source.Tool)); }
                 catch (Exception ex) { log.LogDebug("{Tool} sessions: {Msg}", source.Tool, ex.Message); }
             }
-            if (piSources.Count == 0) ClearPiCache();
+            // A switch that is now off forgets its own folder, so the privacy page's "turning the setting off forgets
+            // what was read" holds for each agent while the other keeps running.
+            TrimPiCache(piSources.Select(source => source.SessionsRoot));
             // Antigravity sessions are off until Settings › General › Antigravity sessions is enabled.
             if (config?.Get().Antigravity.Sessions == true)
             {

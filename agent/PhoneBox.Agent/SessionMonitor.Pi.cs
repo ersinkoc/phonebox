@@ -251,6 +251,20 @@ public sealed partial class SessionMonitor
     }
 
     /// <summary>
+    /// Forget what was read from every agent folder that is not being read any more: one switch going off forgets its
+    /// own folder while the other keeps its cache, and no folder left drops another's.
+    /// </summary>
+    internal void TrimPiCache(IEnumerable<string> keepRoots)
+    {
+        var keep = new HashSet<string>(keepRoots.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+        foreach (var root in _piDiscovery.Keys.Where(root => !keep.Contains(root)).ToArray())
+        {
+            if (!_piDiscovery.TryRemove(root, out var gone)) continue;
+            foreach (var path in gone.Files) _piDetails.TryRemove(path, out _);
+        }
+    }
+
+    /// <summary>
     /// Scans metadata once, then follows appended lines. The first read is capped to a tail window; the session
     /// header at the start is read separately so a large session still has its folder. Null while the file has no
     /// complete record yet.
