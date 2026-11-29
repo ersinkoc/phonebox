@@ -152,7 +152,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
             var command = LinuxOpenCommand(app.Path, Sh.Which);
 #endif
             if (command is null) return "Opening apps needs gio (GLib) or kioclient (KDE)";
-            var started = Run(10_000, command[0], command[1..]) is not null;
+            var started = Launch(command, 10_000);
             log.LogInformation("app {Name} opened from the phone: {Result}", app.Name, started ? "ok" : "failed");
             return started ? null : $"Could not open {app.Name}";
         }
@@ -243,6 +243,38 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     {
         File.Move(finished, target, overwrite: true); // a rename within the folder: atomic
         return File.ReadAllBytes(target);
+    }
+
+    /// <summary>
+    /// Starts an app through a launcher tool (gio launch) and waits only for the tool: the app it starts keeps the
+    /// tool's output pipes, so they are drained in the background and never waited for (reading them to the end would
+    /// wait until the app closes, and leaving them unread could fill them and stall the app).
+    /// </summary>
+    internal static bool Launch(string[] command, int timeoutMs)
+    {
+        Process? p = null;
+        try
+        {
+            var psi = new ProcessStartInfo(command[0])
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = AppPaths.NeutralCwd,
+            };
+            foreach (var a in command[1..]) psi.ArgumentList.Add(a);
+            p = Process.Start(psi);
+            if (p is null) return false;
+            var started = p;
+            var drains = Task.WhenAll(Drain(started.StandardOutput.BaseStream), Drain(started.StandardError.BaseStream));
+            _ = drains.ContinueWith(_ => started.Dispose(), TaskScheduler.Default); // released when the app lets the pipes go
+            if (!started.WaitForExit(timeoutMs)) { try { started.Kill(); } catch { } return false; } // the tool only, never the app
+            return started.ExitCode == 0;
+        }
+        catch { p?.Dispose(); return false; }
+    }
+
+    private static async Task Drain(Stream stream)
+    {
+        var buffer = new byte[4096];
+        try { while (await stream.ReadAsync(buffer) > 0) { } } catch { }
     }
 
     private static string? Run(int timeoutMs, string exe, params string[] args)

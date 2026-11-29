@@ -1699,7 +1699,7 @@ W.apps = {
       const all = data?.apps || [];
       const items = all.filter((a) => !q || a.name.toLowerCase().includes(q))
         .sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
-      const key = JSON.stringify([items.map((a) => a.id), busy, armed, data?.supported, data?.canOpen]);
+      const key = JSON.stringify([items.map((a) => [a.id, a.name]), busy, armed, data?.supported, data?.canOpen]);
       if (!force && key === lastKey) return;
       lastKey = key;
       head.querySelector('.ap-count').textContent = all.length ? ` ${q ? items.length + '/' : ''}${all.length}` : '';

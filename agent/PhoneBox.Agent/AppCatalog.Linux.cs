@@ -14,7 +14,7 @@ public sealed partial class AppCatalog
     internal sealed record Launcher(string Path, string Name, string? Icon);
 
     /// <summary>The menu's applications in <paramref name="dirs"/> (first folder wins per launcher id).</summary>
-    internal static List<Launcher> ReadLaunchers(IEnumerable<string> dirs, string? desktops, string? language)
+    internal static List<Launcher> ReadLaunchers(IEnumerable<string> dirs, string? desktops, string? language, Func<string, bool>? runnable = null)
     {
         var current = (desktops ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -22,26 +22,52 @@ public sealed partial class AppCatalog
         foreach (var dir in dirs)
         {
             List<string> files;
-            try { files = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.desktop").Order(StringComparer.Ordinal).ToList() : []; }
+            // subfolders too (applications/kde4/foo.desktop): the id is the path under the folder with "/" as "-"
+            try { files = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.desktop", Walk).Order(StringComparer.Ordinal).ToList() : []; }
             catch { continue; }
             foreach (var file in files)
             {
-                if (!ids.Add(System.IO.Path.GetFileName(file))) continue; // a user's copy (even a hidden one) replaces the system's
-                try { if (ReadLauncher(file, current, language) is { } l) found.Add(l); }
+                var id = System.IO.Path.GetRelativePath(dir, file).Replace(System.IO.Path.DirectorySeparatorChar, '-');
+                if (!ids.Add(id)) continue; // a user's copy (even a hidden one) replaces the system's
+                try { if (ReadLauncher(file, current, language, runnable) is { } l) found.Add(l); }
                 catch { }
             }
         }
         return found;
     }
 
-    internal static Launcher? ReadLauncher(string file, IReadOnlyList<string> desktops, string? language)
+    private static readonly EnumerationOptions Walk = new()
+    {
+        RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
+    /// <summary>The Name keys to try for a locale, as the desktop entry spec orders them: lang_COUNTRY@MODIFIER,
+    /// lang_COUNTRY, lang@MODIFIER, lang ("sr_RS.UTF-8@latin" → sr_RS@latin, sr_RS, sr@latin, sr).</summary>
+    internal static List<string> NameKeys(string? language)
+    {
+        var l = language ?? "";
+        var at = l.IndexOf('@');
+        var modifier = at >= 0 ? l[(at + 1)..] : "";
+        var head = (at >= 0 ? l[..at] : l).Split('.')[0];
+        var us = head.IndexOf('_');
+        var lang = us >= 0 ? head[..us] : head;
+        var country = us >= 0 ? head[(us + 1)..] : "";
+        var keys = new List<string>();
+        if (lang.Length == 0 || lang is "C" or "POSIX") return keys;
+        if (country.Length > 0 && modifier.Length > 0) keys.Add($"{lang}_{country}@{modifier}");
+        if (country.Length > 0) keys.Add($"{lang}_{country}");
+        if (modifier.Length > 0) keys.Add($"{lang}@{modifier}");
+        keys.Add(lang);
+        return keys;
+    }
+
+    internal static Launcher? ReadLauncher(string file, IReadOnlyList<string> desktops, string? language, Func<string, bool>? runnable = null)
     {
         var info = new FileInfo(file);
         if (info.Length > 256 * 1024) return null;
-        // the session's language, then its base: es_ES.UTF-8 → Name[es_ES], Name[es]
-        var lang = (language ?? "").Split('.', '@')[0];
-        var baseLang = lang.Split('_')[0];
-        string? name = null, nameLang = null, nameBase = null, icon = null, type = null, exec = null, only = null, not = null;
+        var nameKeys = NameKeys(language);
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? name = null, icon = null, type = null, exec = null, only = null, not = null, tryExec = null;
         bool hidden = false, inEntry = false;
         foreach (var raw in File.ReadLines(file))
         {
@@ -60,10 +86,10 @@ public sealed partial class AppCatalog
                 case "Exec": exec ??= value; break;
                 case "OnlyShowIn": only ??= value; break;
                 case "NotShowIn": not ??= value; break;
+                case "TryExec": tryExec ??= value; break;
                 case "NoDisplay" or "Hidden": hidden |= value.Equals("true", StringComparison.OrdinalIgnoreCase); break;
                 default:
-                    if (lang.Length > 0 && key == $"Name[{lang}]") nameLang ??= value;
-                    else if (baseLang.Length > 0 && key == $"Name[{baseLang}]") nameBase ??= value;
+                    if (key.StartsWith("Name[", StringComparison.Ordinal) && key.EndsWith(']')) names.TryAdd(key[5..^1], value);
                     break;
             }
         }
@@ -71,8 +97,22 @@ public sealed partial class AppCatalog
         static string[] List(string? v) => (v ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (only is not null && !List(only).Any(d => desktops.Contains(d, StringComparer.OrdinalIgnoreCase))) return null;
         if (List(not).Any(d => desktops.Contains(d, StringComparer.OrdinalIgnoreCase))) return null;
-        var shown = nameLang ?? nameBase ?? name;
+        // TryExec names a program that must be there; gio refuses the launcher otherwise, so it is not listed
+        if (!string.IsNullOrWhiteSpace(tryExec) && !(runnable ?? Runnable)(tryExec)) return null;
+        var shown = nameKeys.Select(k => names.GetValueOrDefault(k)).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? name;
         return string.IsNullOrWhiteSpace(shown) ? null : new Launcher(file, shown, string.IsNullOrWhiteSpace(icon) ? null : icon);
+    }
+
+    /// <summary>Whether a TryExec program exists: an absolute path that is an executable file, or a name on PATH.</summary>
+    private static bool Runnable(string program)
+    {
+        if (System.IO.Path.IsPathRooted(program))
+            return File.Exists(program) && (OperatingSystem.IsWindows() || (File.GetUnixFileMode(program) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0);
+#if WINDOWS
+        return true;
+#else
+        return Sh.Which(program) is not null;
+#endif
     }
 
     /// <summary>The launcher folders, the user's first (see UnixProc.DesktopDirs).</summary>

@@ -62,4 +62,56 @@ public sealed class AppCatalogLinuxTests : IDisposable
         Assert.Equal(["/usr/bin/kioclient", "exec", app.Path], AppCatalog.LinuxOpenCommand(app.Path, t => t == "kioclient" ? "/usr/bin/kioclient" : null)!);
         Assert.Null(AppCatalog.LinuxOpenCommand(app.Path, _ => null));
     }
+
+    [Theory]
+    [InlineData("sr_RS.UTF-8@latin", "sr_RS@latin,sr_RS,sr@latin,sr")]
+    [InlineData("es_ES.UTF-8", "es_ES,es")]
+    [InlineData("de", "de")]
+    [InlineData("C.UTF-8", "")]
+    [InlineData(null, "")]
+    public void TheNameKeysFollowTheSpecsOrder(string? locale, string keys) =>
+        Assert.Equal(keys, string.Join(",", AppCatalog.NameKeys(locale)));
+
+    [Fact]
+    public void ALatinSerbianNameIsPickedOverTheCyrillicOne()
+    {
+        var dir = Dir("sr");
+        Put(dir, "x.desktop", "[Desktop Entry]\nType=Application\nName=Files\nName[sr]=Датотеке\nName[sr@latin]=Datoteke\nExec=x\n");
+        Assert.Equal("Datoteke", Assert.Single(AppCatalog.ReadLaunchers([dir], "KDE", "sr_RS.UTF-8@latin")).Name);
+    }
+
+    [Fact]
+    public void ALauncherWhoseTryExecIsMissingIsNotListed()
+    {
+        var dir = Dir("tryexec");
+        Put(dir, "gone.desktop", "[Desktop Entry]\nType=Application\nName=Gone\nExec=/usr/bin/true\nTryExec=/missing/tool\n");
+        Put(dir, "here.desktop", "[Desktop Entry]\nType=Application\nName=Here\nExec=here\nTryExec=here\n");
+        var names = AppCatalog.ReadLaunchers([dir], "KDE", "C", p => p == "here").Select(l => l.Name);
+        Assert.Equal(["Here"], names);
+    }
+
+    [Fact]
+    public void LaunchersInSubfoldersAreListedUnderTheirSpecId()
+    {
+        var user = Dir("user2");
+        var system = Dir("system2");
+        Directory.CreateDirectory(Path.Combine(system, "kde4"));
+        Put(Path.Combine(system, "kde4"), "tool.desktop", "[Desktop Entry]\nType=Application\nName=Old KDE tool\nExec=tool\n");
+        Put(system, "vendor.desktop", "[Desktop Entry]\nType=Application\nName=Vendor\nExec=vendor\n");
+        // the user's kde4-tool.desktop is the same id as kde4/tool.desktop, and hides it
+        Put(user, "kde4-tool.desktop", "[Desktop Entry]\nType=Application\nName=Tool\nExec=tool\nHidden=true\n");
+        Assert.Equal(["Vendor"], AppCatalog.ReadLaunchers([user, system], "KDE", "C").Select(l => l.Name));
+        Assert.Equal(["Old KDE tool", "Vendor"], AppCatalog.ReadLaunchers([system], "KDE", "C").Select(l => l.Name));
+    }
+
+    [Fact]
+    public void OpeningWaitsForTheLauncherToolNotForTheApp()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        // like gio launch: the tool exits at once, the app it started keeps the tool's output pipes open
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.True(AppCatalog.Launch(["/bin/sh", "-c", "sleep 4 & echo started"], 10_000));
+        Assert.True(watch.ElapsedMilliseconds < 2000, $"waited {watch.ElapsedMilliseconds} ms for the app");
+        Assert.False(AppCatalog.Launch(["/bin/sh", "-c", "exit 3"], 10_000));
+    }
 }
