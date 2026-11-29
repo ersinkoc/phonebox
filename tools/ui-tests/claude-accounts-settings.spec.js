@@ -56,13 +56,21 @@ test('with WSL watching on, the settings list the distro\'s settings.json withou
   await seed(page, [], true);
   const box = page.locator('#claudeHookTargets');
   await expect(box).toBeVisible();
-  await expect(box.locator('li')).toHaveText([/~\/\.claude\/settings\.json/, /^WSL · \\\\wsl\.localhost\\Ubuntu\\home\\demo\\\.claude\\settings\.json/]);
+  await expect(box.locator('li')).toHaveText([/~\/\.claude\/settings\.json/,
+    /^WSL · \\\\wsl\.localhost\\Ubuntu\\home\\demo\\\.claude\\settings\.json — Not installed$/,
+    /^WSL · \\\\wsl\.localhost\\Debian\\.* — distro not running$/]); // a stopped distro shows no ✓
   await expect(box).not.toContainText('Remove the hook before you delete an account');
+  await expect(box).toContainText('networkingMode=mirrored'); // why the hooks may not reach the agent from WSL
+});
+
+test('without WSL files, the settings give no WSL hint', async ({ page }) => {
+  await seed(page, [{ label: 'work', dir: '~/.claude-work' }]);
+  await expect(page.locator('#claudeHookTargets')).not.toContainText('networkingMode=mirrored');
 });
 
 test('with an account and WSL, the note about accounts is still there', async ({ page }) => {
   await seed(page, [{ label: 'work', dir: '~/.claude-work' }], true);
   const box = page.locator('#claudeHookTargets');
-  await expect(box.locator('li')).toHaveCount(3);
+  await expect(box.locator('li')).toHaveCount(4);
   await expect(box).toContainText('Remove the hook before you delete an account');
 });

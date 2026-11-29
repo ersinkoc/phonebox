@@ -401,11 +401,12 @@ public static class ClaudeHook
         ConfigureAll(install, port, c.TimeoutSec, c.ExtraCredentialDirs, c.WatchWsl, SettingsPath, () => WslHomes.Running(), WslInstallsPath);
 
     internal static string? ConfigureAll(bool install, int port, int timeoutSec, IEnumerable<ClaudeCredentialDir>? extra, bool wsl,
-        string main, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath) =>
+        string main, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath, Func<IReadOnlyList<string>, string?>? restrict = null) =>
         WslHookInstalls.ConfigureAll(install, wsl, running, installsPath, ".claude", "settings.json",
             // every file is tried, so one broken settings.json doesn't leave the others without the hook
             native: () => SettingsPaths(extra, main).Select(p => Configure(install, port, timeoutSec, p)).ToList().FirstOrDefault(e => e is not null),
-            inDistro: (path, home) => Configure(install, port, timeoutSec, path, Endpoint, windows: false, reachable: home));
+            inDistro: (path, home, wrote) => Configure(install, port, timeoutSec, path, Endpoint, windows: false, reachable: home, wrote: wrote),
+            restrict: restrict);
 
     internal static string? Configure(bool install, int port, int timeoutSec, string path)
         => Configure(install, port, timeoutSec, path, Endpoint);
@@ -413,10 +414,12 @@ public static class ClaudeHook
     /// <summary>
     /// Adds (or removes) the hooks in one settings.json. <paramref name="windows"/> picks curl.exe or curl (the system's
     /// own when not given). With <paramref name="reachable"/> (a distro's home), a missing file counts as nothing to
-    /// remove only while that folder can be read: a share that stopped answering could still hold the hooks.
+    /// remove only while that folder can be read: a share that stopped answering could still hold the hooks. Removing
+    /// from a file that has none of PhoneBox's entries leaves it as it is. <paramref name="wrote"/> runs once the file
+    /// was written.
     /// </summary>
     internal static string? Configure(bool install, int port, int timeoutSec, string path, string endpoint, bool? windows = null,
-        string? reachable = null)
+        string? reachable = null, Action? wrote = null)
     {
         var win = windows ?? OperatingSystem.IsWindows();
         try
@@ -426,9 +429,14 @@ public static class ClaudeHook
             string? text;
             try { text = File.ReadAllText(path); }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { text = null; }
+            // a Linux symlink seen through \\wsl.localhost: writing would put a file with only the hooks in its place
+            if (text is null && WslHookInstalls.UnreadableEntry(path))
+                throw new InvalidDataException("settings.json is a link Windows cannot follow; add the hooks inside the distro");
             if (text is null && !install && reachable is not null)
                 // nothing to remove in a distro, unless the home that should hold it cannot be read either
                 return Directory.Exists(reachable) ? null : $"not removed, {reachable} cannot be reached";
+            // nothing to remove from a missing or empty file: no file is made for it
+            if (!install && string.IsNullOrWhiteSpace(text)) return null;
             if (text is not null)
             {
                 if (string.IsNullOrWhiteSpace(text)) root = new JsonObject();
@@ -436,6 +444,9 @@ public static class ClaudeHook
                 {
                     root = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
                            ?? throw new InvalidDataException("settings.json is not a JSON object");
+                    // nothing of PhoneBox's to remove: the file stays as the user wrote it (comments, layout, mode). A hooks
+                    // section of another shape still gets its error below.
+                    if (!install && WellFormed(root) && !HasOurs(root, endpoint)) return null;
                     // owner-only like the replacement below: the file can hold API keys (its "env" section)
                     AppPaths.WriteAllTextPrivate(path + ".phonebox.bak", text);
                 }
@@ -489,9 +500,24 @@ public static class ClaudeHook
             // created owner-only: moving a 0644 file over the original would widen a private settings file
             AppPaths.WriteAllTextPrivate(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
             File.Move(tmp, path, overwrite: true);
+            wrote?.Invoke();
             return null;
         }
         catch (Exception ex) { return ex.Message; }
+    }
+
+    // a hooks section Install and Remove can work on: absent, or an object whose PermissionRequest is absent or a list
+    private static bool WellFormed(JsonObject root) =>
+        root["hooks"] is null || (root["hooks"] is JsonObject hooks && hooks["PermissionRequest"] is null or JsonArray);
+
+    // any PhoneBox entry for this endpoint (and, for Claude Code's own hook, the withdrawal and reply hooks), in a
+    // hooks section of any shape
+    private static bool HasOurs(JsonObject root, string endpoint)
+    {
+        if (root["hooks"] is not JsonObject hooks) return false;
+        string[] endpoints = endpoint == Endpoint ? [Endpoint, ContinuedEndpoint, StopEndpoint] : [endpoint];
+        return hooks.Any(ev => ev.Value is JsonArray groups && groups.Any(g =>
+            g is JsonObject go && go["hooks"] is JsonArray hs && hs.Any(h => endpoints.Any(e => IsOurs(h, e)))));
     }
 }
 

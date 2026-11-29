@@ -356,6 +356,33 @@ public sealed class CursorHookTests : IDisposable
     }
 
     [Fact]
+    public void ALinkWindowsCannotFollowIsNotReplaced()
+    {
+        var (wsl, native, inDistro, state) = WslSetup();
+        File.CreateSymbolicLink(inDistro, Path.Combine(_dir, "dotfiles", "cursor", "hooks.json"));
+
+        Assert.Contains("link Windows cannot follow", CursorHook.ConfigureAll(true, 18765, 30, true, (native, false), wsl.List, state, _ => null));
+        Assert.NotNull(new FileInfo(inDistro).LinkTarget);
+        Assert.True(CursorHook.Installed(native));
+        Assert.Contains("link Windows cannot follow", CursorHook.ConfigureAll(false, 18765, 30, true, (native, false), wsl.List, state, _ => null));
+        Assert.NotNull(new FileInfo(inDistro).LinkTarget);
+    }
+
+    [Fact]
+    public void RemoveLeavesAHooksFileWithoutPhoneBoxsHookAsItIs()
+    {
+        var (wsl, native, inDistro, state) = WslSetup();
+        const string mine = "{\"version\":1,\"hooks\":{\"stop\":[{\"command\":\"notify-send done\"}]},}";
+        File.WriteAllText(inDistro, mine);
+        var restricted = 0;
+
+        Assert.Null(CursorHook.ConfigureAll(false, 18765, 30, true, (native, false), wsl.List, state, _ => { restricted++; return null; }));
+        Assert.Equal(mine, File.ReadAllText(inDistro));
+        Assert.False(File.Exists(inDistro + ".phonebox.bak"));
+        Assert.Equal(0, restricted);
+    }
+
+    [Fact]
     public void AFailedRemovalInADistroKeepsItRemembered()
     {
         var (wsl, native, inDistro, state) = WslSetup();

@@ -35,8 +35,13 @@ public sealed class ClaudeHookWslTests : IDisposable
             Path.Combine(_dir, "claude-hook-wsl.json"));
     }
 
-    private static string? Install(bool install, bool wsl, (FakeWsl Wsl, string Native, string InDistro, string State) s) =>
-        ClaudeHook.ConfigureAll(install, 18765, 30, null, wsl, s.Native, s.Wsl.List, s.State);
+    // what the chmod step was asked to restrict, per call (the real one runs wsl.exe, and only on Windows)
+    private readonly List<IReadOnlyList<string>> _restricted = [];
+    private string? _restrictError;
+
+    private string? Install(bool install, bool wsl, (FakeWsl Wsl, string Native, string InDistro, string State) s) =>
+        ClaudeHook.ConfigureAll(install, 18765, 30, null, wsl, s.Native, s.Wsl.List, s.State,
+            restrict: paths => { _restricted.Add(paths); return _restrictError; });
 
     private static List<string> Commands(string path) =>
         JsonNode.Parse(File.ReadAllText(path))!["hooks"]!.AsObject()
@@ -179,6 +184,67 @@ public sealed class ClaudeHookWslTests : IDisposable
         Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State));
         Assert.False(File.Exists(second)); // not recorded, so not written either
         Assert.True(ClaudeHook.Installed(s.Native)); // the Windows hooks are still installed
+    }
+
+    [Fact]
+    public void ALinkWindowsCannotFollowIsNotReplaced()
+    {
+        var s = Setup();
+        // a link whose target cannot be read: through \\wsl.localhost a Linux symlink looks like this to Windows
+        File.CreateSymbolicLink(s.InDistro, Path.Combine(_dir, "dotfiles", "claude", "settings.json"));
+
+        Assert.Contains("link Windows cannot follow", Install(true, true, s));
+        Assert.NotNull(new FileInfo(s.InDistro).LinkTarget); // still the link
+        Assert.False(File.Exists(s.InDistro + ".phonebox.bak"));
+        Assert.True(ClaudeHook.Installed(s.Native)); // the Windows hooks are still installed
+
+        Assert.Contains("link Windows cannot follow", Install(false, true, s));
+        Assert.NotNull(new FileInfo(s.InDistro).LinkTarget);
+    }
+
+    [Fact]
+    public void AFileWrittenInADistroIsMadeOwnerOnlyAgainWithItsBackup()
+    {
+        var s = Setup();
+        File.WriteAllText(s.InDistro, """{"env":{"API_KEY":"x"}}""");
+
+        Assert.Null(Install(true, true, s));
+        Assert.Equal([[s.InDistro, s.InDistro + ".phonebox.bak"]], _restricted);
+
+        // a failed chmod is reported, the hooks stay written
+        _restrictError = "its mode could not be set to 600 (test)";
+        Assert.Contains("could not be set to 600", Install(true, true, s));
+        Assert.True(ClaudeHook.Installed(s.InDistro));
+    }
+
+    [Fact]
+    public void RemoveLeavesADistroFileWithoutPhoneBoxsHooksAsItIs()
+    {
+        var s = Setup();
+        const string mine = "{\n  // my own settings\n  \"model\": \"opus\",\n}\n";
+        File.WriteAllText(s.InDistro, mine);
+        var written = File.GetLastWriteTimeUtc(s.InDistro);
+
+        Assert.Null(Install(false, true, s));
+        Assert.Equal(mine, File.ReadAllText(s.InDistro)); // comments and trailing comma kept
+        Assert.Equal(written, File.GetLastWriteTimeUtc(s.InDistro));
+        Assert.False(File.Exists(s.InDistro + ".phonebox.bak"));
+        Assert.Empty(_restricted);
+    }
+
+    [Theory]
+    [InlineData(@"\\wsl.localhost\Ubuntu-22.04\home\dev\.claude\settings.json", "Ubuntu-22.04", "/home/dev/.claude/settings.json")]
+    [InlineData(@"\\wsl$\Debian\root\.claude\settings.json", "Debian", "/root/.claude/settings.json")]
+    public void ADistroPathGivesTheDistroAndTheLinuxPath(string path, string distro, string linux)
+    {
+        Assert.Equal((distro, linux), WslHookInstalls.DistroPath(path));
+    }
+
+    [Fact]
+    public void APathOutsideADistroHasNoDistroPath()
+    {
+        Assert.Null(WslHookInstalls.DistroPath(@"C:\Users\me\.claude\settings.json"));
+        Assert.Null(WslHookInstalls.DistroPath(@"\\wsl.localhost\Ubuntu"));
     }
 
     [Fact]

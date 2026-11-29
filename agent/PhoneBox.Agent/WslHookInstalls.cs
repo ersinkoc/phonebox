@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -22,12 +23,17 @@ internal static class WslHookInstalls
     /// in the distros: on install, with <paramref name="wsl"/> on, in the running distros whose home has
     /// <paramref name="folder"/>; on remove, in every distro it was installed in (also with <paramref name="wsl"/> off
     /// now), and with <paramref name="wsl"/> on in the other running distros too. <paramref name="inDistro"/> writes one
-    /// distro's file, given the distro home that must stay readable for a missing file to count as removed. Returns the
-    /// first error, or null.
+    /// distro's file, given the distro home that must stay readable for a missing file to count as removed, and calls
+    /// the action it is given once it has written the file. A file
+    /// written there is then made owner-only again with <paramref name="restrict"/> (<see cref="RestrictInDistro"/>
+    /// when not given): a file moved into place through \\wsl.localhost comes out 0644, and settings.json can hold API
+    /// keys. Returns the first error, or null.
     /// </summary>
     internal static string? ConfigureAll(bool install, bool wsl, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath,
-        string folder, string file, Func<string?> native, Func<string, string?, string?> inDistro)
+        string folder, string file, Func<string?> native, Func<string, string?, Action, string?> inDistro,
+        Func<IReadOnlyList<string>, string?>? restrict = null)
     {
+        restrict ??= RestrictInDistro;
         lock (Gate)
         {
             // an unreadable record stops here, before any hook is written or the record replaced
@@ -50,9 +56,16 @@ internal static class WslHookInstalls
             foreach (var path in targets)
             {
                 // a distro's file counts as removed only while its home can be read: a share that does not answer may still have it
-                var e = inDistro(path, Path.GetDirectoryName(Path.GetDirectoryName(path)));
-                if (e is not null) error ??= $"{path}: {e}";
-                else done.Add(path);
+                var wrote = false;
+                var e = inDistro(path, Path.GetDirectoryName(Path.GetDirectoryName(path)), () => wrote = true);
+                if (e is not null) { error ??= $"{path}: {e}"; continue; }
+                done.Add(path);
+                // only a file that was written (Remove leaves a file without PhoneBox's hooks alone), with its backup
+                if (wrote)
+                {
+                    var bak = path + ".phonebox.bak";
+                    if (restrict(File.Exists(bak) ? [path, bak] : [path]) is { } re) error ??= $"{path}: {re}";
+                }
             }
             // a stopped distro is not started to remove the hook: it stays recorded, and Remove takes it off once the
             // distro runs
@@ -95,6 +108,66 @@ internal static class WslHookInstalls
             }
         }
         return (targets.Distinct(PathComparer).ToList(), stopped);
+    }
+
+    /// <summary>
+    /// Whether a path that could not be read as a file is still there: a Linux symlink seen through \\wsl.localhost
+    /// reports that it exists (a reparse point) while reading it fails as if it were missing. Writing then would put a
+    /// file with only the hooks in place of the link, so the caller stops instead.
+    /// </summary>
+    internal static bool UnreadableEntry(string path)
+    {
+        try
+        {
+            if (File.Exists(path) || new FileInfo(path).LinkTarget is not null) return true;
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
+
+    /// <summary>The distro and the Linux path of a file under \\wsl.localhost\&lt;distro&gt; (or \\wsl$\&lt;distro&gt;); null for any other path.</summary>
+    internal static (string Distro, string Path)? DistroPath(string path)
+    {
+        foreach (var prefix in new[] { @"\\wsl.localhost\", @"\\wsl$\" })
+        {
+            if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var rest = path[prefix.Length..];
+            var slash = rest.IndexOf('\\');
+            if (slash <= 0) return null;
+            return (rest[..slash], "/" + rest[(slash + 1)..].Replace('\\', '/'));
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Sets files written into a distro to 0600 again, with `wsl.exe -d &lt;distro&gt; --exec chmod 600 -- &lt;paths&gt;`
+    /// (no shell; the distro is running, the files were just written there). Elsewhere, and for paths outside a distro,
+    /// nothing to do. Returns an error, or null.
+    /// </summary>
+    internal static string? RestrictInDistro(IReadOnlyList<string> paths)
+    {
+        if (!OperatingSystem.IsWindows() || paths.Count == 0 || DistroPath(paths[0]) is not { } first) return null;
+        var linux = paths.Select(DistroPath).ToList();
+        if (linux.Any(p => p is null || !p.Value.Distro.Equals(first.Distro, StringComparison.OrdinalIgnoreCase))) return null;
+        try
+        {
+            var psi = new ProcessStartInfo("wsl.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+            foreach (var a in new[] { "-d", first.Distro, "--exec", "chmod", "600", "--" }) psi.ArgumentList.Add(a);
+            foreach (var p in linux) psi.ArgumentList.Add(p!.Value.Path);
+            using var proc = Process.Start(psi);
+            if (proc is null) return "its mode could not be set to 600 (wsl.exe did not start)";
+            var err = proc.StandardError.ReadToEndAsync();
+            if (!proc.WaitForExit(10_000))
+            {
+                try { proc.Kill(entireProcessTree: true); } catch (Exception) { }
+                return "its mode could not be set to 600 (wsl.exe did not answer)";
+            }
+            return proc.ExitCode == 0 ? null : $"its mode could not be set to 600 ({err.GetAwaiter().GetResult().Trim()})";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return $"its mode could not be set to 600 ({ex.Message})";
+        }
     }
 
     private static bool FolderExists(string? dir)

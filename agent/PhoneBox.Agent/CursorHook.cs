@@ -170,10 +170,11 @@ public static class CursorHook
         ConfigureAll(install, port, timeoutSec, wsl, (HooksPath, OperatingSystem.IsWindows()), () => WslHomes.Running(), WslInstallsPath);
 
     internal static string? ConfigureAll(bool install, int port, int timeoutSec, bool wsl, (string Path, bool Windows) native,
-        Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath) =>
+        Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath, Func<IReadOnlyList<string>, string?>? restrict = null) =>
         WslHookInstalls.ConfigureAll(install, wsl, running, installsPath, ".cursor", "hooks.json",
             native: () => ConfigureAll(install, port, timeoutSec, [native]),
-            inDistro: (path, home) => Configure(install, port, timeoutSec, path, windows: false, reachable: home));
+            inDistro: (path, home, wrote) => Configure(install, port, timeoutSec, path, windows: false, reachable: home, wrote: wrote),
+            restrict: restrict);
 
     /// <summary>The distros' hooks.json files the hook was installed to, as remembered (see <see cref="WslHookInstalls.Remembered"/>).</summary>
     internal static IReadOnlyList<string> Remembered(string installsPath) => WslHookInstalls.Remembered(installsPath);
@@ -223,7 +224,8 @@ public static class CursorHook
     /// <paramref name="reachable"/> (a distro's home), a missing file counts as nothing to remove only while that folder
     /// can be read: a share that stopped answering could still hold the hook.
     /// </summary>
-    internal static string? Configure(bool install, int port, int timeoutSec, string path, bool windows, string? reachable = null)
+    internal static string? Configure(bool install, int port, int timeoutSec, string path, bool windows, string? reachable = null,
+        Action? wrote = null)
     {
         try
         {
@@ -232,6 +234,9 @@ public static class CursorHook
             string? text;
             try { text = File.ReadAllText(path); }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { text = null; }
+            // a Linux symlink seen through \\wsl.localhost: writing would put a file with only the hooks in its place
+            if (text is null && WslHookInstalls.UnreadableEntry(path))
+                throw new InvalidDataException("hooks.json is a link Windows cannot follow; add the hook inside the distro");
             if (text is not null)
             {
                 if (string.IsNullOrWhiteSpace(text)) root = new JsonObject();
@@ -239,6 +244,10 @@ public static class CursorHook
                 {
                     root = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
                            ?? throw new InvalidDataException("hooks.json is not a JSON object");
+                    // nothing of PhoneBox's to remove: the file stays as the user wrote it (comments, layout, mode)
+                    // A hooks section of another shape still gets its error below.
+                    if (!install && (root["hooks"] is null || (root["hooks"] is JsonObject wf && Events.All(ev => wf[ev] is null or JsonArray)))
+                        && !(root["hooks"] is JsonObject hs && hs.Any(ev => ev.Value is JsonArray l && l.Any(IsOurs)))) return null;
                     // owner-only like ClaudeHook's: other hooks' commands may carry secrets
                     AppPaths.WriteAllTextPrivate(path + ".phonebox.bak", text);
                 }
@@ -277,6 +286,7 @@ public static class CursorHook
             var tmp = path + ".tmp";
             AppPaths.WriteAllTextPrivate(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
             File.Move(tmp, path, overwrite: true);
+            wrote?.Invoke();
             return null;
         }
         catch (Exception ex) { return ex.Message; }

@@ -1198,7 +1198,11 @@
       // where Install would write
       const claude = (await config()).claude || {};
       const extra = claude.extraCredentialDirs || [];
-      const wsl = claude.watchWsl ? [{ label: 'WSL', path: '\\\\wsl.localhost\\Ubuntu\\home\\demo\\.claude\\settings.json', exists: true, installed: false, wsl: true, running: true }] : [];
+      // with WSL watching on, a running distro's file and one in a distro that is stopped (installed to before)
+      const wsl = claude.watchWsl ? [
+        { label: 'WSL', path: '\\\\wsl.localhost\\Ubuntu\\home\\demo\\.claude\\settings.json', exists: true, installed: false, wsl: true, running: true },
+        { label: 'WSL', path: '\\\\wsl.localhost\\Debian\\home\\demo\\.claude\\settings.json', exists: true, installed: true, wsl: true, running: false },
+      ] : [];
       return json({ installed: false, path: '~/.claude/settings.json', paths: [{ label: null, path: '~/.claude/settings.json', exists: true, installed: false },
         ...extra.map((d) => ({ label: d.label, path: d.dir.replace(/\/$/, '') + '/settings.json', exists: true, installed: false })), ...wsl] });
     }
