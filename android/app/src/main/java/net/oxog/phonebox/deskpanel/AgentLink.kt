@@ -115,8 +115,105 @@ class AgentLink(private val context: Context) {
     fun forget(id: String) = synchronized(pcsLock) {
         val rest = pcs.filter { it.id != id }
         savePcs(rest, if (activeId == id) rest.firstOrNull()?.id else activeId)
+        prefs.edit().remove(manualKey(id)).remove(foundKey(id)).apply()
         trackpadSocket.close()
     }
+
+    // ---------------------------------------------------------------- addresses beyond the pairing
+    // The pairing stores the computer's addresses at that moment; on another Wi-Fi network the computer has another one.
+    // Two more sources, kept apart from the pairing so a USB refresh never overwrites them: addresses typed on the phone
+    // (Connection settings) and the last address found by searching the phone's own network. Read from the shared
+    // preferences on every use, so every AgentLink instance (panel, clipboard service, notifications) sees a change.
+
+    private fun manualKey(id: String) = "manual_hosts_$id"
+    private fun foundKey(id: String) = "found_host_$id"
+
+    private fun manualHosts(id: String): List<String> =
+        prefs.getString(manualKey(id), "").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** Every address to try for [pc]: typed ones first, then the one found on this network, then the paired ones. */
+    internal fun addresses(pc: Pc): List<String> =
+        (manualHosts(pc.id) + listOfNotNull(prefs.getString(foundKey(pc.id), null)) + pc.hosts).distinct()
+
+    /** What the connection settings dialog shows for the active computer; null when the phone is not paired. */
+    class ConnectionInfo(val name: String, val paired: List<String>, val manual: List<String>, val found: String?)
+
+    fun connectionInfo(): ConnectionInfo? = activePc()?.let { ConnectionInfo(it.name, it.hosts, manualHosts(it.id), prefs.getString(foundKey(it.id), null)) }
+
+    /**
+     * Stores the addresses typed for the active computer (IPv4 or host names, separated by commas, spaces or
+     * semicolons; empty clears them). Returns the stored list, or null when the phone is not paired or an entry is
+     * not an address. Any address is safe to try: the computer must still show the pinned certificate before the
+     * token is sent.
+     */
+    fun setManualHosts(text: String): List<String>? {
+        val pc = activePc() ?: return null
+        val list = parseManualHosts(text) ?: return null
+        prefs.edit().putString(manualKey(pc.id), list.joinToString(",")).apply()
+        preferredHost = 0
+        trackpadSocket.close()
+        return list
+    }
+
+    @Volatile private var discovering = false
+    @Volatile private var lastDiscovery = 0L
+
+    /** After every address of the active computer failed: search the network in the background, at most every 45 s. */
+    private fun maybeDiscover(pc: Pc) {
+        val now = System.currentTimeMillis()
+        if (discovering || closed || now - lastDiscovery < 45_000) return
+        lastDiscovery = now
+        Thread({ try { discover(pc) } catch (_: Exception) {} }, "phonebox-discover").start()
+    }
+
+    /** Searches the phone's network for the active computer now (the dialog's button). Blocks: call it off the main thread. */
+    fun discoverActive(): String? = activePc()?.let { discover(it) }
+
+    /**
+     * Looks for [pc] on the phone's own Wi-Fi/Ethernet subnet (private addresses only, at most the /24 around the
+     * phone): every address with the computer's port open is asked for its certificate, and only the one matching the
+     * pinned fingerprint counts. The token is never sent while searching. Returns the address found, also stored.
+     */
+    private fun discover(pc: Pc): String? {
+        if (discovering) return null
+        discovering = true
+        try {
+            val links = lanLinks()
+            if (links.isEmpty()) return null
+            val candidates = searchCandidates(links.map { it.address.hostAddress ?: "" }, pc.hosts)
+            val f = pinnedFactory(pc.id)
+            val pool = Executors.newFixedThreadPool(48)
+            try {
+                val done = java.util.concurrent.ExecutorCompletionService<String?>(pool)
+                candidates.forEach { host -> done.submit(java.util.concurrent.Callable { if (answersAs(host, pc.port, f)) host else null }) }
+                repeat(candidates.size) {
+                    val host = done.poll(15, java.util.concurrent.TimeUnit.SECONDS)?.get() ?: return@repeat
+                    if (!closed) {
+                        prefs.edit().putString(foundKey(pc.id), host).apply()
+                        if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
+                    }
+                    return host
+                }
+                return null
+            } finally {
+                pool.shutdownNow()
+            }
+        } finally {
+            discovering = false
+        }
+    }
+
+    /** True when [host] accepts a TLS connection on [port] with the pinned certificate ([f] rejects any other). */
+    private fun answersAs(host: String, port: Int, f: SSLSocketFactory): Boolean = try {
+        java.net.Socket().use { raw ->
+            raw.connect(java.net.InetSocketAddress(host, port), 400)
+            (f.createSocket(raw, host, port, true) as javax.net.ssl.SSLSocket).use { s ->
+                s.soTimeout = 2000
+                s.startHandshake()
+                true
+            }
+        }
+    } catch (_: Exception) { false }
     private val appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     // Identifies this phone to the agent (several phones can show different pages): a short hash of the app-scoped
     // Android id, and the model name.
@@ -361,7 +458,7 @@ class AgentLink(private val context: Context) {
     private fun wifi(method: String, pathAndQuery: String, readTimeout: Int, body: ByteArray?, contentType: String?, target: Pc? = null,
                      headers: Map<String, String> = emptyMap()): Reply? {
         val pc = target ?: activePc() ?: return null
-        val hosts = pc.hosts
+        val hosts = addresses(pc)
         val token = pc.token
         val pin = pc.id
         val port = pc.port
@@ -386,6 +483,8 @@ class AgentLink(private val context: Context) {
                 // try the next address
             }
         }
+        // none answered: the computer may have another address on this network (a different Wi-Fi), look for it
+        if (target == null || target.id == activePc()?.id) maybeDiscover(pc)
         return null
     }
 
@@ -512,7 +611,7 @@ class AgentLink(private val context: Context) {
      */
     private fun wakeTargets(pc: Pc): List<Pair<LanLink, android.net.Network>> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP_MR1) return emptyList()
-        return WakePacket.linksOnOwnNetwork(pc.hosts, lanLinks()).mapNotNull { link -> networkOwning(link)?.let { link to it } }
+        return WakePacket.linksOnOwnNetwork(addresses(pc), lanLinks()).mapNotNull { link -> networkOwning(link)?.let { link to it } }
     }
 
     /** True when the active computer's MACs are known and the phone is on that computer's own network, where a packet can be sent. */
@@ -657,6 +756,10 @@ class AgentLink(private val context: Context) {
              * Only the addresses the agent offers: private network (10/8, 172.16/12, 192.168/16) and Tailscale
              * (100.64/10) IPv4. A link pointing anywhere else is not a PhoneBox pairing link.
              */
+            /** An IPv4 address or a DNS host name (letters, digits, '-' and '.'), as typed in the connection settings. */
+            fun isHostName(host: String): Boolean =
+                host.length in 1..253 && Regex("^[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*\\.?$").matches(host)
+
             fun isLocalAddress(host: String): Boolean {
                 val p = host.split('.')
                 if (p.size != 4) return false
@@ -781,6 +884,29 @@ class AgentLink(private val context: Context) {
         fun usbReadTimeout(readTimeoutMs: Int): Int =
             (readTimeoutMs - REQUEST_READ_TIMEOUT).coerceAtLeast(REQUEST_READ_TIMEOUT)
 
+        /**
+         * The addresses typed in the connection settings: IPv4 addresses or host names separated by commas, semicolons
+         * or spaces, duplicates dropped. Empty text clears the list. Null when an entry is not an address or there are
+         * more than 8.
+         */
+        fun parseManualHosts(text: String): List<String>? {
+            val list = text.split(',', ';', ' ', '\n', '\t').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            return if (list.size > 8 || list.any { !PairLink.isHostName(it) }) null else list
+        }
+
+        /**
+         * Where to look for the computer: every other address of the /24 around each of the phone's own IPv4
+         * addresses ([own]), the last numbers of the paired addresses ([paired]) first, since routers often give a
+         * computer the same one on every network.
+         */
+        fun searchCandidates(own: List<String>, paired: List<String>): List<String> {
+            val likely = paired.mapNotNull { it.substringAfterLast('.').toIntOrNull() }.toSet()
+            return own.mapNotNull { address ->
+                address.split('.').takeIf { it.size == 4 }?.take(3)?.joinToString(".", postfix = ".")
+            }.flatMap { prefix -> (1..254).sortedBy { if (it in likely) -1 else 0 }.map { prefix + it } }
+                .filter { it !in own }.distinct()
+        }
+
         fun panelReadTimeout(header: String?): Int =
             header?.trim()?.toIntOrNull()?.coerceIn(REQUEST_READ_TIMEOUT, MAX_REQUEST_READ_TIMEOUT) ?: REQUEST_READ_TIMEOUT
         /** The paired computers' preferences. Each AgentLink reads them once, so the clipboard service watches them for changes. */
@@ -875,7 +1001,7 @@ class TrackpadSocket(private val link: AgentLink) {
     }
 
     private fun connect(pc: AgentLink.Pc) {
-        val hosts = pc.hosts
+        val hosts = link.addresses(pc)
         val port = pc.port
         val token = pc.token
         val pin = pc.id
