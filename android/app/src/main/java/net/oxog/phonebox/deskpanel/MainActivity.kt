@@ -575,14 +575,14 @@ class MainActivity : Activity(), SensorEventListener {
             .setTitle(context.getString(R.string.conn_title))
             .setView(android.widget.ScrollView(this).apply { addView(body) })
             .setPositiveButton(context.getString(R.string.conn_save)) { _, _ ->
-                val saved = link.setManualHosts(input.text.toString())
+                val saved = link.setManualHosts(info.id, input.text.toString())
                 Toast.makeText(context, context.getString(if (saved == null) R.string.conn_invalid else R.string.conn_saved), Toast.LENGTH_LONG).show()
                 if (saved != null) reconnect()
             }
             .setNeutralButton(context.getString(R.string.conn_search)) { _, _ ->
                 Toast.makeText(context, context.getString(R.string.conn_searching), Toast.LENGTH_LONG).show()
                 Thread {
-                    val found = link.discoverActive()
+                    val found = link.discover(info.id)
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         Toast.makeText(context, if (found != null) context.getString(R.string.conn_found, found)
