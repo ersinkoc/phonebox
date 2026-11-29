@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Control Deck: a **vertical level meter with peak hold**, as the widget option *Level meter* (application mixer,
+  application volume, device volume, channel balance, audio levels): a column at the channel's side that fills upwards
+  on the same dB scale, with a mark that holds the loudest level for 1.5 s and then falls. The bar stays the default.
+  The option is in all 24 languages. ([mikicolmena](https://github.com/mikicolmena))
+
+- Control Deck: the **level meters move smoothly**. Between the state requests (about once a second) the phone asks
+  `GET /api/controls/levels` about ten times a second: only the ids and peaks the state already sends, allowed over
+  Wi-Fi like the state, served to every phone from one reading kept for 100 ms. It asks only while a widget with
+  meters is on the page on screen and the app is in front, not on the night screen or while dimmed, and backs off up to
+  5 s after an error. On Linux the answer comes from the meters already running (the last 150 ms of each), so asking
+  starts no `pactl` or `parec`. ([mikicolmena](https://github.com/mikicolmena))
+
+- Linux: the Control Deck's **level meters** can move, with **Show sound levels on Linux** (Control Deck settings, off
+  by default, since KDE Plasma's tray shows the captures as microphone use). While an enabled page holds a widget that draws meters and the
+  phone's deck widgets ask for levels, the agent reads the level of each output and playing application stream with
+  `parec` (same package as `pactl`; 8 kHz, only the loudest sample of the last second is kept), and stops about ten
+  seconds after the phone stops asking. Microphones are never read, also not when an output or application goes away
+  mid-capture: meters need PipeWire, and under PulseAudio itself the levels stay at 0. KDE Plasma's tray lists the meters as using the microphone while they run. The guide no longer says the
+  audio device list, microphone and per-application volume work only on Windows. ([mikicolmena](https://github.com/mikicolmena))
+- Linux: the Discord widgets find a **Flatpak or Snap Discord** (Stable, Canary, PTB, and Vesktop's Flatpak), whose socket is
+  in the sandbox's runtime folder (`$XDG_RUNTIME_DIR/app/com.discordapp.Discord`, `snap.discord`) rather than in
+  `$XDG_RUNTIME_DIR` itself; before, they said Discord was not running. Sandbox folders are looked for only under
+  `$XDG_RUNTIME_DIR`, which only you can write; without it (macOS) the one folder as before, and there only a socket
+  your own account made is used, since anyone can create one in `/tmp`. ([mikicolmena](https://github.com/mikicolmena))
+
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every
   5 seconds, and the log notes it once: the wait starts over after a connection has held for a minute or when the
