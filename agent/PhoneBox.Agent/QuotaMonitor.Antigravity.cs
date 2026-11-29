@@ -232,16 +232,17 @@ public sealed partial class QuotaMonitor
     internal const string AntigravityCredentialTarget = "gemini:antigravity";
 
     /// <summary>
-    /// Whether agy has a sign-in on this computer, where that can be told without running it: on Windows, whether
-    /// Credential Manager holds <see cref="AntigravityCredentialTarget"/> (only its presence is checked; the secret is
-    /// freed unread). Null elsewhere.
+    /// Whether agy is known to have a sign-in in the system keyring: on Windows, whether Credential Manager holds
+    /// <see cref="AntigravityCredentialTarget"/> (only its presence is checked; the secret is freed unread). Null when
+    /// that can't be told (elsewhere, or no such entry: agy may keep a sign-in in its own files instead), and the CLI
+    /// is then run the cautious way.
     /// </summary>
     private static bool? AntigravitySignedInHere()
     {
         if (!OperatingSystem.IsWindows()) return null;
         try
         {
-            if (!CredReadW(AntigravityCredentialTarget, 1 /* CRED_TYPE_GENERIC */, 0, out var credential)) return false;
+            if (!CredReadW(AntigravityCredentialTarget, 1 /* CRED_TYPE_GENERIC */, 0, out var credential)) return null;
             CredFree(credential);
             return true;
         }
@@ -280,6 +281,13 @@ public sealed partial class QuotaMonitor
             {
                 start.Environment["SSH_CONNECTION"] = "127.0.0.1 1 127.0.0.1 22";
                 start.Environment["SSH_CLIENT"] = "127.0.0.1 1 22";
+            }
+            else
+            {
+                // an agent started from an SSH session would pass its own markers on
+                start.Environment.Remove("SSH_CONNECTION");
+                start.Environment.Remove("SSH_CLIENT");
+                start.Environment.Remove("SSH_TTY");
             }
             return start;
         }
