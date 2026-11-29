@@ -705,7 +705,7 @@ export async function loadWeather(force = false) {
   if (!force && cached && cached.key === key && Date.now() - cached.at < 14 * 60_000) return;
   // only while a page shows the weather or AOD is on (PRIVACY.md): no widget, no request with the location;
   // also wait for the first agent config when no cached config exists, so FALLBACK_PAGES never leaks default coordinates
-  if (!(anyNeeds('weather') || aodOn) || (!PREVIEW && cfgVersion === null && !store.get('cfg', null))) return;
+  if (!(anyNeeds('weather') || aodWeatherWanted()) || (!PREVIEW && cfgVersion === null && !store.get('cfg', null))) return;
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,apparent_temperature,weather_code,is_day' +
@@ -1925,10 +1925,11 @@ export function runUpdate(m, kind, background = false) {
 }
 
 /** Delivers fresh data to the widgets on the visible pages; the others catch up when they come into view. */
-export function emit(kind) {
+export function emit(kind, alarmsOnly = false) {
   const act = activeSet();
   for (const m of mounted) {
     if (!m.def.needs.includes(kind)) continue;
+    if (alarmsOnly) { if (m.def.always && kind === 'tick') runUpdate(m, kind, true); continue; }
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
     if (act.has(m.pi)) runUpdate(m, kind);
     else if (m.def.always && kind === 'tick') runUpdate(m, kind, true);
@@ -2978,6 +2979,13 @@ export function setAod(on) {
   renderAodBtn();
 }
 
+/** A timer or Pomodoro going off under AOD lights the screen for a minute, like a permission prompt; then AOD comes back. */
+export function alarmWake() {
+  if (!aodOn || !nightOn) return;
+  wakeUntil = Date.now() + 60_000;
+  setNight(false);
+}
+
 // A tap in AOD shows the way out for a few seconds instead of waking the page, so a hand on the desk can't end it.
 function showAodExit() {
   const b = $('nAodExit');
@@ -2986,10 +2994,15 @@ function showAodExit() {
   aodExitTimer = setTimeout(() => { b.hidden = true; }, 5000);
 }
 
+// AOD's weather line needs a place: without one it is neither shown nor asked for (PRIVACY.md).
+function aodWeatherWanted() {
+  const w = cfg.weather;
+  return aodOn && !!w?.city && Number.isFinite(w.lat) && Number.isFinite(w.lon);
+}
+
 // The weather line under the night clock, only in AOD and only with a place set; no forecast, no line (never an error).
 function renderAodWeather() {
-  const w = cfg.weather;
-  const l = aodOn && w?.city && Number.isFinite(w.lat) && Number.isFinite(w.lon) ? wxLines() : null;
+  const l = aodWeatherWanted() ? wxLines() : null;
   const el = $('nWx');
   el.hidden = !l;
   if (l) el.replaceChildren(h('span', 'nwx-icon', emo(l.icon)), h('span', 'nwx-temp', l.temp), h('span', 'nwx-desc', l.desc));
@@ -3139,6 +3152,8 @@ export function tick() {
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
   applyPageBar();
   if (!nightOn) { emit('tick'); updatePhotoBg(); }
+  // AOD can stay up for hours: a timer or Pomodoro set before it must still go off (alarmWake lights the screen)
+  else if (aodOn) emit('tick', true);
   setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
 }
 

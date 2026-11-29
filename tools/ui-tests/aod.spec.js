@@ -9,18 +9,18 @@ const FORECAST = {
 
 // A page with no weather widget on it, the night schedule off and the clock at noon: only AOD can bring the night
 // screen up, and only AOD asks for the weather.
-async function open(page, weather = { city: 'Testville', lat: 1.5, lon: 2.5, unit: 'celsius', model: '' }) {
+async function open(page, weather = { city: 'Testville', lat: 1.5, lon: 2.5, unit: 'celsius', model: '' }, extra = []) {
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   page.weatherAsked = 0;
   await page.route('https://api.open-meteo.com/**', (route) => { page.weatherAsked++; return route.fulfill({ json: FORECAST }); });
   await page.goto('/panel/style.css');
-  await page.evaluate((weather) => {
+  await page.evaluate(([weather, extra]) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
       night: { enabled: false }, rules: [], shortcuts: [], weather, display: { idleReturnSec: 0 },
-      pages: [{ id: 'one', title: 'One', widgets: [{ id: 'n1', type: 'note', x: 0, y: 0, w: 12, h: 6, options: { text: 'Page one' } }] }],
+      pages: [{ id: 'one', title: 'One', widgets: [{ id: 'n1', type: 'note', x: 0, y: 0, w: 6, h: 6, options: { text: 'Page one' } }, ...extra] }],
     }));
-  }, weather);
+  }, [weather, extra]);
   await page.goto('/panel/');
   await expect(page.locator('.w-note').first()).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/(^|\s)night($|\s)/);
@@ -94,6 +94,8 @@ test('with no place set there is no weather line and no request', async ({ page 
   await open(page, { city: '', unit: 'celsius', model: '' });
   await turnOn(page);
   await expect(page.locator('#nWx')).toBeHidden();
+  await page.clock.runFor(2_000);
+  expect(page.weatherAsked).toBe(0);
 });
 
 test('a storage that cannot be read means AOD is off', async ({ page }) => {
@@ -106,4 +108,15 @@ test('a storage that cannot be read means AOD is off', async ({ page }) => {
   await page.reload();
   await expect(page.locator('.w-note').first()).toBeAttached();
   await expect(night(page)).not.toHaveClass(NIGHT);
+});
+
+test('a timer that ends under AOD lights the screen, then AOD comes back', async ({ page }) => {
+  await open(page, undefined, [{ id: 't1', type: 'timer', x: 6, y: 0, w: 6, h: 6, options: { presets: '1' } }]);
+  await page.locator('.chip-btn', { hasText: '1m' }).click();
+  await turnOn(page);
+  await page.clock.runFor(62_000);
+  await expect(night(page)).not.toHaveClass(NIGHT);
+  await expect(page.locator('#toast')).toContainText('Time is up');
+  await page.clock.runFor(62_000);
+  await expect(night(page)).toHaveClass(NIGHT);
 });
