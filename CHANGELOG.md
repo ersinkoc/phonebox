@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Linux: **"An app is in front" rules work on KDE Plasma under Wayland.** xdotool can't see Wayland windows, so the rule
+  never fired there. While an enabled rule asks, a small KWin script (loaded with `busctl`, under a fixed name) reports
+  the active window's app id (`resourceClass`, never its title) as a D-Bus call that `dbus-monitor` watches for, matched
+  to KWin as the sender and to PhoneBox's own interface. It is unloaded ten seconds after the last ask and when the
+  agent stops; nothing new is installed. Other Wayland desktops still have no way to tell. ([mikicolmena](https://github.com/mikicolmena))
 - Linux: app icons come from the icon theme you use and from SVG icons. Most KDE and GNOME apps (Konsole, Dolphin, System
   Settings, Files…) ship only an SVG, so their shortcuts and processes had no icon; the agent now draws it at 64 px with
   `rsvg-convert` (package `librsvg2-bin`) or ImageMagick when either is installed. It looks in KDE's chosen theme
