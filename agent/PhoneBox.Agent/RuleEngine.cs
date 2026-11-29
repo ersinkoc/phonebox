@@ -464,8 +464,20 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
 #else
-    /// <summary>KDE Plasma under Wayland: KWin reports the window in front (made on the first ask, null elsewhere).</summary>
-    private readonly Lazy<KWinFrontWindow?> _kwin = new(KWinFrontWindow.TryCreate);
+    /// <summary>KDE Plasma under Wayland: KWin reports the window in front. Made on an ask; while this isn't (yet) such a
+    /// session it is looked for again every 30 s, since an agent started at login can see the session only later.</summary>
+    private KWinFrontWindow? _kwin;
+    private long _kwinLookedAt = long.MinValue / 2;
+
+    private KWinFrontWindow? KWin()
+    {
+        if (_kwin is null && Environment.TickCount64 - _kwinLookedAt >= 30_000)
+        {
+            _kwinLookedAt = Environment.TickCount64;
+            _kwin = KWinFrontWindow.TryCreate();
+        }
+        return _kwin;
+    }
 
     private string? FrontAppOs()
     {
@@ -476,12 +488,12 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             return Sh.Run("osascript", "-e", "tell application \"System Events\" to get name of first process whose frontmost is true")?.Trim() is { Length: > 0 } app ? app : null;
         if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null)
             return Sh.Run("xdotool", "getactivewindow", "getwindowclassname")?.Trim() is { Length: > 0 } cls ? cls : null;
-        return _kwin.Value?.Current() is { Length: > 0 } front ? front : null;
+        return KWin()?.Current() is { Length: > 0 } front ? front : null;
     }
 
     public override void Dispose()
     {
-        if (_kwin.IsValueCreated) _kwin.Value?.Dispose(); // unloads the KWin script when the agent stops
+        _kwin?.Dispose(); // unloads the KWin script when the agent stops
         base.Dispose();
     }
 #endif
