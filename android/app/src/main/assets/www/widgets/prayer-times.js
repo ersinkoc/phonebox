@@ -54,10 +54,14 @@ function sunPosition(jd) {
 }
 
 function parseCoord(value, min, max) {
-  if (value === null || value === undefined || value === '') return null;
-  const n = typeof value === 'number' ? value : Number(String(value).trim());
-  if (!Number.isFinite(n) || n < min || n > max) return null;
-  return n;
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= min && value <= max ? value : null;
+  }
+  const s = String(value).trim();
+  if (s === '') return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
 /**
@@ -190,20 +194,37 @@ const ALL_KEYS = [
 ];
 
 /**
- * Find the next upcoming prayer from `now`, rolling over to tomorrow's Fajr after Isha.
+ * Find the earliest upcoming prayer strictly after `now`, checking previous, current, and next
+ * calendar dates so post-midnight Isha (e.g. high-latitude summer) and after-Isha rollover both work.
  */
 export function nextPrayer(now, lat, lon, options) {
+  const prevDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0, 0);
+  const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
+  const prev = computePrayerTimes(prevDay, lat, lon, options);
   const today = computePrayerTimes(now, lat, lon, options);
-  for (let i = 0; i < PRAYER_KEYS.length; i++) {
-    const key = PRAYER_KEYS[i][0];
-    const label = PRAYER_KEYS[i][1];
-    if (today[key].getTime() > now.getTime()) {
-      return { key, label, time: today[key], today, tomorrow: false };
+  const next = computePrayerTimes(nextDay, lat, lon, options);
+
+  const nowMs = now.getTime();
+  let best = null;
+  const sets = [
+    [prev, false],
+    [today, false],
+    [next, true],
+  ];
+  for (let s = 0; s < sets.length; s++) {
+    const times = sets[s][0];
+    const isTomorrow = sets[s][1];
+    for (let i = 0; i < PRAYER_KEYS.length; i++) {
+      const key = PRAYER_KEYS[i][0];
+      const label = PRAYER_KEYS[i][1];
+      const t = times[key];
+      const ms = t.getTime();
+      if (ms > nowMs && (!best || ms < best.time.getTime())) {
+        best = { key, label, time: t, today, tomorrow: isTomorrow };
+      }
     }
   }
-  const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
-  const tomorrowTimes = computePrayerTimes(nextDay, lat, lon, options);
-  return { key: 'fajr', label: 'Fajr', time: tomorrowTimes.fajr, today, tomorrow: true };
+  return best || { key: 'fajr', label: 'Fajr', time: next.fajr, today, tomorrow: true };
 }
 
 export function formatCountdown(ms) {

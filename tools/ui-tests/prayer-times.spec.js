@@ -134,14 +134,21 @@ test('countdown crosses midnight to tomorrow Fajr and location validation reject
     const late = new Date(2026, 2, 21, 23, 30, 0);
     const np = nextPrayer(late, 30.0444, 31.2357, { method: 'egypt', tzHours: 2 });
     const diffMs = np.time.getTime() - late.getTime();
+    // 00:05 in Oslo summer -> previous day's post-midnight Isha (~00:11) must be selected before today's Fajr
+    const osloAfterMidnight = new Date(2026, 5, 22, 0, 5, 0);
+    const osloNext = nextPrayer(osloAfterMidnight, 59.9139, 10.7522, { method: 'mwl', highLat: 'angle', tzHours: 2 });
     return {
       key: np.key,
       tomorrow: np.tomorrow,
       nextDay: np.time.getDate(),
       countdown: formatCountdown(diffMs),
       diffHours: diffMs / 3600000,
+      osloNextKey: osloNext.key,
+      osloNextTomorrow: osloNext.tomorrow,
       coordsWeather: resolveCoords({}, { lat: 30.0444, lon: 31.2357 }),
       coordsOverride: resolveCoords({ lat: '21.4225', lon: '39.8262' }, { lat: 30.0444, lon: 31.2357 }),
+      coordsZero: resolveCoords({ lat: '0', lon: '0' }, {}),
+      coordsWhitespace: resolveCoords({ lat: '30', lon: '   ' }, { lat: 30.0444, lon: 31.2357 }),
       coordsOutOfRange: resolveCoords({ lat: '95', lon: '10' }, { lat: 30.0444, lon: 31.2357 }),
       coordsPartial: resolveCoords({ lat: '30', lon: '' }, { lat: 30.0444, lon: 31.2357 }),
       coordsMissing: resolveCoords({}, {}),
@@ -154,8 +161,12 @@ test('countdown crosses midnight to tomorrow Fajr and location validation reject
   expect(out.diffHours).toBeGreaterThan(4.5);
   expect(out.diffHours).toBeLessThan(5.5);
   expect(out.countdown).toMatch(/^0[45]:\d{2}:\d{2}$/);
+  expect(out.osloNextKey).toBe('isha');
+  expect(out.osloNextTomorrow).toBe(false);
   expect(out.coordsWeather).toEqual({ lat: 30.0444, lon: 31.2357 });
   expect(out.coordsOverride).toEqual({ lat: 21.4225, lon: 39.8262 });
+  expect(out.coordsZero).toEqual({ lat: 0, lon: 0 });
+  expect(out.coordsWhitespace).toBeNull();
   expect(out.coordsOutOfRange).toBeNull();
   expect(out.coordsPartial).toBeNull();
   expect(out.coordsMissing).toBeNull();
