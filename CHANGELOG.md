@@ -7,11 +7,29 @@
   Authority, Umm al-Qura with 120-minute Isha in Ramadan (90 where the phone's WebView lacks the Islamic calendar), Diyanet, Karachi), Standard / Hanafi Asr, high-latitude
   fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
   coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
+- Linux: the app mixer no longer lists **speech-dispatcher-dummy**. Speech-dispatcher's placeholder module (no speech
+  synthesizer set up) holds a silent stream open for as long as the daemon runs; a real voice such as espeak-ng is
+  still listed (#915, [mikicolmena](https://github.com/mikicolmena)).
+- Linux, Now Playing follow-up to #833: the player shown and the snapshot the phone sees are published as one value,
+  so a pause or a button can no longer reach a player that a poll switched to between two reads (#913,
+  [mikicolmena](https://github.com/mikicolmena)).
+- Agent: a helper tool's pipes (`pactl`, `playerctl`, `busctl` and the others run through the same runner) are closed as
+  soon as the tool returns, instead of when the garbage collector next runs (#912, [mikicolmena](https://github.com/mikicolmena)).
 - Windows: the Antigravity quota card works again with a signed-in Antigravity CLI. Since 0.10.0 the agent ran `agy`
   as if over SSH, so that a CLI without a sign-in would not open a browser (#861), but agy then skips Windows
   Credential Manager, where its sign-in is kept, and the card said "Not signed in to Antigravity CLI". Now the agent
   checks whether Credential Manager holds agy's sign-in (`gemini:antigravity`, its presence only) and then runs agy as
   it is; without one, agy runs as before, so a CLI without a sign-in still doesn't open a browser.
+- Linux: **Listen to PC audio** works, behind its own **Allow PC audio listening** switch on Linux
+  (`controls.linuxListening`, off by default, so an `allowListening` turned on before Linux could listen does not start
+  capture; the hint says KDE Plasma's tray shows it as microphone use, in all 24 languages). It streams the default
+  output's monitor through `parec` (PipeWire only; the capture is never moved or first linked to a microphone) as
+  16-bit stereo, without the silence, at most to two phones, as on Windows; parec stops as soon as the phone leaves, and
+  a slow phone's oldest packets are dropped. On both systems the agent now listens only for a phone that shows a
+  Listen to PC audio widget on an enabled page (the panel names it with `widget=`), and PRIVACY.md has a row for
+  listening. **Listening needs the updated phone app:** the panel ships in the app, and an older one doesn't name its
+  widget, so with only the agent updated it gets "Listening is unavailable", on Windows too, until the app is updated
+  (#855, [mikicolmena](https://github.com/mikicolmena)).
 - Windows: monitors are asked for their brightness (DDC/CI) only while a **Display brightness** widget is on an
   enabled page. Before, any Control Deck widget on screen, such as a volume or the mixer, or the open settings page
   asked every 30 seconds, and some monitors and drivers blank the screen for a moment on that traffic. The monitor list
