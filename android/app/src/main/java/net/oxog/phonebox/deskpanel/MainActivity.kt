@@ -535,6 +535,69 @@ class MainActivity : Activity(), SensorEventListener {
         listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach { getButton(it)?.isAllCaps = false }
     }
 
+    /**
+     * Connection settings (the page overview's Wi-Fi button): the addresses this phone tries for the active computer,
+     * a field for typing the computer's address on the current network, and a search of the phone's own network.
+     */
+    private fun showConnectionSettings() {
+        if (isFinishing || isDestroyed) return
+        val context = pairingContext()
+        val info = link.connectionInfo()
+        if (info == null) {
+            AlertDialog.Builder(this).setTitle(context.getString(R.string.conn_title)).setMessage(context.getString(R.string.conn_not_paired))
+                .setPositiveButton(context.getString(R.string.ok), null).setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
+            return
+        }
+        val none = context.getString(R.string.conn_none)
+        val via = when (link.route) {
+            AgentLink.Route.USB -> "USB"
+            AgentLink.Route.WIFI -> "Wi-Fi"
+            AgentLink.Route.NONE -> context.getString(R.string.conn_route_none)
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val input = android.widget.EditText(this).apply {
+            setText(info.manual.joinToString(", "))
+            hint = context.getString(R.string.conn_hint)
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val body = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(TextView(context).apply {
+                text = context.getString(R.string.conn_message, info.name.ifBlank { "PC" }, info.paired.joinToString().ifBlank { none },
+                    info.found ?: none, via)
+            })
+            addView(input)
+        }
+        val reconnect = { stream.stop(); if (resumed) stream.start() }
+        AlertDialog.Builder(this)
+            .setTitle(context.getString(R.string.conn_title))
+            .setView(android.widget.ScrollView(this).apply { addView(body) })
+            .setPositiveButton(context.getString(R.string.conn_save)) { _, _ ->
+                val saved = link.setManualHosts(input.text.toString())
+                Toast.makeText(context, context.getString(if (saved == null) R.string.conn_invalid else R.string.conn_saved), Toast.LENGTH_LONG).show()
+                if (saved != null) reconnect()
+            }
+            .setNeutralButton(context.getString(R.string.conn_search)) { _, _ ->
+                Toast.makeText(context, context.getString(R.string.conn_searching), Toast.LENGTH_LONG).show()
+                Thread {
+                    val found = link.discoverActive()
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        Toast.makeText(context, if (found != null) context.getString(R.string.conn_found, found)
+                            else context.getString(R.string.conn_not_found), Toast.LENGTH_LONG).show()
+                        if (found != null) reconnect()
+                    }
+                }.start()
+            }
+            .setNegativeButton(context.getString(R.string.pair_negative), null)
+            .setOnDismissListener { hideSystemUi() }
+            .show()
+            .pairingButtons(context)
+            .also { it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
+    }
+
     private fun pair(pairing: AgentLink.PairLink, context: Context) {
         Toast.makeText(context, context.getString(R.string.pair_progress, pairing.pc), Toast.LENGTH_SHORT).show()
         Thread {
@@ -1047,6 +1110,12 @@ class MainActivity : Activity(), SensorEventListener {
         /** The computers this phone is paired with (for switching over Wi-Fi). */
         @JavascriptInterface
         fun pcs(key: String): String = if (ok(key)) link.pcsJson() else "[]"
+
+        /** Opens the connection settings: the computer's address on this network, typed or searched for. */
+        @JavascriptInterface
+        fun connectionSettings(key: String) {
+            if (ok(key)) runOnUiThread { showConnectionSettings() }
+        }
 
         /** Switches to another paired computer and reloads the panel from it. */
         @JavascriptInterface
