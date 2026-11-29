@@ -166,10 +166,8 @@ class AgentLink(private val context: Context) {
         return list
     }
 
-    /** Guards [search] and [lastSearch]: several threads fail requests at once (panel, standby probe, trackpad). */
-    private val searchLock = Any()
-    private var search: Pair<String, java.util.concurrent.FutureTask<String?>>? = null
-    private var lastSearch = 0L
+    // The search state (searchLock, search, lastSearch) is in the companion object: one search and one 45 s interval
+    // for the whole app, across AgentLink instances (panel, clipboard service, notifications) and activity restarts.
 
     /** After every address of the active computer failed: search the network in the background, at most every 45 s. */
     private fun maybeDiscover(pc: Pc) {
@@ -236,8 +234,9 @@ class AgentLink(private val context: Context) {
             repeat(candidates.size) {
                 val host = done.poll(15, java.util.concurrent.TimeUnit.SECONDS)?.get() ?: return@repeat
                 synchronized(pcsLock) {
-                    // forgotten while the search ran: its addresses must not come back
-                    if (closed || !stillPaired(pc.id)) return null
+                    // forgotten while the search ran: its addresses must not come back. A closed instance still
+                    // stores the result: the search is shared, and a newer instance may be waiting for it.
+                    if (!stillPaired(pc.id)) return null
                     prefs.edit().putString(foundKey(pc.id), host).apply()
                 }
                 if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
@@ -920,6 +919,14 @@ class AgentLink(private val context: Context) {
         // request means no reuse, and on Android 6 each new TLS connection costs descriptors until the app is killed
         // (#389, #508). Only for the pinned factories: the pinned certificate, not the host name, is the identity.
         private val PINNED_HOSTNAME_VERIFIER = javax.net.ssl.HostnameVerifier { _, _ -> true }
+
+        /**
+         * Guards [search] and [lastSearch]. Process-wide: several threads fail requests at once (panel, standby probe,
+         * trackpad), several AgentLink instances exist, and a recreated activity must not restart the 45 s interval.
+         */
+        private val searchLock = Any()
+        private var search: Pair<String, java.util.concurrent.FutureTask<String?>>? = null
+        private var lastSearch = 0L
 
         private const val USB_PORT = 8765
         private const val USB_BASE = "https://127.0.0.1:$USB_PORT"
