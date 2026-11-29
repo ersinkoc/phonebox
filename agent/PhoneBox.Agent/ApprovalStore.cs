@@ -146,9 +146,9 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
     /// <summary>
     /// The coding agent went on without the phone (the user answered in its own window), so its cards leave the phone
     /// now instead of at their expiry. With a tool and detail, only the card for that request; without, every card of
-    /// the session. Returns how many cards were withdrawn.
+    /// the session, except the cards titled <paramref name="exceptTool"/>. Returns how many cards were withdrawn.
     /// </summary>
-    public int Withdraw(string source, string session, string? tool = null, string? detail = null)
+    public int Withdraw(string source, string session, string? tool = null, string? detail = null, string? exceptTool = null)
     {
         var n = 0;
         foreach (var p in _pending.Values)
@@ -156,6 +156,7 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
             var a = p.Approval;
             if (a.Source != source || a.Session != session) continue;
             if (tool is not null && (a.Tool != tool || a.Detail != detail)) continue;
+            if (exceptTool is not null && a.Tool == exceptTool) continue;
             // AskAsync wakes with no decision, drops the pending entry and tells the phone (approval-done)
             if (!p.Decision.TrySetResult(null)) continue;
             n++;

@@ -1009,6 +1009,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.kiosk.wakeOnUnlock": "ウェイクアップとロック解除: PhoneBox が USB 経由で開くとき、スワイプだけで解除できるロック画面を通過します（PIN、パターン、パスワードは解除されません）",
       "s.kiosk.lockPhoneWithShortcut": "ロックのショートカットで電話をスリープ: ロックのショートカットを実行するたびに電話の画面もオフにします (ADB が必要)",
       "s.claude.shareConversation": "電話で会話を表示 (Claude Code セッションをタップすると、最近のメッセージとステップが表示されます。これはあなたのプロンプトと Claude の返信です。電話にだけ送信されます)",
+      "s.claude.replyOnStop": "Claude Code がターンを終えたら電話から返信 (カードで次の指示を入力できます。返信するか時間切れになるまでセッションは待機します)",
       "s.bridge.title": "スマホブリッジ",
       "s.bridge.hint": "この Mac とペアリングしたスマートフォンの間で、コピーした内容を共有します（デフォルトではオフ）。テキストは PhoneBox 接続を通じて自分のスマートフォンにだけ送られ、保存されません。PhoneBox アプリにも専用の「スマホブリッジ」スイッチがあり、両方をオンにする必要があります。",
       "s.bridge.clipboard": "スマートフォンとクリップボードを共有（プレーンテキスト、双方向）",
