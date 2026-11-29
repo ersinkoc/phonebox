@@ -62,7 +62,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pi.sessions": "Pi सत्र दिखाएँ",
       "s.pi.shareSessionTitles": "फ़ोन पर Pi सत्र के शीर्षक दिखाएँ (Pi हर सत्र के लिए एक शीर्षक लिखता है)",
       "s.gentleShell.title": "Gentle Shell सत्र",
-      "s.gentleShell.hint": "AI सत्र विजेट पर हाल के Gentle Shell सत्र दिखाएँ (डिफ़ॉल्ट रूप से बंद)। Gentle Shell अपना agent फ़ोल्डर रखता है, इसलिए इसके सत्र Pi के सत्रों के बगल में अलग प्रविष्टि के रूप में दिखते हैं। केवल सत्र मेटाडेटा और टोकन गणना रखी जाती है; प्रॉम्प्ट, उत्तर और टूल आर्ग्युमेंट कभी दिखाए, सहेजे या भेजे नहीं जाते।",
+      "s.gentleShell.hint": "AI सत्र विजेट पर हाल के Gentle Shell सत्र दिखाएँ (डिफ़ॉल्ट रूप से बंद)। Gentle Shell अपना agent फ़ोल्डर रखता है, इसलिए इसके सत्र Pi के सत्रों के बगल में अलग प्रविष्टि के रूप में दिखते हैं। केवल सत्र मेटाडेटा और टोकन गणना रखी जाती है; प्रॉम्प्ट, उत्तर और टूल आर्ग्युमेंट कभी दिखाए, सहेजे या भेजे नहीं जाते। (एक ही प्रविष्टि यदि Pi उसी फ़ोल्डर की ओर इंगित करता है।)",
       "s.gentleShell.sessions": "Gentle Shell सत्र दिखाएँ",
       "s.gentleShell.shareSessionTitles": "फ़ोन पर Gentle Shell सत्र शीर्षक दिखाएँ (Gentle Shell हर सत्र के लिए शीर्षक लिखता है)",
       "s.feeds.pastePlaceholder": "यहाँ OPML XML या फ़ीड की पंक्तियाँ चिपकाएँ...\n\nउदाहरण:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",

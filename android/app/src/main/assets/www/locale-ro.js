@@ -62,7 +62,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pi.sessions": "Arată sesiunile Pi",
       "s.pi.shareSessionTitles": "Arată pe telefon titlurile sesiunilor Pi (Pi scrie un titlu pentru fiecare sesiune)",
       "s.gentleShell.title": "Sesiuni Gentle Shell",
-      "s.gentleShell.hint": "Arată sesiunile recente Gentle Shell în widgetul de sesiuni AI (oprit implicit). Gentle Shell folosește propriul folder de agent, așa că sesiunile sale apar ca o intrare separată lângă cele ale Pi. Sunt păstrate doar metadatele sesiunii și contoarele de tokeni; prompturile, răspunsurile și argumentele uneltelor nu sunt niciodată afișate, stocate sau trimise.",
+      "s.gentleShell.hint": "Arată sesiunile recente Gentle Shell în widgetul de sesiuni AI (oprit implicit). Gentle Shell folosește propriul folder de agent, așa că sesiunile sale apar ca o intrare separată lângă cele ale Pi. Sunt păstrate doar metadatele sesiunii și contoarele de tokeni; prompturile, răspunsurile și argumentele uneltelor nu sunt niciodată afișate, stocate sau trimise. (O singură intrare dacă Pi indică același folder.)",
       "s.gentleShell.sessions": "Arată sesiunile Gentle Shell",
       "s.gentleShell.shareSessionTitles": "Arată titlurile sesiunilor Gentle Shell pe telefon (Gentle Shell scrie un titlu pentru fiecare sesiune)",
       "s.feeds.pastePlaceholder": "Lipește aici XML OPML sau linii de fluxuri...\n\nExemple:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinanțe | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",

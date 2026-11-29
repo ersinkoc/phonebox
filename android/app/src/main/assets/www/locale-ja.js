@@ -62,7 +62,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pi.sessions": "Pi のセッションを表示",
       "s.pi.shareSessionTitles": "Pi のセッションのタイトルをスマホに表示（Pi が各セッションにタイトルを付ける）",
       "s.gentleShell.title": "Gentle Shell のセッション",
-      "s.gentleShell.hint": "AI セッションウィジェットに最近の Gentle Shell セッションを表示します（既定ではオフ）。Gentle Shell は独自の agent フォルダーを使うため、そのセッションは Pi のセッションとは別の項目として並びます。保存するのはセッションのメタデータとトークン数だけで、プロンプト、応答、ツールの引数は表示も保存も送信もされません。",
+      "s.gentleShell.hint": "AI セッションウィジェットに最近の Gentle Shell セッションを表示します（既定ではオフ）。Gentle Shell は独自の agent フォルダーを使うため、そのセッションは Pi のセッションとは別の項目として並びます。保存するのはセッションのメタデータとトークン数だけで、プロンプト、応答、ツールの引数は表示も保存も送信もされません。（Pi が同じフォルダーを指している場合は 1 件のみ表示されます。）",
       "s.gentleShell.sessions": "Gentle Shell のセッションを表示",
       "s.gentleShell.shareSessionTitles": "Gentle Shell のセッションタイトルをスマートフォンに表示（Gentle Shell がセッションごとにタイトルを書き込みます）",
       "s.feeds.pastePlaceholder": "OPML XML またはフィードの行をここに貼り付け...\n\n例:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",

@@ -62,7 +62,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pi.sessions": "Zobrazovat relace Pi",
       "s.pi.shareSessionTitles": "Zobrazovat názvy relací Pi v telefonu (Pi vytvoří název pro každou relaci)",
       "s.gentleShell.title": "Relace Gentle Shell",
-      "s.gentleShell.hint": "Zobrazí nedávné relace Gentle Shell v widgetu relací AI (ve výchozím nastavení vypnuto). Gentle Shell používá vlastní složku agenta, takže jeho relace jsou samostatná položka vedle relací Pi. Ukládají se pouze metadata relace a počítadla tokenů; zadání, odpovědi a argumenty nástrojů se nikdy nezobrazují, neukládají ani neodesílají.",
+      "s.gentleShell.hint": "Zobrazí nedávné relace Gentle Shell v widgetu relací AI (ve výchozím nastavení vypnuto). Gentle Shell používá vlastní složku agenta, takže jeho relace jsou samostatná položka vedle relací Pi. Ukládají se pouze metadata relace a počítadla tokenů; zadání, odpovědi a argumenty nástrojů se nikdy nezobrazují, neukládají ani neodesílají. (Jeden záznam, pokud Pi ukazuje na stejnou složku.)",
       "s.gentleShell.sessions": "Zobrazit relace Gentle Shell",
       "s.gentleShell.shareSessionTitles": "Zobrazit názvy relací Gentle Shell v telefonu (Gentle Shell píše název pro každou relaci)",
       "s.feeds.pastePlaceholder": "Sem vložte XML OPML nebo řádky kanálů...\n\nPříklady:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",
