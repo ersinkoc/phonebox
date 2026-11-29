@@ -85,6 +85,10 @@ internal interface IDeckNative : IDisposable
     /// <summary>A phone is about to show the audio: a backend that meters on demand (parec on Linux) starts its meters
     /// for a few seconds. Windows reads the levels from Core Audio on every listing.</summary>
     void WantLevels() { }
+    /// <summary>The devices and application streams with their peaks, for the phone's meters between state requests:
+    /// cheap enough to read ten times a second, and never starting anything. Windows reads them from Core Audio with
+    /// the listing; Linux reads only the meters already running.</summary>
+    DeckAudio? Levels() => Audio();
     IReadOnlyList<DeckMonitor> Monitors();
     bool Brightness(string id, int value);
     IReadOnlyList<DeckItem> PowerPlans();

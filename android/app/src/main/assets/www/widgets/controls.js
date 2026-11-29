@@ -1,4 +1,4 @@
-import { API, PANEL_HEADERS, api, applyState, bridge, buzz, D, evSeq, fmtTime, h, en, haptic, icon, toast, store, t, tp, tpv } from '../main.js';
+import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -102,6 +102,31 @@ export const meterLevel = peak => { const p = Number(peak) || 0; return p > 0 ? 
 function showLevel(e, peak) { e.firstChild.style.clipPath = `inset(0 ${((1 - meterLevel(peak)) * 100).toFixed(1)}% 0 0)`; }
 function meter(value) { const e = h('div', 'deck-meter', h('i')); showLevel(e, value); return e; }
 
+// Between the state requests (about once a second) the meters move with /controls/levels: only the ids and peaks,
+// one shared reading on the agent (#793). It is asked about ten times a second, and only while a meter widget is on
+// the page on screen, the app is in front and the panel is neither on its night screen nor dimmed; after an error it
+// backs off (up to 5 s) instead of asking again at 10 Hz. A widget's own update (each tick) starts it again.
+const meterViews = new Set();
+let levelsTimer = 0, levelsDelay = 100;
+export const levelsWanted = () => !idle() && !nightOn && !dimmed
+  && [...meterViews].some(v => v.page && pages[curPage]?.id === v.page.id && v.box.isConnected);
+function kickLevels() { if (!levelsTimer && levelsWanted()) levelsTimer = setTimeout(pollLevels, levelsDelay); }
+async function pollLevels() {
+  levelsTimer = 0;
+  if (!levelsWanted()) return;
+  try {
+    const data = await api('/controls/levels', 'GET', 2000);
+    levelsDelay = 100;
+    const peaks = new Map();
+    for (const d of data?.devices || []) peaks.set('d:' + d.id, d.peak);
+    for (const s of data?.sessions || []) peaks.set('s:' + s.id, s.peak);
+    for (const v of meterViews) for (const e of v.box.querySelectorAll('.deck-meter[data-level]')) {
+      if (peaks.has(e.dataset.level)) showLevel(e, peaks.get(e.dataset.level));
+    }
+  } catch (_) { levelsDelay = Math.min(levelsDelay * 2, 5000); }
+  kickLevels();
+}
+
 // The device list, the microphone, per-app volume and switching devices need the agent's full audio backend: Windows
 // Core Audio, or pactl on Linux. Without one (macOS, or Linux without pactl) the agent reports only the system output
 // ("default"), so these say so instead of showing an empty list (#613). When the backend is there but did not answer
@@ -141,6 +166,7 @@ function audioView(box, options, mode) {
         const name = h('div', 'deck-channel-name', item.name);
         const signal = meter(item.peak);
         const kind = mode === 'app' || mode === 'apps' ? 'session' : 'device';
+        signal.dataset.level = (kind === 'session' ? 's:' : 'd:') + item.id; // the id /controls/levels answers with
         const controls = slider(tpv('{name} volume', { name: item.name }), value => deckCommand(kind, { id: item.id, value }));
         const mute = button('', () => deckCommand(kind, { id: item.id, muted: !row.item.muted }), 'Mute ' + item.name);
         mute.classList.add('deck-mute');
@@ -637,8 +663,10 @@ function listening(box) {
 export function registerDeckWidget(type, title, mode = type) {
   W[type] = {
     needs: ['tick'],
-    create(box, { o }) {
+    create(box, { o, page }) {
       box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en(title)));
+      const meterView = METER_TYPES.has(type) ? { box, page } : null;
+      if (meterView) meterViews.add(meterView);
       let render = null, component = null, alive = true, loading = false;
       if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, o, mode);
       else if(mode === 'external-mixer')render=mixerView(box,o);
@@ -689,11 +717,11 @@ export function registerDeckWidget(type, title, mode = type) {
         async update() {
           if (loading || !alive || (!render && !component)) return;
           loading = true;
-          try { const data = await deckState(false, METER_TYPES.has(type)); if (alive) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); } }
+          try { const data = await deckState(false, METER_TYPES.has(type)); if (alive) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
           catch (_) { if (alive) box.classList.add('deck-offline'); }
           finally { loading = false; }
         },
-        destroy() { alive = false; component?.destroy(); },
+        destroy() { alive = false; component?.destroy(); if (meterView) meterViews.delete(meterView); },
       };
     },
   };

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Control Deck: the **level meters move smoothly**. Between the state requests (about once a second) the phone asks
+  `GET /api/controls/levels` about ten times a second: only the ids and peaks the state already sends, allowed over
+  Wi-Fi like the state, served to every phone from one reading kept for 100 ms. It asks only while a widget with
+  meters is on the page on screen and the app is in front, not on the night screen or while dimmed, and backs off up to
+  5 s after an error. On Linux the answer comes from the meters already running (the last 150 ms of each), so asking
+  starts no `pactl` or `parec`. ([mikicolmena](https://github.com/mikicolmena))
+
 - Linux: the Control Deck's **level meters** can move, with **Show sound levels on Linux** (Control Deck settings, off
   by default, since KDE Plasma's tray shows the captures as microphone use). While an enabled page holds a widget that draws meters and the
   phone's deck widgets ask for levels, the agent reads the level of each output and playing application stream with

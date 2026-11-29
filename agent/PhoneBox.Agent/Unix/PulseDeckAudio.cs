@@ -52,6 +52,26 @@ internal sealed partial class PulseDeckAudio(Func<IReadOnlyList<string>, string?
 
     public void Dispose() => meters?.Dispose();
 
+    /// <summary>
+    /// The last listing with each running meter's latest peak (<see cref="PulseMeters.Peek"/>), for the phone's meters
+    /// between state requests: no pactl and no parec is started, and nothing is kept alive. Outside the time a phone
+    /// asked for levels (the state request, with "Show sound levels on Linux" on), or without meters, every peak is 0.
+    /// Null until pactl has listed once.
+    /// </summary>
+    public DeckAudio? LevelsNow()
+    {
+        DeckAudio? audio;
+        lock (_cache) audio = _last?.Audio;
+        if (audio is null) return null;
+        var on = meters is not null && _now() < Interlocked.Read(ref _levelsUntil);
+        double Peak(string key) => on ? meters!.Peek(key) ?? 0 : 0;
+        return audio with
+        {
+            Devices = [.. audio.Devices.Select(d => d with { Peak = d.Direction == "output" ? Peak("output:" + d.Id) : 0 })],
+            Sessions = [.. audio.Sessions.Select(x => x with { Peak = x.Active ? Peak("stream:" + x.Id) : 0 })],
+        };
+    }
+
     private static string? Run(string path, IReadOnlyList<string> args)
     {
         try
