@@ -137,7 +137,8 @@ export function computePrayerTimes(date, lat, lon, options) {
   const y = date.getFullYear();
   const m = date.getMonth() + 1;
   const d = date.getDate();
-  const tzHours = typeof o.tzHours === 'number' && Number.isFinite(o.tzHours)
+  const explicitTz = typeof o.tzHours === 'number' && Number.isFinite(o.tzHours);
+  const tzHours = explicitTz
     ? o.tzHours
     : -new Date(y, m - 1, d, 12, 0, 0).getTimezoneOffset() / 60;
 
@@ -207,7 +208,11 @@ export function computePrayerTimes(date, lat, lon, options) {
 
   const adj = method.offsets || {};
   const offset = tzHours - lon / 15;
-  const toDate = (hr, minAdj) => new Date(y, m - 1, d, 0, Math.round((hr + offset) * 60) + (minAdj || 0), 0);
+  // The panel's own zone (the default): built from the UTC instant, since on a DST change day a prayer can fall on
+  // the other side of the change from noon, whose offset was used above. A given tzHours is a fixed offset.
+  const toDate = explicitTz
+    ? (hr, minAdj) => new Date(y, m - 1, d, 0, Math.round((hr + offset) * 60) + (minAdj || 0), 0)
+    : (hr, minAdj) => new Date(Date.UTC(y, m - 1, d, 0, Math.round((hr - lon / 15) * 60) + (minAdj || 0), 0));
 
   return {
     fajr: toDate(times.fajr, adj.fajr),
@@ -377,7 +382,7 @@ W['prayer-times'] = {
         // the countdown targets tomorrow's Fajr, so today's Fajr is not highlighted).
         for (let i = 0; i < keys.length; i++) {
           const key = keys[i][0];
-          rows[key].row.classList.toggle('now', !info.tomorrow && key === info.key);
+          rows[key].row.classList.toggle('now', !info.tomorrow && key === info.key && info.today?.[key]?.getTime() === info.time.getTime());
         }
       },
     };
