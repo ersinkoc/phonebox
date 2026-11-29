@@ -199,8 +199,6 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
   border: 2px solid color-mix(in srgb, var(--k) 45%, transparent); user-select: none;
 }
 .key .ki { font-size: 26px; line-height: 1; }
-/* the picture the user uploaded for the key, in place of the emoji, at the emoji's own size */
-.key .ki img { width: 1em; height: 1em; object-fit: contain; display: block; }
 .key .kl { font-size: 12.5px; font-weight: 500; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .key.add { background: transparent; color: var(--muted); border: 2px dashed var(--line); }
@@ -3763,60 +3761,14 @@ function dragSort(el, arr, done) {
 }
 
 // ---------------------------------------------------------------- shortcuts
-// The picture the user uploaded for each shortcut, by id: its card shows it instead of the emoji, as the phone's key
-// already does. Asked for once and kept — fetch(), not an <img src>, because most shortcuts have no upload at all and a
-// 404 from an <img> would log a console error — and dropped when an upload is added or removed, or the settings reload.
-const deckPics = new Map(); // id -> { url } once it arrived, absent while in flight, { none: true } when there is no upload
-function forgetDeckPics() {
-  for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
-  deckPics.clear();
-}
-function forgetDeckPic(id) {
-  const p = deckPics.get(id);
-  if (p?.url) URL.revokeObjectURL(p.url);
-  deckPics.delete(id);
-}
-/** Fills a card's .ki with the shortcut's emoji, and then with its uploaded picture when the agent has one. */
-function paintDeckIcon(ki, s) {
-  ki.replaceChildren(rich(s.icon || '•'));
-  if (!s.id) return;
-  const known = deckPics.get(s.id);
-  if (known) {
-    if (known.url) ki.replaceChildren(h('img', { src: known.url, alt: '' }));
-    else if (known.waiting) known.waiting.add(ki); // rebuilt while the picture was on its way: paint this one too
-    return;
-  }
-  const mine = { waiting: new Set([ki]) };
-  deckPics.set(s.id, mine);
-  const paint = (url) => { for (const k of mine.waiting) if (k.isConnected) k.replaceChildren(h('img', { src: url, alt: '' })); };
-  // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
-  fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
-    if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (!res.ok) { deckPics.set(s.id, { none: true }); return; }
-    const url = URL.createObjectURL(await res.blob());
-    if (deckPics.get(s.id) !== mine) { URL.revokeObjectURL(url); return; }
-    deckPics.set(s.id, { url });
-    paint(url);
-  }).catch(() => { if (deckPics.get(s.id) === mine) deckPics.set(s.id, { none: true }); });
-}
-/** Repaints one shortcut's card after its icon was uploaded or removed, without rebuilding the grid (and losing focus). */
-function repaintDeckIcon(id) {
-  const i = cfg.shortcuts.findIndex((x) => x.id === id);
-  const k = i < 0 ? null : $('deck').querySelectorAll('.key:not(.add)')[i];
-  if (!k) return;
-  forgetDeckPic(id);
-  paintDeckIcon(k.querySelector('.ki'), cfg.shortcuts[i]);
-}
 function renderDeck() {
   const deck = $('deck');
   deck.style.setProperty('--cols', deckCols());
   deck.textContent = '';
   cfg.shortcuts.forEach((s, i) => {
-    const ki = h('span', { class: 'ki' }, rich(s.icon || '•'));
-    paintDeckIcon(ki, s);
     const k = h('div', { class: 'key' + (i === selKey ? ' sel' : ''), draggable: 'true', 'data-i': i, style: { '--k': s.color || '#6b7280' },
       onclick: () => { selKey = i; renderDeck(); } },
-      ki, h('span', { class: 'kl' }, s.label || '(untitled)'));
+      h('span', { class: 'ki' }, rich(s.icon || '•')), h('span', { class: 'kl' }, s.label || '(untitled)'));
     k.style.setProperty('--k', s.color || '#6b7280');
     dragSort(k, cfg.shortcuts, (from, to) => { selKey = to; renderDeck(); changed(); });
     deck.append(k);
@@ -3927,7 +3879,6 @@ function customIconField(s) {
         if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
         if (j.version) cfgVersion = j.version;
         toast(t('s.k.iconUploaded'));
-        repaintDeckIcon(s.id);
       } catch (err) { toast(err.message, true); }
       refresh();
     } });
@@ -3944,7 +3895,6 @@ function customIconField(s) {
           if (!res.ok) throw new Error(j.error || t('s.k.removeFailed'));
           if (j.version) cfgVersion = j.version;
           toast(t('s.k.iconRemoved'));
-          repaintDeckIcon(s.id);
         } catch (err) { toast(err.message, true); }
         refresh();
       } }, t('s.k.remove'))),
@@ -4055,8 +4005,7 @@ function renderDeckKeysOnly() {
     const k = keys[i];
     if (!k) return;
     k.style.setProperty('--k', s.color || '#6b7280');
-    // the emoji is the fallback: a card whose uploaded picture arrived keeps the picture
-    if (!deckPics.get(s.id)?.url) k.querySelector('.ki').replaceChildren(rich(s.icon || '•'));
+    k.querySelector('.ki').replaceChildren(rich(s.icon || '•'));
     k.querySelector('.kl').textContent = s.label || '(untitled)';
   });
 }
@@ -4776,7 +4725,6 @@ async function load() {
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
   if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
   else localizeCatalog();
-  forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
@@ -4822,7 +4770,7 @@ async function doSave() {
 }
 
 $('save').onclick = save;
-$('revert').onclick = () => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
+$('revert').onclick = () => { cfg = JSON.parse(saved); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
 // Over USB this also wakes the phone and brings the panel to the front (adb); over Wi-Fi the phone switches to the
 // page selected in the editor through the live stream.
 $('openPhone').onclick = async () => {
@@ -4992,7 +4940,6 @@ $('applyJson').onclick = () => {
     cfg = c;
     fillDefaults();
     $('jsonErr').textContent = '';
-    forgetDeckPics();
     renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); toast(t('s.jsonLoaded'));
   }
   catch (e) { $('jsonErr').textContent = e instanceof SyntaxError ? tc('Invalid settings JSON.') : e.message; }

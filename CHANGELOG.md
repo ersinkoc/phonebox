@@ -21,9 +21,6 @@
   no answer before the card's seconds run out, or PhoneBox closed, the call goes ahead as usual, so an unreachable
   phone can never wedge the agent, and reading or any other tool is never sent. Each agent has its own switch and its
   own label on the card.
-- **Shortcuts grid**: a key whose custom icon image was uploaded now shows that picture in Settings › Shortcuts, as
-  the phone's key already did, instead of keeping its emoji; the grid asks only for an uploaded picture, so a
-  program's own icon never stands in for the emoji.
 
 ## 0.10.1 — 2026-11-29
 
