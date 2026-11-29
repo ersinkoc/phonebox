@@ -210,6 +210,7 @@ internal sealed class PortableDeckNative(
     /// <summary>Linux with pactl: the last listing with the running meters' peaks (no pactl, no parec started here).
     /// Without pactl: the system output, whose peak is not read.</summary>
     public DeckAudio? Levels() => pulse is not null ? pulse.LevelsNow() : Audio();
+    public void DropLevels() => pulse?.DropLevels();
     public void Dispose()
     {
         StopSound(null);

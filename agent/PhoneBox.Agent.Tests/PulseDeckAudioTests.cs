@@ -1140,6 +1140,43 @@ public sealed class PulseDeckAudioTests
         finally { Directory.Delete(directory, true); }
     }
 
+    [Fact]
+    public async Task TurningTheSwitchOffStopsTheMetersAtOnce()
+    {
+        long clock = 0;
+        var (meters, started, _) = FakeMeters(() => clock);
+        var directory = Path.Combine(Path.GetTempPath(), "phonebox-levels-off-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "config.json");
+            const string On = """{"controls":{"linuxLevels":true},"pages":[{"id":"audio","enabled":true,"widgets":[{"id":"m","type":"audio-mixer"}]}]}""";
+            File.WriteAllText(path, On);
+            var pulse = new PulseDeckAudio(PactlFor, () => clock, meters);
+            using var media = new MediaMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaMonitor>.Instance);
+            var native = new PortableDeckNative(new AudioControl(), media, _ => null, pulse);
+            var store = new ConfigStore(path);
+            using var deck = new ControlDeck(store, native, Microsoft.Extensions.Logging.Abstractions.NullLogger<ControlDeck>.Instance, () => clock);
+            await deck.Snapshot(CancellationToken.None, levels: true);
+            clock += 1000;
+            await Task.Delay(450);
+            await deck.Snapshot(CancellationToken.None, levels: true);
+            Assert.True(meters.Running > 0);
+            var count = started.Count;
+            // the user turns "Show sound levels on Linux" off
+            Assert.Null(store.Save(On.Replace("\"linuxLevels\":true", "\"linuxLevels\":false")));
+            clock += 1000;
+            await Task.Delay(450);
+            await deck.Snapshot(CancellationToken.None, levels: true); // a phone still asking
+            Assert.Equal(0, meters.Running);                             // stopped now, not after IdleMs
+            clock += 1000;
+            await Task.Delay(450);
+            await deck.Snapshot(CancellationToken.None, levels: true);
+            Assert.Equal(count, started.Count);                          // and nothing new starts
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [Theory]
     [InlineData("""{"controls":{}}""", false)]                      // off by default
     [InlineData("""{"controls":{"linuxLevels":null}}""", false)]    // a hand-edited null reads as off
