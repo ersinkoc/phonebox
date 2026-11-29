@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Control Deck: a **vertical level meter with peak hold**, as the widget option *Level meter* (application mixer,
+  application volume, device volume, channel balance, audio levels): a column at the channel's side that fills upwards
+  on the same dB scale, with a mark that holds the loudest level for 1.5 s and then falls. The bar stays the default.
+  The option is in all 24 languages. ([mikicolmena](https://github.com/mikicolmena))
+
 - Control Deck: the **level meters move smoothly**. Between the state requests (about once a second) the phone asks
   `GET /api/controls/levels` about ten times a second: only the ids and peaks the state already sends, allowed over
   Wi-Fi like the state, served to every phone from one reading kept for 100 ms. It asks only while a widget with

@@ -99,8 +99,29 @@ function slider(label, send, max = 100) {
 // around -20 dBFS (a linear peak of 0.1) then fills two thirds of the bar instead of a tenth.
 export const meterLevel = peak => { const p = Number(peak) || 0; return p > 0 ? Math.max(0, Math.min(1, 1 + 20 * Math.log10(p) / 60)) : 0; };
 // The bar is clipped rather than scaled, so its colours stay put: green up to -12 dB, yellow up to -3 dB, red above.
-function showLevel(e, peak) { e.firstChild.style.clipPath = `inset(0 ${((1 - meterLevel(peak)) * 100).toFixed(1)}% 0 0)`; }
-function meter(value) { const e = h('div', 'deck-meter', h('i')); showLevel(e, value); return e; }
+// The vertical meter (option "Level meter": vertical, #793 step 3) fills upwards and keeps a peak mark: it holds the
+// loudest level for PEAK_HOLD_MS, then falls PEAK_FALL_PER_S of the scale (60 dB) a second, never below the level.
+const PEAK_HOLD_MS = 1500, PEAK_FALL_PER_S = 0.5;
+export function peakHold(hold, level, now) {
+  if (!hold || level >= hold.level) return { level, at: now, shown: level };
+  const since = now - hold.at;
+  const fallen = since <= PEAK_HOLD_MS ? hold.level : hold.level - (since - PEAK_HOLD_MS) / 1000 * PEAK_FALL_PER_S;
+  return { ...hold, shown: Math.max(level, fallen) };
+}
+function showLevel(e, peak) {
+  const level = meterLevel(peak);
+  if (!e.classList.contains('deck-meter-v')) { e.firstChild.style.clipPath = `inset(0 ${((1 - level) * 100).toFixed(1)}% 0 0)`; return; }
+  e.firstChild.style.clipPath = `inset(${((1 - level) * 100).toFixed(1)}% 0 0 0)`;
+  const hold = peakHold(e._hold, level, performance.now());
+  e._hold = hold.shown < hold.level ? hold : { level: hold.shown, at: hold.at, shown: hold.shown };
+  e.lastChild.style.bottom = `${(hold.shown * 100).toFixed(1)}%`;
+  e.lastChild.hidden = hold.shown <= 0;
+}
+function meter(value, vertical = false) {
+  const e = vertical ? h('div', 'deck-meter deck-meter-v', h('i'), h('b')) : h('div', 'deck-meter', h('i'));
+  showLevel(e, value);
+  return e;
+}
 
 // Between the state requests (about once a second) the meters move with /controls/levels: only the ids and peaks,
 // one shared reading on the agent (#793). It is asked about ten times a second, and only while a meter widget is on
@@ -164,7 +185,8 @@ function audioView(box, options, mode) {
       if (!row) {
         const el = h('div', 'deck-channel');
         const name = h('div', 'deck-channel-name', item.name);
-        const signal = meter(item.peak);
+        const signal = meter(item.peak, options.meterStyle === 'vertical');
+        if (options.meterStyle === 'vertical') el.classList.add('deck-vmeter');
         const kind = mode === 'app' || mode === 'apps' ? 'session' : 'device';
         signal.dataset.level = (kind === 'session' ? 's:' : 'd:') + item.id; // the id /controls/levels answers with
         const controls = slider(tpv('{name} volume', { name: item.name }), value => deckCommand(kind, { id: item.id, value }));
