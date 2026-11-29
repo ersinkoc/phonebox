@@ -130,7 +130,8 @@ function meter(value, vertical = false) {
 // backs off (up to 5 s) instead of asking again at 10 Hz. A widget's own update (each tick) starts it again.
 const meterViews = new Set();
 let levelsTimer = 0, levelsDelay = 100, levelsBusy = false; // one request on its way at a time
-const meterShown = v => !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected;
+// a meter in a Smart Stack card that is not the one shown sits in an inert card: it counts as hidden
+const meterShown = v => !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected && !v.box.closest('[inert]');
 export const levelsWanted = () => [...meterViews].some(meterShown);
 function kickLevels() { if (!levelsTimer && !levelsBusy && levelsWanted()) levelsTimer = setTimeout(pollLevels, levelsDelay); }
 async function pollLevels() {

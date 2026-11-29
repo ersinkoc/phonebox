@@ -62,11 +62,25 @@ test('only one levels request is on its way at a time, however slow it is', asyn
       const url = new URL(typeof input === 'string' ? input : input.url, location.href);
       if (!url.pathname.endsWith('/api/controls/levels')) return inner(input, init);
       window.__inFlight++; window.__maxInFlight = Math.max(window.__maxInFlight, window.__inFlight);
-      await new Promise((r) => setTimeout(r, 700)); // slower than the 100 ms between polls and the 1 s ticks
-      window.__inFlight--;
-      return inner(input, init);
+      try {
+        await new Promise((r) => setTimeout(r, 700)); // slower than the 100 ms between polls and the 1 s ticks
+        return await inner(input, init);
+      } finally { window.__inFlight--; } // the whole request, the real fetch included
     };
   });
   await page.waitForTimeout(4000);
   expect(await page.evaluate(() => window.__maxInFlight)).toBe(1);
+});
+
+test('a meter in a Smart Stack card that is not shown asks for no levels', async ({ page }) => {
+  await show(page, [{ id: 'stack', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { widgets: [
+    { id: 'clock', type: 'clock', options: {} }, { id: 'mixer', type: 'audio-mixer', options: {} }] } }]);
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => window.__levels)).toBe(0);
+});
+
+test('the same mixer shown as a Smart Stack card does ask', async ({ page }) => {
+  await show(page, [{ id: 'stack', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { widgets: [
+    { id: 'mixer', type: 'audio-mixer', options: {} }, { id: 'clock', type: 'clock', options: {} }] } }]);
+  await expect.poll(() => page.evaluate(() => window.__levels), { timeout: 10000 }).toBeGreaterThan(3);
 });
