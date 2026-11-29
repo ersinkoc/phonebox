@@ -131,6 +131,8 @@ internal sealed partial class KWinFrontWindow : IDisposable
         _checkedAt = now;
         // owned from the call on: KWin may register it even when the answer is lost, and it must still be unloaded
         _scriptLoaded = true;
+        // and its start counts as pending until it succeeds, so a registration whose answer was lost is still started
+        _startPending = true;
         if (_busctl(["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", _scriptPath, ScriptName]) is null) return;
         RunScripts();
     }
