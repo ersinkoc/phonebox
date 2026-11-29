@@ -25,6 +25,7 @@ public sealed class LinuxIconTests : IDisposable
     [Fact]
     public void AnAppWithOnlyAnSvgIconFindsIt()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         // Dolphin ships hicolor/scalable/apps/org.kde.dolphin.svg and no PNG; Konsole's utilities-terminal is Breeze's
         var dolphin = Put("usr/hicolor/scalable/apps/org.kde.dolphin.svg");
         var terminal = Put("usr/breeze-dark/apps/48/utilities-terminal.svg");
@@ -35,6 +36,7 @@ public sealed class LinuxIconTests : IDisposable
     [Fact]
     public void APngIsPreferredAndSixtyFourPixelsFirst()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         Put("usr/hicolor/scalable/apps/steam.svg"); // within one theme a PNG comes before the SVG
         Put("usr/hicolor/32x32/apps/steam.png");
         var png64 = Put("usr/hicolor/64x64/apps/steam.png");
@@ -44,6 +46,7 @@ public sealed class LinuxIconTests : IDisposable
     [Fact]
     public void TheThemeInUseWinsOverAPngInAnotherTheme()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         // Ubuntu's Yaru has a 48 px utilities-terminal.png; on a Breeze desktop Konsole must look like Breeze's
         Put("usr/Yaru/48x48/apps/utilities-terminal.png");
         var breeze = Put("usr/breeze-dark/apps/48/utilities-terminal.svg");
@@ -53,6 +56,7 @@ public sealed class LinuxIconTests : IDisposable
     [Fact]
     public void TheChosenThemeAndTheUsersFolderComeFirst()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         Put("usr/breeze/apps/48/firefox.svg");
         var dark = Put("usr/breeze-dark/apps/48/firefox.svg");
         Assert.Equal(dark, Find("firefox"));
@@ -64,6 +68,7 @@ public sealed class LinuxIconTests : IDisposable
     [Fact]
     public void AnAbsolutePathIsUsedAsItIsAndNoNameLeavesTheThemes()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         var snap = Put("snap/firefox/current/default256.png");
         Assert.Equal(snap, Find(snap));
         Assert.Null(Find(Put("snap/x/icon.xpm")));             // not a format the phone shows
@@ -76,6 +81,7 @@ public sealed class LinuxIconTests : IDisposable
     [Fact]
     public void AnIconNameWithAnExtensionIsTolerated()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         var png = Put("usr/hicolor/48x48/apps/tool.png");
         Assert.Equal(png, Find("tool.png"));
     }
@@ -85,8 +91,22 @@ public sealed class LinuxIconTests : IDisposable
         Assert.Null(UnixProc.RasterizeSvg(Put("a.svg", Svg), _ => null));
 
     [Fact]
+    public void AnSvgThatCantBeDrawnFallsThroughToThePixmapsPng()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var svg = Put("usr/hicolor/scalable/apps/tool.svg");
+        var png = Put("usr/hicolor/32x32/apps/tool.png");
+        // the 32 px PNG comes before the SVG within hicolor; a lone SVG is followed by what comes after it
+        Assert.Equal([png, svg], UnixProc.FindIcons("tool", [Path.Combine(_root, "usr")], ["hicolor"]));
+        var lone = Put("usr/breeze/apps/48/other.svg");
+        var later = Put("usr/hicolor/48x48/apps/other.png");
+        Assert.Equal([lone, later], UnixProc.FindIcons("other", [Path.Combine(_root, "usr")], ["breeze", "hicolor"]));
+    }
+
+    [Fact]
     public void AnSvgBecomesASixtyFourPixelPng()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         if (!OperatingSystem.IsLinux() || (Sh.Which("rsvg-convert") ?? Sh.Which("magick") ?? Sh.Which("convert")) is null) return; // no converter here
         var png = UnixProc.RasterizeSvg(Put("b.svg", Svg), Sh.Which);
         Assert.NotNull(png);
@@ -98,7 +118,7 @@ public sealed class LinuxIconTests : IDisposable
     public void KdesIconThemeIsReadFromKdeglobals()
     {
         var themes = UnixProc.IconThemes();
-        Assert.Equal("hicolor", themes[^1]); // every app installs into hicolor
+        Assert.Contains("hicolor", themes); // every app installs into hicolor (a kdeglobals may even pick it first)
         Assert.Contains("breeze", themes);
     }
 

@@ -287,13 +287,21 @@ public static class UnixProc
     /// then a scalable SVG (hicolor's <c>scalable/apps</c>, Breeze's <c>apps/48</c>); then /usr/share/pixmaps. Most KDE and GNOME apps ship only SVG, so
     /// without it Konsole, Dolphin or System Settings had no icon. An absolute path is used as it is.
     /// </summary>
-    internal static string? FindIcon(string icon, IReadOnlyList<string> bases, IReadOnlyList<string> themes)
+    internal static string? FindIcon(string icon, IReadOnlyList<string> bases, IReadOnlyList<string> themes) =>
+        FindIcons(icon, bases, themes).FirstOrDefault();
+
+    /// <summary>Every file that could be the icon, best first (<see cref="FindIcon"/>'s order), so an SVG that can't be
+    /// drawn (no converter) falls through to the next one, such as a PNG in /usr/share/pixmaps.</summary>
+    internal static IEnumerable<string> FindIcons(string icon, IReadOnlyList<string> bases, IReadOnlyList<string> themes)
     {
-        if (string.IsNullOrWhiteSpace(icon)) return null;
+        if (string.IsNullOrWhiteSpace(icon)) yield break;
         if (icon.StartsWith('/'))
-            return (icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || icon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
-                && File.Exists(icon) ? icon : null;
-        if (icon.Contains('/') || icon.Contains("..")) return null;
+        {
+            if ((icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || icon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                && File.Exists(icon)) yield return icon;
+            yield break;
+        }
+        if (icon.Contains('/') || icon.Contains('\\') || icon.Contains("..")) yield break;
         // "name.png" in Icon= is tolerated by most desktops
         if (icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || icon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) icon = icon[..^4];
         // theme by theme, as the icon theme spec does: the theme in use wins over a PNG in another (Breeze's own
@@ -303,14 +311,13 @@ public static class UnixProc
             var dirs = bases.Select(root => Path.Combine(root, theme)).Where(Directory.Exists).ToList();
             foreach (var dir in dirs)
                 foreach (var size in PngSizes)
-                    if (Path.Combine(dir, size, "apps", icon + ".png") is var png && File.Exists(png)) return png;
+                    if (Path.Combine(dir, size, "apps", icon + ".png") is var png && File.Exists(png)) yield return png;
             foreach (var dir in dirs)
                 foreach (var rel in SvgFolders)
-                    if (Path.Combine(dir, rel, icon + ".svg") is var svg && File.Exists(svg)) return svg;
+                    if (Path.Combine(dir, rel, icon + ".svg") is var svg && File.Exists(svg)) yield return svg;
         }
         foreach (var ext in new[] { ".png", ".svg" })
-            if (Path.Combine("/usr/share/pixmaps", icon + ext) is var px && File.Exists(px)) return px;
-        return null;
+            if (Path.Combine("/usr/share/pixmaps", icon + ext) is var px && File.Exists(px)) yield return px;
     }
 
     /// <summary>Rasterized SVG icons by file, failures included, so a missing converter is not started again per request.</summary>
@@ -328,9 +335,12 @@ public static class UnixProc
         var output = Path.Combine(Path.GetTempPath(), "phonebox-icon-" + Guid.NewGuid().ToString("N") + ".png");
         try
         {
-            string[]? args = which("rsvg-convert") is { } rsvg ? [rsvg, "-w", "64", "-h", "64", "-o", output, svg]
-                : which("magick") is { } magick ? [magick, "-background", "none", "-density", "384", svg, "-resize", "64x64", "PNG32:" + output]
-                : which("convert") is { } convert ? [convert, "-background", "none", "-density", "384", svg, "-resize", "64x64", "PNG32:" + output]
+            // the file can never be read as an option: "--" ends rsvg-convert's options, and ImageMagick gets an absolute
+            // path behind an explicit "svg:" format (ArgumentList already keeps it from any shell)
+            svg = Path.GetFullPath(svg);
+            string[]? args = which("rsvg-convert") is { } rsvg ? [rsvg, "-w", "64", "-h", "64", "-o", output, "--", svg]
+                : which("magick") is { } magick ? [magick, "-background", "none", "-density", "384", "svg:" + svg, "-resize", "64x64", "PNG32:" + output]
+                : which("convert") is { } convert ? [convert, "-background", "none", "-density", "384", "svg:" + svg, "-resize", "64x64", "PNG32:" + output]
                 : null;
             if (args is null) return null;
             Sh.RunWithTimeout(5000, args[0], args[1..]);
@@ -348,7 +358,9 @@ public static class UnixProc
             if (OperatingSystem.IsLinux())
             {
                 var icon = Desktop.Value.TryGetValue(name, out var d) ? d.Icon : null;
-                return FindIcon(icon ?? name, IconBases(), IconThemes()) is { } file ? ReadIconFile(file) : null;
+                foreach (var file in FindIcons(icon ?? name, IconBases(), IconThemes()))
+                    if (ReadIconFile(file) is { } png) return png;
+                return null;
             }
             if (OperatingSystem.IsMacOS() && path is not null && path.Contains(".app/"))
             {
