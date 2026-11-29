@@ -103,18 +103,19 @@ export const meterLevel = peak => { const p = Number(peak) || 0; return p > 0 ? 
 // loudest level for PEAK_HOLD_MS, then falls PEAK_FALL_PER_S of the scale (60 dB) a second, never below the level.
 const PEAK_HOLD_MS = 1500, PEAK_FALL_PER_S = 0.5;
 export function peakHold(hold, level, now) {
-  if (!hold || level >= hold.level) return { level, at: now, shown: level };
-  const since = now - hold.at;
-  const fallen = since <= PEAK_HOLD_MS ? hold.level : hold.level - (since - PEAK_HOLD_MS) / 1000 * PEAK_FALL_PER_S;
-  return { ...hold, shown: Math.max(level, fallen) };
+  const since = hold ? now - hold.at : 0;
+  const fallen = !hold ? 0 : since <= PEAK_HOLD_MS ? hold.level : hold.level - (since - PEAK_HOLD_MS) / 1000 * PEAK_FALL_PER_S;
+  // a level at or above where the mark is now (held or already falling) is a new peak: it holds from now
+  if (!hold || level >= fallen) return { level, at: now, shown: level };
+  return { ...hold, shown: fallen };
 }
 function showLevel(e, peak) {
   const level = meterLevel(peak);
   if (!e.classList.contains('deck-meter-v')) { e.firstChild.style.clipPath = `inset(0 ${((1 - level) * 100).toFixed(1)}% 0 0)`; return; }
   e.firstChild.style.clipPath = `inset(${((1 - level) * 100).toFixed(1)}% 0 0 0)`;
-  const hold = peakHold(e._hold, level, performance.now());
-  e._hold = hold.shown < hold.level ? hold : { level: hold.shown, at: hold.at, shown: hold.shown };
-  e.lastChild.style.bottom = `${(hold.shown * 100).toFixed(1)}%`;
+  const hold = e._hold = peakHold(e._hold, level, performance.now());
+  // at full scale the 2 px mark stays inside the meter (its overflow is hidden)
+  e.lastChild.style.bottom = `min(${(hold.shown * 100).toFixed(1)}%, calc(100% - 2px))`;
   e.lastChild.hidden = hold.shown <= 0;
 }
 function meter(value, vertical = false) {

@@ -20,13 +20,16 @@ test('the peak mark holds, then falls, never below the level', async ({ page }) 
     const c = peakHold(a, 0.2, 2500);                 // 1 s after the hold: fallen half the scale... down to 0.3
     const d = peakHold(a, 0.5, 2500);                 // never below the level
     const e = peakHold(a, 0.9, 2600);                 // a louder peak takes over
-    return [a.shown, b.shown, c.shown, d.shown, e.shown, e.at];
+    // a peak above the falling mark (but below the old maximum) holds again: 1 at 0, 0.6 at 2.5 s, silence at 2.6 s
+    const f1 = peakHold(null, 1, 0), f2 = peakHold(f1, 0.6, 2500), f3 = peakHold(f2, 0, 2600);
+    return [a.shown, b.shown, c.shown, d.shown, e.shown, e.at, f2.shown, f3.shown];
   });
   expect(marks[0]).toBe(0.8);
   expect(marks[1]).toBe(0.8);
   expect(marks[2]).toBeCloseTo(0.3, 10);
   expect(marks[3]).toBe(0.5);
-  expect(marks.slice(4)).toEqual([0.9, 2600]);
+  expect(marks.slice(4, 6)).toEqual([0.9, 2600]);
+  expect(marks.slice(6)).toEqual([0.6, 0.6]);
 });
 
 test('the bar stays the default', async ({ page }) => {
@@ -48,7 +51,11 @@ test('the vertical meter fills upwards and shows its peak mark', async ({ page }
   expect(top).toBeLessThan(20);
   const mark = channel.locator('.deck-meter-v b');
   await expect(mark).toBeVisible();
-  expect(await mark.evaluate((e) => parseFloat(e.style.bottom))).toBeGreaterThan(75);
+  expect(await mark.evaluate((e) => e.getBoundingClientRect().bottom - e.parentElement.getBoundingClientRect().bottom)).toBeLessThan(-75);
+  // a full-scale peak keeps the mark inside the meter
+  const inside = await mark.evaluate((e) => { e.style.bottom = 'min(100%, calc(100% - 2px))';
+    const m = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(); return m.top >= p.top && m.height > 0; });
+  expect(inside).toBe(true);
   const box = await channel.locator('.deck-meter-v').boundingBox();
   expect(box.height).toBeGreaterThan(box.width * 3); // a column, not a bar
 });
