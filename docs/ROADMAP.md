@@ -218,7 +218,7 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 ## Waiting on a report
 
 - **Screen blackouts with an NVIDIA card while the agent runs** ([#902](https://github.com/ersinkoc/phonebox/issues/902),
-  after [#716](https://github.com/ersinkoc/phonebox/issues/716)): rarer with nvidia-smi off, gone with the agent closed.
+  [#924](https://github.com/ersinkoc/phonebox/issues/924), after [#716](https://github.com/ersinkoc/phonebox/issues/716)): rarer with nvidia-smi off, gone with the agent closed.
   Left are the GPU readings through Windows (`D3DKMT` and the GPU counters, every 2 s, even with LibreHardwareMonitor)
   and monitor brightness over DDC/CI (at most every 30 s, whenever the controls' state is asked for: any Control
   Deck widget on screen, such as a volume or mixer, or the settings page). Whether such a widget is on a page, and
