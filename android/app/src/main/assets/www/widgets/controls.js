@@ -107,13 +107,14 @@ function meter(value) { const e = h('div', 'deck-meter', h('i')); showLevel(e, v
 // the page on screen, the app is in front and the panel is neither on its night screen nor dimmed; after an error it
 // backs off (up to 5 s) instead of asking again at 10 Hz. A widget's own update (each tick) starts it again.
 const meterViews = new Set();
-let levelsTimer = 0, levelsDelay = 100;
+let levelsTimer = 0, levelsDelay = 100, levelsBusy = false; // one request on its way at a time
 const meterShown = v => !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected;
 export const levelsWanted = () => [...meterViews].some(meterShown);
-function kickLevels() { if (!levelsTimer && levelsWanted()) levelsTimer = setTimeout(pollLevels, levelsDelay); }
+function kickLevels() { if (!levelsTimer && !levelsBusy && levelsWanted()) levelsTimer = setTimeout(pollLevels, levelsDelay); }
 async function pollLevels() {
   levelsTimer = 0;
-  if (!levelsWanted()) return;
+  if (levelsBusy || !levelsWanted()) return;
+  levelsBusy = true;
   try {
     const data = await api('/controls/levels', 'GET', 2000);
     levelsDelay = 100;
@@ -124,6 +125,7 @@ async function pollLevels() {
       if (peaks.has(e.dataset.level)) showLevel(e, peaks.get(e.dataset.level));
     }
   } catch (_) { levelsDelay = Math.min(levelsDelay * 2, 5000); }
+  finally { levelsBusy = false; }
   kickLevels();
 }
 

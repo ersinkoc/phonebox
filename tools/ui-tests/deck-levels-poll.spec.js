@@ -51,3 +51,22 @@ test('levels stop while the app is in the background', async ({ page }) => {
   await page.waitForTimeout(2000);
   expect(await page.evaluate(() => window.__levels)).toBe(before);
 });
+
+test('only one levels request is on its way at a time, however slow it is', async ({ page }) => {
+  await show(page, [{ id: 'mixer', type: 'audio-mixer', x: 0, y: 0, w: 12, h: 6, options: {} },
+    { id: 'meter', type: 'audio-meter', x: 0, y: 6, w: 12, h: 3, options: {} }]);
+  await page.evaluate(() => {
+    window.__inFlight = 0; window.__maxInFlight = 0;
+    const inner = window.fetch;
+    window.fetch = async (input, init) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (!url.pathname.endsWith('/api/controls/levels')) return inner(input, init);
+      window.__inFlight++; window.__maxInFlight = Math.max(window.__maxInFlight, window.__inFlight);
+      await new Promise((r) => setTimeout(r, 700)); // slower than the 100 ms between polls and the 1 s ticks
+      window.__inFlight--;
+      return inner(input, init);
+    };
+  });
+  await page.waitForTimeout(4000);
+  expect(await page.evaluate(() => window.__maxInFlight)).toBe(1);
+});
