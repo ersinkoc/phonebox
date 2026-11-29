@@ -34,11 +34,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Claude Code `Stop` hook for WSL sessions** ([#824](https://github.com/ersinkoc/phonebox/issues/824)): the
   reply card for a finished turn shipped for local sessions ([#830](https://github.com/ersinkoc/phonebox/pull/830));
   installing the hook for sessions under WSL comes in a separate pull request.
-- **Answer Claude Code's questions from the phone** ([#874](https://github.com/ersinkoc/phonebox/issues/874)): an
-  `AskUserQuestion` card with Claude's own options as buttons, written back as `updatedInput.answers` from the
-  `PermissionRequest` hook. Its own switch, off by default; a typed answer only behind a second switch, also off by
-  default. One single-choice question only (anything else stays a text card answered on the computer), Claude Code
-  only, and shown working with a real Claude Code run.
 - **Claude logo as text on every phone** ([#887](https://github.com/ersinkoc/phonebox/issues/887)): `✳` followed by
   U+FE0E (text presentation) in the AI quota card and the AI sessions list, so Samsung's emoji font doesn't draw it as
   a green emoji and the logo keeps its orange; the other provider glyphs checked the same way.

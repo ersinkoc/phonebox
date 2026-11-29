@@ -133,8 +133,8 @@ public sealed partial class AppCatalog
         var not = List(notShowIn);
         foreach (var d in desktops)
         {
-            if (only.Contains(d, StringComparer.OrdinalIgnoreCase)) return true;
-            if (not.Contains(d, StringComparer.OrdinalIgnoreCase)) return false;
+            if (only.Contains(d, StringComparer.Ordinal)) return true; // exact, as GLib compares
+            if (not.Contains(d, StringComparer.Ordinal)) return false;
         }
         return onlyShowIn is null;
     }

@@ -199,6 +199,8 @@ public sealed class AppCatalogLinuxTests : IDisposable
     [InlineData("ubuntu:GNOME", "ubuntu;", "GNOME;", true)]
     [InlineData("Unity:GNOME", "GNOME;", null, true)]
     [InlineData("X-Cinnamon", "GNOME;", null, false)]
+    // names compare exactly, as GLib's do: UBUNTU is not ubuntu, so GNOME decides
+    [InlineData("ubuntu:GNOME", "UBUNTU;", "GNOME;", false)]
     public void OnlyShowInAndNotShowInFollowTheSessionsDesktopsInOrder(string session, string? only, string? not, bool shown) =>
         Assert.Equal(shown, AppCatalog.ShownOn(session.Split(':'), only, not));
 
