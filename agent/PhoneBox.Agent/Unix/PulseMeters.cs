@@ -109,8 +109,15 @@ internal sealed class PulseMeters : IDisposable
                 if (_meters.Count >= MaxMeters) return 0;
                 if (_start(args()) is not { } feed) { _retryAt[key] = now + RetryMs; return 0; }
                 meter = new Meter(this, key, feed) { StartedAt = now };
+                try { meter.Run(); }
+                catch
+                {
+                    // no reader thread (out of resources): the capture is stopped, not left running unread
+                    meter.Stop();
+                    _retryAt[key] = now + RetryMs;
+                    return 0;
+                }
                 _meters[key] = meter;
-                meter.Run();
                 _sweep.Change(1000, 1000);
             }
             meter.AskedAt = _now();
@@ -126,6 +133,8 @@ internal sealed class PulseMeters : IDisposable
     {
         lock (_gate) return !_disposed && _meters.TryGetValue(key, out var meter) ? meter.Within(PeekMs) : null;
     }
+    /// <summary>Starts a meter's reader; for tests, one that fails as Thread.Start can when resources run out.</summary>
+    internal Action<ThreadStart> StartReader { get; init; } = read => new Thread(read) { IsBackground = true, Name = "PhoneBox meter" }.Start();
 
     /// <summary>How many meters are running, for the tests.</summary>
     internal int Running { get { lock (_gate) return _meters.Count; } }
@@ -224,7 +233,7 @@ internal sealed class PulseMeters : IDisposable
             }
         }
 
-        public void Run() => new Thread(Read) { IsBackground = true, Name = "PhoneBox meter" }.Start();
+        public void Run() => owner.StartReader(Read);
 
         private void Read()
         {
