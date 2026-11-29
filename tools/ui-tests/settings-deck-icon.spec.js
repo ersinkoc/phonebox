@@ -86,3 +86,36 @@ test('a card rebuilt while its picture is on the way still shows the picture', a
   await page.evaluate(() => window.__releasePicture());
   await expect(cards.nth(0).locator('.ki img')).toBeVisible(); // the card on screen, not the one that was replaced
 });
+
+test('a card asks again after the agent fails, and still shows the emoji meanwhile', async ({ page }) => {
+  await page.goto('/settings/#shortcuts');
+  await page.waitForFunction(() => document.querySelectorAll('#deck .key:not(.add)').length > 0);
+  await page.evaluate(async (picture) => {
+    const real = window.fetch.bind(window);
+    window.__iconAttempts = 0;
+    window.fetch = (url, options) => {
+      const target = String(url);
+      if (!target.includes('/api/shortcuts/icon')) return real(url, options);
+      const q = new URL(target, location.href).searchParams;
+      if (q.get('upload') !== 'true' || q.get('id') !== 'up') return Promise.resolve(new Response('', { status: 404 }));
+      window.__iconAttempts += 1;
+      // the agent is up but has a bad moment: the first answer is a 500, the second one the picture
+      if (window.__iconAttempts === 1) return Promise.resolve(new Response('boom', { status: 500 }));
+      return Promise.resolve(new Response(picture, { headers: { 'Content-Type': 'image/svg+xml' } }));
+    };
+    const cfg = await (await real('/api/settings')).json();
+    cfg.shortcuts = [
+      { id: 'up', label: 'Uploaded', icon: '🎨', color: '#6b7280', cmd: 'builtin:keys' },
+      { id: 'plain', label: 'Emoji', icon: '🎬', color: '#6b7280', cmd: 'builtin:keys' },
+    ];
+    document.getElementById('json').value = JSON.stringify(cfg);
+    document.getElementById('applyJson').click();
+  }, PICTURE);
+  const cards = page.locator('#deck .key:not(.add)');
+  await expect(cards).toHaveCount(2);
+  // a failed request leaves the emoji, and is not remembered as "this key has no upload"
+  await expect(cards.nth(0).locator('.ki svg')).toBeVisible();
+  await cards.nth(1).click();                                  // rebuilds the grid: the card asks again
+  await expect(cards.nth(0).locator('.ki img')).toBeVisible();
+  expect(await page.evaluate(() => window.__iconAttempts)).toBe(2);
+});

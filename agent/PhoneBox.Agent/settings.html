@@ -3787,12 +3787,16 @@ function paintDeckIcon(ki, s) {
   // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
   fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (!res.ok) { deckPics.set(s.id, { none: true }); return; }
+    if (!res.ok) {
+      // a 404 is the agent saying this key has no upload; any other status may pass, so the next card asks again
+      if (res.status === 404) deckPics.set(s.id, { none: true }); else deckPics.delete(s.id);
+      return;
+    }
     const url = URL.createObjectURL(await res.blob());
     if (deckPics.get(s.id) !== mine) { URL.revokeObjectURL(url); return; }
     deckPics.set(s.id, { url });
     paint(url);
-  }).catch(() => { if (deckPics.get(s.id) === mine) deckPics.set(s.id, { none: true }); });
+  }).catch(() => { if (deckPics.get(s.id) === mine) deckPics.delete(s.id); });
 }
 /** Repaints one shortcut's card after its icon was uploaded or removed, without rebuilding the grid (and losing focus). */
 function repaintDeckIcon(id) {
