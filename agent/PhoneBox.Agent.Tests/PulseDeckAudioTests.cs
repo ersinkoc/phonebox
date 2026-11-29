@@ -928,6 +928,9 @@ public sealed class PulseDeckAudioTests
         Assert.Equal(listed, pactl);        // and no pactl
         clock = PulseMeters.IdleMs;         // the phone stopped asking through the state request
         Assert.All(audio.LevelsNow()!.Sessions, x => Assert.Equal(0, x.Peak));
+    }
+
+    [Fact]
     public void AMeterWhoseReaderCannotStartIsStoppedAndRetriedLater()
     {
         long clock = 0;
