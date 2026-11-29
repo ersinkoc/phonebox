@@ -1422,6 +1422,51 @@ W.steam = {
 };
 
 // A short local history of public Steam presence changes (not private chat messages).
+// The phone's own notifications (WhatsApp, Telegram, Instagram, ... as picked on the phone's notification list): the
+// panel runs full screen, so they would go unseen. Read from the phone itself, never sent to the computer for this.
+const PN_APPS = { 'com.whatsapp': ['💬', '#25d366'], 'com.whatsapp.w4b': ['💼', '#25d366'], 'org.telegram.messenger': ['✈️', '#2aabee'],
+  'org.thunderdog.challegram': ['✈️', '#2aabee'], 'com.instagram.android': ['📷', '#e1306c'], 'com.discord': ['🎮', '#5865f2'] };
+W['phone-notifs'] = {
+  needs: ['tick'],
+  create(box, { o }) {
+    let lastKey = '';
+    const read = () => {
+      try { const j = bridge?.phoneNotifications?.(); return j && j !== 'null' ? JSON.parse(j) : null; } catch (_) { return null; }
+    };
+    const render = () => {
+      const list = read();
+      const only = String(o.apps || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const items = (list || []).filter((n) => !only.length || only.includes(n.pkg)).slice(0, Math.max(1, Number(o.limit) || 8));
+      const key = JSON.stringify([list === null, items.map((n) => [n.key, n.title, n.text]), Math.floor(Date.now() / 30000)]);
+      if (key === lastKey) return;
+      lastKey = key;
+      const title = h('div', 'w-title', o.title || 'Notifications');
+      if (list === null) {
+        const hint = h('div', 'empty', bridge ? 'Tap to set up: turn on Show notifications, allow notification access, then pick WhatsApp, Telegram and Instagram' : 'Only on the phone');
+        // the Phone bridge screen holds the switch and the app list; on Windows and Linux its button in the overview is hidden
+        if (bridge?.openBridge) hint.addEventListener('click', () => { haptic(); bridge.openBridge(); });
+        box.replaceChildren(title, hint);
+        return;
+      }
+      if (!items.length) { box.replaceChildren(title, h('div', 'empty', 'No new notifications')); return; }
+      const rows = items.map((n) => {
+        const [emoji, tint] = PN_APPS[n.pkg] || ['🔔', '#8a94a3'];
+        const age = Date.now() - n.time;
+        const row = h('div', 'dc-note',
+          h('b', null, `${emoji} ${n.title || n.app}`),
+          h('span', null, n.text),
+          h('small', null, `${n.app} · ${age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) })}`));
+        row.style.borderLeftColor = tint;
+        return row;
+      });
+      box.replaceChildren(title, h('div', 'dc-notes pn-list', ...rows));
+    };
+    const poll = every(2000, render);
+    render();
+    return { update: () => poll() };
+  },
+};
+
 W['steam-activity'] = {
   needs: ['tick'],
   create(box) {

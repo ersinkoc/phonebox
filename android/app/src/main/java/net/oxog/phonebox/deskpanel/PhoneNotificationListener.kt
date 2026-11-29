@@ -50,6 +50,7 @@ class PhoneNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (!BridgePrefs.notificationsEnabled(this)) return // nothing is read of a notification for the phone's music alone
+        PanelNotifications.removed(sbn.key ?: "${sbn.packageName}|${sbn.id}|${sbn.tag}")
         if (sbn.packageName !in NotificationFilter.IN_CALL_UIS) return
         val key = sbn.key ?: "${sbn.packageName}|${sbn.id}|${sbn.tag}"
         // the call ended: the next one is a new call. On the calls thread, after the updates still waiting there: one handled after
@@ -134,6 +135,9 @@ class PhoneNotificationListener : NotificationListenerService() {
         // one call is sent once: answering, updating or ending it posts the same notification again
         if ((incomingCall || decision == Decision.SEND_AS_MISSED_CALL) && !callKeys.firstTime(info.key)) return
         val category = when { decision == Decision.SEND_AS_MISSED_CALL -> "missed_call"; incomingCall -> "call"; else -> "message" }
+        // the panel's own Phone notifications widget: messages only, from the apps on the list
+        if (category == "message" && !info.ongoing && !info.groupSummary)
+            PanelNotifications.posted(sbn.key ?: info.key, info.pkg, label(info.pkg), info.title, info.text, info.time)
         // only the in-call UI's calls are shown as another app (above): no lookup of the default dialer for every message
         enqueue(app, info, info.key, info.pkg, category, mark, queuedAt)
     }
@@ -218,7 +222,7 @@ class PhoneNotificationListener : NotificationListenerService() {
         fun forgetCalls() = calls.execute { try { callLifetimes.clear() } catch (_: Exception) {} }
 
         /** Forgets what waits for the Mac: called when the switch is turned off, so nothing is sent afterwards. */
-        fun clearPending() = queue.clear()
+        fun clearPending() { queue.clear(); PanelNotifications.clear() }
 
         /**
          * Another computer was chosen or one was forgotten in the panel: what waited was meant for the old one, and the

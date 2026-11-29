@@ -880,6 +880,11 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun phoneAudio(key: String): String = if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.audioJson(applicationContext) else "null"
 
+        /** The phone's own recent notifications from the apps on the notification list (Phone notifications widget). */
+        @JavascriptInterface
+        fun phoneNotifications(key: String): String =
+            if (ok(key) && BridgePrefs.notificationsEnabled(applicationContext)) PanelNotifications.json() else "null"
+
         @JavascriptInterface
         fun phoneVolume(key: String, percent: Int): Boolean = ok(key) && phoneMediaOn() && PhoneMediaMonitor.setVolume(applicationContext, percent)
 

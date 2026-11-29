@@ -1,0 +1,60 @@
+# Your PhoneBox customisations
+
+This copy of PhoneBox has a few changes on top of the upstream project (see the `customise` branch's commit), plus
+setup notes for features PhoneBox already had.
+
+## 1. Now Playing volume changes only the app that plays (code change)
+
+The Now Playing widget's slider and mute button used to change the whole PC's master volume. They now change the
+playing app's own volume in the Windows volume mixer: Chrome for a YouTube video, Spotify for Spotify, Edge, Firefox,
+VLC and so on. If the app that plays has no session in the mixer (or the player can't be matched), the slider falls back
+to the master volume as before. The separate **Volume** (PC) widget still controls the master volume on purpose.
+
+Files: `ControlDeck.MediaVolume.cs`, `Program.cs` (`POST /api/media/volume`, `mediaAudio` in the state),
+`Models.cs`/`MediaMonitor.cs` (the player's app id), `widgets/basic.js`. Tests: `MediaAppVolumeTests.cs`.
+
+## 2. Phone notifications widget (code change)
+
+New widget **Phone notifications** (`phone-notifs`, category *Web & data*). It shows the phone's own recent
+notifications on the panel, since the full-screen panel hides them otherwise.
+
+1. Install the rebuilt APK on the phone.
+2. Add the widget to a page in the editor (`http://127.0.0.1:8765` › Pages).
+3. On the phone, tap the widget (it says *Tap to set up*): turn on **Show notifications**, tap **Allow notification
+   access**, switch PhoneBox on, and in the app list pick **WhatsApp**, **Telegram** and **Instagram**.
+
+The notifications are kept in memory on the phone only (last 30), and one that is read or dismissed leaves the list.
+Optional: the widget's *Only these apps* option takes package names, e.g.
+`com.whatsapp, org.telegram.messenger, com.instagram.android`.
+
+Files: `PanelNotifications.kt`, `PhoneNotificationListener.kt`, `MainActivity.kt` (`phoneNotifications` bridge call),
+`main.js`, `widgets/pc.js`, `widgets.json`.
+
+## 3. Discord mute / unmute with its state (already in PhoneBox)
+
+Use the **Discord current channel** widget (`discord-bar`): its mic button shows muted or unmuted, plus deafen and
+leave. One-time setup (about 5 minutes) is in [docs/DISCORD.md](docs/DISCORD.md): create a Discord application, paste
+its Client ID and secret in Settings › General › Discord, authorize once, then turn on the widget's **Control** option.
+
+## 4. Spotify playlists on a Free account (setup only)
+
+Since February 2026 Spotify's Web API only works for apps whose owner has **Premium**, so PhoneBox's built-in Spotify
+queue/playlist controls can't connect with a Free account. What works on Free:
+
+- **Playlist buttons:** in Settings › Shortcuts add one shortcut per playlist whose command is the playlist's Spotify
+  URI, e.g. `spotify:playlist:37i9dQZF1DXcBWIGoYBM5M` (in Spotify: playlist › ⋯ › Share › Copy link, then take the ID
+  after `/playlist/`). Put them on a page with a Shortcuts widget. A tap opens that playlist in the Spotify desktop app;
+  press play there. Spotify Free doesn't let other programs start a specific song by themselves.
+- **Now Playing** still shows the song and controls play/pause, next, previous and (now) Spotify's own volume.
+
+## 5. Claude projects (setup only)
+
+claude.ai projects have no public API and claude.ai refuses to load inside other apps, so the panel can't list them.
+Add a shortcut whose command is `https://claude.ai/projects` to open them on the PC with one tap. What PhoneBox shows
+natively is your local Claude Code sessions (Sessions widgets) and your Claude usage limits (AI quotas widget).
+
+## Building
+
+- Agent (Windows): `scripts\build.ps1`, or `dotnet run --project agent\PhoneBox.Agent`.
+- Tests: `dotnet test agent\PhoneBox.Agent.Tests --filter MediaAppVolumeTests`.
+- Phone app: `cd android` then `gradlew assembleDebug`, and install `android\app\build\outputs\apk\debug\*.apk`.
