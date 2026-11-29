@@ -187,6 +187,18 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         }
     }
 
+    /// <summary>Stops this monitor's trace session (PresentMon --terminate_existing_session), waiting a few seconds at most.</summary>
+    private void EndSession(string tool)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(tool) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var a in new[] { "--terminate_existing_session", "--session_name", SessionName }) psi.ArgumentList.Add(a);
+            using var stop = Process.Start(psi);
+            if (stop is not null && !stop.WaitForExit(5000)) stop.Kill();
+        }
+        catch (Exception ex) { log.LogDebug("fps: closing the trace session: {Msg}", ex.Message); }
+    }
     private async Task RunPresentMon(string tool, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(tool)
@@ -224,7 +236,10 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         }
         finally
         {
-            try { if (!proc.HasExited) proc.Kill(); } catch { }
+            var killed = false;
+            try { if (!proc.HasExited) { proc.Kill(); killed = true; } } catch { }
+            // a killed PresentMon leaves its Windows trace session running: close it, so none is left behind
+            if (killed) EndSession(tool);
             lock (_gate) { _frames.Clear(); _pids.Clear(); _isGame.Clear(); }
         }
         if (proc.HasExited && proc.ExitCode != 0)
