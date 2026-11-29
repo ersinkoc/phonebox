@@ -3,7 +3,68 @@ using System.Diagnostics;
 namespace PhoneBox.Agent;
 
 public sealed record FpsReading(string App, double Fps, double FrameMs, double Low1Fps);
-public sealed record FpsSnapshot(FpsReading? Game, string? Error, bool ToolFound);
+public sealed record FpsSnapshot(FpsReading? Game, string? Error, bool ToolFound)
+{
+    /// <summary>FPS once a second over the last minute of the game that runs (the widget's sparkline).</summary>
+    public IReadOnlyList<double> History { get; init; } = [];
+    /// <summary>How long the game has been running (from its process start), or null outside a game.</summary>
+    public long? PlayMs { get; init; }
+    /// <summary>The summary of the last game that closed (kept in memory only).</summary>
+    public GameSessionSummary? Last { get; init; }
+}
+
+public sealed record GameSessionSummary(string App, long DurationMs, double AvgFps, double Low1Fps, long EndedAt);
+
+/// <summary>
+/// One game at a time: a sample a second while it runs (for the sparkline and the averages), and a summary once it has
+/// been gone for <see cref="GoneMs"/> (alt-tab and loading screens are not an end). Memory only.
+/// </summary>
+internal sealed class GameSessionTracker
+{
+    internal const long GoneMs = 15_000;
+    internal const int HistorySize = 60;
+    private string? _app;
+    private long _start, _lastSeen, _lastSample = long.MinValue / 2;
+    private readonly List<double> _fps = [], _lows = [];
+    private readonly Queue<double> _history = new();
+
+    public GameSessionSummary? Last { get; private set; }
+    public IReadOnlyList<double> History => _history.ToList();
+    public long? PlayMs(long now) => _app is null ? null : Math.Max(0, now - _start);
+
+    /// <param name="now">Wall-clock milliseconds.</param>
+    /// <param name="startedAt">When the game's process started (wall clock), when known.</param>
+    public void Observe(FpsReading? reading, long now, long? startedAt)
+    {
+        if (reading is not null)
+        {
+            if (!string.Equals(_app, reading.App, StringComparison.OrdinalIgnoreCase))
+            {
+                Finish();
+                _app = reading.App;
+                _start = startedAt is { } s && s <= now ? s : now;
+            }
+            _lastSeen = now;
+            if (now - _lastSample >= 1000)
+            {
+                _lastSample = now;
+                _fps.Add(reading.Fps);
+                _lows.Add(reading.Low1Fps);
+                _history.Enqueue(reading.Fps);
+                while (_history.Count > HistorySize) _history.Dequeue();
+            }
+        }
+        else if (_app is not null && now - _lastSeen > GoneMs) Finish();
+    }
+
+    private void Finish()
+    {
+        if (_app is not null && _fps.Count > 0)
+            Last = new GameSessionSummary(_app, Math.Max(0, _lastSeen - _start), Math.Round(_fps.Average(), 1), Math.Round(_lows.Average(), 1), _lastSeen);
+        _app = null;
+        _fps.Clear(); _lows.Clear(); _history.Clear();
+    }
+}
 
 /// <summary>
 /// FPS counter widget: frame rate of the game in front, measured by Intel's PresentMon (the same ETW frame timing that
@@ -21,6 +82,7 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
     private readonly Dictionary<string, int> _pids = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, bool> _isGame = [];
     private (long At, IReadOnlyList<string> Folders) _folders = (long.MinValue / 2, []);
+    private readonly GameSessionTracker _session = new();
 
     /// <summary>
     /// The install folders of the games in the Game library (Steam and the others it finds), set at start-up: only a
@@ -66,7 +128,15 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
             var front = ForegroundApp();
             var best = candidates.FirstOrDefault(x => front is not null && x.Key.Equals(front, StringComparison.OrdinalIgnoreCase));
             if (best.Key is null) best = candidates.OrderByDescending(x => x.Frames.Count).FirstOrDefault();
-            return new FpsSnapshot(best.Key is null ? null : Reading(best.Key, best.Frames), _error, _toolFound);
+            var reading = best.Key is null ? null : Reading(best.Key, best.Frames);
+            var wall = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            _session.Observe(reading, wall, reading is not null && _pids.TryGetValue(reading.App, out var gamePid) ? StartedAt(gamePid) : null);
+            return new FpsSnapshot(reading, _error, _toolFound)
+            {
+                History = reading is null ? [] : _session.History,
+                PlayMs = reading is null ? null : _session.PlayMs(wall),
+                Last = _session.Last,
+            };
         }
     }
 
@@ -122,6 +192,12 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
 #else
         return null;
 #endif
+    }
+
+    private static long? StartedAt(int pid)
+    {
+        try { using var p = Process.GetProcessById(pid); return new DateTimeOffset(p.StartTime).ToUnixTimeMilliseconds(); }
+        catch { return null; }
     }
 
     /// <summary>The program file of a process (also for one this account may only query, not read).</summary>

@@ -143,6 +143,7 @@ AddMonitor<ClipboardHistory>(builder.Services);
 AddMonitor<FpsMonitor>(builder.Services);
 builder.Services.AddSingleton<GameMode>();
 builder.Services.AddSingleton<LocalMusic>();
+builder.Services.AddSingleton<Cs2GameState>();
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -966,6 +967,19 @@ app.MapPost("/api/mouse-dpi", async (int dpi, ConfigStore cfg) =>
     return Results.BadRequest(new { error = "Mouse DPI works on Windows" });
 #endif
 });
+
+// CS2 live match widget: CS2 itself posts here (Game State Integration, local port only, with the agent's token);
+// the phone reads the parsed state
+app.MapPost("/api/cs2/gsi", async (HttpRequest req, Cs2GameState cs2) =>
+{
+    try
+    {
+        using var doc = await System.Text.Json.JsonDocument.ParseAsync(req.Body);
+        return cs2.Accept(doc.RootElement) ? Results.Ok() : Results.StatusCode(403);
+    }
+    catch (System.Text.Json.JsonException) { return Results.BadRequest(); }
+});
+app.MapGet("/api/cs2", (Cs2GameState cs2) => Results.Json(cs2.View()));
 
 // Local music widget: the widget's folder, played through the default player (Now Playing controls it)
 app.MapGet("/api/local-music/{widget}", (string widget, LocalMusic m) => Results.Json(m.List(widget)));

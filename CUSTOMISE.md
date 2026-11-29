@@ -73,6 +73,17 @@ New widgets (Settings › Pages, category *Computer*), already placed on the **G
 
 Pages added in config (backup: `%APPDATA%\PhoneBox\config.before-gaming-work.json`): **Gaming**, **Work**, **Game tools**,
 **Desk**; rules: Gaming page while a game runs, and a notification when the mouse or headset battery is at 20% or lower.
+## 7. CS2 live match and game sessions (code change)
+
+- **CS2 live match** (on the Gaming page): map, score, round, bomb, your health, armor, money, K/A/D, kills this round
+  and the weapon in hand. It uses Valve's official Game State Integration (the feed tournament overlays use, safe with
+  VAC): once the widget is on an enabled page, the agent writes `gamestate_integration_phonebox.cfg` into CS2's
+  `game\csgo\cfg` folder with a token only it knows, and CS2 posts the match to `127.0.0.1` only. Restart CS2 once.
+- **FPS counter** additions: a one-minute FPS graph (on a card tall enough), how long the game has been running, an
+  optional break reminder (widget option, off by default) and, when the game closes, a summary: play time, average FPS
+  and 1% low. Kept in memory only.
+- Already in PhoneBox, so not built again: low battery alerts (the "Mouse or headset battery low" rule, threshold in the
+  rule), the Pomodoro timer (Work page) and CPU/GPU temperature and load (GPU details, Metric tiles).
 ## Building
 
 - Agent (Windows): `scripts\build.ps1`, or `dotnet run --project agent\PhoneBox.Agent`.
