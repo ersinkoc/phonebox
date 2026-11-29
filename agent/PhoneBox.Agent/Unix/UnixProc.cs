@@ -379,6 +379,114 @@ public static class UnixProc
         return words;
     }
 
+    /// <summary>Where icon themes live (the icon theme spec's order): the user's, $XDG_DATA_DIRS, then the Flatpak exports.</summary>
+    internal static IReadOnlyList<string> IconBases()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } dh ? dh : Path.Combine(home, ".local", "share");
+        var dataDirs = Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dd ? dd.Split(':') : ["/usr/local/share", "/usr/share"];
+        return [.. new[] { Path.Combine(home, ".icons"), Path.Combine(dataHome, "icons"), Path.Combine(dataHome, "flatpak", "exports", "share", "icons") }
+            .Concat(dataDirs.Where(d => d.Length > 0).Select(d => Path.Combine(d, "icons")))
+            .Concat(["/usr/share/icons", "/var/lib/flatpak/exports/share/icons"])
+            .Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>The themes looked in: KDE's chosen theme (kdeglobals), then the common desktop themes and hicolor, which
+    /// every app installs into.</summary>
+    internal static IReadOnlyList<string> IconThemes()
+    {
+        var themes = new List<string>();
+        try
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } ch ? ch : Path.Combine(home, ".config");
+            var kdeglobals = Path.Combine(config, "kdeglobals");
+            if (File.Exists(kdeglobals))
+            {
+                var inIcons = false;
+                foreach (var line in File.ReadLines(kdeglobals))
+                {
+                    if (line.StartsWith('[')) inIcons = line.Trim() == "[Icons]";
+                    else if (inIcons && line.StartsWith("Theme=") && line[6..].Trim() is { Length: > 0 } t && !t.Contains('/')) themes.Add(t);
+                }
+            }
+        }
+        catch { }
+        themes.AddRange(["breeze", "Yaru", "Adwaita", "hicolor"]);
+        return [.. themes.Distinct(StringComparer.Ordinal)];
+    }
+
+    private static readonly string[] PngSizes = ["64x64", "48x48", "128x128", "96x96", "256x256", "512x512", "32x32"];
+    private static readonly string[] SvgFolders = ["scalable/apps", "apps/48", "apps/64", "apps/scalable", "64x64/apps", "48x48/apps"];
+
+    /// <summary>
+    /// The file of an icon name, theme by theme (the one in use first, hicolor last): in each a PNG (64 px preferred),
+    /// then a scalable SVG (hicolor's <c>scalable/apps</c>, Breeze's <c>apps/48</c>); then /usr/share/pixmaps. Most KDE and GNOME apps ship only SVG, so
+    /// without it Konsole, Dolphin or System Settings had no icon. An absolute path is used as it is.
+    /// </summary>
+    internal static string? FindIcon(string icon, IReadOnlyList<string> bases, IReadOnlyList<string> themes) =>
+        FindIcons(icon, bases, themes).FirstOrDefault();
+
+    /// <summary>Every file that could be the icon, best first (<see cref="FindIcon"/>'s order), so an SVG that can't be
+    /// drawn (no converter) falls through to the next one, such as a PNG in /usr/share/pixmaps.</summary>
+    internal static IEnumerable<string> FindIcons(string icon, IReadOnlyList<string> bases, IReadOnlyList<string> themes)
+    {
+        if (string.IsNullOrWhiteSpace(icon)) yield break;
+        if (icon.StartsWith('/'))
+        {
+            if ((icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || icon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                && File.Exists(icon)) yield return icon;
+            yield break;
+        }
+        if (icon.Contains('/') || icon.Contains('\\') || icon.Contains("..")) yield break;
+        // "name.png" in Icon= is tolerated by most desktops
+        if (icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || icon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) icon = icon[..^4];
+        // theme by theme, as the icon theme spec does: the theme in use wins over a PNG in another (Breeze's own
+        // utilities-terminal.svg over another theme's 48 px PNG); within a theme a PNG, 64 px first, then an SVG
+        foreach (var theme in themes)
+        {
+            var dirs = bases.Select(root => Path.Combine(root, theme)).Where(Directory.Exists).ToList();
+            foreach (var dir in dirs)
+                foreach (var size in PngSizes)
+                    if (Path.Combine(dir, size, "apps", icon + ".png") is var png && File.Exists(png)) yield return png;
+            foreach (var dir in dirs)
+                foreach (var rel in SvgFolders)
+                    if (Path.Combine(dir, rel, icon + ".svg") is var svg && File.Exists(svg)) yield return svg;
+        }
+        foreach (var ext in new[] { ".png", ".svg" })
+            if (Path.Combine("/usr/share/pixmaps", icon + ext) is var px && File.Exists(px)) yield return px;
+    }
+
+    /// <summary>Rasterized SVG icons by file, failures included, so a missing converter is not started again per request.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> SvgIcons = new(StringComparer.Ordinal);
+
+    private static byte[]? ReadIconFile(string file) =>
+        !file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? File.ReadAllBytes(file)
+        : SvgIcons.Count < 512 ? SvgIcons.GetOrAdd(file, f => RasterizeSvg(f, Sh.Which))
+        : SvgIcons.TryGetValue(file, out var hit) ? hit : RasterizeSvg(file, Sh.Which);
+
+    /// <summary>A 64 px PNG of an SVG icon, through rsvg-convert (librsvg2-bin) or ImageMagick when either is installed;
+    /// null without them (the phone then shows its own tile, as before).</summary>
+    internal static byte[]? RasterizeSvg(string svg, Func<string, string?> which)
+    {
+        var output = Path.Combine(Path.GetTempPath(), "phonebox-icon-" + Guid.NewGuid().ToString("N") + ".png");
+        try
+        {
+            // the file can never be read as an option: "--" ends rsvg-convert's options, and ImageMagick gets an absolute
+            // path behind an explicit "svg:" format (ArgumentList already keeps it from any shell)
+            svg = Path.GetFullPath(svg);
+            string[]? args = which("rsvg-convert") is { } rsvg ? [rsvg, "-w", "64", "-h", "64", "-o", output, "--", svg]
+                : which("magick") is { } magick ? [magick, "-background", "none", "-density", "384", "svg:" + svg, "-resize", "64x64", "PNG32:" + output]
+                : which("convert") is { } convert ? [convert, "-background", "none", "-density", "384", "svg:" + svg, "-resize", "64x64", "PNG32:" + output]
+                : null;
+            if (args is null) return null;
+            Sh.RunWithTimeout(5000, args[0], args[1..]);
+            return File.Exists(output) && new FileInfo(output).Length > 0 ? File.ReadAllBytes(output) : null;
+        }
+        catch { return null; }
+        finally { try { File.Delete(output); } catch { } }
+    }
+
     /// <summary>A PNG icon for the process, if one can be found (Linux icon themes, macOS app bundles).</summary>
     public static byte[]? Icon(string name, string? path)
     {
@@ -387,16 +495,9 @@ public static class UnixProc
             if (OperatingSystem.IsLinux())
             {
                 var icon = Desktop.Value.TryGetValue(name, out var d) ? d.Icon : null;
-                icon ??= name;
-                if (icon.StartsWith('/') && icon.EndsWith(".png") && File.Exists(icon)) return File.ReadAllBytes(icon);
-                foreach (var size in new[] { "64x64", "48x48", "128x128", "256x256", "32x32" })
-                    foreach (var root in new[] { "/usr/share/icons/hicolor", "/usr/share/icons/Adwaita" })
-                    {
-                        var f = Path.Combine(root, size, "apps", icon + ".png");
-                        if (File.Exists(f)) return File.ReadAllBytes(f);
-                    }
-                var px = Path.Combine("/usr/share/pixmaps", icon + ".png");
-                return File.Exists(px) ? File.ReadAllBytes(px) : null;
+                foreach (var file in FindIcons(icon ?? name, IconBases(), IconThemes()))
+                    if (ReadIconFile(file) is { } png) return png;
+                return null;
             }
             if (OperatingSystem.IsMacOS() && path is not null && path.Contains(".app/"))
             {
