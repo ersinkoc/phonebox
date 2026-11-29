@@ -1396,7 +1396,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Exchange rates, crypto prices and Hacker News.": "विनिमय दर, क्रिप्टो मूल्य और हैकर समाचार।",
       "External mixer": "बाहरी मिक्सर",
       "Fade the selected application during the final 30 seconds, pause playback, then restore its volume.": "अंतिम 30 सेकण्ड के दौरान चयनित अनुप्रयोग को फेड करें, बजाना ठहराएँ, फिर इसकी आवाज़ बहाल करें.",
-      "Fader layout": "फादर खाका",
+      "Fader layout": "फ़ेडर लेआउट",
       "Fall speed": "गिरने की गति",
       "Fast": "स्थिर",
       "Feeds": "फ़ीड",

@@ -1192,7 +1192,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "フォーカスタイマー カレンダーの次の日 AIセッションとクオタ",
       "A live picture from an IP camera (RTSP), 5 frames a second by default (1 to 10). Add the camera in Settings › General › Cameras; the computer pulls it with ffmpeg, and its address stays there.": "IP カメラ (RTSP) からのライブ画像。デフォルトは毎秒5フレーム (1 から 10)。カメラを設定 › 一般 › カメラで追加します。コンピュータは ffmpeg でそれを引き出し、そのアドレスはそこに残ります。",
       "A picture or webcam snapshot from a URL, optionally refreshed.": "URL からの画像またはウェブカメラスナップショット、オプションで更新されます。",
-      "A pinned application audio fader.": "ピンされたアプリケーションのオーディオフェード",
+      "A pinned application audio fader.": "固定したアプリケーションのオーディオフェーダー。",
       "A rotating quote; tap for the next one.": "回転する引用文字。次のものをタップしてください。",
       "A slideshow of the photos in a folder on the PC (a synced OneDrive, Dropbox or iCloud folder works too); set it up in Settings › General.": "PC のフォルダにある写真のスライドショー (OneDrive、Dropbox、iCloud フォルダも同期できます)。設定 › 一般で設定します。",
       "A sticky note.": "ステッカー",
