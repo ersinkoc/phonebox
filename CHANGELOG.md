@@ -8,7 +8,7 @@
   fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
   coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
 - Agent: a helper tool's pipes (`pactl`, `playerctl`, `busctl` and the others run through the same runner) are closed as
-  soon as the tool returns, instead of when the garbage collector next runs (#PR, [mikicolmena](https://github.com/mikicolmena)).
+  soon as the tool returns, instead of when the garbage collector next runs (#912, [mikicolmena](https://github.com/mikicolmena)).
 
 ## 0.10.1 — 2026-11-29
 
