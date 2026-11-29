@@ -1425,7 +1425,8 @@ W.steam = {
 // The phone's own notifications (WhatsApp, Telegram, Instagram, ... as picked on the phone's notification list): the
 // panel runs full screen, so they would go unseen. Read from the phone itself, never sent to the computer for this.
 const PN_APPS = { 'com.whatsapp': ['💬', '#25d366'], 'com.whatsapp.w4b': ['💼', '#25d366'], 'org.telegram.messenger': ['✈️', '#2aabee'],
-  'org.thunderdog.challegram': ['✈️', '#2aabee'], 'com.instagram.android': ['📷', '#e1306c'], 'com.discord': ['🎮', '#5865f2'] };
+  'org.thunderdog.challegram': ['✈️', '#2aabee'], 'com.instagram.android': ['📷', '#e1306c'], 'com.discord': ['🎮', '#5865f2'],
+  'com.google.android.gm': ['✉️', '#ea4335'], 'com.microsoft.office.outlook': ['📧', '#0078d4'] };
 W['phone-notifs'] = {
   needs: ['tick'],
   create(box, { o }) {
