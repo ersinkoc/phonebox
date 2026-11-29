@@ -35,7 +35,42 @@ public sealed partial class BatteryMonitor
     private static readonly HashSet<int> RazerPaPids = [0x0555, RazerBarracudaPid];
     private static readonly ConcurrentDictionary<int, byte> PreferredRazerTxByPid = new();
 
-    internal static IEnumerable<int> RazerFeaturePids => RazerDevices.Keys.Where(pid => !RazerPaPids.Contains(pid));
+    internal static IEnumerable<int> RazerFeaturePids => RazerDevices.Keys.Where(pid => !RazerPaPids.Contains(pid) && pid != RazerBlackShark2020Pid);
+
+    /// <summary>
+    /// The 2020 BlackShark V2 Pro receiver (1532:0528) has no interrupt OUT endpoint: it is asked with 64-byte feature
+    /// reports (ID 0xFF) on its FF00/0001 collection, the framing Razer's Nari-era dongles share. Layout from
+    /// HeyOkay/HaloBattery (providers/blackshark2020.py). It must not get the 2023 model's PA frames.
+    /// </summary>
+    internal const int RazerBlackShark2020Pid = 0x0528;
+    internal const byte RazerNariReportId = 0xFF;
+    internal const int RazerNariReportLength = 64;
+    private static readonly byte[] RazerNariRequest = [0xFF, 0x0A, 0x00, 0xFD, 0x04, 0x12, 0xF1, 0x02, 0x05];
+    private static readonly byte[] RazerNariReplyPrefix = [0xFF, 0x0F, 0x05, 0xFE, 0x12, 0x04, 0x1F, 0x08, 0x05];
+
+    internal static byte[] BuildRazerNariRequest()
+    {
+        var buf = new byte[RazerNariReportLength];
+        RazerNariRequest.CopyTo(buf, 0);
+        return buf;
+    }
+
+    /// <summary>
+    /// Level (0-100) and charging from a reply; null when the reply is not a fresh battery answer (a receiver whose
+    /// headset is off answers "ff 01 00 ..."), the voltage is 0 (headset offline) or the level is out of range.
+    /// While charging (state 0x09) the headset reports no level: the last one stays unknown.
+    /// </summary>
+    internal static (int Level, bool? Charging)? ParseRazerNariReply(ReadOnlySpan<byte> report)
+    {
+        if (report.Length < 15 || !report[..RazerNariReplyPrefix.Length].SequenceEqual(RazerNariReplyPrefix)) return null;
+        var state = report[11];
+        var millivolts = (report[12] << 8) | report[13];
+        if (millivolts == 0 || state == 0x09) return null;
+        var level = report[14];
+        if (level > 100) return null;
+        bool? charging = state is 0x01 or 0x02 or 0x03 or 0x06 ? false : null;
+        return (level, charging);
+    }
 
     private static readonly Dictionary<int, (string Name, string Kind)> RazerDevices = new()
     {
@@ -104,6 +139,7 @@ public sealed partial class BatteryMonitor
         // Headsets (PA protocol)
         [RazerBarracudaPid] = ("Razer Barracuda Pro (2.4 GHz)", "headphones"),
         [0x0555] = ("Razer BlackShark V2 Pro", "headphones"),
+        [RazerBlackShark2020Pid] = ("Razer BlackShark V2 Pro", "headphones"), // 2020 model, feature-report protocol
     };
 
     /// <summary>Builds a 91-byte HID Feature report querying a Razer power property (0x07 / 0x80 or 0x84).</summary>
@@ -364,7 +400,12 @@ public sealed partial class BatteryMonitor
                         if (!TryGetHidCaps(handle, out var caps)) continue;
 
                         DeviceBattery? dev = null;
-                        if (RazerPaPids.Contains(pid))
+                        if (pid == RazerBlackShark2020Pid)
+                        {
+                            if (caps.UsagePage == 0xFF00 && caps.Usage == 0x0001 && caps.FeatureReportByteLength == RazerNariReportLength)
+                                dev = ReadRazerNariDevice(handle, pid, deadline);
+                        }
+                        else if (RazerPaPids.Contains(pid))
                         {
                             if (caps.UsagePage is 0xFF00 or 0xFF14
                                 && caps.InputReportByteLength == RazerPaReportLength
@@ -475,6 +516,26 @@ public sealed partial class BatteryMonitor
 
         var (name, knownKind) = ResolveRazerNameAndKind(handle, pid);
         return new DeviceBattery(name, level.Value, knownKind ?? KindOf(name), charging);
+    }
+
+    private static DeviceBattery? ReadRazerNariDevice(SafeFileHandle handle, int pid, long deadline)
+    {
+        var request = BuildRazerNariRequest();
+        var reply = new byte[RazerNariReportLength];
+        for (int attempt = 0; attempt < 3 && Environment.TickCount64 < deadline; attempt++)
+        {
+            if (!HidD_SetFeature(handle, request, (uint)request.Length)) return null;
+            Thread.Sleep(100);
+            Array.Clear(reply);
+            reply[0] = RazerNariReportId;
+            if (!HidD_GetFeature(handle, reply, (uint)reply.Length)) return null;
+            if (ParseRazerNariReply(reply) is { } battery)
+            {
+                var (name, knownKind) = ResolveRazerNameAndKind(handle, pid);
+                return new DeviceBattery(name, battery.Level, knownKind ?? KindOf(name), battery.Charging);
+            }
+        }
+        return null;
     }
 
     private static DeviceBattery? ReadRazerPaDevice(string path, SafeFileHandle infoHandle, int pid, long deadline)
