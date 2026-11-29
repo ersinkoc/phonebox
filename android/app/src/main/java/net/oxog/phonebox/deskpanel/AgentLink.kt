@@ -140,8 +140,30 @@ class AgentLink(private val context: Context) {
         prefs.getString(manualKey(id), "").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
     /** Every address to try for [pc]: typed ones first, then the one found on this network, then the paired ones. */
-    internal fun addresses(pc: Pc): List<String> =
-        (manualHosts(pc.id) + listOfNotNull(prefs.getString(foundKey(pc.id), null)) + pc.hosts).distinct()
+    internal fun addresses(pc: Pc): List<String> = (manualHosts(pc.id) + verifiedAddresses(pc)).distinct()
+
+    /**
+     * The addresses where [pc] showed its certificate: the one the search found (only an address with the pinned
+     * certificate is stored), then the paired ones. Never the typed ones, which nothing has checked; Wake-on-LAN
+     * uses only these.
+     */
+    private fun verifiedAddresses(pc: Pc): List<String> =
+        (listOfNotNull(prefs.getString(foundKey(pc.id), null)) + pc.hosts).distinct()
+
+    /**
+     * The switch for the automatic search (Connection settings), off by default: probing every address of a network
+     * can trip alarms on office and school networks. "Search this Wi-Fi" and the typed addresses work without it.
+     * One switch for the app, read on every use so every AgentLink instance sees a change.
+     */
+    var autoSearch: Boolean
+        get() = prefs.getBoolean(AUTO_SEARCH, false)
+        set(on) { prefs.edit().putBoolean(AUTO_SEARCH, on).apply() }
+
+    /**
+     * True only for the panel's AgentLink while the panel is on screen (MainActivity sets it). The clipboard service,
+     * the notification listener and a closed panel never start an automatic search.
+     */
+    @Volatile var searchesAutomatically = false
 
     /**
      * What the connection settings dialog shows; null when the phone is not paired. [id] ties the dialog's Save and
@@ -156,7 +178,10 @@ class AgentLink(private val context: Context) {
      * Whether computer [id] is still paired. Read from the stored list, not this instance's copy: each AgentLink (panel,
      * clipboard service, notifications) loads the list once, and another one may have forgotten the computer since.
      */
-    private fun stillPaired(id: String): Boolean = prefs.getString("pcs", "").orEmpty().contains("\"$id\"")
+    private fun stillPaired(id: String): Boolean = try {
+        val a = JSONArray(prefs.getString("pcs", "[]"))
+        (0 until a.length()).any { a.getJSONObject(it).optString("id") == id }
+    } catch (_: Exception) { false }
 
     /**
      * Stores the addresses typed for computer [id] (IPv4 or host names, separated by commas, spaces or semicolons;
@@ -174,19 +199,24 @@ class AgentLink(private val context: Context) {
         return list
     }
 
-    // The search state (searchLock, search, lastSearch) is in the companion object: one search and one 45 s interval
-    // for the whole app, across AgentLink instances (panel, clipboard service, notifications) and activity restarts.
+    // The search state (searchLock, search, backOff) is in the companion object: one search and one schedule for the
+    // whole app, across AgentLink instances and activity restarts.
 
-    /** After every address of the active computer failed: search the network in the background, at most every 45 s. */
+    /**
+     * After every address of the active computer failed: search the network in the background, but only with the
+     * switch on ([autoSearch]), only from the panel while it is on screen ([searchesAutomatically]), and only when
+     * [SearchBackOff] allows it (45 s after the previous search, up to 10 minutes after repeated misses).
+     */
     private fun maybeDiscover(pc: Pc) {
+        if (!searchesAutomatically || !autoSearch) return
         startSearch(pc, automatic = true)
     }
 
     /**
-     * Searches the phone's network for computer [id] now (the dialog's button). When a search for it is already
-     * running, waits for that one instead; when another computer's search is running, waits for it to end and then
-     * searches for [id]. So "not found" is only said after a search for [id] finished. Blocks: call it off the main
-     * thread.
+     * Searches the phone's network for computer [id] now (the dialog's button; works with the switch off). When a
+     * search for it is already running, waits for that one instead; when another computer's search is running, waits
+     * for it to end and then searches for [id]. So "not found" is only said after a search for [id] finished. Blocks:
+     * call it off the main thread.
      */
     fun discover(id: String): String? {
         val pc = pcs.firstOrNull { it.id == id } ?: return null
@@ -200,18 +230,20 @@ class AgentLink(private val context: Context) {
     }
 
     /**
-     * Starts a search for [pc] unless one is running. An automatic search waits 45 s after the previous one; one the
-     * user asked for does not. Returns the search running for [pc] (new or already running), or null when none is.
+     * Starts a search for [pc] unless one is running. An automatic search waits for [SearchBackOff]; one the user
+     * asked for does not. Returns the search running for [pc] (new or already running), or null when none is.
      */
     private fun startSearch(pc: Pc, automatic: Boolean): java.util.concurrent.FutureTask<String?>? {
-        val task = java.util.concurrent.FutureTask { runSearch(pc) }
+        val links = lanLinks()
+        val network = networkKey(links)
+        val task = java.util.concurrent.FutureTask { runSearch(pc, links, network) }
         synchronized(searchLock) {
             val running = search?.takeIf { !it.second.isDone }
             if (running != null) return if (running.first == pc.id) running.second else null
             val now = System.currentTimeMillis()
             // not for a computer another AgentLink has forgotten (this instance's list may still have it)
-            if (closed || !stillPaired(pc.id) || (automatic && now - lastSearch < 45_000)) return null
-            lastSearch = now
+            if (closed || !stillPaired(pc.id) || (automatic && (links.isEmpty() || !backOff.mayStart(network, now)))) return null
+            backOff.started(now)
             search = pc.id to task
         }
         Thread(task, "phonebox-discover").start()
@@ -219,37 +251,43 @@ class AgentLink(private val context: Context) {
     }
 
     /**
-     * Looks for [pc] on the phone's own Wi-Fi/Ethernet subnets (private addresses only, at most the /24 around each
-     * of the phone's addresses): every address with the computer's port open is asked for its certificate, and only
-     * the one matching the pinned fingerprint counts. The token is never sent while searching. Each probe is bound to
-     * the Android network of its subnet, so the search reaches the Wi-Fi even while mobile data or a VPN is the
-     * default network. Returns the address found, also stored for the computer if it is still paired.
+     * Looks for [pc] on the phone's own Wi-Fi/Ethernet subnets [links] ([searchCandidates]: private addresses only,
+     * the link's own subnet and never more than the /24 around the phone's address): every address with the
+     * computer's port open is asked for its certificate, and only the one matching the pinned fingerprint counts. The
+     * token is never sent while searching. [SEARCH_PROBES] addresses at a time, each with a short time limit. Each
+     * probe is bound to the Android network of its subnet, so the search reaches the Wi-Fi even while mobile data or a
+     * VPN is the default network. Returns the address found, also stored for the computer if it is still paired.
      */
-    private fun runSearch(pc: Pc): String? {
-        val links = lanLinks()
+    private fun runSearch(pc: Pc, links: List<LanLink>, network: String): String? {
+        val host = try { probe(pc, links) } catch (_: Exception) { null }
+        synchronized(searchLock) { backOff.finished(network, host != null) }
+        if (host == null) return null
+        synchronized(pcsLock) {
+            // forgotten while the search ran: its addresses must not come back. A closed instance still stores the
+            // result: the search is shared, and a newer instance may be waiting for it.
+            if (!stillPaired(pc.id)) return null
+            prefs.edit().putString(foundKey(pc.id), host).apply()
+        }
+        if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
+        return host
+    }
+
+    private fun probe(pc: Pc, links: List<LanLink>): String? {
         val own = links.mapNotNull { it.address.hostAddress }.toSet()
         val candidates = links.flatMap { link ->
             val network = networkOwning(link)
-            searchCandidates(listOf(link.address.hostAddress ?: ""), pc.hosts).filter { it !in own }.map { it to network }
+            searchCandidates(link.address.hostAddress ?: "", link.prefixLength, pc.hosts).filter { it !in own }.map { it to network }
         }.distinct() // a host and its network together: two links may use the same subnet numbers
         if (candidates.isEmpty()) return null
         val f = pinnedFactory(pc.id)
-        val pool = Executors.newFixedThreadPool(48)
+        val pool = Executors.newFixedThreadPool(SEARCH_PROBES)
         try {
             val done = java.util.concurrent.ExecutorCompletionService<String?>(pool)
             candidates.forEach { (host, network) ->
                 done.submit(java.util.concurrent.Callable { if (answersAs(host, pc.port, f, network)) host else null })
             }
             repeat(candidates.size) {
-                val host = done.poll(15, java.util.concurrent.TimeUnit.SECONDS)?.get() ?: return@repeat
-                synchronized(pcsLock) {
-                    // forgotten while the search ran: its addresses must not come back. A closed instance still
-                    // stores the result: the search is shared, and a newer instance may be waiting for it.
-                    if (!stillPaired(pc.id)) return null
-                    prefs.edit().putString(foundKey(pc.id), host).apply()
-                }
-                if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
-                return host
+                done.poll(15, java.util.concurrent.TimeUnit.SECONDS)?.get()?.let { return it }
             }
             return null
         } finally {
@@ -669,13 +707,13 @@ class AgentLink(private val context: Context) {
 
     /**
      * Where a packet for [pc] may leave from: a link on a network the computer is on (its subnet holds one of the
-     * computer's stored addresses, so never a café's or a hotel's network) whose Android network can be named, because
-     * the socket is bound to that network and nothing is sent without it. Below API 22 a DatagramSocket cannot be bound
-     * to a network, so there is no link there at all.
+     * computer's paired or certificate-verified addresses, never a typed one, so never a café's or a hotel's network)
+     * whose Android network can be named, because the socket is bound to that network and nothing is sent without
+     * it. Below API 22 a DatagramSocket cannot be bound to a network, so there is no link there at all.
      */
     private fun wakeTargets(pc: Pc): List<Pair<LanLink, android.net.Network>> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP_MR1) return emptyList()
-        return WakePacket.linksOnOwnNetwork(addresses(pc), lanLinks()).mapNotNull { link -> networkOwning(link)?.let { link to it } }
+        return WakePacket.linksOnOwnNetwork(verifiedAddresses(pc), lanLinks()).mapNotNull { link -> networkOwning(link)?.let { link to it } }
     }
 
     /** True when the active computer's MACs are known and the phone is on that computer's own network, where a packet can be sent. */
@@ -930,15 +968,20 @@ class AgentLink(private val context: Context) {
         private val PINNED_HOSTNAME_VERIFIER = javax.net.ssl.HostnameVerifier { _, _ -> true }
 
         /**
-         * Guards [search] and [lastSearch]. Process-wide: several threads fail requests at once (panel, standby probe,
-         * trackpad), several AgentLink instances exist, and a recreated activity must not restart the 45 s interval.
+         * Guards [search] and [backOff]. Process-wide: several threads fail requests at once (panel, standby probe,
+         * trackpad), and a recreated activity must not start the schedule over.
          */
         private val searchLock = Any()
 
         /** The pairing lock of every AgentLink (see [pcsLock]). */
         private val PAIRING_LOCK = Any()
         private var search: Pair<String, java.util.concurrent.FutureTask<String?>>? = null
-        private var lastSearch = 0L
+        private val backOff = SearchBackOff()
+
+        /** The preference behind [autoSearch]. */
+        private const val AUTO_SEARCH = "auto_search"
+        /** How many addresses the search tries at a time. */
+        const val SEARCH_PROBES = 8
 
         private const val USB_PORT = 8765
         private const val USB_BASE = "https://127.0.0.1:$USB_PORT"
@@ -970,22 +1013,74 @@ class AgentLink(private val context: Context) {
         }
 
         /**
-         * Where to look for the computer: every other address of the /24 around each of the phone's own IPv4
-         * addresses ([own]), the last numbers of the paired addresses ([paired]) first, since routers often give a
-         * computer the same one on every network.
+         * True for an IPv4 address in a private range (10/8, 172.16/12, 192.168/16). The search looks nowhere else:
+         * not on a public network, not on Tailscale's 100.64/10.
          */
-        fun searchCandidates(own: List<String>, paired: List<String>): List<String> {
-            val likely = paired.mapNotNull { it.substringAfterLast('.').toIntOrNull() }.toSet()
-            return own.mapNotNull { address ->
-                address.split('.').takeIf { it.size == 4 }?.take(3)?.joinToString(".", postfix = ".")
-            }.flatMap { prefix -> (1..254).sortedBy { if (it in likely) -1 else 0 }.map { prefix + it } }
-                .filter { it !in own }.distinct()
+        fun isPrivateIpv4(host: String): Boolean {
+            val p = host.split('.').map { it.toIntOrNull() ?: return false }
+            if (p.size != 4 || p.any { it !in 0..255 }) return false
+            return p[0] == 10 || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168)
         }
+
+        /**
+         * Where to look for the computer from the phone's address [own] on a subnet of [prefixLength] bits: every
+         * other address of that subnet, and never more than the /24 around [own] (a /16 is not searched whole). None
+         * when [own] is not a private address ([isPrivateIpv4]) or the subnet has no other host. The last numbers of
+         * the paired addresses ([paired]) come first, since routers often give a computer the same one on every
+         * network.
+         */
+        fun searchCandidates(own: String, prefixLength: Int, paired: List<String>): List<String> {
+            if (!isPrivateIpv4(own)) return emptyList()
+            val bits = prefixLength.coerceAtLeast(24)
+            if (bits > 30) return emptyList()
+            val p = own.split('.').map { it.toInt() }
+            val size = 1 shl (32 - bits)
+            val first = p[3] - p[3] % size
+            val likely = paired.mapNotNull { it.substringAfterLast('.').toIntOrNull() }.toSet()
+            // not the subnet's own address, nor its broadcast address, nor the phone
+            return (first + 1 until first + size - 1).filter { it != p[3] }
+                .sortedBy { if (it in likely) 0 else 1 }.map { "${p[0]}.${p[1]}.${p[2]}.$it" }
+        }
+
+        /** The phone's networks as the search sees them: an automatic search starts its back-off over when they change. */
+        internal fun networkKey(links: List<LanLink>): String =
+            links.map { "${it.address.hostAddress}/${it.prefixLength}" }.sorted().joinToString(",")
 
         fun panelReadTimeout(header: String?): Int =
             header?.trim()?.toIntOrNull()?.coerceIn(REQUEST_READ_TIMEOUT, MAX_REQUEST_READ_TIMEOUT) ?: REQUEST_READ_TIMEOUT
         /** The paired computers' preferences. Each AgentLink reads them once, so the clipboard service watches them for changes. */
         const val PAIRING_PREFS = "pairing"
+    }
+}
+
+/**
+ * When the automatic search may run again: 45 s after the previous search, and after repeated misses twice as long
+ * for each further one (90 s, 3 min, 6 min), then every 10 minutes. It starts over when the phone's network changes (another Wi-Fi,
+ * another address) and once the computer is found. Not thread-safe: AgentLink uses it under its search lock.
+ */
+internal class SearchBackOff {
+    private var last = Long.MIN_VALUE / 2 // when the previous search started; none yet
+    private var misses = 0
+    private var network: String? = null // the phone's networks the misses were counted on
+
+    fun mayStart(network: String, nowMs: Long): Boolean {
+        if (network != this.network) { this.network = network; misses = 0 }
+        return nowMs - last >= waitMs(misses)
+    }
+
+    fun started(nowMs: Long) { last = nowMs }
+
+    fun finished(network: String, found: Boolean) {
+        if (found || network != this.network) { this.network = network; misses = 0 }
+        if (!found) misses++
+    }
+
+    companion object {
+        const val FIRST_WAIT_MS = 45_000L
+        const val LONGEST_WAIT_MS = 600_000L
+
+        /** The wait after [misses] searches in a row that found nothing on this network: 45 s for none or one. */
+        fun waitMs(misses: Int): Long = minOf(FIRST_WAIT_MS shl (misses - 1).coerceIn(0, 4), LONGEST_WAIT_MS)
     }
 }
 

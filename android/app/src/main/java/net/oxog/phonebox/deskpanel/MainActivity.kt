@@ -569,6 +569,16 @@ class MainActivity : Activity(), SensorEventListener {
                     info.found ?: none, via)
             })
             addView(input)
+            // off by default: searching every address of a network can trip alarms on office and school networks
+            addView(android.widget.CheckBox(this@MainActivity).apply {
+                text = context.getString(R.string.conn_auto)
+                isChecked = link.autoSearch
+                setOnCheckedChangeListener { _, on -> link.autoSearch = on }
+            })
+            addView(TextView(context).apply {
+                text = context.getString(R.string.conn_auto_hint)
+                alpha = 0.7f
+            })
         }
         val reconnect = { stream.stop(); if (resumed) stream.start() }
         AlertDialog.Builder(this)
@@ -761,6 +771,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyDismissKeyguard()
         web.onResume()
         web.evaluateJavascript("window.onAppPause && window.onAppPause(false)", null) // the panel catches up at once
+        link.searchesAutomatically = true // the automatic Wi-Fi search runs from here only, while the panel is on screen
         stream.start()
         // the phone's own music for the Now playing widget: told about every change while the panel is on screen, and
         // handed what is playing now (the page also asks once when it starts)
@@ -786,6 +797,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onPause() {
         resumed = false
+        link.searchesAutomatically = false
         PhoneMediaMonitor.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
         sensors?.unregisterListener(this)
