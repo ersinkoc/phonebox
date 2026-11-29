@@ -315,9 +315,11 @@ public static class UnixProc
             }
             if (bin == "flatpak")
             {
-                // flatpak run [options] APP: the program is --command's (--command=X or --command X)
+                // flatpak run [options] APP [args]: the program is --command's (--command=X or --command X), read only
+                // among flatpak's own options; after the application the words are the app's
                 for (var j = i + 1; j < words.Count; j++)
                 {
+                    if (!words[j].StartsWith('-') && words[j] != "run" && (j == 0 || words[j - 1] != "--command")) break;
                     var command = words[j].StartsWith("--command=") ? words[j]["--command=".Length..]
                         : words[j] == "--command" && j + 1 < words.Count ? words[j + 1] : null;
                     if (command is null) continue;
@@ -458,7 +460,7 @@ public static class UnixProc
     }
 
     /// <summary>Rasterized SVG icons by file, failures included, so a missing converter is not started again per request.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte[]? Png, long At)> SvgIcons = new(StringComparer.Ordinal);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte[]? Png, long At, DateTime Changed)> SvgIcons = new(StringComparer.Ordinal);
 
     /// <summary>How long a failed conversion (no converter, a timeout) is remembered before it is tried again.</summary>
     internal const long SvgRetryMs = 60_000;
@@ -471,9 +473,11 @@ public static class UnixProc
             if (!file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) return File.ReadAllBytes(file);
             rasterize ??= f => RasterizeSvg(f, Sh.Which);
             var t = (now ?? (() => Environment.TickCount64))();
-            if (SvgIcons.TryGetValue(file, out var hit) && (hit.Png is not null || t - hit.At < SvgRetryMs)) return hit.Png;
+            // the file's time too: an update that replaces the SVG at the same path is drawn again
+            var changed = File.GetLastWriteTimeUtc(file);
+            if (SvgIcons.TryGetValue(file, out var hit) && hit.Changed == changed && (hit.Png is not null || t - hit.At < SvgRetryMs)) return hit.Png;
             var png = rasterize(file);
-            if (SvgIcons.Count < 512 || SvgIcons.ContainsKey(file)) SvgIcons[file] = (png, t);
+            if (SvgIcons.Count < 512 || SvgIcons.ContainsKey(file)) SvgIcons[file] = (png, t, changed);
             return png;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; } // unreadable: try the next

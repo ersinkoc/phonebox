@@ -206,8 +206,9 @@ public sealed class OtherGamesLinuxTests : IDisposable
         Assert.Empty(started);
         Assert.Null(on.Launch(null, "p/w", game.Id));
         var psi = Assert.Single(started);
-        Assert.Equal("xdg-open", psi.FileName);
-        Assert.Equal(["lutris:rungameid/3"], psi.ArgumentList);
+        // xdg-open, or the Lutris on this machine's PATH (TheCopyThatListedAGameStartsIt checks which, with Which injected)
+        Assert.True(psi.FileName == "xdg-open" || Path.GetFileName(psi.FileName) == "lutris", psi.FileName);
+        Assert.Equal("lutris:rungameid/3", psi.ArgumentList[^1]);
         Directory.Delete(dir); // removed since the list was read
         Assert.Equal("notinstalled", on.Launch(null, "p/w", game.Id)?.Code);
     }
