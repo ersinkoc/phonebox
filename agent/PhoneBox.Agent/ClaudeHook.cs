@@ -315,10 +315,10 @@ public static class ClaudeHook
         return s.Length > 3000 ? s[..3000] + "…" : s;
     }
 
-    /// <summary>The questions and their choices as plain text: "Header: Question" and one line per choice.</summary>
     /// <summary>The longest question card text; a longer one is cut, and then the phone offers no answers.</summary>
     internal const int MaxQuestionDetail = 3000;
 
+    /// <summary>The questions and their choices as plain text: "Header: Question" and one line per choice.</summary>
     internal static string QuestionDetail(JsonElement ti)
     {
         var sb = new System.Text.StringBuilder();
