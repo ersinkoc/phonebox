@@ -37,8 +37,19 @@ test('tapping one of my pull requests opens it too', async ({ page }) => {
   expect(await page.evaluate(() => window.__opened)).toEqual([['acme/web', 1281]]);
 });
 
+test('a pull request row can be opened from the keyboard too', async ({ page }) => {
+  await open(page, true);
+  const row = page.locator('.gh-pr', { hasText: 'api#412' });
+  await expect(row).toHaveAttribute('role', 'button');
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press(' ');
+  expect(await page.evaluate(() => window.__opened)).toEqual([['acme/api', 412], ['acme/api', 412]]);
+});
+
 test('without the app the rows are not links', async ({ page }) => {
   await open(page, false);
   await expect(page.locator('.gh-pr.link')).toHaveCount(0);
+  await expect(page.locator('.gh-pr[role="button"], .gh-pr[tabindex]')).toHaveCount(0);
   await page.locator('.gh-pr', { hasText: 'api#412' }).click(); // nothing to call, and nothing throws
 });

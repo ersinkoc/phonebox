@@ -1181,8 +1181,12 @@ export function prRow(p, mine) {
   // a tap opens the pull request on the phone; only the app can (a browser panel has no bridge), and the address is
   // built by the app from the repository and number
   if (bridge?.openGitHubPullRequest && !PREVIEW && p.repo && p.number > 0) {
+    const open = () => { haptic(); bridge.openGitHubPullRequest(p.repo, p.number); };
     row.classList.add('link');
-    row.addEventListener('click', () => { haptic(); bridge.openGitHubPullRequest(p.repo, p.number); });
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   }
   return row;
 }
