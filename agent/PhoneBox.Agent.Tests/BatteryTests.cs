@@ -14,6 +14,112 @@ public class BatteryTests
         Assert.Equal(BatteryMonitor.ActiveRefreshIntervalMs, BatteryMonitor.RefreshIntervalMs(macOS: false));
     }
 
+    // `upower -i` on Ubuntu names a G502 on a Logitech receiver battery_hidpp_battery_0 and calls it a mouse: the
+    // path says "battery", the type line says what it is.
+    [Fact]
+    public void AReceiverMouseIsAMouseAndNotThisLaptop()
+    {
+        var device = BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/battery_hidpp_battery_0", """
+              native-path:          hidpp_battery_0
+              model:                G502 LIGHTSPEED Wireless Gaming Mouse
+              power supply:         no
+              updated:              Sun 29 Nov 2026 09:56:04 PM HKT (22 seconds ago)
+              has history:          yes
+              has statistics:       yes
+              mouse
+                present:             yes
+                rechargeable:        yes
+                state:               discharging
+                percentage:          88%
+            """);
+
+        Assert.Equal(new DeviceBattery("G502 LIGHTSPEED Wireless Gaming Mouse", 88, "mouse", false), device);
+    }
+
+    [Fact]
+    public void TheComputersOwnBatteryIsThisLaptop()
+    {
+        var device = BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/battery_BAT0", """
+              native-path:          BAT0
+              model:                01AV406
+              power supply:         yes
+              has history:          yes
+              has statistics:       yes
+              battery
+                present:             yes
+                rechargeable:        yes
+                state:               charging
+                percentage:          57%
+            """);
+
+        Assert.Equal(new DeviceBattery("This laptop", 57, "laptop", true), device);
+    }
+
+    [Theory]
+    [InlineData("mouse", "mouse")]
+    [InlineData("keyboard", "keyboard")]
+    [InlineData("touchpad", "mouse")]
+    [InlineData("headset", "headphones")]
+    [InlineData("headphones", "headphones")]
+    [InlineData("gaming-input", "controller")]
+    [InlineData("pen", "pen")]
+    [InlineData("tablet", "pen")]
+    [InlineData("battery", "laptop")]
+    [InlineData("computer", "laptop")]
+    [InlineData("ups", "other")]
+    [InlineData("monitor", "other")] // a kind with no icon of its own is still never the laptop
+    [InlineData("remote-control", "other")]
+    [InlineData("unknown", null)] // UPower does not know: the device's name decides, not its path
+    public void UpowerTypeLinesBecomeTheWidgetsKinds(string type, string? expected)
+        => Assert.Equal(expected, BatteryMonitor.UpowerKind(type));
+
+    [Fact]
+    public void TheTypeLineIsTheUnindentedLineThatIsShownAfterTheProperties()
+    {
+        Assert.Equal("mouse", BatteryMonitor.UpowerType("  native-path:          hidpp_battery_0\n  has statistics:       yes\n  mouse\n    present:             yes\n"));
+        Assert.Null(BatteryMonitor.UpowerType("  native-path:          BAT0\n  model:                01AV406\n"));
+    }
+
+    // The path prefix is what went wrong, so it must stay trapped behind a UPower that prints no type line: an
+    // "unknown" type line still reads the model name.
+    [Fact]
+    public void AnUnknownTypeFallsBackToTheNameAndNotToThePath()
+    {
+        var device = BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/battery_hidpp_battery_0", """
+              native-path:          hidpp_battery_0
+              model:                G502 LIGHTSPEED Wireless Gaming Mouse
+              has statistics:       yes
+              unknown
+                present:             yes
+                percentage:          88%
+            """);
+
+        Assert.Equal(new DeviceBattery("G502 LIGHTSPEED Wireless Gaming Mouse", 88, "mouse", null), device);
+    }
+
+    [Fact]
+    public void WithoutATypeLineThePathStillTellsAKeyboardFromTheLaptop()
+    {
+        Assert.Equal(new DeviceBattery("This laptop", 57, "laptop", null), BatteryMonitor.LinuxDevice(
+            "/org/freedesktop/UPower/devices/battery_BAT0", "  model:                01AV406\n  percentage:          57%\n"));
+        Assert.Equal(new DeviceBattery("MX Keys", 64, "keyboard", null), BatteryMonitor.LinuxDevice(
+            "/org/freedesktop/UPower/devices/keyboard_hidpp_battery_1", "  model:                MX Keys\n  percentage:          64%\n"));
+    }
+
+    [Fact]
+    public void ALinuxDeviceWithNoPresentLevelIsLeftOut()
+    {
+        const string absent = """
+              native-path:          hidpp_battery_0
+              model:                M720 Triathlon
+              mouse
+                present:             no
+                percentage:          55%
+            """;
+        Assert.Null(BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/mouse_hidpp_battery_0", absent));
+        Assert.Null(BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/mouse_hidpp_battery_0", "  mouse\n    present:             yes\n"));
+    }
+
     [Theory]
     [InlineData(false, 0, true)]
     [InlineData(true, 0, false)]
