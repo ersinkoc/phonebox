@@ -7,7 +7,7 @@
   `rsvg-convert` (package `librsvg2-bin`) or ImageMagick when either is installed. It looks in KDE's chosen theme
   (`kdeglobals`), Breeze, Yaru, Adwaita and hicolor, in the user's icons, `$XDG_DATA_DIRS` and the Flatpak exports, and
   prefers a 64 px PNG over 32 px. An SVG that can't be drawn falls through to the next icon found, such as one in
-  `/usr/share/pixmaps`, and `setup.sh` offers `rsvg-convert` with its other optional helpers.
+  `/usr/share/pixmaps`, and `setup.sh` offers `rsvg-convert` with its other optional helpers. Icons keep their proportions.
   ([mikicolmena](https://github.com/mikicolmena))
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
