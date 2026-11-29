@@ -15,12 +15,12 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, Queue<(long At, double Ms)>> _frames = new(StringComparer.OrdinalIgnoreCase);
-    private long _askedAt = long.MinValue;
+    private long _askedAt = long.MinValue / 2; // "never", far enough back that now minus it cannot overflow
     private volatile string? _error;
     private volatile bool _toolFound;
     private readonly Dictionary<string, int> _pids = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, bool> _isGame = [];
-    private (long At, IReadOnlyList<string> Folders) _folders = (long.MinValue, []);
+    private (long At, IReadOnlyList<string> Folders) _folders = (long.MinValue / 2, []);
 
     /// <summary>
     /// The install folders of the games in the Game library (Steam and the others it finds), set at start-up: only a
@@ -44,7 +44,10 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
             try { folders = GameFolders?.Invoke() ?? []; } catch { folders = []; }
             _folders = (now, folders);
         }
-        return _isGame[pid] = InGameFolder(ExePath(pid), _folders.Folders);
+        var isGame = InGameFolder(ExePath(pid), _folders.Folders);
+        // the folders may not be known yet (library still being read): only a game is remembered for good
+        if (isGame || _folders.Folders.Count > 0) _isGame[pid] = isGame;
+        return isGame;
     }
 
     public FpsSnapshot Snapshot()

@@ -16,7 +16,7 @@ public sealed class GamePingMonitor(ConfigStore config) : BackgroundService
     internal const int MaxHosts = 6;
     private readonly Dictionary<string, Queue<double?>> _samples = new(StringComparer.OrdinalIgnoreCase);
     private volatile IReadOnlyList<GamePingHost> _snap = [];
-    private long _askedAt = long.MinValue;
+    private long _askedAt = long.MinValue / 2; // "never", far enough back that now minus it cannot overflow
 
     public IReadOnlyList<GamePingHost> Snapshot()
     {
