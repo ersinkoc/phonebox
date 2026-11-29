@@ -7,6 +7,12 @@
   Authority, Umm al-Qura with 120-minute Isha in Ramadan (90 where the phone's WebView lacks the Islamic calendar), Diyanet, Karachi), Standard / Hanafi Asr, high-latitude
   fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
   coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
+- Linux: the **Spectrum bars** widget works, behind **Show sound levels on Linux** (off by default, as for the level
+  meters). While the widget is on screen, the agent reads the default output's monitor with `parec` (PipeWire only;
+  the capture is never moved or first linked to a microphone), analyzes it in memory and sends only the 48 band levels,
+  as on Windows; it follows a new default output. The switch's hint, the widget's description and its message on a
+  computer that can't capture say so, in all 24 languages (the Korean message read "sending Windows message")
+  (#854, [mikicolmena](https://github.com/mikicolmena)).
 - Linux: the app mixer no longer lists **speech-dispatcher-dummy**. Speech-dispatcher's placeholder module (no speech
   synthesizer set up) holds a silent stream open for as long as the daemon runs; a real voice such as espeak-ng is
   still listed (#915, [mikicolmena](https://github.com/mikicolmena)).
