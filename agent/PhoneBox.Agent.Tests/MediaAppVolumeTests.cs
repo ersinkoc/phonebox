@@ -36,3 +36,26 @@ public class MediaAppVolumeTests
         Assert.Empty(ControlDeck.MediaSessions(null, null, Mixer));
     }
 }
+
+public class MediaAppVolumeAnyAppTests
+{
+    private static DeckSession S(string id, string process, int pid) => new(id, process, pid, "dev", 50, false, 0, process);
+
+    private static readonly DeckSession[] Mixer =
+    [
+        S("vlc", "vlc", 10), S("tg", "Telegram", 11), S("mp", "Microsoft.Media.Player", 12),
+        S("fb", "foobar2000", 13), S("chrome", "chrome", 14), S("discord", "Discord", 15),
+    ];
+
+    [Theory]
+    [InlineData("VideoLAN.VLC", "vlc")]
+    [InlineData("TelegramDesktop", "tg")]
+    [InlineData("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "mp")]
+    [InlineData(@"C:\Program Files\foobar2000\foobar2000.exe", "fb")]
+    public void FindsAnyPlayersSession(string sourceId, string expected) =>
+        Assert.Equal([expected], ControlDeck.MediaSessions(sourceId, MediaAppName.Friendly(sourceId), Mixer).Select(s => s.Id).ToArray());
+
+    [Fact]
+    public void AnUnknownPlayerMatchesNothing() =>
+        Assert.Empty(ControlDeck.MediaSessions("SomeUnknownPlayer", "SomeUnknownPlayer", Mixer));
+}

@@ -139,6 +139,36 @@ W.media = {
         emit('tick');
       } catch (_) {}
     }));
+    // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
+    // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.
+    const top = q('.m-top'), appRow = q('.m-app');
+    const counter = h('span', 'm-players');
+    counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px';
+    appRow.append(counter);
+    top.style.touchAction = 'pan-y';
+    const selectPlayer = async (step) => {
+      if (!media || media.phone || !(media.players > 1)) return;
+      haptic();
+      top.style.transition = 'transform .15s, opacity .15s';
+      top.style.transform = `translateX(${step > 0 ? -24 : 24}px)`; top.style.opacity = '.4';
+      try {
+        const res = await api('/media/select?step=' + step, 'POST');
+        if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
+        invalidateDeckState();
+        emit('tick');
+      } catch (_) {}
+      top.style.transform = ''; top.style.opacity = '';
+    };
+    counter.addEventListener('click', (e) => { e.stopPropagation(); selectPlayer(1); });
+    let swipe = null;
+    top.addEventListener('pointerdown', (e) => { swipe = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+    top.addEventListener('pointerup', (e) => {
+      if (!swipe || swipe.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) selectPlayer(dx < 0 ? 1 : -1);
+    });
+    top.addEventListener('pointercancel', () => { swipe = null; });
     // both the computer and the phone play: a two-sided switch shows which one the widget follows
     q('.m-swap').addEventListener('click', () => { haptic(); setMediaChoice(swapPhone ? 'mac' : 'phone'); });
     // The position bar is a slider. Holding it (touch, mouse) or moving it with the arrow keys shows a bubble with the time
@@ -265,6 +295,7 @@ W.media = {
           endScrub(false);
           box.classList.remove('playing');
           q('.m-app-name').textContent = tp('Media');
+          counter.textContent = '';
           sourceIcon.replaceChildren();
           q('.m-title').textContent = t('w.nothingPlaying');
           q('.m-artist').textContent = t('w.pressToResume');
@@ -276,6 +307,7 @@ W.media = {
         }
         box.classList.toggle('playing', m.playing);
         q('.m-app-name').textContent = m.app || tp('Media');
+        counter.textContent = !m.phone && m.players > 1 ? `‹ ${(m.playerIndex || 0) + 1} / ${m.players} ›` : '';
         sourceIcon.innerHTML = sourceIcons[m.app] || '';
         q('.m-title').textContent = m.title || tp('Unknown track');
         q('.m-artist').textContent = [m.artist, m.album].filter(Boolean).join(' · ') || '—';
