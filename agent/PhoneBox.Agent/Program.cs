@@ -745,6 +745,11 @@ app.MapPost("/api/ha/test", async (HomeAssistantConfig body) =>
 // local only (not on the Wi-Fi allow-list in Lan.cs): no phone widget reads the state yet. Neither answers with the broker's
 // address, the user name, the password or an error's text, only a fixed kind of error.
 app.MapGet("/api/mqtt/status", (MqttConnection mqtt) => Results.Json(mqtt.Status));
+// An MQTT widget's action: the id, and for a slider a number; the message itself is set in the settings (MqttActions)
+app.MapPost("/api/mqtt/action/{id}", async (string id, string? widget, string? value, HttpRequest req, ConfigStore cfg, PushStore push, MqttConnection mqtt, CancellationToken ct) =>
+    await MqttActions.RunAsync(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget, id, value, push, mqtt.PublishAsync, ValueRateGate.Shared, ct) is { } refused
+        ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
+        : Results.Json(new { ok = true }));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 
@@ -1034,6 +1039,15 @@ app.MapPost(ClaudeHook.Endpoint, async (HttpRequest req, ConfigStore cfg, Approv
     try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
     catch (JsonException) { return Results.Text(""); }
     var output = await ClaudeHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
+    return output is null ? Results.Text("") : Results.Json(output);
+});
+// Claude Code Stop hook (local only): with Reply from the phone on, waits for a typed reply, prints nothing otherwise.
+app.MapPost(ClaudeHook.StopEndpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
+{
+    JsonElement input;
+    try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
+    catch (JsonException) { return Results.Text(""); }
+    var output = await ClaudeHook.HandleStopAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
     return output is null ? Results.Text("") : Results.Json(output);
 });
 // Claude Code went on without the phone (answered in its own window): withdraw that card (local only)

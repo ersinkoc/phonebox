@@ -63,7 +63,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute'];
+  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -1178,6 +1178,16 @@ export function prRow(p, mine) {
   row.append(h('span', 'rp', `${p.repo.split('/')[1]}#${p.number}`), h('span', 'tt', p.title));
   if (mine && (p.review === 'APPROVED' || p.review === 'CHANGES_REQUESTED'))
     row.appendChild(h('span', 'rv ' + p.review, p.review === 'APPROVED' ? 'approved' : 'changes'));
+  // a tap opens the pull request on the phone; only the app can (a browser panel has no bridge), and the address is
+  // built by the app from the repository and number
+  if (bridge?.openGitHubPullRequest && !PREVIEW && p.repo && p.number > 0) {
+    const open = () => { haptic(); bridge.openGitHubPullRequest(p.repo, p.number); };
+    row.classList.add('link');
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  }
   return row;
 }
 
@@ -1494,7 +1504,13 @@ export function renderApproval() {
   $('apAllow').hidden = $('apDeny').hidden = asking;
   // "Got it" is for questions answered at the PC (Claude's, or OpenCode forms with nothing to tap); a card that
   // carries its own answers answers them right here, so the extra button would only crowd the row.
-  $('apSkip').hidden = !asking || options.length > 0 || !!a.custom;
+  // A reply card (a finished Claude Code turn) keeps its text field and offers Done next to it, which ends the turn
+  // at once instead of at the end of the countdown.
+  const reply = asking && !!a.reply;
+  $('apSkip').hidden = !asking || (!reply && (options.length > 0 || !!a.custom));
+  // the key too, so a language change while the card is up keeps the right label
+  $('apSkip').dataset.i18n = reply ? 'panel.done' : 'panel.gotIt';
+  $('apSkip').textContent = t($('apSkip').dataset.i18n);
   // "Always allow" comes with OpenCode prompts (OpenCode saves the pattern for the project); the other agents have no
   // such answer and keep their two buttons. Three buttons are tighter: the countdown steps aside while the third shows.
   $('apAlways').hidden = asking || !a.always;
@@ -1602,7 +1618,7 @@ export function tickApproval() {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   };
-  $('apTime').textContent = a.kind === 'question' ? t('panel.answerInTerminal')
+  $('apTime').textContent = a.kind === 'question' ? (a.reply ? '' : t('panel.answerInTerminal'))
     : left > 0 ? t('panel.askedInTerminalIn', { time: mmss(left) })
     : t('panel.askingInTerminal');
   if (left <= 0 && !lockedCard()) {
@@ -1654,7 +1670,7 @@ export async function decide(decision, value, label) {
     const q = value === undefined ? `decision=${decision}` : `decision=answer&value=${encodeURIComponent(value)}`;
     await api(`/approvals/${encodeURIComponent(a.id)}?${q}`, 'POST', 4000);
     accepted = true;
-    if (decision === 'skip') toast(t('panel.questionWaiting'), 'warn');
+    if (decision === 'skip') { if (!a.reply) toast(t('panel.questionWaiting'), 'warn'); }
     else if (decision === 'answer') toast(t('panel.answered', { answer: label || value || '' }), 'ok');
     else toast(t(decision === 'allow' ? 'panel.allowedTool' : decision === 'always' ? 'panel.allowedAlways' : 'panel.deniedTool', { tool: a.tool }), decision === 'deny' ? 'err' : 'ok');
   } catch (_) { toast(t('panel.alreadyAnswered'), 'warn'); }

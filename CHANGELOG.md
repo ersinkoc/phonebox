@@ -9,6 +9,11 @@
   seconds after the phone stops asking. Microphones are never read, also not when an output or application goes away
   mid-capture: meters need PipeWire, and under PulseAudio itself the levels stay at 0. KDE Plasma's tray lists the meters as using the microphone while they run. The guide no longer says the
   audio device list, microphone and per-application volume work only on Windows. ([mikicolmena](https://github.com/mikicolmena))
+- Linux: the Discord widgets find a **Flatpak or Snap Discord** (Stable, Canary, PTB, and Vesktop's Flatpak), whose socket is
+  in the sandbox's runtime folder (`$XDG_RUNTIME_DIR/app/com.discordapp.Discord`, `snap.discord`) rather than in
+  `$XDG_RUNTIME_DIR` itself; before, they said Discord was not running. Sandbox folders are looked for only under
+  `$XDG_RUNTIME_DIR`, which only you can write; without it (macOS) the one folder as before, and there only a socket
+  your own account made is used, since anyone can create one in `/tmp`. ([mikicolmena](https://github.com/mikicolmena))
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every
@@ -22,8 +27,8 @@
   pinned SHA-256 fingerprint, and there is no switch to skip the check. The password is write-only (the settings
   page never gets it back, and it never reaches the phone, the log or the status), and a retained last will is
   off with a warning. `GET /api/mqtt/status` reports only the state, the time of the last message and a kind of
-  error, and is local only. This step only connects; subscriptions (next entry), a widget and publish actions
-  follow in separate steps. The agent now includes the MQTTnet client library (#732, #739,
+  error, and is local only. This step only connects; subscriptions, a widget and publish actions follow in the
+  entries below. The agent now includes the MQTTnet client library (#732, #739,
   [t7spotter](https://github.com/t7spotter)).
 - Android: a request that takes the computer several seconds to answer no longer reads as "Computer connection
   unavailable". The app gave up on every request after 4 seconds, even when the panel was willing to wait longer:
@@ -228,6 +233,31 @@
 - **Update now** says why the phone app was not updated when adb sees no phone (none plugged in, USB debugging off or
   the computer not allowed), and Settings shows that reason once the update run is over, instead of nothing
   (#817, [gitnasr](https://github.com/gitnasr)).
+- **Power plans** marks the plan chosen on the phone as active at once, instead of keeping the old one marked for up to
+  a minute until the agent read the plans again (#821, [hberkata](https://github.com/hberkata)).
+- **MQTT, fourth step: actions** (Settings › General › MQTT › Actions and the MQTT widget, #732,
+  [t7spotter](https://github.com/t7spotter)): buttons, toggles and sliders that publish what you define on the computer
+  (topic, message, QoS, retain). The phone sends only an action's ID, and a slider its number, which the agent checks,
+  clamps into the range and puts in place of `{value}`; the agent runs an action only for the asking MQTT widget, on a
+  page that phone shows, when it lists the action and has its new **Allow MQTT actions from the phone** option on, which
+  is off by default. **Ask first** is on for new actions (a
+  second tap on the phone), **retain** is off with a warning, a toggle sends nothing while its state is not known, and at
+  most 4 messages a second go out for one action. The topics and messages never reach the phone, the log or the status.
+  The settings page marks a row it cannot save. Strings in all 24 languages; documented in `docs/MQTT.md`.
+- **GitHub**: tapping a pull request in the widget opens it on the phone, in the GitHub app or the browser. The app
+  builds the github.com address itself from the repository and number, after checking both (#823, #825,
+  [jonathandbdb](https://github.com/jonathandbdb)).
+- Linux: the Control Deck's **Display brightness** works on KDE Plasma (6.2 or later). It lists the displays Plasma's own
+  brightness slider has (a laptop panel, and external monitors through DDC/CI or KWin's dimming) and sets them through
+  PowerDevil's `org.kde.ScreenBrightness` with `busctl`, without Plasma's on-screen indicator. Other desktops still
+  list no displays (#834, [mikicolmena](https://github.com/mikicolmena)).
+- The panel's text and icons scale with their widget on iOS 15 and on Android WebViews older than Chromium 105, which
+  lack container query units; current engines skip the fill-in (#832, [Dhananjay625](https://github.com/Dhananjay625)).
+- **Claude Code: reply from the phone when a turn ends** (Settings › General, off by default): a card with a text field
+  shows on the phone when Claude Code finishes a turn, and what you send becomes its next instruction, run under the
+  session's own permission mode; **Done**, no phone or the time limit ends the turn as usual. Claude's last reply is
+  on the card only with **Show the conversation on the phone**; the reply is never logged. Install the hook again
+  to add it (#824, #830, [jonathandbdb](https://github.com/jonathandbdb)).
 
 ## 0.9.32 — 2026-11-27
 
