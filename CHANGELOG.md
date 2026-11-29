@@ -6,6 +6,12 @@
   brightness slider has (a laptop panel, and external monitors through DDC/CI or KWin's dimming) and sets them through
   PowerDevil's `org.kde.ScreenBrightness` with `busctl`, without Plasma's on-screen indicator. Other desktops still
   list no displays. ([mikicolmena](https://github.com/mikicolmena))
+- Linux: processes are named after their own launcher, not after a wrapper's. A `sh` process showed as the first
+  launcher that starts through `sh -c` ("SlickSDDM Customize" on one KDE desktop), every `flatpak` process as the first
+  Flatpak app, and Snap's `env VAR=… /snap/bin/app` launchers named `env`. Flatpak apps are now named from their
+  `--command=`, the user's own launchers (`~/.local/share/applications`, the user's Flatpak installs, `$XDG_DATA_DIRS`)
+  are read and win over the system's, a launcher's actions and hidden (deleted) launchers are skipped, and a program
+  name longer than the 15 characters Linux keeps is found. ([mikicolmena](https://github.com/mikicolmena))
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every
