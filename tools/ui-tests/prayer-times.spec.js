@@ -137,6 +137,9 @@ test('countdown crosses midnight to tomorrow Fajr and location validation reject
     // 00:05 in Oslo summer -> previous day's post-midnight Isha (~00:11) must be selected before today's Fajr
     const osloAfterMidnight = new Date(2026, 5, 22, 0, 5, 0);
     const osloNext = nextPrayer(osloAfterMidnight, 59.9139, 10.7522, { method: 'mwl', highLat: 'angle', tzHours: 2 });
+    // Extreme longitude/timezone mismatch (e.g. lon=180 while panel is UTC-10): must still return a strictly future prayer
+    const honoluluLate = new Date(2026, 5, 22, 23, 30, 0);
+    const farNext = nextPrayer(honoluluLate, 21.3069, 180, { method: 'mwl', tzHours: -10 });
     return {
       key: np.key,
       tomorrow: np.tomorrow,
@@ -145,6 +148,7 @@ test('countdown crosses midnight to tomorrow Fajr and location validation reject
       diffHours: diffMs / 3600000,
       osloNextKey: osloNext.key,
       osloNextTomorrow: osloNext.tomorrow,
+      farNextAfterNow: farNext.time.getTime() > honoluluLate.getTime(),
       coordsWeather: resolveCoords({}, { lat: 30.0444, lon: 31.2357 }),
       coordsOverride: resolveCoords({ lat: '21.4225', lon: '39.8262' }, { lat: 30.0444, lon: 31.2357 }),
       coordsZero: resolveCoords({ lat: '0', lon: '0' }, {}),
@@ -163,6 +167,7 @@ test('countdown crosses midnight to tomorrow Fajr and location validation reject
   expect(out.countdown).toMatch(/^0[45]:\d{2}:\d{2}$/);
   expect(out.osloNextKey).toBe('isha');
   expect(out.osloNextTomorrow).toBe(false);
+  expect(out.farNextAfterNow).toBe(true);
   expect(out.coordsWeather).toEqual({ lat: 30.0444, lon: 31.2357 });
   expect(out.coordsOverride).toEqual({ lat: 21.4225, lon: 39.8262 });
   expect(out.coordsZero).toEqual({ lat: 0, lon: 0 });

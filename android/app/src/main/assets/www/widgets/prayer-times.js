@@ -194,37 +194,40 @@ const ALL_KEYS = [
 ];
 
 /**
- * Find the earliest upcoming prayer strictly after `now`, checking previous, current, and next
- * calendar dates so post-midnight Isha (e.g. high-latitude summer) and after-Isha rollover both work.
+ * Find the earliest upcoming prayer strictly after `now`, checking surrounding calculation dates
+ * (`-2..+2`, and further ahead if a mismatched longitude/timezone shifts times by more than a day)
+ * so post-midnight Isha, after-Isha rollover, and extreme longitude overrides all return a future prayer.
  */
 export function nextPrayer(now, lat, lon, options) {
-  const prevDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0, 0);
-  const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
-  const prev = computePrayerTimes(prevDay, lat, lon, options);
   const today = computePrayerTimes(now, lat, lon, options);
-  const next = computePrayerTimes(nextDay, lat, lon, options);
-
   const nowMs = now.getTime();
   let best = null;
-  const sets = [
-    [prev, false],
-    [today, false],
-    [next, true],
-  ];
-  for (let s = 0; s < sets.length; s++) {
-    const times = sets[s][0];
-    const isTomorrow = sets[s][1];
+
+  const consider = (times, isFutureDay) => {
     for (let i = 0; i < PRAYER_KEYS.length; i++) {
       const key = PRAYER_KEYS[i][0];
       const label = PRAYER_KEYS[i][1];
       const t = times[key];
       const ms = t.getTime();
       if (ms > nowMs && (!best || ms < best.time.getTime())) {
-        best = { key, label, time: t, today, tomorrow: isTomorrow };
+        best = { key, label, time: t, today, tomorrow: isFutureDay };
       }
     }
+  };
+
+  for (let offset = -2; offset <= 2; offset++) {
+    const times = offset === 0
+      ? today
+      : computePrayerTimes(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12, 0, 0), lat, lon, options);
+    consider(times, offset > 0);
   }
-  return best || { key: 'fajr', label: 'Fajr', time: next.fajr, today, tomorrow: true };
+
+  for (let offset = 3; !best && offset <= 7; offset++) {
+    const times = computePrayerTimes(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12, 0, 0), lat, lon, options);
+    consider(times, true);
+  }
+
+  return best;
 }
 
 export function formatCountdown(ms) {
