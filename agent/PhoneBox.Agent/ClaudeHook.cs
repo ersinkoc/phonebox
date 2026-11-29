@@ -328,7 +328,7 @@ public static class ClaudeHook
 
     /// <summary>A settings.json Install and Remove reach; Label is null for ~/.claude and "WSL" for a distro's (Wsl).
     /// Shown in the settings before writing. Running is false for a distro that is stopped: its file is not read (that
-    /// would start the distro), and its recorded hook counts as installed.</summary>
+    /// would start the distro). A recorded distro file counts as installed, running or not, so the page offers Remove.</summary>
     public sealed record HookTarget(string? Label, string Path, bool Exists, bool Installed, bool Wsl = false, bool Running = true);
 
     /// <summary>
@@ -343,8 +343,11 @@ public static class ClaudeHook
         Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath)
     {
         var list = Targets(extra, main);
-        var (inWsl, stopped) = WslHookInstalls.Targets(wsl, running, WslHookInstalls.Remembered(installsPath), ".claude", "settings.json");
-        list.AddRange(inWsl.Select(p => new HookTarget("WSL", p, true, Installed(p), Wsl: true)));
+        var remembered = WslHookInstalls.Remembered(installsPath);
+        var (inWsl, stopped) = WslHookInstalls.Targets(wsl, running, remembered, ".claude", "settings.json");
+        // a recorded file counts as installed also once its hooks are gone, while it is still to be made owner-only
+        // again: the page then offers Remove, which tries that again
+        list.AddRange(inWsl.Select(p => new HookTarget("WSL", p, true, Installed(p) || remembered.Contains(p, WslHookInstalls.PathComparer), Wsl: true)));
         list.AddRange(stopped.Select(p => new HookTarget("WSL", p, true, true, Wsl: true, Running: false)));
         return list;
     }

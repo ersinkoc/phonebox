@@ -48,7 +48,7 @@ internal static class WslHookInstalls
             if (install && targets.Count > 0)
             {
                 // recorded before it is written, so no distro can get a hook that Remove does not know about; an entry
-                // whose write then fails does no harm (the page lists it only with the hook there, Remove tries it again)
+                // whose write then fails does no harm (the page offers Remove for it, and Remove tries it again)
                 error = Record(installsPath, remembered, remembered.Concat(targets));
                 if (error is not null) targets.Clear(); // not recorded: not written either
             }
@@ -62,8 +62,9 @@ internal static class WslHookInstalls
                 var e = inDistro(path, Path.GetDirectoryName(Path.GetDirectoryName(path)), written.Add);
                 var retry = !install && remembered.Contains(path, PathComparer);
                 var bak = path + ".phonebox.bak";
+                // never a link: chmod would change the file it points to (a dotfiles copy), which PhoneBox did not write
                 var toRestrict = new[] { path, bak }
-                    .Where(f => (retry || written.Contains(f, PathComparer)) && File.Exists(f)).ToList();
+                    .Where(f => (retry || written.Contains(f, PathComparer)) && File.Exists(f) && !IsLink(f)).ToList();
                 var re = toRestrict.Count > 0 ? restrict(toRestrict) : null;
                 if (e is not null) error ??= $"{path}: {e}";
                 if (re is not null) error ??= $"{path}: {re}";
@@ -128,6 +129,13 @@ internal static class WslHookInstalls
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
     }
 
+    /// <summary>Whether a path is a link (a Linux symlink through \\wsl.localhost shows as a reparse point).</summary>
+    internal static bool IsLink(string path)
+    {
+        try { return new FileInfo(path).LinkTarget is not null || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
+
     /// <summary>The distro and the Linux path of a file under \\wsl.localhost\&lt;distro&gt; (or \\wsl$\&lt;distro&gt;); null for any other path.</summary>
     internal static (string Distro, string Path)? DistroPath(string path)
     {
@@ -143,8 +151,9 @@ internal static class WslHookInstalls
     }
 
     /// <summary>
-    /// Sets files written into a distro to 0600 again, with `wsl.exe -d &lt;distro&gt; --exec chmod 600 -- &lt;paths&gt;`
-    /// (no shell; the distro is running, the files were just written there). Elsewhere, and for paths outside a distro,
+    /// Sets files written into a distro to 0600 again, with `wsl.exe -d &lt;distro&gt; --exec find &lt;paths&gt; -maxdepth 0
+    /// -type f -exec chmod 600 -- {} +` (no shell; the distro is running). find without -L skips a path that became a
+    /// symlink since, so chmod never reaches the file a link points to. Elsewhere, and for paths outside a distro,
     /// nothing to do. Returns an error, or null.
     /// </summary>
     internal static string? RestrictInDistro(IReadOnlyList<string> paths)
@@ -155,8 +164,9 @@ internal static class WslHookInstalls
         try
         {
             var psi = new ProcessStartInfo("wsl.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
-            foreach (var a in new[] { "-d", first.Distro, "--exec", "chmod", "600", "--" }) psi.ArgumentList.Add(a);
-            foreach (var p in linux) psi.ArgumentList.Add(p!.Value.Path);
+            foreach (var a in new[] { "-d", first.Distro, "--exec", "find" }) psi.ArgumentList.Add(a);
+            foreach (var p in linux) psi.ArgumentList.Add(p!.Value.Path); // always absolute, so never read as an option
+            foreach (var a in new[] { "-maxdepth", "0", "-type", "f", "-exec", "chmod", "600", "--", "{}", "+" }) psi.ArgumentList.Add(a);
             using var proc = Process.Start(psi);
             if (proc is null) return "its mode could not be set to 600 (wsl.exe did not start)";
             var err = proc.StandardError.ReadToEndAsync();

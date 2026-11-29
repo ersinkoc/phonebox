@@ -200,6 +200,24 @@ public sealed class ClaudeHookWslTests : IDisposable
 
         Assert.Contains("link Windows cannot follow", Install(false, true, s));
         Assert.NotNull(new FileInfo(s.InDistro).LinkTarget);
+        Assert.Empty(_restricted); // a recorded link is not made owner-only either: chmod would reach the file it points to
+    }
+
+    [Fact]
+    public void ARecordedFileThatBecameALinkIsNotMadeOwnerOnlyThroughIt()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        _restricted.Clear();
+        // replaced by a link to a dotfiles copy since: chmod would reach that copy
+        File.Delete(s.InDistro);
+        File.Delete(s.InDistro + ".phonebox.bak");
+        File.CreateSymbolicLink(s.InDistro, Path.Combine(_dir, "dotfiles", "claude", "settings.json"));
+
+        Assert.Contains("link Windows cannot follow", Install(false, true, s));
+        Assert.Empty(_restricted);
+        Assert.NotNull(new FileInfo(s.InDistro).LinkTarget);
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State)); // still recorded: Remove reports it until it is fixed
     }
 
     [Fact]
@@ -240,6 +258,8 @@ public sealed class ClaudeHookWslTests : IDisposable
         Assert.Contains("could not be set to 600", Install(false, true, s));
         Assert.False(ClaudeHook.Installed(s.InDistro)); // the hooks are gone
         Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State)); // but the file is still to be made owner-only
+        // so the page counts it as installed and offers Remove, also with WSL watching off
+        Assert.True(ClaudeHook.AllTargets(null, false, s.Native, s.Wsl.List, s.State).Single(t => t.Path == s.InDistro).Installed);
 
         // the next Remove has no hooks to take out, and still makes the file owner-only; then it leaves the record
         _restrictError = null;
@@ -247,6 +267,7 @@ public sealed class ClaudeHookWslTests : IDisposable
         Assert.Null(Install(false, false, s));
         Assert.Equal([[s.InDistro, s.InDistro + ".phonebox.bak"]], _restricted);
         Assert.Empty(WslHookInstalls.Remembered(s.State));
+        Assert.DoesNotContain(ClaudeHook.AllTargets(null, false, s.Native, s.Wsl.List, s.State), t => t.Installed);
     }
 
     [Fact]

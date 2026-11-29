@@ -145,12 +145,16 @@ public static class CursorHook
     {
         // "installed" = any PhoneBox entry is there, also a partial one (one event kept by hand): it still asks the
         // phone, so the page must offer to remove it. A running distro's file is listed only if it has one.
-        var (inWsl, stopped) = WslHookInstalls.Targets(wsl, running, Remembered(installsPath), ".cursor", "hooks.json");
+        var remembered = Remembered(installsPath);
+        var (inWsl, stopped) = WslHookInstalls.Targets(wsl, running, remembered, ".cursor", "hooks.json");
         var paths = new[] { native }.Concat(inWsl)
             .Select(p =>
             {
                 var n = Count(p); // one read for both flags
-                return new { path = p, installed = n > 0, complete = n == Events.Length, running = true };
+                // a recorded file counts as installed also once its hook is gone, while it is still to be made
+                // owner-only again: the page then offers Remove, which tries that again
+                var recorded = remembered.Contains(p, WslHookInstalls.PathComparer);
+                return new { path = p, installed = n > 0 || recorded, complete = n == Events.Length, running = true };
             })
             .Where(p => p.path == native || p.installed)
             // a stopped distro's share is not opened (that would start it): its recorded hook counts as installed, so
@@ -237,6 +241,8 @@ public static class CursorHook
             // a Linux symlink seen through \\wsl.localhost: writing would put a file with only the hooks in its place
             if (text is null && WslHookInstalls.UnreadableEntry(path))
                 throw new InvalidDataException("hooks.json is a link Windows cannot follow; add the hook inside the distro");
+            // nothing to remove from an empty file: it is left as it is
+            if (!install && text is not null && string.IsNullOrWhiteSpace(text)) return null;
             if (text is not null)
             {
                 if (string.IsNullOrWhiteSpace(text)) root = new JsonObject();

@@ -587,10 +587,12 @@ on Windows when you turn WSL watching on, the button shows *Remove hook*: press 
 distro gets the hooks too.
 
 Writing into a distro goes through `\\wsl.localhost`, which leaves a replaced file readable by every user in the
-distro, so PhoneBox sets `settings.json` and its `.phonebox.bak` back to `600` right after (`wsl.exe -d <distro>
---exec chmod 600`). A `settings.json` that is a symlink (dotfiles managed with stow or home-manager) can't be followed
-from Windows: PhoneBox leaves it alone and says so, and the hooks then have to be added inside the distro. *Remove
-hook* rewrites only a file that has PhoneBox's hooks; any other file stays exactly as it is.
+distro, so PhoneBox sets `settings.json` and its `.phonebox.bak` back to `600` right after, with `chmod` run in the
+distro through `wsl.exe`. If that fails, the distro stays listed with the hook and *Remove hook* tries again. A
+`settings.json` that is a symlink (dotfiles managed with stow or home-manager) can't be followed from Windows:
+PhoneBox leaves it, and the file it points to, alone and says so, and the hooks then have to be added inside the
+distro. *Remove hook* rewrites only a file that has PhoneBox's hooks; any other file, an empty one too, stays exactly
+as it is.
 
 WorkBuddy has its own controls under **Settings › General › AI coding agent permission prompts**.
 Turn on **Ask on the phone** in the WorkBuddy section. Enable **Allow WorkBuddy approvals on the phone**
