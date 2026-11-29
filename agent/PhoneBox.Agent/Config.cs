@@ -471,6 +471,7 @@ public sealed class GentleShellConfig
     /// the phone until you turn it on, like Pi's.</summary>
     public bool ShareSessionTitles { get; set; }
 }
+
 public sealed class AntigravityConfig
 {
     /// <summary>Show recent Antigravity chats on the AI sessions widget (off by default).</summary>
