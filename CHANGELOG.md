@@ -79,6 +79,11 @@
   app for every user and profile, so it also appeared in Samsung's Dual Messenger and Secure Folder; an app that is
   only in such a profile is now left alone by updates, and the log says so (#960, report by
   [harafuhub](https://github.com/harafuhub)).
+- Home Assistant dashboard: an open dashboard no longer loads again every few minutes. With a `.local` address the agent
+  asked Windows for any address of the name, which often answered with its IPv6 addresses alone; the IPv4 address to try
+  then came and went, and each change built the panel's pages again. The agent now asks for IPv4 and keeps the address
+  it found when a lookup finds none, and the widget reads the addresses to try without the pages being built again
+  ([dancho12](https://github.com/dancho12)).
 
 ## 0.10.2 — 2026-11-30
 

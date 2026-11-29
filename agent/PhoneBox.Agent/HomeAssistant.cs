@@ -34,27 +34,37 @@ public static class HaAddress
         if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")
             || !u.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)) return [];
         var slash = url!.Trim().EndsWith('/');
-        return (resolve ?? Lookup)(u.Host).Select(ip =>
+        return (resolve ?? (h => Lookup(h)))(u.Host).Select(ip =>
         {
             var phone = new UriBuilder(u) { Host = ip }.Uri.ToString();
             return slash ? phone : phone.TrimEnd('/');
         }).Distinct().ToArray();
     }
 
-    // remembered for 10 minutes (a failure for 1), so building the phone's config rarely waits for a lookup
-    private static string[] Lookup(string host)
+    // remembered for 10 minutes (a failure for 1), so building the phone's config rarely waits for a lookup.
+    // IPv4 is asked for by name: asked for any address, Windows often answers a .local name with its IPv6 addresses
+    // alone, which left the phone without these addresses for a minute every few minutes, and each change rebuilt the
+    // panel's pages. A lookup that still finds nothing keeps the addresses found before (and tries again in a minute).
+    internal static string[] Lookup(string host, Func<string, Task<System.Net.IPAddress[]>>? dns = null, DateTime? now = null)
     {
-        if (Resolved.TryGetValue(host, out var r) && DateTime.UtcNow - r.At < TimeSpan.FromMinutes(r.Ips.Length == 0 ? 1 : 10)) return r.Ips;
+        var at = now ?? DateTime.UtcNow;
+        Resolved.TryGetValue(host, out var last);
+        if (last.Ips is not null && at - last.At < TimeSpan.FromMinutes(last.Ips.Length == 0 ? 1 : 10)) return last.Ips;
         string[] ips = [];
         try
         {
-            var task = System.Net.Dns.GetHostAddressesAsync(host);
+            var task = (dns ?? (h => System.Net.Dns.GetHostAddressesAsync(h, System.Net.Sockets.AddressFamily.InterNetwork)))(host);
             if (task.Wait(TimeSpan.FromSeconds(2)))
                 ips = task.Result.Where(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !System.Net.IPAddress.IsLoopback(a))
                     .Select(a => a.ToString()).ToArray();
         }
         catch { /* not found: the phone has only the name */ }
-        Resolved[host] = (ips, DateTime.UtcNow);
+        if (ips.Length == 0 && last.Ips is { Length: > 0 })
+        {
+            Resolved[host] = (last.Ips, at - TimeSpan.FromMinutes(9));
+            return last.Ips;
+        }
+        Resolved[host] = (ips, at);
         return ips;
     }
 }

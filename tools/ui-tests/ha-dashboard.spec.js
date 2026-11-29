@@ -165,3 +165,41 @@ test('the settings say so when the dashboard list cannot be refreshed', async ({
     await expect(page.getByText('Could not reach the agent.')).toHaveCount(0);
   }
 });
+
+test('new addresses to try for Home Assistant keep an open dashboard loaded', async ({ page, baseURL }) => {
+  const server = new URL(baseURL).origin;
+  await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null, alternatives: [] });
+  const frame = page.locator('.w-hadash iframe');
+  await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
+  await frame.evaluate((f) => { f.dataset.mark = 'first'; });
+  // the computer finds the .local name's IPv4 address, or loses it again: only the list of addresses to try changes
+  for (const alternatives of [['http://127.0.0.1:9'], []]) {
+    await page.evaluate(async (alt) => {
+      const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+      c.homeAssistant.alternatives = alt;
+      localStorage.setItem('pb-demo-config', JSON.stringify(c));
+      await fetch('/agent/api/refresh', { method: 'POST' });
+    }, alternatives);
+    await page.waitForTimeout(1500);
+    await expect(frame).toHaveAttribute('data-mark', 'first');
+  }
+  // a new address is a new dashboard: the page is built again
+  await page.evaluate(async () => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.homeAssistant.url = c.homeAssistant.url + '/';
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+    await fetch('/agent/api/refresh', { method: 'POST' });
+  });
+  await expect(frame).not.toHaveAttribute('data-mark', 'first');
+});
+
+test('held upright, the dashboard\'s frame is taller than wide, so the dashboard can lay itself out upright', async ({ browser, baseURL }) => {
+  const server = new URL(baseURL).origin;
+  const page = await browser.newPage({ viewport: { width: 360, height: 780 } });
+  await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null });
+  const frame = page.locator('.w-hadash iframe');
+  await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
+  const size = await frame.evaluate((f) => [f.clientWidth, f.clientHeight]);
+  expect(size[1]).toBeGreaterThan(size[0] * 1.05);
+  await page.close();
+});

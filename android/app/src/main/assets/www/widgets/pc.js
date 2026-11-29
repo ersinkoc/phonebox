@@ -143,10 +143,11 @@ W.hadash = {
   create(box, { o, page }) {
     if (o.transparent !== false) box.classList.add('bare-html');
     const own = httpUrl(o.address);
-    const bases = [...new Set((own ? [own] : [cfg.homeAssistant?.url, ...(cfg.homeAssistant?.alternatives || [])])
+    // read on each check: the other addresses of a .local name may change without the page being built again
+    const addresses = () => [...new Set((own ? [own] : [cfg.homeAssistant?.url, ...(cfg.homeAssistant?.alternatives || [])])
       .map(httpUrl).filter(Boolean).map((b) => b.replace(/\/+$/, '')))];
     const message = (text) => box.replaceChildren(h('div', 'empty', text));
-    if (!bases.length) { message(t('w.hadash.setup')); return { update() {}, destroy() {} }; }
+    if (!addresses().length) { message(t('w.hadash.setup')); return { update() {}, destroy() {} }; }
     if (!webPagesAllowed) { message(tp('A web page needs Android 7 or later')); return { update() {}, destroy() {} }; }
     const path = String(o.dashboard || '').trim().replace(/^\/+|\/+$/g, '');
     const dashboard = '/' + (HA_DASH_PATH.test(path) ? path : 'lovelace');
@@ -168,6 +169,7 @@ W.hadash = {
       if (!visible() || Date.now() < due) { timer = setTimeout(check, 1000); return; }
       // the address in use first, then the others in order
       let up = '';
+      const bases = addresses();
       for (const base of shown ? [shown, ...bases.filter((b) => b !== shown)] : bases) {
         if (await answers(base)) { up = base; break; }
         if (gone) return;
