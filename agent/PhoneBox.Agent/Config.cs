@@ -44,6 +44,9 @@ public sealed class AgentConfig
     public BatteriesConfig Batteries { get; set; } = new();
     /// <summary>Pi agent sessions on the AI sessions widget (off by default).</summary>
     public PiConfig Pi { get; set; } = new();
+    /// <summary>Gentle Shell sessions on the AI sessions widget (off by default). Gentle Shell is Pi with its own
+    /// agent folder, so its sessions are read the same way as Pi's and shown as their own entry.</summary>
+    public GentleShellConfig GentleShell { get; set; } = new();
     /// <summary>Antigravity chats on the AI sessions widget (off by default).</summary>
     public AntigravityConfig Antigravity { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
@@ -460,6 +463,14 @@ public sealed class PiConfig
     public bool ShareSessionTitles { get; set; }
 }
 
+public sealed class GentleShellConfig
+{
+    /// <summary>Show recent Gentle Shell sessions on the AI sessions widget (off by default, like Pi's).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Gentle Shell session's title on the phone, written by Gentle Shell itself, so it stays off
+    /// the phone until you turn it on, like Pi's.</summary>
+    public bool ShareSessionTitles { get; set; }
+}
 public sealed class AntigravityConfig
 {
     /// <summary>Show recent Antigravity chats on the AI sessions widget (off by default).</summary>
@@ -1041,6 +1052,7 @@ public sealed partial class ConfigStore(string path)
         c.Cursor ??= new();
         c.Batteries ??= new();
         c.Pi ??= new();
+        c.GentleShell ??= new();
         c.Antigravity ??= new();
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
