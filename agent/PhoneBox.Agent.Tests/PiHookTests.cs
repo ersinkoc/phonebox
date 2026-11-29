@@ -5,6 +5,7 @@ using Xunit;
 
 namespace PhoneBox.Agent.Tests;
 
+[Collection("PiHookEnvironment")]
 public sealed class PiHookTests
 {
     private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();
@@ -95,6 +96,8 @@ public sealed class PiHookTests
             // connection is made directly, as the other agents' hooks do
             Assert.Contains("import http from \"node:http\";", text);
             Assert.DoesNotContain("fetch(", text);
+            // an answer cut off mid-body still settles the wait, so a broken PhoneBox cannot hold the tool call
+            Assert.Contains("res.on(\"close\", () => { if (!res.complete) reject(new Error(\"the answer was cut off\")); });", text);
         }
         finally { Directory.Delete(dir, true); }
     }

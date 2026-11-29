@@ -40,8 +40,11 @@ public static class PiHook
         // the same resolution as the session reader: PI_CODING_AGENT_DIR, or ~/.pi/agent when it is unset
         var pi = SessionMonitor.PiAgentDir(piAgentDir ?? Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR"));
         var shell = Path.GetFullPath(gentleShellDir ?? Path.Combine(Home, ".gentle-shell", "agent"));
-        // one folder, one target: it is Gentle Shell's own, so its label and its switch decide the card
-        if (PathComparison.Equals(Path.GetFullPath(pi), shell)) return [Target(GentleShellSource, shell)];
+        // one folder, one target: it is Gentle Shell's own, so its label and its switch decide the card. A trailing
+        // separator spells the same folder, so it compares out before the two are told apart.
+        var piFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pi));
+        if (PathComparison.Equals(piFolder, Path.TrimEndingDirectorySeparator(shell)))
+            return [Target(GentleShellSource, shell)];
         return [Target(PiSource, pi), Target(GentleShellSource, shell)];
 
         HookTarget Target(string label, string agentDir)
@@ -131,15 +134,24 @@ import http from "node:http";
 
 function askPhoneBox(body: string, signal: AbortSignal): Promise<any> {
   return new Promise((resolve, reject) => {
-    const req = http.request(PHONEBOX_ENDPOINT, {
+    // host, port and path spelled out with a private Agent: no proxy is consulted, whatever the environment says
+    const target = new URL(PHONEBOX_ENDPOINT);
+    const req = http.request({
+      host: target.hostname,
+      port: target.port,
+      path: target.pathname,
       method: "POST",
       headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body) },
+      agent: new http.Agent(),
       signal,
     }, (res) => {
       let raw = "";
       res.setEncoding("utf8");
       res.on("data", (chunk) => { raw += chunk; });
       res.on("end", () => { try { resolve(JSON.parse(raw)); } catch (e) { reject(e); } });
+      // an answer cut off mid-body is not an answer: settle now, so the tool call goes ahead instead of waiting
+      res.on("close", () => { if (!res.complete) reject(new Error("the answer was cut off")); });
+      res.on("error", reject);
     });
     req.on("error", reject);
     req.end(body);
