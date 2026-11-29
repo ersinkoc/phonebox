@@ -25,8 +25,12 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         lock (_gate)
         {
             var now = Environment.TickCount64;
-            var best = _frames.Select(kv => (kv.Key, Frames: kv.Value.Where(f => now - f.At < 2000).Select(f => f.Ms).ToList()))
-                .Where(x => x.Frames.Count >= 5).OrderByDescending(x => x.Frames.Count).FirstOrDefault();
+            var candidates = _frames.Select(kv => (kv.Key, Frames: kv.Value.Where(f => now - f.At < 2000).Select(f => f.Ms).ToList()))
+                .Where(x => x.Frames.Count >= 5).ToList();
+            var front = ForegroundApp();
+            var best = candidates.FirstOrDefault(x => front is not null && x.Key.Equals(front, StringComparison.OrdinalIgnoreCase));
+            if (best.Key is null)
+                best = candidates.Where(x => !NotAGame(x.Key)).OrderByDescending(x => x.Frames.Count).FirstOrDefault();
             return new FpsSnapshot(best.Key is null ? null : Reading(best.Key, best.Frames), _error, _toolFound);
         }
     }
@@ -60,6 +64,32 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         if (app.Length == 0 || app.Equals("dwm", StringComparison.OrdinalIgnoreCase)) return null;
         return (app, ms);
     }
+
+    // apps that draw frames but are not games: shown only while they are the window in front
+    private static readonly string[] NonGames = ["claude", "chrome", "msedge", "firefox", "brave", "opera", "Discord", "Spotify", "Code",
+        "explorer", "steamwebhelper", "PhoneBoxAgent", "CamoStudio", "obs64", "Teams", "slack", "ApplicationFrameHost", "SearchHost"];
+    internal static bool NotAGame(string app) => NonGames.Contains(app, StringComparer.OrdinalIgnoreCase);
+
+    private static string? ForegroundApp()
+    {
+#if WINDOWS
+        try
+        {
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero || GetWindowThreadProcessId(hwnd, out var pid) == 0) return null;
+            using var p = Process.GetProcessById((int)pid);
+            return p.ProcessName;
+        }
+        catch { return null; }
+#else
+        return null;
+#endif
+    }
+
+#if WINDOWS
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+#endif
 
     internal static string? FindTool()
     {

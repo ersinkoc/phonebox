@@ -75,6 +75,28 @@ public sealed class GameToolsTests
         Assert.Equal(50, r.Low1Fps);
     }
 
+    [Theory]
+    [InlineData("/api/fps")]
+    [InlineData("/api/game-ping")]
+    [InlineData("/api/gamemode")]
+    [InlineData("/api/clipboard")]
+    [InlineData("/api/clipboard/3")]
+    [InlineData("/api/mouse-dpi")]
+    [InlineData("/api/local-music/d-music/play")]
+    public void ThePhoneCanReachTheToolWidgets(string path)
+    {
+        Assert.True(Lan.AllowedOverLan(path));
+        Assert.True(UsbLink.Allowed("GET", path));
+    }
+
+    [Fact]
+    public void BrowsersAndChatAppsAreNotCountedAsGames()
+    {
+        Assert.True(FpsMonitor.NotAGame("claude"));
+        Assert.True(FpsMonitor.NotAGame("Chrome"));
+        Assert.False(FpsMonitor.NotAGame("cs2"));
+    }
+
     [Fact]
     public void DpiListAndPresets()
     {
