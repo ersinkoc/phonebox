@@ -484,13 +484,12 @@ public static class KeySender
     {
         lock (UnixSendLock)
         {
-            // the action is sent even when the pending move failed, as before ydotool: a click or a release that ends a
-            // drag must never be lost, or a button stays held; the move's error is reported after it
-            Exception? moveFailed = null;
+            // as with xdotool before: a pending move that failed does not stop the action after it (a click or a release
+            // must never be lost, or a button stays held, and a scroll's second axis must still go); the action reports
+            // its own failure, and the next move tries again
             try { FlushUnixMove(); }
-            catch (InvalidOperationException ex) { moveFailed = ex; }
+            catch (InvalidOperationException) { }
             UnixMouse(args);
-            if (moveFailed is not null) throw moveFailed;
         }
     }
 
