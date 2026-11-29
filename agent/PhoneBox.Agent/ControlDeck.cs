@@ -266,7 +266,8 @@ public sealed partial class ControlDeck : BackgroundService
             {
                 try
                 {
-                    var monitors = _native.Monitors(brightness);
+                    // asked again as the read starts: a widget removed in between must not start DDC/CI traffic
+                    var monitors = _native.Monitors(brightness && BrightnessShown(_config.Get()));
                     lock (_state) _monitors = WithBrightnessSet(monitors);
                     var plans = _native.PowerPlans();
                     lock (_state) if (_plansGeneration == plansGeneration) _plans = plans;
