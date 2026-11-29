@@ -33,6 +33,8 @@ public sealed class PiHookTests
             // only the tools that change something on this computer: a read never reaches the phone
             Assert.Contains("bash: \"Bash\", write: \"Write\", edit: \"Edit\"", text);
             Assert.DoesNotContain("read:", text);
+            // a name every object carries (toString, constructor) is not a dangerous tool
+            Assert.Contains("Object.hasOwn(PHONEBOX_TOOLS, event.toolName)", text);
             // fail-open: no answer returns before blocking anything
             Assert.Contains("return; // no answer of any kind: the call goes on", text);
 

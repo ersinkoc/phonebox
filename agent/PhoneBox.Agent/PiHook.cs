@@ -119,10 +119,11 @@ const PHONEBOX_SOURCE = "{{source}}";
 const PHONEBOX_TIMEOUT_MS = {{Math.Clamp(timeoutSec, 10, 3600) + 5}} * 1000;
 // Pi's own tool names, mapped to the names the phone card shows. Reading is left alone.
 const PHONEBOX_TOOLS: Record<string, string> = { bash: "Bash", write: "Write", edit: "Edit" };
+// only the names above are dangerous: a name that merely exists on every object (toString, constructor) is not
 
 export default function (pi: any) {
   pi.on("tool_call", async (event: any) => {
-    const tool = PHONEBOX_TOOLS[event.toolName];
+    const tool = Object.hasOwn(PHONEBOX_TOOLS, event.toolName) ? PHONEBOX_TOOLS[event.toolName] : undefined;
     if (!tool) return;
     let decision: any;
     try {
