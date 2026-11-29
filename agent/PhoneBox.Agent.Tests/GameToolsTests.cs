@@ -104,6 +104,19 @@ public sealed class GameToolsTests
     }
 
     [Fact]
+    public void PresentMonOnlyEverTouchesPhoneBoxsOwnSession()
+    {
+        var start = FpsMonitor.StartArgs("PhoneBoxFps");
+        var end = FpsMonitor.EndArgs("PhoneBoxFps");
+        // a stale session of the same name is replaced on start, and closed by name on stop and at agent start-up
+        Assert.Contains("--stop_existing_session", start);
+        Assert.Equal("PhoneBoxFps", start[Array.IndexOf(start, "--session_name") + 1]);
+        Assert.Equal(["--terminate_existing_session", "--session_name", "PhoneBoxFps"], end);
+        // no option that reaches other tools' sessions or every session
+        Assert.DoesNotContain(end.Concat(start), a => a.Contains("all", StringComparison.OrdinalIgnoreCase) && a != "--stop_existing_session");
+    }
+
+    [Fact]
     public void BrowsersAndChatAppsAreNotCountedAsGames()
     {
         Assert.True(FpsMonitor.NotAGame("claude"));

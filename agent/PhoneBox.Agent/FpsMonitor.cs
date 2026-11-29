@@ -173,6 +173,8 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+        // a session left behind by an agent that crashed or was force-closed: close it once at start-up
+        if (OperatingSystem.IsWindows() && FindTool() is { } startTool) await Task.Run(() => EndSession(startTool), ct);
         while (!ct.IsCancellationRequested)
         {
             await Task.Delay(2000, ct);
@@ -187,13 +189,20 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         }
     }
 
+    /// <summary>PresentMon's arguments: CSV on stdout, under PhoneBox's own session name, replacing a stale one of that name.</summary>
+    internal static string[] StartArgs(string session) =>
+        ["--output_stdout", "--stop_existing_session", "--session_name", session, "--no_console_stats", "--v1_metrics"];
+
+    /// <summary>Closes PhoneBox's own session (left running by a crash or a force-close); other tools' sessions are not named.</summary>
+    internal static string[] EndArgs(string session) => ["--terminate_existing_session", "--session_name", session];
+
     /// <summary>Stops this monitor's trace session (PresentMon --terminate_existing_session), waiting a few seconds at most.</summary>
     private void EndSession(string tool)
     {
         try
         {
             var psi = new ProcessStartInfo(tool) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (var a in new[] { "--terminate_existing_session", "--session_name", SessionName }) psi.ArgumentList.Add(a);
+            foreach (var a in EndArgs(SessionName)) psi.ArgumentList.Add(a);
             using var stop = Process.Start(psi);
             if (stop is not null && !stop.WaitForExit(5000)) stop.Kill();
         }
@@ -205,7 +214,7 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         {
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
         };
-        foreach (var a in new[] { "--output_stdout", "--stop_existing_session", "--session_name", SessionName, "--no_console_stats", "--v1_metrics" })
+        foreach (var a in StartArgs(SessionName))
             psi.ArgumentList.Add(a);
         using var proc = Process.Start(psi) ?? throw new InvalidOperationException("PresentMon did not start");
         var errors = proc.StandardError.ReadToEndAsync(ct);
