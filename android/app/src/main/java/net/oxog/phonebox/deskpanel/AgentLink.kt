@@ -135,77 +135,122 @@ class AgentLink(private val context: Context) {
     internal fun addresses(pc: Pc): List<String> =
         (manualHosts(pc.id) + listOfNotNull(prefs.getString(foundKey(pc.id), null)) + pc.hosts).distinct()
 
-    /** What the connection settings dialog shows for the active computer; null when the phone is not paired. */
-    class ConnectionInfo(val name: String, val paired: List<String>, val manual: List<String>, val found: String?)
+    /**
+     * What the connection settings dialog shows; null when the phone is not paired. [id] ties the dialog's Save and
+     * Search to the computer it shows, even if another one becomes active while it is open.
+     */
+    class ConnectionInfo(val id: String, val name: String, val paired: List<String>, val manual: List<String>, val found: String?)
 
-    fun connectionInfo(): ConnectionInfo? = activePc()?.let { ConnectionInfo(it.name, it.hosts, manualHosts(it.id), prefs.getString(foundKey(it.id), null)) }
+    fun connectionInfo(): ConnectionInfo? =
+        activePc()?.let { ConnectionInfo(it.id, it.name, it.hosts, manualHosts(it.id), prefs.getString(foundKey(it.id), null)) }
 
     /**
-     * Stores the addresses typed for the active computer (IPv4 or host names, separated by commas, spaces or
-     * semicolons; empty clears them). Returns the stored list, or null when the phone is not paired or an entry is
-     * not an address. Any address is safe to try: the computer must still show the pinned certificate before the
-     * token is sent.
+     * Whether computer [id] is still paired. Read from the stored list, not this instance's copy: each AgentLink (panel,
+     * clipboard service, notifications) loads the list once, and another one may have forgotten the computer since.
      */
-    fun setManualHosts(text: String): List<String>? {
-        val pc = activePc() ?: return null
+    private fun stillPaired(id: String): Boolean = prefs.getString("pcs", "").orEmpty().contains("\"$id\"")
+
+    /**
+     * Stores the addresses typed for computer [id] (IPv4 or host names, separated by commas, spaces or semicolons;
+     * empty clears them). Returns the stored list, or null when that computer is no longer paired or an entry is not
+     * an address. Any address is safe to try: the computer must still show the pinned certificate before the token
+     * is sent.
+     */
+    fun setManualHosts(id: String, text: String): List<String>? {
         val list = parseManualHosts(text) ?: return null
-        prefs.edit().putString(manualKey(pc.id), list.joinToString(",")).apply()
-        preferredHost = 0
-        trackpadSocket.close()
+        synchronized(pcsLock) {
+            if (closed || !stillPaired(id)) return null
+            prefs.edit().putString(manualKey(id), list.joinToString(",")).apply()
+        }
+        if (activePc()?.id == id) { preferredHost = 0; trackpadSocket.close() }
         return list
     }
 
-    @Volatile private var discovering = false
-    @Volatile private var lastDiscovery = 0L
+    /** Guards [search] and [lastSearch]: several threads fail requests at once (panel, standby probe, trackpad). */
+    private val searchLock = Any()
+    private var search: Pair<String, java.util.concurrent.FutureTask<String?>>? = null
+    private var lastSearch = 0L
 
     /** After every address of the active computer failed: search the network in the background, at most every 45 s. */
     private fun maybeDiscover(pc: Pc) {
-        val now = System.currentTimeMillis()
-        if (discovering || closed || now - lastDiscovery < 45_000) return
-        lastDiscovery = now
-        Thread({ try { discover(pc) } catch (_: Exception) {} }, "phonebox-discover").start()
+        startSearch(pc, automatic = true)
     }
 
-    /** Searches the phone's network for the active computer now (the dialog's button). Blocks: call it off the main thread. */
-    fun discoverActive(): String? = activePc()?.let { discover(it) }
+    /**
+     * Searches the phone's network for computer [id] now (the dialog's button). When a search for it is already
+     * running, waits for that one instead, so "not found" is only said after a search finished. Blocks: call it off
+     * the main thread.
+     */
+    fun discover(id: String): String? {
+        val pc = pcs.firstOrNull { it.id == id } ?: return null
+        val task = startSearch(pc, automatic = false) ?: return null
+        return try { task.get() } catch (_: Exception) { null }
+    }
 
     /**
-     * Looks for [pc] on the phone's own Wi-Fi/Ethernet subnet (private addresses only, at most the /24 around the
-     * phone): every address with the computer's port open is asked for its certificate, and only the one matching the
-     * pinned fingerprint counts. The token is never sent while searching. Returns the address found, also stored.
+     * Starts a search for [pc] unless one is running. An automatic search waits 45 s after the previous one; one the
+     * user asked for does not. Returns the search running for [pc] (new or already running), or null when none is.
      */
-    private fun discover(pc: Pc): String? {
-        if (discovering) return null
-        discovering = true
+    private fun startSearch(pc: Pc, automatic: Boolean): java.util.concurrent.FutureTask<String?>? {
+        val task = java.util.concurrent.FutureTask { runSearch(pc) }
+        synchronized(searchLock) {
+            val running = search?.takeIf { !it.second.isDone }
+            if (running != null) return if (running.first == pc.id) running.second else null
+            val now = System.currentTimeMillis()
+            if (closed || (automatic && now - lastSearch < 45_000)) return null
+            lastSearch = now
+            search = pc.id to task
+        }
+        Thread(task, "phonebox-discover").start()
+        return task
+    }
+
+    /**
+     * Looks for [pc] on the phone's own Wi-Fi/Ethernet subnets (private addresses only, at most the /24 around each
+     * of the phone's addresses): every address with the computer's port open is asked for its certificate, and only
+     * the one matching the pinned fingerprint counts. The token is never sent while searching. Each probe is bound to
+     * the Android network of its subnet, so the search reaches the Wi-Fi even while mobile data or a VPN is the
+     * default network. Returns the address found, also stored for the computer if it is still paired.
+     */
+    private fun runSearch(pc: Pc): String? {
+        val links = lanLinks()
+        val own = links.mapNotNull { it.address.hostAddress }.toSet()
+        val candidates = links.flatMap { link ->
+            val network = networkOwning(link)
+            searchCandidates(listOf(link.address.hostAddress ?: ""), pc.hosts).filter { it !in own }.map { it to network }
+        }.distinctBy { it.first }
+        if (candidates.isEmpty()) return null
+        val f = pinnedFactory(pc.id)
+        val pool = Executors.newFixedThreadPool(48)
         try {
-            val links = lanLinks()
-            if (links.isEmpty()) return null
-            val candidates = searchCandidates(links.map { it.address.hostAddress ?: "" }, pc.hosts)
-            val f = pinnedFactory(pc.id)
-            val pool = Executors.newFixedThreadPool(48)
-            try {
-                val done = java.util.concurrent.ExecutorCompletionService<String?>(pool)
-                candidates.forEach { host -> done.submit(java.util.concurrent.Callable { if (answersAs(host, pc.port, f)) host else null }) }
-                repeat(candidates.size) {
-                    val host = done.poll(15, java.util.concurrent.TimeUnit.SECONDS)?.get() ?: return@repeat
-                    if (!closed) {
-                        prefs.edit().putString(foundKey(pc.id), host).apply()
-                        if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
-                    }
-                    return host
-                }
-                return null
-            } finally {
-                pool.shutdownNow()
+            val done = java.util.concurrent.ExecutorCompletionService<String?>(pool)
+            candidates.forEach { (host, network) ->
+                done.submit(java.util.concurrent.Callable { if (answersAs(host, pc.port, f, network)) host else null })
             }
+            repeat(candidates.size) {
+                val host = done.poll(15, java.util.concurrent.TimeUnit.SECONDS)?.get() ?: return@repeat
+                synchronized(pcsLock) {
+                    // forgotten while the search ran: its addresses must not come back
+                    if (closed || !stillPaired(pc.id)) return null
+                    prefs.edit().putString(foundKey(pc.id), host).apply()
+                }
+                if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
+                return host
+            }
+            return null
         } finally {
-            discovering = false
+            pool.shutdownNow()
         }
     }
 
-    /** True when [host] accepts a TLS connection on [port] with the pinned certificate ([f] rejects any other). */
-    private fun answersAs(host: String, port: Int, f: SSLSocketFactory): Boolean = try {
+    /**
+     * True when [host] accepts a TLS connection on [port] with the pinned certificate ([f] rejects any other). The
+     * socket is bound to [network] where Android allows it (API 23+), as the Wake button's packets are.
+     */
+    private fun answersAs(host: String, port: Int, f: SSLSocketFactory, network: android.net.Network?): Boolean = try {
         java.net.Socket().use { raw ->
+            // inside use: a bind that fails (Wi-Fi gone since the lookup) still closes the socket
+            if (network != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) network.bindSocket(raw)
             raw.connect(java.net.InetSocketAddress(host, port), 400)
             (f.createSocket(raw, host, port, true) as javax.net.ssl.SSLSocket).use { s ->
                 s.soTimeout = 2000
@@ -462,7 +507,12 @@ class AgentLink(private val context: Context) {
         val token = pc.token
         val pin = pc.id
         val port = pc.port
-        if (hosts.isEmpty()) return null
+        val isActive = target == null || target.id == activePc()?.id
+        if (hosts.isEmpty()) {
+            // paired while the computer had no eligible address (hosts: []): the search is the only way to find it
+            if (isActive) maybeDiscover(pc)
+            return null
+        }
         // Reuse one socket factory per pinned certificate so HTTPS connections are kept alive between requests.
         val f = factory?.takeIf { it.first == pin }?.second ?: pinnedFactory(pin).also { factory = pin to it }
         // Start with the address that worked last time.
@@ -484,7 +534,7 @@ class AgentLink(private val context: Context) {
             }
         }
         // none answered: the computer may have another address on this network (a different Wi-Fi), look for it
-        if (target == null || target.id == activePc()?.id) maybeDiscover(pc)
+        if (isActive) maybeDiscover(pc)
         return null
     }
 
