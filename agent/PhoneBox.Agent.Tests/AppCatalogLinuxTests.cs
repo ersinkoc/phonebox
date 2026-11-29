@@ -236,4 +236,19 @@ public sealed class AppCatalogLinuxTests : IDisposable
         Assert.False(AppCatalog.Launch(["/bin/sh", "-c", "sleep 30"], 10_000, leave.Token)); // a launcher tool that hangs
         Assert.True(watch.ElapsedMilliseconds < 5000, $"waited {watch.ElapsedMilliseconds} ms");
     }
+
+    [Fact]
+    public void ARequestThatWentAwayStartsNothing()
+    {
+        var marker = Path.Combine(Path.GetTempPath(), "phonebox-launch-" + Guid.NewGuid().ToString("N"));
+        string[] touch = OperatingSystem.IsWindows() ? ["cmd.exe", "/c", "type nul > \"" + marker + "\""] : ["/bin/sh", "-c", "touch \"$0\"", marker];
+        using var gone = new CancellationTokenSource();
+        gone.Cancel();
+        try
+        {
+            Assert.False(AppCatalog.Launch(touch, 10_000, gone.Token));
+            Assert.False(File.Exists(marker));
+        }
+        finally { File.Delete(marker); }
+    }
 }
