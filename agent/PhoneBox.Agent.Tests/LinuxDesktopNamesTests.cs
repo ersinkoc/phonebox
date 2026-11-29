@@ -76,6 +76,20 @@ public sealed class LinuxDesktopNamesTests
     }
 
     [Fact]
+    public void SteamsGameLaunchersInTheUsersFolderDoNotNameSteam()
+    {
+        var user = Desktop(("ARC Raiders.desktop", "[Desktop Entry]\nName=ARC Raiders\nExec=steam steam://rungameid/1808500\nIcon=steam_icon_1808500\n"));
+        var system = Desktop(("steam.desktop", "[Desktop Entry]\nName=Steam\nExec=/usr/bin/steam %U\nIcon=steam\n"));
+        var mine = Desktop(("steam.desktop", "[Desktop Entry]\nName=Steam (mine)\nExec=steam -silent %U\nIcon=steam\n"));
+        try
+        {
+            Assert.Equal(("Steam", "steam"), UnixProc.ReadDesktopFiles([user, system])["steam"]);
+            Assert.Equal("Steam (mine)", UnixProc.ReadDesktopFiles([mine, user, system])["steam"].Name); // the user's own still wins
+        }
+        finally { Directory.Delete(user, true); Directory.Delete(system, true); Directory.Delete(mine, true); }
+    }
+
+    [Fact]
     public void ALongProgramNameIsAlsoFoundByItsFifteenCharacterProcessName()
     {
         var dir = Desktop(("x.desktop", "[Desktop Entry]\nName=System Settings\nExec=systemsettings-extra --x\n"));

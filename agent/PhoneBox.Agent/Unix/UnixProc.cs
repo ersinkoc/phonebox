@@ -226,20 +226,21 @@ public static class UnixProc
     }
 
     /// <summary>
-    /// Linux: maps executables to the Name and Icon of their .desktop launcher. Folders in order (the user's first); within
-    /// one, a launcher named after its program wins (systemsettings.desktop, org.kde.konsole.desktop) over another that
-    /// starts the same program with arguments (KDE's kcm_about-distro.desktop: <c>Exec=systemsettings kcm_about-distro</c>), then the first.
+    /// Linux: maps executables to the Name and Icon of their .desktop launcher. A launcher named after its program wins
+    /// (systemsettings.desktop, org.kde.konsole.desktop) over others that start the same program with arguments: KDE's
+    /// kcm_about-distro.desktop (<c>Exec=systemsettings kcm_about-distro</c>), or the launcher Steam writes into
+    /// ~/.local/share/applications for each game (<c>Exec=steam steam://rungameid/…</c>). Among equals the folders'
+    /// order decides (the user's first), then the file names'.
     /// </summary>
     internal static Dictionary<string, (string Name, string? Icon)> ReadDesktopFiles(IEnumerable<string> dirs)
     {
-        var map = new Dictionary<string, (string, string?)>(StringComparer.Ordinal);
+        var found = new List<(string Bin, string Name, string? Icon, bool Own)>();
         foreach (var dir in dirs)
         {
             if (!Directory.Exists(dir)) continue;
             List<string> files;
             try { files = Directory.EnumerateFiles(dir, "*.desktop").Order(StringComparer.Ordinal).ToList(); }
             catch { continue; }
-            var found = new List<(string Bin, string Name, string? Icon, bool Own)>();
             foreach (var file in files)
             {
                 try
@@ -264,12 +265,13 @@ public static class UnixProc
                 }
                 catch { }
             }
-            foreach (var (bin, name, icon, _) in found.OrderBy(f => f.Own ? 0 : 1)) // stable: file order within each
-            {
-                map.TryAdd(bin, (name, icon));
-                // the kernel keeps 15 characters of a process name (/proc/PID/comm)
-                if (bin.Length > 15) map.TryAdd(bin[..15], (name, icon));
-            }
+        }
+        var map = new Dictionary<string, (string, string?)>(StringComparer.Ordinal);
+        foreach (var (bin, name, icon, _) in found.OrderBy(f => f.Own ? 0 : 1)) // stable: folder, then file order
+        {
+            map.TryAdd(bin, (name, icon));
+            // the kernel keeps 15 characters of a process name (/proc/PID/comm)
+            if (bin.Length > 15) map.TryAdd(bin[..15], (name, icon));
         }
         return map;
     }
