@@ -676,7 +676,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
     var push = sp.GetRequiredService<PushStore>();
     return new
     {
-        update = upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate } : null,
+        update = upd.Status(includeAndroid) is { } u && UpdateConfig.ShowsNotice(sp.GetRequiredService<ConfigStore>().Get().Updates, u.AppUpdate, u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate } : null,
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         host = Environment.MachineName,
         os = AppPaths.Os, // the Trackpad's gesture vibration is only for the computers that act on a gesture (macOS)

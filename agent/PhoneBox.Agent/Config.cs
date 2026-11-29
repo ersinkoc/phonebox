@@ -369,6 +369,11 @@ public sealed class UpdateConfig
     /// <summary>Install new GitHub releases automatically (phone app over USB, agent in place).</summary>
     public bool Auto { get; set; } = true;
     public string Repo { get; set; } = "ersinkoc/phonebox";
+    /// <summary>Show the "new version" notice on the phone panel. Off for a customised build that must not take upstream releases.</summary>
+    public bool Notify { get; set; } = true;
+
+    /// <summary>The update notice the phone gets: none when notices are turned off.</summary>
+    internal static bool ShowsNotice(UpdateConfig updates, bool appUpdate, bool agentUpdate) => updates.Notify && (appUpdate || agentUpdate);
 }
 
 public sealed class ClaudeConfig
