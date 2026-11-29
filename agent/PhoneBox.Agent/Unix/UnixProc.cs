@@ -458,12 +458,26 @@ public static class UnixProc
     }
 
     /// <summary>Rasterized SVG icons by file, failures included, so a missing converter is not started again per request.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> SvgIcons = new(StringComparer.Ordinal);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte[]? Png, long At)> SvgIcons = new(StringComparer.Ordinal);
 
-    private static byte[]? ReadIconFile(string file) =>
-        !file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? File.ReadAllBytes(file)
-        : SvgIcons.Count < 512 ? SvgIcons.GetOrAdd(file, f => RasterizeSvg(f, Sh.Which))
-        : SvgIcons.TryGetValue(file, out var hit) ? hit : RasterizeSvg(file, Sh.Which);
+    /// <summary>How long a failed conversion (no converter, a timeout) is remembered before it is tried again.</summary>
+    internal const long SvgRetryMs = 60_000;
+
+    /// <summary>A candidate's PNG (an SVG drawn), or null when it can't be read or drawn: the caller goes on to the next.</summary>
+    internal static byte[]? ReadIconFile(string file, Func<string, byte[]?>? rasterize = null, Func<long>? now = null)
+    {
+        try
+        {
+            if (!file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) return File.ReadAllBytes(file);
+            rasterize ??= f => RasterizeSvg(f, Sh.Which);
+            var t = (now ?? (() => Environment.TickCount64))();
+            if (SvgIcons.TryGetValue(file, out var hit) && (hit.Png is not null || t - hit.At < SvgRetryMs)) return hit.Png;
+            var png = rasterize(file);
+            if (SvgIcons.Count < 512 || SvgIcons.ContainsKey(file)) SvgIcons[file] = (png, t);
+            return png;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; } // unreadable: try the next
+    }
 
     /// <summary>A 64 px PNG of an SVG icon, through rsvg-convert (librsvg2-bin) or ImageMagick when either is installed;
     /// null without them (the phone then shows its own tile, as before).</summary>

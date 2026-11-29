@@ -87,6 +87,35 @@ public sealed class LinuxIconTests : IDisposable
     }
 
     [Fact]
+    public void AFailedConversionIsTriedAgainAfterAWhileAndASuccessIsKept()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var svg = Put("retry/" + Guid.NewGuid().ToString("N") + ".svg", Svg);
+        var calls = 0;
+        long clock = 0;
+        byte[]? result = null;
+        byte[]? Draw(string _) { calls++; return result; }
+        Assert.Null(UnixProc.ReadIconFile(svg, Draw, () => clock));
+        Assert.Null(UnixProc.ReadIconFile(svg, Draw, () => clock + UnixProc.SvgRetryMs - 1)); // remembered
+        Assert.Equal(1, calls);
+        result = [1, 2, 3];
+        clock += UnixProc.SvgRetryMs;
+        Assert.Equal([1, 2, 3], UnixProc.ReadIconFile(svg, Draw, () => clock)); // a timeout is not for good
+        Assert.Equal([1, 2, 3], UnixProc.ReadIconFile(svg, Draw, () => clock + 10 * UnixProc.SvgRetryMs));
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public void AnUnreadableCandidateGivesWayToTheNext()
+    {
+        if (!OperatingSystem.IsLinux() || Environment.UserName == "root") return;
+        var png = Put("unreadable.png", "x");
+        File.SetUnixFileMode(png, UnixFileMode.None);
+        try { Assert.Null(UnixProc.ReadIconFile(png)); }
+        finally { File.SetUnixFileMode(png, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+    }
+
+    [Fact]
     public void WithoutAConverterAnSvgGivesNoIcon() =>
         Assert.Null(UnixProc.RasterizeSvg(Put("a.svg", Svg), _ => null));
 
