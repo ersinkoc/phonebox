@@ -464,15 +464,25 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
 #else
-    private static string? FrontAppOs()
+    /// <summary>KDE Plasma under Wayland: KWin reports the window in front (made on the first ask, null elsewhere).</summary>
+    private readonly Lazy<KWinFrontWindow?> _kwin = new(KWinFrontWindow.TryCreate);
+
+    private string? FrontAppOs()
     {
-        // macOS: System Events, same Accessibility permission as sending keys. Linux: xdotool on X11 only;
-        // under Wayland there is no desktop-wide frontmost-app query, so the rule simply stays off.
+        // macOS: System Events, same Accessibility permission as sending keys. Linux: xdotool on X11; under Wayland
+        // KDE Plasma's KWin tells (a script loaded only while a rule asks); other Wayland desktops have no
+        // desktop-wide frontmost-app query, so the rule simply stays off.
         if (OperatingSystem.IsMacOS())
             return Sh.Run("osascript", "-e", "tell application \"System Events\" to get name of first process whose frontmost is true")?.Trim() is { Length: > 0 } app ? app : null;
         if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null)
             return Sh.Run("xdotool", "getactivewindow", "getwindowclassname")?.Trim() is { Length: > 0 } cls ? cls : null;
-        return null;
+        return _kwin.Value?.Current() is { Length: > 0 } front ? front : null;
+    }
+
+    public override void Dispose()
+    {
+        if (_kwin.IsValueCreated) _kwin.Value?.Dispose(); // unloads the KWin script when the agent stops
+        base.Dispose();
     }
 #endif
 }

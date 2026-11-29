@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Linux: **"An app is in front" rules work on KDE Plasma under Wayland.** xdotool can't see Wayland windows, so the rule
+  never fired there. While an enabled rule asks, a small KWin script (loaded with `busctl`, under a fixed name) reports
+  the active window's app id (`resourceClass`, never its title) as a D-Bus call that `dbus-monitor` watches for, matched
+  to KWin as the sender and to PhoneBox's own interface. It is unloaded ten seconds after the last ask and when the
+  agent stops; nothing new is installed. Other Wayland desktops still have no way to tell. ([mikicolmena](https://github.com/mikicolmena))
+
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every
   5 seconds, and the log notes it once: the wait starts over after a connection has held for a minute or when the
