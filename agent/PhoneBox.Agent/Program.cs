@@ -173,6 +173,10 @@ var app = builder.Build();
     var spectrumDeck = app.Services.GetRequiredService<ControlDeck>();
     var spectrumMedia = app.Services.GetRequiredService<MediaMonitor>();
     app.Services.GetRequiredService<SpectrumAnalyzer>().PlayerPids = () => spectrumDeck.ShownPlayerPids(spectrumMedia.Peek());
+    // the FPS counter counts only the games of the Game library (Steam and the ones found elsewhere)
+    var fpsSteam = app.Services.GetRequiredService<SteamLibrary>();
+    var fpsOthers = app.Services.GetRequiredService<OtherGames>();
+    app.Services.GetRequiredService<FpsMonitor>().GameFolders = () => [.. fpsSteam.GameFolders(), .. fpsOthers.GameFolders()];
 }
 // #710: a local port another program holds, or one Windows reserves, stopped the agent as it started, silently, and the
 // background services' cancellations buried the reason in the log. Checked before anything starts, so the reason is the only line.

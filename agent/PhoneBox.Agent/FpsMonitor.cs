@@ -18,6 +18,34 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
     private long _askedAt = long.MinValue;
     private volatile string? _error;
     private volatile bool _toolFound;
+    private readonly Dictionary<string, int> _pids = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<int, bool> _isGame = [];
+    private (long At, IReadOnlyList<string> Folders) _folders = (long.MinValue, []);
+
+    /// <summary>
+    /// The install folders of the games in the Game library (Steam and the others it finds), set at start-up: only a
+    /// program from one of them counts as a game, so browsers, launchers and menus never show a frame rate.
+    /// </summary>
+    public Func<IReadOnlyList<string>>? GameFolders { get; set; }
+
+    /// <summary>Whether a program's file lies inside one of the game folders.</summary>
+    internal static bool InGameFolder(string? exePath, IEnumerable<string> folders) =>
+        exePath is { Length: > 0 } && folders.Any(f => f.Length > 0
+            && exePath.StartsWith(f.TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+
+    private bool IsGame(string app)
+    {
+        if (!_pids.TryGetValue(app, out var pid)) return false;
+        if (_isGame.TryGetValue(pid, out var known)) return known;
+        var now = Environment.TickCount64;
+        if (now - _folders.At > 60_000)
+        {
+            IReadOnlyList<string> folders;
+            try { folders = GameFolders?.Invoke() ?? []; } catch { folders = []; }
+            _folders = (now, folders);
+        }
+        return _isGame[pid] = InGameFolder(ExePath(pid), _folders.Folders);
+    }
 
     public FpsSnapshot Snapshot()
     {
@@ -27,10 +55,11 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
             var now = Environment.TickCount64;
             var candidates = _frames.Select(kv => (kv.Key, Frames: kv.Value.Where(f => now - f.At < 2000).Select(f => f.Ms).ToList()))
                 .Where(x => x.Frames.Count >= 5).ToList();
+            // only the games of the Game library; the one in front first, else the busiest
+            candidates = candidates.Where(x => !NotAGame(x.Key) && IsGame(x.Key)).ToList();
             var front = ForegroundApp();
             var best = candidates.FirstOrDefault(x => front is not null && x.Key.Equals(front, StringComparison.OrdinalIgnoreCase));
-            if (best.Key is null)
-                best = candidates.Where(x => !NotAGame(x.Key)).OrderByDescending(x => x.Frames.Count).FirstOrDefault();
+            if (best.Key is null) best = candidates.OrderByDescending(x => x.Frames.Count).FirstOrDefault();
             return new FpsSnapshot(best.Key is null ? null : Reading(best.Key, best.Frames), _error, _toolFound);
         }
     }
@@ -52,6 +81,9 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         var ms = cols.FindIndex(c => c is "MsBetweenPresents" or "FrameTime" or "msBetweenPresents");
         return app >= 0 && ms >= 0 ? (app, ms) : null;
     }
+
+    /// <summary>The ProcessID column, or -1.</summary>
+    internal static int PidColumn(string header) => header.Split(',').Select(c => c.Trim()).ToList().FindIndex(c => c is "ProcessID" or "ProcessId");
 
     internal static (string App, double Ms)? ParseLine(string line, (int App, int Ms) cols)
     {
@@ -86,7 +118,29 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
 #endif
     }
 
+    /// <summary>The program file of a process (also for one this account may only query, not read).</summary>
+    private static string? ExePath(int pid)
+    {
 #if WINDOWS
+        var handle = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, (uint)pid);
+        if (handle == IntPtr.Zero) return null;
+        try
+        {
+            var buf = new System.Text.StringBuilder(1024);
+            var size = buf.Capacity;
+            return QueryFullProcessImageNameW(handle, 0, buf, ref size) ? buf.ToString(0, size) : null;
+        }
+        finally { CloseHandle(handle); }
+#else
+        try { using var p = Process.GetProcessById(pid); return p.MainModule?.FileName; } catch { return null; }
+#endif
+    }
+
+#if WINDOWS
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, System.Text.StringBuilder name, ref int size);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 #endif
@@ -140,16 +194,20 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         try
         {
             (int App, int Ms)? cols = null;
+            var pidCol = -1;
             _error = null;
             while (!ct.IsCancellationRequested && Wanted())
             {
                 var line = await proc.StandardOutput.ReadLineAsync(ct);
                 if (line is null) break;
-                if (cols is null) { cols = Columns(line); continue; }
+                if (cols is null) { cols = Columns(line); pidCol = PidColumn(line); continue; }
                 if (ParseLine(line, cols.Value) is not { } frame) continue;
                 var now = Environment.TickCount64;
+                var parts = pidCol >= 0 ? line.Split(',') : [];
+                var pid = pidCol >= 0 && pidCol < parts.Length && int.TryParse(parts[pidCol], out var p) ? p : 0;
                 lock (_gate)
                 {
+                    if (pid > 0 && (!_pids.TryGetValue(frame.App, out var old) || old != pid)) { _pids[frame.App] = pid; _isGame.Remove(pid); }
                     if (!_frames.TryGetValue(frame.App, out var q)) _frames[frame.App] = q = new();
                     q.Enqueue((now, frame.Ms));
                     while (q.Count > 0 && now - q.Peek().At > 2000) q.Dequeue();
@@ -161,7 +219,7 @@ public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : Ba
         finally
         {
             try { if (!proc.HasExited) proc.Kill(); } catch { }
-            lock (_gate) _frames.Clear();
+            lock (_gate) { _frames.Clear(); _pids.Clear(); _isGame.Clear(); }
         }
         if (proc.HasExited && proc.ExitCode != 0)
         {

@@ -90,6 +90,20 @@ public sealed class GameToolsTests
     }
 
     [Fact]
+    public void OnlyProgramsFromTheGameLibraryCount()
+    {
+        string[] folders = [@"C:\Program Files (x86)\Steam\steamapps\common", @"D:\Games\Epic\"];
+        Assert.True(FpsMonitor.InGameFolder(@"c:\program files (x86)\steam\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe", folders));
+        Assert.True(FpsMonitor.InGameFolder(@"D:\Games\Epic\Fortnite\FortniteClient-Win64-Shipping.exe", folders));
+        Assert.False(FpsMonitor.InGameFolder(@"C:\Program Files\Google\Chrome\Application\chrome.exe", folders));
+        Assert.False(FpsMonitor.InGameFolder(@"C:\Program Files (x86)\Steam\steam.exe", folders));            // the launcher's menu
+        Assert.False(FpsMonitor.InGameFolder(@"C:\Program Files (x86)\Steam\steamapps\commonX\x.exe", folders)); // not inside
+        Assert.False(FpsMonitor.InGameFolder(null, folders));
+        Assert.Equal(1, FpsMonitor.PidColumn("Application,ProcessID,SwapChainAddress"));
+        Assert.Equal(-1, FpsMonitor.PidColumn("Application,FrameTime"));
+    }
+
+    [Fact]
     public void BrowsersAndChatAppsAreNotCountedAsGames()
     {
         Assert.True(FpsMonitor.NotAGame("claude"));
