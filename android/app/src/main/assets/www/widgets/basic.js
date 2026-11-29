@@ -1,6 +1,7 @@
 import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
+import { planGauge } from '../pocketbox.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
 import { every } from './helpers.js';
@@ -336,8 +337,10 @@ W.stat = {
 };
 
 W.gauge = {
-  needs: ['state'],
+  needs: ['state', 'tick'],
   create(box, { o }) {
+    const plan = planGauge(box, o.metric);
+    if (plan) return plan;
     const m = METRICS[o.metric] || METRICS.cpu;
     box.style.setProperty('--q', color(m.color));
     const dial = h('div', 'g-dial'), pct = h('div', 'g-val'), sub = h('div', 'g-sub');
@@ -346,7 +349,8 @@ W.gauge = {
     if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
     let svg = null, ring = '';
     return {
-      update() {
+      update(kind) {
+        if (kind === 'tick') return;
         const s = D.state;
         if (!s) return;
         const raw = m.pct ? m.pct(s) : m.val(s);

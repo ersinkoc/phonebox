@@ -118,17 +118,19 @@ object PocketBoxRuntime {
         return save()
     }
     fun pairingCode(): JSONObject? = server?.pairingCode()
-    fun status(context: Context): JSONObject {
+    fun status(context: Context, checkpoint: Boolean = false): JSONObject {
         initialize(context)
         val g = guard
         return JSONObject().put("service", JSONObject().put("state", if (phase == "running" && !isRunning()) "error" else phase)
             .put("running", isRunning()).put("requested", requested(context))
             .put("error", error ?: JSONObject.NULL).put("port", PORT).put("lanEnabled", false))
             .put("device", DeviceStatus.read(context))
+            .put("proxy", PocketBoxProxy.snapshot(context))
+            .put("plan", MobilePlan.status(context, checkpoint))
             .put("touchGuard", JSONObject().put("enabled", g.enabled).put("height", g.height).put("holdMs", g.holdMs))
     }
     /** Authenticated HTTP adapter preserves the existing asset origin and localStorage. */
-    fun localRequest(method: String, target: String): AgentLink.Reply? {
+    fun localRequest(method: String, target: String, payload: ByteArray = ByteArray(0)): AgentLink.Reply? {
         val current = server ?: return null
         if (!current.isRunning() || !target.startsWith("/") || target.startsWith("//") || target.length > 16300) return null
         return try {
@@ -139,7 +141,13 @@ object PocketBoxRuntime {
             val channel = current.nativeChannel()
             val nonce = channel.nonce()
             connection.setRequestProperty("X-PocketBox-Nonce", nonce)
-            connection.setRequestProperty("X-PocketBox-Request-Mac", channel.requestMac(method, target, nonce, ByteArray(0)))
+            connection.setRequestProperty("X-PocketBox-Request-Mac", channel.requestMac(method, target, nonce, payload))
+            if (payload.isNotEmpty()) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setFixedLengthStreamingMode(payload.size)
+                connection.outputStream.use { it.write(payload) }
+            }
             val code = connection.responseCode
             if (!channel.validResponse(method, target, nonce, code, connection.getHeaderField("X-PocketBox-Response-Mac"))) {
                 connection.disconnect()

@@ -21,6 +21,7 @@ import android.os.Looper
 import android.os.BatteryManager
 import net.oxog.phonebox.deskpanel.pocketbox.PocketBoxRuntime
 import net.oxog.phonebox.deskpanel.pocketbox.PocketBoxDesktop
+import net.oxog.phonebox.deskpanel.pocketbox.PocketBoxProxy
 import net.oxog.phonebox.deskpanel.pocketbox.PocketBoxService
 import net.oxog.phonebox.deskpanel.pocketbox.TouchGesture
 import net.oxog.phonebox.deskpanel.pocketbox.TopRegion
@@ -1022,6 +1023,15 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun pocketBoxStatus(key: String): String = if (ok(key)) PocketBoxRuntime.status(applicationContext).toString() else "{}"
+
+        @JavascriptInterface
+        fun pocketBoxProxyAction(key: String, action: String, argument: String): String {
+            if (!ok(key) || action.length > 12 || argument.length > 192) return "{}"
+            val payload = JSONObject().put("action", action).put("argument", argument).toString().toByteArray(Charsets.UTF_8)
+            val reply = PocketBoxRuntime.localRequest("POST", "/api/pocketbox/proxy/action", payload)
+            return if (reply == null) PocketBoxProxy.action(applicationContext, action, argument).toString()
+                else reply.body.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
 
         @JavascriptInterface
         fun startPocketBox(key: String) {

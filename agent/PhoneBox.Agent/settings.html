@@ -60,7 +60,7 @@ h2 { font-size: 20px; margin: 0 0 4px; }
 .opt-section { margin: 18px 0 10px; padding-top: 12px; border-top: 1px solid var(--line, #e5e7eb); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .field .hint { font-size: 12px; color: var(--muted); }
 #adbFound { overflow-wrap: anywhere; }
-input[type=text], input[type=number], input[type=time], select, textarea {
+input[type=text], input[type=number], input[type=time], input[type=datetime-local], select, textarea {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; min-width: 0;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
@@ -2901,12 +2901,22 @@ function renderPocketBoxStatus() {
     host.replaceChildren(h('p', { class: 'hint' }, 'Open PhoneBox on the Android device to receive settings and report its status.'));
     return;
   }
+  const proxy = actual.proxy || {};
   const serviced = !desired.service || actual.appliedService === desired.service.revision;
+  const planned = !desired.plan || actual.plan?.revision === desired.plan.revision;
   const browser = actual.browserPair;
+  const plan = actual.plan;
+  const gb = (n) => n == null ? 'Unavailable' : (Number(n) / 1e9).toFixed(2) + ' GB';
   host.replaceChildren(
-    h('p', { class: 'hint' }, 'Phone service ', actual.service?.state || 'unavailable'),
-    !serviced ? h('p', { class: 'hint' }, 'Settings are waiting to be applied by the phone.') : null,
+    h('p', { class: 'hint' }, 'Phone service ', actual.service?.state || 'unavailable',
+      ' · Proxy server ', proxy.running ? proxy.endpoint : (proxy.state || 'off'),
+      ' · ', String(proxy.profiles?.reduce((sum, p) => sum + (p.sessions || 0), 0) || 0), ' active sessions'),
+    !(serviced && planned) ? h('p', { class: 'hint' }, 'Settings are waiting to be applied by the phone.') : null,
     actual.service?.error ? h('p', { class: 'hint' }, actual.service.error) : null,
+    proxy.error ? h('p', { class: 'hint' }, proxy.error) : null,
+    proxy.sourceOnLan ? h('p', { class: 'hint' }, 'The source proxy also accepts LAN connections. PocketBox authentication and usage totals apply to the listener shown above.') : null,
+    plan?.enabled ? h('p', { class: 'hint' }, 'Plan estimate ', gb(plan.remainingBytes), ' remaining · ',
+      plan.expired ? 'Expired' : new Date(plan.expiresAt).toLocaleString()) : null,
     browser?.request === desired.browserRequest && browser?.expiresAt > Date.now() && /^[0-9]{6}$/.test(browser.code)
       ? h('p', { class: 'hint' }, 'On the phone, open http://127.0.0.1:8790/ and enter ', h('strong', {}, browser.code), '.') : null);
 }
@@ -2957,7 +2967,7 @@ function renderPocketBox() {
   if (!root || !cfg) return;
   const choice = pocketBoxPhonePicker('pocketBoxProxyPhone');
   const refresh = h('button', { class: 'btn', type: 'button', onclick: loadPhones }, 'Refresh phones');
-  const heading = h('div', { class: 'row' }, h('h3', {}, 'PocketBox phone service'), refresh);
+  const heading = h('div', { class: 'row' }, h('h3', {}, 'Phone proxy server'), refresh);
   if (!choice) {
     root.replaceChildren(heading, h('p', { class: 'hint' }, 'Open PhoneBox on a connected device to configure it.'));
     return;
@@ -2965,15 +2975,83 @@ function renderPocketBox() {
   const actual = pocketBoxObservation() || {};
   const desired = pocketBoxSettings();
   const service = desired.service || {};
+  const plan = desired.plan || {};
   const foreground = h('input', { type: 'checkbox', checked: service.enabled ?? !!actual.service?.requested });
-  foreground.onchange = () => stagePocketBox('service', { revision: crypto.randomUUID(), enabled: foreground.checked });
+  const proxy = h('input', { type: 'checkbox', checked: service.proxyEnabled ?? !!actual.proxy?.enabled });
+  const address = service.address || actual.proxy?.address || '127.0.0.1';
+  const available = new Map([['127.0.0.1', '127.0.0.1 (phone only)']]);
+  (actual.device?.network?.lan || []).forEach(item => available.set(item.address, item.address + ' (' + item.interface + ')'));
+  if (!available.has(address)) available.set(address, address + ' (unavailable)');
+  const bind = h('select', { id: 'pocketBoxBind' },
+    ...Array.from(available, ([ip, text]) => h('option', { value: ip, selected: ip === address }, text)));
+  const port = h('input', { id: 'pocketBoxPort', type: 'number', min: 1024, max: 65535, step: 1, value: service.port || actual.proxy?.port || 10808 });
+  const modeValue = service.mode || actual.proxy?.mode || 'direct';
+  const mode = h('select', { id: 'pocketBoxProxyMode' },
+    h('option', { value: 'direct', selected: modeValue === 'direct' }, 'Phone internet'),
+    h('option', { value: 'upstream', selected: modeValue === 'upstream' }, 'Upstream proxy'));
+  const protocolValue = service.sourceProtocol || actual.proxy?.sourceProtocol || 'socks5';
+  const protocol = h('select', { id: 'pocketBoxSourceProtocol' },
+    h('option', { value: 'socks5', selected: protocolValue === 'socks5' }, 'SOCKS5'),
+    h('option', { value: 'http', selected: protocolValue === 'http' }, 'HTTP CONNECT'));
+  const source = h('input', { id: 'pocketBoxSource', type: 'text', placeholder: '127.0.0.1:12334',
+    spellcheck: false, value: service.source || actual.proxy?.source || '127.0.0.1:12334' });
+  const upstream = h('div', { hidden: modeValue !== 'upstream' },
+    h('div', { class: 'grid2' }, pocketBoxField('Source proxy (IPv4 and port)', source), pocketBoxField('Source protocol', protocol)));
+  const stageService = () => {
+    upstream.hidden = mode.value !== 'upstream';
+    if (port.reportValidity() && port.value) stagePocketBox('service', { revision: crypto.randomUUID(),
+      enabled: foreground.checked, proxyEnabled: proxy.checked, address: bind.value, port: Number(port.value),
+      mode: mode.value, source: source.value.trim(), sourceProtocol: protocol.value });
+  };
+  foreground.onchange = () => { if (!foreground.checked) proxy.checked = false; stageService(); };
+  proxy.onchange = () => { if (proxy.checked) foreground.checked = true; stageService(); };
+  bind.onchange = stageService;
+  port.onchange = stageService;
+  mode.onchange = stageService;
+  source.onchange = stageService;
+  protocol.onchange = stageService;
+
+  const total = h('input', { id: 'pocketBoxPlanTotal', type: 'number', min: .001, max: 1000000, step: .001, value: plan.totalBytes ? plan.totalBytes / 1e9 : '' });
+  const remaining = h('input', { id: 'pocketBoxPlanRemaining', type: 'number', min: 0, max: 1000000, step: .001,
+    value: plan.enabled ? plan.remainingBytes / 1e9 : '' });
+  const localDate = stamp => {
+    if (!stamp) return '';
+    const date = new Date(stamp);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+  const start = h('input', { id: 'pocketBoxPlanStart', type: 'datetime-local',
+    value: localDate(plan.startsAt || actual.plan?.startsAt || actual.plan?.baselineAt || Date.now()) });
+  const expire = h('input', { id: 'pocketBoxPlanExpiry', type: 'datetime-local', value: localDate(plan.expiresAt) });
+  const setPlan = h('button', { type: 'button', class: 'btn', onclick: () => {
+    const startsAt = new Date(start.value).getTime(), expiresAt = new Date(expire.value).getTime();
+    if (!total.value || !remaining.value || !total.reportValidity() || !remaining.reportValidity()
+        || Number(remaining.value) > Number(total.value) || !(startsAt > 0 && startsAt < expiresAt)) {
+      toast('Enter the data allowance and balance, with a start date before the expiration date.', true); return;
+    }
+    stagePocketBox('plan', { revision: crypto.randomUUID(), enabled: true,
+      totalBytes: Math.round(Number(total.value) * 1e9), remainingBytes: Math.round(Number(remaining.value) * 1e9),
+      startsAt, expiresAt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' });
+    toast('Plan ready to save');
+  } }, 'Apply plan');
+  const clearPlan = h('button', { type: 'button', class: 'btn', onclick: () => {
+    stagePocketBox('plan', { revision: crypto.randomUUID(), enabled: false, totalBytes: 0, remainingBytes: 0, expiresAt: 0, timeZone: '' });
+    total.value = ''; remaining.value = ''; start.value = ''; expire.value = '';
+  } }, 'Clear plan');
   const pair = h('button', { type: 'button', class: 'btn', onclick: () => {
     stagePocketBox('browserRequest', crypto.randomUUID());
     toast('Save to request a one-time browser code from the phone');
   } }, 'Request local browser code');
   root.replaceChildren(heading, choice, h('p', { class: 'hint' }, 'Use Save at the top to apply changes.'),
     h('div', { id: 'pocketBoxReported', role: 'status' }),
-    pocketBoxToggle('Run PocketBox foreground service', foreground), pair);
+    pocketBoxToggle('Run PocketBox foreground service', foreground), pocketBoxToggle('Enable authenticated proxy server', proxy),
+    pocketBoxField('Internet source', mode), upstream,
+    h('div', { class: 'grid2' }, pocketBoxField('Listen on this phone address', bind), pocketBoxField('Listen port', port)),
+    h('p', { class: 'hint' }, 'Choose SOCKS5 or HTTP on the client. Both use this address and port with the login from the Add proxy device widget.'),
+    pair, h('h3', {}, 'Mobile data allowance'),
+    h('div', { class: 'grid2' }, pocketBoxField('Plan total (GB)', total), pocketBoxField('Remaining at baseline (GB)', remaining)),
+    h('div', { class: 'grid2' }, pocketBoxField('Plan starts', start), pocketBoxField('Plan expires', expire)),
+    h('div', { class: 'row' }, setPlan, clearPlan),
+    h('p', { class: 'hint' }, 'Dates use this browser’s time zone. Update the remaining balance to correct the estimate.'));
   renderPocketBoxStatus();
 }
 

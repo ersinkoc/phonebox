@@ -43,6 +43,7 @@ class PocketBoxService : Service() {
                 val next = PocketBoxServer(applicationContext)
                 try { next.start() } catch (failure: Exception) { next.close(); throw failure }
                 server = next; PocketBoxRuntime.ready(next)
+                PocketBoxProxy.open(applicationContext)
                 PocketBoxDesktop.serviceRunning(applicationContext, true)
             }
         } catch (_: Exception) {
@@ -55,6 +56,7 @@ class PocketBoxService : Service() {
     }
     override fun onDestroy() {
         PocketBoxDesktop.serviceRunning(applicationContext, false)
+        PocketBoxProxy.close()
         server?.close(); server = null
         PocketBoxRuntime.ended()
         super.onDestroy()

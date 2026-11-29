@@ -45,6 +45,11 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        resources.merges += "META-INF/io.netty.versions.properties"
+        resources.excludes += "META-INF/INDEX.LIST"
+    }
+
     lint {
         // Unsupported framework calls can crash old phones before the panel opens.
         fatal += "NewApi"
@@ -61,6 +66,9 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
+    // Pure Java NIO and HTTP/SOCKS5 codecs for local authentication and upstream connections.
+    implementation("io.netty:netty-handler-proxy:4.1.141.Final")
+    implementation("com.google.zxing:core:3.5.4")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")

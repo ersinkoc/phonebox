@@ -57,7 +57,7 @@ object PocketBoxDesktop {
         }
         val client = link ?: AgentLink(context).also { link = it }
         val prefs = context.getSharedPreferences("pocketbox-desktop", Context.MODE_PRIVATE)
-        val report = PocketBoxRuntime.status(context)
+        val report = PocketBoxRuntime.status(context, checkpoint = true)
             .put("appliedTouch", prefs.getString("touch", ""))
             .put("appliedService", prefs.getString("service", ""))
         if (SystemClock.elapsedRealtime() < pairUntil) report.put("browserPair", pairCode)
@@ -85,13 +85,14 @@ object PocketBoxDesktop {
         }
         config.optJSONObject("service")?.let { request ->
             val revision = request.optString("revision")
-            if (revision.isNotBlank() && revision != prefs.getString("service", null)) {
+            if (revision.isNotBlank() && revision != prefs.getString("service", null) && PocketBoxProxy.configure(context, request)) {
                 prefs.edit().putString("service", revision).commit()
                 val enabled = request.optBoolean("enabled")
                 if (enabled && !PocketBoxRuntime.isRunning()) PocketBoxRuntime.start(context)
                 else if (!enabled && (PocketBoxRuntime.requested(context) || PocketBoxRuntime.isRunning())) PocketBoxRuntime.stop(context)
             }
         }
+        config.optJSONObject("plan")?.let { MobilePlan.configure(context, it) }
         val browser = config.optString("browserRequest")
         if (browser.isNotBlank() && browser != "null" && browser != prefs.getString("browser", null)) {
             val code = PocketBoxRuntime.pairingCode()

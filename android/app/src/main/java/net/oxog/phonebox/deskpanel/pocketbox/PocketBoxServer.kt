@@ -62,6 +62,11 @@ class PocketBoxServer(private val context: Context) : AutoCloseable {
             else error(401, "Authentication required.")
         }
         if (path == "/api/pocketbox/status" && request.method == "GET") return json(200, PocketBoxRuntime.status(context))
+        if (path == "/api/pocketbox/proxy/action" && request.method == "POST") {
+            val input = runCatching { JSONObject(String(request.body, Charsets.UTF_8)) }.getOrNull()
+                ?: return error(400, "Invalid proxy request.")
+            return json(200, PocketBoxProxy.action(context, input.optString("action"), input.optString("argument")))
+        }
         if (path == "/api/pocketbox/pair" && request.method == "POST") return json(200, pairingCode())
         if (path == "/api/pocketbox/stop" && request.method == "POST")
             return json(200, JSONObject().put("requestedStop", true)).afterSend { PocketBoxRuntime.stopAfterReply(context) }

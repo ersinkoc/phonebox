@@ -1,9 +1,35 @@
 .pb-guard {position:fixed;bottom:8px;left:8px;z-index:99;padding:6px 12px;border-radius:10px;border:1px solid #d9a449;background:#182535;color:#eef5ff;font:13px system-ui;cursor:pointer}
 .pb-guard[hidden],.pb-button[hidden] {display:none}
-.w-phone-touch {display:flex;flex-direction:column;gap:5px;padding:9px 12px;min-width:0}
+.w-phone-status,.w-phone-network,.w-phone-plan,.w-proxy-service,.w-proxy-devices,.w-phone-touch {display:flex;flex-direction:column;gap:5px;padding:9px 12px;min-width:0}
+.pb-widget {display:grid;align-content:start;gap:3px;min-height:0;overflow:auto;flex:1}
+.pb-metric {gap:8px;align-items:baseline}
+.pb-value {text-align:end;overflow-wrap:anywhere;font-weight:600;font-variant-numeric:tabular-nums}
+.pb-egress {display:inline-flex;gap:5px;align-items:center;justify-content:flex-end;max-width:100%}
+.pb-egress bdi {min-width:0;overflow-wrap:anywhere}
 .pb-note {font:inherit;font-size:11.5px;line-height:1.35;color:var(--muted,#abc0d8);margin:2px 0}
 .pb-button {align-self:center;display:block;margin-inline:auto;font-size:12px;max-width:100%;min-height:31px;padding:5px 10px}
 .pb-login button {border:1px solid #58708c;background:#223b54;color:#f4f8ff;padding:.38em .7em;border-radius:8px;font:inherit;cursor:pointer}
+.pb-device {padding:.45em .6em;border:1px solid #ffffff12;border-radius:9px;background:#ffffff08}
+.pb-device button {margin-top:.3em}
+.w-proxy-enroll {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:9px 12px;text-align:center}
+.w-proxy-enroll .pb-button {min-height:38px;font-weight:600}
+.pb-plan-bars {gap:5px;margin-top:0}
+.pb-plan-rings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1;min-height:0}
+.pb-plan-ring {display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.pb-plan-ring .g-dial {height:min(50cqh,37cqw)}
+.pb-plan-ring .g-val {font-size:clamp(12px,10cqh,12cqw)}
+.pb-plan-ring .g-label {font-size:clamp(9px,4.6cqh,12px)}
+.pb-plan-dial .g-val {inset-inline:15%;min-width:0;overflow:hidden;font-variant-numeric:tabular-nums}
+.pb-plan-dial .g-val small {flex:none}
+.pb-plan-source {font-size:10.5px}
+.pb-enroll {position:fixed;width:min(440px,88vw);box-sizing:border-box;max-height:84vh;overflow:auto;padding:16px;border:1px solid #56718a;border-radius:12px;background:#101a27;color:#eef5ff;z-index:109}
+.pb-enroll::backdrop {background:#0009}
+.pb-enroll h2 {font-size:1.15em;margin:0 0 .65em}
+.pb-enroll label {display:grid;gap:.3em;margin-bottom:.6em}
+.pb-enroll input,.pb-enroll select {border:1px solid #58708c;background:#182535;color:inherit;padding:7px;border-radius:6px;font:inherit}
+.pb-enroll .pb-button {display:inline-block;margin:0 .45em 0 0}
+.pb-enroll-result img {width:min(160px,60vw);display:block;margin:.5em auto}
+.pb-enroll-result img[hidden] {display:none}
 .pb-login {margin:0;background:#101a27;color:#eef5ff;font:16px/1.5 system-ui;min-height:100vh;display:grid;place-items:center}
 .pb-login main {max-width:420px;margin:20px;padding:24px;border:1px solid #40516a;border-radius:16px}
 .pb-login input {box-sizing:border-box;display:block;width:100%;font:24px ui-monospace,monospace;padding:12px;margin:14px 0;border:1px solid #58708c;border-radius:8px;background:#182535;color:inherit}
