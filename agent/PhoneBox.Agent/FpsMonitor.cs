@@ -1,0 +1,144 @@
+using System.Diagnostics;
+
+namespace PhoneBox.Agent;
+
+public sealed record FpsReading(string App, double Fps, double FrameMs, double Low1Fps);
+public sealed record FpsSnapshot(FpsReading? Game, string? Error, bool ToolFound);
+
+/// <summary>
+/// FPS counter widget: frame rate of the game in front, measured by Intel's PresentMon (the same ETW frame timing that
+/// overlays use). PresentMon is not bundled: put PresentMon*.exe in %LOCALAPPDATA%\PhoneBox\tools (or on PATH). Reading
+/// frame events needs administrator rights or membership of the "Performance Log Users" group. PresentMon runs only
+/// while an FPS widget is on an enabled page and a phone asked in the last minute.
+/// </summary>
+public sealed class FpsMonitor(ConfigStore config, ILogger<FpsMonitor> log) : BackgroundService
+{
+    private readonly object _gate = new();
+    private readonly Dictionary<string, Queue<(long At, double Ms)>> _frames = new(StringComparer.OrdinalIgnoreCase);
+    private long _askedAt = long.MinValue;
+    private volatile string? _error;
+    private volatile bool _toolFound;
+
+    public FpsSnapshot Snapshot()
+    {
+        Interlocked.Exchange(ref _askedAt, Environment.TickCount64);
+        lock (_gate)
+        {
+            var now = Environment.TickCount64;
+            var best = _frames.Select(kv => (kv.Key, Frames: kv.Value.Where(f => now - f.At < 2000).Select(f => f.Ms).ToList()))
+                .Where(x => x.Frames.Count >= 5).OrderByDescending(x => x.Frames.Count).FirstOrDefault();
+            return new FpsSnapshot(best.Key is null ? null : Reading(best.Key, best.Frames), _error, _toolFound);
+        }
+    }
+
+    /// <summary>FPS from the frame times of the last 2 seconds, and the "1% low" (the slowest 1% of frames).</summary>
+    internal static FpsReading Reading(string app, IReadOnlyList<double> frameMs)
+    {
+        var avg = frameMs.Average();
+        var sorted = frameMs.OrderByDescending(m => m).ToList();
+        var worst = sorted.Take(Math.Max(1, sorted.Count / 100)).Average();
+        return new FpsReading(app, Math.Round(1000 / avg, 1), Math.Round(avg, 2), Math.Round(1000 / worst, 1));
+    }
+
+    /// <summary>The columns PresentMon writes: the app name and the frame time (v1 MsBetweenPresents, v2 FrameTime).</summary>
+    internal static (int App, int Ms)? Columns(string header)
+    {
+        var cols = header.Split(',').Select(c => c.Trim()).ToList();
+        var app = cols.FindIndex(c => c is "Application" or "ProcessName");
+        var ms = cols.FindIndex(c => c is "MsBetweenPresents" or "FrameTime" or "msBetweenPresents");
+        return app >= 0 && ms >= 0 ? (app, ms) : null;
+    }
+
+    internal static (string App, double Ms)? ParseLine(string line, (int App, int Ms) cols)
+    {
+        var parts = line.Split(',');
+        if (parts.Length <= Math.Max(cols.App, cols.Ms)) return null;
+        if (!double.TryParse(parts[cols.Ms], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms)
+            || ms is <= 0 or > 1000) return null;
+        var app = Path.GetFileNameWithoutExtension(parts[cols.App].Trim());
+        // the desktop and the agent's own panels are not games
+        if (app.Length == 0 || app.Equals("dwm", StringComparison.OrdinalIgnoreCase)) return null;
+        return (app, ms);
+    }
+
+    internal static string? FindTool()
+    {
+        var dirs = new List<string> { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PhoneBox", "tools") };
+        dirs.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
+        foreach (var dir in dirs)
+        {
+            try
+            {
+                if (!Directory.Exists(dir)) continue;
+                var exe = Directory.EnumerateFiles(dir, "PresentMon*.exe").OrderByDescending(f => f).FirstOrDefault();
+                if (exe is not null) return exe;
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    private bool Wanted() => Environment.TickCount64 - Interlocked.Read(ref _askedAt) < 60_000
+        && config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "fps");
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            await Task.Delay(2000, ct);
+            if (!OperatingSystem.IsWindows() || !Wanted()) continue;
+            var tool = FindTool();
+            _toolFound = tool is not null;
+            if (tool is null) { _error = @"PresentMon.exe is needed: put it in %LOCALAPPDATA%\PhoneBox\tools"; continue; }
+            try { await RunPresentMon(tool, ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { _error = ex.Message; log.LogDebug("fps: {Msg}", ex.Message); }
+            await Task.Delay(5000, ct);
+        }
+    }
+
+    private async Task RunPresentMon(string tool, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(tool)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+        };
+        foreach (var a in new[] { "--output_stdout", "--stop_existing_session", "--session_name", "PhoneBoxFps", "--no_console_stats", "--v1_metrics" })
+            psi.ArgumentList.Add(a);
+        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("PresentMon did not start");
+        var errors = proc.StandardError.ReadToEndAsync(ct);
+        try
+        {
+            (int App, int Ms)? cols = null;
+            _error = null;
+            while (!ct.IsCancellationRequested && Wanted())
+            {
+                var line = await proc.StandardOutput.ReadLineAsync(ct);
+                if (line is null) break;
+                if (cols is null) { cols = Columns(line); continue; }
+                if (ParseLine(line, cols.Value) is not { } frame) continue;
+                var now = Environment.TickCount64;
+                lock (_gate)
+                {
+                    if (!_frames.TryGetValue(frame.App, out var q)) _frames[frame.App] = q = new();
+                    q.Enqueue((now, frame.Ms));
+                    while (q.Count > 0 && now - q.Peek().At > 2000) q.Dequeue();
+                    foreach (var stale in _frames.Where(kv => kv.Value.Count == 0 || now - kv.Value.Last().At > 3000).Select(kv => kv.Key).ToList())
+                        _frames.Remove(stale);
+                }
+            }
+        }
+        finally
+        {
+            try { if (!proc.HasExited) proc.Kill(); } catch { }
+            lock (_gate) _frames.Clear();
+        }
+        if (proc.HasExited && proc.ExitCode != 0)
+        {
+            var text = (await errors).Trim();
+            _error = text.Contains("access", StringComparison.OrdinalIgnoreCase) || text.Contains("privilege", StringComparison.OrdinalIgnoreCase)
+                ? "PresentMon needs administrator rights or the Performance Log Users group"
+                : "PresentMon stopped: " + (text.Split('\n').FirstOrDefault()?.Trim() ?? proc.ExitCode.ToString());
+        }
+    }
+}

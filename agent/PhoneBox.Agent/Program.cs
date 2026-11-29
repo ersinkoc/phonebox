@@ -138,6 +138,11 @@ builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
 AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
+AddMonitor<GamePingMonitor>(builder.Services);
+AddMonitor<ClipboardHistory>(builder.Services);
+AddMonitor<FpsMonitor>(builder.Services);
+builder.Services.AddSingleton<GameMode>();
+builder.Services.AddSingleton<LocalMusic>();
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -907,6 +912,57 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));
+
+// ---------------------------------------------------------------- game and work tools (customise branch)
+// Game server ping widget: the hosts come from the widgets' own options, read here
+app.MapGet("/api/game-ping", (GamePingMonitor p) => Results.Json(new { hosts = p.Snapshot() }));
+
+// FPS counter widget (PresentMon)
+app.MapGet("/api/fps", (FpsMonitor f) => Results.Json(f.Snapshot()));
+
+// Game mode button: GET the state, POST toggles it
+app.MapGet("/api/gamemode", (GameMode g) => Results.Json(g.State()));
+app.MapPost("/api/gamemode", async (GameMode g, CancellationToken ct) => Results.Json(await g.Toggle(ct)));
+
+// Clipboard history widget: text copies kept in memory only while the widget is on an enabled page
+app.MapGet("/api/clipboard", (ClipboardHistory c) => Results.Json(new { enabled = c.Enabled, items = c.Enabled ? c.Snapshot() : [] }));
+app.MapPost("/api/clipboard/clear", (ClipboardHistory c) => { c.Clear(); return Results.Json(new { ok = true }); });
+app.MapPost("/api/clipboard/{id:int}", (int id, bool? paste, ClipboardHistory c) =>
+    c.Enabled && c.Use(id, paste == true) ? Results.Json(new { ok = true }) : Results.BadRequest(new { error = "That copy is gone" }));
+
+// Mouse DPI widget (Logitech HID++): GET reads, POST ?dpi= sets the working DPI (never the onboard memory)
+app.MapGet("/api/mouse-dpi", async (ConfigStore cfg) =>
+{
+#if WINDOWS
+    var w = cfg.Get().Widgets(enabledPagesOnly: true).FirstOrDefault(x => x.Type == "mouse-dpi");
+    if (w is null) return Results.Json(new { error = "Add the Mouse DPI widget to an enabled page" });
+    var dpi = await BatteryMonitor.MouseDpiAsync(null, w.Str("presets"));
+    return dpi is null ? Results.Json(new { error = "No Logitech mouse answered: move it to wake it up" }) : Results.Json(dpi);
+#else
+    await Task.CompletedTask;
+    return Results.Json(new { error = "Mouse DPI works on Windows" });
+#endif
+});
+app.MapPost("/api/mouse-dpi", async (int dpi, ConfigStore cfg) =>
+{
+#if WINDOWS
+    var w = cfg.Get().Widgets(enabledPagesOnly: true).FirstOrDefault(x => x.Type == "mouse-dpi");
+    if (w is null || dpi is < 50 or > 32000) return Results.BadRequest(new { error = "Not allowed" });
+    var result = await BatteryMonitor.MouseDpiAsync(dpi, w.Str("presets"));
+    return result is null ? Results.BadRequest(new { error = "No Logitech mouse answered: move it to wake it up" }) : Results.Json(result);
+#else
+    await Task.CompletedTask;
+    return Results.BadRequest(new { error = "Mouse DPI works on Windows" });
+#endif
+});
+
+// Local music widget: the widget's folder, played through the default player (Now Playing controls it)
+app.MapGet("/api/local-music/{widget}", (string widget, LocalMusic m) => Results.Json(m.List(widget)));
+app.MapPost("/api/local-music/{widget}/{action}", (string widget, string action, int? index, LocalMusic m) =>
+{
+    var (ok, error) = m.Act(widget, action, index);
+    return ok ? Results.Json(new { ok = true }) : Results.BadRequest(new { error });
+});
 
 // Settings › Rules › Test: runs a rule's action once (the rule may be unsaved).
 app.MapPost("/api/rules/test", (RuleConfig rule, RuleEngine rules) =>

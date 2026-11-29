@@ -176,51 +176,19 @@ public sealed partial class BatteryMonitor
         var found = new List<DeviceBattery>();
         string? lastError = null;
         var deadline = Environment.TickCount64 + LogitechTotalBudgetMs;
-        // receiver (parent USB device) -> its HID++ long and short collection paths
-        var receivers = new Dictionary<string, (string? Long, string? Short)>(StringComparer.OrdinalIgnoreCase);
+        // one HID++ conversation at a time: the DPI widget talks to the same receiver
+        if (!HidppGate.Wait((int)LogitechTotalBudgetMs)) return (found, null);
         try
         {
-            var guid = HidInterfaceGuid;
-            var set = SetupDiGetClassDevs(ref guid, IntPtr.Zero, IntPtr.Zero, 0x02 | 0x10);
-            if (set == IntPtr.Zero || set == new IntPtr(-1)) return ([], null);
-            try
+            foreach (var (longPath, shortPath) in FindLogitechReceivers())
             {
-                var ifData = new SP_DEVICE_INTERFACE_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVICE_INTERFACE_DATA>() };
-                var devData = new SP_DEVINFO_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVINFO_DATA>() };
-                for (uint i = 0; SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref guid, i, ref ifData); i++)
-                {
-                    SetupDiGetDeviceInterfaceDetailW(set, ref ifData, IntPtr.Zero, 0, out var req, IntPtr.Zero);
-                    if (req == 0) continue;
-                    var mem = Marshal.AllocHGlobal((int)req);
-                    try
-                    {
-                        Marshal.WriteInt32(mem, IntPtr.Size == 8 ? 8 : 6);
-                        if (!SetupDiGetDeviceInterfaceDetailW(set, ref ifData, mem, req, out _, ref devData)) continue;
-                        var path = Marshal.PtrToStringUni(IntPtr.Add(mem, 4));
-                        if (string.IsNullOrEmpty(path) || !path.Contains("vid_046d", StringComparison.OrdinalIgnoreCase)) continue;
-                        using var handle = CreateFileW(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
-                        if (handle.IsInvalid || !TryGetHidCaps(handle, out var caps) || caps.UsagePage != 0xFF00) continue;
-                        var receiver = GetPhysicalDeviceId(path, devData.DevInst);
-                        receivers.TryGetValue(receiver, out var paths);
-                        if (caps.Usage == 0x0002 && caps.OutputReportByteLength == HidppLongLength) paths.Long = path;
-                        else if (caps.Usage == 0x0001 && caps.InputReportByteLength == HidppShortLength) paths.Short = path;
-                        else continue;
-                        receivers[receiver] = paths;
-                    }
-                    catch (Exception ex) { lastError ??= ex.Message; }
-                    finally { Marshal.FreeHGlobal(mem); }
-                }
-            }
-            finally { SetupDiDestroyDeviceInfoList(set); }
-
-            foreach (var (longPath, shortPath) in receivers.Values)
-            {
-                if (longPath is null || Environment.TickCount64 >= deadline) continue;
+                if (Environment.TickCount64 >= deadline) break;
                 try { found.AddRange(ReadLogitechReceiver(longPath, shortPath, deadline)); }
                 catch (Exception ex) { lastError ??= ex.Message; }
             }
         }
         catch (Exception ex) { lastError ??= ex.Message; }
+        finally { HidppGate.Release(); }
         return (found, lastError);
     }
 

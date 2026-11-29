@@ -1,0 +1,204 @@
+// Gaming and work tools: game server ping, FPS counter, game mode, clipboard history, mouse DPI and local music.
+// Each one reads its own agent endpoint; the agent does nothing for a widget that is not on an enabled page.
+import { api, h, haptic, toast, emo, tp, shortDur } from '../main.js';
+import { W } from '../registry.js';
+import { every } from './helpers.js';
+
+const call = async (path, method = 'GET', timeout = 4000) => {
+  try { return await api(path, method, timeout); } catch (e) { return { error: e.status ? tp('The computer refused it') : tp('The computer did not answer') }; }
+};
+const head = (title, extra) => h('div', 'w-head', h('span', 's-label', title), extra || h('span'));
+const style = (el, css) => { el.style.cssText = css; return el; };
+
+// Game server ping: latest round trip, average, jitter and loss per host; red when the last reply spiked.
+W['game-ping'] = {
+  needs: ['tick'],
+  create(box, { o }) {
+    const list = style(h('div'), 'display:flex;flex-direction:column;gap:6px;margin-top:4px;overflow:hidden');
+    box.append(head(o.title || 'Ping'), list);
+    let data = null;
+    const render = () => {
+      const hosts = data?.hosts || [];
+      if (!hosts.length) { list.replaceChildren(h('div', 'empty', tp('Add servers in the widget settings'))); return; }
+      list.replaceChildren(...hosts.map((p) => {
+        const col = p.ms == null ? '#ef4444' : p.spike ? '#f59e0b' : '#22c55e';
+        return style(h('div', null,
+          style(h('span', null, p.host), 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px'),
+          style(h('b', null, p.ms == null ? tp('lost') : `${Math.round(p.ms)} ms`), `color:${col};font-size:15px`),
+          style(h('small', null, `avg ${p.avgMs ?? '—'} · ±${p.jitterMs ?? '—'}${p.lossPct ? ` · ${p.lossPct}% loss` : ''}`), 'color:var(--muted);font-size:10.5px;white-space:nowrap')),
+        'display:flex;align-items:center;gap:8px');
+      }));
+    };
+    const tick = every(2000, async () => { data = await call('/game-ping'); render(); });
+    render();
+    return { update: tick };
+  },
+};
+
+// FPS counter: frame rate of the busiest game (PresentMon on the computer), with the frame time and the 1% low.
+W.fps = {
+  needs: ['tick'],
+  create(box) {
+    const big = style(h('b'), 'font-size:34px;line-height:1;font-variant-numeric:tabular-nums');
+    const sub = style(h('small'), 'color:var(--muted);font-size:11px');
+    const app = style(h('span'), 'font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap');
+    box.append(head('FPS', app), style(h('div', null, big, sub), 'display:flex;flex-direction:column;justify-content:center;flex:1;gap:4px'));
+    const tick = every(1000, async () => {
+      const d = await call('/fps');
+      if (d.game) {
+        big.textContent = Math.round(d.game.fps);
+        big.style.color = d.game.fps >= 120 ? '#22c55e' : d.game.fps >= 60 ? '#eab308' : '#ef4444';
+        sub.textContent = `${d.game.frameMs} ms · 1% low ${Math.round(d.game.low1Fps)}`;
+        app.textContent = d.game.app;
+      } else {
+        big.textContent = '—'; big.style.color = '';
+        sub.textContent = d.error || tp('Start a game');
+        app.textContent = '';
+      }
+    });
+    return { update: tick };
+  },
+};
+
+// Game mode: one tap = fastest power plan, listed apps closed, phone on the game page; tap again to undo.
+W['game-mode'] = {
+  needs: ['tick'],
+  create(box) {
+    const btn = style(h('button', 'btn'), 'flex:1;border-radius:14px;font-size:16px;font-weight:700;border:none;color:#fff;cursor:pointer');
+    const info = style(h('small'), 'color:var(--muted);font-size:11px;text-align:center;min-height:14px');
+    box.append(style(h('div', null, btn, info), 'display:flex;flex-direction:column;gap:6px;height:100%'));
+    let state = null, busy = false;
+    const render = () => {
+      const on = !!state?.active;
+      btn.replaceChildren(emo(on ? '🛑' : '🎮'), ' ', on ? tp('Stop game mode') : tp('Game mode'));
+      btn.style.background = on ? 'linear-gradient(135deg,#dc2626,#9f1239)' : 'linear-gradient(135deg,#16a34a,#0f766e)';
+      btn.disabled = busy;
+      info.textContent = state?.error || (on ? [state.plan, state.closed?.length ? `closed ${state.closed.join(', ')}` : ''].filter(Boolean).join(' · ')
+        : state?.plan ? `${tp('back to')} ${state.plan}` : '');
+    };
+    btn.addEventListener('click', async () => {
+      if (busy) return;
+      haptic(); busy = true; render();
+      const r = await call('/gamemode', 'POST', 15000);
+      busy = false;
+      if (r.error && !('active' in r)) toast(r.error, 'err');
+      state = r; render();
+    });
+    const tick = every(5000, async () => { if (!busy) { state = await call('/gamemode'); render(); } });
+    render();
+    return { update: tick };
+  },
+};
+
+// Clipboard history: the last texts copied on the computer; a tap copies one back (and pastes it, when set).
+W.clipboard = {
+  needs: ['tick'],
+  create(box, { o }) {
+    const clear = style(h('button', 'btn'), 'font-size:11px;padding:2px 8px');
+    clear.textContent = tp('Clear');
+    const list = style(h('div'), 'display:flex;flex-direction:column;gap:4px;overflow-y:auto;flex:1;min-height:0;margin-top:4px;touch-action:pan-y');
+    box.append(head(o.title || tp('Clipboard'), clear), list);
+    let sig = '';
+    const load = async () => {
+      const d = await call('/clipboard');
+      const key = JSON.stringify(d);
+      if (key === sig) return; sig = key;
+      if (d.error) { list.replaceChildren(h('div', 'empty', d.error)); return; }
+      if (!d.items?.length) { list.replaceChildren(h('div', 'empty', tp('Copy some text on the computer'))); return; }
+      list.replaceChildren(...d.items.map((it) => {
+        const row = style(h('div', null,
+          style(h('span', null, it.text.replace(/\s+/g, ' ')), 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px'),
+          style(h('small', null, shortDur(Date.now() - it.at)), 'color:var(--muted);font-size:10px;white-space:nowrap')),
+        'display:flex;gap:8px;align-items:center;padding:5px 7px;border-radius:8px;background:rgba(255,255,255,.05);cursor:pointer;flex:0 0 auto');
+        row.addEventListener('click', async () => {
+          haptic();
+          const r = await call(`/clipboard/${it.id}?paste=${o.paste !== false}`, 'POST');
+          toast(r.error || (o.paste !== false ? tp('Pasted') : tp('Copied')), r.error ? 'err' : undefined);
+        });
+        return row;
+      }));
+    };
+    clear.addEventListener('click', async () => { haptic(); await call('/clipboard/clear', 'POST'); sig = ''; load(); });
+    const tick = every(2000, load);
+    return { update: tick };
+  },
+};
+
+// Mouse DPI (Logitech): the working DPI and preset buttons; in onboard-profile mode it only shows the value.
+W['mouse-dpi'] = {
+  needs: ['tick'],
+  create(box) {
+    const name = style(h('span'), 'font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap');
+    const value = style(h('b'), 'font-size:24px;font-variant-numeric:tabular-nums');
+    const buttons = style(h('div'), 'display:flex;gap:5px;flex-wrap:wrap');
+    const note = style(h('small'), 'color:var(--muted);font-size:10.5px');
+    box.append(head(tp('Mouse DPI'), name), style(h('div', null, value, buttons, note), 'display:flex;flex-direction:column;gap:6px;margin-top:4px'));
+    let data = null, busy = false;
+    const render = () => {
+      if (!data || data.error && !data.dpi) { value.textContent = '—'; buttons.replaceChildren(); note.textContent = data?.error || ''; name.textContent = ''; return; }
+      value.textContent = `${data.dpi} DPI`;
+      name.textContent = data.name || '';
+      note.textContent = data.error || (data.onboard ? tp('Onboard profile: change DPI in G HUB') : '');
+      buttons.replaceChildren(...(data.presets || []).map((d) => {
+        const b = style(h('button', 'btn' + (d === data.dpi ? ' on' : ''), String(d)), 'flex:1;min-width:46px;font-size:12px;padding:6px 4px' + (d === data.dpi ? ';outline:2px solid var(--c, #22c55e)' : ''));
+        b.disabled = busy || data.onboard;
+        b.addEventListener('click', async () => {
+          haptic(); busy = true; render();
+          const r = await call(`/mouse-dpi?dpi=${d}`, 'POST', 6000);
+          busy = false;
+          if (r.dpi) data = r; else toast(r.error || tp('The mouse did not answer'), 'err');
+          render();
+        });
+        return b;
+      }));
+    };
+    const tick = every(30_000, async () => { if (!busy) { data = await call('/mouse-dpi', 'GET', 6000); render(); } });
+    return { update: tick };
+  },
+};
+
+// Local music: the tracks of a folder on the computer; Play starts there, + queues, and Now Playing controls them.
+W['local-music'] = {
+  needs: ['tick'],
+  create(box, { o, w }) {
+    const id = encodeURIComponent(w.id);
+    const qBtn = style(h('button', 'btn'), 'font-size:11px;padding:2px 8px');
+    const shuffle = style(h('button', 'btn', '🔀'), 'font-size:12px;padding:2px 8px');
+    const filter = style(h('input'), 'width:100%;margin:4px 0;font-size:12px');
+    filter.type = 'search'; filter.placeholder = tp('Search');
+    const list = style(h('div'), 'display:flex;flex-direction:column;gap:3px;overflow-y:auto;flex:1;min-height:0;touch-action:pan-y');
+    box.append(head(o.title || tp('Music'), style(h('span', null, shuffle, qBtn), 'display:flex;gap:4px')), filter, list);
+    let data = null;
+    const act = async (action, index) => {
+      haptic();
+      const r = await call(`/local-music/${id}/${action}${index != null ? '?index=' + index : ''}`, 'POST', 6000);
+      if (r.error) toast(r.error, 'err');
+      data = await call(`/local-music/${id}`, 'GET', 8000); render();
+    };
+    const render = () => {
+      const queue = data?.queue || [];
+      qBtn.textContent = queue.length ? `▶ ${tp('Queue')} (${queue.length})` : tp('Queue empty');
+      qBtn.disabled = !queue.length;
+      if (!data) { list.replaceChildren(h('div', 'empty', tp('Loading…'))); return; }
+      if (data.error) { list.replaceChildren(h('div', 'empty', data.error)); return; }
+      const q = filter.value.trim().toLowerCase();
+      const tracks = data.tracks.filter((t) => !q || t.name.toLowerCase().includes(q) || t.folder.toLowerCase().includes(q)).slice(0, 150);
+      list.replaceChildren(...tracks.map((t) => {
+        const add = style(h('button', 'btn', queue.includes(t.index) ? '✓' : '+'), 'font-size:12px;padding:2px 8px');
+        add.addEventListener('click', (e) => { e.stopPropagation(); act('queue', t.index); });
+        const row = style(h('div', null,
+          style(h('span', null, t.name), 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px'),
+          style(h('small', null, t.folder), 'color:var(--muted);font-size:10px;max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'), add),
+        'display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:7px;background:rgba(255,255,255,.04);cursor:pointer;flex:0 0 auto');
+        row.addEventListener('click', () => act('play', t.index));
+        return row;
+      }));
+    };
+    qBtn.addEventListener('click', () => act('playqueue'));
+    shuffle.addEventListener('click', () => act('shuffle'));
+    filter.addEventListener('input', render);
+    const tick = every(60_000, async () => { data = await call(`/local-music/${id}`, 'GET', 8000); render(); });
+    render();
+    return { update: tick };
+  },
+};
