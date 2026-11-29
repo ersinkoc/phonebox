@@ -18,7 +18,7 @@
   // chat's title on the phone (without it only the folder name is shown and no title is read); "shareConversation" lets the phone
   // open a session's recent messages and steps (nothing is read from a chat file and nothing is sent). Windows: "watchWsl" also shows the sessions
   // of Claude Code inside the running WSL distros, and uses its sign-in there for the quota when Windows has none (off by default).
-  "claude": { "shareSessionTitles": false, "shareConversation": false, "watchWsl": false, "extraCredentialDirs": [] },
+  "claude": { "shareSessionTitles": false, "shareConversation": false, "replyOnStop": false, "watchWsl": false, "extraCredentialDirs": [] },
 
   // Phone bridge (macOS): all off, because they move what you copy and the text of your messages between this computer and the
   // paired phone; the PhoneBox app has its own switch too, and both must be on. "clipboard" shares copied text both ways;
@@ -62,8 +62,11 @@
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off
   // unless you want the last will delivered to every device that subscribes (for most boards, right after it connects).
   // "subscriptions": [ { "topic": "home/+/temp", "key": "temp", "field": "sensor.temp", "unit": "°C" } ]: the messages of a topic (+ and # allowed)
-  // become the pushed value under that one key (at most 32, each key once; "field" and "unit" are optional), at most once a second per key
-  "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [] },
+  // become the pushed value under that one key (at most 32, each key once; "field" and "unit" are optional), at most once a second per key.
+  // "actions": [ { "id": "door", "name": "Door", "kind": "button" | "toggle" | "slider", "topic": "home/door/set", "payload": "OPEN" } ]:
+  // what an MQTT widget with "control" on may publish, by id; a toggle also has "payloadOff" and "stateKey", a slider "range" and
+  // {value} in its payload. "askFirst" is on and "retain" off unless set; the phone never gets the topics or the payloads
+  "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
   "night": { "enabled": true, "start": "00:30", "end": "07:30", "brightness": 0.02 },

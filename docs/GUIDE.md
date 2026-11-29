@@ -90,7 +90,7 @@ screen on (unless [power standby](#power-standby) is on).
 | **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows: a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
 | **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi) · GitHub · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily) · Counter · Breathe · Quote · Title · Phone battery · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
-| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state and the values of your subscriptions, see [MQTT.md](MQTT.md#the-widget)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
+| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
 
 Widgets scale to the size you give them. Weather, air quality, rates, crypto and Hacker News come straight from free
 public APIs ([Open-Meteo](https://open-meteo.com), [Frankfurter](https://frankfurter.dev), [CoinGecko](https://www.coingecko.com),
@@ -183,7 +183,12 @@ there, so it is accepted at the root and nowhere else. Permissions that cannot b
 Program Files or in your own user folders pass. A folder you made at the top of a drive usually lets Authenticated
 Users change it (Windows hands that down from the drive), so its games are listed but not started from the phone: the
 phone says the game could not be started, and the agent's log says why. Remove that permission from the folder, or move
-the game to a folder only you and administrators can change. A shortcut of your own (**Other games**) runs its command
+the game to a folder only you and administrators can change. To see why, look at the program and each folder above it
+in **Properties > Security > Advanced**, or run `icacls "<path>"` and, for the owner, `(Get-Acl "<path>").Owner` in
+PowerShell. The start is refused when the owner, or an account allowed `(F)`, `(M)`, `(W)`, `(WD)`, `(AD)`, `(D)`,
+`(DC)`, `(WDAC)`, `(WO)`, `(GA)` or `(GW)`, is anyone but you, SYSTEM, Administrators or TrustedInstaller. A bare
+`S-1-5-...` number in such a line is often an account that no longer exists (left by an uninstalled program); one that
+may only read does no harm. A shortcut of your own (**Other games**) runs its command
 without these folder checks: if another account can change the game's folder or any folder above it, it can replace
 the program (or move the folder away and put another in its place), and the phone then starts that one. So start such a
 game from a shortcut only once it and the folders above it can be changed only by you and administrators, or if you
@@ -538,6 +543,15 @@ away from the keyboard for a minute. Each hook (Claude Code, Codex and Cursor) k
 installed with. A shorter time applies to the phone card at once; for a longer one, remove the hook and install it
 again, or the hook gives up before the phone does. To have a reinstalled Cursor hook cover WSL as well, turn on **Also
 watch Cursor in WSL** and start the distro first: with the option off, *Install hook* writes only the Windows hook.
+
+**Reply from the phone when Claude Code finishes a turn** (Settings › General, next to the Claude Code options; off by
+default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next
+instruction: *Install hook* also adds a `Stop` hook, which answers with `{"decision":"block","reason":"<your reply>"}`,
+and Claude Code goes on with it instead of ending the turn. Until the card is answered or its time runs out the session
+waits, so the option pairs well with **Only when I am away**. **Done** on the card ends the turn at once; without a
+phone, without an answer, or when you type in the terminal first, the turn ends as usual. The card shows Claude's last reply only while **Show the conversation on
+the phone** is on, and only when Claude Code passes it to the hook. A reply is an instruction like one typed in the
+terminal: Claude Code runs the tools it needs under the session's own permission mode.
 
 With other Claude Code accounts set up (the folders under **Other Claude Code accounts**), *Install hook* and *Remove
 hook* also write the `settings.json` of each of those folders that exists, with the same backup. The settings list
