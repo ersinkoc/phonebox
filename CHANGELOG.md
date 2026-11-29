@@ -6,7 +6,7 @@
   live countdown to the next prayer, optional Sunrise row, six calculation methods (MWL, ISNA, Egyptian General
   Authority, Umm al-Qura with 120-minute Isha in Ramadan, Diyanet, Karachi), Standard / Hanafi Asr, high-latitude
   fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
-  coordinate overrides (#845, [moaazali3](https://github.com/moaazali3)).
+  coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
 
 ## 0.10.1 — 2026-11-29
 
