@@ -323,6 +323,13 @@
 - **Antigravity**: unticking it among the quota providers (or showing no Antigravity quota) stops reading it from
   the next refresh, and an `agy` that is not signed in no longer opens a browser sign-in: its prompt is caught, the run ends at
   once and the card says "Not signed in to Antigravity CLI" (#861, #868, [OnurrUgur](https://github.com/OnurrUgur)).
+- Linux: the **All apps** widget works. It lists the applications the desktop's own menu shows (the launchers in
+  `~/.local/share/applications`, `$XDG_DATA_DIRS`, Flatpak and Snap; not NoDisplay or Hidden ones, and only the ones
+  shown on this desktop), named in the session's language, with their icons from the icon theme. A tap opens the
+  launcher with `gio launch` (KDE's `kioclient exec` without gio): the phone sends only the app's id, the agent opens
+  the launcher file of its own scan, and opening still needs an All apps widget on a page. SVG icons keep their
+  proportions, and `setup.sh` offers `rsvg-convert` whenever it is missing, since ImageMagick's policy may refuse SVG
+  (#841, [mikicolmena](https://github.com/mikicolmena)).
 
 ## 0.9.32 — 2026-11-27
 
