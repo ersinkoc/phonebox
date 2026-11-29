@@ -67,7 +67,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.gentleShell.shareSessionTitles": "Tampilkan judul sesi Gentle Shell di ponsel (Gentle Shell menulis judul untuk setiap sesi)",
       "s.pi.askOnPhone": "Tanya di ponsel untuk Pi",
       "s.gentleShell.askOnPhone": "Tanya di ponsel untuk Gentle Shell",
-      "s.pi.approvalsHint": "Hanya panggilan yang mengubah sesuatu di komputer ini yang sampai ke ponsel: sebuah perintah, penulisan berkas, sebuah penyuntingan. Tanpa ponsel, tanpa jawaban, atau PhoneBox tertutup, panggilan berjalan seperti biasa. Install hook menulis ekstensi Pi kecil ke setiap folder agen yang ditemukan (milik Pi dan Gentle Shell); Remove hook menghapusnya.",
+      "s.pi.approvalsHint": "Setiap panggilan alat bash, write, dan edit sampai ke ponsel, termasuk perintah hanya-baca seperti pwd. Tanpa ponsel, tanpa jawaban, atau PhoneBox tertutup, panggilan berjalan seperti biasa. Install hook menulis ekstensi Pi kecil ke setiap folder agen yang ditemukan (milik Pi dan Gentle Shell); Remove hook menghapusnya.",
       "s.feeds.pastePlaceholder": "Tempel XML OPML atau baris feed di sini...\n\nContoh:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",
       "s.feeds.urlPlaceholder": "https://example.com/feed.xml",
       "lang.auto": "Ikuti sistem",

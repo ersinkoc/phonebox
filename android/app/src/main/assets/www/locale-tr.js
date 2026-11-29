@@ -103,7 +103,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.gentleShell.shareSessionTitles": "Gentle Shell oturum başlıklarını telefonda göster (Gentle Shell her oturum için bir başlık yazar)",
       "s.pi.askOnPhone": "Pi için telefonda sor",
       "s.gentleShell.askOnPhone": "Gentle Shell için telefonda sor",
-      "s.pi.approvalsHint": "Bu bilgisayarda bir şeyi değiştiren çağrılar telefona ulaşır: bir komut, bir dosya yazımı, bir düzenleme. Telefon yoksa, yanıt gelmezse ya da PhoneBox kapalıysa çağrı her zamanki gibi devam eder. Install hook, bulduğu her ajan klasörüne (Pi'nin ve Gentle Shell'in) küçük bir Pi uzantısı yazar; Remove hook onu siler.",
+      "s.pi.approvalsHint": "bash, write ve edit araçlarının her çağrısı telefona ulaşır; pwd gibi salt okunur bir komut da dahil. Telefon yoksa, yanıt gelmezse ya da PhoneBox kapalıysa çağrı her zamanki gibi devam eder. Install hook, bulduğu her ajan klasörüne (Pi'nin ve Gentle Shell'in) küçük bir Pi uzantısı yazar; Remove hook onu siler.",
       "s.feeds.pastePlaceholder": "OPML XML veya besleme satırlarını buraya yapıştırın...\n\nÖrnekler:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",
       "s.feeds.urlPlaceholder": "https://example.com/feed.xml",
       "s.oled.lead": "Saatlerce aynı sayfayı gösteren OLED ekranları için AMOLED siyah tema ve gece ekranı da yardımcı oluyor.",

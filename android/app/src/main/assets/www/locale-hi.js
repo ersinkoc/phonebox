@@ -67,7 +67,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.gentleShell.shareSessionTitles": "फ़ोन पर Gentle Shell सत्र शीर्षक दिखाएँ (Gentle Shell हर सत्र के लिए शीर्षक लिखता है)",
       "s.pi.askOnPhone": "Pi के लिए फ़ोन पर पूछें",
       "s.gentleShell.askOnPhone": "Gentle Shell के लिए फ़ोन पर पूछें",
-      "s.pi.approvalsHint": "फ़ोन पर केवल वे कॉल पहुँचती हैं जो इस कंप्यूटर पर कुछ बदलती हैं: कोई कमांड, फ़ाइल लिखना, कोई संपादन। फ़ोन न हो, जवाब न आए या PhoneBox बंद हो तो कॉल सामान्य रूप से चलती रहती है। Install hook जो भी एजेंट फ़ोल्डर मिलता है (Pi और Gentle Shell के) उनमें एक छोटा Pi एक्सटेंशन लिखता है; Remove hook उसे हटा देता है।",
+      "s.pi.approvalsHint": "bash, write और edit टूल की हर कॉल फ़ोन पर पहुँचती है, pwd जैसी केवल-पढ़ने वाली कमांड भी। फ़ोन न हो, जवाब न आए या PhoneBox बंद हो तो कॉल सामान्य रूप से चलती रहती है। Install hook जो भी एजेंट फ़ोल्डर मिलता है (Pi और Gentle Shell के) उनमें एक छोटा Pi एक्सटेंशन लिखता है; Remove hook उसे हटा देता है।",
       "s.feeds.pastePlaceholder": "यहाँ OPML XML या फ़ीड की पंक्तियाँ चिपकाएँ...\n\nउदाहरण:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",
       "s.feeds.urlPlaceholder": "https://example.com/feed.xml",
       "lang.auto": "सिस्टम की भाषा इस्तेमाल करें",

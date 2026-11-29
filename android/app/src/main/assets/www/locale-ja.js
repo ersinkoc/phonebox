@@ -67,7 +67,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.gentleShell.shareSessionTitles": "Gentle Shell のセッションタイトルをスマートフォンに表示（Gentle Shell がセッションごとにタイトルを書き込みます）",
       "s.pi.askOnPhone": "Pi の確認をスマートフォンで行う",
       "s.gentleShell.askOnPhone": "Gentle Shell の確認をスマートフォンで行う",
-      "s.pi.approvalsHint": "このコンピューターで何かを変える呼び出しだけがスマートフォンに届きます。コマンド、ファイルの書き込み、編集です。スマートフォンがない、応答がない、PhoneBox が閉じている場合は、呼び出しはいつもどおり続行します。Install hook は見つけた各エージェントフォルダー（Pi と Gentle Shell）に小さな Pi 拡張を書き込み、Remove hook はそれを削除します。",
+      "s.pi.approvalsHint": "bash、write、edit ツールの呼び出しはすべてスマートフォンに届きます。pwd のような読み取り専用のコマンドも含みます。スマートフォンがない、応答がない、PhoneBox が閉じている場合は、呼び出しはいつもどおり続行します。Install hook は見つけた各エージェントフォルダー（Pi と Gentle Shell）に小さな Pi 拡張を書き込み、Remove hook はそれを削除します。",
       "s.feeds.pastePlaceholder": "OPML XML またはフィードの行をここに貼り付け...\n\n例:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",
       "s.feeds.urlPlaceholder": "https://example.com/feed.xml",
       "lang.auto": "システム設定に従う",

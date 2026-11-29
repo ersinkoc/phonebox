@@ -67,7 +67,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.gentleShell.shareSessionTitles": "在手機上顯示 Gentle Shell 工作階段標題（Gentle Shell 會為每個工作階段寫入標題）",
       "s.pi.askOnPhone": "在手機上詢問 Pi",
       "s.gentleShell.askOnPhone": "在手機上詢問 Gentle Shell",
-      "s.pi.approvalsHint": "只有會改動這台電腦的呼叫才會到達手機：一個指令、一次寫入檔案、一次編輯。沒有手機、沒有回應或 PhoneBox 已關閉時，呼叫照常繼續。Install hook 會把它找到的每個 agent 資料夾（Pi 的和 Gentle Shell 的）寫入一個小型 Pi 擴充功能；Remove hook 會將它刪除。",
+      "s.pi.approvalsHint": "每次 bash、write 與 edit 工具呼叫都會到達手機，包括 pwd 這類唯讀指令。沒有手機、沒有回應或 PhoneBox 已關閉時，呼叫照常繼續。Install hook 會把它找到的每個 agent 資料夾（Pi 的和 Gentle Shell 的）寫入一個小型 Pi 擴充功能；Remove hook 會將它刪除。",
       "s.feeds.pastePlaceholder": "在此貼上 OPML XML 或訂閱來源行...\n\n範例：\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",
       "s.feeds.urlPlaceholder": "https://example.com/feed.xml",
       "lang.auto": "跟隨系統",

@@ -67,7 +67,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.gentleShell.shareSessionTitles": "휴대폰에 Gentle Shell 세션 제목 표시(Gentle Shell이 세션마다 제목을 기록합니다)",
       "s.pi.askOnPhone": "휴대폰에서 Pi 확인 받기",
       "s.gentleShell.askOnPhone": "휴대폰에서 Gentle Shell 확인 받기",
-      "s.pi.approvalsHint": "이 컴퓨터에서 무언가를 바꾸는 호출만 휴대폰에 도착합니다. 명령, 파일 쓰기, 편집입니다. 휴대폰이 없거나 응답이 없거나 PhoneBox가 닫혀 있으면 호출은 평소처럼 진행됩니다. Install hook은 찾은 각 에이전트 폴더(Pi와 Gentle Shell)에 작은 Pi 확장을 작성하고 Remove hook은 이를 삭제합니다.",
+      "s.pi.approvalsHint": "bash, write, edit 도구의 모든 호출이 휴대폰에 도착합니다. pwd처럼 읽기만 하는 명령도 포함됩니다. 휴대폰이 없거나 응답이 없거나 PhoneBox가 닫혀 있으면 호출은 평소처럼 진행됩니다. Install hook은 찾은 각 에이전트 폴더(Pi와 Gentle Shell)에 작은 Pi 확장을 작성하고 Remove hook은 이를 삭제합니다.",
       "s.feeds.pastePlaceholder": "여기에 OPML XML 또는 피드 줄을 붙여 넣으세요...\n\n예시:\nTech | Ars Technica | https://feeds.arstechnica.com/arstechnica/index\nFinance | Bloomberg | https://...\nhttps://news.ycombinator.com/rss",
       "s.feeds.urlPlaceholder": "https://example.com/feed.xml",
       "lang.auto": "시스템 설정 따르기",
