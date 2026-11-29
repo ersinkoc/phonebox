@@ -47,12 +47,16 @@ W.fps = {
       const d = await call('/fps');
       if (d.game) {
         big.textContent = Math.round(d.game.fps);
+        big.style.fontSize = '';
         big.style.color = d.game.fps >= 120 ? '#22c55e' : d.game.fps >= 60 ? '#eab308' : '#ef4444';
         sub.textContent = `${d.game.frameMs} ms · 1% low ${Math.round(d.game.low1Fps)}`;
         app.textContent = d.game.app;
       } else {
-        big.textContent = '—'; big.style.color = '';
-        sub.textContent = d.error || tp('Start a game');
+        // plain words instead of a dash: not in a game (or why there is no reading)
+        big.textContent = d.error ? tp('No reading') : tp('Not in a game');
+        big.style.color = 'var(--muted)';
+        big.style.fontSize = '20px';
+        sub.textContent = d.error || tp('Start a game from your library to see its FPS');
         app.textContent = '';
       }
     });
