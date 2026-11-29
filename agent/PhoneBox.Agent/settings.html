@@ -4057,7 +4057,23 @@ function renderControlSettings() {
     const b=e.currentTarget;b.disabled=true;try{await fn();}catch(error){toast(error.message,true);}finally{b.disabled=false;}
   }},text);
   root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')));
-  root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
+  // Listen to PC audio: which output is captured. A saved output that is not connected stays listed and selected.
+  const listenTo=h('select',{'aria-label':t('s.cd.listenDevice'),onchange:e=>{c.listenDevice=e.target.value;changed();}});
+  const listenFill=(outputs)=>{
+    const cur=c.listenDevice || '';
+    const list=[['',t('s.cd.listenDefault')],...outputs.map(d=>[d.id,d.name])];
+    if(cur && !outputs.some(d=>d.id===cur))list.push([cur,cur+tc(' (not connected)')]);
+    listenTo.replaceChildren(...list.map(([value,text])=>h('option',{value,selected:value===cur},text)));
+  };
+  // only Windows can pick: the field appears once the computer says it is one
+  const listenField=h('div',{class:'field',hidden:true},h('label',{},t('s.cd.listenDevice')),listenTo);
+  listenFill([]);
+  fetch('/api/controls/state').then(r=>r.ok?r.json():null).then(d=>{
+    if(d?.platform!=='windows')return;
+    listenFill((d.audio?.devices || []).filter(x=>x.direction==='output'));listenField.hidden=false;
+  }).catch(()=>{});
+  root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),listenField,
+    field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
     field(t('s.cd.linuxLevels'),c,'linuxLevels','checkbox'),h('p',{class:'hint'},t('s.cd.linuxLevelsHint')));
   const spotify=h('details',{},h('summary',{},t('s.cd.spotifyConn')));
   const auth=h('p',{class:'hint'},t('s.cd.spotifyAuthHint'));

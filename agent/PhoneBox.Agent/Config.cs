@@ -984,6 +984,7 @@ public sealed partial class ConfigStore(string path)
         c.Night ??= new();
         c.Controls ??= new();
         c.Controls.Actions ??= [];
+        c.Controls.ListenDevice = (c.Controls.ListenDevice ?? "").Trim() is { Length: <= 512 } listenDevice ? listenDevice : "";
         c.Controls.Profiles ??= [];
         c.Controls.Actions = c.Controls.Actions.Where(a => a is not null && !string.IsNullOrWhiteSpace(a.Id)).DistinctBy(a => a.Id).Take(512).ToList();
         foreach (var action in c.Controls.Actions) { action.Target ??= ""; action.Kind ??= "shortcut"; action.Label ??= action.Id; }

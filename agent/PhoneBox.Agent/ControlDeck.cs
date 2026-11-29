@@ -736,12 +736,21 @@ public sealed partial class ControlDeck : BackgroundService
         try
         {
             response.ContentType = "application/x-ndjson";
-            await foreach (var packet in _native.Listen(ct))
+            var device = _config.Get().Controls.ListenDevice;
+            await foreach (var packet in _native.Listen(device, ct))
             {
-                if (!_config.Get().Controls.AllowListening) break;
+                // switched off, or another output chosen: this stream ends, and Listen on the phone starts a new one
+                var now = _config.Get().Controls;
+                if (!now.AllowListening || now.ListenDevice != device) break;
                 await response.WriteAsync(JsonSerializer.Serialize(packet, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }) + "\n", ct);
                 await response.Body.FlushAsync(ct);
             }
+        }
+        catch (ListenDeviceUnavailableException ex) when (!response.HasStarted)
+        {
+            // no fallback: another output would send sound the user did not choose
+            _log.LogWarning("listen to PC audio: {Msg}", ex.Message);
+            response.StatusCode = 503;
         }
         finally { _listeners.Release(); }
     }
