@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Windows: monitors are asked for their brightness (DDC/CI) only while a **Display brightness** widget is on an
+  enabled page. Before, any Control Deck widget on screen, such as a volume or the mixer, or the open settings page
+  asked every 30 seconds, and some monitors and drivers blank the screen for a moment on that traffic. The monitor list
+  itself is still read; a brightness widget added later gets its levels at once (#902).
+
 ## 0.10.1 — 2026-11-29
 
 - Linux: **Now Playing shows the player that is playing.** It read playerctl's default player, which without playerctld is
