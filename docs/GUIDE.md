@@ -548,8 +548,8 @@ watch Cursor in WSL** and start the distro first: with the option off, *Install 
 default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next
 instruction: *Install hook* also adds a `Stop` hook, which answers with `{"decision":"block","reason":"<your reply>"}`,
 and Claude Code goes on with it instead of ending the turn. Until the card is answered or its time runs out the session
-waits, so the option pairs well with **Only when I am away**. Without a phone, without an answer, or when you type in
-the terminal first, the turn ends as usual. The card shows Claude's last reply only while **Show the conversation on
+waits, so the option pairs well with **Only when I am away**. **Done** on the card ends the turn at once; without a
+phone, without an answer, or when you type in the terminal first, the turn ends as usual. The card shows Claude's last reply only while **Show the conversation on
 the phone** is on, and only when Claude Code passes it to the hook. A reply is an instruction like one typed in the
 terminal: Claude Code runs the tools it needs under the session's own permission mode.
 

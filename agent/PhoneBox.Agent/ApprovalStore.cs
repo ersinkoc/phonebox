@@ -17,10 +17,12 @@ namespace PhoneBox.Agent;
 /// the card so the user can see what they would allow from then on.</param>
 /// <param name="HighRisk">The agent judged this request a high-risk write (see ClaudeHook.IsHighRisk);
 /// the phone asks for a second tap before allowing such a card.</param>
+/// <param name="Reply">A question that is a reply to a finished Claude Code turn (Reply from the phone): besides the
+/// typed answer it takes "skip" (Done), which ends the turn at once, and the phone does not point to the terminal.</param>
 public sealed record Approval(string Id, string Source, string Session, string Project, string Cwd, string Tool, string Detail,
     string? Description, long CreatedAt, long ExpiresAt, string Kind = "permission",
     ApprovalOption[]? Options = null, bool Custom = false, bool Always = false,
-    long AlwaysNotBefore = 0, string? AlwaysPattern = null, bool HighRisk = false);
+    long AlwaysNotBefore = 0, string? AlwaysPattern = null, bool HighRisk = false, bool Reply = false);
 
 /// <summary>One answer an agent question can be answered with.</summary>
 public sealed record ApprovalOption(string Value, string Label, string? Description);
@@ -107,7 +109,7 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
         // A permission card takes allow / deny, and "always" only when the card offers it (OpenCode saves the
         // pattern) and not before the countdown. A question card takes an answer: one of the card's choices, or a
         // typed answer when the card allows one. "skip" ("Got it") ends a question the phone cannot answer, without
-        // a decision. Anything else is not this card's answer and is refused.
+        // a decision, and ("Done") a reply card the user leaves unanswered. Anything else is not this card's answer and is refused.
         string? result;
         if (a.Kind == "question")
         {
@@ -115,7 +117,7 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
             // the card's choices are matched exactly as they were offered (no trimming or capping first); a typed
             // answer is trimmed and capped for the reply
             string Typed(string s) { var t = s.Trim(); return t.Length > 500 ? t[..500] : t; }
-            if (decision == "skip" && a.Options is not { Length: > 0 } && !a.Custom) result = "skip";
+            if (decision == "skip" && (a.Reply || (a.Options is not { Length: > 0 } && !a.Custom))) result = "skip";
             else if (decision == "answer" && raw.Length > 0
                 && a.Options is { Length: > 0 } opts && Array.Find(opts, o => o.Value == raw) is { } hit)
                 result = hit.Value;

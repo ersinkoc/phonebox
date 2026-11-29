@@ -58,7 +58,8 @@ public static class ClaudeHook
         return reply is null ? null : new { decision = "block", reason = reply };
     }
 
-    /// <summary>Puts the reply card up and waits for it: the typed reply, or null without one.</summary>
+    /// <summary>Puts the reply card up and waits for it: the typed reply, or null without one (Done, no phone, the time
+    /// ran out). The reply itself is never logged.</summary>
     internal static async Task<string?> AskReplyAsync(JsonElement input, ClaudeConfig c, ApprovalStore approvals, SessionMonitor? sessions, CancellationToken aborted)
     {
         if (input.ValueKind != JsonValueKind.Object) return null;
@@ -74,7 +75,7 @@ public static class ClaudeHook
         var detail = last is { Length: > 0 } ? (last.Length > 3000 ? last[..3000] + "…" : last)
             : "Claude Code finished its turn. Type what it should do next, or let this card go.";
         var a = new Approval(ApprovalStore.NewId(), "Claude Code", sessionId, project, cwd.Length <= 1000 ? cwd : "…" + cwd[^999..],
-            ReplyTitle, detail, null, now, now + Math.Clamp(c.TimeoutSec, 10, 3600) * 1000L, "question", Custom: true);
+            ReplyTitle, detail, null, now, now + Math.Clamp(c.TimeoutSec, 10, 3600) * 1000L, "question", Custom: true, Reply: true);
         var answer = await approvals.AskAsync(a, aborted);
         return answer is { Length: > 0 } and not "skip" ? answer : null;
     }
