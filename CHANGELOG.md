@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Linux: the **All apps** widget works. It lists the applications the desktop's own menu shows (the launchers in
+  `~/.local/share/applications`, `$XDG_DATA_DIRS`, Flatpak and Snap; not NoDisplay or Hidden ones, and only the ones
+  shown on this desktop), named in the session's language, with their icons from the icon theme. A tap opens the
+  launcher with `gio launch` (KDE's `kioclient exec` without gio): the phone sends only the app's id, the agent opens
+  the launcher file of its own scan, and opening still needs an All apps widget on a page. The widget's description
+  and its message on Windows say macOS and Linux, in all 24 languages. ([mikicolmena](https://github.com/mikicolmena))
+
 - Linux: the Control Deck's **Display brightness** works on KDE Plasma (6.2 or later). It lists the displays Plasma's own
   brightness slider has (a laptop panel, and external monitors through DDC/CI or KWin's dimming) and sets them through
   PowerDevil's `org.kde.ScreenBrightness` with `busctl`, without Plasma's on-screen indicator. Other desktops still

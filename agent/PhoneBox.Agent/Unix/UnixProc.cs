@@ -487,6 +487,18 @@ public static class UnixProc
         finally { try { File.Delete(output); } catch { } }
     }
 
+    /// <summary>Linux: a PNG of an icon by its theme name or absolute path (an SVG is drawn), or null.</summary>
+    internal static byte[]? IconNamed(string icon)
+    {
+        try
+        {
+            foreach (var file in FindIcons(icon, IconBases(), IconThemes()))
+                if (ReadIconFile(file) is { } png) return png;
+        }
+        catch { }
+        return null;
+    }
+
     /// <summary>A PNG icon for the process, if one can be found (Linux icon themes, macOS app bundles).</summary>
     public static byte[]? Icon(string name, string? path)
     {
