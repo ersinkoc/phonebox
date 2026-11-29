@@ -239,7 +239,9 @@ public sealed partial class ControlDeck : BackgroundService
         return new
         {
             platform = AppPaths.Os, audio = AudioForPhone(wantLevels: levels && LevelsAllowed()), media, mediaError,
-            monitors = _monitors, powerPlans = _plans, midi = _midi, hardwareLoading = _hardwareJob?.IsCompleted == false,
+            // a level read while a brightness widget was shown is not passed on once none is
+            monitors = BrightnessShown(c) ? _monitors : _monitors.Select(m => m with { Brightness = null }).ToArray(),
+            powerPlans = _plans, midi = _midi, hardwareLoading = _hardwareJob?.IsCompleted == false,
             actions = c.Controls.Actions.Where(a => a.Enabled).Select(Describe).ToArray(),
             shortcuts = c.Shortcuts.Select(DescribeShortcut),
             profiles = c.Controls.Profiles.Select(p => new DeckItem(p.Id, p.Label, "profile")),

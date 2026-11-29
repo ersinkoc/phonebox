@@ -103,6 +103,11 @@ public sealed class ControlDeckDdcTests
             // and with the levels read, the next request within 30 s reads nothing again
             Assert.Equal(40, await ShownLevel(deck));
             lock (native.Reads) Assert.Equal(2, native.Reads.Count);
+
+            // the widget removed again: the level read a moment ago is no longer passed on
+            Assert.Null(store.Save(Volume));
+            Assert.Null(await ShownLevel(deck));
+            lock (native.Reads) Assert.DoesNotContain(true, native.Reads.Skip(2));
         }
         finally { dir.Delete(true); }
     }
