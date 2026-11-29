@@ -16,6 +16,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import android.os.BatteryManager
@@ -684,8 +685,28 @@ class MainActivity : Activity(), SensorEventListener {
         web.evaluateJavascript("window.onAndroidBack && window.onAndroidBack()", null)
     }
 
+    // Keeps Wi-Fi out of power saving while the panel is on screen. Without it some phones (an Honor 8X on 2.4 GHz lost 30-80 %
+    // of packets) let the link doze between updates and the panel keeps falling back to "PC not connected" over Wi-Fi.
+    // The low-latency lock (Android 10+) is only honoured while the app is in front with the screen on, so it costs nothing
+    // in the background; it is released in onPause either way.
+    private var wifiLock: WifiManager.WifiLock? = null
+    @Suppress("DEPRECATION")
+    private fun holdWifi(on: Boolean) {
+        try {
+            if (on) {
+                if (wifiLock == null) {
+                    val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+                    val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                    wifiLock = wm.createWifiLock(mode, "PhoneBox:panel").apply { setReferenceCounted(false) }
+                }
+                if (wifiLock?.isHeld == false) wifiLock?.acquire()
+            } else if (wifiLock?.isHeld == true) wifiLock?.release()
+        } catch (e: Exception) { Log.w("PhoneBox", "wifi lock: ${e.message}") }
+    }
+
     override fun onResume() {
         super.onResume()
+        holdWifi(true)
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true
@@ -722,6 +743,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     override fun onPause() {
+        holdWifi(false)
         resumed = false
         PhoneMediaMonitor.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
@@ -736,6 +758,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        holdWifi(false)
         destroyed = true
         resumed = false
         PhoneMediaMonitor.onChange = null
