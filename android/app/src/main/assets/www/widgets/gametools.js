@@ -108,56 +108,6 @@ W.fps = {
   },
 };
 
-// CS2 live match (Valve's Game State Integration, set up by the agent): score, round, health, armor, money, K/A/D.
-W.cs2 = {
-  needs: ['tick'],
-  create(box) {
-    const map = style(h('span'), 'font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap');
-    const body = style(h('div'), 'display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;justify-content:center');
-    box.append(head('CS2', map), body);
-    const bar = (label, v, max, col) => style(h('div', null,
-      style(h('small', null, label), 'width:44px;color:var(--muted);font-size:10.5px'),
-      style(h('div', null, style(h('i'), `display:block;height:100%;width:${Math.max(0, Math.min(100, v / max * 100))}%;background:${col};border-radius:4px`)),
-        'flex:1;height:8px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden'),
-      style(h('b', null, String(v)), 'width:34px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums')), 'display:flex;align-items:center;gap:8px');
-    const stat = (label, v, col) => style(h('div', null, style(h('b', null, v), `font-size:16px;color:${col || 'var(--text)'};font-variant-numeric:tabular-nums`),
-      style(h('small', null, label), 'color:var(--muted);font-size:10px')), 'display:flex;flex-direction:column;align-items:center;flex:1');
-    let sig = '';
-    const tick = every(1000, async () => {
-      const d = await call('/cs2');
-      const key = JSON.stringify(d);
-      if (key === sig) return; sig = key;
-      const s = d.state;
-      if (!s) {
-        map.textContent = '';
-        body.replaceChildren(style(h('div', 'empty', d.setup || d.error || tp('Start CS2 (restart it once after adding this widget)')), 'text-align:center'));
-        return;
-      }
-      const mapName = (s.map || '').replace(/^(de|cs|ar|gd)_/, '');
-      map.textContent = [mapName, s.mode].filter(Boolean).join(' · ');
-      const ct = '#5d9cec', tt = '#e0a84f';
-      const score = style(h('div', null,
-        style(h('b', null, String(s.scoreCt)), `font-size:24px;color:${ct}`),
-        style(h('small', null, `${tp('Round')} ${s.round + (s.phase === 'live' ? 1 : 0)}${s.roundPhase ? ' · ' + s.roundPhase : ''}${s.bomb ? ' · 💣 ' + s.bomb : ''}`), 'color:var(--muted);font-size:11px;text-align:center;flex:1'),
-        style(h('b', null, String(s.scoreT)), `font-size:24px;color:${tt}`)), 'display:flex;align-items:center;gap:10px');
-      const rows = [score];
-      if (s.team) {
-        rows.push(bar('HP', s.health, 100, s.health > 50 ? '#22c55e' : s.health > 20 ? '#eab308' : '#ef4444'));
-        rows.push(bar(s.helmet ? 'Armor⛑' : 'Armor', s.armor, 100, '#60a5fa'));
-        rows.push(style(h('div', null,
-          stat('$', String(s.money), '#86efac'),
-          stat('K / A / D', `${s.kills}/${s.assists}/${s.deaths}`),
-          stat(tp('This round'), s.roundKills ? `${s.roundKills}${s.roundHeadshots ? ' (' + s.roundHeadshots + ' HS)' : ''}` : '0'),
-          stat('MVP', String(s.mvps))), 'display:flex;gap:4px'));
-        if (s.weapon) rows.push(style(h('small', null, `🔫 ${s.weapon.name}${s.weapon.clip != null && s.weapon.clipMax ? ` · ${s.weapon.clip}/${s.weapon.reserve ?? 0}` : ''}${s.spectating ? ' · ' + tp('watching') + ' ' + (s.player || '') : ''}`),
-          'color:var(--muted);font-size:11px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'));
-      }
-      body.replaceChildren(...rows);
-    });
-    return { update: tick };
-  },
-};
-
 // Game mode: one tap = fastest power plan, listed apps closed, phone on the game page; tap again to undo.
 W['game-mode'] = {
   needs: ['tick'],
