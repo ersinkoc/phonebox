@@ -235,6 +235,8 @@ public static class UnixProc
     internal static Dictionary<string, (string Name, string? Icon)> ReadDesktopFiles(IEnumerable<string> dirs)
     {
         var found = new List<(string Bin, string Name, string? Icon, bool Own)>();
+        // a desktop-file ID (the file name) is the first folder's: a user's copy, hidden or not, replaces the system's
+        var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var dir in dirs)
         {
             if (!Directory.Exists(dir)) continue;
@@ -243,6 +245,7 @@ public static class UnixProc
             catch { continue; }
             foreach (var file in files)
             {
+                if (!ids.Add(Path.GetFileName(file))) continue;
                 try
                 {
                     string? name = null, exec = null, icon = null;
@@ -286,7 +289,7 @@ public static class UnixProc
 
     /// <summary>
     /// The program a launcher's Exec line starts, as its process is named: the first word without its folder, past
-    /// <c>env VAR=value</c> (Snap's launchers) and <c>pkexec</c>/<c>sudo</c>; for <c>flatpak run</c> its
+    /// <c>env VAR=value</c> (Snap's launchers) and <c>pkexec</c>/<c>sudo</c> with their options (an option it doesn't know gives null rather than a guess); for <c>flatpak run</c> its
     /// <c>--command=</c>. Null for a shell, an interpreter or another wrapper whose process is not the app (a <c>sh</c> or
     /// <c>flatpak</c> process would otherwise take the name of whichever launcher came first).
     /// </summary>
@@ -297,24 +300,58 @@ public static class UnixProc
         while (i < words.Count)
         {
             var bin = Path.GetFileName(words[i]);
-            if (bin == "env")
+            if (Prefixes.TryGetValue(bin, out var options))
             {
                 i++;
-                while (i < words.Count && (words[i].Contains('=') || words[i].StartsWith('-')))
-                    i += words[i] is "-u" or "--unset" or "-C" or "--chdir" ? 2 : 1;
-                continue;
-            }
-            if (bin is "pkexec" or "sudo")
-            {
-                i++;
-                while (i < words.Count && words[i].StartsWith('-')) i++;
+                // past the wrapper's own options; one we don't know could take the next word, so then no guess
+                while (i < words.Count && words[i].StartsWith('-') && words[i] != "--")
+                {
+                    if (SkipOption(words[i], options) is not { } take) return null;
+                    i += take;
+                }
+                if (i < words.Count && words[i] == "--") i++;
+                if (bin == "env") while (i < words.Count && words[i].Contains('=')) i++; // VAR=value
                 continue;
             }
             if (bin == "flatpak")
-                return words.Skip(i + 1).FirstOrDefault(w => w.StartsWith("--command=")) is { } command
-                    && Path.GetFileName(command["--command=".Length..]) is { Length: > 0 } inside && !Wrappers.Contains(inside) ? inside : null;
+            {
+                // flatpak run [options] APP: the program is --command's (--command=X or --command X)
+                for (var j = i + 1; j < words.Count; j++)
+                {
+                    var command = words[j].StartsWith("--command=") ? words[j]["--command=".Length..]
+                        : words[j] == "--command" && j + 1 < words.Count ? words[j + 1] : null;
+                    if (command is null) continue;
+                    var inside = Path.GetFileName(command);
+                    return inside.Length > 0 && !Wrappers.Contains(inside) ? inside : null;
+                }
+                return null;
+            }
             return bin.Length > 0 && !Wrappers.Contains(bin) ? bin : null;
         }
+        return null;
+    }
+
+    /// <summary>Wrappers that start the program after their own options: per wrapper, its options that take a value
+    /// (the rest are flags). An option not listed stops the reading.</summary>
+    private static readonly Dictionary<string, (string[] WithValue, string[] Flags)> Prefixes = new(StringComparer.Ordinal)
+    {
+        ["env"] = (["-u", "--unset", "-C", "--chdir"], ["-i", "--ignore-environment", "-0", "--null", "-v", "--debug", "-"]),
+        ["pkexec"] = (["--user"], ["--keep-cwd", "--disable-internal-agent"]),
+        ["sudo"] = (["-u", "--user", "-g", "--group", "-C", "--close-from", "-D", "--chdir", "-h", "--host", "-p", "--prompt",
+            "-r", "--role", "-t", "--type", "-U", "--other-user", "-T", "--command-timeout", "-R", "--chroot"],
+            ["-A", "--askpass", "-b", "--background", "-E", "--preserve-env", "-H", "--set-home", "-n", "--non-interactive",
+             "-P", "--preserve-groups", "-S", "--stdin", "-B", "--bell", "-k", "--reset-timestamp"]),
+    };
+
+    /// <summary>How many words an option takes (1, or 2 with its value), or null when it is unknown or changes how the
+    /// command line is read (env -S splits a string into more words).</summary>
+    private static int? SkipOption(string word, (string[] WithValue, string[] Flags) options)
+    {
+        if (options.Flags.Contains(word)) return 1;
+        if (options.WithValue.Contains(word)) return 2;
+        var eq = word.IndexOf('=');
+        if (word.StartsWith("--") && eq > 2 && options.WithValue.Contains(word[..eq])) return 1; // --user=root
+        if (!word.StartsWith("--") && word.Length > 2 && options.WithValue.Contains(word[..2])) return 1; // -uroot
         return null;
     }
 

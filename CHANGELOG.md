@@ -7,7 +7,7 @@
   Flatpak app, and Snap's `env VAR=… /snap/bin/app` launchers named `env`. Flatpak apps are now named from their
   `--command=`, the user's own launchers (`~/.local/share/applications`, the user's Flatpak installs, `$XDG_DATA_DIRS`)
   are read and win over the system's, a launcher's actions and hidden (deleted) launchers are skipped, and a program
-  name longer than the 15 characters Linux keeps is found.
+  name longer than the 15 characters Linux keeps is found. ([mikicolmena](https://github.com/mikicolmena))
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
   then drops the connection (a duplicate client ID, an access list) is retried more and more slowly instead of every

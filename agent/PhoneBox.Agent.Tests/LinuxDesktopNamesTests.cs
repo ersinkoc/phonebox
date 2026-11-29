@@ -16,6 +16,15 @@ public sealed class LinuxDesktopNamesTests
     [InlineData("\"/opt/Epic Games/launcher\" --silent", "launcher")]         // a quoted path with a space
     [InlineData("python3 /usr/share/foo/foo.py", null)]
     [InlineData("konsole", "konsole")]
+    [InlineData("pkexec --user root gparted", "gparted")]                    // an option's value is not the program
+    [InlineData("pkexec --user=root gparted", "gparted")]
+    [InlineData("sudo -u root -H gparted %f", "gparted")]
+    [InlineData("sudo -uroot -- gparted", "gparted")]
+    [InlineData("sudo --close-from=3 -n synaptic", "synaptic")]
+    [InlineData("sudo --made-up root gparted", null)]                        // unknown option: no guess
+    [InlineData("env -S \"FOO=1 bar\" prog", null)]                         // -S splits a string into more words
+    [InlineData("env -i -u LANG LC_ALL=C prog", "prog")]
+    [InlineData("flatpak run --command vlc org.videolan.VLC", "vlc")]
     [InlineData("  ", null)]
     public void TheLauncherNamesItsProgramNotItsWrapper(string exec, string? program) =>
         Assert.Equal(program, UnixProc.LauncherProgram(exec));
@@ -90,6 +99,22 @@ public sealed class LinuxDesktopNamesTests
     }
 
     [Fact]
+    public void AHiddenUserLauncherAlsoHidesTheSystemOneOfTheSameName()
+    {
+        // ~/.local/share/applications/firefox.desktop with Hidden=true deletes the system firefox.desktop (same desktop-file ID)
+        var user = Desktop(("firefox.desktop", "[Desktop Entry]\nName=Firefox\nExec=firefox\nHidden=true\n"));
+        var system = Desktop(("firefox.desktop", "[Desktop Entry]\nName=Firefox\nExec=firefox %u\nIcon=firefox\n"),
+            ("other.desktop", "[Desktop Entry]\nName=Other\nExec=other\n"));
+        try
+        {
+            var map = UnixProc.ReadDesktopFiles([user, system]);
+            Assert.False(map.ContainsKey("firefox"));
+            Assert.True(map.ContainsKey("other"));
+        }
+        finally { Directory.Delete(user, true); Directory.Delete(system, true); }
+    }
+
+    [Fact]
     public void ALongProgramNameIsAlsoFoundByItsFifteenCharacterProcessName()
     {
         var dir = Desktop(("x.desktop", "[Desktop Entry]\nName=System Settings\nExec=systemsettings-extra --x\n"));
@@ -105,6 +130,7 @@ public sealed class LinuxDesktopNamesTests
     [Fact]
     public void TheUsersFlatpakLaunchersAreRead()
     {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
         var dirs = UnixProc.DesktopDirs().ToList();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Assert.Contains("/var/lib/flatpak/exports/share/applications", dirs);
