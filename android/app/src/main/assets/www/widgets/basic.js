@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -1062,14 +1062,35 @@ W.github = {
     box.style.setProperty('--c', '#c9d1d9');
     const user = h('span', 'w-sum'), bell = h('span', 'gh-bell');
     const rc = h('b'), mc = h('b'), rev = h('div', 'gh-list'), mine = h('div', 'gh-list'), err = h('div', 'gh-err', tp('Waiting for GitHub data…'));
+    // the unread notifications themselves (the bell only counts them)
+    const nc = h('b'), notes = h('div', 'gh-list'), noteSec = h('div', 'gh-sec', h('span', null, 'Notifications'), nc);
+    const noteIcon = { PullRequest: '⤴', Issue: '◉', Release: '🏷', CheckSuite: '⚙', Discussion: '💬', Commit: '•' };
+    const noteRow = (n) => {
+      const row = h('div', 'gh-pr', h('span', 'ci none', noteIcon[n.type] || '•'),
+        h('span', 'rp', (n.repo.split('/')[1] || n.repo) + (n.number > 0 ? '#' + n.number : '')), h('span', 'tt', n.title));
+      if (n.reason) row.appendChild(h('span', 'rv', n.reason.replace(/_/g, ' ')));
+      if (n.type === 'PullRequest' && n.number > 0 && bridge?.openGitHubPullRequest && !PREVIEW) {
+        row.classList.add('link');
+        row.addEventListener('click', () => { haptic(); bridge.openGitHubPullRequest(n.repo, n.number); });
+      }
+      return row;
+    };
     box.append(h('div', 'w-head', h('span', 's-label', 'GitHub'), user, bell),
+      noteSec, notes,
       h('div', 'gh-sec', h('span', null, tp('Review requests')), rc), rev,
       h('div', 'gh-sec', h('span', null, tp('My pull requests')), mc), mine, err);
     return {
       update() {
         const g = D.work?.github;
         if (!g) return;
-        const rows = Math.max(1, Math.floor((box.clientHeight - 90) / 25));
+        const items = g.notificationItems || [];
+        noteSec.style.display = notes.style.display = items.length ? '' : 'none';
+        const allRows = Math.max(1, Math.floor((box.clientHeight - (items.length ? 118 : 90)) / 25));
+        // notifications get up to half the rows, the pull request lists share the rest
+        const nNotes = items.length ? Math.min(items.length, Math.max(1, Math.floor(allRows / 2))) : 0;
+        const rows = Math.max(1, allRows - nNotes);
+        nc.textContent = g.notifications >= 50 ? '50+' : g.notifications;
+        notes.replaceChildren(...items.slice(0, nNotes).map(noteRow));
         user.textContent = g.user ? '@' + g.user : '';
         bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
         rc.textContent = g.reviewRequests.length;

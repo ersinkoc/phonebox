@@ -5,8 +5,15 @@ namespace PhoneBox.Agent;
 
 public sealed record GhPr(string Repo, int Number, string Title, string? Author, bool Draft, string? Review, string? Ci, long Updated);
 
+/// <summary>An unread GitHub notification: what it is about (PullRequest, Issue, Release, ...), why it came and when.</summary>
+public sealed record GhNote(string Repo, string Title, string Type, string? Reason, int Number, long Updated);
+
 public sealed record GhSnapshot(string? User, int Notifications, IReadOnlyList<GhPr> ReviewRequests, IReadOnlyList<GhPr> MyPrs,
-    long? UpdatedAt, string? Error);
+    long? UpdatedAt, string? Error)
+{
+    /// <summary>The newest unread notifications themselves (the bell shows how many there are).</summary>
+    public IReadOnlyList<GhNote> NotificationItems { get; init; } = [];
+}
 
 /// <summary>Collects a pull request and notification summary through the GitHub CLI (gh) every 3 minutes.</summary>
 public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundService
@@ -71,15 +78,37 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundServic
             .ToList();
 
         var notifications = 0;
+        IReadOnlyList<GhNote> notes = [];
         try
         {
             using var nd = JsonDocument.Parse(await Gh(["api", "notifications?per_page=50"], ct));
             notifications = nd.RootElement.GetArrayLength();
+            notes = ParseNotifications(nd.RootElement, 12);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { }
 
-        return new GhSnapshot(Str(viewer, "login"), notifications, reviews, mine, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), null);
+        return new GhSnapshot(Str(viewer, "login"), notifications, reviews, mine, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), null)
+            { NotificationItems = notes };
+    }
+
+    /// <summary>The REST notifications list (newest first) as widget rows; the number comes from the subject's API url.</summary>
+    internal static List<GhNote> ParseNotifications(JsonElement list, int max)
+    {
+        var notes = new List<GhNote>();
+        if (list.ValueKind != JsonValueKind.Array) return notes;
+        foreach (var n in list.EnumerateArray())
+        {
+            if (notes.Count >= max) break;
+            if (!n.TryGetProperty("subject", out var s) || s.ValueKind != JsonValueKind.Object) continue;
+            var repo = n.TryGetProperty("repository", out var r) && r.ValueKind == JsonValueKind.Object ? Str(r, "full_name") ?? "" : "";
+            var url = Str(s, "url") ?? "";
+            var tail = url[(url.LastIndexOf('/') + 1)..];
+            var number = (Str(s, "type") is "PullRequest" or "Issue") && int.TryParse(tail, out var num) ? num : 0;
+            notes.Add(new GhNote(repo, Str(s, "title") ?? "", Str(s, "type") ?? "", Str(n, "reason"), number,
+                DateTimeOffset.TryParse(Str(n, "updated_at"), out var u) ? u.ToUnixTimeMilliseconds() : 0));
+        }
+        return notes;
     }
 
     private static GhPr Pr(JsonElement n, string? author, string? ci, string? review) => new(
