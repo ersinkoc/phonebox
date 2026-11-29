@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Linux: **Now Playing shows the player that is playing.** It read playerctl's default player, which without playerctld is
+  simply the first one on the bus, so a paused browser tab hid the music playing in Spotify or VLC, and play/pause,
+  next and the timer's pause went to the tab. Every player is read now; the one shown stays while it plays, and the
+  controls go to it. VLC, KDE Connect and Plasma Browser Integration read as "VLC", "KDE Connect" and
+  "Browser" (#833, [mikicolmena](https://github.com/mikicolmena)).
 - Settings page: it works again when it was last left on **Pages › Live preview**. In 0.10.0 the page showed but its
   script stopped while loading, so the sidebar links, Save and Revert did nothing until the stage was switched back
   in the browser's storage. A browser test now opens the page with the live preview saved (#889, #882,
