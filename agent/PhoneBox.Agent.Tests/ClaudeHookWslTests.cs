@@ -218,6 +218,38 @@ public sealed class ClaudeHookWslTests : IDisposable
     }
 
     [Fact]
+    public void ABackupWrittenBeforeAFailedConfigurationIsMadeOwnerOnlyToo()
+    {
+        var s = Setup();
+        // the backup is written, then the hooks section of another shape stops the install
+        File.WriteAllText(s.InDistro, """{"env":{"API_KEY":"x"},"hooks":["not","an","object"]}""");
+
+        Assert.Contains("not a JSON object", Install(true, true, s));
+        Assert.Equal([[s.InDistro + ".phonebox.bak"]], _restricted); // the user's file itself was not written
+        Assert.False(File.Exists(s.InDistro + ".tmp"));
+    }
+
+    [Fact]
+    public void AFailedRestrictionOnRemoveKeepsTheFileRecordedAndIsTriedAgain()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        _restricted.Clear();
+
+        _restrictError = "its mode could not be set to 600 (test)";
+        Assert.Contains("could not be set to 600", Install(false, true, s));
+        Assert.False(ClaudeHook.Installed(s.InDistro)); // the hooks are gone
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State)); // but the file is still to be made owner-only
+
+        // the next Remove has no hooks to take out, and still makes the file owner-only; then it leaves the record
+        _restrictError = null;
+        _restricted.Clear();
+        Assert.Null(Install(false, false, s));
+        Assert.Equal([[s.InDistro, s.InDistro + ".phonebox.bak"]], _restricted);
+        Assert.Empty(WslHookInstalls.Remembered(s.State));
+    }
+
+    [Fact]
     public void RemoveLeavesADistroFileWithoutPhoneBoxsHooksAsItIs()
     {
         var s = Setup();

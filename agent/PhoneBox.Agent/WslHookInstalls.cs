@@ -24,13 +24,15 @@ internal static class WslHookInstalls
     /// <paramref name="folder"/>; on remove, in every distro it was installed in (also with <paramref name="wsl"/> off
     /// now), and with <paramref name="wsl"/> on in the other running distros too. <paramref name="inDistro"/> writes one
     /// distro's file, given the distro home that must stay readable for a missing file to count as removed, and calls
-    /// the action it is given once it has written the file. A file
-    /// written there is then made owner-only again with <paramref name="restrict"/> (<see cref="RestrictInDistro"/>
-    /// when not given): a file moved into place through \\wsl.localhost comes out 0644, and settings.json can hold API
-    /// keys. Returns the first error, or null.
+    /// the action it is given with each file it wrote (the backup and the file itself). Those files are then made
+    /// owner-only again with <paramref name="restrict"/> (<see cref="RestrictInDistro"/> when not given), also when the
+    /// write failed halfway: a file created through \\wsl.localhost comes out 0644, and settings.json can hold API keys.
+    /// On Remove a recorded file is restricted whatever was written, and it leaves the record only once both the
+    /// removal and the restriction worked, so a restriction that failed is tried again on the next Remove. Returns the
+    /// first error, or null.
     /// </summary>
     internal static string? ConfigureAll(bool install, bool wsl, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath,
-        string folder, string file, Func<string?> native, Func<string, string?, Action, string?> inDistro,
+        string folder, string file, Func<string?> native, Func<string, string?, Action<string>, string?> inDistro,
         Func<IReadOnlyList<string>, string?>? restrict = null)
     {
         restrict ??= RestrictInDistro;
@@ -56,16 +58,17 @@ internal static class WslHookInstalls
             foreach (var path in targets)
             {
                 // a distro's file counts as removed only while its home can be read: a share that does not answer may still have it
-                var wrote = false;
-                var e = inDistro(path, Path.GetDirectoryName(Path.GetDirectoryName(path)), () => wrote = true);
-                if (e is not null) { error ??= $"{path}: {e}"; continue; }
-                done.Add(path);
-                // only a file that was written (Remove leaves a file without PhoneBox's hooks alone), with its backup
-                if (wrote)
-                {
-                    var bak = path + ".phonebox.bak";
-                    if (restrict(File.Exists(bak) ? [path, bak] : [path]) is { } re) error ??= $"{path}: {re}";
-                }
+                var written = new List<string>();
+                var e = inDistro(path, Path.GetDirectoryName(Path.GetDirectoryName(path)), written.Add);
+                var retry = !install && remembered.Contains(path, PathComparer);
+                var bak = path + ".phonebox.bak";
+                var toRestrict = new[] { path, bak }
+                    .Where(f => (retry || written.Contains(f, PathComparer)) && File.Exists(f)).ToList();
+                var re = toRestrict.Count > 0 ? restrict(toRestrict) : null;
+                if (e is not null) error ??= $"{path}: {e}";
+                if (re is not null) error ??= $"{path}: {re}";
+                // a file still to be made owner-only stays recorded, so the next Remove tries again
+                if (e is null && re is null) done.Add(path);
             }
             // a stopped distro is not started to remove the hook: it stays recorded, and Remove takes it off once the
             // distro runs

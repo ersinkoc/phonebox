@@ -415,11 +415,11 @@ public static class ClaudeHook
     /// Adds (or removes) the hooks in one settings.json. <paramref name="windows"/> picks curl.exe or curl (the system's
     /// own when not given). With <paramref name="reachable"/> (a distro's home), a missing file counts as nothing to
     /// remove only while that folder can be read: a share that stopped answering could still hold the hooks. Removing
-    /// from a file that has none of PhoneBox's entries leaves it as it is. <paramref name="wrote"/> runs once the file
-    /// was written.
+    /// from a file that has none of PhoneBox's entries leaves it as it is. <paramref name="wrote"/> gets each file
+    /// written: the backup, then the file itself.
     /// </summary>
     internal static string? Configure(bool install, int port, int timeoutSec, string path, string endpoint, bool? windows = null,
-        string? reachable = null, Action? wrote = null)
+        string? reachable = null, Action<string>? wrote = null)
     {
         var win = windows ?? OperatingSystem.IsWindows();
         try
@@ -449,6 +449,7 @@ public static class ClaudeHook
                     if (!install && WellFormed(root) && !HasOurs(root, endpoint)) return null;
                     // owner-only like the replacement below: the file can hold API keys (its "env" section)
                     AppPaths.WriteAllTextPrivate(path + ".phonebox.bak", text);
+                    wrote?.Invoke(path + ".phonebox.bak");
                 }
             }
             else root = new JsonObject();
@@ -499,8 +500,14 @@ public static class ClaudeHook
             var tmp = path + ".tmp";
             // created owner-only: moving a 0644 file over the original would widen a private settings file
             AppPaths.WriteAllTextPrivate(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-            File.Move(tmp, path, overwrite: true);
-            wrote?.Invoke();
+            try { File.Move(tmp, path, overwrite: true); }
+            catch
+            {
+                // a temporary copy left behind would keep the settings in a file nobody looks after
+                try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
+            wrote?.Invoke(path);
             return null;
         }
         catch (Exception ex) { return ex.Message; }

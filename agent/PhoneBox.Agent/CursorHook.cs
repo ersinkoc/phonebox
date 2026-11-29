@@ -225,7 +225,7 @@ public static class CursorHook
     /// can be read: a share that stopped answering could still hold the hook.
     /// </summary>
     internal static string? Configure(bool install, int port, int timeoutSec, string path, bool windows, string? reachable = null,
-        Action? wrote = null)
+        Action<string>? wrote = null)
     {
         try
         {
@@ -250,6 +250,7 @@ public static class CursorHook
                         && !(root["hooks"] is JsonObject hs && hs.Any(ev => ev.Value is JsonArray l && l.Any(IsOurs)))) return null;
                     // owner-only like ClaudeHook's: other hooks' commands may carry secrets
                     AppPaths.WriteAllTextPrivate(path + ".phonebox.bak", text);
+                    wrote?.Invoke(path + ".phonebox.bak");
                 }
             }
             else if (!install)
@@ -285,8 +286,14 @@ public static class CursorHook
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var tmp = path + ".tmp";
             AppPaths.WriteAllTextPrivate(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-            File.Move(tmp, path, overwrite: true);
-            wrote?.Invoke();
+            try { File.Move(tmp, path, overwrite: true); }
+            catch
+            {
+                // a temporary copy left behind would keep the settings in a file nobody looks after
+                try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
+            wrote?.Invoke(path);
             return null;
         }
         catch (Exception ex) { return ex.Message; }

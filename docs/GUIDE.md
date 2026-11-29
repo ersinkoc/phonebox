@@ -582,8 +582,9 @@ after WSL watching is turned off (once the distro runs: a stopped distro is neve
 off and no hook installed in a distro, the settings page does not look into WSL at all. The hooks reach the agent on
 `127.0.0.1`, which works when WSL shares the loopback with Windows (`networkingMode=mirrored` in `.wslconfig`);
 otherwise they fail and Claude Code asks in the terminal as usual (the settings say so under the button); `curl`
-must be installed in the distro. Start the distro before you press *Install hook*, and press it again after turning
-WSL watching on.
+must be installed in the distro. Start the distro before you press *Install hook*. If the hook is already installed
+on Windows when you turn WSL watching on, the button shows *Remove hook*: press it, then *Install hook*, so the
+distro gets the hooks too.
 
 Writing into a distro goes through `\\wsl.localhost`, which leaves a replaced file readable by every user in the
 distro, so PhoneBox sets `settings.json` and its `.phonebox.bak` back to `600` right after (`wsl.exe -d <distro>
