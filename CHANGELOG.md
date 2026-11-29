@@ -7,6 +7,9 @@
   Authority, Umm al-Qura with 120-minute Isha in Ramadan (90 where the phone's WebView lacks the Islamic calendar), Diyanet, Karachi), Standard / Hanafi Asr, high-latitude
   fallback rules (angle-based or middle of the night), and `weather.lat`/`weather.lon` by default with per-widget
   coordinate overrides; nothing goes online (#843, #845, [moaazali3](https://github.com/moaazali3)).
+- Linux, Now Playing follow-up to #833: the player shown and the snapshot the phone sees are published as one value,
+  so a pause or a button can no longer reach a player that a poll switched to between two reads (#PR,
+  [mikicolmena](https://github.com/mikicolmena)).
 
 ## 0.10.1 — 2026-11-29
 
