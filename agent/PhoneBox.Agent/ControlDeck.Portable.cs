@@ -219,7 +219,7 @@ internal sealed class PortableDeckNative(
         void Stop() { if (Interlocked.Exchange(ref stopped, 1) == 0) capture.Stop(); }
         // parec is killed when the phone leaves, which also ends a read that does not honour cancellation
         using var leaving = ct.Register(Stop);
-        var queue = System.Threading.Channels.Channel.CreateBounded<DeckAudioPacket>(
+        var queue = System.Threading.Channels.Channel.CreateBounded<(DeckAudioPacket Packet, long At)>(
             new System.Threading.Channels.BoundedChannelOptions(ListenQueue) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest, SingleReader = true, SingleWriter = true });
         var reading = Task.Run(async () =>
         {
@@ -236,8 +236,8 @@ internal sealed class PortableDeckNative(
                         if (n <= 0) return; // the output went away
                         filled += n;
                     }
-                    if (buffer.AsSpan().ContainsAnyExcept((byte)0)) { heard = Environment.TickCount64; queue.Writer.TryWrite(new(ListenRate, 2, 16, "Pcm", Convert.ToBase64String(buffer))); }
-                    else if (Environment.TickCount64 - heard > 500) { heard = Environment.TickCount64; queue.Writer.TryWrite(new(ListenRate, 2, 16, "Pcm", null)); }
+                    if (buffer.AsSpan().ContainsAnyExcept((byte)0)) { heard = Environment.TickCount64; queue.Writer.TryWrite((new(ListenRate, 2, 16, "Pcm", Convert.ToBase64String(buffer)), ListenClock())); }
+                    else if (Environment.TickCount64 - heard > 500) { heard = Environment.TickCount64; queue.Writer.TryWrite((new(ListenRate, 2, 16, "Pcm", null), ListenClock())); }
                 }
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
@@ -245,7 +245,13 @@ internal sealed class PortableDeckNative(
         }, CancellationToken.None);
         try
         {
-            await foreach (var packet in queue.Reader.ReadAllAsync(ct)) yield return packet;
+            await foreach (var (packet, at) in queue.Reader.ReadAllAsync(ct))
+            {
+                // a write that stalled through a silence: the heartbeats pushed out only some of the sound queued before
+                // it, and the phone plays whatever it gets, so sound older than a full queue is dropped rather than late
+                if (packet.Data is not null && ListenClock() - at > ListenMaxAgeMs) continue;
+                yield return packet;
+            }
         }
         finally
         {
@@ -256,6 +262,12 @@ internal sealed class PortableDeckNative(
 
     /// <summary>Packets queued for a slow phone before the oldest is dropped (about half a second), as on Windows.</summary>
     internal const int ListenQueue = 12;
+
+    /// <summary>The oldest sound sent: about what a full queue holds (12 packets of 40 ms).</summary>
+    internal const int ListenMaxAgeMs = 500;
+
+    /// <summary>When a packet was captured and when it is sent; a test moves it on.</summary>
+    internal Func<long> ListenClock { get; init; } = () => Environment.TickCount64;
 
     internal const int ListenRate = 48000;
 
