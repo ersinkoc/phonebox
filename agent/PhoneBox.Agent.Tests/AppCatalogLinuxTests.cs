@@ -126,4 +126,80 @@ public sealed class AppCatalogLinuxTests : IDisposable
         File.CreateSymbolicLink(Path.Combine(exports, "org.videolan.VLC.desktop"), Path.Combine(app, "org.videolan.VLC.desktop"));
         Assert.Equal(["VLC media player"], AppCatalog.ReadLaunchers([exports], "KDE", "C").Select(l => l.Name));
     }
+
+    [Theory]
+    [InlineData(@"My\sApp", "My App")]
+    [InlineData(@"Back\\slash", @"Back\slash")]
+    [InlineData(@"Two\nlines\tand\rmore", "Two\nlines\tand\rmore")]
+    [InlineData(@"Unknown\q kept", @"Unknown\q kept")]
+    [InlineData(@"Ends with\", @"Ends with\")]
+    [InlineData("Plain", "Plain")]
+    public void StringValuesHaveTheirEscapesRead(string raw, string read) => Assert.Equal(read, AppCatalog.Unescape(raw));
+
+    [Fact]
+    public void EscapedNamesIconsAndTryExecPathsAreRead()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var apps = Dir("escaped");
+        var bin = Dir("my bin");
+        var tool = Path.Combine(bin, "tool");
+        File.WriteAllText(tool, "#!/bin/sh\n");
+        File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        Put(apps, "spaced.desktop", "[Desktop Entry]\nType=Application\nName=My\\sTool\nName[es]=Mi\\sherramienta\nIcon=/opt/My\\sTool/icon.png\n"
+            + "TryExec=" + tool.Replace(" ", "\\s") + "\nExec=tool\n");
+        var l = Assert.Single(AppCatalog.ReadLaunchers([apps], "KDE", "es_ES.UTF-8"));
+        Assert.Equal("Mi herramienta", l.Name);
+        Assert.Equal("/opt/My Tool/icon.png", l.Icon);
+    }
+
+    [Fact]
+    public void ADBusActivatedLauncherWithoutExecIsListed()
+    {
+        var apps = Dir("dbus");
+        Put(apps, "org.example.Bus.desktop", "[Desktop Entry]\nType=Application\nName=Bus app\nDBusActivatable=true\n");
+        Put(apps, "noexec.desktop", "[Desktop Entry]\nType=Application\nName=No exec\n"); // neither: nothing to start
+        Assert.Equal(["Bus app"], AppCatalog.ReadLaunchers([apps], "KDE", "C", _ => true).Select(l => l.Name));
+    }
+
+    [Theory]
+    [InlineData("KDE", "GNOME;", null, false)]
+    [InlineData("KDE", null, "KDE;", false)]
+    [InlineData("KDE", null, null, true)]
+    // the session's first desktop that either list names decides
+    [InlineData("ubuntu:GNOME", "GNOME;", "ubuntu;", false)]
+    [InlineData("ubuntu:GNOME", "ubuntu;", "GNOME;", true)]
+    [InlineData("Unity:GNOME", "GNOME;", null, true)]
+    [InlineData("X-Cinnamon", "GNOME;", null, false)]
+    public void OnlyShowInAndNotShowInFollowTheSessionsDesktopsInOrder(string session, string? only, string? not, bool shown) =>
+        Assert.Equal(shown, AppCatalog.ShownOn(session.Split(':'), only, not));
+
+    [Fact]
+    public void ATryExecOnPathMustBeAnExecutableFile()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var first = Dir("path-first");
+        var second = Dir("path-second");
+        File.WriteAllText(Path.Combine(first, "notes"), "plain text, not a program"); // a file of that name, not executable
+        Directory.CreateDirectory(Path.Combine(first, "folder"));                     // a folder of that name
+        var program = Path.Combine(second, "notes");
+        File.WriteAllText(program, "#!/bin/sh\n");
+        var path = first + ":" + second;
+        Assert.False(AppCatalog.Runnable("folder", path));
+        Assert.False(AppCatalog.Runnable("notes", first));     // only the plain file
+        Assert.False(AppCatalog.Runnable("notes", path));      // nor the second until it can run
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Assert.True(AppCatalog.Runnable("notes", path));
+        Assert.False(AppCatalog.Runnable("path-second/notes", _root)); // a relative path is not looked up
+        Assert.True(AppCatalog.Runnable(program, ""));
+    }
+
+    [Fact]
+    public void OpeningStopsWaitingWhenThePhoneLeaves()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var leave = new CancellationTokenSource(200);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.False(AppCatalog.Launch(["/bin/sh", "-c", "sleep 30"], 10_000, leave.Token)); // a launcher tool that hangs
+        Assert.True(watch.ElapsedMilliseconds < 5000, $"waited {watch.ElapsedMilliseconds} ms");
+    }
 }

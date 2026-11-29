@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Linux, All apps follow-ups to #841: launcher names, icons and TryExec paths have their escapes read (`My\sApp`
+  is "My App"); a `DBusActivatable=true` launcher without an `Exec` line is listed (gio starts it over D-Bus);
+  `OnlyShowIn`/`NotShowIn` are decided by the session's first desktop either list names, as GLib does; a `TryExec`
+  found on PATH must be an executable file; an SVG icon that failed to draw is tried again after 10 s instead of 60 s,
+  so the phone's retry gets it; and opening an app stops waiting for the launcher tool when the phone's request goes
+  away. ([mikicolmena](https://github.com/mikicolmena))
+
 ## 0.10.0 — 2026-11-29
 
 - MQTT follow-up to the first step (#739, [t7spotter](https://github.com/t7spotter)): a broker that accepts the login and
