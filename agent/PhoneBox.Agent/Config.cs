@@ -464,6 +464,7 @@ public sealed class PiConfig
     /// <summary>Show the Pi tool calls that change something on this computer on the phone, with Allow / Deny (needs
     /// the Pi hook, see Settings › General). No answer leaves the call alone, so this only ever adds a way to stop one
     /// (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool PhoneApprovals { get; set; }
 }
 
@@ -478,6 +479,7 @@ public sealed class GentleShellConfig
     public bool ShareSessionTitles { get; set; }
     /// <summary>Show the Gentle Shell tool calls that change something on this computer on the phone, with Allow / Deny
     /// (the same hook as Pi's, installed into Gentle Shell's own agent folder; off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool PhoneApprovals { get; set; }
 }
 
