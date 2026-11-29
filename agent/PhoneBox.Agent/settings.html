@@ -3447,7 +3447,8 @@ function renderClaudeHookTargets(targets) {
   box.replaceChildren(h('div', {}, t('s.claude.hookTargets')),
     h('ul', { style: 'margin:4px 0 6px;padding-left:18px' }, ...targets.map((x) => h('li', {},
       x.label ? x.label + ' · ' : '', h('code', {}, x.path), ' — ', state(x)))),
-    h('div', {}, t('s.claude.hookRemoveFirst')));
+    // the note is about the extra accounts; WSL distros' files are remembered, so Remove still finds them
+    targets.some((x, i) => i > 0 && !x.wsl) ? h('div', {}, t('s.claude.hookRemoveFirst')) : '');
 }
 // Extra Claude Code accounts: blank rows are dropped by the agent when saving
 function renderClaudeDirs() {

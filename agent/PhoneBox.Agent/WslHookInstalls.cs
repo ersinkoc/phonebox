@@ -1,0 +1,142 @@
+using System.Text.Json;
+
+namespace PhoneBox.Agent;
+
+/// <summary>
+/// A hook installed inside WSL distros as well as in the Windows profile (Cursor's ~/.cursor/hooks.json, Claude Code's
+/// ~/.claude/settings.json). The files it went to are remembered in a small JSON list, so the distros are looked at
+/// only with WSL watching on or after an install there, and Remove still finds those hooks once WSL watching is
+/// turned off. A stopped distro is never started for it: its share is not opened, and its recorded hook stays until
+/// Remove runs with the distro up.
+/// </summary>
+internal static class WslHookInstalls
+{
+    // \\wsl.localhost paths: Windows compares them without case
+    internal static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
+
+    // one Install or Remove at a time: the record is read, the files written and the record updated as one step
+    private static readonly Lock Gate = new();
+
+    /// <summary>
+    /// Installs or removes a hook in the native profile (<paramref name="native"/>, which returns its first error) and
+    /// in the distros: on install, with <paramref name="wsl"/> on, in the running distros whose home has
+    /// <paramref name="folder"/>; on remove, in every distro it was installed in (also with <paramref name="wsl"/> off
+    /// now), and with <paramref name="wsl"/> on in the other running distros too. <paramref name="inDistro"/> writes one
+    /// distro's file, given the distro home that must stay readable for a missing file to count as removed. Returns the
+    /// first error, or null.
+    /// </summary>
+    internal static string? ConfigureAll(bool install, bool wsl, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath,
+        string folder, string file, Func<string?> native, Func<string, string?, string?> inDistro)
+    {
+        lock (Gate)
+        {
+            // an unreadable record stops here, before any hook is written or the record replaced
+            if (ReadRecord(installsPath, out var remembered) is { } recordError) return recordError;
+            var (targets, stopped) = install && !wsl ? ([], []) : Targets(wsl, running, remembered, folder, file);
+            string? error = null;
+            if (install && targets.Count > 0)
+            {
+                // recorded before it is written, so no distro can get a hook that Remove does not know about; an entry
+                // whose write then fails does no harm (the page lists it only with the hook there, Remove tries it again)
+                error = Record(installsPath, remembered, remembered.Concat(targets));
+                if (error is not null) targets.Clear(); // not recorded: not written either
+            }
+            var nativeError = native();
+            error ??= nativeError;
+            var done = new List<string>();
+            foreach (var path in targets)
+            {
+                // a distro's file counts as removed only while its home can be read: a share that does not answer may still have it
+                var e = inDistro(path, Path.GetDirectoryName(Path.GetDirectoryName(path)));
+                if (e is not null) error ??= $"{path}: {e}";
+                else done.Add(path);
+            }
+            // a stopped distro is not started to remove the hook: it stays recorded, and Remove takes it off once the
+            // distro runs
+            if (!install && stopped.Count > 0) error ??= $"{stopped[0]}: not removed, its WSL distro is not running";
+            if (!install)
+            {
+                // only the files the hook was removed from leave the record; one that failed is tried again next time
+                var e = Record(installsPath, remembered, remembered.Where(p => !done.Contains(p, PathComparer)));
+                error ??= e;
+            }
+            return error;
+        }
+    }
+
+    /// <summary>
+    /// The distros' files to look at, in running distros only (opening a stopped one's share would start it): with
+    /// <paramref name="wsl"/> each one whose home has <paramref name="folder"/> (the tool has been used there), and
+    /// always the ones the hook was installed to. Without either WSL is not asked at all. Stopped: the remembered files
+    /// whose distro is not running.
+    /// </summary>
+    internal static (List<string> Running, List<string> Stopped) Targets(bool wsl, Func<IReadOnlyList<WslHomes.Entry>> running,
+        IReadOnlyList<string> remembered, string folder, string file)
+    {
+        if (!wsl && remembered.Count == 0) return ([], []);
+        var targets = new List<string>();
+        var stopped = remembered.ToList();
+        foreach (var home in running())
+        {
+            if (wsl)
+            {
+                var dir = Path.Combine(home.Home, folder);
+                try { if (Directory.Exists(dir)) targets.Add(Path.Combine(dir, file)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            var root = home.Root.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            foreach (var p in remembered.Where(p => p.StartsWith(root, StringComparison.OrdinalIgnoreCase)))
+            {
+                targets.Add(p);
+                stopped.Remove(p);
+            }
+        }
+        return (targets.Distinct(PathComparer).ToList(), stopped);
+    }
+
+    // writes the record when it changed (removes the file when it is empty); an error, or null
+    private static string? Record(string installsPath, IReadOnlyList<string> remembered, IEnumerable<string> next)
+    {
+        var list = next.Distinct(PathComparer).ToList();
+        if (list.SequenceEqual(remembered, PathComparer)) return null;
+        try
+        {
+            if (list.Count == 0) File.Delete(installsPath);
+            else
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(installsPath)!);
+                AppPaths.WriteAllTextPrivate(installsPath, JsonSerializer.Serialize(list));
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return $"{installsPath}: {ex.Message}"; }
+    }
+
+    /// <summary>The distros' files the hook was installed to, as remembered; empty when there is no record or it cannot
+    /// be read (for the settings page, which only shows it; Install and Remove use <see cref="ReadRecord"/>).</summary>
+    internal static IReadOnlyList<string> Remembered(string installsPath) => ReadRecord(installsPath, out var list) is null ? list : [];
+
+    /// <summary>
+    /// Reads the record: null with <paramref name="list"/> filled (empty when there is no record file), or an error
+    /// when the file is there but cannot be read or is not a list of paths. Install and Remove stop on that error
+    /// instead of replacing the record, which would forget the distros it names.
+    /// </summary>
+    internal static string? ReadRecord(string installsPath, out IReadOnlyList<string> list)
+    {
+        list = [];
+        string text;
+        try { text = File.ReadAllText(installsPath); }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return $"{installsPath}: {ex.Message}"; }
+        try
+        {
+            var read = JsonSerializer.Deserialize<List<string?>>(text) ?? throw new JsonException("null instead of a list");
+            list = read.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!).Distinct(PathComparer).ToList();
+            return null;
+        }
+        catch (JsonException ex)
+        {
+            return $"{installsPath}: not a list of the WSL files PhoneBox installed its hook to ({ex.Message}); fix or delete it";
+        }
+    }
+}

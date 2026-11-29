@@ -574,6 +574,16 @@ hook* also write the `settings.json` of each of those folders that exists, with 
 those files under the button before you press it, and a folder that doesn't exist is skipped, never created. Remove
 the hook before you delete an account: *Remove hook* only reaches the folders still in the list.
 
+Claude Code inside WSL reads its hooks from the distro's own `~/.claude/settings.json`. With **Also watch Claude Code in
+WSL** on, *Install hook* writes the same hooks there too (with `curl` instead of `curl.exe`), in each running distro
+where Claude Code has been used (its home has a `~/.claude` folder); the settings list those files under the button
+before you press it. PhoneBox remembers the distros it installed to, so *Remove hook* still takes the hooks off there
+after WSL watching is turned off (once the distro runs: a stopped distro is never started for it). With WSL watching
+off and no hook installed in a distro, the settings page does not look into WSL at all. The hooks reach the agent on
+`127.0.0.1`, which works when WSL shares the loopback with Windows (`networkingMode=mirrored` in `.wslconfig`);
+otherwise they fail, end quietly, and Claude Code asks in the terminal as usual. Start the distro before you press
+*Install hook*, and press it again after turning WSL watching on.
+
 WorkBuddy has its own controls under **Settings › General › AI coding agent permission prompts**.
 Turn on **Ask on the phone** in the WorkBuddy section. Enable **Allow WorkBuddy approvals on the phone**
 in an AI sessions widget on an enabled page. Save the settings, then click **Install hook** in the WorkBuddy

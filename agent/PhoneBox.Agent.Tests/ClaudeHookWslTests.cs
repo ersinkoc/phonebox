@@ -1,0 +1,156 @@
+using System.Text.Json.Nodes;
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>
+/// Claude Code inside WSL reads its hooks from the distro's ~/.claude/settings.json: with WSL watching on, Install
+/// writes them there too (with curl, not curl.exe), and Remove finds them again through the record.
+/// </summary>
+public sealed class ClaudeHookWslTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-claude-wsl-").FullName;
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    private sealed class FakeWsl
+    {
+        public int Calls;
+        public bool Running = true;
+        public List<WslHomes.Entry> Distros { get; } = [];
+        public IReadOnlyList<WslHomes.Entry> List() { Calls++; return Running ? Distros : []; }
+    }
+
+    // a distro share under the test folder, with a ~/.claude folder like one where Claude Code has been used
+    private (FakeWsl Wsl, string Native, string InDistro, string State) Setup(bool claudeUsed = true)
+    {
+        var root = Path.Combine(_dir, "share", "Ubuntu");
+        var home = Path.Combine(root, "home", "dev");
+        Directory.CreateDirectory(claudeUsed ? Path.Combine(home, ".claude") : home);
+        var wsl = new FakeWsl();
+        wsl.Distros.Add(new WslHomes.Entry("Ubuntu", root, home));
+        return (wsl, Path.Combine(_dir, "native", "settings.json"), Path.Combine(home, ".claude", "settings.json"),
+            Path.Combine(_dir, "claude-hook-wsl.json"));
+    }
+
+    private static string? Install(bool install, bool wsl, (FakeWsl Wsl, string Native, string InDistro, string State) s) =>
+        ClaudeHook.ConfigureAll(install, 18765, 30, null, wsl, s.Native, s.Wsl.List, s.State);
+
+    private static List<string> Commands(string path) =>
+        JsonNode.Parse(File.ReadAllText(path))!["hooks"]!.AsObject()
+            .SelectMany(ev => ev.Value!.AsArray().SelectMany(g => g!["hooks"]!.AsArray()))
+            .Select(h => (string)h!["command"]!).ToList();
+
+    [Fact]
+    public void WithWslWatchingOnInstallWritesTheDistrosSettingsWithCurl()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+
+        Assert.True(ClaudeHook.Installed(s.Native));
+        Assert.True(ClaudeHook.Installed(s.InDistro)); // permission, the withdrawal hooks and the reply hook
+        Assert.All(Commands(s.InDistro), c => Assert.StartsWith("curl -s ", c));
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State));
+    }
+
+    [Fact]
+    public void WithWslWatchingOffAndNoHookThereWslIsNeverAsked()
+    {
+        var s = Setup();
+        Assert.Equal([s.Native], ClaudeHook.AllTargets(null, false, s.Native, s.Wsl.List, s.State).Select(t => t.Path));
+        Assert.Null(Install(true, false, s));
+        Assert.Null(Install(false, false, s));
+
+        Assert.Equal(0, s.Wsl.Calls); // no wsl.exe, no \\wsl.localhost read
+        Assert.False(File.Exists(s.InDistro));
+        Assert.False(File.Exists(s.State));
+    }
+
+    [Fact]
+    public void ADistroWhereClaudeCodeWasNeverUsedGetsNoHook()
+    {
+        var s = Setup(claudeUsed: false);
+        Assert.Null(Install(true, true, s));
+        Assert.False(File.Exists(s.InDistro));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(s.InDistro))); // ~/.claude is not created either
+    }
+
+    [Fact]
+    public void TheSettingsListTheDistrosFileBeforeInstallAndMarkItWsl()
+    {
+        var s = Setup();
+        var before = ClaudeHook.AllTargets(null, true, s.Native, s.Wsl.List, s.State);
+        Assert.Equal([s.Native, s.InDistro], before.Select(t => t.Path));
+        Assert.True(before[1].Wsl);
+        Assert.False(before[1].Installed);
+
+        Assert.Null(Install(true, true, s));
+        Assert.True(ClaudeHook.AllTargets(null, true, s.Native, s.Wsl.List, s.State)[1].Installed);
+    }
+
+    [Fact]
+    public void AHookInstalledInWslIsShownAndRemovedAfterWslWatchingIsTurnedOff()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+
+        // WSL watching turned off: the settings still list the distro's file, and Remove takes the hooks off there
+        Assert.Equal([s.Native, s.InDistro], ClaudeHook.AllTargets(null, false, s.Native, s.Wsl.List, s.State).Select(t => t.Path));
+        Assert.Null(Install(false, false, s));
+        Assert.Null(JsonNode.Parse(File.ReadAllText(s.InDistro))!["hooks"]);
+        Assert.False(File.Exists(s.State)); // nothing left to remember
+
+        var calls = s.Wsl.Calls;
+        Assert.Equal([s.Native], ClaudeHook.AllTargets(null, false, s.Native, s.Wsl.List, s.State).Select(t => t.Path));
+        Assert.Equal(calls, s.Wsl.Calls);
+    }
+
+    [Fact]
+    public void AStoppedDistroIsNotStartedToRemoveTheHooksAndStaysListed()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+
+        s.Wsl.Running = false;
+        Assert.Contains("not running", Install(false, false, s));
+        Assert.False(ClaudeHook.Installed(s.Native)); // the rest is still removed
+        Assert.True(ClaudeHook.Installed(s.InDistro));
+        var stopped = ClaudeHook.AllTargets(null, false, s.Native, s.Wsl.List, s.State).Single(t => t.Path == s.InDistro);
+        Assert.True(stopped.Installed);
+        Assert.False(stopped.Running);
+
+        s.Wsl.Running = true;
+        Assert.Null(Install(false, false, s));
+        Assert.False(ClaudeHook.Installed(s.InDistro));
+        Assert.Empty(WslHookInstalls.Remembered(s.State));
+    }
+
+    [Fact]
+    public void RemovingFromADistroWithoutTheFileDoesNotCreateIt()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        File.Delete(s.InDistro); // deleted by hand
+
+        Assert.Null(Install(false, true, s));
+        Assert.False(File.Exists(s.InDistro));
+        Assert.Empty(WslHookInstalls.Remembered(s.State));
+    }
+
+    [Fact]
+    public void TheDistrosOtherSettingsAreKept()
+    {
+        var s = Setup();
+        File.WriteAllText(s.InDistro, """{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"notify-send done"}]}]}}""");
+
+        Assert.Null(Install(true, true, s));
+        Assert.Null(Install(false, true, s));
+
+        var root = JsonNode.Parse(File.ReadAllText(s.InDistro))!;
+        Assert.Equal("opus", (string?)root["model"]);
+        Assert.Equal(["notify-send done"], Commands(s.InDistro));
+        Assert.True(File.Exists(s.InDistro + ".phonebox.bak"));
+    }
+}
