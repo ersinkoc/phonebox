@@ -263,10 +263,16 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
             p = Process.Start(psi);
             if (p is null) return false;
             var started = p;
+            p = null; // released below, once both the pipes and this method are done with it
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var drains = Task.WhenAll(Drain(started.StandardOutput.BaseStream), Drain(started.StandardError.BaseStream));
-            _ = drains.ContinueWith(_ => started.Dispose(), TaskScheduler.Default); // released when the app lets the pipes go
-            if (!started.WaitForExit(timeoutMs)) { try { started.Kill(); } catch { } return false; } // the tool only, never the app
-            return started.ExitCode == 0;
+            _ = Task.WhenAll(drains, done.Task).ContinueWith(_ => started.Dispose(), TaskScheduler.Default);
+            try
+            {
+                if (!started.WaitForExit(timeoutMs)) { try { started.Kill(); } catch { } return false; } // the tool only, never the app
+                return started.ExitCode == 0;
+            }
+            finally { done.SetResult(); }
         }
         catch { p?.Dispose(); return false; }
     }
