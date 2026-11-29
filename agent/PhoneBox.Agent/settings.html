@@ -3779,11 +3779,15 @@ function forgetDeckPic(id) {
 function paintDeckIcon(ki, s) {
   ki.replaceChildren(rich(s.icon || '•'));
   if (!s.id) return;
-  const show = (url) => ki.replaceChildren(h('img', { src: url, alt: '' }));
   const known = deckPics.get(s.id);
-  if (known) { if (known.url) show(known.url); return; }
-  const mine = {};
+  if (known) {
+    if (known.url) ki.replaceChildren(h('img', { src: known.url, alt: '' }));
+    else if (known.waiting) known.waiting.add(ki); // rebuilt while the picture was on its way: paint this one too
+    return;
+  }
+  const mine = { waiting: new Set([ki]) };
   deckPics.set(s.id, mine);
+  const paint = (url) => { for (const k of mine.waiting) if (k.isConnected) k.replaceChildren(h('img', { src: url, alt: '' })); };
   // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
   fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
@@ -3791,7 +3795,7 @@ function paintDeckIcon(ki, s) {
     const url = URL.createObjectURL(await res.blob());
     if (deckPics.get(s.id) !== mine) { URL.revokeObjectURL(url); return; }
     deckPics.set(s.id, { url });
-    if (ki.isConnected) show(url);
+    paint(url);
   }).catch(() => { if (deckPics.get(s.id) === mine) deckPics.set(s.id, { none: true }); });
 }
 /** Repaints one shortcut's card after its icon was uploaded or removed, without rebuilding the grid (and losing focus). */
