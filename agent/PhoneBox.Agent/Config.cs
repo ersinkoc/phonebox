@@ -466,9 +466,11 @@ public sealed class PiConfig
 public sealed class GentleShellConfig
 {
     /// <summary>Show recent Gentle Shell sessions on the AI sessions widget (off by default, like Pi's).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Sessions { get; set; }
     /// <summary>Show each Gentle Shell session's title on the phone, written by Gentle Shell itself, so it stays off
     /// the phone until you turn it on, like Pi's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
 }
 
