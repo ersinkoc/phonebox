@@ -283,6 +283,9 @@
   `DISPLAY` and the rest into the user manager, so after a reboot the agent took Wayland for X11 (keys through
   xdotool, the screen off through xset) until it was restarted. For the first three minutes it now takes the session's
   variables it lacks from `systemctl --user show-environment`, for itself and the programs it starts (#838, [mikicolmena](https://github.com/mikicolmena)).
+- **Antigravity** quotas: when the `agy` command gives no quota (most often because it is not signed in), it is run
+  again only after 30 minutes instead of on every refresh, so it no longer opens Antigravity's sign-in every
+  30 seconds (#861). The app's own server is still read on every refresh.
 - Panel: the **Now Playing** card keeps its **volume slider** on a small phone. On a 5" 720x1280 phone in landscape the
   card's own default inner padding left it just under the 250px below which the volume row was hidden, while a smaller
   "Widget inner padding" kept it. A narrow card now drops the volume number first and hides the row only when the
