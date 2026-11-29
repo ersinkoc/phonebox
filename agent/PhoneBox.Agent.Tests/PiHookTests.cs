@@ -87,10 +87,14 @@ public sealed class PiHookTests
 
             // Pi hands the handler its context second: ctx.signal is the call's own abort signal
             Assert.Contains("async (event: any, ctx: any) =>", text);
-            // ...and the fetch stops on either that signal or the answer timeout
+            // ...and the wait stops on either that signal or the answer timeout
             Assert.Contains(
-                "signal: AbortSignal.any([AbortSignal.timeout(PHONEBOX_TIMEOUT_MS), ctx?.signal].filter(Boolean))",
+                "const aborted = AbortSignal.any([AbortSignal.timeout(PHONEBOX_TIMEOUT_MS), ctx?.signal].filter(Boolean));",
                 text);
+            // the request that carries the command or the file content never goes through a proxy: a loopback
+            // connection is made directly, as the other agents' hooks do
+            Assert.Contains("import http from \"node:http\";", text);
+            Assert.DoesNotContain("fetch(", text);
         }
         finally { Directory.Delete(dir, true); }
     }

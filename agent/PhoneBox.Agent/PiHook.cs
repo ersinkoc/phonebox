@@ -125,6 +125,26 @@ const PHONEBOX_TIMEOUT_MS = {{Math.Clamp(timeoutSec, 10, 3600) + 5}} * 1000;
 // Pi's own tool names, mapped to the names the phone card shows. Reading is left alone.
 const PHONEBOX_TOOLS: Record<string, string> = { bash: "Bash", write: "Write", edit: "Edit" };
 // only the names above are dangerous: a name that merely exists on every object (toString, constructor) is not
+// node:http rather than fetch: fetch goes through HTTP_PROXY when the runtime honours it, and a proxy must never see
+// the command, the path or the file content this request carries. A loopback connection is made directly.
+import http from "node:http";
+
+function askPhoneBox(body: string, signal: AbortSignal): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(PHONEBOX_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body) },
+      signal,
+    }, (res) => {
+      let raw = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => { raw += chunk; });
+      res.on("end", () => { try { resolve(JSON.parse(raw)); } catch (e) { reject(e); } });
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
 
 export default function (pi: any) {
   // Pi passes the call's context too: Esc in Pi aborts it, and the phone's card goes with the call
@@ -133,21 +153,16 @@ export default function (pi: any) {
     if (!tool) return;
     let answer: any;
     try {
-      const res = await fetch(PHONEBOX_ENDPOINT, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          hook_event_name: "PermissionRequest",
-          source: PHONEBOX_SOURCE,
-          session_id: "",
-          cwd: process.cwd(),
-          tool_name: tool,
-          tool_input: event.input,
-        }),
-        signal: AbortSignal.any([AbortSignal.timeout(PHONEBOX_TIMEOUT_MS), ctx?.signal].filter(Boolean)),
-      });
+      const aborted = AbortSignal.any([AbortSignal.timeout(PHONEBOX_TIMEOUT_MS), ctx?.signal].filter(Boolean));
+      const body = await askPhoneBox(JSON.stringify({
+        hook_event_name: "PermissionRequest",
+        source: PHONEBOX_SOURCE,
+        session_id: "",
+        cwd: process.cwd(),
+        tool_name: tool,
+        tool_input: event.input,
+      }), aborted);
       // PhoneBox answers Pi in Pi's own shape: only a Deny comes back as { block: true }
-      const body = await res.json();
       answer = body?.block === true ? body : undefined;
     } catch {
       return; // no answer of any kind: the call goes on
