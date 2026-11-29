@@ -53,9 +53,14 @@ internal sealed partial class PulseDeckAudio(Func<IReadOnlyList<string>, string?
     /// <summary>The phone's lease on levels ends now and every meter stops (the opt-in was turned off).</summary>
     public void DropLevels()
     {
-        if (meters is null || Interlocked.Read(ref _levelsUntil) == long.MinValue) return;
-        Interlocked.Exchange(ref _levelsUntil, long.MinValue);
-        meters.Retain(new HashSet<string>());
+        if (meters is null) return;
+        // under the listing's own lock: a listing that already passed the lease check finishes (and starts its meters)
+        // before this runs, so the meters are stopped after it, and no later listing sees the lease
+        lock (_cache)
+        {
+            Interlocked.Exchange(ref _levelsUntil, long.MinValue);
+            if (meters.Running > 0) meters.Retain(new HashSet<string>());
+        }
     }
 
     public void Dispose() => meters?.Dispose();

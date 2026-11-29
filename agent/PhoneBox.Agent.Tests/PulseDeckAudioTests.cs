@@ -1177,6 +1177,31 @@ public sealed class PulseDeckAudioTests
         finally { Directory.Delete(directory, true); }
     }
 
+    [Fact]
+    public void ADropDuringAListingStopsTheMetersThatListingStarts()
+    {
+        long clock = 0;
+        var (meters, started, _) = FakeMeters(() => clock);
+        PulseDeckAudio? audio = null;
+        Task? drop = null;
+        audio = new PulseDeckAudio(args =>
+        {
+            // the switch goes off while this listing runs: it has passed the lease check and will start meters
+            if (args is ["list", "sink-inputs"] && drop is null) { drop = Task.Run(() => audio!.DropLevels()); Thread.Sleep(50); }
+            return PactlFor(args);
+        }, () => clock, meters);
+        using (audio)
+        {
+            audio.WantLevels();
+            audio.Read(fresh: true);
+            Assert.True(started.Count > 0);          // the listing did start its meters
+            Assert.True(drop!.Wait(5000));
+            Assert.Equal(0, meters.Running);         // and the drop, run after it, stopped them
+            audio.Read(fresh: true);
+            Assert.Equal(0, meters.Running);         // no later listing starts any
+        }
+    }
+
     [Theory]
     [InlineData("""{"controls":{}}""", false)]                      // off by default
     [InlineData("""{"controls":{"linuxLevels":null}}""", false)]    // a hand-edited null reads as off
