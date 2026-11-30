@@ -428,12 +428,14 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
             Assert.True(only.Status().AppUpdate);
             Assert.Contains("SERB", only.Status().Error);
 
-            // one already known to lack the app (the adb loop saw it) is skipped without asking it again
-            devicesField.SetValue(adb, new[] { "SERX" });
-            missingField.SetValue(adb, new[] { "SERX" });
+            // the adb loop's "app missing" (a failed "pm path" looks the same) is no proof: a phone that then gives no
+            // answer is neither installed on nor dropped, and its update stays pending
+            devicesField.SetValue(adb, new[] { "SERC" });
+            missingField.SetValue(adb, new[] { "SERC" });
             await only.ApplyAsync();
             Assert.Empty(Installed());
-            Assert.Contains("SERX", only.Status().Error);
+            Assert.True(only.Status().AppUpdate);
+            Assert.DoesNotContain("SERC", only.Status().Error ?? "");
             missingField.SetValue(adb, Array.Empty<string>());
 
             // the phone with the app is updated; the one without it and the silent one are not

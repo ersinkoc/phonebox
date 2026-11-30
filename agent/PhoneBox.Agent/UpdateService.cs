@@ -281,10 +281,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             string output;
             try
             {
-                var missing = adb.MissingApp.Contains(serial);
-                var dump = missing ? "" : await InstalledDumpAsync(adbExe, serial, ct);
+                // asked here every time: the adb loop's "app missing" also covers a "pm path" that failed, so it is no proof
+                var dump = await InstalledDumpAsync(adbExe, serial, ct);
                 if (!cfg.Get().UsesUsbDevice(serial)) continue;
-                var installed = missing ? false : AppInstalledOn(dump);
+                var installed = AppInstalledOn(dump);
                 // no answer from the phone: not installed on a guess, and it stays pending, so the next round asks again
                 if (installed is null)
                 {
