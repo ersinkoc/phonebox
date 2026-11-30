@@ -328,7 +328,8 @@ public static class ClaudeHook
     {
         if (Str(ti, "new_string") is { } ns) return ns;
         if (!ti.TryGetProperty("edits", out var edits) || edits.ValueKind != JsonValueKind.Array) return null;
-        var added = edits.EnumerateArray().Select(e => Str(e, "newText")).Where(t => t is not null).ToArray();
+        // Pi's edits carry newText, Claude Code's MultiEdit edits new_string
+        var added = edits.EnumerateArray().Select(e => Str(e, "newText") ?? Str(e, "new_string")).Where(t => t is not null).ToArray();
         return added.Length == 0 ? null : string.Join("\n\n", added);
     }
 

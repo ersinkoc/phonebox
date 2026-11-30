@@ -347,6 +347,14 @@ public sealed class PiHookTests
             Assert.DoesNotContain("REMOVED_ONE", card.Detail);
             Assert.DoesNotContain("REMOVED_TWO", card.Detail);
             Assert.DoesNotContain("{\"path\"", card.Detail);
+
+            // Claude Code's MultiEdit shape: { file_path, edits: [{ old_string, new_string }] } reads the same way
+            var multi = await Card("""
+                {"hook_event_name":"PermissionRequest","source":"Pi","session_id":"","cwd":"/work/phonebox",
+                 "tool_name":"MultiEdit","tool_input":{"file_path":"/work/phonebox/b.cs",
+                  "edits":[{"old_string":"GONE","new_string":"kept change"}]}}
+                """, cfg, approvals, sessions);
+            Assert.Equal("/work/phonebox/b.cs\n\nkept change", multi.Detail);
         }
         finally { push.Dispose(); Directory.Delete(dir, true); }
     }
