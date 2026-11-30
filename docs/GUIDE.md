@@ -356,9 +356,10 @@ Double-click the tray icon on Windows (or open <http://127.0.0.1:8765>):
 
 The index on the left lists every setting once, grouped into **Layout**, **Widgets & data**, **Connections**, **Device**,
 **AI agents** and **System**. Opening one shows only that setting, under its area and name, so the list stays on screen
-instead of one page of every card in the section. **Filter settings** narrows the list by name, and an entry states its value on
-the right while it is closed, so you can see what is on and what was never set without opening anything. **All
-sections** at the bottom of the list still opens Webhooks, the whole General section and Advanced; a link such as
+instead of one page of every card in the section. **Filter settings** narrows the list by name and by the values it shows,
+so typing `off` keeps every entry that says Off. An entry with one value to report states it on the right while it is
+closed, so you can see what is on and what was never set without opening anything. **All sections** at the bottom of the
+list still opens Webhooks, the whole General section and Advanced; a link such as
 `http://127.0.0.1:8765/settings/#s/device/night` opens one setting directly, and `#general` keeps working as before.
 Save stays one action for every change made anywhere on the page.
 

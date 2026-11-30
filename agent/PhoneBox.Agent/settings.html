@@ -466,6 +466,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 .idx-rest a.on { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); font-weight: 650; }
 #idxEmpty { color: var(--muted); font-size: 12.5px; padding: 2px 10px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #idxEmpty[hidden] { display: none; }
+/* a card this system does not have takes its row with it, so the list offers only what opens here */
+#nav a.idx-off { display: none; }
 #crumb { color: var(--muted); font-size: 12.5px; margin: 0 0 6px; }
 #crumb[hidden] { display: none; }
 #crumb b { color: var(--text); font-weight: 600; }
@@ -1012,7 +1014,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="field" style="max-width:420px"><label data-i18n="s.llamaswap.refresh" for="llamaSwapRefresh">Refresh every (seconds)</label><input id="llamaSwapRefresh" type="number" min="10" max="3600" data-bind="llamaSwap.refreshSeconds" data-type="int"></div>
       </div>
 
-      <div class="card" data-status="claude.phoneApprovals" data-area="ai">
+      <div class="card" data-area="ai">
         <h3 data-i18n="s.approvals.title">AI coding agent permission prompts</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.approvals.hint">When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.</p>
         <div class="row" style="margin-bottom:8px"><b style="min-width:92px" data-i18n="s.approvals.codex">Codex</b><button class="btn" id="codexHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="codexHookState"></span></div>
@@ -4877,6 +4879,7 @@ async function loadInfo() {
     $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
+    refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
     $('bridgeRefused').hidden = !(osName === 'macos' && i.bridgeRefused);
     $('adbFound').textContent = i.adb ? t('s.conn.adbFound', { path: i.adb }) : t('s.conn.adbNotFound') + ' — ' + ({ linux: 'sudo apt install adb', macos: 'brew install android-platform-tools' }[osName] || 'winget install Google.PlatformTools');
     $('appMissing').hidden = !(i.appMissing && i.appMissing.length);
@@ -5259,9 +5262,13 @@ function statusText(card) {
 }
 function refreshIndexStatus() {
   for (const a of document.querySelectorAll('#nav a[data-slug]')) {
+    const card = cardBySlug(a.dataset.slug);
+    // the same cards loadInfo hides per system keep their row out: `hidden` for two, an inline display for the third
+    a.classList.toggle('idx-off', !card || card.hidden || card.style.display === 'none');
     const st = a.querySelector('.st');
-    if (st) st.textContent = statusText(cardBySlug(a.dataset.slug));
+    if (st) st.textContent = statusText(card);
   }
+  filterIndex($('idxFilter')?.value || ''); // a value that just changed can decide whether its row still matches
 }
 function cardBySlug(slug) { return generalCards().find((c) => c.dataset.slug === slug) || null; }
 function areaTitle(id) { const area = AREAS.find((a) => a.id === id); return area ? t(area.key) : ''; }
@@ -5271,8 +5278,12 @@ function currentRoute() {
   const parts = (location.hash || '#pages').slice(1).split('/').filter(Boolean);
   if (parts[0] !== 's') return { legacy: parts[0] || 'pages', area: '', slug: '' };
   const area = parts[1] || 'layout';
-  const first = generalCards().find((c) => c.dataset.area === area);
-  return { legacy: '', area, slug: parts[2] || (area === 'layout' ? '' : (first?.dataset.slug || '')) };
+  // a card this system hides cannot be opened, so a link or a bookmark to it lands on the first one that can
+  const here = (c) => !c.hidden && c.style.display !== 'none';
+  const first = generalCards().find((c) => c.dataset.area === area && here(c));
+  const asked = parts[2] ? generalCards().find((c) => c.dataset.area === area && c.dataset.slug === parts[2]) : null;
+  const slug = parts[2] && (!asked || here(asked)) ? parts[2] : (area === 'layout' ? '' : (first?.dataset.slug || ''));
+  return { legacy: '', area, slug };
 }
 
 function indexRow(href, slug, title) {
@@ -5338,7 +5349,8 @@ function filterIndex(query) {
   document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
     let visible = 0;
     group.querySelectorAll('a').forEach((a) => {
-      const hit = !needle || (a.textContent || '').toLowerCase().includes(needle);
+      // a row the page keeps off this system matches nothing, whatever it says
+      const hit = !a.classList.contains('idx-off') && (!needle || (a.textContent || '').toLowerCase().includes(needle));
       a.hidden = !hit;
       if (hit) visible++;
     });
