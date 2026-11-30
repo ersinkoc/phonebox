@@ -105,8 +105,16 @@ public static class PiHook
             if (File.Exists(path) && !Installed(path))
                 return $"{path} is not PhoneBox's extension; move it away to install the hook";
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // owner-only like the rest of what PhoneBox writes: the file is run as code by the agent
-            AppPaths.WriteAllTextPrivate(path, ExtensionText(port, timeoutSec, source));
+            // owner-only like the rest of what PhoneBox writes: the file is run as code by the agent. Written next to it
+            // first (a dot name that doesn't end in .ts, so the agent never loads it) and then moved over it: a write that
+            // fails halfway leaves the installed extension as it was, not an empty file the next Install calls foreign.
+            var temp = Path.Combine(Path.GetDirectoryName(path)!, "." + Path.GetFileName(path) + ".tmp");
+            try
+            {
+                AppPaths.WriteAllTextPrivate(temp, ExtensionText(port, timeoutSec, source));
+                File.Move(temp, path, overwrite: true);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
             return null;
         }
         catch (Exception ex) { return ex.Message; }
