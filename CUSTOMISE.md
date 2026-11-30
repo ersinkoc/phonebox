@@ -80,6 +80,25 @@ Pages added in config (backup: `%APPDATA%\PhoneBox\config.before-gaming-work.jso
   and 1% low. Kept in memory only.
 - Already in PhoneBox, so not built again: low battery alerts (the "Mouse or headset battery low" rule, threshold in the
   rule), the Pomodoro timer (Work page) and CPU/GPU temperature and load (GPU details, Metric tiles).
+## 8. Phone notifications forwarded over Wi-Fi, with app icons (code change)
+
+The Notifications widget (Desk page) shows notifications another phone forwards to `POST /api/notify` over PhoneBox's
+Wi-Fi port (Settings › General › Wi-Fi on; the webhook key from Settings › Webhooks):
+
+```
+POST https://<PC address>:8766/api/notify
+Authorization: Bearer <webhook key>          (or ?token=<webhook key> in the URL)
+Content-Type: application/json
+
+{"app": "WhatsApp", "package": "com.whatsapp", "title": "Ali", "text": "See you at 8", "icon": "<base64 PNG>"}
+```
+
+- All fields are optional, but give `title` or `text`. Plain text (`Content-Type: text/plain`) still works.
+- `icon`: the app's icon as base64 PNG, JPEG or WebP, or a `data:image/png;base64,…` URL, at most 64 KB (a 96×96 PNG
+  is plenty). It is kept in memory only, once per picture; the panel shows it left of the notification, or the app's
+  first letter when there is none.
+- The certificate is PhoneBox's own: the sending app must accept it (trust that certificate, or any certificate on the
+  home network).
 ## Building
 
 - Agent (Windows): `scripts\build.ps1`, or `dotnet run --project agent\PhoneBox.Agent`.

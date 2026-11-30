@@ -143,6 +143,7 @@ AddMonitor<ClipboardHistory>(builder.Services);
 AddMonitor<FpsMonitor>(builder.Services);
 builder.Services.AddSingleton<GameMode>();
 builder.Services.AddSingleton<LocalMusic>();
+builder.Services.AddSingleton<NotifyIcons>();
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -648,15 +649,20 @@ app.MapMethods("/api/push/{key}", ["POST", "PUT"], async (string key, int? ttl, 
 app.MapDelete("/api/push/{key}", (string key, PushStore push) => push.Remove(key) ? Results.Ok() : Results.NotFound());
 app.MapDelete("/api/push", (PushStore push) => { push.Clear(); return Results.Ok(); });
 
-app.MapPost("/api/notify", async (HttpRequest req, PushStore push) =>
+app.MapPost("/api/notify", async (HttpRequest req, PushStore push, NotifyIcons icons) =>
 {
-    var (data, error) = await PushStore.ReadBody(req);
+    // room for an app icon (NotifyIcons.MaxBytes as base64) besides the text
+    var (data, error) = await PushStore.ReadBody(req, PushStore.MaxBytes + NotifyIcons.MaxBytes * 2);
     if (error is not null) return Results.BadRequest(new { error });
     var d = data!.Value;
     var payload = d.ValueKind == JsonValueKind.Object ? d : JsonSerializer.SerializeToElement(new { text = d.ToString() });
     if (!payload.TryGetProperty("text", out _) && !payload.TryGetProperty("title", out _)) return Results.BadRequest(new { error = "give a text or a title" });
-    return Results.Json(push.Emit("notify", payload));
+    return Results.Json(push.Emit("notify", icons.Strip(payload)));
 });
+
+// a notification's app icon (sent with it in "icon"), by the id the event carries; kept in memory only
+app.MapGet("/api/notify/icon", (string? id, NotifyIcons icons) =>
+    icons.Get(id) is { } icon ? Results.Bytes(icon.Bytes, icon.Type) : Results.NotFound());
 
 // ?countdown=0 switches at once; otherwise the phone counts down like for a rule.
 app.MapPost("/api/goto/{page}", (string page, int? countdown, PushStore push) =>

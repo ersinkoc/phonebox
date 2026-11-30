@@ -2054,3 +2054,11 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .w-phone-notifs .dc-note b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-phone-notifs .dc-note small { color: var(--muted); font-size: 10.5px; }
 .w-phone-notifs .empty { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; }
+/* Notifications widget: a forwarded phone notification with its app icon (or the app's first letter) on the left */
+.ib-i.with-ico { display: flex; align-items: flex-start; gap: 9px; }
+.ib-body { flex: 1; min-width: 0; }
+.ib-t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ib-ico { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--text); background: rgba(255, 255, 255, .08); overflow: hidden; margin-top: 1px; }
+.ib-ico.img { background: transparent; }
+.ib-ico img { width: 100%; height: 100%; object-fit: contain; }

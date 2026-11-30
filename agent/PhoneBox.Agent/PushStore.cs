@@ -282,12 +282,12 @@ public sealed partial class PushStore : IDisposable
     }
 
     /// <summary>Reads a webhook body: JSON as-is, anything else as a trimmed string; ?value= wins when given.</summary>
-    public static async Task<(JsonElement? Data, string? Error)> ReadBody(HttpRequest req)
+    public static async Task<(JsonElement? Data, string? Error)> ReadBody(HttpRequest req, int maxBytes = MaxBytes)
     {
         if (req.Query.TryGetValue("value", out var qv)) return (Parse(qv.ToString()), null);
-        if (req.ContentLength > MaxBytes) return (null, $"body too large (max {MaxBytes / 1024} KB)");
+        if (req.ContentLength > maxBytes) return (null, $"body too large (max {maxBytes / 1024} KB)");
         // Content-Length can be absent (chunked requests); enforce the same byte limit in either case.
-        var buf = new byte[MaxBytes + 1];
+        var buf = new byte[maxBytes + 1];
         var n = 0;
         while (n < buf.Length)
         {
@@ -295,7 +295,7 @@ public sealed partial class PushStore : IDisposable
             if (count == 0) break;
             n += count;
         }
-        if (n > MaxBytes) return (null, $"body too large (max {MaxBytes / 1024} KB)");
+        if (n > maxBytes) return (null, $"body too large (max {maxBytes / 1024} KB)");
         using var r = new StreamReader(new MemoryStream(buf, 0, n));
         var text = (await r.ReadToEndAsync()).Trim();
         if (req.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true)

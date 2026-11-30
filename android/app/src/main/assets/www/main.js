@@ -1403,7 +1403,9 @@ export function handleNotify(d) {
   undim();
   toast(d.text || '', level, d.title || '', d.seconds || 5);
   if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
-  D.notes.unshift({ title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() });
+  // app and iconId (an app icon the agent keeps for a while) come from forwarded phone notifications
+  D.notes.unshift({ title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now(),
+    app: typeof d.app === 'string' ? d.app.slice(0, 60) : '', iconId: typeof d.iconId === 'string' && /^[0-9a-f]{16}$/.test(d.iconId) ? d.iconId : '' });
   D.notes = D.notes.slice(0, 30);
   store.set('notes', D.notes);
   emit('notes');

@@ -2063,7 +2063,21 @@ W.inbox = {
         if (key === shown && kind === 'tick') return;
         shown = key;
         list.replaceChildren(...(D.notes.length ? D.notes.map((n) => {
-          const e = h('div', 'ib-i', h('div', 'ib-h', h('b', null, n.title || n.text), h('span', null, ago(n.at))), n.title && n.text ? h('div', 'ib-t', n.text) : null);
+          const head = n.app ? `${n.app}${n.title ? ' · ' + n.title : ''}` : (n.title || n.text);
+          const body = h('div', 'ib-body', h('div', 'ib-h', h('b', null, head), h('span', null, ago(n.at))),
+            (n.app || n.title) && n.text ? h('div', 'ib-t', n.text) : null);
+          // a forwarded phone notification: its app icon on the left, or the app's first letter while there is none
+          let badge = null;
+          if (n.app || n.iconId) {
+            badge = h('span', 'ib-ico', (n.app || '?').trim().charAt(0).toUpperCase());
+            if (n.iconId) {
+              const img = new Image();
+              img.alt = '';
+              img.onload = () => { badge.replaceChildren(img); badge.classList.add('img'); };
+              img.src = `${API}/notify/icon?id=${n.iconId}`;
+            }
+          }
+          const e = h('div', 'ib-i' + (badge ? ' with-ico' : ''), badge, body);
           e.style.setProperty('--lc', LEVEL_COLOR[n.level] || 'var(--dim)');
           return e;
         }) : [h('div', 'empty', t('w.notifyEmpty'))]));
