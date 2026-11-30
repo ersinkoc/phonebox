@@ -3792,16 +3792,17 @@ function deckUploadsKnown() {
 /** Puts a card's uploaded picture in place, and the emoji back when the browser cannot decode what the agent sent: a
  *  damaged file or an SVG it refuses still arrives as a 200, and every later render would show the broken glyph. */
 function paintDeckPicture(ki, s, url) {
-  ki.replaceChildren(h('img', { src: url, alt: '', onerror: () => {
+  const img = h('img', { src: url, alt: '', onerror: () => {
     URL.revokeObjectURL(url);
-    // the emoji goes back on the card that failed whatever the entry now says: an error arrives late, and a card rebuilt
-    // while this very picture was decoding shares its address, so both images fail and each one has to recover
-    ki.replaceChildren(rich(s.icon || '•'));
+    // the emoji goes back only into a card this image still fills: an error arrives late, and a repaint puts the next
+    // picture in the same element, where the error of the picture it replaced must not take its place
+    if (img.parentNode === ki) ki.replaceChildren(rich(s.icon || '•'));
     // the absence is recorded only while the entry still belongs to this picture: a picture replaced, removed or
     // reloaded meanwhile has its own entry (or one still on its way), which must keep it
     if (deckPics.get(s.id)?.url !== url) return;
     deckPics.set(s.id, { none: true });
-  } }));
+  } });
+  ki.replaceChildren(img);
 }
 /** Fills a card's .ki with the shortcut's emoji, and then with its uploaded picture when the agent has one. */
 function paintDeckIcon(ki, s) {
