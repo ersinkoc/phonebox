@@ -737,12 +737,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         && !output.Contains("INSTALL_PARSE_FAILED_", StringComparison.Ordinal);
 
     /// <summary>
-    /// Whether "dumpsys package" output shows the app installed: true with a version in it, false without one (the
-    /// package is unknown: "Unable to find package", or no package section at all), null when adb gave no answer.
+    /// Whether "dumpsys package" output shows the app installed: true with a version in it, false only when the phone
+    /// says it has no such package, and null for anything else (no answer, or an adb error such as "device offline"),
+    /// which leaves the phone pending rather than counting it as a phone without the app.
     /// </summary>
     internal static bool? AppInstalledOn(string dumpsys) =>
-        string.IsNullOrWhiteSpace(dumpsys) ? null
-        : System.Text.RegularExpressions.Regex.IsMatch(dumpsys, @"versionName=\S");
+        System.Text.RegularExpressions.Regex.IsMatch(dumpsys, @"versionName=\S") ? true
+        : dumpsys.Contains("Unable to find package", StringComparison.Ordinal) ? false
+        : null;
 
     /// <summary>The app's version in "dumpsys package" output is the latest release or newer.</summary>
     internal static bool AppCurrentOn(string dumpsys, string latest) =>

@@ -344,6 +344,8 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
         Assert.False(UpdateService.AppInstalledOn("Dexopt state:\n  Unable to find package\n"));
         Assert.Null(UpdateService.AppInstalledOn(""));                 // adb gave no answer: not a guess either way
         Assert.Null(UpdateService.AppInstalledOn(" \r\n"));
+        Assert.Null(UpdateService.AppInstalledOn("error: device offline\n"));  // an adb failure says nothing about the app
+        Assert.Null(UpdateService.AppInstalledOn("Packages:\n"));
 
         var dir = Path.Combine(Path.GetTempPath(), "pb-upd-noapp-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);

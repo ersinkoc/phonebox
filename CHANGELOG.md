@@ -10,7 +10,7 @@
   and [herbet1020](https://github.com/herbet1020)).
 - Phone app updates: an update now only replaces the app on a phone that has it. A phone on adb without the app,
   such as a second phone or an Android TV with network debugging on, was given a first install when it was the one
-  chosen in **Phone to use**; now it is skipped, the log names every phone that was not updated and why, and the
+  chosen in **Phone to use**; now it is skipped, the log names each phone the update skips and why, and the
   update says so when no phone with the app is connected. **Install the phone app** stays the only way to install it
   (#951, report by [harafuhub](https://github.com/harafuhub)).
 
