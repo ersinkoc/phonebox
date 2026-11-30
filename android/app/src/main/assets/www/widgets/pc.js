@@ -1452,6 +1452,13 @@ W['phone-notifs'] = {
       if (key === lastKey) return;
       lastKey = key;
       const title = h('div', 'w-title', o.title || 'Notifications');
+      // a tap on the title (or the ⚙) always opens the Phone bridge screen: the switch and the list of apps live there
+      if (bridge?.openBridge) {
+        const gear = h('span', 'pn-gear', '⚙');
+        title.append(gear);
+        title.style.cursor = 'pointer';
+        title.addEventListener('click', () => { haptic(); bridge.openBridge(); });
+      }
       if (list === null) {
         const hint = h('div', 'empty', bridge ? 'Tap to set up: turn on Show notifications, allow notification access, then pick WhatsApp, Telegram and Instagram' : 'Only on the phone');
         // the Phone bridge screen holds the switch and the app list; on Windows and Linux its button in the overview is hidden

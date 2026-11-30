@@ -2066,3 +2066,5 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .w-phone-notifs .pn-row { flex-direction: row; align-items: flex-start; gap: 9px; }
 .w-phone-notifs .pn-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .w-phone-notifs .pn-body span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.w-phone-notifs .pn-gear { margin-left: auto; font-size: 13px; opacity: .7; padding: 0 2px; }

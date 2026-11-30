@@ -426,6 +426,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        BridgePrefs.includeRelayOnce(this) { pkg -> try { packageManager.getApplicationInfo(pkg, 0); true } catch (_: Exception) { false } }
         link = AgentLink(this)
         stream = AgentStream(link) { event, data ->
             markHostAnswer()   // a beat on the live stream is proof of life too

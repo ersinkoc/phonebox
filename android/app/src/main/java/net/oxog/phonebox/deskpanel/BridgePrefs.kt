@@ -70,6 +70,18 @@ object BridgePrefs {
     }
 
     /** The phone's own dialer and default messaging app: calls and texts are what people want on the Mac first. */
+    /**
+     * The owner's phone-to-phone relay (WiFiNotify) is on the list once, the first time the app starts with it installed:
+     * its notifications are another phone's messages, meant for the panel. Unticking it later is kept (asked only once).
+     */
+    fun includeRelayOnce(context: Context, installed: (String) -> Boolean) {
+        val p = prefs(context)
+        if (p.getBoolean("relayIncluded", false)) return
+        if (!installed(PanelNotifications.RELAY_PKG)) return
+        p.edit().putStringSet("apps", withRelay(allowedApps(context))).putBoolean("relayIncluded", true).apply()
+    }
+
+    internal fun withRelay(apps: Set<String>): Set<String> = apps + PanelNotifications.RELAY_PKG
     fun defaultApps(context: Context): Set<String> {
         val apps = HashSet<String>()
         try {

@@ -31,4 +31,10 @@ class RelayedNotificationTest {
         assertEquals(PanelNotifications.iconId("abc"), PanelNotifications.iconId("abc"))
         assert(PanelNotifications.iconId("abc") != PanelNotifications.iconId("abd"))
     }
+
+    @Test
+    fun theRelayJoinsTheListWithoutDroppingTheOthers() {
+        assertEquals(setOf("com.android.messaging", relay), BridgePrefs.withRelay(setOf("com.android.messaging")))
+        assertEquals(setOf(relay), BridgePrefs.withRelay(setOf(relay)))
+    }
 }
