@@ -254,6 +254,7 @@ W['local-music'] = {
 // Window mirror: a view-only picture of a window on the computer, refreshed a few times a second while it is on screen.
 // Tap it to bring that window to the front on the computer.
 W['window-mirror'] = {
+  needs: [], // it loads its own pictures (see load below), no shared data
   create(box, { o, w, page }) {
     const id = encodeURIComponent(w.id);
     const img = style(h('img'), 'width:100%;height:100%;object-fit:contain;display:block;border-radius:8px;min-height:0');
