@@ -449,7 +449,8 @@ nav a.on::before { color: var(--accent); }
 /* settings index: the whole list stays on screen while one setting is open */
 .layout { grid-template-columns: 288px minmax(0, 1fr); }
 /* the index is taller than the window: it scrolls inside its column, so opening a setting keeps the list where it was */
-#nav { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+/* 85 = the 61 px sticky header above + the layout's 24 px padding: the column ends at the window's bottom edge, at any height */
+#nav { position: sticky; top: 61px; align-self: start; max-height: calc(100vh - 85px); overflow-y: auto; overscroll-behavior: contain; }
 .idx-filter { position: relative; margin-bottom: 12px; }
 .idx-filter input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; padding-inline-start: 30px; font-size: 13px; }
 .idx-filter input:focus { border-color: var(--accent); }
@@ -517,7 +518,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
 @media (max-width: 800px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
-  #nav { position: static; max-height: none; overflow: visible; }
+  #nav { position: static; top: auto; max-height: 45vh; overflow-y: auto; }
   nav { position: static; flex-direction: column; overflow-y: auto; max-height: 45vh; }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
@@ -3312,7 +3313,7 @@ for (const id of ['phoneMicSetup']) {
       const r = await (await fetch(b.dataset.setup, { method: 'POST' })).json();
       out.textContent = r.message;
       // reloaded only when nothing was changed while Set up ran: those edits stay, and saving them reports the conflict
-      if (r.ok && JSON.stringify(cfg) === saved) { await load(); $(id + 'State').textContent = r.message; }
+      if (r.ok && JSON.stringify(cfg) === saved) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
     } catch (_) { out.textContent = t('s.phoneMic.setupFailed'); }
     b.disabled = false;
   };

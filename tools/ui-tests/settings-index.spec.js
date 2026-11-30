@@ -297,12 +297,55 @@ test('an index row carries no icon box, and the open entry stays in the column',
   await row.click();
   await expect(page.locator(`#nav a[data-slug="${slug}"]`)).toHaveClass(/on/);
   const gaps = await page.evaluate((slug) => {
-    const n = document.getElementById('nav');
-    const nb = n.getBoundingClientRect(), rb = document.querySelector(`#nav a[data-slug="${slug}"]`).getBoundingClientRect();
-    return { above: Math.round(rb.top - nb.top), below: Math.round(nb.bottom - rb.bottom) };
+    const rb = document.querySelector(`#nav a[data-slug="${slug}"]`).getBoundingClientRect();
+    return { above: Math.round(rb.top), below: Math.round(window.innerHeight - rb.bottom) };
   }, slug);
-  expect(gaps.above, 'the open row must not sit above the column').toBeGreaterThanOrEqual(-1);
-  expect(gaps.below, 'the open row must not sit below the column').toBeGreaterThanOrEqual(-1);
+  expect(gaps.above, 'the open row must not sit above the window').toBeGreaterThanOrEqual(-1);
+  expect(gaps.below, 'the open row must not sit below the window').toBeGreaterThanOrEqual(-1);
+  // a fresh load of the same address, with the window at the top, puts the row there as well
+  await page.goto('/settings/#s/system/updates');
+  const fresh = await page.evaluate(() => {
+    const rb = document.querySelector('#nav a[data-slug="updates"]').getBoundingClientRect();
+    return { above: Math.round(rb.top), below: Math.round(window.innerHeight - rb.bottom) };
+  });
+  expect(fresh.above, 'a fresh load must not leave the open row above the window').toBeGreaterThanOrEqual(-1);
+  expect(fresh.below, 'a fresh load must not leave the open row below the window').toBeGreaterThanOrEqual(-1);
+  // the column also clears the sticky header above it and the window's bottom edge
+  const box2 = await page.evaluate(() => {
+    const n = document.getElementById('nav').getBoundingClientRect();
+    const hdr = document.getElementById('hdr').getBoundingClientRect();
+    return { top: Math.round(n.top), bottom: Math.round(n.bottom), headerBottom: Math.round(hdr.bottom), window: window.innerHeight };
+  });
+  expect(box2.top, 'the column must start below the sticky header').toBeGreaterThanOrEqual(box2.headerBottom - 1);
+  expect(box2.bottom, 'the column must end above the window edge').toBeLessThanOrEqual(box2.window);
+});
+
+test('stacked at a narrow width, the setting that opens is on screen', async ({ page }) => {
+  for (const [width, height] of [[780, 740], [512, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/settings/#s/device/night');
+    const box = await page.locator('#general .card[data-slug="night"]').boundingBox();
+    expect(box.y, `at ${width}px the card must start inside the window`).toBeGreaterThanOrEqual(0);
+    expect(box.y, `at ${width}px the card must not start a screen away`).toBeLessThan(height);
+    const navLimit = await page.evaluate(() => getComputedStyle(document.getElementById('nav')).maxHeight);
+    expect(navLimit, 'the stacked index keeps a height limit').not.toBe('none');
+  }
+});
+
+test('a language change keeps the scroll and the field', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/settings/#s/connections/mqtt');
+  // the field first, then the window: focusing scrolls the field into view, and this test scrolls on purpose
+  await page.evaluate(() => { document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus(); window.scrollTo(0, 400); });
+  const before = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
+  expect(before.y).toBeGreaterThan(0);
+  await page.locator('#langSel').selectOption('es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  const after = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
+  // translated text is a different length, so the browser's scroll anchoring may adjust the number a little: what
+  // this test rules out is the jump to the top
+  expect(after.y, 'a language change must not send the reader back to the top').toBeGreaterThan(before.y - 60);
+  expect(after.field, 'nor take the pointer out of the field being edited').toBe('mqtt.host');
 });
 
 test('a save keeps the scroll and the field in one-setting mode', async ({ page }) => {
