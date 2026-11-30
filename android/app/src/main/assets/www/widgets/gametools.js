@@ -264,7 +264,7 @@ W['window-mirror'] = {
     box.append(frame);
     const fps = Math.min(5, Math.max(1, Number(o.fps) || 3));
     let url = '', timer = 0, gone = false;
-    const shown = () => box.isConnected && !idle() && !document.body.classList.contains('night') && pages[curPage] === page;
+    const shown = () => box.isConnected && !idle() && !document.body.classList.contains('night') && pages[curPage]?.id === page?.id; // by id: the page objects are rebuilt when the settings change
     const next = (ms) => { if (!gone) timer = setTimeout(load, ms); };
     async function load() {
       if (!box.isConnected) { gone = true; return; }
