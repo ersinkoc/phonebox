@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Now Playing**: a quick horizontal swipe that starts on the position bar or the volume slider changes the page
+  instead of seeking or changing the volume. A tap on the bar still seeks there; a press held still for about 300 ms
+  arms the scrub (or the volume drag), and only then does a drag seek or change the volume. A mouse drags at once
+  (#881, [MarioSousa00](https://github.com/MarioSousa00)).
+
 ## 0.10.2 — 2026-11-30
 
 - **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
