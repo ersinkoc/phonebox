@@ -52,7 +52,9 @@ public static class HaAddress
     {
         var at = now ?? DateTime.UtcNow;
         Resolved.TryGetValue(host, out var last);
-        if (last.Ips is not null && at - last.At < TimeSpan.FromMinutes(last.Ips.Length == 0 ? 1 : 10)) return last.Ips;
+        // a kept address is not handed out from the cache past KeepFound either
+        if (last.Ips is not null && at - last.At < TimeSpan.FromMinutes(last.Ips.Length == 0 ? 1 : 10)
+            && (last.Ips.Length == 0 || at - last.Found < KeepFound)) return last.Ips;
         string[] ips = [];
         try
         {

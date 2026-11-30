@@ -594,6 +594,13 @@ public class ConfigTests
         // as DHCP may have given it to another device by that time
         answer = [];
         for (var m = 1.5; m < 6 * 60; m += 1.5) Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(m)));
+        // a failed lookup just before the limit leaves a cache entry that must not outlive the limit either
+        var host2 = $"ha-{Guid.NewGuid():N}.local";
+        answer = [System.Net.IPAddress.Parse("192.168.1.11")];
+        HaAddress.Lookup(host2, Dns, t0);
+        answer = [];
+        Assert.Equal(["192.168.1.11"], HaAddress.Lookup(host2, Dns, t0.AddMinutes(359.5)));
+        Assert.Empty(HaAddress.Lookup(host2, Dns, t0.AddMinutes(360.25)));
         Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddHours(6).AddMinutes(1)));
         Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddDays(7)));
         // found again, it is kept again from then
