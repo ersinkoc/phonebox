@@ -362,6 +362,15 @@ public sealed class PiHookTests
                  "tool_name":"Edit","tool_input":{"path":"/work/phonebox/c.cs","oldText":"OLD","newText":"one change"}}
                 """, cfg, approvals, sessions);
             Assert.Equal("/work/phonebox/c.cs\n\none change", single.Detail);
+
+            // both shapes at once: the card shows every replacement, not only the first one it finds
+            var both = await Card("""
+                {"hook_event_name":"PermissionRequest","source":"Pi","session_id":"","cwd":"/work/phonebox",
+                 "tool_name":"Edit","tool_input":{"path":"/work/phonebox/d.cs","newText":"harmless",
+                  "edits":[{"oldText":"X","newText":"the real change"}]}}
+                """, cfg, approvals, sessions);
+            Assert.Contains("harmless", both.Detail);
+            Assert.Contains("the real change", both.Detail);
         }
         finally { push.Dispose(); Directory.Delete(dir, true); }
     }

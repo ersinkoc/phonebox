@@ -326,12 +326,15 @@ public static class ClaudeHook
     /// </summary>
     private static string? NewText(JsonElement ti)
     {
-        if (Str(ti, "new_string") is { } ns) return ns;
-        if (Str(ti, "newText") is { } nt) return nt; // Pi before 0.63.2: one replacement, at the top level
-        if (!ti.TryGetProperty("edits", out var edits) || edits.ValueKind != JsonValueKind.Array) return null;
-        // Pi's edits carry newText, Claude Code's MultiEdit edits new_string
-        var added = edits.EnumerateArray().Select(e => Str(e, "newText") ?? Str(e, "new_string")).Where(t => t is not null).ToArray();
-        return added.Length == 0 ? null : string.Join("\n\n", added);
+        // every replacement the input carries, in every shape, so a card can't show one while the tool applies another:
+        // top-level new_string (Claude Code) or newText (Pi before 0.63.2), and each entry of edits (Pi's newText,
+        // Claude Code MultiEdit's new_string)
+        var added = new List<string>();
+        foreach (var t in new[] { Str(ti, "new_string"), Str(ti, "newText") }) if (t is not null) added.Add(t);
+        if (ti.TryGetProperty("edits", out var edits) && edits.ValueKind == JsonValueKind.Array)
+            foreach (var e in edits.EnumerateArray())
+                foreach (var t in new[] { Str(e, "newText"), Str(e, "new_string") }) if (t is not null) added.Add(t);
+        return added.Count == 0 ? null : string.Join("\n\n", added);
     }
 
     /// <summary>The questions and their choices as plain text: "Header: Question" and one line per choice.</summary>
