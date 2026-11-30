@@ -459,6 +459,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.theme.midnight": "午夜藍",
       "s.display.theme.warm": "暖色",
       "s.display.theme.graphite": "石墨灰",
+      "s.display.theme.crimson": "深紅色",
       "s.display.accent": "強調色",
       "s.display.artTint": "播放音樂時使用專輯封面色調渲染背景",
       "s.display.orientation": "方向",
