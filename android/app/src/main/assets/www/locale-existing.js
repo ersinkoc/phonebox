@@ -602,7 +602,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Leeren",
       "s.idx.on": "Ein",
       "s.idx.off": "Aus",
-      "s.idx.unset": "Nicht festgelegt",
+      "s.idx.unset": "Nicht festgelegt"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -2354,7 +2354,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Effacer",
       "s.idx.on": "Activé",
       "s.idx.off": "Désactivé",
-      "s.idx.unset": "Non défini",
+      "s.idx.unset": "Non défini"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -4106,7 +4106,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Borrar",
       "s.idx.on": "Activado",
       "s.idx.off": "Desactivado",
-      "s.idx.unset": "Sin definir",
+      "s.idx.unset": "Sin definir"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -5858,7 +5858,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Cancella",
       "s.idx.on": "Attivo",
       "s.idx.off": "Disattivo",
-      "s.idx.unset": "Non impostato",
+      "s.idx.unset": "Non impostato"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -7610,7 +7610,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Limpar",
       "s.idx.on": "Ligado",
       "s.idx.off": "Desligado",
-      "s.idx.unset": "Não definido",
+      "s.idx.unset": "Não definido"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -8899,7 +8899,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Limpar",
       "s.idx.on": "Ativado",
       "s.idx.off": "Desativado",
-      "s.idx.unset": "Não definido",
+      "s.idx.unset": "Não definido"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -9612,7 +9612,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Wissen",
       "s.idx.on": "Aan",
       "s.idx.off": "Uit",
-      "s.idx.unset": "Niet ingesteld",
+      "s.idx.unset": "Niet ingesteld"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -11364,7 +11364,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Wyczyść",
       "s.idx.on": "Włączone",
       "s.idx.off": "Wyłączone",
-      "s.idx.unset": "Nie ustawiono",
+      "s.idx.unset": "Nie ustawiono"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -13116,7 +13116,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Очистить",
       "s.idx.on": "Включено",
       "s.idx.off": "Выключено",
-      "s.idx.unset": "Не задано",
+      "s.idx.unset": "Не задано"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -14522,7 +14522,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Εκκαθάριση",
       "s.idx.on": "Ενεργό",
       "s.idx.off": "Ανενεργό",
-      "s.idx.unset": "Μη ορισμένο",
+      "s.idx.unset": "Μη ορισμένο"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -15090,7 +15090,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Xóa",
       "s.idx.on": "Bật",
       "s.idx.off": "Tắt",
-      "s.idx.unset": "Chưa đặt",
+      "s.idx.unset": "Chưa đặt"
     },
     "catalog": {
       "MQTT": "MQTT",
@@ -16124,7 +16124,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "清除",
       "s.idx.on": "开启",
       "s.idx.off": "关闭",
-      "s.idx.unset": "未设置",
+      "s.idx.unset": "未设置"
     },
     "catalog": {
       "MQTT": "MQTT",

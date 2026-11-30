@@ -559,7 +559,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Temizle",
       "s.idx.on": "Açık",
       "s.idx.off": "Kapalı",
-      "s.idx.unset": "Ayarlanmadı",
+      "s.idx.unset": "Ayarlanmadı"
     },
     "catalog": {
       "MQTT": "MQTT",

@@ -1201,7 +1201,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Golește",
       "s.idx.on": "Pornit",
       "s.idx.off": "Oprit",
-      "s.idx.unset": "Nesetat",
+      "s.idx.unset": "Nesetat"
     },
     "catalog": {
       "MQTT": "MQTT",
