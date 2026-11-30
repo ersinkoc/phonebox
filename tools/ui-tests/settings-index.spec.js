@@ -135,3 +135,13 @@ test('a status label comes from a control inside its own card', async ({ page })
     .map((card) => `${card.dataset.slug}: ${card.dataset.status}`));
   expect(strays).toEqual([]);
 });
+
+test('at phone width nothing spills past the window', async ({ page }) => {
+  await page.setViewportSize({ width: 512, height: 720 });
+  for (const route of ['/settings/#webhooks', '/settings/#s/device/display']) {
+    await page.goto(route);
+    // a vertical scrollbar already shrinks clientWidth, so the honest bound is "never wider", not "exactly equal"
+    const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(spill, route).toBeLessThanOrEqual(0);
+  }
+});

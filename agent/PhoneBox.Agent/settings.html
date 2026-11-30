@@ -157,6 +157,7 @@ textarea { width: 100%; resize: vertical; }
 .ex span { color: var(--muted); font-size: 13px; }
 .cmdline { display: block; cursor: copy; white-space: nowrap; overflow-x: auto; padding: 6px 10px; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; }
 table.items { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl-scroll { max-width: 100%; overflow-x: auto; }
 table.items td { border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: middle; }
 table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1100px) { .pages-layout, .ed-cols { grid-template-columns: 1fr; } #pageTabs { position: static; } }
@@ -509,7 +510,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 }
 
 @media (max-width: 800px) {
-  .layout { grid-template-columns: 1fr; padding: 16px; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   nav { position: static; flex-direction: column; overflow-y: auto; max-height: 45vh; }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
@@ -1153,7 +1154,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card"><h3 data-i18n="s.webhooks.otherMachines">From other machines</h3><div id="whLan"></div></div>
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0" data-i18n="s.webhooks.currentValues">Current values</h3><button class="btn sm danger" id="whClear" data-i18n="s.webhooks.deleteAll">Delete all</button></div>
-        <table class="items"><tbody id="whItems"></tbody></table>
+        <div class="tbl-scroll"><table class="items"><tbody id="whItems"></tbody></table></div>
       </div>
     </section>
 
