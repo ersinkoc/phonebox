@@ -14,14 +14,16 @@ object PanelNotifications {
     const val RELAY_PKG = "com.local.wifinotify"
 
     /**
-     * For a relayed notification: the original app's name (the notification's sub text, else an "App: " prefix of the
-     * title) and the title without that prefix. Any other notification keeps its own app label and title.
+     * For a relayed notification: the original app's name (an "App: " prefix of the title, else the sub text unless it says
+     * "from <phone>") and the title without that prefix. Any other notification keeps its own app label and title.
      */
     fun relayed(pkg: String, label: String, title: String, subText: String?): Pair<String, String> {
         if (pkg != RELAY_PKG) return label to title
-        if (!subText.isNullOrBlank()) return subText.trim().take(60) to title.removePrefix(subText.trim() + ": ").removePrefix(subText.trim() + ":").trim()
+        // WiFiNotify writes "Telegram: Mum" as the title and "from <phone>" as the sub text: the prefix names the app
         val colon = title.indexOf(": ")
-        return if (colon in 1..40) title.substring(0, colon).trim() to title.substring(colon + 2).trim() else label to title
+        if (colon in 1..40) return title.substring(0, colon).trim() to title.substring(colon + 2).trim()
+        val sub = subText?.trim().orEmpty()
+        return if (sub.isNotEmpty() && !sub.startsWith("from ", ignoreCase = true)) sub.take(60) to title else label to title
     }
 
     private const val MAX = 30

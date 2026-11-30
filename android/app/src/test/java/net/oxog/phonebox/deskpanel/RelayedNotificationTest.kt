@@ -8,8 +8,10 @@ class RelayedNotificationTest {
     private val relay = PanelNotifications.RELAY_PKG
 
     @Test
-    fun theSubTextNamesTheApp() {
-        assertEquals("WhatsApp" to "Ali", PanelNotifications.relayed(relay, "WiFiNotify", "WhatsApp: Ali", "WhatsApp"))
+    fun theTitlePrefixNamesTheAppAndTheSenderPhoneIsNotAnApp() {
+        // what WiFiNotify really posts: "Telegram: Mum" with "from <phone>" as the sub text
+        assertEquals("Telegram" to "Mum", PanelNotifications.relayed(relay, "WiFiNotify", "Telegram: Mum", "from Phone-1234"))
+        assertEquals("WiFiNotify" to "Mum", PanelNotifications.relayed(relay, "WiFiNotify", "Mum", "from Phone-1234"))
         assertEquals("WhatsApp" to "Ali", PanelNotifications.relayed(relay, "WiFiNotify", "Ali", "WhatsApp"))
     }
 
