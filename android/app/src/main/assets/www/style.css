@@ -2068,3 +2068,6 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .w-phone-notifs .pn-body span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .w-phone-notifs .pn-gear { margin-left: auto; font-size: 13px; opacity: .7; padding: 0 2px; }
+
+/* Window mirror */
+.w-window-mirror { padding: 8px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }

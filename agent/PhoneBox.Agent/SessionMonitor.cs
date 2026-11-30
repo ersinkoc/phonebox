@@ -356,7 +356,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 }
                 var cwd = Str(r, "cwd") ?? "";
                 var name = Str(r, "name") ?? Path.GetFileName(cwd.TrimEnd('\\', '/'));
-                var project = Path.GetFileName(cwd.TrimEnd('\\', '/'));
+                var project = ProjectName(cwd, Directory.Exists);
 
                 if (IsCodexBarProbe(cwd) || IsClaudeMemObserver(cwd)) continue;
 
@@ -433,6 +433,31 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> ProjectNames = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The name a session's folder goes by on the phone: the git repository it is in (its top folder, so a session started
+    /// in "src" still says "PhoneBox"), else the folder's own name. Looked up once per folder.
+    /// </summary>
+    internal static string ProjectName(string cwd, Func<string, bool> dirExists)
+    {
+        var folder = Path.GetFileName(cwd.TrimEnd('\\', '/'));
+        if (cwd.Length == 0) return folder;
+        return ProjectNames.GetOrAdd(cwd, c =>
+        {
+            try
+            {
+                var dir = c.TrimEnd('\\', '/');
+                for (var i = 0; i < 8 && !string.IsNullOrEmpty(dir); i++)
+                {
+                    if (dirExists(Path.Combine(dir, ".git")) || File.Exists(Path.Combine(dir, ".git"))) return Path.GetFileName(dir);
+                    dir = Path.GetDirectoryName(dir) ?? "";
+                }
+            }
+            catch { }
+            return folder;
+        });
+    }
     internal const int MaxTitleChars = 200;
 
     /// <summary>A title as the phone gets it, whichever file it came from: trimmed and no longer than <see cref="MaxTitleChars"/>.</summary>

@@ -144,6 +144,7 @@ AddMonitor<FpsMonitor>(builder.Services);
 builder.Services.AddSingleton<GameMode>();
 builder.Services.AddSingleton<LocalMusic>();
 builder.Services.AddSingleton<NotifyIcons>();
+builder.Services.AddSingleton<WindowMirror>();
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -972,6 +973,16 @@ app.MapPost("/api/mouse-dpi", async (int dpi, ConfigStore cfg) =>
     return Results.BadRequest(new { error = "Mouse DPI works on Windows" });
 #endif
 });
+
+// Window mirror widget: a view-only JPEG of the window the widget names, taken when asked (?w= the widget's width in
+// pixels); POST …/focus brings that window to the front
+app.MapGet("/api/mirror/{widget}", (string widget, int? w, WindowMirror mirror) =>
+{
+    var (jpeg, error) = mirror.Capture(widget, w ?? 800);
+    return jpeg is not null ? Results.Bytes(jpeg, "image/jpeg") : Results.Json(new { error }, statusCode: 404);
+});
+app.MapPost("/api/mirror/{widget}/focus", (string widget, WindowMirror mirror) =>
+    mirror.Focus(widget) ? Results.Json(new { ok = true }) : Results.Json(new { error = "Window not found" }, statusCode: 404));
 
 // Local music widget: the widget's folder, played through the default player (Now Playing controls it)
 app.MapGet("/api/local-music/{widget}", (string widget, LocalMusic m) => Results.Json(m.List(widget)));

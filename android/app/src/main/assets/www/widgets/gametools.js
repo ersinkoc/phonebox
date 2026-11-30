@@ -1,6 +1,6 @@
 // Gaming and work tools: game server ping, FPS counter, game mode, clipboard history, mouse DPI and local music.
 // Each one reads its own agent endpoint; the agent does nothing for a widget that is not on an enabled page.
-import { api, h, haptic, toast, emo, tp, shortDur } from '../main.js';
+import { API, PANEL_HEADERS, api, h, haptic, toast, emo, tp, shortDur, idle, pages, curPage } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -248,5 +248,47 @@ W['local-music'] = {
     const tick = every(60_000, async () => { data = await call(`/local-music/${id}`, 'GET', 8000); render(); });
     render();
     return { update: tick };
+  },
+};
+
+// Window mirror: a view-only picture of a window on the computer, refreshed a few times a second while it is on screen.
+// Tap it to bring that window to the front on the computer.
+W['window-mirror'] = {
+  create(box, { o, w, page }) {
+    const id = encodeURIComponent(w.id);
+    const img = style(h('img'), 'width:100%;height:100%;object-fit:contain;display:block;border-radius:8px;min-height:0');
+    const msg = style(h('div', 'empty', tp('Loading…')), 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px');
+    const frame = style(h('div', null, img, msg), 'position:relative;flex:1;min-height:0;cursor:pointer');
+    if (o.title) box.append(head(o.title));
+    box.append(frame);
+    const fps = Math.min(5, Math.max(1, Number(o.fps) || 3));
+    let url = '', timer = 0, gone = false;
+    const shown = () => box.isConnected && !idle() && !document.body.classList.contains('night') && pages[curPage] === page;
+    const next = (ms) => { if (!gone) timer = setTimeout(load, ms); };
+    async function load() {
+      if (!box.isConnected) { gone = true; return; }
+      if (!shown()) { next(1000); return; } // off screen: no pictures taken
+      const width = Math.round(frame.clientWidth * (window.devicePixelRatio || 1));
+      try {
+        const r = await fetch(`${API}/mirror/${id}?w=${width}`, { cache: 'no-store', headers: PANEL_HEADERS });
+        if (r.ok) {
+          const blob = await r.blob();
+          const old = url; url = URL.createObjectURL(blob); img.src = url;
+          if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+          msg.hidden = true;
+        } else {
+          const e = await r.json().catch(() => ({}));
+          msg.textContent = e.error || tp('Window not found'); msg.hidden = false; img.removeAttribute('src');
+        }
+      } catch (_) { msg.textContent = tp('The computer did not answer'); msg.hidden = false; }
+      next(1000 / fps);
+    }
+    frame.addEventListener('click', async () => {
+      haptic();
+      const r = await call(`/mirror/${id}/focus`, 'POST');
+      toast(r.error || tp('Brought to the front on the computer'), r.error ? 'err' : undefined);
+    });
+    load();
+    return { update() {}, destroy() { gone = true; clearTimeout(timer); if (url) URL.revokeObjectURL(url); } };
   },
 };
