@@ -468,6 +468,10 @@ body.night #navCard, body.night #navChip { display: none; }
 .bar:focus-visible .scrub-tip { opacity: 1; }
 .bar.scrubbing + .times .m-pos { color: var(--text); font-weight: 600; }
 .times { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -1px; }
+/* The seek bar (with its time bubble) and the volume slider repaint on every finger move. Each is its own layer, so
+   those repaints stay inside it: on older Mali GPUs (Galaxy Tab S2, WebView 119) dragging them re-rastered the widget
+   around and left stale tiles of it on the Home page. */
+.bar, .w-media .volr { transform: translateZ(0); }
 .m-controls { display: flex; align-items: center; gap: 4px; }
 .ic { width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; transition: transform .12s, background .2s; }
 .ic svg { width: 24px; height: 24px; fill: currentColor; }

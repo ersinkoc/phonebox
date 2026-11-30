@@ -1,43 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A desktop monitor and a tablet linked by a pulse: the phone panel connected to the PC.
-     Line art in the panel's own icon style (2.5–3 px strokes, round caps), kept inside the 66 dp safe zone. -->
+<!-- A tablet holding a 2x2 deck of keys: the phone as the PC's control deck. White on the orange-pink background,
+     kept inside the 66 dp safe zone so round and squircle masks don't cut it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- monitor -->
     <path
-        android:pathData="M29,33h36a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4h-36a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z"
-        android:strokeWidth="3"
-        android:strokeColor="#F1F5F9"
+        android:pathData="M34.5,36h39a5.5,5.5 0,0 1,5.5 5.5v25a5.5,5.5 0,0 1,-5.5 5.5h-39a5.5,5.5 0,0 1,-5.5 -5.5v-25a5.5,5.5 0,0 1,5.5 -5.5z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFF"
         android:strokeLineJoin="round"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M47,63v7M38,71h18"
-        android:strokeWidth="3"
-        android:strokeColor="#F1F5F9"
-        android:strokeLineCap="round" />
-    <!-- connection pulse on the monitor -->
-    <path
-        android:pathData="M31,49h6l3.5,-7l5,14l4,-10l2.5,3h6"
-        android:strokeWidth="2.6"
-        android:strokeColor="#2DD4BF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
-    <!-- tablet in front, cut out of the monitor -->
-    <path
-        android:pathData="M64,45h14a4,4 0,0 1,4 4v26a4,4 0,0 1,-4 4h-14a4,4 0,0 1,-4 -4v-26a4,4 0,0 1,4 -4z"
-        android:strokeWidth="3"
-        android:strokeColor="#F1F5F9"
-        android:strokeLineJoin="round"
-        android:fillColor="#0F1318" />
-    <!-- tablet's deck keys -->
-    <path android:pathData="M65,51h5v5h-5z M72,51h5v5h-5z M65,58h5v5h-5z M72,58h5v5h-5z" android:fillColor="#2DD4BF" />
-    <path
-        android:pathData="M69,73h4"
-        android:strokeWidth="2.5"
-        android:strokeColor="#F1F5F9"
-        android:strokeLineCap="round" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M38.5,42h13a2.5,2.5 0,0 1,2.5 2.5v5a2.5,2.5 0,0 1,-2.5 2.5h-13a2.5,2.5 0,0 1,-2.5 -2.5v-5a2.5,2.5 0,0 1,2.5 -2.5z
+            M56.5,42h13a2.5,2.5 0,0 1,2.5 2.5v5a2.5,2.5 0,0 1,-2.5 2.5h-13a2.5,2.5 0,0 1,-2.5 -2.5v-5a2.5,2.5 0,0 1,2.5 -2.5z
+            M38.5,56h13a2.5,2.5 0,0 1,2.5 2.5v5a2.5,2.5 0,0 1,-2.5 2.5h-13a2.5,2.5 0,0 1,-2.5 -2.5v-5a2.5,2.5 0,0 1,2.5 -2.5z
+            M56.5,56h13a2.5,2.5 0,0 1,2.5 2.5v5a2.5,2.5 0,0 1,-2.5 2.5h-13a2.5,2.5 0,0 1,-2.5 -2.5v-5a2.5,2.5 0,0 1,2.5 -2.5z" />
 </vector>
