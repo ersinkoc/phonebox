@@ -8,10 +8,18 @@
   Spotify asks for it when the app is created, and **Check Spotify connection** says "Not connected" instead of
   sending you to the desktop settings you are already in (#914, #933, reports by [Ruu-D](https://github.com/Ruu-D)
   and [herbet1020](https://github.com/herbet1020)).
-
 - Now Playing: seeking with the arrow keys or Page Up / Page Down while a song plays works again. The panel sent a
   position with a fraction, which the agent refused, so the song stayed where it was; every seek from the bar is now
   sent in whole milliseconds (#939, [IzhanGV](https://github.com/IzhanGV)).
+- **Pi and Gentle Shell permission prompts** (Settings › General › AI coding agent permission prompts › Pi, off by
+  default): every `bash`, `write` and `edit` call of the agent — a read-only command like `pwd` included — now waits
+  for **Allow** or **Deny** on the phone, like the other coding agents. *Install hook* writes a small Pi extension
+  into Pi's and Gentle Shell's extensions folders (`~/.pi/agent/extensions` and
+  `~/.gentle-shell/agent/extensions`) and *Remove hook* deletes it; a folder that is not there is never created, and
+  with neither folder present *Install hook* reports an error naming both instead of claiming success. With no phone,
+  no answer before the card's seconds run out, or PhoneBox closed, the call goes ahead as usual, so an unreachable
+  phone can never wedge the agent, and reading or any other tool is never sent. Each agent has its own switch and its
+  own label on the card (#904, [Pacoaldev](https://github.com/Pacoaldev)).
 
 ## 0.10.2 — 2026-11-30
 
