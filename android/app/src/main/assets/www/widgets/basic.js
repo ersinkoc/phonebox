@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, runShortcut, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -956,11 +956,100 @@ W.shortcuts = {
       return {};
     }
     const cols = Math.min(8, Math.max(1, o.columns || 4));
-    const grid = h('div', 'deck-grid', ...list.map(keyButton));
-    grid.style.gridTemplateColumns = `repeat(${Math.min(cols, list.length)}, 1fr)`;
-    grid.style.gridTemplateRows = `repeat(${Math.ceil(list.length / cols)}, 1fr)`;
+    const tapMode = ['menu', 'double-tap'].includes(o.tapMode) ? o.tapMode : 'instant';
+    const showSearch = o.search === true;
+    let activeList = list;
+    let overlay = null;
+    let tapTimer = 0;
+
+    function handleTap(btn, sc) {
+      if (tapMode === 'menu') {
+        openMenu(sc, btn);
+        return;
+      }
+      if (tapTimer) {
+        clearTimeout(tapTimer);
+        tapTimer = 0;
+        runShortcut(btn, sc.id);
+      } else {
+        tapTimer = setTimeout(() => {
+          tapTimer = 0;
+          openMenu(sc, btn);
+        }, 260);
+      }
+    }
+
+    // Build grid from current list
+    function buildGrid(items) {
+      const g = h('div', 'deck-grid');
+      g.style.gridTemplateColumns = `repeat(${Math.min(cols, items.length || 1)}, 1fr)`;
+      g.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(items.length / cols))}, 1fr)`;
+      const onTap = tapMode === 'instant' ? null : handleTap;
+      for (const sc of items) {
+        g.append(keyButton(sc, { onTap }));
+      }
+      return g;
+    }
+
+    // Open an overlay menu for a shortcut
+    function openMenu(sc, anchorBtn) {
+      closeMenu();
+      const closeId = `close-${sc.id}`;
+      const hasClose = all.some((x) => x.id === closeId);
+      const ov = h('div', 'sc-menu-overlay');
+      const panel = h('div', 'sc-menu-panel',
+        h('div', 'sc-menu-label', sc.label || sc.id),
+        h('div', 'sc-menu-actions',
+          (() => {
+            const runBtn = h('button', 'sc-menu-run', t('w.shortcuts.run'));
+            runBtn.addEventListener('click', () => { closeMenu(); runShortcut(anchorBtn, sc.id); });
+            return runBtn;
+          })(),
+          (() => {
+            const closeBtn = h('button', 'sc-menu-close' + (hasClose ? '' : ' sc-menu-close-disabled'), t('w.shortcuts.close'));
+            if (hasClose) closeBtn.addEventListener('click', () => { closeMenu(); runShortcut(anchorBtn, closeId); });
+            else closeBtn.setAttribute('disabled', '');
+            return closeBtn;
+          })(),
+        ),
+      );
+      ov.append(panel);
+      ov.addEventListener('click', (e) => { if (e.target === ov) closeMenu(); });
+      document.body.append(ov);
+      overlay = ov;
+    }
+
+    function closeMenu() {
+      if (overlay) { overlay.remove(); overlay = null; }
+    }
+
+    // Build initial grid
+    let grid = buildGrid(list);
+    let searchInput = null;
+
+    if (showSearch) {
+      searchInput = h('input', 'sc-search');
+      searchInput.type = 'search';
+      searchInput.placeholder = t('w.shortcuts.search');
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        activeList = q ? list.filter((s) => (s.label || s.id).toLowerCase().includes(q)) : list;
+        const newGrid = buildGrid(activeList);
+        grid.replaceWith(newGrid);
+        grid = newGrid;
+        applyToggles(box);
+      });
+      box.append(searchInput);
+    }
+
     box.append(grid);
-    return { update: () => applyToggles(box) };
+    return {
+      update: () => applyToggles(box),
+      destroy: () => {
+        if (tapTimer) { clearTimeout(tapTimer); tapTimer = 0; }
+        closeMenu();
+      },
+    };
   },
 };
 

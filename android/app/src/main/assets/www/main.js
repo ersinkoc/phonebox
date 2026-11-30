@@ -809,7 +809,7 @@ const ICON_SIZE_CLASSES = [...ICON_SIZES].map((z) => 'k-isz-' + z);
 
 /** A shortcut key. The Big button's options: with `cover`, a picture the user uploaded becomes the key's background
  *  instead of the centred icon; without `label`, the key shows no name (screen readers still get it). */
-export function keyButton(s, { cover = false, label = true } = {}) {
+export function keyButton(s, { cover = false, label = true, onTap = null } = {}) {
   const icon = h('span', 'k-icon', s.icon ? rich(s.icon) : '•');
   const b = h('button', 'key' + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (label ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
   // The agent accepts a blank label, and a filled key hides its icon, so the id keeps the button named when no text
@@ -820,8 +820,8 @@ export function keyButton(s, { cover = false, label = true } = {}) {
   if (ICON_SIZES.has(s.iconSize)) b.classList.add('k-isz-' + s.iconSize);
   b.dataset.id = s.id;
   b._cover = cover;
-  if (s.hold) holdToRun(b, s.id);
-  else b.addEventListener('click', () => runShortcut(b, s.id));
+  if (s.hold) holdToRun(b, s.id, onTap ? () => onTap(b, s) : null);
+  else b.addEventListener('click', () => (onTap ? onTap(b, s) : runShortcut(b, s.id)));
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
   // the icon theme has, none of them a picture the user chose for the button. The agent says which is which, since the
   // picture's size cannot tell (an SVG reports a default size, often 24 px from an icon set). The same goes for the
@@ -834,7 +834,7 @@ const HOLD_MS = 500, HOLD_SLOP = 12;
 /** A key with a long press: a tap runs the key, holding it for half a second runs its long-press shortcut instead (and
  *  the tap that ends the hold does nothing). Moving the finger more than a few pixels turns it into a scroll, not a hold.
  *  Only the pointer that started the press counts (a second finger, or a mouse's right button, never starts or ends one). */
-function holdToRun(b, id) {
+function holdToRun(b, id, onTap = null) {
   let timer = 0, held = false, owner = null, x0 = 0, y0 = 0;
   const cancel = () => { clearTimeout(timer); timer = 0; };
   b.addEventListener('pointerdown', (e) => {
@@ -846,7 +846,7 @@ function holdToRun(b, id) {
   // the press is over when its own pointer lifts or is taken over (a scroll); `held` stays set until the click that follows
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, (e) => { if (e.pointerId === owner) { cancel(); owner = null; } });
   b.addEventListener('contextmenu', (e) => e.preventDefault()); // Android's WebView opens a menu on a long press
-  b.addEventListener('click', () => { if (held) held = false; else runShortcut(b, id); });
+  b.addEventListener('click', () => { if (held) held = false; else if (onTap) onTap(); else runShortcut(b, id); });
 }
 
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or

@@ -774,6 +774,20 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 /* with the picture as the key's background the icon is hidden, so the label keeps the size it has on any Big button */
 .key.k-isz-max:not(.k-cover) .k-label { flex: 0 0 auto; font-size: 12px; }
 .deck-grid .key.k-isz-max:not(.k-cover) .k-label { font-size: var(--k-lbl); }
+/* Shortcut grid: search bar */
+.sc-search { display: block; width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.07); color: inherit; font-size: 13px; outline: none; }
+.sc-search:focus { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.12); }
+/* Shortcut grid: tap-mode overlay menu */
+.sc-menu-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+.sc-menu-panel { background: #1e1e2a; border-radius: 14px; padding: 20px; min-width: 200px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.5); }
+.sc-menu-label { font-size: 15px; font-weight: 600; color: #e5e9ef; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-menu-actions { display: flex; gap: 10px; }
+.sc-menu-run, .sc-menu-close { flex: 1; padding: 10px 0; border-radius: 10px; border: none; font-size: 14px; font-weight: 500; cursor: pointer; transition: filter .15s; }
+.sc-menu-run { background: var(--accent, #3b82f6); color: #fff; }
+.sc-menu-run:active { filter: brightness(1.2); }
+.sc-menu-close { background: rgba(255,255,255,.1); color: #e5e9ef; }
+.sc-menu-close:active { filter: brightness(1.3); }
+.sc-menu-close-disabled { opacity: .35; cursor: default; }
 .key.k-isz-max.k-cover { padding: 0 0 4px; padding: 0 0 7cqh; }
 /* Big button with "fill with the picture": the picture covers the key, the label sits on a shade at the bottom. */
 /* padding in % follows the width, so a wide, short key would lose its label: the inset follows the height (cqh) */
