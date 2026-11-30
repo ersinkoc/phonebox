@@ -20,6 +20,248 @@
 }
 
 /* themes (Settings › Display); --accent comes from the accent colour */
+body[data-theme="warm-light"] {
+  color-scheme: light;
+  --bg: #fffaf4;
+  --card: rgba(255, 255, 255, 0.78);
+  --card-hi: rgba(255, 255, 255, 0.94);
+  --line: rgba(75, 38, 15, 0.14);
+  --text: #4b260f;
+  --muted: #76543c;
+  --dim: #806247;
+  --cpu: #dc6e1f;
+  --gpu: #dd973f;
+  --ram: #bd7138;
+  --net: #397c9c;
+  --up: #397c9c;
+  --ambient: 220, 110, 31;
+  font-family: "Segoe UI", Inter, Roboto, system-ui, sans-serif;
+}
+body[data-theme="warm-light"]::before {
+  background:
+    radial-gradient(60% 80% at 78% 30%, rgba(221, 151, 63, 0.18), transparent 70%),
+    radial-gradient(50% 60% at 10% 100%, rgba(227, 177, 119, 0.14), transparent 70%);
+}
+body[data-theme="warm-light"] #dots i { background: rgba(75, 38, 15, 0.24); }
+body[data-theme="warm-light"] #dots i.on { background: #dc6e1f; }
+body[data-theme="warm-light"] #dots .dot.aim i { background: #dc6e1f; }
+body[data-theme="warm-light"] #dots.pagebar,
+body[data-theme="warm-light"] #ptitle,
+body[data-theme="warm-light"] #overview,
+body[data-theme="warm-light"] #wake .note,
+body[data-theme="warm-light"] #navCard,
+body[data-theme="warm-light"] #navChip,
+body[data-theme="warm-light"] .toast,
+body[data-theme="warm-light"] .session-panel,
+body[data-theme="warm-light"] .session-panel-head,
+body[data-theme="warm-light"] #pSheet {
+  color-scheme: light;
+  --text: #4b260f;
+  --muted: #805a40;
+  --dim: #9b785e;
+  color: var(--text);
+  background: rgba(255, 250, 244, 0.96);
+  border-color: var(--line);
+}
+body[data-theme="warm-light"] #dots.pagebar { box-shadow: 0 5px 18px rgba(75, 38, 15, 0.12); }
+body[data-theme="warm-light"] #overview { background: var(--bg); }
+body[data-theme="warm-light"] .ov-tile { background: rgba(255, 255, 255, 0.84); }
+body[data-theme="warm-light"] .page-all,
+body[data-theme="warm-light"] .page-pause { color: var(--muted); }
+body[data-theme="warm-light"] .page-all:hover,
+body[data-theme="warm-light"] .page-pause:hover { color: var(--text); }
+body[data-theme="warm-light"] .mini-btn { background: rgba(75, 38, 15, 0.07); }
+body[data-theme="warm-light"] .offline { color: #a12f20; }
+body[data-theme="warm-light"] #offline { color: #a12f20; }
+body[data-theme="warm-light"] .toast.err { color: #a12f20; }
+body[data-theme="warm-light"] .toast.ok { color: #246443; }
+body[data-theme="warm-light"] .toast.warn { color: #80500c; }
+body[data-theme="warm-light"] .w.card { box-shadow: 0 4px 12px rgba(75, 38, 15, 0.08); }
+body[data-theme="warm-light"] .w-stat .t-val,
+body[data-theme="warm-light"] .w-stat .t-val b,
+body[data-theme="warm-light"] .w-stat .t-val small,
+body[data-theme="warm-light"] .w-stat .t-sub { text-shadow: none; }
+body[data-theme="warm-light"] .date { color: var(--muted); }
+body[data-theme="warm-light"] .w-stat .t-label { color: #8f3b0d; }
+body[data-theme="warm-light"] .chip,
+body[data-theme="warm-light"] .sess,
+body[data-theme="warm-light"] .cl-i,
+body[data-theme="warm-light"] .gh-bell,
+body[data-theme="warm-light"] .seg {
+  color: var(--text);
+  background: rgba(75, 38, 15, 0.055);
+}
+body[data-theme="warm-light"] .track,
+body[data-theme="warm-light"] .deck-meter { background: rgba(75, 38, 15, 0.12); }
+body[data-theme="warm-light"] .fill { background: var(--accent, #dc6e1f); }
+body[data-theme="warm-light"] .ic.play { background: var(--accent, #dc6e1f); color: #fff; }
+body[data-theme="warm-light"] .q-dial .pace { stroke: rgba(75, 38, 15, 0.74); }
+body[data-theme="warm-light"] .key .k-label { color: var(--text); }
+body[data-theme="warm-light"] .key.toggle::before { background: rgba(75, 38, 15, 0.22); }
+body[data-theme="warm-light"] .radio-carousel .radio-card {
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(239, 207, 155, .25));
+  border-color: rgba(75, 38, 15, .14);
+  box-shadow: 0 5px 15px rgba(75, 38, 15, .1);
+}
+body[data-theme="warm-light"] .radio-carousel .radio-card.is-playing {
+  border-color: rgba(220, 110, 31, .56);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(221, 151, 63, .22));
+}
+body[data-theme="warm-light"] .radio-nav { color: var(--text); background: rgba(255, 250, 244, .92); border-color: var(--line); }
+body[data-theme="warm-light"] .deck-channel,
+body[data-theme="warm-light"] .sq-now { background: rgba(236, 206, 150, 0.2); border-color: rgba(75, 38, 15, 0.12); }
+body[data-theme="warm-light"] .deck-button,
+body[data-theme="warm-light"] .deck-hold { background: rgba(236, 206, 150, 0.14); border-color: rgba(75, 38, 15, 0.18); }
+body[data-theme="warm-light"] .sq-cover { background: rgba(75, 38, 15, 0.08); }
+body[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f4f1e8;
+  --card: rgba(255, 255, 255, 0.78);
+  --card-hi: rgba(255, 255, 255, 0.96);
+  --line: rgba(42, 52, 57, 0.14);
+  --text: #202a2e;
+  --muted: #475569;
+  --dim: #5b6770;
+}
+body[data-theme="paper"] .date { color: var(--muted); }
+body[data-theme="paper"] .w.card { box-shadow: 0 4px 12px rgba(32, 42, 46, 0.08); }
+body[data-theme="paper"] .w-stat .t-val,
+body[data-theme="paper"] .w-stat .t-val b,
+body[data-theme="paper"] .w-stat .t-val small,
+body[data-theme="paper"] .w-stat .t-sub { text-shadow: none; }
+body[data-theme="paper"] .w-stat .t-label { color: #34434a; }
+body[data-theme="paper"] #dots i { background: rgba(32, 42, 46, 0.24); }
+body[data-theme="paper"] #dots i.on { background: rgba(32, 42, 46, 0.68); }
+body[data-theme="paper"] #dots .dot.aim i { background: rgba(32, 42, 46, 0.9); }
+body[data-theme="paper"] #dots.pagebar,
+body[data-theme="paper"] #ptitle,
+body[data-theme="paper"] #overview,
+body[data-theme="paper"] #wake .note,
+body[data-theme="paper"] #navCard,
+body[data-theme="paper"] #navChip,
+body[data-theme="paper"] .toast {
+  color-scheme: dark;
+  --text: #eef2f6;
+  --muted: #8a94a3;
+  --dim: #5b6472;
+  color: var(--text);
+}
+body[data-theme="paper"] #overview { color-scheme: dark; }
+body[data-theme="paper"] .mini-btn { background: rgba(32, 42, 46, 0.08); }
+body[data-theme="paper"] .deck-channel,
+body[data-theme="paper"] .sq-now { background: rgba(32, 42, 46, 0.05); border-color: rgba(32, 42, 46, 0.12); }
+body[data-theme="paper"] .deck-button,
+body[data-theme="paper"] .deck-hold { background: rgba(32, 42, 46, 0.04); border-color: rgba(32, 42, 46, 0.16); }
+body[data-theme="paper"] .sq-cover { background: rgba(32, 42, 46, 0.08); }
+body[data-theme="ocean-glass"] {
+  color-scheme: dark;
+  --bg: #102b3a;
+  --card: rgba(185, 215, 223, 0.15);
+  --card-hi: rgba(185, 215, 223, 0.22);
+  --line: rgba(207, 238, 243, 0.28);
+  --text: #f1f7f8;
+  --muted: #d0e2e5;
+  --dim: #b6c9ce;
+  --cpu: #75d5d0;
+  --gpu: #70bdf0;
+  --ram: #a7a0f2;
+  --net: #6dd9b6;
+  --up: #75d5d0;
+  --ambient: 79, 169, 174;
+}
+body[data-theme="ocean-glass"]::before {
+  background:
+    radial-gradient(70% 85% at 12% 10%, rgba(79, 169, 174, .46), transparent 72%),
+    radial-gradient(65% 75% at 92% 12%, rgba(41, 119, 151, .42), transparent 74%),
+    radial-gradient(75% 80% at 72% 100%, rgba(42, 129, 117, .4), transparent 72%),
+    linear-gradient(145deg, #102b3a 0%, #123d50 48%, #091c29 100%);
+}
+body[data-theme="ocean-glass"] #dots i { background: rgba(241, 247, 248, .35); }
+body[data-theme="ocean-glass"] #dots i.on,
+body[data-theme="ocean-glass"] #dots .dot.aim i { background: #75d5d0; }
+body[data-theme="ocean-glass"] #dots.pagebar,
+body[data-theme="ocean-glass"] #ptitle,
+body[data-theme="ocean-glass"] #overview,
+body[data-theme="ocean-glass"] #wake .note,
+body[data-theme="ocean-glass"] #navCard,
+body[data-theme="ocean-glass"] #navChip,
+body[data-theme="ocean-glass"] .toast,
+body[data-theme="ocean-glass"] .session-panel,
+body[data-theme="ocean-glass"] .session-panel-head,
+body[data-theme="ocean-glass"] #pSheet {
+  color-scheme: dark;
+  --text: #f1f7f8;
+  --muted: #d0e2e5;
+  --dim: #b6c9ce;
+  color: var(--text);
+  background: rgba(9, 28, 41, .94);
+  border-color: rgba(207, 238, 243, .25);
+}
+body[data-theme="ocean-glass"] #overview { background: #102b3a; }
+body[data-theme="ocean-glass"] .w.card { box-shadow: 0 8px 24px rgba(2, 15, 23, .28); }
+body[data-theme="ocean-glass"] .w-stat .t-val,
+body[data-theme="ocean-glass"] .w-stat .t-val b,
+body[data-theme="ocean-glass"] .w-stat .t-val small,
+body[data-theme="ocean-glass"] .w-stat .t-sub { text-shadow: none; }
+body[data-theme="ocean-glass"] .date { color: var(--muted); }
+body[data-theme="ocean-glass"] .mini-btn { background: rgba(241, 247, 248, .1); }
+body[data-theme="ocean-glass"] .deck-channel,
+body[data-theme="ocean-glass"] .sq-now { background: rgba(185, 215, 223, .1); border-color: rgba(207, 238, 243, .22); }
+body[data-theme="ocean-glass"] .deck-button,
+body[data-theme="ocean-glass"] .deck-hold { background: rgba(185, 215, 223, .08); border-color: rgba(207, 238, 243, .2); }
+body[data-theme="ocean-glass"] .sq-cover { background: rgba(185, 215, 223, .12); }
+body[data-theme="twilight-glass"] {
+  color-scheme: dark;
+  --bg: #101725; --card: rgba(22, 27, 44, .62); --card-hi: rgba(38, 39, 58, .78);
+  --line: rgba(220, 207, 238, .3); --text: #f7f4fb; --muted: #d5ccdc; --dim: #b8adbf;
+  --cpu: #ff9b45; --gpu: #bd8bea; --ram: #ed83b2; --net: #58d5e2; --up: #58d5e2; --ambient: 255, 155, 69;
+}
+body[data-theme="twilight-glass"]::before {
+  background: linear-gradient(rgba(9, 14, 28, .12), rgba(9, 14, 28, .38)), url("./twilight-wallpaper.png") center 58% / cover no-repeat;
+}
+body[data-theme="twilight-glass"] #dots i { background: rgba(247, 244, 251, .42); }
+body[data-theme="twilight-glass"] #dots i.on,
+body[data-theme="twilight-glass"] #dots .dot.aim i { background: #ff9b45; }
+body[data-theme="twilight-glass"] #dots.pagebar,
+body[data-theme="twilight-glass"] #ptitle,
+body[data-theme="twilight-glass"] #overview,
+body[data-theme="twilight-glass"] #wake .note,
+body[data-theme="twilight-glass"] #navCard,
+body[data-theme="twilight-glass"] #navChip,
+body[data-theme="twilight-glass"] .toast,
+body[data-theme="twilight-glass"] .session-panel,
+body[data-theme="twilight-glass"] .session-panel-head,
+body[data-theme="twilight-glass"] #pSheet {
+  color-scheme: dark; --text: #f7f4fb; --muted: #d5ccdc; --dim: #b8adbf;
+  color: var(--text); background: rgba(15, 20, 35, .92); border-color: rgba(220, 207, 238, .26);
+}
+body[data-theme="twilight-glass"] #overview { background: #101725; }
+body[data-theme="twilight-glass"] .w.card { box-shadow: 0 9px 26px rgba(4, 7, 18, .34); }
+body[data-theme="twilight-glass"] .w-stat .t-val,
+body[data-theme="twilight-glass"] .w-stat .t-val b,
+body[data-theme="twilight-glass"] .w-stat .t-val small,
+body[data-theme="twilight-glass"] .w-stat .t-sub { text-shadow: none; }
+body[data-theme="twilight-glass"] .date { color: var(--muted); }
+body[data-theme="twilight-glass"] .ic.play { background: linear-gradient(145deg, #ffb45e, #ff704b); color: #17202c; box-shadow: 0 0 18px rgba(255, 132, 75, .24); }
+body[data-theme="twilight-glass"] .deck-channel,
+body[data-theme="twilight-glass"] .sq-now { background: rgba(220, 207, 238, .1); border-color: rgba(220, 207, 238, .24); }
+body[data-theme="twilight-glass"] .deck-button,
+body[data-theme="twilight-glass"] .deck-hold { background: rgba(220, 207, 238, .08); border-color: rgba(220, 207, 238, .2); }
+body[data-theme="twilight-glass"] .sq-cover { background: linear-gradient(145deg, #a47ac1, #f08779 62%, #27304a); }
+body[data-theme="romantic"] { color-scheme: light; --bg: #f9dce5; --card: rgba(255, 242, 247, .72); --card-hi: rgba(255, 247, 250, .9); --line: rgba(177, 38, 67, .2); --text: #58121f; --muted: #793846; --dim: #87515d; --cpu: #c91f43; --gpu: #b34168; --ram: #d94d78; --net: #a52b52; --up: #c91f43; --ambient: 221, 45, 86; }
+body[data-theme="romantic"]::before { background: radial-gradient(70% 80% at 50% 8%, rgba(255, 234, 241, .92), transparent 72%), radial-gradient(55% 65% at 6% 92%, rgba(218, 75, 112, .22), transparent 75%), linear-gradient(145deg, #f8d5e1 0%, #fce8ee 48%, #f2c5d3 100%); }
+body[data-theme="romantic"] #romanticAtmosphere { visibility: visible; opacity: 1; }
+body[data-theme="romantic"] #dots i { background: rgba(88, 18, 31, .32); }
+body[data-theme="romantic"] #dots i.on, body[data-theme="romantic"] #dots .dot.aim i { background: #c91f43; }
+body[data-theme="romantic"] #dots.pagebar, body[data-theme="romantic"] #ptitle, body[data-theme="romantic"] #overview, body[data-theme="romantic"] #wake .note, body[data-theme="romantic"] #navCard, body[data-theme="romantic"] #navChip, body[data-theme="romantic"] .toast, body[data-theme="romantic"] .session-panel, body[data-theme="romantic"] .session-panel-head, body[data-theme="romantic"] #pSheet { color-scheme: light; --text: #58121f; --muted: #793846; --dim: #87515d; color: var(--text); }
+body[data-theme="romantic"] .w.card { box-shadow: 0 7px 20px rgba(128, 30, 59, .12); }
+body[data-theme="romantic"] .w-stat .t-val, body[data-theme="romantic"] .w-stat .t-val b, body[data-theme="romantic"] .w-stat .t-val small, body[data-theme="romantic"] .w-stat .t-sub { text-shadow: none; }
+body[data-theme="romantic"] .date { color: var(--muted); }
+body[data-theme="romantic"] .track i { background: #d52d54; }
+body[data-theme="romantic"] .ic.play { background: linear-gradient(145deg, #eb5576, #be1539); color: #fff8fa; box-shadow: 0 5px 15px rgba(190, 21, 57, .22); }
+body[data-theme="romantic"] .deck-channel, body[data-theme="romantic"] .sq-now { background: rgba(216, 69, 105, .1); border-color: rgba(177, 38, 67, .2); }
+body[data-theme="romantic"] .deck-button, body[data-theme="romantic"] .deck-hold { background: rgba(216, 69, 105, .07); border-color: rgba(177, 38, 67, .18); }
 body[data-theme="amoled"] { --bg: #000; --card: rgba(255, 255, 255, 0.035); --card-hi: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.06); }
 body[data-theme="amoled"]::before { display: none; }
 body[data-theme="midnight"] { --bg: #060a17; --card: rgba(120, 150, 255, 0.07); --card-hi: rgba(120, 150, 255, 0.11); --line: rgba(140, 170, 255, 0.13); --muted: #8d97b8; }
@@ -54,6 +296,34 @@ body::before {
   transition: background 1.2s ease;
   pointer-events: none;
 }
+#romanticAtmosphere { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .4s ease; }
+#romanticAtmosphere::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 239, 245, .24), rgba(255, 239, 245, .32)), url("./romantic-background.gif"); background-position: center; background-size: cover; background-repeat: no-repeat; opacity: .58; animation: romantic-rose-light 8s ease-in-out infinite; }
+.ra-wave, .ra-reflection, .ra-heart, .ra-petal, .ra-particle { position: absolute; display: block; }
+.ra-wave { left: -8%; width: 116%; height: 23vh; border-radius: 50%; filter: blur(16px); opacity: 0; }
+.ra-wave-one { bottom: 8%; background: linear-gradient(90deg, transparent, rgba(246, 135, 168, .2), rgba(255, 218, 231, .35), transparent); }
+.ra-wave-two { bottom: 13%; background: linear-gradient(90deg, transparent, rgba(207, 47, 86, .12), rgba(242, 177, 197, .25), transparent); }
+.ra-reflection { left: 0; right: 0; bottom: 0; height: 16%; opacity: .5; background: repeating-linear-gradient(180deg, transparent 0 11px, rgba(190, 50, 82, .1) 12px 13px, transparent 14px 24px); mask-image: linear-gradient(transparent, #000); animation: romantic-reflection 8s ease-in-out infinite; }
+.ra-heart { color: #bf294b; font: 400 clamp(32px, 5vw, 68px)/1 Georgia, serif; text-shadow: 0 2px 12px rgba(202, 48, 84, .18); opacity: .26; }
+.ra-heart-one { top: 23%; left: 39%; animation: romantic-heart 8s ease-in-out -2s infinite; }
+.ra-heart-two { top: 16%; right: 10%; font-size: clamp(24px, 3.5vw, 46px); animation: romantic-heart 8s ease-in-out -6s infinite; }
+.ra-petal { width: 18px; height: 11px; border-radius: 90% 12% 85% 20%; background: linear-gradient(145deg, #f48ba5, #be244b); box-shadow: 0 2px 6px rgba(117, 20, 48, .12); opacity: 0; }
+.ra-petal-one { left: 18%; top: -3%; animation: romantic-petal 8s linear -1s infinite; }
+.ra-petal-two { left: 54%; top: -4%; transform: scale(.76); animation: romantic-petal 8s linear -5s infinite; }
+.ra-petal-three { left: 82%; top: -2%; transform: scale(.62); animation: romantic-petal 8s linear -3s infinite; }
+.ra-particle { width: 3px; height: 3px; border-radius: 50%; background: #fff8fa; box-shadow: 0 0 7px 2px rgba(223, 89, 124, .3); opacity: 0; }
+.ra-particle-one { left: 27%; top: 18%; animation: romantic-twinkle 8s ease-in-out -1s infinite; }
+.ra-particle-two { left: 72%; top: 30%; animation: romantic-twinkle 8s ease-in-out -5s infinite; }
+.ra-particle-three { left: 88%; top: 62%; animation: romantic-twinkle 8s ease-in-out -3s infinite; }
+.ra-particle-four { left: 12%; top: 70%; animation: romantic-twinkle 8s ease-in-out -7s infinite; }
+@keyframes romantic-wave { 0%, 100% { transform: translate3d(-1.5%, 2%, 0) scaleY(.94); opacity: .45; } 50% { transform: translate3d(1.5%, -2%, 0) scaleY(1.06); opacity: .72; } }
+@keyframes romantic-reflection { 0%, 100% { transform: translate3d(0, 2px, 0); opacity: .36; } 50% { transform: translate3d(0, -2px, 0); opacity: .54; } }
+@keyframes romantic-rose-light { 0%, 100% { opacity: .5; } 50% { opacity: .64; } }
+@keyframes romantic-heart { 0%, 100% { transform: translate3d(0, 3px, 0) scale(.96); opacity: .18; } 50% { transform: translate3d(0, -3px, 0) scale(1.04); opacity: .34; } }
+@keyframes romantic-petal { 0% { transform: translate3d(0, -4vh, 0) rotate(0deg); opacity: 0; } 12% { opacity: .62; } 88% { opacity: .5; } 100% { transform: translate3d(2vw, 108vh, 0) rotate(120deg); opacity: 0; } }
+@keyframes romantic-twinkle { 0%, 100% { transform: scale(.65); opacity: .1; } 48% { transform: scale(1.2); opacity: .62; } 58% { transform: scale(.8); opacity: .2; } }
+body[data-theme="romantic"] .ra-wave { animation: romantic-wave 8s ease-in-out infinite; }
+body[data-theme="romantic"] .ra-wave-two { animation-delay: -4s; }
+@media (prefers-reduced-motion: reduce) { body[data-theme="romantic"] #romanticAtmosphere { transition: none; } body[data-theme="romantic"] #romanticAtmosphere::before { animation: none !important; background-image: linear-gradient(rgba(255, 239, 245, .24), rgba(255, 239, 245, .32)), url("./romantic-background.png"); } body[data-theme="romantic"] .ra-wave, body[data-theme="romantic"] .ra-reflection, body[data-theme="romantic"] .ra-heart, body[data-theme="romantic"] .ra-petal, body[data-theme="romantic"] .ra-particle { animation: none !important; } }
 
 /* the wallpaper (Settings › Display): behind the pages, darkened by --wp-dim and blurred by --wp-blur; a blurred
    picture reaches past the screen's edges so the blur does not fade them out */

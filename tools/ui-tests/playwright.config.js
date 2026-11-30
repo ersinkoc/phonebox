@@ -4,7 +4,9 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..', '..');
 const site = path.join(root, '.ui-site');
-const python = process.platform === 'win32' ? 'python' : 'python3';
+// CI and the desktop development bundle can provide Python without adding it to PATH.
+// Honour PYTHON first so the same browser suite works in both environments.
+const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 module.exports = defineConfig({
   testDir: __dirname,

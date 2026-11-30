@@ -50,6 +50,40 @@ retaining meaningful content such as album art, signal-meter colors and circular
 choices take precedence over a preset. Page edge padding always reserves the device safe area and page-navigation
 space. Grid spacing uses CSS grid gap, keeping widget coordinates unchanged.
 
+The **Paper light** theme uses a warm ivory background, translucent white cards and dark text. It keeps the selected
+accent color; when no accent is set, it uses a darker teal that remains visible on light surfaces.
+
+The **Warm Light** theme uses cream surfaces and dark brown text, with amber and orange highlights. Its default accent
+is orange. When paired with the **Glass** appearance preset, widget cards use a warm translucent finish and peach/amber
+page glow. Existing appearance settings and widget layouts remain independent of the theme.
+
+### Romantic animated background
+
+The **Romantic** theme uses blush `#F8D5E1`, rose-petal `#F2C5D3`, cherry `#C91F43`, and dark berry text `#58121F`.
+Glass cards use translucent blush fills, pale rims, and soft rose shadows. CPU, GPU, RAM, and Network accents are
+`#C91F43`, `#B34168`, `#D94D78`, and `#A52B52`. Its edge-framed generated rose backdrop stays low contrast behind
+the dashboard, then CSS adds light waves, outlined hearts, drifting petals, tiny particles, and bottom reflections.
+| Layer | Motion (8-second seamless loop) |
+|---|---|
+| Background | `romantic-background.gif`, 720×405, 64 frames, 8 fps, 8-second seamless zoom/drift loop |
+| Still fallback | `romantic-background.png` is used when reduced motion is enabled |
+| Corner roses | Kept at the outer edges in the generated backdrop to avoid covering dashboard text |
+| Petals | Three CSS petals drift from above the viewport and fade at the edges, with staggered start offsets |
+| Hearts | Two outlined hearts gently pulse and move 3px vertically, offset by 2s and 6s |
+| Light waves | Two blurred rose-pink bands move 1.5% horizontally and 2px vertically, second offset by 4s |
+| Particles | Four 3px highlights twinkle softly at staggered intervals |
+| Bottom reflections | Fine low-opacity bands shift vertically by 2px with a soft opacity ripple |
+
+The CSS loops animate transform/opacity only; reduced-motion mode switches the GIF to its still PNG source and stops
+other movement. The GIF is pre-rendered, so no runtime animation library or JavaScript animation loop is required.
+
+The **Twilight Glass** theme pairs a bundled dusk mountain-lake wallpaper with dark translucent glass cards and a
+restrained sunset overlay. Its palette uses amber `#FF9B45`, coral `#FF704B`, lavender `#BD8BEA`, and cyan `#58D5E2`;
+CPU, GPU, RAM and Network use those accents in order. Text uses near-white `#F7F4FB` with muted lavender-grey
+`#D5CCDC`. The dashboard keeps its existing system sans-serif stack and widget hierarchy. Glass uses a light rim,
+soft shadow, and 8px backdrop blur where supported, with a dark fallback for older browsers. A user-selected wallpaper
+continues to take precedence over the bundled background.
+
 ## Wallpaper
 
 **Settings › Display › Wallpaper** puts a picture of your own (JPEG, PNG or WEBP, up to 4 MB) behind every page.

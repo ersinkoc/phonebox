@@ -35,6 +35,28 @@
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: linear-gradient(160deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 38%);
 }
+body[data-theme="warm-light"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .82), rgba(239, 207, 155, .22) 55%, rgba(227, 177, 119, .18));
+  border-color: rgba(255, 255, 255, .84);
+  box-shadow: 0 10px 28px rgba(75, 38, 15, .14), inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(221, 151, 63, .12);
+}
+body[data-theme="warm-light"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .58), rgba(255, 255, 255, 0) 44%);
+}
+body[data-theme="warm-light"] .w[data-widget-surface="glass"] .key {
+  background: linear-gradient(150deg, rgba(255, 255, 255, .94), rgba(239, 207, 155, .32));
+  border-color: rgba(75, 38, 15, .16);
+  box-shadow: 0 5px 14px rgba(75, 38, 15, .12), inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+body[data-theme="warm-light"] .w[data-widget-surface="glass"] .proc,
+body[data-theme="warm-light"] .w[data-widget-surface="glass"] .q-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .78), rgba(239, 207, 155, .2));
+  border-color: rgba(75, 38, 15, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+}
+body[data-theme="warm-light"] .w[data-widget-surface="glass"][data-widget-shadow="false"] .key,
+body[data-theme="warm-light"] .w[data-widget-surface="glass"][data-widget-shadow="false"] .proc,
+body[data-theme="warm-light"] .w[data-widget-surface="glass"][data-widget-shadow="false"] .q-card { box-shadow: none; }
 .w[data-widget-surface="glass"] .key {
   background: linear-gradient(150deg, color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, .12)), rgba(255, 255, 255, .04));
   border-color: color-mix(in srgb, var(--k) 40%, rgba(255, 255, 255, .26));
@@ -61,6 +83,60 @@ body:not(.has-wallpaper) .page.has-glass::before {
     radial-gradient(50% 60% at 70% 95%, rgba(45, 212, 191, .45), transparent 70%),
     radial-gradient(45% 55% at 20% 90%, rgba(244, 114, 182, .35), transparent 70%),
     #070a14;
+}
+body[data-theme="warm-light"]:not(.has-wallpaper) .page.has-glass::before {
+  background:
+    radial-gradient(48% 55% at 12% 18%, rgba(236, 206, 150, .62), transparent 72%),
+    radial-gradient(42% 52% at 88% 20%, rgba(227, 177, 119, .5), transparent 72%),
+    radial-gradient(52% 60% at 70% 95%, rgba(220, 110, 31, .24), transparent 72%),
+    radial-gradient(45% 56% at 20% 90%, rgba(255, 255, 255, .86), transparent 72%),
+    #fffaf4;
+}
+body[data-theme="ocean-glass"]:not(.has-wallpaper) .page.has-glass::before {
+  background:
+    radial-gradient(50% 60% at 12% 12%, rgba(79, 169, 174, .5), transparent 72%),
+    radial-gradient(50% 60% at 88% 14%, rgba(41, 119, 151, .46), transparent 72%),
+    radial-gradient(65% 70% at 72% 100%, rgba(42, 129, 117, .42), transparent 72%),
+    linear-gradient(145deg, #102b3a, #123d50 50%, #091c29);
+}
+body[data-theme="ocean-glass"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
+  background: linear-gradient(145deg, rgba(185, 215, 223, .2), rgba(16, 43, 58, .58));
+  border-color: rgba(207, 238, 243, .3);
+  box-shadow: 0 8px 24px rgba(2, 15, 23, .25);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+}
+body[data-theme="ocean-glass"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
+  background: linear-gradient(180deg, rgba(241, 247, 248, .16), transparent 38%);
+}
+body[data-theme="twilight-glass"]:not(.has-wallpaper) .page.has-glass::before {
+  background: linear-gradient(rgba(9, 14, 28, .14), rgba(9, 14, 28, .42)), url("./twilight-wallpaper.png") center 58% / cover no-repeat;
+}
+body[data-theme="twilight-glass"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .18), rgba(30, 32, 51, .46) 52%, rgba(13, 25, 43, .58));
+  border-color: rgba(220, 207, 238, .34);
+  box-shadow: 0 9px 26px rgba(4, 7, 18, .3), inset 0 1px 0 rgba(255, 255, 255, .2);
+  backdrop-filter: blur(8px) saturate(120%);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+}
+body[data-theme="twilight-glass"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .2), transparent 42%);
+}
+body[data-theme="romantic"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
+  background: linear-gradient(145deg, rgba(255, 250, 252, .77), rgba(255, 232, 240, .62) 54%, rgba(246, 193, 210, .5));
+  border-color: rgba(255, 255, 255, .86);
+  box-shadow: 0 8px 24px rgba(128, 30, 59, .14), inset 0 1px 0 rgba(255, 255, 255, .78);
+}
+body[data-theme="romantic"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
+  background: linear-gradient(165deg, rgba(255, 255, 255, .5), transparent 46%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body[data-theme="twilight-glass"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) { background: rgba(15, 20, 35, .9); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body[data-theme="ocean-glass"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
+    background: rgba(9, 28, 41, .9);
+  }
 }
 @media (prefers-reduced-motion: reduce) { .w[data-widget-surface="glass"] .key { transition: none; } }
 /* Keep control surfaces consistent without changing signal meters or round dials. */

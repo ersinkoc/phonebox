@@ -3227,10 +3227,10 @@ export function applyDisplay() {
   LOCALE = I18n ? I18n.getLocale() : 'en-GB';
   I18n?.applyDom();
   // theme and accent apply in the preview and the browser too
-  document.body.dataset.theme = ['amoled', 'midnight', 'warm', 'graphite'].includes(d.theme) ? d.theme : 'default';
+  document.body.dataset.theme = ['warm-light', 'paper', 'ocean-glass', 'twilight-glass', 'romantic', 'amoled', 'midnight', 'warm', 'graphite'].includes(d.theme) ? d.theme : 'default';
   const accent = hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
-  DEFAULT_AMBIENT = accent || '45, 212, 191';
+  DEFAULT_AMBIENT = accent || (d.theme === 'warm-light' ? '220, 110, 31' : d.theme === 'paper' ? '15, 118, 110' : d.theme === 'ocean-glass' ? '79, 169, 174' : d.theme === 'twilight-glass' ? '255, 155, 69' : d.theme === 'romantic' ? '221, 45, 86' : '45, 212, 191');
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
   artTint = d.artTint !== false;
   if (before !== DEFAULT_AMBIENT || !artTint) setAmbient(artTint ? currentArtColor : null);
