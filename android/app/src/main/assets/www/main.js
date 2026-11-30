@@ -1916,8 +1916,8 @@ export function buildLayout() {
 }
 
 export function activeSet() { return new Set([curPage - 1, curPage, curPage + 1]); }
-export const pageOf = (kind) => mounted.filter((m) => m.pi === curPage && m.def.needs.includes(kind)).length > 0;
-export const anyNeeds = (kind) => mounted.some((m) => m.def.needs.includes(kind));
+export const pageOf = (kind) => mounted.filter((m) => m.pi === curPage && m.def.needs?.includes(kind)).length > 0;
+export const anyNeeds = (kind) => mounted.some((m) => m.def.needs?.includes(kind));
 
 export function runUpdate(m, kind, background = false) {
   try { m.inst.update?.(kind, background); } catch (e) { console.warn(m.ctx.w.type, e); }
@@ -1927,7 +1927,7 @@ export function runUpdate(m, kind, background = false) {
 export function emit(kind) {
   const act = activeSet();
   for (const m of mounted) {
-    if (!m.def.needs.includes(kind)) continue;
+    if (!m.def.needs?.includes(kind)) continue; // a widget without needs gets no shared data (and must not stop the others)
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
     if (act.has(m.pi)) runUpdate(m, kind);
     else if (m.def.always && kind === 'tick') runUpdate(m, kind, true);
@@ -1940,7 +1940,7 @@ export function setActive(all = false) {
   for (const m of mounted) {
     if ((m.dirty || all) && act.has(m.pi)) {
       m.dirty = false;
-      for (const k of m.def.needs) runUpdate(m, k);
+      for (const k of m.def.needs || []) runUpdate(m, k);
     }
   }
 }
