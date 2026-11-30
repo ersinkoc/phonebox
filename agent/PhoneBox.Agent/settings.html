@@ -4765,7 +4765,7 @@ function bindLanguage() {
     renderCharge();
     if (typeof queuePreview === 'function') queuePreview();
     changed();
-    buildIndex(); route({ keepView: true }); // a language is a new coat of paint on the same setting, not a move
+    buildIndex({ keepView: true }); route({ keepView: true }); // a language is a new coat of paint on the same setting, not a move
   };
   if ($('langSel')) $('langSel').onchange = (e) => onPick(e.target.value);
   if ($('displayLangSel')) $('displayLangSel').onchange = (e) => onPick(e.target.value);
@@ -4996,7 +4996,7 @@ async function load({ keepView = false } = {}) {
   saved = JSON.stringify(cfg);
   changed(); loadInfo(); loadPhones();
   // the Appearance and Control Deck cards are drawn by their editors, so the index is rebuilt once they exist
-  buildIndex(); route({ keepView });
+  buildIndex({ keepView }); route({ keepView });
 }
 
 // one save at a time: pressing Save or Ctrl/Cmd+S again while it runs joins the save in flight, and the busy
@@ -5309,10 +5309,14 @@ function indexRow(href, slug, title) {
   return a;
 }
 
-function buildIndex() {
+// keepView: a save or a language change draws the list again, and a reader in the list keeps their link and its scroll
+function buildIndex({ keepView = false } = {}) {
   const host = $('idxList');
   if (!host) return;
   const query = $('idxFilter')?.value || '';
+  const nav = $('nav');
+  const focusedHref = host.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+  const navTop = nav ? nav.scrollTop : 0;
   for (const card of generalCards()) card.dataset.slug = slugOf(card);
   host.textContent = '';
   for (const area of AREAS) {
@@ -5332,7 +5336,11 @@ function buildIndex() {
   host.append(rest);
   refreshIndexStatus();
   filterIndex(query);
-  markIndex();
+  markIndex({ reveal: !keepView });
+  if (keepView) {
+    if (nav) nav.scrollTop = navTop;
+    if (focusedHref) [...host.querySelectorAll('a')].find((a) => a.getAttribute('href') === focusedHref)?.focus({ preventScroll: true });
+  }
 }
 
 // one open setting at a time, so the whole list stays visible while you work on it
@@ -5350,7 +5358,7 @@ function applyFocus(route, keepFocus) {
   if (card && !keepFocus) { card.tabIndex = -1; card.focus({ preventScroll: true }); }
 }
 
-function markIndex() {
+function markIndex({ reveal = true } = {}) {
   const r = currentRoute();
   const open = !r.legacy && r.area !== 'layout' ? r.slug : (r.legacy || 'pages');
   let row = null;
@@ -5359,7 +5367,7 @@ function markIndex() {
     a.classList.toggle('on', current);
     if (current) { a.setAttribute('aria-current', 'page'); row = a; } else a.removeAttribute('aria-current');
   });
-  if (row) revealIndexRow(row);
+  if (row && reveal) revealIndexRow(row);
 }
 // The list is taller than the window and scrolls in its own column: the row that just opened is brought back into it,
 // so opening a setting near the bottom does not leave the reader looking at the top of a list that no longer says where
@@ -5411,7 +5419,7 @@ function route({ keepView = false } = {}) {
   const id = r.legacy || (focused ? 'general' : 'pages');
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === id));
   applyFocus(focused ? r : null, keepView);
-  markIndex();
+  markIndex({ reveal: !keepView });
   if (id === 'webhooks') loadPushed();
   if (focused && !keepView) window.scrollTo(0, 0);
   fitLeads();

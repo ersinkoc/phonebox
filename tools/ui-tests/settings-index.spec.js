@@ -412,6 +412,26 @@ test('a save keeps the scroll and the field in one-setting mode', async ({ page 
   expect(after.field, 'a save must not take the pointer out of the field being edited').toBe('mqtt.host');
 });
 
+test('a save keeps the focused index link and the index scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/settings/#s/connections/mqtt');
+  await settled(page);
+  await page.locator('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').fill('broker.local');
+  // a link far from the open one, focused, with the list scrolled to it
+  const link = page.locator('#nav a[data-slug]').last();
+  const href = await link.getAttribute('href');
+  await link.focus();
+  await page.evaluate(() => { const nav = document.getElementById('nav'); nav.scrollTop = nav.scrollHeight; });
+  const before = await page.evaluate(() => document.getElementById('nav').scrollTop);
+  expect(before, 'the test says nothing if the list did not scroll').toBeGreaterThan(0);
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({ top: document.getElementById('nav').scrollTop, href: document.activeElement?.getAttribute('href') }));
+  expect(after.href, 'a save must not drop the focus out of the index').toBe(href);
+  expect(Math.abs(after.top - before), 'a save must not scroll the index back to the open setting').toBeLessThan(2);
+});
+
 test('the index prints a value only for the paths it allows', async ({ page }) => {
   await page.goto('/settings/#s/layout');
   await settled(page);
