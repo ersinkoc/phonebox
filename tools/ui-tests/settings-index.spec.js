@@ -127,3 +127,11 @@ test('a locale that has no translation for the new strings keeps the English one
   await expect(page.locator('#nav')).not.toContainText('s.area.');
   await expect(page.locator('#nav')).not.toContainText('s.idx.');
 });
+
+test('a status label comes from a control inside its own card', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  const strays = await page.evaluate(() => [...document.querySelectorAll('#general .card[data-status]')]
+    .filter((card) => !card.querySelector(`[data-bind="${card.dataset.status}"]`))
+    .map((card) => `${card.dataset.slug}: ${card.dataset.status}`));
+  expect(strays).toEqual([]);
+});
