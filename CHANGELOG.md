@@ -18,8 +18,8 @@
   sent in whole milliseconds (#939, [IzhanGV](https://github.com/IzhanGV)).
 - Pages: a widget can be on one screen only. In a page's custom upright layout, **Leave off landscape** and **Leave
   off upright** hide a widget on that screen and the list below the canvas puts it back; a widget on both keeps one
-  set of options. The page stays open when the phone rotates, and older phone apps show such a widget on both
-  screens (#897, #905, [OtosanX](https://github.com/OtosanX)).
+  set of options. The page stays open when the phone rotates. Older phone apps show a widget left off landscape on
+  both screens, and a widget left off upright only on landscape (#897, #905, [OtosanX](https://github.com/OtosanX)).
 
 ## 0.10.2 — 2026-11-30
 

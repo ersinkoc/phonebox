@@ -497,6 +497,8 @@ test('page export and import keep both arrangements and the preview works withou
   const exported = JSON.parse(await readFile(file, 'utf8'));
   expect(exported.pages[1].widgets[1]).toMatchObject({ landscapeHidden: true, upright: { x: 0, y: 4, w: 6, h: 8 } });
 
+  // gone before the import, so the checks below see the import put them back
+  await page.evaluate(() => { delete cfg.pages[1].widgets[1].upright; delete cfg.pages[1].widgets[1].landscapeHidden; });
   const chooser = page.waitForEvent('filechooser');
   await sidebar.getByRole('button', { name: 'Import', exact: true }).click();
   page.once('dialog', (dialog) => dialog.accept());
