@@ -224,3 +224,49 @@ test('the index reads in Arabic and stays inside the window at phone width', asy
   const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(spill).toBeLessThanOrEqual(0);
 });
+// the page learns which system it runs on from the agent, and shows those settings only there
+async function openOn(page, os, hash) {
+  await page.goto('/settings/' + hash);
+  await page.evaluate(async (osName) => {
+    const real = window.fetch;
+    window.fetch = async (input, init) => {
+      const url = String(input);
+      const r = await real(input, init);
+      if (url.endsWith('/api/info')) {
+        const d = await r.json();
+        d.os = osName;
+        return new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json' } });
+      }
+      return r;
+    };
+    await loadInfo();
+  }, os);
+}
+test('a card this system does not have keeps no row, and its link opens one that is here', async ({ page }) => {
+  // loadInfo() hides the cards that only exist on one system: the phone mic and the Corsair reader are Windows only
+  await openOn(page, 'linux', '#s/device/display');
+  for (const slug of ['phoneMic', 'deviceBatteries']) {
+    await expect(page.locator(`#general .card[data-slug="${slug}"]`), slug + ' must be hidden here').toBeHidden();
+    await expect(page.locator(`#nav a[data-slug="${slug}"]`), slug + ' must not be offered').toBeHidden();
+  }
+  // a bookmark to a setting this system does not have opens one that exists, never an empty pane
+  await page.goto('/settings/#s/device/phoneMic');
+  await expect(page.locator('#general .card:visible')).toHaveCount(1);
+  await expect(page.locator('#general .card[data-slug="phoneMic"]')).toBeHidden();
+  await expect(page.locator('#crumb b')).not.toHaveText('');
+});
+test('a value that changes under a filter drops its row out of the list', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  const first = page.locator('#nav a[data-slug]').filter({ has: page.locator('.st', { hasText: /^Off$/ }) }).first();
+  const href = await first.getAttribute('href');
+  const slug = href.split('/').pop();
+  const row = page.locator(`#nav a[data-slug="${slug}"]`); // the filter below would move `first` to another row
+  await page.goto('/settings/' + href);
+  const path = await page.locator(`#general .card[data-slug="${slug}"]`).getAttribute('data-status');
+  await page.locator('#idxFilter').fill('off');
+  await expect(row).toBeVisible();
+  // the switch hides its input behind a span, so the finger lands on the label, as in the rest of these tests
+  await page.locator(`#general .card[data-slug="${slug}"] label.switch`, { has: page.locator(`[data-bind="${path}"]`) }).click();
+  await expect(row.locator('.st')).toHaveText('On');
+  await expect(row, 'the label no longer says off, so the filter must drop the row').toBeHidden();
+});
