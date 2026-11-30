@@ -22,6 +22,8 @@ test('the index groups every general setting under its area', async ({ page }) =
 test('choosing a setting opens only that setting, under a breadcrumb', async ({ page }) => {
   await page.goto('/settings/#s/device/display');
   await expect(card(page, 'display')).toBeVisible();
+  // exactly one card open: a card the page hides per system (phone mic on macOS, device batteries) must not leak back in
+  await expect(page.locator('#general .card:visible')).toHaveCount(1);
   await expect(card(page, 'night')).toBeHidden();
   await expect(card(page, 'kiosk')).toBeHidden();
   await expect(page.locator('#crumb')).toHaveText('Device › Display');
@@ -62,6 +64,9 @@ test('the old section links still show every card of the section', async ({ page
   await expect(page.locator('#mqttCard')).toBeVisible();
   await expect(card(page, 'display')).toBeVisible();
   await expect(card(page, 'night')).toBeVisible();
+  // focus mode must not leak into the section route: every card of the section is there, not one. The exact count is
+  // platform-dependent (the macOS-only cards stay hidden elsewhere), so it is a floor.
+  expect(await page.locator('#general .card:visible').count()).toBeGreaterThan(30);
   await expect(page.locator('#crumb')).toBeHidden();
   await page.goto('/settings/#pages');
   await expect(page.locator('#pages')).toHaveClass(/on/);
@@ -102,8 +107,7 @@ test('a closed setting states its own value in the index', async ({ page }) => {
 test('the index label follows an edit without a reload', async ({ page }) => {
   await seed(page, seeded);
   await page.goto('/settings/#s/device/night');
-  await expect(page.locator('#nav a[data-slug="night"] .st')).toHaveText('On');
-  await page.locator('.switch:has([data-bind="night.enabled"])').click();
+  await expect(page.locator('#nav a[data-slug="night"] .st')).toHaveText('On');  await page.locator('.switch:has([data-bind="night.enabled"])').click();
   await expect(page.locator('#nav a[data-slug="night"] .st')).toHaveText('Off');
 });
 

@@ -454,7 +454,11 @@ nav a.on::before { color: var(--accent); }
 .idx-group a { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; }
 .idx-group a .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st { flex: none; font-size: 11px; color: var(--muted); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden], .card[hidden] { display: none; }
+.idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden] { display: none; }
+/* focus mode hides through a class, never the hidden attribute: loadInfo() already uses that attribute per system */
+.card.solo-off { display: none; }
+/* the breadcrumb names the area and the setting, so the section's own title and intro would only repeat it */
+body.solo #general > h2, body.solo #general > .lead { display: none; }
 .idx-rest { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .idx-rest a { display: flex; padding: 5px 10px; font-size: 13px; border-radius: 8px; color: var(--text); text-decoration: none; }
 .idx-rest a:hover { background: var(--panel-2); }
@@ -506,7 +510,7 @@ nav a.on::before { color: var(--accent); }
 
 @media (max-width: 800px) {
   .layout { grid-template-columns: 1fr; padding: 16px; }
-  nav { position: static; flex-direction: column; overflow: visible; }
+  nav { position: static; flex-direction: column; overflow-y: auto; max-height: 45vh; }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
 }
@@ -5304,7 +5308,8 @@ function buildIndex() {
 
 // one open setting at a time, so the whole list stays visible while you work on it
 function applyFocus(route) {
-  for (const card of generalCards()) card.hidden = !!route && card.dataset.slug !== route.slug;
+  document.body.classList.toggle('solo', !!route);
+  for (const card of generalCards()) card.classList.toggle('solo-off', !!route && card.dataset.slug !== route.slug);
   const crumb = $('crumb');
   if (!crumb) return;
   const card = route ? cardBySlug(route.slug) : null;
