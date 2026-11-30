@@ -941,6 +941,12 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="pi.sessions" aria-labelledby="piSessionsLabel"><span></span></label> <span id="piSessionsLabel" data-i18n="s.pi.sessions">Show Pi sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="pi.shareSessionTitles"> <span data-i18n="s.pi.shareSessionTitles">Show Pi session titles on the phone (Pi writes a title for each session)</span></label>
       </div>
+      <div class="card">
+        <h3 data-i18n="s.gentleShell.title">Gentle Shell sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.gentleShell.hint">Show recent Gentle Shell sessions on the AI sessions widget (off by default). Gentle Shell keeps its own agent folder (~/.gentle-shell/agent), so its sessions are listed as their own entry next to Pi's. Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent. (One entry when Pi is pointed at that same folder.)</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gentleShell.sessions" aria-labelledby="gentleShellSessionsLabel"><span></span></label> <span id="gentleShellSessionsLabel" data-i18n="s.gentleShell.sessions">Show Gentle Shell sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="gentleShell.shareSessionTitles"> <span data-i18n="s.gentleShell.shareSessionTitles">Show Gentle Shell session titles on the phone (Gentle Shell writes a title for each session)</span></label>
+      </div>
 
       <div class="card">
         <h3 data-i18n="s.antigravity.title">Antigravity sessions</h3>
@@ -982,6 +988,8 @@ nav a.on::before { color: var(--accent); }
         <label class="check"><input type="checkbox" data-bind="claude.onlyWhenAway"> <span data-i18n="s.claude.onlyWhenAway">Only when I am away from the PC (no keyboard or mouse for a minute)</span></label>
         <label class="check"><input type="checkbox" data-bind="claude.shareConversation"> <span data-i18n="s.claude.shareConversation">Show the conversation on the phone (tap a Claude Code session to see its recent messages and steps; these are your prompts and Claude's replies, sent only to your phone)</span></label>
         <label class="check"><input type="checkbox" data-bind="claude.replyOnStop"> <span data-i18n="s.claude.replyOnStop">Reply from the phone when Claude Code finishes a turn. A reply is an instruction Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal. The session waits until you answer, tap Done or the time runs out.</span></label>
+        <label class="check"><input type="checkbox" data-bind="claude.answerQuestions"> <span data-i18n="s.claude.answerQuestions">Answer Claude Code's questions on the phone: a question with one set of choices shows them as buttons, and your pick goes back to Claude Code. Other questions are answered on the PC.</span></label>
+        <label class="check" id="claudeTypedAnswers" hidden><input type="checkbox" data-bind="claude.typedAnswers"> <span data-i18n="s.claude.typedAnswers">Also type your own answer on the phone. A typed answer is text Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal.</span></label>
         <div class="row" style="margin:14px 0 8px"><b style="min-width:92px" data-i18n="s.approvals.cursor">Cursor</b><button class="btn" id="cursorHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="cursorHookState"></span></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.cursor.approvalsHint">Cursor's hook runs before every shell command and MCP tool call of its agent, also the ones it would run by itself. While a phone is connected, each one waits for Allow or Deny there; without a phone, or with no answer, Cursor goes on as usual. With "Also watch Cursor in WSL" on, the hook is installed in the running distros too (projects opened over Remote - WSL run their hooks there).</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cursor.phoneApprovals" aria-labelledby="cursorAskOnPhoneLabel"><span></span></label> <span id="cursorAskOnPhoneLabel" data-i18n="s.cursor.askOnPhone">Ask on the phone for Cursor</span></div>
@@ -1138,10 +1146,17 @@ nav a.on::before { color: var(--accent); }
 <script src="../panel/locale-ar.js"></script>
 <script src="../panel/locale-zh-Hant.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
+<script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script>
 'use strict';
+// Declared before any other top-level statement runs: when the saved stage is "live", setStage() below calls
+// applyEditorScreen(), which reads t(), and the preview-ready listener reads these frames, so a declaration further
+// down the file would be in its temporal dead zone and the whole settings script would stop.
+const t = (k, v) => (window.PhoneBoxI18n ? window.PhoneBoxI18n.t(k, v) : k);
+const tc = (s) => (window.PhoneBoxI18n?.tc ? window.PhoneBoxI18n.tc(s) : s);
+let appearancePreviewFrame = null, appearancePreviewReady = false, appearancePreviewObserver = null;
 const $ = (id) => document.getElementById(id);
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -1375,6 +1390,7 @@ const PRESETS = [
 let cfg = null;        // settings being edited
 let saved = '';        // last saved JSON (dirty check)
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
+let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
 
 // ---------------------------------------------------------------- helpers
@@ -3646,6 +3662,10 @@ function renderCharge() {
   for (const [id, key] of [['chargeOnSel', 'onShortcut'], ['chargeOffSel', 'offShortcut']])
     $(id).replaceChildren(h('option', { value: '' }, t('s.r.pickShortcut')), ...(cfg.shortcuts || []).map((s) => h('option', { value: s.id, selected: s.id === cfg.charge[key] }, plain(`${s.icon || ''} ${s.label}`) || s.id)));
 }
+// typed answers are offered only while the phone answers Claude Code's questions at all (the agent checks both too)
+function renderClaudeAnswers() {
+  $('claudeTypedAnswers').hidden = !cfg.claude?.answerQuestions;
+}
 // the code switch and the test button only mean something while the notification switch is on
 function renderBridge() {
   const on = !!(cfg.bridge && cfg.bridge.notifications);
@@ -4065,24 +4085,41 @@ function renderControlSettings() {
     if(cur && !outputs.some(d=>d.id===cur))list.push([cur,cur+tc(' (not connected)')]);
     listenTo.replaceChildren(...list.map(([value,text])=>h('option',{value,selected:value===cur},text)));
   };
-  // only Windows can pick: the field appears once the computer says it is one
-  const listenField=h('div',{class:'field',hidden:true},h('label',{},t('s.cd.listenDevice')),listenTo);
+  // only Windows can pick; the section is rebuilt when the computer's system is known
+  const listenField=h('div',{class:'field',hidden:osName!=='windows'},h('label',{},t('s.cd.listenDevice')),listenTo);
   listenFill([]);
-  fetch('/api/controls/state').then(r=>r.ok?r.json():null).then(d=>{
-    if(d?.platform!=='windows')return;
-    listenFill((d.audio?.devices || []).filter(x=>x.direction==='output'));listenField.hidden=false;
-  }).catch(()=>{});
-  root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),listenField,
-    field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
+  if(osName==='windows')fetch('/api/controls/state').then(r=>r.ok?r.json():null)
+    .then(d=>d && listenFill((d.audio?.devices || []).filter(x=>x.direction==='output'))).catch(()=>{});
+  // Linux has its own listening switch (linuxListening): an old Windows-era "allowListening: true" is not taken as consent
+  const listen = osName === 'linux'
+    ? [field(t('s.cd.audio'),c,'linuxListening','checkbox'),h('p',{class:'hint'},t('s.cd.linuxListeningHint'))]
+    : [field(t('s.cd.audio'),c,'allowListening','checkbox')];
+  root.append(...listen,listenField,field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
     field(t('s.cd.linuxLevels'),c,'linuxLevels','checkbox'),h('p',{class:'hint'},t('s.cd.linuxLevelsHint')));
-  const spotify=h('details',{},h('summary',{},t('s.cd.spotifyConn')));
+  // Spotify wants the redirect address when the app is created, before there is a Client ID: shown from the start (#914)
+  const spotify=h('details',{id:'spotifyConn',ontoggle:()=>{spotifyOpen=spotify.open;}},h('summary',{},t('s.cd.spotifyConn')));
+  spotify.open=spotifyOpen;
+  const redirect=`http://127.0.0.1:${location.port || '8765'}/api/controls/spotify/callback`;
   const auth=h('p',{class:'hint'},t('s.cd.spotifyAuthHint'));
   spotify.append(field(t('s.cd.clientId'),c,'spotifyClientId'),field(t('s.cd.deviceId'),c,'spotifyDevice'),auth,
+    h('p',{class:'hint'},t('s.cd.registerRedirect')+' ',h('code',{class:'cmdline',id:'spotifyRedirect',title:t('s.wh.clickToCopy'),
+      onclick:async(e)=>{
+        // "Copied" only when it was; otherwise the address is selected, ready for Ctrl+C
+        const code=e.currentTarget; // null once the await below has let the event finish
+        try{if(!navigator.clipboard)throw new Error();await navigator.clipboard.writeText(redirect);toast(t('s.wh.copied'));}
+        catch(_){const range=document.createRange();range.selectNodeContents(code);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
+      }},redirect)),
     btn(t('s.cd.connect'),async()=>{
+      // saving rebuilds this section: it stays open, and the sign-in link goes under these buttons, not out of view (#933)
+      spotifyOpen=true;
       if(!await save())return; const j=await request('spotify/connect','GET');
-      const live=$('controlSettings');const result=h('p',{},t('s.cd.registerRedirect')+j.redirectUri,h('br'),h('a',{href:j.url,target:'_blank',rel:'noopener'},t('s.cd.continueSpotify')));live.prepend(result);
-    }),btn(t('s.cd.checkConn'),async()=>{const j=await request('spotify/state','GET');auth.textContent=j.connected?t('s.cd.connected'):j.error || t('s.cd.notConnected');}),
-    btn(t('s.cd.disconnect'),async()=>{await request('spotify/disconnect');auth.textContent=t('s.cd.disconnected');}));
+      const slot=$('spotifyResult');
+      if(slot)slot.replaceChildren(h('a',{href:j.url,target:'_blank',rel:'noopener'},t('s.cd.continueSpotify')));
+    }),btn(t('s.cd.checkConn'),async()=>{const j=await request('spotify/state','GET');
+      // "Connect Spotify in desktop settings" is the phone's wording; here it just means not connected yet
+      $('spotifyResult').textContent=j.connected?t('s.cd.connected'):(!j.error || j.error === 'Connect Spotify in desktop settings')?t('s.cd.notConnected'):j.error;}),
+    btn(t('s.cd.disconnect'),async()=>{await request('spotify/disconnect');$('spotifyResult').textContent=t('s.cd.disconnected');}),
+    h('p',{class:'hint',id:'spotifyResult','aria-live':'polite'}));
   root.append(spotify);
   // Plex: the server address and token stay on this computer; the token goes to the server only, never to the player
   const plexStatus=h('p',{class:'hint'});
@@ -4348,7 +4385,6 @@ function renderControlSettings() {
   }),hardware);
 }
 
-let appearancePreviewFrame = null, appearancePreviewReady = false, appearancePreviewObserver = null;
 
 function appearanceEditor(owner, parents, label, widget = false) {
   const root = h('details', { 'aria-label': label, class: 'appearance-editor', style: { marginTop: '12px' } });
@@ -4442,8 +4478,6 @@ function renderAppearanceSettings() {
   syncPreviewDeviceSelectors();
 }
 
-const t = (k, v) => (window.PhoneBoxI18n ? window.PhoneBoxI18n.t(k, v) : k);
-const tc = (s) => (window.PhoneBoxI18n?.tc ? window.PhoneBoxI18n.tc(s) : s);
 function renderLhmSetup() {
   const port = cfg?.libreHardwareMonitorPort;
   if (Number.isInteger(port) && port >= 1 && port <= 65535) $('lhmSetup').textContent = t('s.lhm.setup', { port });
@@ -4548,6 +4582,7 @@ function bindForm() {
       if (p === 'charge.method') renderCharge();
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
+      if (p === 'claude.answerQuestions') renderClaudeAnswers();
       if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
       changed();
     };
@@ -4556,6 +4591,7 @@ function bindForm() {
   renderMqtt();
   renderClaudeDirs();
   renderBridge();
+  renderClaudeAnswers();
   renderPhotoSource();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
 }
@@ -4619,7 +4655,9 @@ async function loadInfo() {
     const pill = $('phone');
     pill.className = 'pill' + (i.connected ? ' on' : '');
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
+    const osBefore = osName;
     osName = i.os || 'windows';
+    if (osName !== osBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
     $('lhmHelp').hidden = osName !== 'windows';
     const lhm = i.sensors?.lhm;
     const lhmStatus = $('lhmStatus');

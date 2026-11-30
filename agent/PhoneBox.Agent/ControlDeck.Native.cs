@@ -412,9 +412,12 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
     {
         var queue = Channel.CreateBounded<DeckAudioPacket>(new BoundedChannelOptions(12) { FullMode = BoundedChannelFullMode.DropOldest });
         using var chosen = string.IsNullOrEmpty(device) ? null : OutputToListen(device);
-        var builder = new WasapiRecorderBuilder().WithLoopbackCapture();
-        if (chosen is not null) builder = builder.WithDevice(chosen);
-        using var capture = builder.Build();
+        using var capture = ListenStartup.Step(device, () =>
+        {
+            var builder = new WasapiRecorderBuilder().WithLoopbackCapture();
+            if (chosen is not null) builder = builder.WithDevice(chosen);
+            return builder.Build();
+        });
         var format = capture.WaveFormat;
         var encoding = format is WaveFormatExtensible ext
             ? ext.SubFormat == new Guid("00000003-0000-0010-8000-00aa00389b71") ? "IeeeFloat" : "Pcm"
@@ -424,7 +427,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
             if ((flags & AudioClientBufferFlags.Silent) == 0)
                 queue.Writer.TryWrite(new(format.SampleRate, format.Channels, format.BitsPerSample, encoding, Convert.ToBase64String(buffer)));
         };
-        capture.StartRecording();
+        ListenStartup.Step(device, () => { capture.StartRecording(); return true; });
         try
         {
             var last = Environment.TickCount64;

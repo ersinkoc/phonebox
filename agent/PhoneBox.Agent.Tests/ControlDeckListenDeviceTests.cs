@@ -21,7 +21,8 @@ public sealed class ControlDeckListenDeviceTests : IDisposable
 
     private ConfigStore Store(string controls)
     {
-        File.WriteAllText(_path, "{\"controls\":" + controls + "}");
+        File.WriteAllText(_path, "{\"controls\":" + controls
+            + ",\"pages\":[{\"id\":\"p\",\"enabled\":true,\"widgets\":[{\"id\":\"l\",\"type\":\"pc-listen\"}]}]}");
         return new ConfigStore(_path);
     }
 
@@ -65,7 +66,7 @@ public sealed class ControlDeckListenDeviceTests : IDisposable
         var context = new DefaultHttpContext();
         var body = new MemoryStream();
         context.Response.Body = body;
-        await deck.Listen(context.Response, CancellationToken.None);
+        await deck.Listen(null, ListenTestConfig.Widget, context.Response, CancellationToken.None);
         return (context.Response.StatusCode, System.Text.Encoding.UTF8.GetString(body.ToArray()));
     }
 
@@ -109,6 +110,45 @@ public sealed class ControlDeckListenDeviceTests : IDisposable
         var (_, body) = await Listen(deck);
         Assert.Contains("first", body);
         Assert.DoesNotContain("second", body);
+    }
+
+    [Fact]
+    public async Task AnOverlongIdIsKeptSoItFailsInsteadOfBecomingTheDefaultOutput()
+    {
+        var id = new string('x', 600);
+        var store = Store("{\"allowListening\":true,\"listenDevice\":\"" + id + "\"}");
+        Assert.Equal(id, store.Get().Controls.ListenDevice);
+        if (!OperatingSystem.IsWindows()) return;
+        var native = new Native { Missing = true };
+        using var deck = new ControlDeck(store, native, NullLogger<ControlDeck>.Instance);
+        Assert.Equal(503, (await Listen(deck)).Status);
+        Assert.Equal(id, Assert.Single(native.Captured));
+    }
+
+    [Fact]
+    public void AChosenOutputThatFailsWhileStartingIsUnavailable()
+    {
+        var gone = new System.Runtime.InteropServices.COMException("device invalidated");
+        var ex = Assert.Throws<ListenDeviceUnavailableException>(() => ListenStartup.Step<int>("cable", () => throw gone));
+        Assert.Same(gone, ex.InnerException);
+        Assert.Equal(1, ListenStartup.Step("cable", () => 1));
+    }
+
+    [Fact]
+    public void TheDefaultOutputAndACancelKeepTheirOwnErrors()
+    {
+        Assert.Throws<InvalidOperationException>(() => ListenStartup.Step<int>("", () => throw new InvalidOperationException()));
+        Assert.Throws<OperationCanceledException>(() => ListenStartup.Step<int>("cable", () => throw new OperationCanceledException()));
+    }
+
+    [Fact]
+    public async Task LinuxDoesNotReadTheWindowsChoice()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var native = new Native();
+        using var deck = new ControlDeck(Store("""{"linuxListening":true,"listenDevice":"{windows-id}"}"""), native, NullLogger<ControlDeck>.Instance);
+        Assert.Equal(200, (await Listen(deck)).Status);
+        Assert.Equal("", Assert.Single(native.Captured));
     }
 
     [Fact]
