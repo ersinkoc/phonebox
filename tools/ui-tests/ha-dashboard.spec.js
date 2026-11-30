@@ -168,6 +168,8 @@ test('the settings say so when the dashboard list cannot be refreshed', async ({
 
 test('new addresses to try for Home Assistant keep an open dashboard loaded', async ({ page, baseURL }) => {
   const server = new URL(baseURL).origin;
+  // without moveBefore no frame is parked: this checks that the page is not built again at all
+  await page.addInitScript(() => { delete Element.prototype.moveBefore; });
   await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null, alternatives: [] });
   const frame = page.locator('.w-hadash iframe');
   await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');

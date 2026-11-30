@@ -583,6 +583,25 @@ public class ConfigTests
     }
 
     [Fact]
+    public void AnAddressNotFoundAgainIsKeptForSixHoursAtMost()
+    {
+        var host = $"ha-{Guid.NewGuid():N}.local";
+        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var answer = new[] { System.Net.IPAddress.Parse("192.168.1.10") };
+        Task<System.Net.IPAddress[]> Dns(string _) => Task.FromResult(answer);
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0));
+        // from now on every lookup fails: the address found at t0 is kept, but not past six hours from then,
+        // as DHCP may have given it to another device by that time
+        answer = [];
+        for (var m = 1.5; m < 6 * 60; m += 1.5) Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(m)));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddHours(6).AddMinutes(1)));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddDays(7)));
+        // found again, it is kept again from then
+        answer = [System.Net.IPAddress.Parse("192.168.1.10")];
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddDays(7).AddMinutes(2)));
+    }
+
+    [Fact]
     public void ALocalNameNeverFoundIsLookedUpAgainAfterAMinute()
     {
         var host = $"ha-{Guid.NewGuid():N}.local";

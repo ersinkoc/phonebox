@@ -17,7 +17,7 @@ public sealed record HaEntity(string Id, string State, string Name, string? Unit
 /// </summary>
 public static class HaAddress
 {
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string[] Ips, DateTime At)> Resolved = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string[] Ips, DateTime At, DateTime Found)> Resolved = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The address as the phone gets it: http or https only, and never a user name or password written into it.</summary>
     public static string? ForPhone(string? url)
@@ -44,7 +44,10 @@ public static class HaAddress
     // remembered for 10 minutes (a failure for 1), so building the phone's config rarely waits for a lookup.
     // IPv4 is asked for by name: asked for any address, Windows often answers a .local name with its IPv6 addresses
     // alone, which left the phone without these addresses for a minute every few minutes, and each change rebuilt the
-    // panel's pages. A lookup that still finds nothing keeps the addresses found before (and tries again in a minute).
+    // panel's pages. A lookup that still finds nothing keeps the addresses found before (and tries again in a minute),
+    // but only for KeepFound after they were last really found: DHCP may give a lost address to another device.
+    internal static readonly TimeSpan KeepFound = TimeSpan.FromHours(6);
+
     internal static string[] Lookup(string host, Func<string, Task<System.Net.IPAddress[]>>? dns = null, DateTime? now = null)
     {
         var at = now ?? DateTime.UtcNow;
@@ -59,12 +62,12 @@ public static class HaAddress
                     .Select(a => a.ToString()).ToArray();
         }
         catch { /* not found: the phone has only the name */ }
-        if (ips.Length == 0 && last.Ips is { Length: > 0 })
+        if (ips.Length == 0 && last.Ips is { Length: > 0 } && at - last.Found < KeepFound)
         {
-            Resolved[host] = (last.Ips, at - TimeSpan.FromMinutes(9));
+            Resolved[host] = (last.Ips, at - TimeSpan.FromMinutes(9), last.Found);
             return last.Ips;
         }
-        Resolved[host] = (ips, at);
+        Resolved[host] = (ips, at, at);
         return ips;
     }
 }
