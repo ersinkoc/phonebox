@@ -250,9 +250,23 @@ test('a card this system does not have keeps no row, and its link opens one that
     await expect(page.locator(`#nav a[data-slug="${slug}"]`), slug + ' must not be offered').toBeHidden();
   }
   // a bookmark to a setting this system does not have opens one that exists, never an empty pane
-  await page.goto('/settings/#s/device/phoneMic');
+  for (const hash of ['#s/device/phoneMic', '#s/device/not-a-setting']) {
+    await page.goto('/settings/' + hash);
+    await expect(page.locator('#general .card:visible'), hash + ' must open one setting').toHaveCount(1);
+    await expect(page.locator('#general .card[data-slug="phoneMic"]'), hash).toBeHidden();
+    await expect(page.locator('#crumb b'), hash + ' must name the setting it opened').not.toHaveText('');
+  }
+  // an area this build does not have opens the list of pages, not a settings pane with nothing in it
+  await page.goto('/settings/#s/not-an-area/phoneMic');
+  await expect(page.locator('section#pages')).toBeVisible();
+  await expect(page.locator('#general .card:visible')).toHaveCount(0);
+});
+test('a setting detection takes away does not leave the page on its empty pane', async ({ page }) => {
+  // the page opens the address before it knows the system, so a link to the Windows-only battery reader opens, then the
+  // reader turns out not to exist here: the page must move to a setting this system has instead of showing nothing
+  await openOn(page, 'linux', '#s/device/deviceBatteries');
   await expect(page.locator('#general .card:visible')).toHaveCount(1);
-  await expect(page.locator('#general .card[data-slug="phoneMic"]')).toBeHidden();
+  await expect(page.locator('#general .card[data-slug="deviceBatteries"]')).toBeHidden();
   await expect(page.locator('#crumb b')).not.toHaveText('');
 });
 test('a value that changes under a filter drops its row out of the list', async ({ page }) => {

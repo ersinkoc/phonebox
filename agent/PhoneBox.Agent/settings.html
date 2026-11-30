@@ -4880,6 +4880,10 @@ async function loadInfo() {
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
     refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
+    // a setting that turned out not to exist here (the page opened it a moment ago, before detection) leaves an empty
+    // pane: open the first one its area does have, once, instead of on every refresh of this loop
+    const shown = document.body.classList.contains('solo') ? document.querySelector('#general .card:not(.solo-off)') : null;
+    if (shown && (shown.hidden || shown.style.display === 'none')) route();
     $('bridgeRefused').hidden = !(osName === 'macos' && i.bridgeRefused);
     $('adbFound').textContent = i.adb ? t('s.conn.adbFound', { path: i.adb }) : t('s.conn.adbNotFound') + ' — ' + ({ linux: 'sudo apt install adb', macos: 'brew install android-platform-tools' }[osName] || 'winget install Google.PlatformTools');
     $('appMissing').hidden = !(i.appMissing && i.appMissing.length);
@@ -5277,13 +5281,13 @@ function areaTitle(id) { const area = AREAS.find((a) => a.id === id); return are
 function currentRoute() {
   const parts = (location.hash || '#pages').slice(1).split('/').filter(Boolean);
   if (parts[0] !== 's') return { legacy: parts[0] || 'pages', area: '', slug: '' };
-  const area = parts[1] || 'layout';
-  // a card this system hides cannot be opened, so a link or a bookmark to it lands on the first one that can
   const here = (c) => !c.hidden && c.style.display !== 'none';
+  // an area or a setting this build does not have, or one only another system has, opens what is here instead of an
+  // empty pane: a stale bookmark and a typed address behave the same as one the page still knows
+  const area = AREAS.some((a) => a.id === (parts[1] || 'layout')) ? (parts[1] || 'layout') : 'layout';
   const first = generalCards().find((c) => c.dataset.area === area && here(c));
-  const asked = parts[2] ? generalCards().find((c) => c.dataset.area === area && c.dataset.slug === parts[2]) : null;
-  const slug = parts[2] && (!asked || here(asked)) ? parts[2] : (area === 'layout' ? '' : (first?.dataset.slug || ''));
-  return { legacy: '', area, slug };
+  const asked = parts[2] ? generalCards().find((c) => c.dataset.area === area && c.dataset.slug === parts[2] && here(c)) : null;
+  return { legacy: '', area, slug: asked ? parts[2] : (area === 'layout' ? '' : (first?.dataset.slug || '')) };
 }
 
 function indexRow(href, slug, title) {
