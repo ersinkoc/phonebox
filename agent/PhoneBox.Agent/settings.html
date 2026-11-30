@@ -3794,6 +3794,9 @@ function deckUploadsKnown() {
 function paintDeckPicture(ki, s, url) {
   ki.replaceChildren(h('img', { src: url, alt: '', onerror: () => {
     URL.revokeObjectURL(url);
+    // an error arrives late: this picture may have been replaced, removed or reloaded while it was decoding, and its
+    // entry then belongs to another picture (or to one still on its way), which must keep it
+    if (deckPics.get(s.id)?.url !== url) return;
     deckPics.set(s.id, { none: true });
     ki.replaceChildren(rich(s.icon || '•'));
   } }));
