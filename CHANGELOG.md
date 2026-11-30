@@ -8,8 +8,16 @@
 - Claude Code in WSL: with **Also watch Claude Code in WSL** on, *Install hook* also writes PhoneBox's hooks into the
   running distros' `~/.claude/settings.json` (only where `~/.claude` exists; a stopped distro is never started), so
   permission cards, withdrawing a card answered in the terminal and **Reply from the phone** work there too. The
-  hook reaches the agent on `127.0.0.1`, which needs WSL's mirrored networking; *Remove hook* takes them out again,
-  and a symlinked file is never written through (#876, #824, [jonathandbdb](https://github.com/jonathandbdb)).
+  hook reaches the agent on `127.0.0.1`, which needs WSL's mirrored networking; *Remove hook* takes them out again
+  (a stopped distro is not started for it: its hook stays recorded and Remove says so, until the distro runs and
+  Remove is pressed again), and a symlinked file is never written through (#876, #824,
+  [jonathandbdb](https://github.com/jonathandbdb)).
+- Control Deck: the power buttons no longer overlap in a narrow widget; the grid scrolls, and a vertical drag that
+  starts on Sleep or Shut down scrolls it instead of holding the button (#940, [IzhanGV](https://github.com/IzhanGV)).
+- Listen to PC audio on Windows: **Settings › Control Deck › Output to listen to** chooses which output is captured
+  (the default unless one is picked), so a virtual cable can feed only the phone. A chosen output that is not
+  connected answers "unavailable" instead of falling back to the default, and a change of output ends the stream
+  (#884, part of #879, [jassu-Workspace](https://github.com/jassu-Workspace)).
 
 ## 0.10.3 — 2026-11-30
 
