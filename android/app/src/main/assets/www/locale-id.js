@@ -1201,6 +1201,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.area.ai": "Agen AI",
       "s.area.system": "Sistem",
       "s.idx.more": "Semua bagian",
+      "s.idx.nav": "Pengaturan",
       "s.idx.filter": "Saring pengaturan",
       "s.idx.empty": "Tidak ada pengaturan yang cocok",
       "s.idx.clear": "Bersihkan",

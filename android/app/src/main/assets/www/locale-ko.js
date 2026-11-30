@@ -1201,6 +1201,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.area.ai": "AI 에이전트",
       "s.area.system": "시스템",
       "s.idx.more": "모든 섹션",
+      "s.idx.nav": "설정",
       "s.idx.filter": "설정 필터",
       "s.idx.empty": "일치하는 설정 없음",
       "s.idx.clear": "지우기",

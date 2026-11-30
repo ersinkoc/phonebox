@@ -1201,6 +1201,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.area.ai": "ШІ-агенти",
       "s.area.system": "Система",
       "s.idx.more": "Усі розділи",
+      "s.idx.nav": "Налаштування",
       "s.idx.filter": "Фільтр налаштувань",
       "s.idx.empty": "Жодне налаштування не збігається",
       "s.idx.clear": "Очистити",

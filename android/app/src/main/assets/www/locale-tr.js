@@ -554,6 +554,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.area.ai": "AI ajanları",
       "s.area.system": "Sistem",
       "s.idx.more": "Tüm bölümler",
+      "s.idx.nav": "Ayarlar",
       "s.idx.filter": "Ayarları filtrele",
       "s.idx.empty": "Eşleşen ayar yok",
       "s.idx.clear": "Temizle",
