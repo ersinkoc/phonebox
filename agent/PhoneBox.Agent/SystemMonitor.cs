@@ -619,11 +619,19 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         .Select(x => (object)new { name = x.ni.Name, description = x.ni.Description, auto = Counted(x.ni.Name, x.ni.Description, x.ni.NetworkInterfaceType, [], x.flags) })
         .ToList();
 
-    // interfaces keep their GUID and their kind, so Windows is asked once per interface
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IfFlags?> _ifFlags = new();
+    // interfaces keep their GUID and their kind, so Windows is asked once per interface; only an answer is kept, so an
+    // interface that was gone for a moment (no answer) is asked again on the next reading instead of passing unfiltered
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IfFlags> _ifFlags = new();
 
     /// <summary>The Windows flags of the interface with this id (its GUID), or null off Windows or when not found.</summary>
-    internal static IfFlags? FlagsOf(string id) => OperatingSystem.IsWindows() ? _ifFlags.GetOrAdd(id, ReadFlags) : null;
+    internal static IfFlags? FlagsOf(string id)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        if (_ifFlags.TryGetValue(id, out var known)) return known;
+        if (ReadFlags(id) is not { } read) return null;
+        _ifFlags[id] = read;
+        return read;
+    }
 
     // MIB_IF_ROW2 (netioapi.h) on 64-bit Windows, the only Windows the agent ships for: 1352 bytes, the
     // InterfaceAndOperStatusFlags byte at 1152 (bit 0 HardwareInterface, bit 1 FilterInterface, bit 2 ConnectorPresent)
