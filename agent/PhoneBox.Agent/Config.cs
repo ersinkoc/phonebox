@@ -41,6 +41,8 @@ public sealed class AgentConfig
     public OpenCodeConfig OpenCode { get; set; } = new();
     public List<PageConfig> Pages { get; set; } = [];
     public List<Shortcut> Shortcuts { get; set; } = [];
+    /// <summary>Spoken phrase to shortcut ID mappings for the Voice macros widget (no-LLM mode).</summary>
+    public List<VoiceMacro> VoiceMacros { get; set; } = [];
     public List<RuleConfig> Rules { get; set; } = [];
     public ChargeConfig Charge { get; set; } = new();
     /// <summary>Per-phone settings when several phones use this agent: a name and which pages each one shows.</summary>
@@ -680,6 +682,13 @@ public sealed class CalendarSource
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public string? Color { get; set; }
+}
+
+/// <summary>Maps an exact spoken phrase to a configured shortcut ID for the Voice macros widget.</summary>
+public sealed class VoiceMacro
+{
+    public string Phrase { get; set; } = "";
+    public string ShortcutId { get; set; } = "";
 }
 
 public sealed class Shortcut
