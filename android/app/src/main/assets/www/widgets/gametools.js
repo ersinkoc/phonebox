@@ -276,12 +276,12 @@ W['window-mirror'] = {
           const blob = await r.blob();
           const old = url; url = URL.createObjectURL(blob); img.src = url;
           if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
-          msg.hidden = true;
+          msg.style.display = 'none';
         } else {
           const e = await r.json().catch(() => ({}));
-          msg.textContent = e.error || tp('Window not found'); msg.hidden = false; img.removeAttribute('src');
+          msg.textContent = e.error || tp('Window not found'); msg.style.display = 'flex'; img.removeAttribute('src');
         }
-      } catch (_) { msg.textContent = tp('The computer did not answer'); msg.hidden = false; }
+      } catch (_) { msg.textContent = tp('The computer did not answer'); msg.style.display = 'flex'; }
       next(1000 / fps);
     }
     frame.addEventListener('click', async () => {
