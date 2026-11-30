@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Shortcuts grid**: a key whose custom icon image was uploaded now shows that picture in Settings › Shortcuts, as
+  the phone's key already did, instead of keeping its emoji; the grid asks only for an uploaded picture, so a
+  program's own icon never stands in for the emoji, and only for the keys that have one, so no request is answered
+  with a 404 on every load, save, Revert or Apply JSON. A picture the browser cannot decode (a damaged file, an SVG it
+  refuses) leaves the emoji on the card instead of the broken-image glyph, and is not asked for again.
+
 
 - Settings: **Connect Spotify** no longer looks like it does nothing. Saving rebuilt the section, which closed the
   Spotify part and put the sign-in link at the top of the Control Deck card, out of view; now the part stays open and
