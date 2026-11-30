@@ -13,10 +13,22 @@ test('the index groups every general setting under its area', async ({ page }) =
   await expect(page.locator('#nav .idx-title')).toHaveText([
     'Layout', 'Widgets & data', 'Connections', 'Device', 'AI agents', 'System',
   ]);
-  await expect(generalCards(page)).toHaveCount(35);
+  await expect(generalCards(page)).toHaveCount(36);
   // One row per card in the DOM, and each row sits in the area its card declares.
   await expect(page.locator('#nav .idx-group[data-area="device"] a[data-slug]')).toHaveCount(9);
   await expect(page.locator('#nav a[data-slug="night"]')).toBeVisible();
+});
+
+test('every card declares its area, so a new card cannot drop out of the index', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  // `layout` is not a card area: its rows are the Pages, Shortcuts and Rules editors, which stay their own sections.
+  const areas = ['data', 'connections', 'device', 'ai', 'system'];
+  const strays = await page.evaluate((known) => [...document.querySelectorAll('#general .card')]
+    .filter((c) => !known.includes(c.dataset.area))
+    .map((c) => c.dataset.slug || c.id || c.textContent.trim().slice(0, 24)), areas);
+  expect(strays).toEqual([]);
+  // and the index holds one row for each of them, so none of those areas is a list of leftovers
+  expect(await generalCards(page).count()).toBe(await page.locator('#general .card').count());
 });
 
 test('choosing a setting opens only that setting, under a breadcrumb', async ({ page }) => {
@@ -47,7 +59,7 @@ test('the filter narrows the index and keeps the open setting open', async ({ pa
   await expect(page.locator('#nav a[data-slug="display"]')).toBeHidden();
   await expect(card(page, 'display')).toBeVisible();
   await page.locator('#idxFilter').fill('');
-  await expect(generalCards(page)).toHaveCount(35);
+  await expect(generalCards(page)).toHaveCount(36);
 });
 
 test('a filter with no match says so and keeps a way back', async ({ page }) => {
@@ -56,10 +68,17 @@ test('a filter with no match says so and keeps a way back', async ({ page }) => 
   await expect(page.locator('#idxEmpty')).toBeVisible();
   await page.locator('#idxClear').click();
   await expect(page.locator('#idxEmpty')).toBeHidden();
-  await expect(generalCards(page)).toHaveCount(35);
+  await expect(generalCards(page)).toHaveCount(36);
 });
 
 test('the old section links still show every card of the section', async ({ page }) => {
+  for (const id of ['pages', 'shortcuts', 'rules', 'webhooks', 'advanced']) {
+    await page.goto('/settings/#' + id);
+    await expect(page.locator('#' + id)).toHaveClass(/on/);
+    await expect(page.locator('#crumb')).toBeHidden();
+    // a section route opens every card of its own section and none of General's
+    await expect(page.locator('#general .card:visible')).toHaveCount(0);
+  }
   await page.goto('/settings/#general');
   await expect(page.locator('#mqttCard')).toBeVisible();
   await expect(card(page, 'display')).toBeVisible();
@@ -144,4 +163,64 @@ test('at phone width nothing spills past the window', async ({ page }) => {
     const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(spill, route).toBeLessThanOrEqual(0);
   }
+});
+
+test('the open setting takes focus and exactly one row says it is the open one', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await expect(page.locator('#nav a[data-slug="display"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#nav a[aria-current]')).toHaveCount(1);
+  await expect(card(page, 'display')).toBeFocused();
+  await page.locator('#nav a[data-slug="night"]').click();
+  await expect(page.locator('#nav a[data-slug="night"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#nav a[data-slug="display"]')).not.toHaveAttribute('aria-current', 'page');
+  await expect(card(page, 'night')).toBeFocused();
+});
+
+test('a setting address works as a bookmark and with Back', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await page.locator('#nav a[data-slug="night"]').click();
+  await expect(page).toHaveURL(/#s\/device\/night$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#s\/device\/display$/);
+  await expect(card(page, 'display')).toBeVisible();
+  await expect(card(page, 'night')).toBeHidden();
+  await expect(page.locator('#nav a[data-slug="display"]')).toHaveAttribute('aria-current', 'page');
+});
+
+test('a closed entry never states a secret', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  // A label is the value of the path a card declares in `data-status`, and nothing else. A token, a password, a key, a
+  // calendar or webhook address and a command are never such a path, so a card that names one fails here instead of
+  // putting its contents in the list.
+  const leaks = await page.evaluate(() => {
+    const secret = /(token|password|passwd|secret|apikey|key|url|uri|command|cmd|address|user|login|ssid|code)$/i;
+    return [...document.querySelectorAll('#general .card[data-status]')]
+      .map((c) => c.dataset.status)
+      .filter((path) => secret.test(path));
+  });
+  expect(leaks).toEqual([]);
+  // and the filter matches names and those labels only, so typing a token finds nothing
+  await page.locator('#idxFilter').fill('xoxp-');
+  await expect(page.locator('#idxEmpty')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug]:visible')).toHaveCount(0);
+});
+
+test('the index reads in Arabic and stays inside the window at phone width', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.evaluate(async () => {
+    const cfg = await (await fetch('/api/settings')).json();
+    cfg.display = { ...cfg.display, language: 'ar' };
+    await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+  });
+  // a page that only changes its hash keeps the document it already has, so the language needs a full load
+  await page.reload();
+  await page.setViewportSize({ width: 512, height: 720 });
+  await page.goto('/settings/#s/device/display');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(card(page, 'display')).toBeVisible();
+  await expect(page.locator('#crumb')).toContainText('›');
+  await expect(page.locator('#nav')).not.toContainText('s.area.');
+  await expect(page.locator('#nav')).not.toContainText('s.idx.');
+  const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(spill).toBeLessThanOrEqual(0);
 });
