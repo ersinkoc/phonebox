@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Weather: a **Show humidity** option (off by default) adds the relative humidity after the feels-like temperature,
+  from the same Open-Meteo request, so nothing new leaves the phone; a forecast without the value shows nothing
+  (#977, request by [Varucard](https://github.com/Varucard)).
 - Windows: the network meters no longer count the same traffic four to six times. Since .NET 9, the adapter list
   also holds the filter layers Windows stacks on an adapter (WFP, QoS Packet Scheduler, Npcap) and the hidden WAN
   Miniports; they look like connected Ethernet and a filter layer carries its adapter's own counters. The agent now
