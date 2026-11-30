@@ -249,6 +249,8 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         // Only a UPower too old to print a type line leaves the path to guess: a type line saying "unknown", or one
         // with no icon of its own, must not end up on the path, where battery_ means the laptop.
         var kind = UpowerType(info) is { } type ? UpowerKind(type) : PathKind(file);
+        // A type with no icon of its own still leaves the name to tell: a "bluetooth-generic" MX Keys is a keyboard.
+        if (kind is null or "other") kind = KindOf(model ?? file);
         var name = kind == "laptop" ? "This laptop" : model ?? file;
         var state = Field("state");
         return new DeviceBattery(name, Math.Clamp(level, 0, 100), kind ?? KindOf(model ?? file), state is null ? null : state is "charging" or "fully-charged");
@@ -269,7 +271,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         "tablet" => "pen",
         "mouse" or "keyboard" or "pen" => type,
         "unknown" => null, // UPower does not know it: the model name ("G502 … Gaming Mouse") still can
-        _ => "other", // no icon of its own, but still not the laptop
+        _ => "other", // no icon of its own, but still not the laptop: LinuxDevice still asks the name
     };
 
     /// <summary>The kind a device path implies, for a UPower too old to print a type line.</summary>

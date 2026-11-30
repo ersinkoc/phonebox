@@ -80,8 +80,6 @@ public class BatteryTests
         Assert.Null(BatteryMonitor.UpowerType("  native-path:          BAT0\n  model:                01AV406\n"));
     }
 
-    // The path prefix is what went wrong, so it must stay trapped behind a UPower that prints no type line: an
-    // "unknown" type line still reads the model name.
     [Fact]
     public void AnUnknownTypeFallsBackToTheNameAndNotToThePath()
     {
@@ -97,6 +95,24 @@ public class BatteryTests
         Assert.Equal(new DeviceBattery("G502 LIGHTSPEED Wireless Gaming Mouse", 88, "mouse", null), device);
     }
 
+    [Fact]
+    public void ATypeWithNoIconOfItsOwnStillLetsTheNameTell()
+    {
+        DeviceBattery? Device(string model) => BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/bluetooth_generic_hid", $"""
+              native-path:          hid-00:11:22:33:44:55
+              model:                {model}
+              has statistics:       yes
+              bluetooth-generic
+                present:             yes
+                percentage:          64%
+            """);
+
+        Assert.Equal(new DeviceBattery("MX Keys", 64, "keyboard", null), Device("MX Keys"));
+        Assert.Equal(new DeviceBattery("Office Gadget", 64, "other", null), Device("Office Gadget"));
+    }
+
+    // The path prefix is what went wrong, so it must stay trapped behind a UPower that prints no type line: an
+    // "unknown" type line still reads the model name.
     [Fact]
     public void WithoutATypeLineThePathStillTellsAKeyboardFromTheLaptop()
     {
