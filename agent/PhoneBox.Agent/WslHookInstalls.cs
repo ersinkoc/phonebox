@@ -48,13 +48,16 @@ internal static class WslHookInstalls
             if (install && targets.Count > 0)
             {
                 // recorded before it is written, so no distro can get a hook that Remove does not know about; an entry
-                // whose write then fails does no harm (the page offers Remove for it, and Remove tries it again)
+                // whose write then fails does no harm (the page offers Remove for it, and Remove tries it again); one
+                // refused as a link leaves the record again below
                 error = Record(installsPath, remembered, remembered.Concat(targets));
                 if (error is not null) targets.Clear(); // not recorded: not written either
             }
+            var recorded = install && error is null ? remembered.Concat(targets).Distinct(PathComparer).ToList() : remembered.ToList();
             var nativeError = native();
             error ??= nativeError;
             var done = new List<string>();
+            var links = new List<string>();
             foreach (var path in targets)
             {
                 // a distro's file counts as removed only while its home can be read: a share that does not answer may still have it
@@ -70,6 +73,15 @@ internal static class WslHookInstalls
                 if (re is not null) error ??= $"{path}: {re}";
                 // a file still to be made owner-only stays recorded, so the next Remove tries again
                 if (e is null && re is null) done.Add(path);
+                // a new entry that is a link was refused before anything was written (a stow or home-manager setup): it
+                // holds no hook of PhoneBox's, so it leaves the record again; kept, it would count as installed for good
+                else if (install && e is not null && written.Count == 0 && !remembered.Contains(path, PathComparer) && IsLink(path))
+                    links.Add(path);
+            }
+            if (links.Count > 0)
+            {
+                var le = Record(installsPath, recorded, recorded.Where(p => !links.Contains(p, PathComparer)));
+                error ??= le;
             }
             // a stopped distro is not started to remove the hook: it stays recorded, and Remove takes it off once the
             // distro runs

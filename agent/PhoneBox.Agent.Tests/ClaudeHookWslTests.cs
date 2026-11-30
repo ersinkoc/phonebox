@@ -198,9 +198,16 @@ public sealed class ClaudeHookWslTests : IDisposable
         Assert.False(File.Exists(s.InDistro + ".phonebox.bak"));
         Assert.True(ClaudeHook.Installed(s.Native)); // the Windows hooks are still installed
 
+        // nothing was written there: it is neither recorded nor counted as installed
+        Assert.Empty(WslHookInstalls.Remembered(s.State));
+        Assert.False(ClaudeHook.AllTargets(null, true, s.Native, s.Wsl.List, s.State).Single(t => t.Path == s.InDistro).Installed);
+
         Assert.Contains("link Windows cannot follow", Install(false, true, s));
         Assert.NotNull(new FileInfo(s.InDistro).LinkTarget);
-        Assert.Empty(_restricted); // a recorded link is not made owner-only either: chmod would reach the file it points to
+        Assert.Empty(_restricted);
+        // with WSL watching off, the link is no longer looked at
+        Assert.Null(Install(false, false, s));
+        Assert.DoesNotContain(ClaudeHook.AllTargets(null, false, s.Native, s.Wsl.List, s.State), t => t.Path == s.InDistro); // a recorded link is not made owner-only either: chmod would reach the file it points to
     }
 
     [Fact]

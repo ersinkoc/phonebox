@@ -364,6 +364,8 @@ public sealed class CursorHookTests : IDisposable
         Assert.Contains("link Windows cannot follow", CursorHook.ConfigureAll(true, 18765, 30, true, (native, false), wsl.List, state, _ => null));
         Assert.NotNull(new FileInfo(inDistro).LinkTarget);
         Assert.True(CursorHook.Installed(native));
+        Assert.Empty(CursorHook.Remembered(state)); // not recorded, so not counted as installed
+        Assert.Equal([native], StatusPaths(CursorHook.Status(true, native, wsl.List, state)));
         Assert.Contains("link Windows cannot follow", CursorHook.ConfigureAll(false, 18765, 30, true, (native, false), wsl.List, state, _ => null));
         Assert.NotNull(new FileInfo(inDistro).LinkTarget);
     }
