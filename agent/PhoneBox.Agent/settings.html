@@ -439,6 +439,8 @@ h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 6
 nav { gap: 4px; }
 nav a { display: flex; align-items: center; gap: 10px; color: var(--muted); font-weight: 500; }
 nav a::before { content: ""; width: 18px; height: 18px; flex: none; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+/* a setting row is a name and a value: the icon box above belongs to the links back to the old sections only */
+nav a[href^="#s/"]::before { content: none; }
 nav a:hover { color: var(--text); }
 nav a.on { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); color: var(--text); font-weight: 650; box-shadow: none; }
 nav a.on::before { color: var(--accent); }
@@ -446,10 +448,12 @@ nav a.on::before { color: var(--accent); }
 .ptab.on .pt-num { color: var(--accent); font-weight: 700; }
 /* settings index: the whole list stays on screen while one setting is open */
 .layout { grid-template-columns: 288px minmax(0, 1fr); }
+/* the index is taller than the window: it scrolls inside its column, so opening a setting keeps the list where it was */
+#nav { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 .idx-filter { position: relative; margin-bottom: 12px; }
-.idx-filter input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px 7px 30px; font-size: 13px; }
+.idx-filter input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; padding-inline-start: 30px; font-size: 13px; }
 .idx-filter input:focus { border-color: var(--accent); }
-.idx-filter .ico { position: absolute; left: 9px; top: 8px; width: 14px; height: 14px; color: var(--muted); }
+.idx-filter .ico { position: absolute; inset-inline-start: 9px; top: 8px; width: 14px; height: 14px; color: var(--muted); }
 .idx-group { margin-bottom: 12px; }
 .idx-title, .idx-sub { display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 0 10px 3px; }
 .idx-group a { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; }
@@ -513,6 +517,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
 @media (max-width: 800px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  #nav { position: static; max-height: none; overflow: visible; }
   nav { position: static; flex-direction: column; overflow-y: auto; max-height: 45vh; }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
@@ -535,7 +540,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 </header>
 
 <div class="layout">
-  <nav id="nav" aria-label="Settings">
+  <nav id="nav" aria-label="Settings" data-i18n-aria="s.idx.nav">
     <div class="idx-filter">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" id="idxFilter" data-i18n-placeholder="s.idx.filter" data-i18n-title="s.idx.filter" placeholder="Filter settings" title="Filter settings">
@@ -4757,7 +4762,7 @@ function bindLanguage() {
     renderCharge();
     if (typeof queuePreview === 'function') queuePreview();
     changed();
-    buildIndex(); route();
+    buildIndex(); route({ keepView: true }); // a language is a new coat of paint on the same setting, not a move
   };
   if ($('langSel')) $('langSel').onchange = (e) => onPick(e.target.value);
   if ($('displayLangSel')) $('displayLangSel').onchange = (e) => onPick(e.target.value);
@@ -4968,7 +4973,7 @@ function fillDefaults() {
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 
-async function load() {
+async function load({ keepView = false } = {}) {
   // next to the settings page as ../panel/ (the agent serves the panel there, so does the web demo)
   if (!gridLib) gridLib = await import('../panel/grid.js');
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
@@ -4988,7 +4993,7 @@ async function load() {
   saved = JSON.stringify(cfg);
   changed(); loadInfo(); loadPhones();
   // the Appearance and Control Deck cards are drawn by their editors, so the index is rebuilt once they exist
-  buildIndex(); route();
+  buildIndex(); route({ keepView });
 }
 
 // one save at a time: pressing Save or Ctrl/Cmd+S again while it runs joins the save in flight, and the busy
@@ -5022,7 +5027,7 @@ async function doSave() {
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || t('s.couldNotSave'), true); return false; }
-  await load();
+  await load({ keepView: true }); // the settings were just read again: the same field stays under the pointer
   toast(t('s.savedToast'));
   return true;
 }
@@ -5255,11 +5260,16 @@ function cardTitle(card) { return (card.querySelector('h3')?.textContent || '').
 
 // the one value a card can report while closed: a boolean reads as On/Off, a missing one as Not set, and a card with
 // no `data-status` says nothing rather than a guess
+// The only paths whose value an index row may print. A card states what it does, not every field it holds, so a path
+// such as mqtt.host stays quiet here however it was added: a boolean reads On or Off, and everything else needs a line
+// in this list. The test reads this list, so a new one is a deliberate change and not a row that leaked its value.
+const STATUS_VALUES = ['weather.city'];
 function statusText(card) {
   const path = card?.dataset.status;
   if (!path || !cfg) return '';
   const value = getPath(cfg, path);
   if (typeof value === 'boolean') return t(value ? 's.idx.on' : 's.idx.off');
+  if (!STATUS_VALUES.includes(path)) return '';
   if (value == null || value === '') return t('s.idx.unset');
   if (typeof value === 'object') return '';
   return String(value);
@@ -5323,7 +5333,7 @@ function buildIndex() {
 }
 
 // one open setting at a time, so the whole list stays visible while you work on it
-function applyFocus(route) {
+function applyFocus(route, keepFocus) {
   document.body.classList.toggle('solo', !!route);
   for (const card of generalCards()) card.classList.toggle('solo-off', !!route && card.dataset.slug !== route.slug);
   const crumb = $('crumb');
@@ -5334,17 +5344,29 @@ function applyFocus(route) {
     ? [h('span', {}, areaTitle(route.area)), h('span', { style: { opacity: '.5' } }, ' › '), h('b', {}, card ? cardTitle(card) : '')]
     : []));
   // keyboard and screen readers land on the setting the address names, not back at the top of the page
-  if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); }
+  if (card && !keepFocus) { card.tabIndex = -1; card.focus({ preventScroll: true }); }
 }
 
 function markIndex() {
   const r = currentRoute();
   const open = !r.legacy && r.area !== 'layout' ? r.slug : (r.legacy || 'pages');
+  let row = null;
   document.querySelectorAll('#nav a').forEach((a) => {
     const current = r.legacy || r.area === 'layout' ? a.dataset.section === open : a.dataset.slug === open;
     a.classList.toggle('on', current);
-    if (current) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (current) { a.setAttribute('aria-current', 'page'); row = a; } else a.removeAttribute('aria-current');
   });
+  if (row) revealIndexRow(row);
+}
+// The list is taller than the window and scrolls in its own column: the row that just opened is brought back into it,
+// so opening a setting near the bottom does not leave the reader looking at the top of a list that no longer says where
+// they are. The window itself does not move: that is the setting's own scroll.
+function revealIndexRow(row) {
+  const nav = $('nav');
+  if (!nav || nav.scrollHeight <= nav.clientHeight) return;
+  const pad = 8, top = row.offsetTop, bottom = top + row.offsetHeight;
+  if (top - pad < nav.scrollTop) nav.scrollTop = Math.max(0, top - pad);
+  else if (bottom + pad > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + pad - nav.clientHeight;
 }
 
 function filterIndex(query) {
@@ -5375,18 +5397,20 @@ function bindIndex() {
   if (clear) clear.addEventListener('click', () => { if (input) { input.value = ''; input.focus(); } filterIndex(''); });
 }
 
-function route() {
+// A save or a language change draws the same setting again, and the reader keeps the place and the field they were in:
+// only a real navigation scrolls to the top and moves the focus onto the setting its address names.
+function route({ keepView = false } = {}) {
   const r = currentRoute();
   const focused = !r.legacy && r.area !== 'layout';
   const id = r.legacy || (focused ? 'general' : 'pages');
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === id));
-  applyFocus(focused ? r : null);
+  applyFocus(focused ? r : null, keepView);
   markIndex();
   if (id === 'webhooks') loadPushed();
-  if (focused) window.scrollTo(0, 0);
+  if (focused && !keepView) window.scrollTo(0, 0);
   fitLeads();
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
 bindIndex();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
 buildIndex();

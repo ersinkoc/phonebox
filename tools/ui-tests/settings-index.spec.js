@@ -284,3 +284,59 @@ test('a value that changes under a filter drops its row out of the list', async 
   await expect(row.locator('.st')).toHaveText('On');
   await expect(row, 'the label no longer says off, so the filter must drop the row').toBeHidden();
 });
+
+test('an index row carries no icon box, and the open entry stays in the column', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/settings/#s/layout');
+  const box = await page.evaluate(() => getComputedStyle(document.querySelector('#nav a[href^="#s/"]'), '::before').content);
+  expect(box, 'a setting row is a name and a value, not an empty icon box').toBe('none');
+  const tall = await page.evaluate(() => { const n = document.getElementById('nav'); return n.scrollHeight > n.clientHeight + 1; });
+  expect(tall, 'the index is taller than the window at this size, or this test says nothing').toBe(true);
+  const row = page.locator('#nav a[data-slug]').last();
+  const slug = await row.getAttribute('data-slug');
+  await row.click();
+  await expect(page.locator(`#nav a[data-slug="${slug}"]`)).toHaveClass(/on/);
+  const gaps = await page.evaluate((slug) => {
+    const n = document.getElementById('nav');
+    const nb = n.getBoundingClientRect(), rb = document.querySelector(`#nav a[data-slug="${slug}"]`).getBoundingClientRect();
+    return { above: Math.round(rb.top - nb.top), below: Math.round(nb.bottom - rb.bottom) };
+  }, slug);
+  expect(gaps.above, 'the open row must not sit above the column').toBeGreaterThanOrEqual(-1);
+  expect(gaps.below, 'the open row must not sit below the column').toBeGreaterThanOrEqual(-1);
+});
+
+test('a save keeps the scroll and the field in one-setting mode', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/settings/#s/connections/mqtt');
+  const field = page.locator('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]');
+  await field.fill('broker.local'); // a change, so Save is not disabled
+  await page.evaluate(() => { window.scrollTo(0, 400); document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus(); });
+  const before = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
+  expect(before.y, 'the test says nothing if the page did not scroll').toBeGreaterThan(0);
+  expect(before.field).toBe('mqtt.host');
+  await expect(page.locator('#save')).toBeEnabled();
+  await page.keyboard.press('Control+s');
+  // the demo answers the save from localStorage, so there is no request to wait for: the button is disabled again once
+  // the page has read the saved settings back, which is the load() and route() this test is about
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
+  expect(after.y, 'a save must not send the reader back to the top').toBe(before.y);
+  expect(after.field, 'a save must not take the pointer out of the field being edited').toBe('mqtt.host');
+});
+
+test('the index prints a value only for the paths it allows', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  const allowed = await page.evaluate(() => STATUS_VALUES);
+  expect(allowed).toEqual(['weather.city']);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('#nav a[data-slug]')].map((a) => {
+    const card = cardBySlug(a.dataset.slug);
+    return { slug: a.dataset.slug, path: card?.dataset.status || '', text: a.querySelector('.st')?.textContent || '' };
+  }));
+  const weather = rows.find((r) => r.path === 'weather.city');
+  expect(weather, 'the weather card must be in the index').toBeTruthy();
+  expect(weather.text, 'the path the list allows must print its value').not.toBe('');
+  for (const row of rows.filter((r) => r.text && !['On', 'Off', 'Not set'].includes(r.text))) {
+    expect(allowed, row.slug + ' prints "' + row.text + '" and its path is not in the list').toContain(row.path);
+  }
+});
