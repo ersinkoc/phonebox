@@ -1135,9 +1135,24 @@ W.shortcuts = {
     const cols = Math.min(8, Math.max(1, o.columns || 4));
     const grid = h('div', 'deck-grid', ...list.map(keyButton));
     grid.style.gridTemplateColumns = `repeat(${Math.min(cols, list.length)}, 1fr)`;
-    grid.style.gridTemplateRows = `repeat(${Math.ceil(list.length / cols)}, 1fr)`;
+    const rowCount = Math.ceil(list.length / cols);
+    // "Visible rows": keys keep the height of that many rows and the others scroll, instead of all squeezing in
+    const visible = Math.min(12, Math.max(0, Math.floor(Number(o.rows) || 0)));
+    let resize = null;
+    if (visible && rowCount > visible) {
+      grid.classList.add('deck-scroll');
+      const fit = () => {
+        const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+        const rowHeight = (grid.clientHeight - gap * (visible - 1)) / visible;
+        if (rowHeight > 0) grid.style.gridAutoRows = `${rowHeight}px`;
+      };
+      resize = new ResizeObserver(fit);
+      resize.observe(grid);
+    } else {
+      grid.style.gridTemplateRows = `repeat(${rowCount}, 1fr)`;
+    }
     box.append(grid);
-    return { update: () => applyToggles(box) };
+    return { update: () => applyToggles(box), destroy: () => resize?.disconnect() };
   },
 };
 
