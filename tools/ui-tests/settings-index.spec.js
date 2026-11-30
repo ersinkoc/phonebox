@@ -303,7 +303,9 @@ test('an index row carries no icon box, and the open entry stays in the column',
   expect(gaps.above, 'the open row must not sit above the window').toBeGreaterThanOrEqual(-1);
   expect(gaps.below, 'the open row must not sit below the window').toBeGreaterThanOrEqual(-1);
   // a fresh load of the same address, with the window at the top, puts the row there as well
+  await page.goto('about:blank');
   await page.goto('/settings/#s/system/updates');
+  await expect(page.locator('#nav a[data-slug="updates"]')).toHaveClass(/on/);
   const fresh = await page.evaluate(() => {
     const rb = document.querySelector('#nav a[data-slug="updates"]').getBoundingClientRect();
     return { above: Math.round(rb.top), below: Math.round(window.innerHeight - rb.bottom) };
@@ -364,9 +366,18 @@ test('stacked at a narrow width, the setting that opens is on screen', async ({ 
   }
 });
 
+// The first read of the settings draws the page again and scrolls to the top: a test that scrolls or reads values
+// waits for it first. The weather row prints its city only once that read is in.
+const settled = (page) => page.waitForFunction(() => {
+  const card = document.querySelector('.card[data-status="weather.city"]');
+  const st = card && document.querySelector(`#nav a[data-slug="${card.dataset.slug}"] .st`);
+  return !!st && st.textContent.trim() !== '';
+});
+
 test('a language change keeps the scroll and the field', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/settings/#s/connections/mqtt');
+  await settled(page);
   // the field first, then the window: focusing scrolls the field into view, and this test scrolls on purpose
   await page.evaluate(() => { document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus(); window.scrollTo(0, 400); });
   const before = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
@@ -383,6 +394,7 @@ test('a language change keeps the scroll and the field', async ({ page }) => {
 test('a save keeps the scroll and the field in one-setting mode', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/settings/#s/connections/mqtt');
+  await settled(page);
   const field = page.locator('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]');
   await field.fill('broker.local'); // a change, so Save is not disabled
   await page.evaluate(() => { window.scrollTo(0, 400); document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus(); });
@@ -402,6 +414,7 @@ test('a save keeps the scroll and the field in one-setting mode', async ({ page 
 
 test('the index prints a value only for the paths it allows', async ({ page }) => {
   await page.goto('/settings/#s/layout');
+  await settled(page);
   const allowed = await page.evaluate(() => STATUS_VALUES);
   expect(allowed).toEqual(['weather.city']);
   const rows = await page.evaluate(() => [...document.querySelectorAll('#nav a[data-slug]')].map((a) => {
