@@ -142,7 +142,7 @@ const HA_DASH_PATH = /^[\w.~-]+(\/[\w.~-]+)*$/;
 // language changed) moves to the new widget instead of loading and signing in again: destroy() parks its frame, and
 // the widget built for the same place takes it. moveBefore() moves a frame without reloading it (Chromium 133 and
 // later); a WebView without it loads the dashboard again, as before.
-const haParked = new Map(); // "page id / widget id" -> { frame, shown, due }
+const haParked = new Map(); // "page id / widget id" -> { frame, shown, due, down }
 let haParking = null;
 const framesMove = typeof Element !== 'undefined' && typeof Element.prototype.moveBefore === 'function';
 
@@ -175,10 +175,10 @@ W.hadash = {
     const check = async () => {
       if (gone) return;
       if (!visible() || Date.now() < due) { timer = setTimeout(check, 1000); return; }
-      // the address in use first, then the others in order
+      // the address in use first while it is still one to try, then the others in order
       let up = '';
       const bases = addresses();
-      for (const base of shown ? [shown, ...bases.filter((b) => b !== shown)] : bases) {
+      for (const base of bases.includes(shown) ? [shown, ...bases.filter((b) => b !== shown)] : bases) {
         if (await answers(base)) { up = base; break; }
         if (gone) return;
       }
@@ -192,16 +192,19 @@ W.hadash = {
     const parkKey = framesMove && page?.id != null && w?.id != null ? page.id + ' / ' + w.id : '';
     const parked = parkKey ? haParked.get(parkKey) : null;
     if (parked) {
-      haParked.delete(parkKey);
-      // after the build: the new box is in the page by then
+      // after the build: the new box is in the page by then. The frame stays parked until a widget takes it, so a
+      // widget built and destroyed again in the same build leaves it for the one that follows.
       queueMicrotask(() => {
+        if (haParked.get(parkKey) !== parked || gone || frame || !box.isConnected) return;
+        haParked.delete(parkKey);
         const same = parked.frame.getAttribute('src') === parked.shown + dashboard + query && addresses().includes(parked.shown);
         try {
-          if (gone || frame || !same || !box.isConnected) throw new Error('not taken');
+          if (!same) throw new Error('not taken');
           box.replaceChildren();
           box.classList.add('url-html');
           box.moveBefore(parked.frame, null);
-          frame = parked.frame; shown = parked.shown; due = parked.due;
+          // down too: a dashboard parked during an outage still loads again when its server answers
+          frame = parked.frame; shown = parked.shown; due = parked.due; down = parked.down;
         } catch (_) { parked.frame.remove(); }
       });
     }
@@ -213,7 +216,7 @@ W.hadash = {
         if (!parkKey || !frame?.isConnected) return;
         if (!haParking?.isConnected) { haParking = h('div', 'ha-parking'); haParking.hidden = true; document.body.append(haParking); }
         try { haParking.moveBefore(frame, null); } catch (_) { return; }
-        const entry = { frame, shown, due };
+        const entry = { frame, shown, due, down };
         haParked.set(parkKey, entry);
         // not taken by the build that follows (the widget or its page is gone): let it go
         setTimeout(() => { if (haParked.get(parkKey) === entry) { haParked.delete(parkKey); frame.remove(); } }, 0);

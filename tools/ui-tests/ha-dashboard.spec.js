@@ -245,3 +245,47 @@ test('without moveBefore a rebuilt page loads the dashboard again, as before', a
   expect(errors).toEqual([]);
   await page.close();
 });
+
+test('an address no longer in the list is not kept: the dashboard opens from one that is', async ({ page, baseURL }) => {
+  const server = new URL(baseURL).origin;
+  const other = server.includes('127.0.0.1') ? server.replace('127.0.0.1', 'localhost') : server.replace('localhost', '127.0.0.1');
+  await page.clock.install();
+  await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: 'http://127.0.0.1:9', token: null, alternatives: [server] });
+  const frame = page.locator('.w-hadash iframe');
+  await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
+  // the computer now finds another address for the name; the one in use still answers, but it is not one to try
+  await page.evaluate(async (alt) => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.homeAssistant.alternatives = [alt];
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+    await fetch('/agent/api/refresh', { method: 'POST' });
+  }, other);
+  await page.clock.runFor(2_000);
+  await page.clock.runFor(61_000);
+  await expect(frame).toHaveAttribute('src', other + '/desk-panel/home?kiosk');
+});
+
+test('a dashboard parked during an outage still loads again when its server answers', async ({ browser, baseURL }) => {
+  const server = new URL(baseURL).origin;
+  const page = await browser.newPage({ viewport: { width: 780, height: 360 } });
+  await page.clock.install();
+  await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null });
+  const frame = page.locator('.w-hadash iframe');
+  await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
+  await expect.poll(() => frame.evaluate((f) => { try { f.contentWindow.pbMark = 'before the outage'; return true; } catch (_) { return false; } })).toBe(true);
+  // the server stops answering; the open dashboard stays on screen
+  await page.route(server + '/manifest.json', (r) => r.abort());
+  await page.clock.runFor(61_000);
+  await page.waitForTimeout(500);
+  await page.clock.runFor(1_000);
+  // the phone turns upright: the frame moves to the new page as it is
+  const area = () => page.locator('.w-hadash').evaluate((b) => b.style.gridArea);
+  const landscape = await area();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect.poll(async () => { await page.clock.runFor(500); return area(); }).not.toBe(landscape);
+  expect(await frame.evaluate((f) => f.contentWindow.pbMark)).toBe('before the outage');
+  // the server answers again: the dashboard loads again, as it does without a turn
+  await page.unroute(server + '/manifest.json');
+  await expect.poll(async () => { await page.clock.runFor(16_000); return frame.evaluate((f) => f.contentWindow.pbMark); }).toBeUndefined();
+  await page.close();
+});
