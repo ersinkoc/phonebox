@@ -8,6 +8,11 @@
   Spotify asks for it when the app is created, and **Check Spotify connection** says "Not connected" instead of
   sending you to the desktop settings you are already in (#914, #933, reports by [Ruu-D](https://github.com/Ruu-D)
   and [herbet1020](https://github.com/herbet1020)).
+- Phone app updates: an update now only replaces the app on a phone that has it. A phone on adb without the app,
+  such as a second phone or an Android TV with network debugging on, was given a first install when it was the one
+  chosen in **Phone to use**; now it is skipped, the log names every phone that was not updated and why, and the
+  update says so when no phone with the app is connected. **Install the phone app** stays the only way to install it
+  (#951, report by [harafuhub](https://github.com/harafuhub)).
 
 ## 0.10.2 — 2026-11-30
 
