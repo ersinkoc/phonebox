@@ -327,6 +327,7 @@ public static class ClaudeHook
     private static string? NewText(JsonElement ti)
     {
         if (Str(ti, "new_string") is { } ns) return ns;
+        if (Str(ti, "newText") is { } nt) return nt; // Pi before 0.63.2: one replacement, at the top level
         if (!ti.TryGetProperty("edits", out var edits) || edits.ValueKind != JsonValueKind.Array) return null;
         // Pi's edits carry newText, Claude Code's MultiEdit edits new_string
         var added = edits.EnumerateArray().Select(e => Str(e, "newText") ?? Str(e, "new_string")).Where(t => t is not null).ToArray();

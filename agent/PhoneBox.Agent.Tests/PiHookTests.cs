@@ -355,6 +355,13 @@ public sealed class PiHookTests
                   "edits":[{"old_string":"GONE","new_string":"kept change"}]}}
                 """, cfg, approvals, sessions);
             Assert.Equal("/work/phonebox/b.cs\n\nkept change", multi.Detail);
+
+            // an older Pi's single replacement, at the top level
+            var single = await Card("""
+                {"hook_event_name":"PermissionRequest","source":"Pi","session_id":"","cwd":"/work/phonebox",
+                 "tool_name":"Edit","tool_input":{"path":"/work/phonebox/c.cs","oldText":"OLD","newText":"one change"}}
+                """, cfg, approvals, sessions);
+            Assert.Equal("/work/phonebox/c.cs\n\none change", single.Detail);
         }
         finally { push.Dispose(); Directory.Delete(dir, true); }
     }

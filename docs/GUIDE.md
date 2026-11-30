@@ -611,8 +611,9 @@ and every `edit`; reading and the rest run without asking. The card shows the to
 phone, no answer before the card's time runs out, or PhoneBox not running — leaves the call alone, so an unreachable
 phone can never wedge the agent. Turn on **Ask on the phone for Pi** and **Ask on the phone for Gentle Shell** separately:
 each switch only decides whether that agent's prompts are offered to the phone. Restart the agent, or run `/reload` in
-Pi, after installing. The extension waits as long as Claude's answer time was when it was installed: after changing
-that time, save, press *Remove hook* and then *Install hook*, and restart the agent or run `/reload` again.
+Pi, after installing. The card waits for Claude's answer time as it is now, but never longer than it was when the
+extension was installed: to wait longer, save the new time, press *Remove hook* and then *Install hook*, and restart
+the agent or run `/reload` again.
 
 Cursor has no permission-prompt hook; its `beforeShellExecution` and `beforeMCPExecution` hooks run before **every**
 shell command and MCP tool call of the agent, also the ones Cursor would run by itself. So Cursor prompts are off until
