@@ -267,7 +267,7 @@ W['window-mirror'] = {
     const shown = () => box.isConnected && !idle() && !document.body.classList.contains('night') && pages[curPage]?.id === page?.id; // by id: the page objects are rebuilt when the settings change
     const next = (ms) => { if (!gone) timer = setTimeout(load, ms); };
     async function load() {
-      if (!box.isConnected) { gone = true; return; }
+      // not in the page yet (pages are built before they are attached) or on another page: look again shortly
       if (!shown()) { next(1000); return; } // off screen: no pictures taken
       const width = Math.round(frame.clientWidth * (window.devicePixelRatio || 1));
       try {
