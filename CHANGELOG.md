@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Now playing, a player without a length (Firefox's own MPRIS player on Linux): no "0:00 / 0:00" that read as the
+  start of the video; the bar stays empty without times, and a radio stream keeps its LIVE (needs the updated phone
+  app). On Linux, among the players that play, one that reports a length comes first, so KDE's Plasma Integration
+  player for a browser tab is shown with its time instead of Firefox's own; the shown player still stays while it
+  plays, and gives way only to a player with a length for the same title. GUIDE.md says how to get browser videos'
+  timeline on KDE (#932).
+
 ## 0.10.2 — 2026-11-30
 
 - **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
