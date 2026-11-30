@@ -37,5 +37,16 @@ test('a saved output that is not connected stays selected', async ({ page }) => 
   const select = await open(page, { actions: [], profiles: [], listenDevice: 'unplugged-cable' });
   await expect.poll(() => select.locator('option').count()).toBeGreaterThan(2);
   await expect(select).toHaveValue('unplugged-cable');
-  await expect(select.locator('option:checked')).toContainText('unplugged-cable');
+  await expect(select.locator('option:checked')).toHaveText('unplugged-cable (not connected)');
+});
+
+// until the computer's outputs are known (here its audio is unavailable) nothing is said about the saved one
+test('a saved output is not called disconnected while the outputs are unknown', async ({ page }) => {
+  await page.addInitScript(() => { window.__demoPulse = 'down'; });
+  const select = await open(page, { actions: [], profiles: [], listenDevice: 'desk-cable' });
+  await expect(select).toBeVisible();
+  await expect(select).toHaveValue('desk-cable');
+  await page.waitForTimeout(500); // the state answer has arrived and changed nothing
+  await expect(select.locator('option:checked')).toHaveText('desk-cable');
+  await expect(select).toHaveValue('desk-cable');
 });
