@@ -43,8 +43,8 @@ public sealed class WindowMirror(ConfigStore config)
         if (terms.Length == 0) return (null, "Choose a window in the widget's settings");
 #if WINDOWS
         var hwnd = Find(terms);
-        if (hwnd == IntPtr.Zero) return (null, "Window not found");
-        if (IsIconic(hwnd)) return (null, "The window is minimised");
+        if (hwnd == IntPtr.Zero) return (null, "Window not found: " + string.Join(", ", terms));
+        if (IsIconic(hwnd)) return (null, "The window is minimised: restore it on the computer, or tap here");
         return Grab(hwnd, width, Math.Clamp(w.Int("quality") ?? 70, 30, 90));
 #else
         return (null, "Window mirror works on Windows");
