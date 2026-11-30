@@ -64,8 +64,9 @@ public class BatteryTests
     [InlineData("gaming-input", "controller")]
     [InlineData("pen", "pen")]
     [InlineData("tablet", "pen")]
+    [InlineData("phone", "phone")]
     [InlineData("battery", "laptop")]
-    [InlineData("computer", "laptop")]
+    [InlineData("computer", "other")] // a paired computer, not this machine's own battery
     [InlineData("ups", "other")]
     [InlineData("monitor", "other")] // a kind with no icon of its own is still never the laptop
     [InlineData("remote-control", "other")]
@@ -93,6 +94,28 @@ public class BatteryTests
             """);
 
         Assert.Equal(new DeviceBattery("G502 LIGHTSPEED Wireless Gaming Mouse", 88, "mouse", null), device);
+    }
+
+    // UPower calls a peripheral's battery "battery" too: only the one it also supplies power to is this laptop's own.
+    [Fact]
+    public void ABatteryThatSuppliesNoPowerIsAPeripheralAndKeepsItsName()
+    {
+        var device = BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/battery_hidpp_battery_0", """
+              native-path:          hidpp_battery_0
+              model:                G502 LIGHTSPEED Wireless Gaming Mouse
+              power supply:         no
+              has statistics:       yes
+              battery
+                present:             yes
+                percentage:          88%
+            """);
+
+        Assert.Equal(new DeviceBattery("G502 LIGHTSPEED Wireless Gaming Mouse", 88, "mouse", null), device);
+
+        // and without a name the icon is a plain battery, still not the laptop's
+        Assert.Equal(new DeviceBattery("battery_hidpp_battery_0", 88, "other", null), BatteryMonitor.LinuxDevice(
+            "/org/freedesktop/UPower/devices/battery_hidpp_battery_0",
+            "  power supply:         no\n  battery\n    present:             yes\n    percentage:          88%\n"));
     }
 
     [Fact]

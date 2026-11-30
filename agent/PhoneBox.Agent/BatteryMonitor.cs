@@ -249,11 +249,14 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         // Only a UPower too old to print a type line leaves the path to guess: a type line saying "unknown", or one
         // with no icon of its own, must not end up on the path, where battery_ means the laptop.
         var kind = UpowerType(info) is { } type ? UpowerKind(type) : PathKind(file);
+        // UPower calls a peripheral's battery "battery" as well: only a device it also supplies power to is this laptop's
+        // own battery, so a mouse behind a receiver never borrows the laptop's name and icon.
+        if (kind == "laptop" && Field("power supply") == "no") kind = "other";
         // A type with no icon of its own still leaves the name to tell: a "bluetooth-generic" MX Keys is a keyboard.
         if (kind is null or "other") kind = KindOf(model ?? file);
         var name = kind == "laptop" ? "This laptop" : model ?? file;
         var state = Field("state");
-        return new DeviceBattery(name, Math.Clamp(level, 0, 100), kind ?? KindOf(model ?? file), state is null ? null : state is "charging" or "fully-charged");
+        return new DeviceBattery(name, Math.Clamp(level, 0, 100), kind, state is null ? null : state is "charging" or "fully-charged");
     }
 
     /// <summary>The type line of `upower -i`: two spaces of indentation and no colon ("mouse", "battery", …).</summary>
@@ -264,12 +267,13 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     /// <summary>UPower's own kinds as the widget's kinds; "unknown" stays null so the device's name can tell.</summary>
     internal static string? UpowerKind(string type) => type switch
     {
-        "battery" or "computer" => "laptop",
+        // "computer" is a paired computer, not this machine's own battery: that is what "battery" means.
+        "battery" => "laptop",
         "touchpad" => "mouse", // the widget has no trackpad icon, and a trackpad answers to the same tap
         "headset" or "headphones" => "headphones",
         "gaming-input" => "controller",
         "tablet" => "pen",
-        "mouse" or "keyboard" or "pen" => type,
+        "mouse" or "keyboard" or "pen" or "phone" => type, // the widget has an icon for each of these
         "unknown" => null, // UPower does not know it: the model name ("G502 … Gaming Mouse") still can
         _ => "other", // no icon of its own, but still not the laptop: LinuxDevice still asks the name
     };
