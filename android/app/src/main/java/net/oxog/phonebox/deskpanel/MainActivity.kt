@@ -448,6 +448,10 @@ class MainActivity : Activity(), SensorEventListener {
             return
         }
         web.setBackgroundColor(0xFF000000.toInt())
+        // Android 7 and older: draw the panel in software. On those systems' GPU drivers (a Galaxy Tab S2's Mali-T760
+        // with WebView 119) dragging a slider or the seek bar left stale and misplaced tiles of the page on screen, seen in
+        // a screenshot too, so the fault is in the WebView's GPU drawing and not in the display.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) web.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
         setContentView(web)
 
         with(web.settings) {
