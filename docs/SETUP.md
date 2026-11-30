@@ -381,16 +381,17 @@ To recover at once from a local adb server, end `adb.exe` in Task Manager (`pkil
 
 <details><summary><b>Xiaomi, Redmi or POCO: the phone doesn't wake, or the app won't install over USB.</b></summary>
 
-When `agent.log` says `failed to wake phone … ADB exited with code 255`, or adb reports
-`Injecting to another application requires INJECT_EVENTS permission`, MIUI is blocking input and settings changes
-over adb: turn on *Developer options › USB debugging (Security settings)* and **restart the phone**; the switch has no
-effect until then. MIUI may ask you to sign in to a Mi account to turn it on.
+When `agent.log` keeps saying `failed to wake phone … ADB exited with code 255` while the phone stays connected, or
+adb reports `Injecting to another application requires INJECT_EVENTS permission`, MIUI is probably blocking input and
+settings changes over adb: turn on *Developer options › USB debugging (Security settings)* and **restart the phone**;
+the switch has no effect until then. (Code 255 alone can also mean the USB connection dropped; see the next entry.) MIUI may ask you to sign in to a Mi account to turn it on.
 
 When an install over USB ends with `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`, either MIUI asked
 for a confirmation on the phone and nobody answered it in time, or installs over USB are restricted on the phone
 (*Install via USB* alone doesn't lift that; look for *USB installation management* or a similar entry in MIUI's
 security or permissions settings, as the name varies by version). Install again and confirm on the phone, or copy the APK to
-the phone (`adb push PhoneBox-<version>.apk /sdcard/Download/`), check it against the release's
+the phone (`adb push PhoneBox-<version>.apk /sdcard/Download/`, with `-s <serial>` from `adb devices` when more
+than one device is connected), check it against the release's
 `SHA256SUMS-<version>.txt`, and install it
 from the phone's file manager.
 </details>
