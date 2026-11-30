@@ -16,6 +16,9 @@
 - Now Playing: seeking with the arrow keys or Page Up / Page Down while a song plays works again. The panel sent a
   position with a fraction, which the agent refused, so the song stayed where it was; every seek from the bar is now
   sent in whole milliseconds (#939, [IzhanGV](https://github.com/IzhanGV)).
+- Panel: swiping past the last page to the first one (or back from the first to the last) no longer cuts straight
+  to it: the page slides out and the other one slides in, in the swipe's direction, as a page turn does. With reduced
+  motion it stays a plain jump (#956, report by [Lincoln-Murray](https://github.com/Lincoln-Murray)).
 - Pages: a widget can be on one screen only. In a page's custom upright layout, **Leave off landscape** and **Leave
   off upright** hide a widget on that screen and the list below the canvas puts it back; a widget on both keeps one
   set of options. The page stays open when the phone rotates. Older phone apps show a widget left off landscape on
