@@ -21,32 +21,86 @@ const ERRORS = {
   unavailable: 'w.dictate.unavailable', 'offline-unsupported': 'w.dictate.offlineUnsupported', 'offline-unavailable': 'w.dictate.network',
 };
 
+/** Shared speech-recognition setup used by Dictation and Voice macros. */
+export function bindSpeech(box, { o, page, tapKey = 'w.dictate.tap', controlOffKey = 'w.dictate.controlOff', onText }) {
+  box.classList.add('dc');
+  const mic = h('button', 'dc-mic', icon('mic'));
+  mic.setAttribute('aria-label', t(tapKey));
+  const said = h('div', 'dc-text');
+  const note = h('div', 'dc-note', t(tapKey));
+  box.append(mic, said, note);
+
+  let alive = true, session = 0;
+  const can = !!(bridge && bridge.listen && bridge.canListen);
+  const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+  let watch = 0;
+  const done = () => { sessions.delete(session); session = 0; mic.classList.remove('on'); clearInterval(watch); watch = 0; };
+  // update() reaches only widgets near the shown page and stops at night, so a session watches by itself
+  const guard = () => { if (session && !visible()) { bridge.cancelListening(session); done(); say(tapKey); } };
+  const say = (key) => { note.textContent = key ? t(key) : ''; };
+
+  function onSpeech(kind, text) {
+    if (!alive) return;
+    if (kind === 'ready') { said.textContent = ''; say('w.dictate.listening'); }
+    else if (kind === 'partial') said.textContent = text;
+    else if (kind === 'final') {
+      done();
+      said.textContent = text;
+      if (text.trim()) onText(text, { say, isAlive: () => alive }); else say('w.dictate.noMatch');
+    } else if (kind === 'error') {
+      done();
+      say(text === 'cancelled' ? tapKey : ERRORS[text] || 'w.dictate.noMatch');
+    }
+  }
+
+  mic.onclick = () => {
+    haptic();
+    if (!can) { say('w.dictate.update'); return; }
+    if (session) { bridge.stopListening(session); return; }
+    if (!bridge.canListen()) { say('w.dictate.unavailable'); return; }
+    // a session another widget runs is cancelled by the bridge, and that widget hears so through its own id
+    session = bridge.listen(String(o.language || '').trim(), o.offline === true) || 0;
+    if (!session) return;
+    sessions.set(session, onSpeech);
+    watch = setInterval(guard, 500);
+    mic.classList.add('on');
+    said.textContent = '';
+    say('w.dictate.listening');
+  };
+
+  if (!can) say('w.dictate.update');
+  else if (o.control !== true) say(controlOffKey);
+
+  return {
+    say,
+    note,
+    isAlive: () => alive,
+    update: guard,
+    destroy() {
+      alive = false;
+      if (session) bridge.cancelListening(session);
+      done();
+    },
+  };
+}
+
 W.dictate = {
   needs: ['tick'],
   create(box, { o, page, w }) {
-    box.classList.add('dc');
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
-    const mic = h('button', 'dc-mic', icon('mic'));
-    mic.setAttribute('aria-label', t('w.dictate.tap'));
-    const said = h('div', 'dc-text');
-    const note = h('div', 'dc-note', t('w.dictate.tap'));
-    box.append(mic, said, note);
-
-    let alive = true, session = 0;
-    const can = !!(bridge && bridge.listen && bridge.canListen);
-    const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
-    let watch = 0;
-    const done = () => { sessions.delete(session); session = 0; mic.classList.remove('on'); clearInterval(watch); watch = 0; };
-    // update() reaches only widgets near the shown page and stops at night, so a session watches by itself
-    const guard = () => { if (session && !visible()) { bridge.cancelListening(session); done(); say('w.dictate.tap'); } };
-    const say = (key) => { note.textContent = key ? t(key) : ''; };
+    const speech = bindSpeech(box, {
+      o, page,
+      tapKey: 'w.dictate.tap',
+      controlOffKey: 'w.dictate.controlOff',
+      onText: send,
+    });
 
     async function send(text) {
-      if (o.control !== true) { say('w.dictate.controlOff'); return; }
+      if (o.control !== true) { speech.say('w.dictate.controlOff'); return; }
       // in the query: the app's transport sends no request bodies. Nothing is cut short: a text the agent wouldn't take
       // whole (Dictation.MaxChars, its 16 KB request line) isn't sent at all
       const query = encodeURIComponent(text);
-      if (text.length > MAX_CHARS || query.length > 12_000) { say('w.dictate.tooLong'); return; }
+      if (text.length > MAX_CHARS || query.length > 12_000) { speech.say('w.dictate.tooLong'); return; }
       // the agent may take up to 25 s for the longest text (typing plus the queue); the app's transport waits 30 s
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 30_000);
@@ -58,54 +112,12 @@ W.dictate = {
           try { error = (await r.json()).error || error; } catch (_) {}
           throw new Error(error);
         }
-        if (alive) say('w.dictate.sent');
+        if (speech.isAlive()) speech.say('w.dictate.sent');
       } catch (e) {
-        if (alive) { say(''); toast(e?.message || t('w.offline'), 'err'); }
+        if (speech.isAlive()) { speech.say(''); toast(e?.message || t('w.offline'), 'err'); }
       } finally { clearTimeout(timer); }
     }
 
-    function onSpeech(kind, text) {
-      if (!alive) return;
-      if (kind === 'ready') { said.textContent = ''; say('w.dictate.listening'); }
-      else if (kind === 'partial') said.textContent = text;
-      else if (kind === 'final') {
-        done();
-        said.textContent = text;
-        if (text.trim()) send(text); else say('w.dictate.noMatch');
-      } else if (kind === 'error') {
-        done();
-        say(text === 'cancelled' ? 'w.dictate.tap' : ERRORS[text] || 'w.dictate.noMatch');
-      }
-    }
-
-    mic.onclick = () => {
-      haptic();
-      if (!can) { say('w.dictate.update'); return; }
-      if (session) { bridge.stopListening(session); return; }
-      if (!bridge.canListen()) { say('w.dictate.unavailable'); return; }
-      // a session another widget runs is cancelled by the bridge, and that widget hears so through its own id
-      session = bridge.listen(String(o.language || '').trim(), o.offline === true) || 0;
-      if (!session) return;
-      sessions.set(session, onSpeech);
-      watch = setInterval(guard, 500);
-      mic.classList.add('on');
-      said.textContent = '';
-      say('w.dictate.listening');
-    };
-
-    if (!can) say('w.dictate.update');
-    else if (o.control !== true) say('w.dictate.controlOff');
-
-    return {
-      update() {
-        // the microphone closes when the widget leaves the screen (another page or card, the night screen)
-        guard();
-      },
-      destroy() {
-        alive = false;
-        if (session) bridge.cancelListening(session);
-        done();
-      },
-    };
+    return { update: speech.update, destroy: speech.destroy };
   },
 };

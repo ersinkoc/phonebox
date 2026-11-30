@@ -121,6 +121,7 @@ builder.Services.AddSingleton<ApprovalStore>();
 builder.Services.AddSingleton<HomeAssistant>();
 builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Dictation>();
+builder.Services.AddSingleton<VoiceMacros>();
 builder.Services.AddSingleton<SpectrumAnalyzer>();
 AddMonitor<SystemMonitor>(builder.Services);
 AddMonitor<MediaMonitor>(builder.Services);
@@ -725,6 +726,15 @@ app.MapPost("/api/dictate", async (string? widget, string? text, HttpRequest req
 {
     var (status, error) = await dictation.TypeAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, text, ct);
     return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
+});
+
+// Voice macros (widget): spoken phrase matched against configured VoiceMacros for this widget's allowed shortcuts.
+app.MapPost("/api/voice", (string? widget, string? text, bool? confirmed, HttpRequest req, VoiceMacros voice) =>
+{
+    var (status, error, confirmRequired, label) = voice.TryExecute(
+        req.Headers["X-PhoneBox-Device"].ToString(), widget, text, confirmed == true);
+    if (confirmRequired) return Results.Ok(new { ok = true, confirmRequired = true, label });
+    return error is null ? Results.Ok(new { ok = true, label }) : Results.Json(new { error }, statusCode: status);
 });
 
 // App console (widget): the focused app's profile (labels only) and its keys, by profile id and slot.
