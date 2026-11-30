@@ -22,7 +22,7 @@ public static partial class GubaFeed
     [GeneratedRegex(@"\A[0-9]{6}\z")]
     private static partial Regex CodeRe();
 
-    private static readonly HttpClient Http = new(new HttpClientHandler
+    private static readonly HttpClient Http = new LocalOnlyHttpClient(new HttpClientHandler
     {
         AllowAutoRedirect = false,
         AutomaticDecompression = System.Net.DecompressionMethods.All,

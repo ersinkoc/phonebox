@@ -33,6 +33,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     // conversation is read from the folder that produced its row
     private sealed record Published(IReadOnlyList<AgentSession> Sessions, IReadOnlyDictionary<string, string> ExtraDirs);
     private volatile Published _pub = new([], new Dictionary<string, string>());
+    private readonly Lock _localClaudeGate = new();
+    private readonly Dictionary<string, AgentSession> _localClaude = new(StringComparer.OrdinalIgnoreCase);
     private string? _discoveryRoot;
     private long _nextDiscovery;
     private string[] _candidateFiles = [];
@@ -87,6 +89,64 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     /// <summary>For tests: what the monitor has read, without running its loop.</summary>
     internal IReadOnlyList<AgentSession> Sessions { set => _pub = _pub with { Sessions = value }; }
 
+    internal bool AcceptLocalClaudeSession(JsonElement update, out bool alert)
+    {
+        alert = false;
+        var raw = Str(update, "id");
+        var status = Str(update, "status");
+        if (raw is not { Length: >= 8 and <= 80 } || !raw.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
+            status is not ("busy" or "waiting" or "idle" or "ended")) return false;
+
+        var id = "claude:" + raw;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (status == "ended")
+        {
+            lock (_localClaudeGate) _localClaude.Remove(id);
+            return true;
+        }
+
+        var project = new string((Str(update, "project") ?? "").Trim()
+            .Where(c => !char.IsControl(c) && !char.IsSurrogate(c) && c is not ('/' or '\\' or '<' or '>'))
+            .Take(60).ToArray());
+        var reason = status == "waiting" ? Str(update, "reason") switch
+        {
+            "permission" => "Needs permission",
+            "failed" => "Session needs attention",
+            _ => "Waiting for your input"
+        } : null;
+
+        lock (_localClaudeGate)
+        {
+            _localClaude.TryGetValue(id, out var old);
+            alert = status == "waiting" && old is null &&
+                !_pub.Sessions.Any(s => s.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            var since = old is not null && old.Status == status && old.WaitingFor == reason ? old.Since : now;
+            var startedAt = old?.StartedAt ?? now;
+            _localClaude[id] = new(id, "claude", project.Length > 0 ? project : "Claude Code",
+                project, status, reason, since, startedAt);
+        }
+        return true;
+    }
+
+    private void AddLocalClaudeSessions(List<AgentSession> sessions)
+    {
+        lock (_localClaudeGate)
+        {
+            long expiresBefore = DateTimeOffset.UtcNow.AddHours(-8).ToUnixTimeMilliseconds();
+            foreach (var id in _localClaude.Values.Where(s => s.Since < expiresBefore)
+                .Concat(_localClaude.Values.OrderByDescending(s => s.Since).Skip(32))
+                .Select(s => s.Id).ToArray()) _localClaude.Remove(id);
+
+            foreach (var local in _localClaude.Values)
+            {
+                var index = sessions.FindIndex(s => s.Id.Equals(local.Id, StringComparison.OrdinalIgnoreCase));
+                if (index < 0) sessions.Add(local);
+                else if (local.Since > sessions[index].Since)
+                    sessions[index] = sessions[index] with { Status = local.Status, WaitingFor = local.WaitingFor, Since = local.Since };
+            }
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -95,53 +155,9 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             try { list.AddRange(ReadClaude(titles: ShareTitles)); } catch (Exception ex) { log.LogDebug("claude sessions: {Msg}", ex.Message); }
             var (extraRows, extraDirs) = ReadExtraClaude(config?.Get().Claude.ExtraCredentialDirs ?? [], taken: list.Select(s => s.Id).ToList());
             list.AddRange(extraRows);
-            try { list.AddRange(ReadCodex()); } catch (Exception ex) { log.LogDebug("codex sessions: {Msg}", ex.Message); }
-            try { list.AddRange(ReadGrok()); } catch (Exception ex) { log.LogDebug("grok sessions: {Msg}", ex.Message); }
-            if (config?.Get().WorkBuddy.Sessions == true)
-            {
-                try { list.AddRange(ReadWorkBuddy()); }
-                catch (Exception ex) { log.LogDebug("workbuddy sessions: {Kind}", ex.GetType().Name); }
-            }
-            // OpenCode sessions are off until Settings › General › "Show OpenCode sessions" is enabled; while off,
-            // the service is not read at all — not even the every-2-seconds GET.
-            if (config?.Get().OpenCode.Sessions == true)
-            {
-                try
-                {
-                    var opencode = config!.Get().OpenCode;
-                    list.AddRange(await OpenCodeSessions.ReadAsync(log, ct, wslEnabled: opencode.WatchWsl, titles: opencode.ShareSessionTitles));
-                }
-                catch (Exception ex) { log.LogDebug("opencode sessions: {Msg}", ex.Message); }
-            }
-            // Cursor sessions are off until Settings › General › Cursor sessions is enabled.
-            if (config?.Get().Cursor.Sessions == true)
-            {
-                try { list.AddRange(ReadCursor()); } catch (Exception ex) { log.LogDebug("cursor sessions: {Msg}", ex.Message); }
-            }
-            // Pi sessions are off until Settings › General › Pi sessions is enabled.
-            if (config?.Get().Pi.Sessions == true)
-            {
-                try { list.AddRange(ReadPi(titles: config!.Get().Pi.ShareSessionTitles)); }
-                catch (Exception ex) { log.LogDebug("pi sessions: {Msg}", ex.Message); }
-            }
-            else
-            {
-                ClearPiCache();
-            }
-            // Antigravity sessions are off until Settings › General › Antigravity sessions is enabled.
-            if (config?.Get().Antigravity.Sessions == true)
-            {
-                try { list.AddRange(ReadAntigravity(titles: config!.Get().Antigravity.ShareSessionTitles)); }
-                catch (Exception ex) { log.LogDebug("antigravity sessions: {Msg}", ex.Message); }
-            }
-            else
-            {
-                ClearAntigravityCache();
-            }
-            // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
-            var cfg = config?.Get();
-            try { list.AddRange(ReadWsl(cfg?.Claude.WatchWsl == true, cfg?.Cursor.Sessions == true && cfg.Cursor.WatchWsl)); }
+            try { list.AddRange(ReadWsl(config?.Get().Claude.WatchWsl == true, false)); }
             catch (Exception ex) { log.LogDebug("wsl sessions: {Msg}", ex.Message); }
+            AddLocalClaudeSessions(list);
             _pub = new(list, extraDirs);
             ClaudeTranscript.Trim(list.Where(s => s.Tool == "claude").Select(s => s.Id["claude:".Length..]), config?.Get().Claude.ShareConversation ?? false);
             await Task.Delay(2000, ct);

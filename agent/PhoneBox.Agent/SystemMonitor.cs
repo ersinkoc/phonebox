@@ -29,7 +29,7 @@ public sealed record PcSnapshot(double? Cpu, double? CpuTemp, string CpuName, do
 public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStore? config = null) : BackgroundService
 {
     // LibreHardwareMonitor's web server often takes 600 ms or more to answer on a busy machine (#442)
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
+    private readonly HttpClient _http = new LocalOnlyHttpClient() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly string _cpuName = ReadCpuName();
 
     private volatile PcSnapshot? _snap;

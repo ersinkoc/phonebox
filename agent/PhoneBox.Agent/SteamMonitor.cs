@@ -67,14 +67,14 @@ public sealed class SteamMonitor(ConfigStore config, ILogger<SteamMonitor> log) 
 
     private static HttpClient CreateApiHttp()
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        var client = new LocalOnlyHttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
         client.MaxResponseContentBufferSize = ApiMaxResponseBytes;
         return client;
     }
 
     private static HttpClient CreateAvatarHttp()
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+        var client = new LocalOnlyHttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
         client.MaxResponseContentBufferSize = AvatarMaxBytes;
         return client;
     }

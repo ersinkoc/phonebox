@@ -34,7 +34,7 @@ public sealed class SpotifyControl : IDisposable
     public string RedirectUri => $"http://127.0.0.1:{_endpoint.Port}/api/controls/spotify/callback";
 
     public SpotifyControl(ConfigStore config, AgentEndpoint endpoint) : this(config, endpoint,
-        new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) }) { }
+        new LocalOnlyHttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) }) { }
     internal SpotifyControl(ConfigStore config, AgentEndpoint endpoint, HttpClient http) { _config = config; _endpoint = endpoint; _http = http; }
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     private static string Base64(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');

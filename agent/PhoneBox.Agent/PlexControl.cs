@@ -47,7 +47,7 @@ public sealed class PlexControl : IDisposable
     private long _command;
 
     // the stall token of Send is the only time limit: HttpClient.Timeout does not cover a body read after the headers
-    public PlexControl(ConfigStore config) : this(config, new HttpClient(NewPlexHandler()) { Timeout = Timeout.InfiniteTimeSpan }) { }
+    public PlexControl(ConfigStore config) : this(config, new LocalOnlyHttpClient(NewPlexHandler()) { Timeout = Timeout.InfiniteTimeSpan }) { }
     internal PlexControl(ConfigStore config, HttpClient http, Func<long>? now = null, TimeSpan? stall = null)
     { _config = config; _http = http; _now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); _stall = stall ?? TimeSpan.FromSeconds(8); }
 

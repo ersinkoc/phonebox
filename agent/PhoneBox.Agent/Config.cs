@@ -353,6 +353,8 @@ public sealed class UpdateConfig
 
 public sealed class ClaudeConfig
 {
+    /// <summary>Allow the desktop agent to check subscription usage with the local Claude Code sign-in.</summary>
+    public bool AnthropicQuota { get; set; }
     /// <summary>Show AI coding-agent permission prompts on the phone (needs an agent hook, see Settings › General).</summary>
     public bool PhoneApprovals { get; set; } = true;
     /// <summary>How long the phone may take before the coding agent asks in its normal UI instead.</summary>
@@ -1176,6 +1178,29 @@ public sealed partial class ConfigStore(string path)
             r.Shortcut = string.IsNullOrWhiteSpace(r.Shortcut) ? null : r.Shortcut.Trim();
             if (r.Page is { } page) r.Page = PageId(page);
         }
+        c.Lan.Enabled = false;
+        c.Updates.Auto = false;
+        c.Ping.Host = "";
+        c.Steam.Enabled = false;
+        c.Steam.ApiKey = null;
+        c.Discord.Enabled = false;
+        c.Discord.ClientSecret = null;
+        c.HomeAssistant.Token = null;
+        c.HomeAssistant.Url = null;
+        c.Obs.Enabled = false;
+        c.Obs.Password = null;
+        c.Controls.SpotifyClientId = null;
+        c.Controls.SpotifyRefreshToken = null;
+        c.Controls.SpotifyToken = null;
+        c.Controls.PlexUrl = null;
+        c.Controls.PlexToken = null;
+        c.Calendars.Clear();
+        c.Feeds.Clear();
+        c.Claude.PhoneApprovals = false;
+        c.Claude.ShareConversation = false;
+        c.Claude.ShareSessionTitles = false;
+        c.Claude.ExtraCredentialDirs = [];
+        c.OpenCode = new OpenCodeConfig();
         return c;
     }
 

@@ -423,7 +423,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
         catch { return null; }
     }
 
-    internal Func<HttpClient> TokenHttp = () => new() { Timeout = TimeSpan.FromSeconds(15) }; // internal for tests
+    internal Func<HttpClient> TokenHttp = () => new LocalOnlyHttpClient() { Timeout = TimeSpan.FromSeconds(15) }; // internal for tests
 
     private async Task<Tokens?> Exchange(DiscordConfig cfg, Dictionary<string, string> form, CancellationToken ct, string? scope = null)
     {
@@ -458,7 +458,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     private readonly ConcurrentDictionary<string, (byte[] Data, string Type)> _images = new();
     private long _imageBytes; // guarded by _imageLock
     private readonly Lock _imageLock = new();
-    private static readonly HttpClient ImageHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private static readonly HttpClient ImageHttp = new LocalOnlyHttpClient() { Timeout = TimeSpan.FromSeconds(10) };
 
     /// <summary>Only icons and avatars the agent itself reported (a server's icon, a member of your current call or of a favourite voice channel) are served.</summary>
     internal bool IsKnownImage(string kind, string id, string hash)

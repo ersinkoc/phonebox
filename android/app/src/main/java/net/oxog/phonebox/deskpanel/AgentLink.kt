@@ -60,7 +60,7 @@ class AgentLink(private val context: Context) {
         }
     }
 
-    @Volatile private var pcs: List<Pc> = loadPcs()
+    @Volatile private var pcs: List<Pc> = if (USB_ONLY) emptyList() else loadPcs()
     @Volatile private var activeId: String? = prefs.getString("active", null)
 
     private fun loadPcs(): List<Pc> {
@@ -314,7 +314,7 @@ class AgentLink(private val context: Context) {
     private fun usbConnection(pathAndQuery: String, pin: String? = UsbKey.pin(context)): HttpURLConnection {
         if (pin == null) throw java.io.IOException("no USB pin yet")
         val f = usbFactory?.takeIf { it.first == pin }?.second ?: pinnedFactory(pin).also { usbFactory = pin to it }
-        return (URL("$USB_BASE$pathAndQuery").openConnection() as HttpsURLConnection).apply {
+        return (URL("$USB_BASE$pathAndQuery").openConnection(java.net.Proxy.NO_PROXY) as HttpsURLConnection).apply {
             sslSocketFactory = f
             hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
             setRequestProperty("Authorization", "Bearer ${UsbKey.get(context)}")
@@ -327,6 +327,7 @@ class AgentLink(private val context: Context) {
     /** Over Wi-Fi to the active computer, or to [target] when a caller must reach one particular computer. */
     private fun wifi(method: String, pathAndQuery: String, readTimeout: Int, body: ByteArray?, contentType: String?, target: Pc? = null,
                      headers: Map<String, String> = emptyMap()): Reply? {
+        if (USB_ONLY) return null
         val pc = target ?: activePc() ?: return null
         val hosts = pc.hosts
         val token = pc.token
@@ -664,6 +665,7 @@ class AgentLink(private val context: Context) {
      * phone's language.
      */
     fun claim(link: PairLink): PairFailure? {
+        if (USB_ONLY) return PairFailure.Unreachable(link.pc, link.hosts)
         val pinned = pinnedFactory(link.fingerprint)
         var problem: PairFailure = PairFailure.Unreachable(link.pc, link.hosts)
         for (host in link.hosts) {
@@ -728,6 +730,7 @@ class AgentLink(private val context: Context) {
         // (#389, #508). Only for the pinned factories: the pinned certificate, not the host name, is the identity.
         private val PINNED_HOSTNAME_VERIFIER = javax.net.ssl.HostnameVerifier { _, _ -> true }
 
+        internal const val USB_ONLY = true
         private const val USB_BASE = "https://127.0.0.1:8765"
         /** The agent sends "state" every second, so a silent connection for this long is dead. */
         const val STREAM_READ_TIMEOUT = 8000

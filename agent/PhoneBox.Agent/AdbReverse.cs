@@ -701,7 +701,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         }
 
         string listed;
-        try { listed = await Adb(adb, ["devices"], ct); }
+        try { listed = await Adb(adb, ["devices", "-l"], ct); }
         catch (TimeoutException)
         {
             if (_restarted) { _restarted = false; log.LogWarning("adb server still does not answer after the restart"); }
@@ -710,12 +710,21 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         }
         if (_restarted) { _restarted = false; log.LogInformation("adb server answers again after the restart"); }
         _watchdog.Answered();
-        var devices = listed
-            .Split('\n').Skip(1)
-            .Select(l => l.Trim().Split('\t'))
-            .Where(p => p.Length == 2 && p[1] == "device")
-            .Select(p => p[0])
-            .ToArray();
+        var rows = listed.Split('\n').Skip(1)
+            .Select(l => l.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length >= 2 && parts[1] == "device").ToArray();
+        var devices = rows.Where(parts => parts.Skip(2).Any(field => field.StartsWith("usb:", StringComparison.Ordinal)))
+            .Select(parts => parts[0]).ToArray();
+        // Some Windows ADB versions omit the usb label. -d still selects only a physical USB device.
+        if (devices.Length == 0 && rows.Length > 0)
+        {
+            var physical = (await Adb(adb, ["-d", "get-serialno"], ct, anyExit: true)).Trim();
+            devices = rows.Where(parts => parts[0] == physical).Select(parts => parts[0]).ToArray();
+        }
+        // Explicitly select a local emulator for offline verification.
+        if (Environment.GetEnvironmentVariable("PHONEBOX_LOCAL_TEST_EMULATOR") is { } emulator &&
+            System.Text.RegularExpressions.Regex.IsMatch(emulator, "^emulator-[0-9]{4,5}$"))
+            devices = devices.Concat(rows.Where(parts => parts[0] == emulator).Select(parts => parts[0])).Distinct().ToArray();
         _all = devices;
         foreach (var gone in _setHere.Keys.Except(devices).ToList()) _setHere.Remove(gone); // unplugged: adb dropped its rule
         var settings = cfg.Get();
@@ -1069,6 +1078,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     private static async Task<string> RunAdb(ProcessStartInfo psi, CancellationToken ct, bool anyExit)
     {
         if (SessionEnding) throw new OperationCanceledException("the session is ending");
+        psi.Environment.Remove("ADB_SERVER_SOCKET");
+        psi.Environment.Remove("ANDROID_ADB_SERVER_ADDRESS");
+        psi.Environment.Remove("ANDROID_ADB_SERVER_PORT");
         psi.RedirectStandardOutput = psi.RedirectStandardError = true;
         psi.UseShellExecute = false;
         psi.CreateNoWindow = true;

@@ -674,7 +674,7 @@ W.sessions = {
   create(box) {
     const sum = h('span', 'w-sum');
     const list = h('div', 's-list', h('div', 'empty', t('sess.waitingData')));
-    box.append(h('div', 'w-head', h('span', 's-label', t('w.sessions')), sum), list);
+    box.append(h('div', 'w-head', h('span', 's-label', tp('Claude Code sessions')), sum), list);
     box.style.setProperty('--c', '#d97757');
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
@@ -802,7 +802,7 @@ W.sessions = {
     };
     return {
       update() {
-        const sessions = D.work?.sessions;
+        const sessions = D.work?.sessions?.filter((session) => session.tool === 'claude');
         if (!sessions) return;
         const counts = { waiting: 0, busy: 0, shell: 0, idle: 0 };
         sessions.forEach((s) => (counts[s.status] = (counts[s.status] || 0) + 1));
@@ -820,7 +820,7 @@ W.sessions = {
           row.type = 'button';
           row.addEventListener('click', () => openDetails(s));
           return row;
-        }) : [h('div', 'empty', t('w.noAiSessions'))];
+        }) : [h('div', 'empty', tp('No Claude Code sessions open'))];
         list.replaceChildren(...rows);
       },
     };

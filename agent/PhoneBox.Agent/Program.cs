@@ -127,11 +127,11 @@ AddMonitor<MediaMonitor>(builder.Services);
 AddMonitor<QuotaMonitor>(builder.Services);
 AddMonitor<ProcessMonitor>(builder.Services);
 AddMonitor<SessionMonitor>(builder.Services);
-AddMonitor<OpenCodeApprovals>(builder.Services);
+builder.Services.AddSingleton<OpenCodeApprovals>();
 AddMonitor<FeedMonitor>(builder.Services);
 builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
-AddMonitor<GitHubMonitor>(builder.Services);
+builder.Services.AddSingleton<GitHubMonitor>();
 AddMonitor<PingMonitor>(builder.Services);
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
@@ -282,6 +282,40 @@ var gate = new RequestGate(Port, SameOrigins, usb, activeLanPort, configStore,
 app.UseWebSockets();
 app.UseRouting();
 app.Use(gate.InvokeAsync);
+app.Use(async (ctx, next) =>
+{
+    var path = (ctx.Request.Path.Value ?? "").TrimEnd('/').ToLowerInvariant();
+    if (path is "/api/pair" or "/api/lan" or "/api/phone/install" or "/api/phone-mic/setup"
+        or "/api/update/apply" or "/api/update/check" or "/api/proxy" or "/api/obs-test"
+        or "/api/work/conversation" or "/api/claude/hook" or "/api/codex/hook"
+        or "/api/cursor/hook" or "/api/workbuddy/hook" or "/api/settings/shortcut-icon"
+        || new[] { "/api/pair/", "/api/wake/", "/api/controls/spotify/", "/api/controls/plex/",
+            "/api/controls/radio-directory/", "/api/controls/obs", "/api/discord", "/api/ha/",
+            "/api/immich/", "/api/obs", "/api/approvals" }.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal)))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    if (path == "" || path.StartsWith("/panel", StringComparison.Ordinal))
+        ctx.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'";
+    await next(ctx);
+});
+
+app.MapPost("/api/claude/local-quota", (JsonElement usage, HttpContext ctx, QuotaMonitor quota) =>
+    ctx.Connection.LocalPort != Port ? Results.StatusCode(403) :
+    quota.AcceptLocalClaudeUsage(usage) ? Results.NoContent() : Results.BadRequest());
+
+app.MapPost("/api/claude/local-session", (JsonElement update, HttpContext ctx, SessionMonitor sessions, PushStore push) =>
+{
+    if (ctx.Connection.LocalPort != Port) return Results.StatusCode(403);
+    if (!sessions.AcceptLocalClaudeSession(update, out var alert)) return Results.BadRequest();
+    if (alert)
+        push.Emit("notify", JsonSerializer.SerializeToElement(new
+        {
+            title = "Claude Code", text = "A session needs your attention", level = "warn", vibrate = true, seconds = 8
+        }));
+    return Results.NoContent();
+});
 
 app.Map("/api/trackpad", TrackpadHandler.HandleEndpoint);
 
@@ -570,7 +604,7 @@ app.MapPost("/api/phone-mic/mute", (bool? muted, PhoneMic mic) =>
 app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct) =>
 {
     if (!OperatingSystem.IsWindows()) return Results.Json(new PhoneDeviceSetup.Result(false, "The phone mic needs Windows."));
-    using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
+    using var http = new LocalOnlyHttpClient { Timeout = TimeSpan.FromMinutes(1) };
     var r = await PhoneDeviceSetup.SetupMicAsync(cfg, PhoneDeviceSetup.PlaybackDevices, (url, t) => PhoneDeviceSetup.DownloadAsync(http, url, t), ct);
     return Results.Json(r);
 });
@@ -888,7 +922,7 @@ app.MapGet("/api/state", (long? ev, HttpContext ctx) =>
 // Everything State() reads is a singleton, so the root provider will do.
 var stateFrames = new StateFrameCache(() => State(app.Services, null), new JsonSerializerOptions(JsonSerializerDefaults.Web));
 var iosStateFrames = new StateFrameCache(() => State(app.Services, null, includeAndroid: false), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor sessions, GitHubMonitor gh, SpectrumAnalyzer spectrum,
+app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor sessions, GitHubMonitor gh, SpectrumAnalyzer spectrum, QuotaMonitor quota,
     IHostApplicationLifetime life, ILogger<Program> log) =>
 {
     // Ends when the agent begins to stop, too: the server otherwise waits up to 30 s for this never-ending response
@@ -902,9 +936,10 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     ctx.Response.ContentType = "text/event-stream";
     ctx.Response.Headers["X-Accel-Buffering"] = "no";
     var opts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-    async Task Send(string name, object data)
+    Task Send(string name, object data) => SendJson(name, JsonSerializer.Serialize(data, opts));
+    async Task SendJson(string name, string json)
     {
-        await ctx.Response.WriteAsync($"event: {name}\ndata: {JsonSerializer.Serialize(data, opts)}\n\n", ct);
+        await ctx.Response.WriteAsync($"event: {name}\ndata: {json}\n\n", ct);
         await ctx.Response.Body.FlushAsync(ct);
     }
     using var wake = new SemaphoreSlim(0);
@@ -918,6 +953,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     {
         var seq = push.Seq;
         var lastWork = "";
+        var lastQuota = "";
         var next = 0L;
         var lastSpec = 0L;
         var lastState = 0L;
@@ -934,6 +970,12 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
                 if (isPhone) Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, now);
                 await ctx.Response.WriteAsync(frames.Get(push.Seq, StateSignal.Version), ct);
                 await ctx.Response.Body.FlushAsync(ct);
+                var quotaJson = JsonSerializer.Serialize(QuotaData(quota), opts);
+                if (quotaJson != lastQuota)
+                {
+                    lastQuota = quotaJson;
+                    await SendJson("quotas", quotaJson);
+                }
                 lastState = now;
             }
             if (tickDue)
@@ -942,7 +984,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
                 {
                     var work = WorkFeed.Build(sessions, gh);
                     var json = JsonSerializer.Serialize(work, opts);
-                    if (json != lastWork) { lastWork = json; await Send("work", work); }
+                    if (json != lastWork) { lastWork = json; await SendJson("work", json); }
                 }
                 next = (now / 1000 + 1) * 1000; // the next whole second, the same for every stream (see stateFrames)
             }
@@ -1188,7 +1230,7 @@ app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
     return ok ? Results.Json(audio.Current()) : Results.BadRequest();
 });
 
-app.MapGet("/api/quotas", (QuotaMonitor q) => Results.Json(new { providers = q.Snapshot(), overview = q.Overview() }));
+app.MapGet("/api/quotas", (QuotaMonitor q) => Results.Json(QuotaData(q)));
 
 app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh) => Results.Json(WorkFeed.Build(s, gh)));
 
@@ -1287,6 +1329,8 @@ if (AppRestart.Requested && (AppRestart.Executable ?? Environment.ProcessPath) i
     if (AppRestart.ServiceManaged(Environment.GetEnvironmentVariable, Environment.ProcessId, AppRestart.ParentName)) Environment.ExitCode = AppRestart.ServiceRestartCode;
     else System.Diagnostics.Process.Start(AppRestart.StartInfo(exe, args));
 }
+
+static object QuotaData(QuotaMonitor quota) => new { providers = quota.Snapshot(), overview = quota.Overview() };
 
 static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService
 {

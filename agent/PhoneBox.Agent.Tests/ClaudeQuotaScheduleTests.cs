@@ -44,6 +44,17 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
     private static QuotaProvider Claude(QuotaMonitor agent) => Assert.Single(agent.Snapshot(), p => p.Id == "claude");
 
     [Fact]
+    public void ClaudeQuotaTransportDoesNotForwardThroughRedirectsOrProxies()
+    {
+        using var transport = QuotaMonitor.CreateClaudeQuotaTransport();
+        Assert.False(transport.AllowAutoRedirect);
+        Assert.False(transport.UseProxy);
+        Assert.False(transport.UseCookies);
+        Assert.Null(transport.Credentials);
+        Assert.Null(transport.ActivityHeadersPropagator);
+    }
+
+    [Fact]
     public async Task ExtraCredentialDirsGetACardEachAndAMissingOneSaysSo()
     {
         var work = Directory.CreateDirectory(Path.Combine(_dir, "work")).FullName;
@@ -663,7 +674,9 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
             Calls++;
             LastToken = request.Headers.Authorization?.Parameter;
             OnSend?.Invoke();
+            Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal("https://api.anthropic.com/api/oauth/usage", request.RequestUri!.ToString());
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             return Task.FromResult(_next());
         }
     }

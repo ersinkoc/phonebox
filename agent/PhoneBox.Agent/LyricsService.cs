@@ -40,7 +40,7 @@ public sealed partial class LyricsService : IDisposable
         _config = config;
         _log = log;
         _clock = clock ?? (() => Environment.TickCount64);
-        _http = new HttpClient(handler ?? new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(10), AllowAutoRedirect = false })
+        _http = new LocalOnlyHttpClient(handler ?? new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(10), AllowAutoRedirect = false })
         {
             BaseAddress = new Uri(Host),
             Timeout = TimeSpan.FromSeconds(10),

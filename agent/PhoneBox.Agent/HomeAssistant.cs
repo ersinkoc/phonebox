@@ -66,7 +66,7 @@ public static class HaAddress
 /// </summary>
 public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log)
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private static readonly HttpClient Http = new LocalOnlyHttpClient() { Timeout = TimeSpan.FromSeconds(10) };
     private Dictionary<string, HaEntity> _states = [];
     private DateTime _statesAt = DateTime.MinValue;
     private string _cacheKey = "";

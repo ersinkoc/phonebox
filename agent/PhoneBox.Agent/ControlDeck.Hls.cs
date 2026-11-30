@@ -22,7 +22,7 @@ internal static class HlsPlaylist
             ConnectTimeout = TimeSpan.FromSeconds(5),
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         };
-        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(6) };
+        var client = new LocalOnlyHttpClient(handler) { Timeout = TimeSpan.FromSeconds(6) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/1.0");
         return client;
     }

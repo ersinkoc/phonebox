@@ -25,7 +25,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     private string? _error;
     private string _symbolsKey = "";
 
-    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
+    private static readonly HttpClient Http = new LocalOnlyHttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromMilliseconds(TimeoutMs), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
 
     internal StockService(ConfigStore config, ILogger<StockService> log, HttpClient http) : this(config, log)

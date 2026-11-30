@@ -183,7 +183,7 @@ public sealed partial class PhotoFrame
         get
         {
             lock (_gate)
-                return _immichHttp ??= new HttpClient(ImmichHandler ?? NewImmichHandler()) { Timeout = TimeSpan.FromSeconds(30) };
+                return _immichHttp ??= new LocalOnlyHttpClient(ImmichHandler ?? NewImmichHandler()) { Timeout = TimeSpan.FromSeconds(30) };
         }
     }
 

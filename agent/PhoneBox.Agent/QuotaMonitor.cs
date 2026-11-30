@@ -50,7 +50,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 
     private static HttpClient NewHttpClient(HttpMessageHandler handler)
     {
-        var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
+        var http = new LocalOnlyHttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
         return http;
     }
@@ -84,7 +84,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private IEnumerable<(string? Distro, string Path)> WslCredentialsPaths()
     {
         if (FindWslCredentials is not null) return FindWslCredentials().Select(p => ((string?)null, p));
-        if (config?.Get().Claude.WatchWsl != true) return [];
+        if (config?.Get().Claude is not { WatchWsl: true, AnthropicQuota: false }) return [];
         return WslHomes.Running().Select(wsl => ((string?)wsl.Distro, Path.Combine(wsl.Home, ".claude", ".credentials.json")));
     }
 
@@ -230,7 +230,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             .Select(id => id switch
             {
                 "codex" => CodexSnapshot(now, external.FirstOrDefault(p => p.Id == id)),
-                "claude" => CodexBar.Select(_claude, external.FirstOrDefault(p => p.Id == id), now),
+                "claude" => CodexBar.Select(SelectLocalClaude(now), external.FirstOrDefault(p => p.Id == id), now),
                 "grok" => GrokSelect(_grok, external.FirstOrDefault(p => p.Id == id), now),
                 _ => CodexBar.Select(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
             })
@@ -280,12 +280,99 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 
     internal enum CodexLiveOutcome { Ok, Skipped, Failed }
 
-    /// <summary>
-    /// Periodically refreshes local/CodexBar quota providers, gated cost overview and opt-in live Codex quota in the background.
-    /// </summary>
+    private volatile QuotaProvider? _desktopClaude;
+
+    private QuotaProvider? SelectLocalClaude(long now)
+    {
+        var cli = _claude;
+        var desktop = _desktopClaude;
+        if (desktop?.UpdatedAt is { } saved && saved > (cli?.UpdatedAt ?? 0))
+        {
+            var limits = desktop.Limits.Where(limit => limit.WindowSec is { } seconds && now - saved < seconds * 1000L).ToList();
+            if (limits.Count > 0) return desktop with { Limits = limits, Error = cli?.Error };
+        }
+        return cli;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await Task.WhenAll(RunUsageLoopAsync(ct), RunOverviewLoopAsync(ct), RunCodexLiveLoopAsync(ct));
+        LoadClaudeCache(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        await Task.WhenAll(WatchClaudeDesktopAsync(ct), PollAnthropicClaudeAsync(ct));
+    }
+
+    private async Task PollAnthropicClaudeAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            if (config?.Get().Claude.AnthropicQuota == true)
+            {
+                var before = _claude;
+                await ClaudeTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
+                if (!Equals(before, _claude)) StateSignal.Poke();
+            }
+            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        }
+    }
+
+    private async Task WatchClaudeDesktopAsync(CancellationToken ct)
+    {
+        var files = new Dictionary<string, (DateTime stamp, QuotaProvider? quota)>();
+        do
+        {
+            try
+            {
+                var selected = new List<QuotaProvider>();
+                foreach (var file in ClaudeDesktopQuota.Files())
+                {
+                    if (!File.Exists(file)) { files.Remove(file); continue; }
+                    var stamp = File.GetLastWriteTimeUtc(file);
+                    if (!files.TryGetValue(file, out var entry) || entry.stamp != stamp)
+                    {
+                        var reading = ClaudeDesktopQuota.Read(file, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                        if (reading is not null) files[file] = (stamp, reading);
+                        else if (entry.quota is null) continue;
+                        entry = files[file];
+                    }
+                    if (entry.quota is { } value) selected.Add(value);
+                }
+                var latest = selected.OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
+                if (!ReferenceEquals(latest, _desktopClaude))
+                {
+                    _desktopClaude = latest;
+                    StateSignal.Poke();
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log.LogDebug("Claude Desktop quota history unavailable: {Kind}", ex.GetType().Name);
+            }
+            // Check local file timestamps frequently; parse only when Claude Desktop writes a new sample.
+            await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        } while (!ct.IsCancellationRequested);
+    }
+
+    internal bool AcceptLocalClaudeUsage(JsonElement json)
+    {
+        if (json.ValueKind != JsonValueKind.Object) return false;
+        var now = DateTimeOffset.UtcNow;
+        var limits = new List<QuotaLimit>(2);
+        foreach (var (key, label, seconds) in new[] { ("five_hour", "5-hour", 18000), ("seven_day", "7-day", 604800) })
+        {
+            if (!json.TryGetProperty(key, out var window) || window.ValueKind != JsonValueKind.Object ||
+                !window.TryGetProperty("used_percentage", out var used) || used.ValueKind != JsonValueKind.Number ||
+                !used.TryGetDouble(out var percentage) || percentage is < 0 or > 100 ||
+                !window.TryGetProperty("resets_at", out var reset) || reset.ValueKind != JsonValueKind.Number ||
+                !reset.TryGetInt64(out var until) || until <= now.ToUnixTimeSeconds() || until > now.ToUnixTimeSeconds() + seconds + 3600)
+                continue;
+            limits.Add(new(label, percentage, until * 1000, seconds,
+                percentage >= 95 ? "critical" : percentage >= 80 ? "warning" : "normal"));
+        }
+        if (limits.Count == 0) return false;
+        var reading = new QuotaProvider("claude", "Claude", "Claude Code", limits, null, now.ToUnixTimeMilliseconds(), null);
+        _claude = reading;
+        SaveClaudeCache(reading);
+        StateSignal.Poke();
+        return true;
     }
 
     private async Task RunCodexLiveLoopAsync(CancellationToken ct)
@@ -379,7 +466,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     /// The last successful Claude reading, so a restart (an update) or a stretch of 429s shows the last values with
     /// their age instead of nothing. Only usage percentages and reset times; no token.
     /// </summary>
-    internal string ClaudeCachePath { get; init; } = Path.Combine(AppPaths.LocalDir, "claude-quota.json");
+    internal string ClaudeCachePath { get; init; } = Path.Combine(config?.DataDir ?? AppPaths.LocalDir, "claude-quota.json");
 
     /// <summary>A cached reading older than this is not shown any more.</summary>
     private const long ClaudeCacheMaxAgeMs = 7L * 24 * 3600 * 1000;
@@ -687,6 +774,21 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 
     private const string RefusedMessage = "Anthropic did not accept the sign-in; it will refresh when Claude Code runs";
 
+    private static readonly HttpClient ClaudeQuotaHttp = new(CreateClaudeQuotaTransport())
+    {
+        Timeout = TimeSpan.FromSeconds(15),
+        MaxResponseContentBufferSize = 128 * 1024,
+    };
+
+    internal static SocketsHttpHandler CreateClaudeQuotaTransport() => new()
+    {
+        AllowAutoRedirect = false,
+        UseProxy = false,
+        UseCookies = false,
+        ActivityHeadersPropagator = null,
+        ConnectCallback = (ctx, ct) => ConnectIpv4First(ctx.DnsEndPoint, ct),
+    };
+
     /// <summary>Sends the one request and sets <see cref="_claude"/> from its answer.</summary>
     private async Task<(ClaudeResult, TimeSpan?)> FetchClaude(string plan, string token, long nowMs, CancellationToken ct)
     {
@@ -695,7 +797,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-            using var res = await Http.SendAsync(req, ct);
+            using var testClient = HttpHandler is null ? null : new HttpClient(HttpHandler, disposeHandler: false);
+            using var res = await (testClient ?? ClaudeQuotaHttp).SendAsync(req, ct);
             _claudeOffline = 0;
             if (res.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
                 // Asking again before Retry-After only keeps the limit in place, so wait at least that long.
@@ -730,7 +833,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 _claude = Keep(plan, "Anthropic sent a quota reply this version doesn't recognize");
                 return (ClaudeResult.Unrecognized, null);
             }
-            _claude = new QuotaProvider("claude", "Claude", plan, limits, extra, nowMs, null);
+            _claude = new QuotaProvider("claude", "Claude", plan, limits, extra, nowMs, null, Source: "anthropic");
             SaveClaudeCache(_claude);
             return (ClaudeResult.Ok, null);
         }
@@ -739,15 +842,15 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         {
             // the request never reached the server: show it only once the quick retries are used up, or when there is
             // no reading to show instead
-            log.LogDebug("claude quota: {Msg}", ex.Message);
+            log.LogDebug("Claude quota connection failed: {Kind}", ex.HttpRequestError);
             if (++_claudeOffline > ClaudeOfflineRetries || _claude is not { Limits.Count: > 0 })
-                _claude = Keep(plan, "Could not reach Anthropic: " + ex.Message);
+                _claude = Keep(plan, "Could not reach Anthropic");
             return (ClaudeResult.Offline, null);
         }
         catch (Exception ex)
         {
-            log.LogDebug("claude quota: {Msg}", ex.Message);
-            _claude = Keep(plan, "Could not fetch quota: " + ex.Message);
+            log.LogDebug("Claude quota request failed: {Kind}", ex.GetType().Name);
+            _claude = Keep(plan, "Could not fetch Claude quota");
             return (ClaudeResult.Failed, null);
         }
     }

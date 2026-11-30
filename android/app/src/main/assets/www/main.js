@@ -2970,8 +2970,19 @@ export async function loadCalendar() {
   } catch (_) {}
 }
 
+let quotaEpoch = 0;
+function applyQuotas(quotas) {
+  quotaEpoch++;
+  D.quotas = quotas;
+  emit('quotas');
+}
+
 export async function loadQuotas() {
-  try { D.quotas = await api('/quotas'); emit('quotas'); } catch (_) {}
+  const stamp = ++quotaEpoch;
+  try {
+    const quotas = await api('/quotas');
+    if (stamp === quotaEpoch) applyQuotas(quotas);
+  } catch (_) {}
 }
 
 let workEpoch = 0;
@@ -3126,6 +3137,7 @@ window.onAgentStream = (event, data) => {
   try { d = JSON.parse(data); } catch (_) { return; }
   if (event === 'state') { applyState(d); for (const e of evPre || []) evOffer(e); evPre = null; }
   else if (event === 'work') applyWork(d);
+  else if (event === 'quotas') applyQuotas(d);
   else if (event === 'spectrum') window.dispatchEvent(new CustomEvent('phonebox-spectrum', { detail: d }));
   else if (event === 'event') { if (evPre) { evPre.push(d); if (evPre.length > 100) evPre.shift(); } else evOffer(d); }
 };

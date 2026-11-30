@@ -63,7 +63,7 @@ public static class WidgetFeedProxy
                 throw last ?? new HttpRequestException("Could not connect to feed host");
             },
         };
-        return new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+        return new LocalOnlyHttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
     }
 
     public static bool TryValidateTarget(string? rawUrl, out Uri? target)

@@ -45,8 +45,8 @@ public sealed class FeedMonitor(ConfigStore config, ILogger<FeedMonitor> log) : 
     // two clients, so a pooled connection opened for a local host can never serve a request that must stay public
     private HttpClient? _public, _local;
     private HttpClient Client(bool local) => local
-        ? _local ??= new HttpClient(Handler ?? FeedHttp.CreateHandler(allowPrivate: true), disposeHandler: Handler is null) { Timeout = Timeout.InfiniteTimeSpan }
-        : _public ??= new HttpClient(Handler ?? FeedHttp.CreateHandler(allowPrivate: false), disposeHandler: Handler is null) { Timeout = Timeout.InfiniteTimeSpan };
+        ? _local ??= new LocalOnlyHttpClient(Handler ?? FeedHttp.CreateHandler(allowPrivate: true), disposeHandler: Handler is null) { Timeout = Timeout.InfiniteTimeSpan }
+        : _public ??= new LocalOnlyHttpClient(Handler ?? FeedHttp.CreateHandler(allowPrivate: false), disposeHandler: Handler is null) { Timeout = Timeout.InfiniteTimeSpan };
 
     private sealed class FeedState
     {

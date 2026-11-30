@@ -543,43 +543,11 @@ public sealed partial class ControlDeck : BackgroundService
                 if (op == "stop") _native.StopSound(action.Id);
                 else _native.Play(action.Id, action.Target, action.Device, Math.Clamp(action.Value, 0, 100));
                 return new(true);
-            case "radio":
-                return await RunWithMediaFocusAsync(async token =>
-                {
-                    // a tap on a playing station card stops it ("toggle"); a profile ("") always starts it
-                    if (op == "stop" || (op == "toggle" && IsRadioPlaying(action)))
-                    {
-                        StopRadio(action.Id, clearLast: true);
-                        return new DeckResult(true);
-                    }
-                    var current = _config.Get().Controls.Actions.FirstOrDefault(a => a.Kind == "radio" && a.Id == action.Id);
-                    if (current is null) return new DeckResult(false, "Choose a configured control in desktop settings");
-                    if (!current.Enabled) return new DeckResult(false, "Control is disabled");
-                    var started = await StartRadioAndPauseMediaCoreAsync(current, token);
-                    return new DeckResult(started, started ? null : "Radio stream is unavailable");
-                }, ct);
             case "midi":
                 if (!int.TryParse(action.Device, out var port)) return new(false, "Choose a MIDI output port");
                 _native.Midi(port, action.Target, value ?? action.Value); return new(true);
-            case "osc":
-                await SendOsc(action.Device ?? "", action.Target, value ?? action.Value, ct); return new(true);
-            case "workflow": return await Workflow(action, ct);
-            case "playlist":
-                if (_spotify is null) return new(false, "Spotify is unavailable");
-                return await RunWithMediaFocusAsync(async token =>
-                {
-                    var res = await _spotify.Act("playlist", action.Id, token);
-                    if (res.Ok) StopAllRadios(clearLast: true);
-                    return res;
-                }, ct);
-            case "plex-playlist":
-                if (_plex is null) return new(false, "Plex is unavailable");
-                return await RunWithMediaFocusAsync(async token =>
-                {
-                    var res = await _plex.Act("playlist", action.Id, token);
-                    if (res.Ok) StopAllRadios(clearLast: true);
-                    return res;
-                }, ct);
+            case "radio": case "osc": case "workflow": case "playlist": case "plex-playlist":
+                return new(false, "Network actions are disabled in this build.");
             case "audio-route": return await RouteAudio(action, ct);
             case "mixer": case "mixer-mute": return MixerAction(action, value);
             default:

@@ -95,7 +95,7 @@ public sealed class OpenCodeApprovals : BackgroundService
         _log = log;
         _clock = clock ?? TimeProvider.System;
         _servicePaths = servicePaths;
-        _http = new HttpClient(http ?? new HttpClientHandler()) { Timeout = HttpTimeout };
+        _http = new LocalOnlyHttpClient(http ?? new HttpClientHandler()) { Timeout = HttpTimeout };
     }
 
     private (bool Enabled, bool OnlyWhenAway, int TimeoutSec, bool WatchWsl, int CountdownSec) Settings =>

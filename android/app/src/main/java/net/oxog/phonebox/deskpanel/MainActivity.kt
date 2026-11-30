@@ -482,9 +482,12 @@ class MainActivity : Activity(), SensorEventListener {
                 if (r != null && !request.isForMainFrame && r.mimeType in DOCUMENT_TYPES) return FORBIDDEN()
                 // The panel's own host never goes to the network: over plain http someone on the network could answer
                 // it, and such a page would run in the panel's origin (with the bridge key).
-                if (r == null && url.host == ASSET_HOST) return FORBIDDEN()
-                return r
+                // Keep missing assets and external widget content off the network.
+                return r ?: FORBIDDEN()
             }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                request.url.host != ASSET_HOST
 
             // Old WebView without document-start scripts: hand the bridge key to the main frame only (evaluateJavascript
             // never runs in iframes), and only when it shows the panel. Bridge calls before it arrives get nothing.
@@ -514,6 +517,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** A pairing link from the computer's QR code (Settings › Wi-Fi › Pair a phone over Wi-Fi): ask, then pair. */
     private fun handlePairingLink(intent: Intent?) {
+        if (AgentLink.USB_ONLY) return
         val pairing = AgentLink.PairLink.parse(intent?.data) ?: return
         intent?.data = null // not again after a configuration change
         val context = pairingContext()

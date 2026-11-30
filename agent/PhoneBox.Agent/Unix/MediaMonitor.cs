@@ -466,7 +466,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
                 throw last ?? new HttpRequestException("Could not connect to cover art host");
             },
         };
-        return new HttpClient(handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(5) };
+        return new LocalOnlyHttpClient(handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(5) };
     }
 
     internal static string? SniffImageMime(ReadOnlySpan<byte> bytes)

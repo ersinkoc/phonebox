@@ -17,7 +17,7 @@ public sealed record CalendarSnapshot(IReadOnlyList<CalendarEvent> Events, long 
 public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor> log) : BackgroundService
 {
     private const int DaysAhead = 14;
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private static readonly HttpClient Http = new LocalOnlyHttpClient() { Timeout = TimeSpan.FromSeconds(20) };
     private volatile CalendarSnapshot _snap = new([], 0, []);
     private string _sourcesKey = "";
 

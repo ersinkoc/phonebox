@@ -25,11 +25,11 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private static readonly string ExeName = OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent";
     private static readonly string Downloads = Path.Combine(AppPaths.LocalDir, "updates");
     internal string DownloadsDir { get; init; } = Downloads;
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(5) };
+    private readonly HttpClient _http = new LocalOnlyHttpClient() { Timeout = TimeSpan.FromMinutes(5) };
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    private Release? _latest;
-    private long? _lastCheck;
+    private Release? _latest = null;
+    private long? _lastCheck = null;
     private string _state = "idle";
     private string? _error;
     // phones whose app update failed for _phoneRetryFor; kept apart from AppVersion, which any phone's request sets
@@ -93,59 +93,11 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             _lastCheck, _state, _error);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken ct)
-    {
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
-        _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        CleanupOldFiles();
-        if (RunningInBundle) CleanupBundleLeftovers(BundleDir(AppContext.BaseDirectory)!);
-        if (RunningInstalled) RemoveFrameworkDependentLeftovers(InstallDir, SingleFile);
-        await Task.Delay(TimeSpan.FromSeconds(20), ct);
-        var nextCheck = DateTime.MinValue;
-        while (!ct.IsCancellationRequested)
-        {
-            if (DateTime.UtcNow >= nextCheck)
-            {
-                await CheckAsync(ct);
-                // a failed check (GitHub answering 504 now and then) is retried soon instead of in 6 hours
-                nextCheck = DateTime.UtcNow + (_error?.StartsWith("Update check failed") == true ? TimeSpan.FromMinutes(15) : TimeSpan.FromHours(6));
-            }
-            if (cfg.Get().Updates.Auto) await ApplyAsync(ct, automatic: true);
-            await Task.Delay(TimeSpan.FromMinutes(1), ct);
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken ct) => Task.CompletedTask;
 
-    public async Task CheckAsync(CancellationToken ct = default)
-    {
-        await _gate.WaitAsync(ct);
-        try { await CheckCoreAsync(ct); }
-        finally { _gate.Release(); }
-    }
+    public Task CheckAsync(CancellationToken ct = default) => Task.CompletedTask;
 
-    /// <summary>The check itself; the caller holds <see cref="_gate"/> (it is not reentrant).</summary>
-    private async Task CheckCoreAsync(CancellationToken ct)
-    {
-        try
-        {
-            _state = "checking";
-            var repo = cfg.Get().Updates.Repo;
-            using var doc = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
-            var r = doc.RootElement;
-            foreach (var a in r.GetProperty("assets").EnumerateArray())
-                if (a.GetProperty("browser_download_url").GetString() is { } url && a.TryGetProperty("url", out var api) && api.GetString() is { } apiUrl)
-                    _apiUrls[url] = apiUrl;
-            _latest = SelectAssets(r, AppPaths.Rid);
-            _lastCheck = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            _error = null;
-            _state = "idle";
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex)
-        {
-            _error = "Update check failed: " + ex.Message;
-            _state = "idle";
-        }
-    }
+    private Task CheckCoreAsync(CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>Installs whatever is newer: the phone app first (needs USB), then the agent (restarts it).</summary>
     /// <param name="automatic">Called by the once-a-minute loop: an app update that already failed for this release is not tried again by itself.</param>
@@ -503,65 +455,23 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         {
             // github.com's download links sometimes answer 504 while the API serves the same file fine
             log.LogInformation("download of {Name} failed ({Msg}); trying the GitHub API", name, ex.Message);
-            try { await DownloadToAsync(api, "application/octet-stream", tmp, ct); }
-            catch (Exception ex2) when (Transient(ex2, ct))
-            {
-                var token = await GhTokenAsync(ct);
-                if (token is null) throw;
-                await DownloadToAsync(api, "application/octet-stream", tmp, ct, token);
-            }
+            await DownloadToAsync(api, "application/octet-stream", tmp, ct);
         }
         File.Move(tmp, path, true);
         return path;
-    }
-
-    /// <summary>
-    /// GET on api.github.com. GitHub sometimes answers anonymous requests with 503 / 504 while it serves signed-in ones;
-    /// then the request is repeated with the GitHub CLI's token, if gh is installed and signed in. The token is sent to
-    /// api.github.com only (.NET drops the Authorization header when it follows a redirect to the download host).
-    /// </summary>
-    private async Task<string> ApiStringAsync(string url, CancellationToken ct)
-    {
-        try { return await _http.GetStringAsync(url, ct); }
-        catch (Exception ex) when (Transient(ex, ct))
-        {
-            var token = await GhTokenAsync(ct);
-            if (token is null) throw;
-            log.LogInformation("GitHub API without a token failed ({Msg}); retrying with the gh CLI's token", ex.Message);
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            if (IsGitHubApi(url)) req.Headers.Authorization = new("Bearer", token);
-            using var res = await _http.SendAsync(req, ct);
-            res.EnsureSuccessStatusCode();
-            return await res.Content.ReadAsStringAsync(ct);
-        }
     }
 
     /// <summary>A failed request worth another route: an HTTP error or HttpClient's own timeout (not our cancellation).</summary>
     public static bool Transient(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested);
 
-    /// <summary>The only host the GitHub CLI's token is ever sent to.</summary>
+    /// <summary>Identifies GitHub's API origin.</summary>
     public static bool IsGitHubApi(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>The GitHub CLI's token (gh auth token), or null when gh is missing or not signed in.</summary>
-    private static async Task<string?> GhTokenAsync(CancellationToken ct)
-    {
-        try
-        {
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromSeconds(10));
-            var t = (await GitHubMonitor.Gh(["auth", "token"], cts.Token)).Trim();
-            return t.Length > 0 && !t.Contains(' ') ? t : null;
-        }
-        catch (Exception) when (!ct.IsCancellationRequested) { return null; }
-    }
-
-    private async Task DownloadToAsync(string url, string? accept, string file, CancellationToken ct, string? token = null)
+    private async Task DownloadToAsync(string url, string? accept, string file, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
         if (accept is not null) { req.Headers.Accept.Clear(); req.Headers.Accept.ParseAdd(accept); }
-        if (token is not null && IsGitHubApi(url)) req.Headers.Authorization = new("Bearer", token);
         using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
         await using var src = await res.Content.ReadAsStreamAsync(ct);

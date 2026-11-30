@@ -49,7 +49,7 @@ internal sealed class RadioLogoCache : IDisposable
                 UseProxy = false,
                 ConnectCallback = ConnectPublicEndpointAsync,
             };
-            _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(6) };
+            _http = new LocalOnlyHttpClient(handler) { Timeout = TimeSpan.FromSeconds(6) };
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
             _ownsHttp = true;
         }
