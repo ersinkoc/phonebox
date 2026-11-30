@@ -34,6 +34,20 @@ test('Connect keeps the section open and shows the sign-in link under its button
   await expect(link).toBeInViewport();
 });
 
+test('a refused copy selects the address instead of saying Copied', async ({ page }) => {
+  await openSpotify(page);
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); });
+  await page.locator('#spotifyRedirect').click();
+  await expect.poll(() => page.evaluate(() => String(getSelection()))).toMatch(/\/api\/controls\/spotify\/callback$/);
+  await expect(page.locator('#toast')).not.toContainText('Copied');
+});
+
+test('an error that needs a reconnection is shown as it is', async ({ page }) => {
+  await openSpotify(page, { connected: false, error: 'Spotify authorization failed; reconnect from desktop settings' });
+  await page.locator('#spotifyConn').getByRole('button', { name: 'Check Spotify connection' }).click();
+  await expect(page.locator('#spotifyResult')).toHaveText('Spotify authorization failed; reconnect from desktop settings');
+});
+
 test('a check without a connection says Not connected, not to go to desktop settings', async ({ page }) => {
   await openSpotify(page, { connected: false, error: 'Connect Spotify in desktop settings' });
   await page.locator('#spotifyConn').getByRole('button', { name: 'Check Spotify connection' }).click();
