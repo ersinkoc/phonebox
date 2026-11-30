@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Claude Code in WSL: with **Also watch Claude Code in WSL** on, *Install hook* also writes PhoneBox's hooks into the
+  running distros' `~/.claude/settings.json` (only where `~/.claude` exists; a stopped distro is never started), so
+  permission cards, withdrawing a card answered in the terminal and **Reply from the phone** work there too. The
+  hook reaches the agent on `127.0.0.1`, which needs WSL's mirrored networking; *Remove hook* takes them out again,
+  and a symlinked file is never written through (#876, #824, [jonathandbdb](https://github.com/jonathandbdb)).
+
 ## 0.10.3 — 2026-11-30
 
 - Settings: **Connect Spotify** no longer looks like it does nothing. Saving rebuilt the section, which closed the
