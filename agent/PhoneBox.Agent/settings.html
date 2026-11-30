@@ -5318,13 +5318,17 @@ function applyFocus(route) {
   crumb.replaceChildren(...(route
     ? [h('span', {}, areaTitle(route.area)), h('span', { style: { opacity: '.5' } }, ' › '), h('b', {}, card ? cardTitle(card) : '')]
     : []));
+  // keyboard and screen readers land on the setting the address names, not back at the top of the page
+  if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); }
 }
 
 function markIndex() {
   const r = currentRoute();
   const open = !r.legacy && r.area !== 'layout' ? r.slug : (r.legacy || 'pages');
   document.querySelectorAll('#nav a').forEach((a) => {
-    a.classList.toggle('on', r.legacy || r.area === 'layout' ? a.dataset.section === open : a.dataset.slug === open);
+    const current = r.legacy || r.area === 'layout' ? a.dataset.section === open : a.dataset.slug === open;
+    a.classList.toggle('on', current);
+    if (current) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
 
