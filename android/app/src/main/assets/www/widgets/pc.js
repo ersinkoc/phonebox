@@ -138,9 +138,17 @@ W.html = {
 // "kiosk" adds ?kiosk, which kiosk-mode (a Home Assistant add-on) reads to hide the header and the sidebar in this
 // frame only; without kiosk-mode it does nothing.
 const HA_DASH_PATH = /^[\w.~-]+(\/[\w.~-]+)*$/;
+// A dashboard that is open when the panel builds its pages again (the phone turned upright or back, a page or the
+// language changed) moves to the new widget instead of loading and signing in again: destroy() parks its frame, and
+// the widget built for the same place takes it. moveBefore() moves a frame without reloading it (Chromium 133 and
+// later); a WebView without it loads the dashboard again, as before.
+const haParked = new Map(); // "page id / widget id" -> { frame, shown, due }
+let haParking = null;
+const framesMove = typeof Element !== 'undefined' && typeof Element.prototype.moveBefore === 'function';
+
 W.hadash = {
   needs: [],
-  create(box, { o, page }) {
+  create(box, { o, page, w }) {
     if (o.transparent !== false) box.classList.add('bare-html');
     const own = httpUrl(o.address);
     // read on each check: the other addresses of a .local name may change without the page being built again
@@ -181,8 +189,36 @@ W.hadash = {
       due = Date.now() + (up ? 60000 : 15000);
       timer = setTimeout(check, 1000);
     };
+    const parkKey = framesMove && page?.id != null && w?.id != null ? page.id + ' / ' + w.id : '';
+    const parked = parkKey ? haParked.get(parkKey) : null;
+    if (parked) {
+      haParked.delete(parkKey);
+      // after the build: the new box is in the page by then
+      queueMicrotask(() => {
+        const same = parked.frame.getAttribute('src') === parked.shown + dashboard + query && addresses().includes(parked.shown);
+        try {
+          if (gone || frame || !same || !box.isConnected) throw new Error('not taken');
+          box.replaceChildren();
+          box.classList.add('url-html');
+          box.moveBefore(parked.frame, null);
+          frame = parked.frame; shown = parked.shown; due = parked.due;
+        } catch (_) { parked.frame.remove(); }
+      });
+    }
     check();
-    return { update() {}, destroy() { gone = true; clearTimeout(timer); } };
+    return {
+      update() {},
+      destroy() {
+        gone = true; clearTimeout(timer);
+        if (!parkKey || !frame?.isConnected) return;
+        if (!haParking?.isConnected) { haParking = h('div', 'ha-parking'); haParking.hidden = true; document.body.append(haParking); }
+        try { haParking.moveBefore(frame, null); } catch (_) { return; }
+        const entry = { frame, shown, due };
+        haParked.set(parkKey, entry);
+        // not taken by the build that follows (the widget or its page is gone): let it go
+        setTimeout(() => { if (haParked.get(parkKey) === entry) { haParked.delete(parkKey); frame.remove(); } }, 0);
+      },
+    };
   },
 };
 

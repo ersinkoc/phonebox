@@ -183,13 +183,15 @@ test('new addresses to try for Home Assistant keep an open dashboard loaded', as
     await page.waitForTimeout(1500);
     await expect(frame).toHaveAttribute('data-mark', 'first');
   }
-  // a new address is a new dashboard: the page is built again
-  await page.evaluate(async () => {
+  // another address is another dashboard: it opens from there (the same server under another name here)
+  const other = server.includes('127.0.0.1') ? server.replace('127.0.0.1', 'localhost') : server.replace('localhost', '127.0.0.1');
+  await page.evaluate(async (url) => {
     const c = JSON.parse(localStorage.getItem('pb-demo-config'));
-    c.homeAssistant.url = c.homeAssistant.url + '/';
+    c.homeAssistant.url = url;
     localStorage.setItem('pb-demo-config', JSON.stringify(c));
     await fetch('/agent/api/refresh', { method: 'POST' });
-  });
+  }, other);
+  await expect(frame).toHaveAttribute('src', other + '/desk-panel/home?kiosk');
   await expect(frame).not.toHaveAttribute('data-mark', 'first');
 });
 
@@ -201,5 +203,45 @@ test('held upright, the dashboard\'s frame is taller than wide, so the dashboard
   await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
   const size = await frame.evaluate((f) => [f.clientWidth, f.clientHeight]);
   expect(size[1]).toBeGreaterThan(size[0] * 1.05);
+  await page.close();
+});
+
+test('turning the phone upright and back keeps the open dashboard loaded', async ({ browser, baseURL }) => {
+  const server = new URL(baseURL).origin;
+  const page = await browser.newPage({ viewport: { width: 780, height: 360 } });
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null });
+  const frame = page.locator('.w-hadash iframe');
+  await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
+  // a mark inside the dashboard's own page: it is gone if the frame loads again
+  await expect.poll(() => frame.evaluate((f) => { try { f.contentWindow.pbMark = 'loaded once'; return true; } catch (_) { return false; } })).toBe(true);
+  const area = () => page.locator('.w-hadash').evaluate((b) => b.style.gridArea);
+  const landscape = await area();
+  for (const size of [{ width: 360, height: 780 }, { width: 780, height: 360 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(area).not.toBe(size.width < size.height ? landscape : 'x');
+    await page.waitForTimeout(300);
+    await expect(page.locator('.w-hadash iframe')).toHaveCount(1);
+    expect(await frame.evaluate((f) => f.contentWindow.pbMark)).toBe('loaded once');
+  }
+  expect(await area()).toBe(landscape);
+  await expect(page.locator('.ha-parking iframe')).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+test('without moveBefore a rebuilt page loads the dashboard again, as before', async ({ browser, baseURL }) => {
+  const server = new URL(baseURL).origin;
+  const page = await browser.newPage({ viewport: { width: 780, height: 360 } });
+  await page.addInitScript(() => { delete Element.prototype.moveBefore; });
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await open(page, '/panel/', { dashboard: 'desk-panel/home' }, { url: server, token: null });
+  const frame = page.locator('.w-hadash iframe');
+  await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect(frame).toHaveAttribute('src', server + '/desk-panel/home?kiosk');
+  await expect(page.locator('.w-hadash iframe')).toHaveCount(1);
+  await expect(page.locator('.ha-parking')).toHaveCount(0);
+  expect(errors).toEqual([]);
   await page.close();
 });
