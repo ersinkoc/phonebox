@@ -449,8 +449,9 @@ nav a.on::before { color: var(--accent); }
 /* settings index: the whole list stays on screen while one setting is open */
 .layout { grid-template-columns: 288px minmax(0, 1fr); }
 /* the index is taller than the window: it scrolls inside its column, so opening a setting keeps the list where it was */
-/* 85 = the 61 px sticky header above + the layout's 24 px padding: the column ends at the window's bottom edge, at any height */
-#nav { position: sticky; top: 61px; align-self: start; max-height: calc(100vh - 85px); overflow-y: auto; overscroll-behavior: contain; }
+/* the column starts under the sticky header and ends at the window's bottom edge; --hdr-h is the header's measured
+   height, so a taller header on a touch screen pushes the list down instead of covering it */
+#nav { position: sticky; top: var(--hdr-h, 61px); align-self: start; max-height: calc(100vh - var(--hdr-h, 61px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
 .idx-filter { position: relative; margin-bottom: 12px; }
 .idx-filter input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; padding-inline-start: 30px; font-size: 13px; }
 .idx-filter input:focus { border-color: var(--accent); }
@@ -4739,6 +4740,7 @@ function applyLanguageUi(langPref) {
   if ($('advancedVersionLabel')) $('advancedVersionLabel').textContent = tc('Version');
   document.querySelector('[data-bind="adbPath"]').placeholder = tc('auto-detected');
   fitLeads(); // translated intros can be shorter or longer than the old text
+  measureHeader(); // and the header's buttons are words too
 }
 
 function bindLanguage() {
@@ -5365,7 +5367,10 @@ function markIndex() {
 function revealIndexRow(row) {
   const nav = $('nav');
   if (!nav || nav.scrollHeight <= nav.clientHeight) return;
-  const pad = 8, top = row.offsetTop, bottom = top + row.offsetHeight;
+  // the row's place inside the column, from the boxes: offsetTop measures against whichever ancestor is positioned, and
+  // the column is not positioned when it is stacked
+  const navBox = nav.getBoundingClientRect();
+  const pad = 8, top = row.getBoundingClientRect().top - navBox.top + nav.scrollTop, bottom = top + row.offsetHeight;
   if (top - pad < nav.scrollTop) nav.scrollTop = Math.max(0, top - pad);
   else if (bottom + pad > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + pad - nav.clientHeight;
 }
@@ -5412,10 +5417,19 @@ function route({ keepView = false } = {}) {
   fitLeads();
 }
 window.addEventListener('hashchange', () => route());
+// the sticky header's height is measured, not assumed: the index starts under it and ends at the window's bottom edge
+function measureHeader() {
+  const hdr = $('hdr');
+  if (hdr) document.documentElement.style.setProperty('--hdr-h', hdr.offsetHeight + 'px');
+}
+window.addEventListener('resize', measureHeader);
+// the header grows on its own too: its buttons appear and its words change with the language
+if (window.ResizeObserver && $('hdr')) new ResizeObserver(measureHeader).observe($('hdr'));
 bindIndex();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
 buildIndex();
 route();
+measureHeader();
 fitLeads();
 load();
 setInterval(loadInfo, 5000);

@@ -320,6 +320,18 @@ test('an index row carries no icon box, and the open entry stays in the column',
   expect(box2.bottom, 'the column must end above the window edge').toBeLessThanOrEqual(box2.window);
 });
 
+test('the column follows the header when the header grows', async ({ page }) => {
+  // above 800 px the header still sticks and its buttons wrap onto a second line at 820: a fixed offset would leave the
+  // filter under it
+  await page.setViewportSize({ width: 820, height: 700 });
+  await page.goto('/settings/#s/layout'); // the list's own scroll is not part of this: the column is at its top
+  await expect.poll(() => page.evaluate(() => document.getElementById('hdr').offsetHeight)).toBeGreaterThan(61);
+  const header = await page.evaluate(() => document.getElementById('hdr').offsetHeight);
+  await expect(page.locator('#nav'), 'the column starts under the header, whatever its height').toHaveCSS('top', `${header}px`);
+  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.idx-filter input').getBoundingClientRect().top)))
+    .toBeGreaterThanOrEqual(await page.evaluate(() => Math.round(document.getElementById('hdr').getBoundingClientRect().bottom) - 1));
+});
+
 test('stacked at a narrow width, the setting that opens is on screen', async ({ page }) => {
   for (const [width, height] of [[780, 740], [512, 900]]) {
     await page.setViewportSize({ width, height });
@@ -329,6 +341,26 @@ test('stacked at a narrow width, the setting that opens is on screen', async ({ 
     expect(box.y, `at ${width}px the card must not start a screen away`).toBeLessThan(height);
     const navLimit = await page.evaluate(() => getComputedStyle(document.getElementById('nav')).maxHeight);
     expect(navLimit, 'the stacked index keeps a height limit').not.toBe('none');
+    // the row of the setting that opened is brought inside the stacked column, which is shorter than the list
+    const gaps = await page.evaluate(() => {
+      const nav = document.getElementById('nav');
+      const on = nav.querySelector('a.on');
+      const nb = nav.getBoundingClientRect(), rb = on.getBoundingClientRect();
+      return { above: Math.round(rb.top - nb.top), below: Math.round(nb.bottom - rb.bottom) };
+    });
+    expect(gaps.above, `at ${width}px the open row must not sit above the column`).toBeGreaterThanOrEqual(-1);
+    expect(gaps.below, `at ${width}px the open row must not sit below the column`).toBeGreaterThanOrEqual(-1);
+    // a second setting, opened while the column is already scrolled: the row that opens is the one brought into view
+    await page.evaluate(() => { location.hash = '#s/system/updates'; });
+    await page.evaluate(() => { location.hash = '#s/connections/mqtt'; });
+    await expect(page.locator('#nav a[data-slug="mqtt"]')).toHaveClass(/on/);
+    const second = await page.evaluate(() => {
+      const nav = document.getElementById('nav');
+      const nb = nav.getBoundingClientRect(), rb = nav.querySelector('a.on').getBoundingClientRect();
+      return { above: Math.round(rb.top - nb.top), below: Math.round(nb.bottom - rb.bottom) };
+    });
+    expect(second.above, `at ${width}px the second open row must not sit above the column`).toBeGreaterThanOrEqual(-1);
+    expect(second.below, `at ${width}px the second open row must not sit below the column`).toBeGreaterThanOrEqual(-1);
   }
 });
 
