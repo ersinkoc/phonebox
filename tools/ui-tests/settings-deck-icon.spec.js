@@ -5,21 +5,26 @@ const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" 
 
 /** Opens Settings › Shortcuts with two keys ("up" has an uploaded picture, "plain" has none) and records every request
  *  the page makes for a shortcut's picture. The settings go in through the page's own Apply-JSON path: the picture
- *  requests have to be watched from a fetch installed after the demo's, which answers every /api path it knows. */
-async function openSettings(page, holdPicture = false) {
+ *  requests have to be watched from a fetch installed after the demo's, which answers every /api path it knows. The
+ *  agent's own answer to "which keys have an upload" is stubbed too, since the grid asks that before any picture. */
+async function openSettings(page, holdPicture = false, pictureBody = PICTURE) {
   await page.goto('/settings/#shortcuts');
   // the page reads its settings asynchronously and renders the grid at the end: pasting before that would be undone
   await page.waitForFunction(() => document.querySelectorAll('#deck .key:not(.add)').length > 0);
-  await page.evaluate(async ([picture, hold]) => {
+  await page.evaluate(async ([picture, hold, body]) => {
     const real = window.fetch.bind(window);
     window.__iconRequests = [];
+    // the agent says which keys have an upload (iconUpload in /api/config); only those may be asked for a picture
+    const uploads = { config: { shortcuts: [{ id: 'up', iconUpload: true }, { id: 'plain', iconUpload: false }] } };
     window.fetch = (url, options) => {
       const target = String(url);
+      if (target.includes('/api/config')) return Promise.resolve(new Response(JSON.stringify(uploads), { headers: { 'Content-Type': 'application/json' } }));
       if (!target.includes('/api/shortcuts/icon')) return real(url, options);
       const q = new URL(target, location.href).searchParams;
       window.__iconRequests.push({ id: q.get('id'), upload: q.get('upload') });
       if (q.get('upload') === 'true' && q.get('id') === 'up') {
-        const answer = () => new Response(picture, { headers: { 'Content-Type': 'image/svg+xml' } });
+        // `body` is what the agent sends: the picture, or bytes the browser cannot decode as an image
+        const answer = () => new Response(body, { headers: { 'Content-Type': 'image/svg+xml' } });
         // hold=true keeps the picture on its way until the test releases it, so a card can be rebuilt mid-flight
         if (hold) return new Promise((resolve) => { window.__releasePicture = () => resolve(answer()); });
         return Promise.resolve(answer());
@@ -33,7 +38,7 @@ async function openSettings(page, holdPicture = false) {
     ];
     document.getElementById('json').value = JSON.stringify(cfg);
     document.getElementById('applyJson').click();
-  }, [PICTURE, holdPicture]);
+  }, [PICTURE, holdPicture, pictureBody]);
   await expect(page.locator('#deck .key:not(.add)')).toHaveCount(2);
   return page.locator('#deck .key:not(.add)');
 }
@@ -48,18 +53,20 @@ test('a grid card shows the uploaded picture instead of the emoji, and an emoji 
   await expect(cards.nth(1).locator('.ki svg')).toBeVisible(); // the emoji, drawn as an icon
 });
 
-test('a card asks only for the upload, and does not ask again when another card is picked', async ({ page }) => {
+test('a card asks only for the upload, never for a key the agent says has none, and does not ask again', async ({ page }) => {
   const cards = await openSettings(page);
   await expect(cards.nth(0).locator('.ki img')).toBeVisible();
   // a program's own icon must never stand in for the emoji, so no card asks for the agent's own choice (upload=false)
   expect(await page.evaluate(() => window.__iconRequests.filter((r) => r.upload === 'false').length)).toBe(0);
   const asked = await cardRequests(page);
-  expect(asked.sort()).toEqual(['plain', 'up']);
+  // the agent's iconUpload says "up" has a picture and "plain" has none, so only "up" is asked: a request for "plain"
+  // would be a 404 the browser logs on every load, save, Revert and Apply JSON
+  expect(asked.sort()).toEqual(['up']);
   await cards.nth(1).click();                                  // selects the second card, which re-renders the grid
   await expect(cards.nth(1)).toHaveClass(/sel/);
   await expect(cards.nth(0).locator('.ki img')).toBeVisible(); // the picture is still there
   // one request per card: the picture is kept, not asked for again on every re-render
-  expect((await cardRequests(page)).sort()).toEqual(['plain', 'up']);
+  expect((await cardRequests(page)).sort()).toEqual(['up']);
 });
 
 test('editing a shortcut keeps its picture on the card', async ({ page }) => {
@@ -95,6 +102,7 @@ test('a card asks again after the agent fails, and still shows the emoji meanwhi
     window.__iconAttempts = 0;
     window.fetch = (url, options) => {
       const target = String(url);
+      if (target.includes('/api/config')) return Promise.resolve(new Response(JSON.stringify({ config: { shortcuts: [{ id: 'up', iconUpload: true }, { id: 'plain', iconUpload: false }] } }), { headers: { 'Content-Type': 'application/json' } }));
       if (!target.includes('/api/shortcuts/icon')) return real(url, options);
       const q = new URL(target, location.href).searchParams;
       if (q.get('upload') !== 'true' || q.get('id') !== 'up') return Promise.resolve(new Response('', { status: 404 }));
@@ -118,4 +126,15 @@ test('a card asks again after the agent fails, and still shows the emoji meanwhi
   await cards.nth(1).click();                                  // rebuilds the grid: the card asks again
   await expect(cards.nth(0).locator('.ki img')).toBeVisible();
   expect(await page.evaluate(() => window.__iconAttempts)).toBe(2);
+});
+
+test('a picture the browser cannot decode leaves the emoji on the card, and is not asked for again', async ({ page }) => {
+  // the agent answers 200 with bytes no browser can read as an image: a damaged file, or an SVG Chromium refuses
+  const cards = await openSettings(page, false, 'not an image, whatever the type says');
+  await expect(cards.nth(0).locator('.ki svg')).toBeVisible();  // the emoji, not the broken-image glyph
+  await expect(cards.nth(0).locator('.ki img')).toHaveCount(0);
+  await cards.nth(1).click();                                  // rebuilds the grid: the address is cached, so nothing is asked
+  await expect(cards.nth(1)).toHaveClass(/sel/);
+  await expect(cards.nth(0).locator('.ki svg')).toBeVisible();
+  expect((await cardRequests(page)).sort()).toEqual(['up']);
 });

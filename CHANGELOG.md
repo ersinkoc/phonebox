@@ -3,7 +3,10 @@
 ## Unreleased
 - **Shortcuts grid**: a key whose custom icon image was uploaded now shows that picture in Settings › Shortcuts, as
   the phone's key already did, instead of keeping its emoji; the grid asks only for an uploaded picture, so a
-  program's own icon never stands in for the emoji.
+  program's own icon never stands in for the emoji, and only for the keys that have one, so no request is answered
+  with a 404 on every load, save, Revert or Apply JSON. A picture the browser cannot decode (a damaged file, an SVG it
+  refuses) leaves the emoji on the card instead of the broken-image glyph, and is not asked for again.
+
 
 - **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
   live countdown to the next prayer, optional Sunrise row, six calculation methods (MWL, ISNA, Egyptian General

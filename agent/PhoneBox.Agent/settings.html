@@ -3762,14 +3762,41 @@ function dragSort(el, arr, done) {
 // already does. Asked for once and kept — fetch(), not an <img src>, because most shortcuts have no upload at all and a
 // 404 from an <img> would log a console error — and dropped when an upload is added or removed, or the settings reload.
 const deckPics = new Map(); // id -> { url } once it arrived, absent while in flight, { none: true } when there is no upload
+// Which shortcuts have an upload, from the agent's own answer (/api/config's iconUpload, the fact the phone's own keys
+// read): a shortcut without one is not asked for at all, so the browser logs no 404 for it on every load, save, Revert
+// and Apply JSON. Kept with the pictures, and dropped with them when the settings are re-read.
+let deckUploads = null; // promise of a Map id -> bool; undefined when the agent could not say, and every card asks
 function forgetDeckPics() {
   for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
   deckPics.clear();
+  deckUploads = null;
 }
 function forgetDeckPic(id) {
   const p = deckPics.get(id);
   if (p?.url) URL.revokeObjectURL(p.url);
   deckPics.delete(id);
+  deckUploads = null; // this shortcut's upload just changed: the list is stale
+}
+/** The agent's shortcuts that have an upload, asked for once per settings read. */
+function deckUploadsKnown() {
+  deckUploads ??= fetch('/api/config')
+    .then(async (res) => {
+      if (!res.ok) return undefined;
+      const j = await res.json().catch(() => null);
+      const list = j?.config?.shortcuts;
+      return Array.isArray(list) ? new Map(list.map((x) => [x.id, x.iconUpload === true])) : undefined;
+    })
+    .catch(() => undefined);
+  return deckUploads;
+}
+/** Puts a card's uploaded picture in place, and the emoji back when the browser cannot decode what the agent sent: a
+ *  damaged file or an SVG it refuses still arrives as a 200, and every later render would show the broken glyph. */
+function paintDeckPicture(ki, s, url) {
+  ki.replaceChildren(h('img', { src: url, alt: '', onerror: () => {
+    URL.revokeObjectURL(url);
+    deckPics.set(s.id, { none: true });
+    ki.replaceChildren(rich(s.icon || '•'));
+  } }));
 }
 /** Fills a card's .ki with the shortcut's emoji, and then with its uploaded picture when the agent has one. */
 function paintDeckIcon(ki, s) {
@@ -3777,26 +3804,32 @@ function paintDeckIcon(ki, s) {
   if (!s.id) return;
   const known = deckPics.get(s.id);
   if (known) {
-    if (known.url) ki.replaceChildren(h('img', { src: known.url, alt: '' }));
+    if (known.url) paintDeckPicture(ki, s, known.url);
     else if (known.waiting) known.waiting.add(ki); // rebuilt while the picture was on its way: paint this one too
     return;
   }
   const mine = { waiting: new Set([ki]) };
   deckPics.set(s.id, mine);
-  const paint = (url) => { for (const k of mine.waiting) if (k.isConnected) k.replaceChildren(h('img', { src: url, alt: '' })); };
-  // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
-  fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
+  const paint = (url) => { for (const k of mine.waiting) if (k.isConnected) paintDeckPicture(k, s, url); };
+  // only a shortcut the agent says has an upload is asked for: a request for one that has none is a 404 it answers, and
+  // the browser logs it, on every render. An agent that cannot say leaves the grid asking as it did before.
+  deckUploadsKnown().then((uploads) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (!res.ok) {
-      // a 404 is the agent saying this key has no upload; any other status may pass, so the next card asks again
-      if (res.status === 404) deckPics.set(s.id, { none: true }); else deckPics.delete(s.id);
-      return;
-    }
-    const url = URL.createObjectURL(await res.blob());
-    if (deckPics.get(s.id) !== mine) { URL.revokeObjectURL(url); return; }
-    deckPics.set(s.id, { url });
-    paint(url);
-  }).catch(() => { if (deckPics.get(s.id) === mine) deckPics.delete(s.id); });
+    if (uploads?.get(s.id) === false) { deckPics.set(s.id, { none: true }); return; }
+    // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
+    return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
+      if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
+      if (!res.ok) {
+        // a 404 is the agent saying this key has no upload; any other status may pass, so the next card asks again
+        if (res.status === 404) deckPics.set(s.id, { none: true }); else deckPics.delete(s.id);
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      if (deckPics.get(s.id) !== mine) { URL.revokeObjectURL(url); return; }
+      deckPics.set(s.id, { url });
+      paint(url);
+    }).catch(() => { if (deckPics.get(s.id) === mine) deckPics.delete(s.id); });
+  });
 }
 /** Repaints one shortcut's card after its icon was uploaded or removed, without rebuilding the grid (and losing focus). */
 function repaintDeckIcon(id) {
