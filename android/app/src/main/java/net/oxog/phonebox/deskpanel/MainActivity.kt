@@ -885,6 +885,11 @@ class MainActivity : Activity(), SensorEventListener {
         fun phoneNotifications(key: String): String =
             if (ok(key) && BridgePrefs.notificationsEnabled(applicationContext)) PanelNotifications.json() else "null"
 
+        /** A Phone notifications row's icon (base64 PNG) by the id the list gives, or "" when it is gone. */
+        @JavascriptInterface
+        fun phoneNotificationIcon(key: String, id: String): String =
+            if (ok(key) && BridgePrefs.notificationsEnabled(applicationContext)) PanelNotifications.icon(id) ?: "" else ""
+
         @JavascriptInterface
         fun phoneVolume(key: String, percent: Int): Boolean = ok(key) && phoneMediaOn() && PhoneMediaMonitor.setVolume(applicationContext, percent)
 

@@ -136,8 +136,15 @@ class PhoneNotificationListener : NotificationListenerService() {
         if ((incomingCall || decision == Decision.SEND_AS_MISSED_CALL) && !callKeys.firstTime(info.key)) return
         val category = when { decision == Decision.SEND_AS_MISSED_CALL -> "missed_call"; incomingCall -> "call"; else -> "message" }
         // the panel's own Phone notifications widget: messages only, from the apps on the list
-        if (category == "message" && !info.ongoing && !info.groupSummary)
-            PanelNotifications.posted(sbn.key ?: info.key, info.pkg, label(info.pkg), info.title, info.text, info.time)
+        if (category == "message" && !info.ongoing && !info.groupSummary) {
+            val subText = sbn.notification?.extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+            val (shownApp, shownTitle) = PanelNotifications.relayed(info.pkg, label(info.pkg), info.title, subText)
+            // a relay carries the original app's icon as its large icon; for the others the large icon is often a contact
+            // photo, so their own app icon is shown instead
+            val icon = if (info.pkg == PanelNotifications.RELAY_PKG) sbn.notification?.let { AppIcons.largeIcon(applicationContext, it) }
+                else AppIcons.base64(applicationContext, info.pkg)
+            PanelNotifications.posted(sbn.key ?: info.key, info.pkg, shownApp, shownTitle, info.text, info.time, icon)
+        }
         // only the in-call UI's calls are shown as another app (above): no lookup of the default dialer for every message
         enqueue(app, info, info.key, info.pkg, category, mark, queuedAt)
     }

@@ -2062,3 +2062,7 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
   font-size: 13px; font-weight: 700; color: var(--text); background: rgba(255, 255, 255, .08); overflow: hidden; margin-top: 1px; }
 .ib-ico.img { background: transparent; }
 .ib-ico img { width: 100%; height: 100%; object-fit: contain; }
+/* Phone notifications: the app icon on the left of each row */
+.w-phone-notifs .pn-row { flex-direction: row; align-items: flex-start; gap: 9px; }
+.w-phone-notifs .pn-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.w-phone-notifs .pn-body span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

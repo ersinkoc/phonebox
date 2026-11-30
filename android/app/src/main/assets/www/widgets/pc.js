@@ -1431,6 +1431,16 @@ W['phone-notifs'] = {
   needs: ['tick'],
   create(box, { o }) {
     let lastKey = '';
+    const icons = new Map();
+    const iconOf = (id) => {
+      if (!icons.has(id)) {
+        let b64 = '';
+        try { b64 = bridge?.phoneNotificationIcon?.(id) || ''; } catch (_) {}
+        if (icons.size > 60) icons.clear();
+        icons.set(id, b64 ? 'data:image/png;base64,' + b64 : null);
+      }
+      return icons.get(id);
+    };
     const read = () => {
       try { const j = bridge?.phoneNotifications?.(); return j && j !== 'null' ? JSON.parse(j) : null; } catch (_) { return null; }
     };
@@ -1438,7 +1448,7 @@ W['phone-notifs'] = {
       const list = read();
       const only = String(o.apps || '').split(',').map((x) => x.trim()).filter(Boolean);
       const items = (list || []).filter((n) => !only.length || only.includes(n.pkg)).slice(0, Math.max(1, Number(o.limit) || 8));
-      const key = JSON.stringify([list === null, items.map((n) => [n.key, n.title, n.text]), Math.floor(Date.now() / 30000)]);
+      const key = JSON.stringify([list === null, items.map((n) => [n.key, n.title, n.text, n.icon]), Math.floor(Date.now() / 30000)]);
       if (key === lastKey) return;
       lastKey = key;
       const title = h('div', 'w-title', o.title || 'Notifications');
@@ -1453,10 +1463,14 @@ W['phone-notifs'] = {
       const rows = items.map((n) => {
         const [emoji, tint] = PN_APPS[n.pkg] || ['🔔', '#8a94a3'];
         const age = Date.now() - n.time;
-        const row = h('div', 'dc-note',
-          h('b', null, `${emoji} ${n.title || n.app}`),
+        // the app's icon on the left (a relayed notification brings the original app's icon), else the app's emoji
+        const badge = h('span', 'ib-ico', emo(emoji));
+        const src = n.icon ? iconOf(n.icon) : null;
+        if (src) { const img = new Image(); img.alt = ''; img.src = src; badge.replaceChildren(img); badge.classList.add('img'); }
+        const row = h('div', 'dc-note pn-row', badge, h('div', 'pn-body',
+          h('b', null, n.title || n.app),
           h('span', null, n.text),
-          h('small', null, `${n.app} · ${age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) })}`));
+          h('small', null, `${n.app} · ${age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) })}`)));
         row.style.borderLeftColor = tint;
         return row;
       });

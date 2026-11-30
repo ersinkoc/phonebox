@@ -32,6 +32,35 @@ object AppIcons {
         return encoded
     }
 
+    /**
+     * The notification's own large icon (a contact photo, or the original app's icon a relay app such as WiFiNotify puts
+     * there) as a small PNG in base64; null when it has none or it cannot be drawn.
+     */
+    @Suppress("DEPRECATION")
+    fun largeIcon(context: Context, n: android.app.Notification): String? = try {
+        val drawable = if (android.os.Build.VERSION.SDK_INT >= 23) n.getLargeIcon()?.loadDrawable(context) else null
+        val bitmap = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+            ?: n.extras?.getParcelable<Bitmap>(android.app.Notification.EXTRA_LARGE_ICON)
+        when {
+            bitmap != null -> encode(Bitmap.createScaledBitmap(bitmap, PIXELS, PIXELS, true), recycle = bitmap.width != PIXELS || bitmap.height != PIXELS)
+            drawable != null -> {
+                val b = Bitmap.createBitmap(PIXELS, PIXELS, Bitmap.Config.ARGB_8888)
+                drawable.setBounds(0, 0, PIXELS, PIXELS)
+                drawable.draw(Canvas(b))
+                encode(b, recycle = true)
+            }
+            else -> null
+        }
+    } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
+
+    private fun encode(bitmap: Bitmap, recycle: Boolean): String? {
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        if (recycle) bitmap.recycle()
+        val png = out.toByteArray()
+        return if (png.size > MAX_BYTES) null else Base64.encodeToString(png, Base64.NO_WRAP)
+    }
+
     @Suppress("DEPRECATION") // the flags overload of API 33 means the same; this one runs from API 21
     private fun installedAt(context: Context, pkg: String): Long =
         try { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (_: Exception) { 0L }
