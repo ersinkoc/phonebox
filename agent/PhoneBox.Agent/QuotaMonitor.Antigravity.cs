@@ -281,7 +281,7 @@ public sealed partial class QuotaMonitor
 
     /// <summary>
     /// Reads <c>gdbus</c>'s answer to <c>SearchItems</c>, <c>([objectpath '/…/1'], @ao [])</c>: true when the first
-    /// list (the unlocked items) has one, else null.
+    /// list (the unlocked items) has one in the <c>login</c> collection, the one agy reads, else null.
     /// </summary>
     internal static bool? UnlockedSecretServiceItem(string output)
     {
@@ -289,7 +289,7 @@ public sealed partial class QuotaMonitor
         if (!text.StartsWith('(')) return null;
         var end = text.IndexOf(']');
         if (end < 0) return null;
-        return text[..end].Contains("'/org/freedesktop/secrets/", StringComparison.Ordinal) ? true : null;
+        return text[..end].Contains("'/org/freedesktop/secrets/collection/login/", StringComparison.Ordinal) ? true : null;
     }
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

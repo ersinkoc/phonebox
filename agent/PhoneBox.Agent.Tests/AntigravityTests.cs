@@ -746,6 +746,7 @@ public sealed class AntigravityTests
     // gdbus's answer to Secret Service SearchItems: (unlocked items, locked items), paths only (#1049)
     [InlineData("([objectpath '/org/freedesktop/secrets/collection/login/12'], @ao [])\n", true)]
     [InlineData("(['/org/freedesktop/secrets/collection/login/3', '/org/freedesktop/secrets/collection/login/4'], @ao [])", true)]
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/other/2'], @ao [])", null)]   // agy reads the login collection
     [InlineData("(@ao [], @ao [])\n", null)]                                                     // no sign-in stored
     [InlineData("(@ao [], [objectpath '/org/freedesktop/secrets/collection/login/12'])", null)]  // locked: agy would ask to unlock
     [InlineData("", null)]
