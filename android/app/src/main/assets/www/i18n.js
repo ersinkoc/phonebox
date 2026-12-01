@@ -10468,7 +10468,7 @@
       's.nav.webhooks': 'Webhooks',
       's.nav.general': '常规',
       's.nav.advanced': '高级',
-      's.pages.lead': '每个页面是一个 12 × 6 的小部件网格。在左侧选择一个页面，在下方手机上排列其小部件并设置选项。拖动页面可重新排序；第一页是面板闲置时返回的主页。在手机上滑动、使用音量键，或点按某个圆点前往对应页面（也可在圆点上滑动手指来选择）；点按当前圆点或圆点旁的网格按钮，或长按页面的空白处，即可查看所有页面的概览。',
+      's.pages.lead': '每个页面是一个 12 × 6 的小组件网格。在左侧选择一个页面，在下方手机上排列其小组件并设置选项。拖动页面可重新排序；第一页是面板闲置时返回的主页。在手机上滑动、使用音量键，或点按某个圆点前往对应页面（也可在圆点上滑动手指来选择）；点按当前圆点或圆点旁的网格按钮，或长按页面的空白处，即可查看所有页面的概览。',
       's.pages.layout': '布局',
       's.pages.livePreview': '实时预览',
       's.pages.screen.phone': '手机',
@@ -10484,7 +10484,7 @@
       's.js.leaveOffLandscape': '横屏时不显示',
       's.js.leaveOffUpright': '竖屏时不显示',
       's.js.leaveOffUprightHint': '竖屏时不显示此小组件；它仍在横屏页面上',
-      's.pages.screenHint': '手机页面为 12 × 6。平板保留 12 列并增加行数，因此一页能放更多 Widget。位于前 6 行以下的 Widget 只在平板上显示；手机显示前 6 行。',
+      's.pages.screenHint': '手机页面为 12 × 6。平板保留 12 列并增加行数，因此一页能放更多小组件。位于前 6 行以下的小组件只在平板上显示；手机显示前 6 行。',
       's.lhm.checking': "正在检查传感器来源…",
       's.lhm.connected': "传感器来源已连接",
       's.lhm.unavailable': "传感器来源不可用",
@@ -10495,11 +10495,11 @@
       's.devBatteries.corsair': "读取 Corsair 设备电量",
       's.devBatteries.corsairHint': "在“设备电池”小组件上显示 Corsair 无线耳机、鼠标和键盘（默认关闭）。开启后，PhoneBox 会向它们的 USB 接收器或通过线缆连接的设备查询电量和充电状态。不会更改设备上的任何内容，iCUE 照常工作。",
       's.lhm.port': '端口',
-      's.pages.screenHidden': '有 {n} 个 Widget 位于此屏幕不显示的行。',
+      's.pages.screenHidden': '有 {n} 个小组件位于此屏幕不显示的行。',
       's.display.tabletRows': '平板上显示更多行',
-      's.display.tabletRowsHint': '横屏平板保留 12 列并增加行数（视屏幕约 8 到 10 行），因此一页能放更多 Widget；竖屏时可并排放 12 列。位于前 6 行以下的 Widget 只在平板上显示：手机会直接省略，没有任何提示。请先更新平板上的 PhoneBox 应用，旧版应用会把这些 Widget 挤到多出的行里。',
+      's.display.tabletRowsHint': '横屏平板保留 12 列并增加行数（视屏幕约 8 到 10 行），因此一页能放更多小组件；竖屏时可并排放 12 列。位于前 6 行以下的小组件只在平板上显示：手机会直接省略，没有任何提示。请先更新平板上的 PhoneBox 应用，旧版应用会把这些小组件挤到多出的行里。',
       's.pages.screenRowsVary': '实际行数取决于平板的屏幕，例如 1280 × 720 为 7 行，1200 × 800 为 9 行。',
-      's.shortcuts.lead': '「Shortcut grid」和「Big button」小部件显示的按键。点击按键进行编辑，拖动以重新排序。手机只发送按键 ID；命令不会离开这台电脑。',
+      's.shortcuts.lead': '「快捷方式网格」和「大按钮」小组件显示的按键。点击按键进行编辑，拖动以重新排序。手机只发送按键 ID；命令不会离开这台电脑。',
       's.rules.lead': '让面板对这台电脑上发生的事情做出反应：当 Claude 需要你时显示 AI 页面，播放内容时显示音乐页面，通话期间显示「直播中」标志。规则在其条件开始时触发；启用「仅在持续期间」后，条件结束时手机会回到原来的页面（推送的值也会被移除）。',
       's.rules.add': '添加规则',
       's.rules.pause1h': '暂停所有规则 1 小时',
@@ -10596,9 +10596,9 @@
       's.pageSwitch.title': '页面切换',
       's.pageSwitch.homePage': '主页面',
       's.phones.homeDefault': '与所有设备相同',
-      's.kiosk.title': '信息亭模式',
+      's.kiosk.title': '展台模式',
       's.battery.title': '电池养护',
-      's.opencode.hint': 'OpenCode 的权限请求和 agent 提问会在其后台服务运行时发送到手机。在您在这里打开之前保持关闭。“始终允许”会为项目保存所请求的模式，因此要等短暂倒计时后才能按下。',
+      's.opencode.hint': 'OpenCode 的权限请求和 agent 提问会在其后台服务运行时发送到手机。默认关闭，需在此开启后才会发送。“始终允许”会为项目保存所请求的模式，因此要等短暂倒计时后才能按下。',
       's.opencode.askOnPhone': '在手机上询问',
       's.opencode.sessions': '显示 OpenCode 会话',
       's.opencode.shareSessionTitles': '在手机上显示 OpenCode 会话标题（OpenCode 从对话中生成标题）',
@@ -10647,7 +10647,7 @@
       's.updates.apply': '立即更新',
       's.updTop': '更新到 {v}',
       's.updTop.busy': '正在更新…',
-      's.webhooks.lead': '从脚本、CI 任务、Home Assistant、cron … 向面板推送数据。值显示在「Pushed value」小部件中（key = URL 的最后一段），通知显示在手机弹出消息和「Notifications」小部件中。值在重启后保留。',
+      's.webhooks.lead': '从脚本、CI 任务、Home Assistant、cron … 向面板推送数据。值显示在「推送值」小组件中（key = URL 的最后一段），通知显示在手机弹出消息和「通知」小组件中。值在重启后保留。',
       's.webhooks.tryIt': '试一试',
       's.webhooks.testNotify': '发送测试通知',
       's.webhooks.testPush': '推送测试值 ("demo")',
@@ -10657,7 +10657,7 @@
       's.webhooks.otherMachines': '来自其他设备',
       's.webhooks.currentValues': '当前值',
       's.webhooks.deleteAll': '全部删除',
-      's.adv.lead': '原始设置。「应用 JSON」将您的修改加载到表单；「保存」写入磁盘。',
+      's.adv.lead': '原始设置。「应用 JSON」将你的修改加载到表单；「保存」写入磁盘。',
       's.adv.applyJson': '应用 JSON',
       's.adv.download': '下载设置',
       's.adv.upload': '加载设置文件…',
@@ -11684,6 +11684,7 @@
       'the microphone is in use': 'το μικρόφωνο είναι σε χρήση',
       'the camera is in use': 'η κάμερα είναι σε χρήση',
       'a calendar event is on': 'υπάρχει συμβάν στο ημερολόγιο',
+      'a calendar event starts in': 'ένα συμβάν ημερολογίου ξεκινά σε',
       'OBS is recording or streaming': 'το OBS κάνει εγγραφή ή μετάδοση',
       'the CPU is busy': 'η CPU είναι φορτωμένη',
       'the CPU temperature is above': 'η θερμοκρασία της CPU ξεπερνά',
@@ -12411,6 +12412,7 @@
       'the microphone is in use': 'micro đang được dùng',
       'the camera is in use': 'camera đang được dùng',
       'a calendar event is on': 'có sự kiện lịch đang diễn ra',
+      'a calendar event starts in': 'sự kiện lịch bắt đầu sau',
       'OBS is recording or streaming': 'OBS đang ghi hoặc phát trực tiếp',
       'the CPU is busy': 'CPU đang bận',
       'the CPU temperature is above': 'nhiệt độ CPU vượt quá',
@@ -13113,6 +13115,7 @@
       'the microphone is in use': 'o microfone está em uso',
       'the camera is in use': 'a câmera está em uso',
       'a calendar event is on': 'há um evento de calendário em andamento',
+      'a calendar event starts in': 'um evento de calendário começa em',
       'OBS is recording or streaming': 'o OBS está gravando ou transmitindo',
       'the CPU is busy': 'a CPU está ocupada',
       'the CPU temperature is above': 'a temperatura da CPU passa de',
@@ -14766,9 +14769,10 @@
     CATALOG[lang] = { ...CATALOG[lang], ...entries };
   }
   // The Slack widget and its settings (docs/SLACK.md), in every language. "Slack" is a name and stays as it is; "desc" and
-  // "text" are the widget's description and option in the catalog.
+  // "text" and "toast" are the widget's description and options in the catalog.
   const SLACK_DESC = "Unread Slack mentions and direct messages: who wrote, where and when (needs a Slack app of your own and its user token; see docs/SLACK.md).";
   const SLACK_TEXT = "Show message text";
+  const SLACK_TOAST = "Toast for new mentions and messages";
   const SLACK_I18N = {
     "en": {
       "s.slack.enable": "Connect Slack (for the Slack widget)",
@@ -14792,7 +14796,8 @@
       "w.slack.stale": "Slack yenilenemedi; son güncelleme: {age}",
       "w.slack.none": "Okunmamış bahsetme veya doğrudan mesaj yok",
       "desc": "Okunmamış Slack bahsetmeleri ve doğrudan mesajları: kimin yazdığı, nerede ve ne zaman (kendi Slack uygulamanız ve kullanıcı belirteci gerekir; bkz. docs/SLACK.md).",
-      "text": "Mesaj metnini göster"
+      "text": "Mesaj metnini göster",
+      "toast": "Yeni bahsetmeler ve mesajlar için bildirim göster"
     },
     "de": {
       "s.slack.enable": "Slack verbinden (für das Slack-Widget)",
@@ -14805,7 +14810,8 @@
       "w.slack.stale": "Slack-Aktualisierung fehlgeschlagen; zuletzt aktualisiert: {age}",
       "w.slack.none": "Keine ungelesenen Erwähnungen oder Direktnachrichten",
       "desc": "Ungelesene Slack-Erwähnungen und Direktnachrichten: wer geschrieben hat, wo und wann (benötigt eine eigene Slack-App und ihr Benutzer-Token; siehe docs/SLACK.md).",
-      "text": "Nachrichtentext anzeigen"
+      "text": "Nachrichtentext anzeigen",
+      "toast": "Hinweis bei neuen Erwähnungen und Nachrichten"
     },
     "fr": {
       "s.slack.enable": "Connecter Slack (pour le widget Slack)",
@@ -14818,7 +14824,8 @@
       "w.slack.stale": "Échec de l’actualisation Slack ; dernière mise à jour : {age}",
       "w.slack.none": "Aucune mention ni aucun message direct non lu",
       "desc": "Mentions et messages directs Slack non lus : qui a écrit, où et quand (nécessite votre propre application Slack et son jeton utilisateur ; voir docs/SLACK.md).",
-      "text": "Afficher le texte des messages"
+      "text": "Afficher le texte des messages",
+      "toast": "Notification pour les nouvelles mentions et les nouveaux messages"
     },
     "es": {
       "s.slack.enable": "Conectar Slack (para el widget de Slack)",
@@ -14831,7 +14838,8 @@
       "w.slack.stale": "Falló la actualización de Slack; última actualización: {age}",
       "w.slack.none": "No hay menciones ni mensajes directos sin leer",
       "desc": "Menciones y mensajes directos de Slack sin leer: quién escribió, dónde y cuándo (requiere tu propia app de Slack y su token de usuario; consulta docs/SLACK.md).",
-      "text": "Mostrar el texto de los mensajes"
+      "text": "Mostrar el texto de los mensajes",
+      "toast": "Aviso de nuevas menciones y mensajes"
     },
     "it": {
       "s.slack.enable": "Collega Slack (per il widget Slack)",
@@ -14844,7 +14852,8 @@
       "w.slack.stale": "Aggiornamento Slack non riuscito; ultimo aggiornamento: {age}",
       "w.slack.none": "Nessuna menzione o messaggio diretto non letto",
       "desc": "Menzioni e messaggi diretti Slack non letti: chi ha scritto, dove e quando (richiede una tua app Slack e il suo token utente; vedi docs/SLACK.md).",
-      "text": "Mostra il testo dei messaggi"
+      "text": "Mostra il testo dei messaggi",
+      "toast": "Notifica per nuove menzioni e nuovi messaggi"
     },
     "pt": {
       "s.slack.enable": "Ligar o Slack (para o widget do Slack)",
@@ -14857,7 +14866,8 @@
       "w.slack.stale": "Falha ao atualizar o Slack; última atualização: {age}",
       "w.slack.none": "Sem menções nem mensagens diretas por ler",
       "desc": "Menções e mensagens diretas do Slack por ler: quem escreveu, onde e quando (requer uma app do Slack sua e o respetivo token de utilizador; ver docs/SLACK.md).",
-      "text": "Mostrar o texto das mensagens"
+      "text": "Mostrar o texto das mensagens",
+      "toast": "Aviso de novas menções e mensagens"
     },
     "pt-BR": {
       "s.slack.enable": "Conectar ao Slack (para o widget do Slack)",
@@ -14870,7 +14880,8 @@
       "w.slack.stale": "Falha ao atualizar o Slack; última atualização: {age}",
       "w.slack.none": "Nenhuma menção ou mensagem direta não lida",
       "desc": "Menções e mensagens diretas do Slack não lidas: quem escreveu, onde e quando (requer um app do Slack seu e o token de usuário dele; veja docs/SLACK.md).",
-      "text": "Mostrar o texto das mensagens"
+      "text": "Mostrar o texto das mensagens",
+      "toast": "Aviso de novas menções e mensagens"
     },
     "ro": {
       "s.slack.enable": "Conectează Slack (pentru widgetul Slack)",
@@ -14883,7 +14894,8 @@
       "w.slack.stale": "Reîmprospătarea Slack a eșuat; ultima actualizare: {age}",
       "w.slack.none": "Nicio mențiune sau mesaj direct necitit",
       "desc": "Mențiuni și mesaje directe Slack necitite: cine a scris, unde și când (necesită o aplicație Slack proprie și tokenul ei de utilizator; vezi docs/SLACK.md).",
-      "text": "Afișează textul mesajelor"
+      "text": "Afișează textul mesajelor",
+      "toast": "Notificare pentru mențiuni și mesaje noi"
     },
     "nl": {
       "s.slack.enable": "Slack verbinden (voor de Slack-widget)",
@@ -14896,7 +14908,8 @@
       "w.slack.stale": "Slack vernieuwen mislukt; laatst bijgewerkt: {age}",
       "w.slack.none": "Geen ongelezen vermeldingen of directe berichten",
       "desc": "Ongelezen Slack-vermeldingen en directe berichten: wie schreef, waar en wanneer (vereist een eigen Slack-app en het gebruikerstoken ervan; zie docs/SLACK.md).",
-      "text": "Berichttekst tonen"
+      "text": "Berichttekst tonen",
+      "toast": "Melding bij nieuwe vermeldingen en berichten"
     },
     "pl": {
       "s.slack.enable": "Połącz Slack (dla widżetu Slack)",
@@ -14909,7 +14922,8 @@
       "w.slack.stale": "Odświeżanie Slack nie powiodło się; ostatnia aktualizacja: {age}",
       "w.slack.none": "Brak nieprzeczytanych wzmianek i wiadomości bezpośrednich",
       "desc": "Nieprzeczytane wzmianki i wiadomości bezpośrednie ze Slacka: kto napisał, gdzie i kiedy (wymaga własnej aplikacji Slack i jej tokenu użytkownika; zobacz docs/SLACK.md).",
-      "text": "Pokazuj treść wiadomości"
+      "text": "Pokazuj treść wiadomości",
+      "toast": "Powiadomienie o nowych wzmiankach i wiadomościach"
     },
     "ru": {
       "s.slack.enable": "Подключить Slack (для виджета Slack)",
@@ -14922,7 +14936,8 @@
       "w.slack.stale": "Не удалось обновить Slack; последнее обновление: {age}",
       "w.slack.none": "Нет непрочитанных упоминаний и личных сообщений",
       "desc": "Непрочитанные упоминания и личные сообщения Slack: кто написал, где и когда (нужно собственное приложение Slack и его токен пользователя; см. docs/SLACK.md).",
-      "text": "Показывать текст сообщений"
+      "text": "Показывать текст сообщений",
+      "toast": "Уведомление о новых упоминаниях и сообщениях"
     },
     "el": {
       "s.slack.enable": "Σύνδεση Slack (για το widget Slack)",
@@ -14935,7 +14950,8 @@
       "w.slack.stale": "Αποτυχία ενημέρωσης Slack· τελευταία ενημέρωση: {age}",
       "w.slack.none": "Καμία μη αναγνωσμένη αναφορά ή άμεσο μήνυμα",
       "desc": "Μη αναγνωσμένες αναφορές και άμεσα μηνύματα Slack: ποιος έγραψε, πού και πότε (χρειάζεται δική σου εφαρμογή Slack και το token χρήστη της· δες docs/SLACK.md).",
-      "text": "Εμφάνιση κειμένου μηνυμάτων"
+      "text": "Εμφάνιση κειμένου μηνυμάτων",
+      "toast": "Ειδοποίηση για νέες αναφορές και μηνύματα"
     },
     "vi": {
       "s.slack.enable": "Kết nối Slack (cho tiện ích Slack)",
@@ -14948,7 +14964,8 @@
       "w.slack.stale": "Không thể làm mới Slack; cập nhật lần cuối: {age}",
       "w.slack.none": "Không có lượt nhắc hay tin nhắn trực tiếp chưa đọc",
       "desc": "Lượt nhắc và tin nhắn trực tiếp Slack chưa đọc: ai viết, ở đâu và khi nào (cần ứng dụng Slack của riêng bạn và token người dùng của nó; xem docs/SLACK.md).",
-      "text": "Hiện nội dung tin nhắn"
+      "text": "Hiện nội dung tin nhắn",
+      "toast": "Thông báo khi có lượt nhắc và tin nhắn mới"
     },
     "zh": {
       "s.slack.enable": "连接 Slack（用于 Slack 小组件）",
@@ -14961,7 +14978,8 @@
       "w.slack.stale": "Slack 刷新失败；上次更新：{age}",
       "w.slack.none": "没有未读的提及或私信",
       "desc": "未读的 Slack 提及和私信：谁发的、在哪里和时间（需要你自己的 Slack 应用及其用户令牌；见 docs/SLACK.md）。",
-      "text": "显示消息文字"
+      "text": "显示消息文字",
+      "toast": "有新的提及和消息时弹出通知"
     },
     "ja": {
       "s.slack.enable": "Slack を接続 (Slack ウィジェット用)",
@@ -14974,7 +14992,8 @@
       "w.slack.stale": "Slack の更新に失敗しました。最終更新: {age}",
       "w.slack.none": "未読のメンションやダイレクトメッセージはありません",
       "desc": "未読の Slack メンションとダイレクトメッセージ: 送信者、場所、時刻 (自分の Slack アプリとそのユーザートークンが必要です。docs/SLACK.md を参照)。",
-      "text": "メッセージ本文を表示"
+      "text": "メッセージ本文を表示",
+      "toast": "新しいメンションとメッセージを通知"
     },
     "ko": {
       "s.slack.enable": "Slack 연결 (Slack 위젯용)",
@@ -14987,7 +15006,8 @@
       "w.slack.stale": "Slack 새로 고침 실패; 마지막 업데이트: {age}",
       "w.slack.none": "읽지 않은 멘션이나 다이렉트 메시지가 없습니다",
       "desc": "읽지 않은 Slack 멘션과 다이렉트 메시지: 보낸 사람, 위치, 시간 (나만의 Slack 앱과 사용자 토큰 필요; docs/SLACK.md 참조).",
-      "text": "메시지 내용 표시"
+      "text": "메시지 내용 표시",
+      "toast": "새 멘션과 메시지 알림 표시"
     },
     "id": {
       "s.slack.enable": "Sambungkan Slack (untuk widget Slack)",
@@ -15000,7 +15020,8 @@
       "w.slack.stale": "Gagal menyegarkan Slack; pembaruan terakhir: {age}",
       "w.slack.none": "Tidak ada sebutan atau pesan langsung yang belum dibaca",
       "desc": "Sebutan dan pesan langsung Slack yang belum dibaca: siapa yang menulis, di mana, dan kapan (memerlukan aplikasi Slack milik Anda dan token penggunanya; lihat docs/SLACK.md).",
-      "text": "Tampilkan teks pesan"
+      "text": "Tampilkan teks pesan",
+      "toast": "Notifikasi untuk sebutan dan pesan baru"
     },
     "th": {
       "s.slack.enable": "เชื่อมต่อ Slack (สำหรับวิดเจ็ต Slack)",
@@ -15013,7 +15034,8 @@
       "w.slack.stale": "รีเฟรช Slack ไม่สำเร็จ อัปเดตล่าสุด: {age}",
       "w.slack.none": "ไม่มีการกล่าวถึงหรือข้อความส่วนตัวที่ยังไม่ได้อ่าน",
       "desc": "การกล่าวถึงและข้อความส่วนตัวใน Slack ที่ยังไม่ได้อ่าน: ใครเขียน ที่ไหน และเมื่อใด (ต้องใช้แอป Slack ของคุณเองและโทเค็นผู้ใช้ของแอป ดู docs/SLACK.md)",
-      "text": "แสดงเนื้อหาข้อความ"
+      "text": "แสดงเนื้อหาข้อความ",
+      "toast": "แจ้งเตือนเมื่อมีการกล่าวถึงและข้อความใหม่"
     },
     "uk": {
       "s.slack.enable": "Підключити Slack (для віджета Slack)",
@@ -15026,7 +15048,8 @@
       "w.slack.stale": "Не вдалося оновити Slack; останнє оновлення: {age}",
       "w.slack.none": "Немає непрочитаних згадок чи особистих повідомлень",
       "desc": "Непрочитані згадки й особисті повідомлення Slack: хто написав, де і коли (потрібен власний застосунок Slack і його токен користувача; див. docs/SLACK.md).",
-      "text": "Показувати текст повідомлень"
+      "text": "Показувати текст повідомлень",
+      "toast": "Сповіщення про нові згадки й повідомлення"
     },
     "hi": {
       "s.slack.enable": "Slack जोड़ें (Slack विजेट के लिए)",
@@ -15039,7 +15062,8 @@
       "w.slack.stale": "Slack रीफ़्रेश विफल; पिछला अपडेट: {age}",
       "w.slack.none": "कोई अपठित उल्लेख या सीधा संदेश नहीं",
       "desc": "अपठित Slack उल्लेख और सीधे संदेश: किसने लिखा, कहाँ और कब (आपका अपना Slack ऐप और उसका उपयोगकर्ता टोकन चाहिए; docs/SLACK.md देखें)।",
-      "text": "संदेश का पाठ दिखाएँ"
+      "text": "संदेश का पाठ दिखाएँ",
+      "toast": "नए उल्लेखों और संदेशों के लिए सूचना"
     },
     "cs": {
       "s.slack.enable": "Připojit Slack (pro widget Slack)",
@@ -15052,7 +15076,8 @@
       "w.slack.stale": "Obnovení Slacku selhalo; poslední aktualizace: {age}",
       "w.slack.none": "Žádné nepřečtené zmínky ani přímé zprávy",
       "desc": "Nepřečtené zmínky a přímé zprávy ze Slacku: kdo psal, kde a kdy (vyžaduje vlastní aplikaci Slack a její uživatelský token; viz docs/SLACK.md).",
-      "text": "Zobrazit text zpráv"
+      "text": "Zobrazit text zpráv",
+      "toast": "Upozornění na nové zmínky a zprávy"
     },
     "ar": {
       "s.slack.enable": "الاتصال بـ Slack (لعنصر Slack)",
@@ -15065,7 +15090,8 @@
       "w.slack.stale": "فشل تحديث Slack؛ آخر تحديث: {age}",
       "w.slack.none": "لا توجد إشارات أو رسائل مباشرة غير مقروءة",
       "desc": "إشارات Slack والرسائل المباشرة غير المقروءة: من كتب، وأين، ومتى (يتطلب تطبيق Slack خاصًا بك ورمز المستخدم الخاص به؛ راجع docs/SLACK.md).",
-      "text": "إظهار نص الرسائل"
+      "text": "إظهار نص الرسائل",
+      "toast": "إشعار عند وصول إشارات ورسائل جديدة"
     },
     "zh-Hant": {
       "s.slack.enable": "連線 Slack（用於 Slack 小工具）",
@@ -15078,12 +15104,13 @@
       "w.slack.stale": "Slack 重新整理失敗；上次更新：{age}",
       "w.slack.none": "沒有未讀的提及或私訊",
       "desc": "未讀的 Slack 提及與私訊：誰傳的、在哪裡和時間（需要你自己的 Slack 應用程式及其使用者權杖；見 docs/SLACK.md）。",
-      "text": "顯示訊息文字"
+      "text": "顯示訊息文字",
+      "toast": "有新的提及和訊息時跳出通知"
     }
   };
-  for (const [lang, { desc, text, ...strings }] of Object.entries(SLACK_I18N)) {
+  for (const [lang, { desc, text, toast, ...strings }] of Object.entries(SLACK_I18N)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, strings, { 's.slack.title': 'Slack', 'w.slack.title': 'Slack' });
-    if (desc) CATALOG[lang] = { ...CATALOG[lang], Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text };
+    if (desc) CATALOG[lang] = { ...CATALOG[lang], Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text, [SLACK_TOAST]: toast };
   }
   delete window.PhoneBoxLocaleData;
 
