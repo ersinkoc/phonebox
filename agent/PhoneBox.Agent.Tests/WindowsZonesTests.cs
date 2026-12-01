@@ -55,6 +55,33 @@ public class WindowsZonesTests
     }
 
     [Fact]
+    public void AWindowsZoneTriesAnIanaIdWithItsOffsetsFirst()
+    {
+        // CLDR's older picks no longer keep the Windows zone's time: Almaty moved to UTC+5 in 2024, Chihuahua to UTC-6 in 2022
+        Assert.Equal("Asia/Bishkek", WindowsZones.Alternatives("Central Asia Standard Time").First());
+        Assert.Equal("America/Mazatlan", WindowsZones.Alternatives("Mountain Standard Time (Mexico)").First());
+        // Windows' newer Canadian zones, which this ICU's CLDR doesn't list yet
+        Assert.Equal("America/Winnipeg", WindowsZones.Alternatives("Manitoba Standard Time").First());
+        Assert.Equal("America/Vancouver", WindowsZones.Alternatives("British Columbia Standard Time").First());
+    }
+
+    [Fact]
+    public void AnIanaIdTriesTheWindowsZoneThatMatchesItThenItsCldrOne()
+    {
+        Assert.Equal(["British Columbia Standard Time", "Pacific Standard Time"], WindowsZones.Alternatives("America/Vancouver"));
+        Assert.Equal(["Manitoba Standard Time", "Central Standard Time"], WindowsZones.Alternatives("America/Winnipeg"));
+        Assert.Equal("Eastern Standard Time", WindowsZones.Alternatives("America/Havana").First());
+        Assert.Equal("Ekaterinburg Standard Time", WindowsZones.Alternatives("Asia/Almaty").First()); // UTC+5, no DST
+
+        var pacific = TimeZoneInfo.CreateCustomTimeZone("pacific", TimeSpan.FromHours(-8), "Pacific", "Pacific");
+        var columbia = TimeZoneInfo.CreateCustomTimeZone("columbia", TimeSpan.FromHours(-8), "BC", "BC");
+        var newer = Knows(new() { ["British Columbia Standard Time"] = columbia, ["Pacific Standard Time"] = pacific });
+        var older = Knows(new() { ["Pacific Standard Time"] = pacific }); // a Windows from before the new zone
+        Assert.Equal("columbia", WindowsZones.Find("America/Vancouver", newer)?.Id);
+        Assert.Equal("pacific", WindowsZones.Find("America/Vancouver", older)?.Id);
+    }
+
+    [Fact]
     public void TheTableCoversEveryWindowsZoneThatCldrMaps()
     {
         // the tests run with ICU, which knows the CLDR mapping; a zone newer than this ICU's CLDR has none to compare
