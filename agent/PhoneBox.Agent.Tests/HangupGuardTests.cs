@@ -1,0 +1,25 @@
+using System.Diagnostics;
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>
+/// #1030: under launchd a tree kill (Process.Kill(entireProcessTree: true) stops each process before it kills it) can
+/// leave a stopped grandchild in the agent's orphaned process group, and the kernel then sends SIGHUP to the whole
+/// group, the agent included.
+/// </summary>
+public class HangupGuardTests
+{
+    [Fact]
+    public void WithoutATerminalAHangupDoesNotStopTheAgent()
+    {
+        if (OperatingSystem.IsWindows()) return; // no SIGHUP there
+
+        using var guard = HangupGuard.Install(hasTerminal: false);
+        Assert.NotNull(guard); // without it, the SIGHUP below would end the whole test run
+
+        using var hangup = Process.Start("kill", ["-HUP", Environment.ProcessId.ToString()])!;
+        hangup.WaitForExit();
+        Assert.Equal(0, hangup.ExitCode);
+        Thread.Sleep(200); // let the signal arrive: this process has to still be here afterwards
+    }
+}
