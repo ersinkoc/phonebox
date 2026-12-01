@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Antigravity, Linux: a signed-in `agy` is read again. Its sign-in lives in the Secret Service, which `agy` skips in a
+  session marked as remote over SSH, and the agent marked every run that way outside Windows, so the card said to sign
+  in. The agent now asks the Secret Service over D-Bus whether an unlocked item for `agy` is there (its presence only,
+  never the secret) and then runs `agy` as it is, as on Windows since #910 (#1049, report by
+  [h-amirabadi](https://github.com/h-amirabadi)).
 - Now playing: a volume drag that ends on the value it began on no longer leaves the slider held. Until the app
   restarted, the slider stopped following the computer's volume and no swipe wrapped from the last page to the first;
   the drag now also ends when the finger lifts (#1054, [usr577](https://github.com/usr577)).
