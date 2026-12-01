@@ -1205,6 +1205,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Nesetat"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap folosit",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Starea conexiunii MQTT și ora ultimului său mesaj, valorile pe care abonamentele tale le pun în valori trimise și, dacă permiți, butoane, comutatoare și glisoare pentru acțiunile setate pe calculator. Brokerul, abonamentele și acțiunile se setează în Setări › General › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Acțiuni de afișat, după ID-urile lor, separate prin virgule (Setări › General › MQTT › Acțiuni)",
@@ -1962,6 +1964,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Playlisturi Plex (niciunul bifat = toate)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Fără swap",
       "Last message": "Ultimul mesaj",
       "Turn on MQTT in Settings › General › MQTT.": "Activează MQTT în Setări › General › MQTT.",
       "Tap again to send": "Atinge din nou pentru a trimite",

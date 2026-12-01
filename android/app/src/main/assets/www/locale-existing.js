@@ -605,6 +605,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Nicht festgelegt"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap gebraucht",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Der Zustand der MQTT-Verbindung und die Zeit ihrer letzten Nachricht, die Werte, die Ihre Abonnements als gepushte Werte ablegen, und, wenn Sie es erlauben, Tasten, Schalter und Schieberegler für die auf dem Computer eingerichteten Aktionen. Broker, Abonnements und Aktionen werden in Einstellungen › Allgemein › MQTT eingerichtet.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Anzuzeigende Aktionen, nach ihren IDs, durch Kommas getrennt (Einstellungen › Allgemein › MQTT › Aktionen)",
@@ -1347,6 +1349,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex-Playlists (keine angekreuzt = alle)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Kein Swap",
       "Last message": "Letzte Nachricht",
       "Turn on MQTT in Settings › General › MQTT.": "Schalten Sie MQTT in Einstellungen › Allgemein › MQTT ein.",
       "Tap again to send": "Zum Senden erneut tippen",
@@ -2357,6 +2362,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Non défini"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap utilisé",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "L'état de la connexion MQTT et l'heure de son dernier message, les valeurs que vos abonnements placent dans les valeurs poussées et, si vous l'autorisez, des boutons, interrupteurs et curseurs pour les actions définies sur l'ordinateur. Le broker, les abonnements et les actions se règlent dans Paramètres › Général › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Actions à afficher, par leurs ID, séparées par des virgules (Paramètres › Général › MQTT › Actions)",
@@ -3099,6 +3106,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Playlists Plex (aucune cochée = toutes)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Pas de swap",
       "Last message": "Dernier message",
       "Turn on MQTT in Settings › General › MQTT.": "Activez MQTT dans Paramètres › Général › MQTT.",
       "Tap again to send": "Appuyez à nouveau pour envoyer",
@@ -4109,6 +4119,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Sin definir"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usado",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "El estado de la conexión MQTT y la hora de su último mensaje, los valores que tus suscripciones ponen en valores enviados y, si lo permites, botones, interruptores y deslizadores para las acciones definidas en el equipo. El broker, las suscripciones y las acciones se configuran en Ajustes › General › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Acciones que se muestran, por sus ID, separadas por comas (Ajustes › General › MQTT › Acciones)",
@@ -4851,6 +4863,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Listas de Plex (ninguna marcada = todas)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Sin swap",
       "Last message": "Último mensaje",
       "Turn on MQTT in Settings › General › MQTT.": "Activa MQTT en Ajustes › General › MQTT.",
       "Tap again to send": "Toca de nuevo para enviar",
@@ -5861,6 +5876,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Non impostato"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usata",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Lo stato della connessione MQTT e l'ora del suo ultimo messaggio, i valori che le tue sottoscrizioni mettono nei valori inviati e, se lo consenti, pulsanti, interruttori e cursori per le azioni impostate sul computer. Il broker, le sottoscrizioni e le azioni si impostano in Impostazioni › Generale › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Azioni da mostrare, per ID, separate da virgole (Impostazioni › Generale › MQTT › Azioni)",
@@ -6603,6 +6620,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Playlist Plex (nessuna selezionata = tutte)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Nessuno swap",
       "Last message": "Ultimo messaggio",
       "Turn on MQTT in Settings › General › MQTT.": "Attiva MQTT in Impostazioni › Generale › MQTT.",
       "Tap again to send": "Tocca di nuovo per inviare",
@@ -7613,6 +7633,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Não definido"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usado",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "O estado da ligação MQTT e a hora da sua última mensagem, os valores que as suas subscrições colocam em valores enviados e, se o permitir, botões, interruptores e controlos deslizantes para as ações definidas no computador. O broker, as subscrições e as ações definem-se em Definições › Geral › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Ações a mostrar, pelos seus ID, separadas por vírgulas (Definições › Geral › MQTT › Ações)",
@@ -8355,6 +8377,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Listas do Plex (nenhuma marcada = todas)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Sem swap",
       "Last message": "Última mensagem",
       "Turn on MQTT in Settings › General › MQTT.": "Ative o MQTT em Definições › Geral › MQTT.",
       "Tap again to send": "Toque de novo para enviar",
@@ -8902,6 +8927,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Não definido"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usado",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "O estado da conexão MQTT e a hora da sua última mensagem, os valores que suas assinaturas colocam em valores enviados e, se você permitir, botões, interruptores e controles deslizantes para as ações definidas no computador. O broker, as assinaturas e as ações são configurados em Configurações › Geral › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Ações a mostrar, pelos seus ID, separadas por vírgulas (Configurações › Geral › MQTT › Ações)",
@@ -8923,6 +8950,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Playlists do Plex (nenhuma marcada = todas)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Sem swap",
       "Last message": "Última mensagem",
       "Turn on MQTT in Settings › General › MQTT.": "Ative o MQTT em Configurações › Geral › MQTT.",
       "Tap again to send": "Toque de novo para enviar",
@@ -9615,6 +9645,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Niet ingesteld"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap gebruikt",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "De toestand van de MQTT-verbinding en het tijdstip van het laatste bericht, de waarden die uw abonnementen in gepushte waarden zetten en, als u het toestaat, knoppen, schakelaars en schuifregelaars voor de acties die op de computer zijn ingesteld. De broker, de abonnementen en de acties stelt u in via Instellingen › Algemeen › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Acties om te tonen, op hun ID, gescheiden door komma's (Instellingen › Algemeen › MQTT › Acties)",
@@ -10357,6 +10389,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex-afspeellijsten (geen aangevinkt = alle)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Geen swap",
       "Last message": "Laatste bericht",
       "Turn on MQTT in Settings › General › MQTT.": "Zet MQTT aan via Instellingen › Algemeen › MQTT.",
       "Tap again to send": "Tik nogmaals om te versturen",
@@ -11367,6 +11402,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Nie ustawiono"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap zajęty",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Stan połączenia MQTT i czas ostatniej wiadomości, wartości, które Twoje subskrypcje zapisują jako wartości wysłane, oraz — jeśli na to zezwolisz — przyciski, przełączniki i suwaki dla akcji ustawionych na komputerze. Brokera, subskrypcje i akcje ustawia się w Ustawienia › Ogólne › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Akcje do pokazania, według ich ID, oddzielone przecinkami (Ustawienia › Ogólne › MQTT › Akcje)",
@@ -12109,6 +12146,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Playlisty Plex (żadna zaznaczona = wszystkie)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Brak swapa",
       "Last message": "Ostatnia wiadomość",
       "Turn on MQTT in Settings › General › MQTT.": "Włącz MQTT w Ustawienia › Ogólne › MQTT.",
       "Tap again to send": "Dotknij ponownie, aby wysłać",
@@ -13119,6 +13159,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Не задано"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Использовано swap",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Состояние подключения MQTT и время последнего сообщения, значения, которые ваши подписки записывают в присланные значения, и, если вы разрешите, кнопки, переключатели и ползунки для действий, настроенных на компьютере. Брокер, подписки и действия настраиваются в Настройки › Общие › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Показываемые действия по их ID, через запятую (Настройки › Общие › MQTT › Действия)",
@@ -13958,6 +14000,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "this page": "эта страница"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Нет swap",
       "Last message": "Последнее сообщение",
       "Turn on MQTT in Settings › General › MQTT.": "Включите MQTT в Настройки › Общие › MQTT.",
       "Tap again to send": "Коснитесь ещё раз, чтобы отправить",
@@ -14525,6 +14570,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Μη ορισμένο"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap σε χρήση",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Η κατάσταση της σύνδεσης MQTT και η ώρα του τελευταίου μηνύματος, οι τιμές που βάζουν οι εγγραφές σας στις ωθημένες τιμές και, αν το επιτρέψετε, κουμπιά, διακόπτες και ρυθμιστικά για τις ενέργειες που ορίζονται στον υπολογιστή. Ο broker, οι εγγραφές και οι ενέργειες ορίζονται στις Ρυθμίσεις › Γενικά › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Ενέργειες προς εμφάνιση, με τα ID τους, χωρισμένα με κόμματα (Ρυθμίσεις › Γενικά › MQTT › Ενέργειες)",
@@ -14549,6 +14596,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Λίστες Plex (καμία επιλεγμένη = όλες)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Χωρίς swap",
       "Last message": "Τελευταίο μήνυμα",
       "Turn on MQTT in Settings › General › MQTT.": "Ενεργοποιήστε το MQTT στις Ρυθμίσεις › Γενικά › MQTT.",
       "Tap again to send": "Πατήστε ξανά για αποστολή",
@@ -15093,6 +15143,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Chưa đặt"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap đã dùng",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Trạng thái kết nối MQTT và thời điểm của tin nhắn cuối cùng, các giá trị mà các đăng ký của bạn đưa vào giá trị được đẩy và, nếu bạn cho phép, các nút, công tắc và thanh trượt cho các hành động đặt trên máy tính. Broker, các đăng ký và hành động được đặt trong Cài đặt › Chung › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Hành động hiển thị, theo ID, cách nhau bằng dấu phẩy (Cài đặt › Chung › MQTT › Hành động)",
@@ -15117,6 +15169,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Danh sách phát Plex (không chọn = tất cả)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Không có swap",
       "Last message": "Tin nhắn cuối",
       "Turn on MQTT in Settings › General › MQTT.": "Bật MQTT trong Cài đặt › Chung › MQTT.",
       "Tap again to send": "Chạm lại để gửi",
@@ -16127,6 +16182,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "未设置"
     },
     "catalog": {
+      "Swap": "交换空间",
+      "Swap used": "已用交换空间",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT 连接的状态和最后一条消息的时间、你的订阅放进推送值中的值，以及（如果你允许）用于电脑上所设操作的按钮、开关和滑块。broker、订阅和操作在 设置 › 常规 › MQTT 中设置。",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "要显示的操作，按 ID，用逗号分隔（设置 › 常规 › MQTT › 操作）",
@@ -16869,6 +16926,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex 播放列表（未勾选 = 全部）"
     },
     "panel": {
+      "Swap": "交换空间",
+      "SWAP": "交换空间",
+      "No swap": "无交换空间",
       "Last message": "最后一条消息",
       "Turn on MQTT in Settings › General › MQTT.": "请在 设置 › 常规 › MQTT 中开启 MQTT。",
       "Tap again to send": "再点一次以发送",

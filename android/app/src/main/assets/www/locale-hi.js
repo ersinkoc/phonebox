@@ -1210,6 +1210,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "सेट नहीं"
     },
     "catalog": {
+      "Swap": "स्वैप",
+      "Swap used": "स्वैप उपयोग",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT कनेक्शन की स्थिति और उसके आख़िरी संदेश का समय, वे मान जो आपके सब्सक्रिप्शन पुश किए गए मानों में रखते हैं, और अनुमति देने पर कंप्यूटर पर सेट की गई क्रियाओं के लिए बटन, टॉगल और स्लाइडर। ब्रोकर, सब्सक्रिप्शन और क्रियाएँ सेटिंग्स › सामान्य › MQTT में सेट होती हैं।",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "दिखाने के लिए क्रियाएँ, उनकी ID से, कॉमा से अलग (सेटिंग्स › सामान्य › MQTT › क्रियाएँ)",
@@ -1967,6 +1969,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex प्लेलिस्ट (कोई चयनित नहीं = सभी)"
     },
     "panel": {
+      "Swap": "स्वैप",
+      "SWAP": "स्वैप",
+      "No swap": "कोई स्वैप नहीं",
       "Last message": "आख़िरी संदेश",
       "Turn on MQTT in Settings › General › MQTT.": "सेटिंग्स › सामान्य › MQTT में MQTT चालू करें।",
       "Tap again to send": "भेजने के लिए फिर टैप करें",

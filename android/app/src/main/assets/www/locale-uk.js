@@ -1210,6 +1210,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Не задано"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Використано swap",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Стан підключення MQTT і час останнього повідомлення, значення, які ваші підписки записують у надіслані значення, і, якщо ви дозволите, кнопки, перемикачі й повзунки для дій, налаштованих на комп'ютері. Брокер, підписки й дії налаштовуються в Налаштування › Загальні › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Дії для показу за їхніми ID, через кому (Налаштування › Загальні › MQTT › Дії)",
@@ -1967,6 +1969,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Плейлисти Plex (нічого не позначено = усі)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Немає swap",
       "Last message": "Останнє повідомлення",
       "Turn on MQTT in Settings › General › MQTT.": "Увімкніть MQTT у Налаштування › Загальні › MQTT.",
       "Tap again to send": "Торкніться ще раз, щоб надіслати",
