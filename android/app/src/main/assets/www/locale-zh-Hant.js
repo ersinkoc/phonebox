@@ -1210,6 +1210,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "未設定"
     },
     "catalog": {
+      "Equalizer": "等化器",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "適用於這台電腦播放的所有聲音的十段等化器（Linux 搭配 PipeWire）。",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT 連線的狀態和最後一則訊息的時間、你的訂閱放進推送值中的值，以及（如果你允許）用於電腦上所設動作的按鈕、開關和滑桿。broker、訂閱和動作在 設定 › 一般 › MQTT 中設定。",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "要顯示的動作，依 ID，以逗號分隔（設定 › 一般 › MQTT › 動作）",
@@ -1967,6 +1969,12 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex 播放清單（未勾選 = 全部）"
     },
     "panel": {
+      "Equalizer": "等化器",
+      "Equalizer on": "等化器已開啟",
+      "Equalizer off": "等化器已關閉",
+      "Turn on": "開啟",
+      "Turn off": "關閉",
+      "The equalizer is available on Linux only": "等化器僅適用於 Linux",
       "Last message": "最後一則訊息",
       "Turn on MQTT in Settings › General › MQTT.": "請在 設定 › 一般 › MQTT 中開啟 MQTT。",
       "Tap again to send": "再點一次以傳送",

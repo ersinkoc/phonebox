@@ -1210,6 +1210,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "غير محدد"
     },
     "catalog": {
+      "Equalizer": "المعادل",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "معادل من عشرة نطاقات لكل ما يشغّله هذا الكمبيوتر (Linux مع PipeWire).",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "حالة اتصال MQTT ووقت آخر رسالة، والقيم التي تضعها اشتراكاتك في القيم المدفوعة، وإن سمحت، أزرار ومفاتيح تبديل ومنزلقات للإجراءات المضبوطة على الكمبيوتر. يُضبط الوسيط والاشتراكات والإجراءات في الإعدادات › عام › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "الإجراءات المعروضة، بمعرّفاتها، مفصولة بفواصل (الإعدادات › عام › MQTT › الإجراءات)",
@@ -2003,6 +2005,12 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "قوائم تشغيل Plex (دون تحديد = الكل)"
     },
     "panel": {
+      "Equalizer": "المعادل",
+      "Equalizer on": "المعادل قيد التشغيل",
+      "Equalizer off": "المعادل متوقف",
+      "Turn on": "تشغيل",
+      "Turn off": "إيقاف",
+      "The equalizer is available on Linux only": "المعادل متاح على Linux فقط",
       "Last message": "آخر رسالة",
       "Turn on MQTT in Settings › General › MQTT.": "شغّل MQTT من الإعدادات › عام › MQTT.",
       "Tap again to send": "انقر مرة أخرى للإرسال",
