@@ -163,11 +163,11 @@ Yukon Standard Time	America/Whitehorse America/Dawson Canada/Yukon
 """;
 
     // IANA ids whose CLDR Windows zone no longer matches their offsets, and the Windows zone that does. The CLDR one is
-    // still tried after it, for an older Windows that lacks the newer zone.
+    // still tried after it, for an older Windows that lacks the newer zone. Not America/Havana: there the JDK's tzdata was
+    // the older side (Cuba stays on UTC-4 from March 2026 to November 2027, as Windows' Cuba Standard Time has it).
     private const string Moved = """
 America/Chihuahua	Canada Central Standard Time
 America/Edmonton	Alberta Standard Time
-America/Havana	Eastern Standard Time
 America/Inuvik	Alberta Standard Time
 America/Ojinaga	Central Standard Time
 America/Rainy_River	Manitoba Standard Time

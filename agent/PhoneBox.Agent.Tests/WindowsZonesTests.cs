@@ -70,7 +70,7 @@ public class WindowsZonesTests
     {
         Assert.Equal(["British Columbia Standard Time", "Pacific Standard Time"], WindowsZones.Alternatives("America/Vancouver"));
         Assert.Equal(["Manitoba Standard Time", "Central Standard Time"], WindowsZones.Alternatives("America/Winnipeg"));
-        Assert.Equal("Eastern Standard Time", WindowsZones.Alternatives("America/Havana").First());
+        Assert.Equal(["Cuba Standard Time"], WindowsZones.Alternatives("America/Havana")); // Cuba keeps UTC-4 into 2027
         Assert.Equal("Ekaterinburg Standard Time", WindowsZones.Alternatives("Asia/Almaty").First()); // UTC+5, no DST
 
         var pacific = TimeZoneInfo.CreateCustomTimeZone("pacific", TimeSpan.FromHours(-8), "Pacific", "Pacific");
