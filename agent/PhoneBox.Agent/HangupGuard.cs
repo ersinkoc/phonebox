@@ -8,5 +8,14 @@ public static class HangupGuard
     public static IDisposable? Install(bool hasTerminal) => hasTerminal ? null
         : PosixSignalRegistration.Create(PosixSignal.SIGHUP, context => context.Cancel = true);
 
-    internal static bool HasTerminal(string tty = "/dev/tty") => true;
+    /// <summary>Whether this process has a controlling terminal: opening /dev/tty fails (ENXIO) when it has none.</summary>
+    internal static bool HasTerminal(string tty = "/dev/tty")
+    {
+        try
+        {
+            using var handle = File.OpenHandle(tty, FileMode.Open, FileAccess.Read);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
 }
