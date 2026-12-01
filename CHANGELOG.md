@@ -15,6 +15,11 @@
   try without the pages being built again. When the pages are built again anyway (turning the phone, another page or
   language), the open dashboard moves to the matching widget on the new pages instead of loading and signing in again (with none there, it is closed); a WebView older than
   Chromium 133 loads it again, as before (#965, [dancho12](https://github.com/dancho12)).
+- Idle return: a swipe that starts on a Custom HTML widget no longer starts the "Back to Home" countdown on arrival.
+  Its touch stays inside the widget's frame, so the panel never saw it; a page change the panel did not make itself
+  now counts as a touch, and so does a tap inside a Custom HTML widget while its page is on screen (it only restarts
+  the idle timer). Switches by rules, webhooks or the idle return itself still leave the timer alone (#1015, report by
+  [Juyn](https://github.com/Juyn)).
 - macOS, AI quotas: the Claude card no longer disappears when Claude Code's Keychain item holds no claude.ai sign-in
   (only MCP sign-ins, say); it says so, and `agent.log` names once what the item holds, by its top-level key names
   and never a value. The token is still only read, never refreshed (#994, report by
@@ -28,11 +33,11 @@
   weather city) and a filter over names and values. The six old section addresses, the landing page and the single
   Save are unchanged, and a save or a language change keeps your place (#967, #996,
   [Pacoaldev](https://github.com/Pacoaldev)).
-- Idle return: a swipe that starts on a Custom HTML widget no longer starts the "Back to Home" countdown on arrival.
-  Its touch stays inside the widget's frame, so the panel never saw it; a page change the panel did not make itself
-  now counts as a touch, and so does a tap inside a Custom HTML widget while its page is on screen (it only restarts
-  the idle timer). Switches by rules, webhooks or the idle return itself still leave the timer alone (#1015, report by
-  [Juyn](https://github.com/Juyn)).
+- Next alarm widget (Time, phone app only): the phone's next alarm, the one in the status bar, with today, tomorrow or
+  the weekday and an optional countdown. A tap opens it in the app that set it (or the Clock app's alarm list), and +
+  opens the Clock app's new-alarm screen. The alarm is read on the phone, every 15 s and when the panel comes back, and
+  never sent to the computer; the only new permission is `SET_ALARM`, which the Clock intents need (#1003, #1036,
+  [Akram-Atassi](https://github.com/Akram-Atassi)).
 - Panel: the app opens on the home page (the device's own from **Settings › Phones**, else the one in **Page
   switching**) instead of always on the first page. A layout that changes while the app runs keeps the page showing,
   as before, and goes to the home page only when that page is gone (#1017, report by
