@@ -1054,6 +1054,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "مشاركة الحافظة مع الهاتف (نص عادي، في الاتجاهين)",
       "s.bridge.refused": "لم يمنح macOS تطبيق PhoneBox أي نص من الحافظة، لذا لا يصل ما تنسخه إلى الهاتف. اسمح لـ PhoneBox باللصق في إعدادات النظام › الخصوصية والأمن.",
       "s.bridge.notifications": "عرض إشعارات الهاتف على هذا الـ Mac (المكالمات والرسائل والتطبيقات التي تختارها على الهاتف)",
+      "s.bridge.notificationsPrivate": "باستثناء المكالمات، لا تُعرض الإشعارات التي يحددها التطبيق على أنها سرية أو مخصصة للهاتف فقط.",
       "s.bridge.copyCodes": "نسخ رموز المرور لمرة واحدة من الرسائل إلى حافظة هذا الـ Mac",
       "s.bridge.test": "إرسال إشعار تجريبي",
       "s.bridge.testSent": "تم إرسال الإشعار التجريبي",

@@ -1054,6 +1054,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "與手機共享剪貼簿（純文字，雙向）",
       "s.bridge.refused": "macOS 沒有把剪貼簿中的文字提供給 PhoneBox，因此你拷貝的內容不會送到手機。請在「系統設定 › 隱私權與安全性」中允許 PhoneBox 貼上。",
       "s.bridge.notifications": "在這台 Mac 上顯示手機通知（來電、訊息，以及你在手機上選擇的 App）",
+      "s.bridge.notificationsPrivate": "除來電外，App 標記為私密或僅限手機的通知不會顯示。",
       "s.bridge.copyCodes": "將訊息中的一次性驗證碼複製到這台 Mac 的剪貼簿",
       "s.bridge.test": "傳送測試通知",
       "s.bridge.testSent": "測試通知已傳送",

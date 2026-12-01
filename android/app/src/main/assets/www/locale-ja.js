@@ -1054,6 +1054,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "スマートフォンとクリップボードを共有（プレーンテキスト、双方向）",
       "s.bridge.refused": "macOS が PhoneBox にクリップボードのテキストを渡さなかったため、コピーした内容がスマートフォンに届いていません。「システム設定 › プライバシーとセキュリティ」で PhoneBox のペーストを許可してください。",
       "s.bridge.notifications": "この Mac にスマートフォンの通知を表示（着信、メッセージ、スマートフォンで選んだアプリ）",
+      "s.bridge.notificationsPrivate": "着信を除き、アプリが非公開またはスマートフォン専用に指定した通知は表示されません。",
       "s.bridge.copyCodes": "メッセージのワンタイムコードをこの Mac のクリップボードにコピー",
       "s.bridge.test": "テスト通知を送信",
       "s.bridge.testSent": "テスト通知を送信しました",

@@ -187,7 +187,8 @@ The [UMIDIGI BISON extras](extras/umidigi-bison) contain the reversible, no-root
 
 Add-ons are written and maintained by their authors. PhoneBox doesn't review or ship them. They run with your own
 rights on the computer and can change PhoneBox settings through `PUT /api/settings`, so read what an add-on does
-before you install it.
+before you install it. `GET /api/settings` leaves out keys and tokens for them, but that is not a login: a program on
+your computer can imitate the settings page.
 
 | Add-on | What it does | What it sends outside the PC |
 |---|---|---|
@@ -201,6 +202,13 @@ The desktop settings server listens on `127.0.0.1:8765`. USB reaches the agent t
 port of its own, over TLS pinned like Wi-Fi, with a key the phone app makes and the agent reads over adb.
 Optional Wi-Fi uses HTTPS on port 8766 with a pinned certificate and a paired key. Settings and pairing endpoints
 stay local. The phone requests configured actions by ID; commands and integration credentials stay on the computer.
+The local port has no password: the settings API gives keys and tokens only to the settings page, but a program running
+on your computer can imitate it.
+
+On Android, the app's data, with its pairing keys, is left out of cloud backup and device transfer, so a new phone is
+paired again. Phone notifications reach a Mac only when you turn that on in the phone app and in the settings; except
+for calls, those an app marks secret or for the phone only are never sent. Contacts are asked for only on Samsung
+phones, to show a caller's name.
 
 PhoneBox has no telemetry, analytics or accounts of its own. Optional widgets and integrations contact external
 services for weather, quotas, GitHub and other data, and the agent checks GitHub for updates.

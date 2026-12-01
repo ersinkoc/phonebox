@@ -1049,6 +1049,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "Partajează clipboardul cu telefonul (text simplu, în ambele sensuri)",
       "s.bridge.refused": "macOS nu i-a dat lui PhoneBox niciun text din clipboard, așa că ce copiezi nu ajunge pe telefon. Permite-i lui PhoneBox să lipească în Configurări sistem › Confidențialitate și securitate.",
       "s.bridge.notifications": "Afișează notificările telefonului pe acest Mac (apeluri, mesaje și aplicațiile pe care le alegi pe telefon)",
+      "s.bridge.notificationsPrivate": "Cu excepția apelurilor, notificările pe care o aplicație le marchează ca secrete sau doar pentru telefon nu sunt afișate.",
       "s.bridge.copyCodes": "Copiază codurile unice din mesaje în clipboardul acestui Mac",
       "s.bridge.test": "Trimite o notificare de test",
       "s.bridge.testSent": "Notificarea de test a fost trimisă",

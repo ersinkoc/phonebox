@@ -1054,6 +1054,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "Bagikan papan klip dengan ponsel (teks biasa, dua arah)",
       "s.bridge.refused": "macOS tidak memberi PhoneBox teks apa pun dari papan klip, jadi yang Anda salin tidak sampai ke ponsel. Izinkan PhoneBox menempel di Pengaturan Sistem › Privasi & Keamanan.",
       "s.bridge.notifications": "Tampilkan notifikasi ponsel di Mac ini (panggilan, pesan, dan aplikasi yang Anda pilih di ponsel)",
+      "s.bridge.notificationsPrivate": "Kecuali panggilan, notifikasi yang ditandai aplikasi sebagai rahasia atau hanya untuk ponsel tidak ditampilkan.",
       "s.bridge.copyCodes": "Salin kode sekali pakai dari pesan ke papan klip Mac ini",
       "s.bridge.test": "Kirim notifikasi uji",
       "s.bridge.testSent": "Notifikasi uji terkirim",

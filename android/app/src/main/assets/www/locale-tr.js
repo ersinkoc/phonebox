@@ -458,6 +458,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "Panoyu telefonla paylaş (düz metin, iki yönlü)",
       "s.bridge.refused": "macOS, PhoneBox'a panodan hiç metin vermedi; bu yüzden kopyaladıklarınız telefona ulaşmıyor. Sistem Ayarları › Gizlilik ve Güvenlik'te PhoneBox'ın yapıştırmasına izin verin.",
       "s.bridge.notifications": "Telefon bildirimlerini bu Mac'te göster (aramalar, mesajlar ve telefonda seçtiğiniz uygulamalar)",
+      "s.bridge.notificationsPrivate": "Aramalar dışında, bir uygulamanın gizli veya yalnızca telefon için işaretlediği bildirimler gösterilmez.",
       "s.bridge.copyCodes": "Mesajlardaki tek kullanımlık kodları bu Mac'in panosuna kopyala",
       "s.bridge.test": "Test bildirimi gönder",
       "s.bridge.testSent": "Test bildirimi gönderildi",

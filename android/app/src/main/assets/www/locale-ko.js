@@ -1054,6 +1054,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "휴대폰과 클립보드 공유(일반 텍스트, 양방향)",
       "s.bridge.refused": "macOS가 PhoneBox에 클립보드의 텍스트를 주지 않아 복사한 내용이 휴대폰에 전달되지 않습니다. 시스템 설정 › 개인정보 보호 및 보안에서 PhoneBox의 붙여넣기를 허용하세요.",
       "s.bridge.notifications": "이 Mac에 휴대폰 알림 표시(전화, 메시지, 휴대폰에서 고른 앱)",
+      "s.bridge.notificationsPrivate": "전화를 제외하고, 앱이 비공개 또는 휴대폰 전용으로 표시한 알림은 표시되지 않습니다.",
       "s.bridge.copyCodes": "메시지의 일회용 코드를 이 Mac의 클립보드에 복사",
       "s.bridge.test": "테스트 알림 보내기",
       "s.bridge.testSent": "테스트 알림을 보냈습니다",

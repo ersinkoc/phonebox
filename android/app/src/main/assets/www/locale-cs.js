@@ -1054,6 +1054,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.bridge.clipboard": "Sdílet schránku s telefonem (prostý text, oběma směry)",
       "s.bridge.refused": "macOS nepředal aplikaci PhoneBox žádný text ze schránky, takže to, co zkopírujete, se do telefonu nedostane. Povolte PhoneBox vkládání v Nastavení systému › Soukromí a zabezpečení.",
       "s.bridge.notifications": "Zobrazovat oznámení z telefonu na tomto Macu (hovory, zprávy a aplikace vybrané v telefonu)",
+      "s.bridge.notificationsPrivate": "Kromě hovorů se nezobrazují oznámení, která aplikace označí jako tajná nebo jen pro telefon.",
       "s.bridge.copyCodes": "Kopírovat jednorázové kódy ze zpráv do schránky tohoto Macu",
       "s.bridge.test": "Odeslat zkušební oznámení",
       "s.bridge.testSent": "Zkušební oznámení odesláno",
