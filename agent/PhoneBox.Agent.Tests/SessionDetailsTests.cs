@@ -85,11 +85,11 @@ public sealed class SessionDetailsTests : IDisposable
     [InlineData(1000)]
     public void LinesAreFoundAcrossBlocksAndALongOneIsSkipped(int readSize)
     {
-        var text = "ab\n" + new string('x', 40) + "\ncd\n\nlong-but-fits\nef";
+        var text = "ab\n" + new string('x', 40) + "\ncd\n\nlong-but-fits\nsixteen-bytes-ok\nseventeen-bytes-x\nef";
         var lines = new List<string>();
         using var stream = new TrickleStream(Encoding.UTF8.GetBytes(text), readSize);
         var complete = SessionMonitor.ForEachLine(stream, 16, l => lines.Add(Encoding.UTF8.GetString(l.Span)));
-        Assert.Equal(["ab", "cd", "", "long-but-fits"], lines);
+        Assert.Equal(["ab", "cd", "", "long-but-fits", "sixteen-bytes-ok"], lines);
         Assert.Equal(text.LastIndexOf('\n') + 1, complete); // "ef" is still being written: read again next time
     }
 

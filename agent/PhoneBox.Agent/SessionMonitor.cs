@@ -638,7 +638,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     /// </summary>
     internal static long ForEachLine(Stream stream, int maxLine, Action<ReadOnlyMemory<byte>> onLine)
     {
-        var buf = new byte[Math.Min(64 * 1024, maxLine)];
+        var most = maxLine + 1;   // a line of maxLine bytes and its newline
+        var buf = new byte[Math.Min(64 * 1024, most)];
         int len = 0;              // bytes held in buf
         long bufAt = 0;           // where buf[0] is, counted from the stream's position
         long complete = 0;        // the end of the last complete line, counted the same way
@@ -647,8 +648,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         {
             if (len == buf.Length)
             {
-                if (buf.Length >= maxLine) { skipping = true; bufAt += len; len = 0; }
-                else Array.Resize(ref buf, (int)Math.Min((long)buf.Length * 2, maxLine));
+                if (buf.Length >= most) { skipping = true; bufAt += len; len = 0; }
+                else Array.Resize(ref buf, (int)Math.Min((long)buf.Length * 2, most));
             }
             var n = stream.Read(buf, len, buf.Length - len);
             if (n <= 0) return complete;
