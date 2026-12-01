@@ -8,6 +8,11 @@
   second later. Should a background service still fail, the agent names it in `agent.log` with the exception's type
   and stack trace, and exits with code 70 instead of 0, so the launchd agent and the systemd service start it again
   (#1008, report by [sellonify](https://github.com/sellonify)).
+- Calendars: an event's time zone is now found whichever way the feed names it. Outlook and Exchange feeds name zones
+  the Windows way (`Eastern Standard Time`), Google and Apple feeds the IANA way (`America/New_York`), and the agent
+  only knew its own system's kind: on macOS and Linux an Outlook event, and on Windows a Google or Apple event in a
+  named zone, showed at its wall-clock time in your zone instead of being converted. A table from the Unicode CLDR
+  maps one kind to the other (#1040, report by [cdiazmo](https://github.com/cdiazmo)).
 - Home Assistant dashboard: an open dashboard no longer loads again every few minutes, nor when the phone turns upright
   or back. With a `.local` address the agent asked Windows for any address of the name, which often answered with its
   IPv6 addresses alone; the IPv4 address to try then came and went, and each change built the panel's pages again. The
@@ -28,11 +33,11 @@
   weather city) and a filter over names and values. The six old section addresses, the landing page and the single
   Save are unchanged, and a save or a language change keeps your place (#967, #996,
   [Pacoaldev](https://github.com/Pacoaldev)).
-- Calendars: an event's time zone is now found whichever way the feed names it. Outlook and Exchange feeds name zones
-  the Windows way (`Eastern Standard Time`), Google and Apple feeds the IANA way (`America/New_York`), and the agent
-  only knew its own system's kind: on macOS and Linux an Outlook event, and on Windows a Google or Apple event in a
-  named zone, showed at its wall-clock time in your zone instead of being converted. A table from the Unicode CLDR
-  maps one kind to the other (#1040, report by [cdiazmo](https://github.com/cdiazmo)).
+- Next alarm widget (Time, phone app only): the phone's next alarm, the one in the status bar, with today, tomorrow or
+  the weekday and an optional countdown. A tap opens it in the app that set it (or the Clock app's alarm list), and +
+  opens the Clock app's new-alarm screen. The alarm is read on the phone, every 15 s and when the panel comes back, and
+  never sent to the computer; the only new permission is `SET_ALARM`, which the Clock intents need (#1003, #1036,
+  [Akram-Atassi](https://github.com/Akram-Atassi)).
 - Panel: the app opens on the home page (the device's own from **Settings › Phones**, else the one in **Page
   switching**) instead of always on the first page. A layout that changes while the app runs keeps the page showing,
   as before, and goes to the home page only when that page is gone (#1017, report by
