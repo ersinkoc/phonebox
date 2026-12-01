@@ -37,8 +37,8 @@
   count as seen, and two or more new items make one summary toast (#949, #954,
   [Captain-Sangam](https://github.com/Captain-Sangam)).
 - Rules: a **calendar event starts in N minutes** condition (10 by default, 1–120, optionally matched by title), true
-  from N minutes before the start until the start; all-day events don't count, and a `notify` rule fires once per
-  event, also when windows overlap (#982, #995, [Varucard](https://github.com/Varucard)).
+  from N minutes before the start until the start; all-day events don't count, and a `notify` rule fires at most once per
+  event (its cooldown still applies), also when windows overlap (#982, #995, [Varucard](https://github.com/Varucard)).
 - Simplified Chinese: machine-translated strings rewritten and the terms made consistent across the panel and the
   settings (#1010, [markyu92](https://github.com/markyu92)).
 
