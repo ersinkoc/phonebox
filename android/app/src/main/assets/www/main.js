@@ -2417,7 +2417,8 @@ let rotAt = Date.now();
 function rotationPages() {
   const ids = pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id);
   const want = dsp().rotationPages;
-  const list = want && want.length ? ids.filter((id) => want.includes(id)) : ids;
+  // An explicit selection keeps the configured order; without one the panel order wins.
+  const list = want && want.length ? want.filter((id) => ids.includes(id)) : ids;
   return list.length >= 2 ? list : null;
 }
 /** The next page id to step to, or null when a step would have to wait: it is skipped, never queued. */
@@ -2427,6 +2428,10 @@ export function rotationDue(now = Date.now()) {
   if (!d.rotationEnabled) return null;
   const sec = Math.min(3600, Math.max(5, +d.rotationSec || 10));
   if (now - rotAt < sec * 1000) return null;
+  if (pager.classList.contains('fade')) return null;
+  // Like any other automatic switch, steps keep the minimum gap behind the last one.
+  const dwell = (d.minDwellSec ?? 15) * 1000;
+  if (dwell > 0 && now - lastAutoSwitch < dwell) return null;
   if (rulesPaused && rulesPaused > now) return null;
   if (pagePaused) return null;
   if (ruleHold) return null;
@@ -2445,6 +2450,7 @@ export function rotationTick(now = Date.now()) {
   const i = pages.findIndex((p) => p.id === id);
   if (i < 0 || i === curPage) return false;
   rotAt = now;
+  lastAutoSwitch = now;
   goPage(i, true);
   return true;
 }

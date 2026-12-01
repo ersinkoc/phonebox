@@ -11,6 +11,7 @@ async function demo(page) {
     M.cfg.display.rotationEnabled = true;
     M.cfg.display.rotationSec = 5;
     M.cfg.display.touchGraceSec = 0;
+    M.cfg.display.minDwellSec = 0;
     return { pages: M.pages.length };
   });
 }
@@ -67,6 +68,25 @@ test('rotation skips while touched or paused', async ({ page }) => {
   expect((await state(page)).cur).toBe(paused);
   await page.evaluate(async () => (await import('/panel/main.js')).setPagePaused(false));
   await waitFor(page, async () => (await state(page)).cur !== paused);
+});
+
+test('rotation paces itself with the minimum dwell', async ({ page }) => {
+  const start = await demo(page);
+  await page.evaluate(async () => {
+    const M = await import('/panel/main.js');
+    M.cfg.display.minDwellSec = 30;
+  });
+  // the first step still happens on the interval (no automatic switch yet)
+  await waitFor(page, async () => (await state(page)).cur !== start.cur);
+  // right after a step, the dwell window blocks the next one
+  expect(await page.evaluate(async () => (await import('/panel/main.js')).rotationDue(Date.now()))).toBeNull();
+  // ...and with the dwell off, a later moment is due again
+  const advances = await page.evaluate(async () => {
+    const M = await import('/panel/main.js');
+    M.cfg.display.minDwellSec = 0;
+    return M.rotationDue(Date.now() + 120000);
+  });
+  expect(advances).not.toBeNull();
 });
 
 test('a rule hold pauses rotation and its back lands', async ({ page }) => {
