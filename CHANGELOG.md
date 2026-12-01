@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Android: while the computer can't be reached, the panel asks for it less often. Its live connection waits 2, 4, 8,
+  16 and then 30 s between attempts instead of 2 s, and its fallback poll waits 2, 4, 8 and then 10 s instead of 1 s;
+  both go back to normal on the first answer (the live connection also when you come back to the app). The app also
+  logs its open file descriptors by kind (socket, pipe, memory and so on; counts only, never a name) each time the
+  count passes 1000 and every 500 after, and after a restart it logs how the previous run ended and its last count, in
+  `adb logcat -s PhoneBox`. This is for a phone that Android stopped for holding too many file descriptors after hours
+  with the computer off; the cause is not found yet (#1035, report by [zmftl](https://github.com/zmftl)). Pairing now
+  also closes its connection when the code is refused or the certificate is wrong.
 - macOS: the agent no longer stops for good when the Wi-Fi drops. While an adapter went away or came back, reading
   the network interfaces for the network meter threw, and that one failed reading stopped the whole agent; it is now
   skipped (the meter keeps its last value, `agent.log` says so once with the exception's type) and read again a
@@ -28,14 +36,11 @@
   weather city) and a filter over names and values. The six old section addresses, the landing page and the single
   Save are unchanged, and a save or a language change keeps your place (#967, #996,
   [Pacoaldev](https://github.com/Pacoaldev)).
-- Android: while the computer can't be reached, the panel asks for it less often. Its live connection waits 2, 4, 8,
-  16 and then 30 s between attempts instead of 2 s, and its fallback poll waits 2, 4, 8 and then 10 s instead of 1 s;
-  both go back to normal on the first answer (the live connection also when you come back to the app). The app also
-  logs its open file descriptors by kind (socket, pipe, memory and so on; counts only, never a name) each time the
-  count passes 1000 and every 500 after, and after a restart it logs how the previous run ended and its last count, in
-  `adb logcat -s PhoneBox`. This is for a phone that Android stopped for holding too many file descriptors after hours
-  with the computer off; the cause is not found yet (#1035, report by [zmftl](https://github.com/zmftl)). Pairing now
-  also closes its connection when the code is refused or the certificate is wrong.
+- Next alarm widget (Time, phone app only): the phone's next alarm, the one in the status bar, with today, tomorrow or
+  the weekday and an optional countdown. A tap opens it in the app that set it (or the Clock app's alarm list), and +
+  opens the Clock app's new-alarm screen. The alarm is read on the phone, every 15 s and when the panel comes back, and
+  never sent to the computer; the only new permission is `SET_ALARM`, which the Clock intents need (#1003, #1036,
+  [Akram-Atassi](https://github.com/Akram-Atassi)).
 - Panel: the app opens on the home page (the device's own from **Settings › Phones**, else the one in **Page
   switching**) instead of always on the first page. A layout that changes while the app runs keeps the page showing,
   as before, and goes to the home page only when that page is gone (#1017, report by
