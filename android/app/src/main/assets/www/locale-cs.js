@@ -2,6 +2,7 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "cs": {
     "strings": {
+      "s.area.panel": "Nastavení panelu",
       "s.llamaswap.title": "Statistiky llama-swap",
       "s.llamaswap.hint": "Zobrazí lokální LLM router na widgetu llama-swap: které modely jsou načteny, běžící požadavky s jejich dobou, požadavky a tokeny za dnešek, a rychlost generování (výchozí: vypnuto). Na telefon se posílají pouze počítadla, rychlost generování, názvy modelů a identifikátor a délka každého běžícího požadavku — nikdy prompty, požadavky ani odpovědi. Odesílá se také verze routeru a čas posledního požadavku.",
       "s.llamaswap.url": "Adresa serveru (prázdné = vypnuto)",

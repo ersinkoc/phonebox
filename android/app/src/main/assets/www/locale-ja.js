@@ -2,6 +2,7 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "ja": {
     "strings": {
+      "s.area.panel": "パネル設定",
       "s.llamaswap.title": "llama-swap ステータス",
       "s.llamaswap.hint": "ローカル LLM ルーターを llama-swap ウィジェットに表示します：ロード済みのモデル、経過時間を付した実行中のリクエスト、本日のリクエスト数とトークン数、生成速度（デフォルトでは無効）。スマートフォンに送信されるのはカウント、モデル名、実行中リクエストの id と経過時間だけで、プロンプト・リクエスト・応答は送信されません。 ルーターのバージョンと最後のリクエストの時刻も送信されます。",
       "s.llamaswap.url": "サーバーアドレス（空欄で無効）",
