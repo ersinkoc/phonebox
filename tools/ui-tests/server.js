@@ -23,7 +23,7 @@ async function main() {
     process.exit(1);
   });
   ['SIGINT', 'SIGTERM'].forEach((signal) => process.on(signal, () => server.kill(signal)));
-  server.once('exit', (code) => process.exit(code || 0));
+  server.once('exit', (code, signal) => process.exit(signal ? 1 : (code ?? 1)));
 }
 
 main().catch((error) => {
