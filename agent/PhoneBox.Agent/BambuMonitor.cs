@@ -1,0 +1,307 @@
+using System.Buffers;
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MQTTnet;
+using MQTTnet.Protocol;
+
+namespace PhoneBox.Agent;
+
+/// <summary>
+/// What a Bambu printer widget gets for one printer: its name, the connection's state (and only the kind of an error),
+/// and the job as the printer last reported it. Never the address, the serial number or the access code.
+/// </summary>
+public sealed record BambuPrinterStatus(string Name, string State, string? ErrorKind, long? Updated, BambuJob? Job);
+
+/// <summary>
+/// The printer's report. <paramref name="RemainingAt"/> is when <paramref name="RemainingMin"/> arrived (unix ms), so the
+/// phone counts down and works out the finish time itself between reports.
+/// </summary>
+public sealed record BambuJob(
+    string? Status, int? Percent, int? RemainingMin, long? RemainingAt, int? Layer, int? Layers, string? File,
+    double? Nozzle, double? NozzleTarget, double? Bed, double? BedTarget, double? Chamber, long? ErrorCode);
+
+/// <summary>The answer to Settings › Bambu › Test: whether the printer took the login, and its certificate's fingerprint.</summary>
+public sealed record BambuTestResult(bool Ok, string? ErrorKind, string? Fingerprint);
+
+/// <summary>
+/// The fields of a printer's report that a widget shows, merged message by message: an A1 or a P1 sends only what changed,
+/// an X1 or an H2 the whole state, so a field a message leaves out keeps its last value.
+/// </summary>
+internal sealed class BambuReport
+{
+    private readonly Lock _lock = new();
+    private string? _status, _file;
+    private int? _percent, _remaining, _layer, _layers;
+    private long? _remainingAt, _error;
+    private double? _nozzle, _nozzleTarget, _bed, _bedTarget, _chamber;
+
+    public bool Any { get; private set; }
+
+    /// <summary>Takes one report message (<c>{"print": {...}}</c>); anything else, or anything malformed, changes nothing.</summary>
+    public void Merge(byte[] json, long now)
+    {
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json); }
+        catch (JsonException) { return; }
+        using (doc)
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("print", out var p) || p.ValueKind != JsonValueKind.Object) return;
+            lock (_lock)
+            {
+                Any = true;
+                if (Text(p, "gcode_state", 16) is { } status) _status = status.ToUpperInvariant();
+                if (Text(p, "subtask_name", 120) is { } file) _file = file;
+                if (Int(p, "mc_percent") is { } percent) _percent = Math.Clamp(percent, 0, 100);
+                if (Int(p, "mc_remaining_time") is { } remaining) { _remaining = Math.Max(0, remaining); _remainingAt = now; }
+                if (Int(p, "layer_num") is { } layer) _layer = Math.Max(0, layer);
+                if (Int(p, "total_layer_num") is { } layers) _layers = Math.Max(0, layers);
+                if (Long(p, "print_error") is { } error) _error = error;
+                _nozzle = Num(p, "nozzle_temper") ?? _nozzle;
+                _nozzleTarget = Num(p, "nozzle_target_temper") ?? _nozzleTarget;
+                _bed = Num(p, "bed_temper") ?? _bed;
+                _bedTarget = Num(p, "bed_target_temper") ?? _bedTarget;
+                _chamber = Num(p, "chamber_temper") ?? _chamber;
+                // the H2 series reports its temperatures under "device", each as one number: the target in the high 16 bits
+                if (p.TryGetProperty("device", out var device) && device.ValueKind == JsonValueKind.Object) MergeDevice(device);
+            }
+        }
+    }
+
+    private void MergeDevice(JsonElement d)
+    {
+        if (Path(d, "extruder", "info") is { ValueKind: JsonValueKind.Array } nozzles)
+        {
+            // two nozzles: the one in use (bits 4-7 of the extruder's state), else the first
+            var active = Path(d, "extruder", "state") is { } st && Long(st) is { } state ? (int)((state >> 4) & 0xF) : 0;
+            JsonElement? pick = null;
+            foreach (var n in nozzles.EnumerateArray())
+            {
+                if (n.ValueKind != JsonValueKind.Object) continue;
+                pick ??= n;
+                if (n.TryGetProperty("id", out var id) && Long(id) == active) { pick = n; break; }
+            }
+            if (pick is { } nozzle && nozzle.TryGetProperty("temp", out var t) && Long(t) is { } packed) (_nozzle, _nozzleTarget) = Unpack(packed);
+        }
+        if (Path(d, "bed", "info", "temp") is { } bed && Long(bed) is { } b) (_bed, _bedTarget) = Unpack(b);
+        if (Path(d, "ctc", "info", "temp") is { } ctc && Long(ctc) is { } c) _chamber = Unpack(c).Current;
+    }
+
+    private static (double Current, double Target) Unpack(long packed) => (packed & 0xFFFF, (packed >> 16) & 0xFFFF);
+
+    public BambuJob? Job()
+    {
+        lock (_lock)
+            return Any ? new(_status, _percent, _remaining, _remainingAt, _layer, _layers, _file, _nozzle, _nozzleTarget, _bed, _bedTarget, _chamber, _error is 0 ? null : _error) : null;
+    }
+
+    private static JsonElement? Path(JsonElement e, params string[] names)
+    {
+        foreach (var n in names)
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(n, out e)) return null;
+        return e;
+    }
+
+    private static string? Text(JsonElement p, string name, int max)
+    {
+        if (!p.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.String) return null;
+        var s = new string(v.GetString()!.Where(ch => !char.IsControl(ch)).ToArray()).Trim();
+        return s.Length == 0 ? null : s.Length > max ? s[..max] : s;
+    }
+
+    // firmware sends numbers, and some fields as text ("45"): both are read, anything else is left out
+    private static double? Num(JsonElement p, string name) => p.TryGetProperty(name, out var v) ? Num(v) : null;
+    private static double? Num(JsonElement v)
+    {
+        var d = v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n) ? n
+            : v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s
+            : double.NaN;
+        return double.IsFinite(d) && Math.Abs(d) < 1e12 ? Math.Round(d, 1) : null;
+    }
+    private static int? Int(JsonElement p, string name) => Num(p, name) is { } d && d is >= int.MinValue and <= int.MaxValue ? (int)d : null;
+    private static long? Long(JsonElement p, string name) => p.TryGetProperty(name, out var v) ? Long(v) : null;
+    private static long? Long(JsonElement v) => Num(v) is { } d ? (long)d : null;
+}
+
+/// <summary>
+/// The connections to the Bambu Lab printers in the settings, one per printer, while the section is on. Each one logs in
+/// to the printer's own MQTT server on the local network, subscribes to its reports and asks once for a full one; it
+/// publishes nothing else, so it cannot start, stop or change a print. Like the MQTT connection, a failure is retried
+/// with a longer wait each time, and only the kind of an error is kept: its text names the printer's address.
+/// </summary>
+public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) : BackgroundService
+{
+    internal const int Port = 8883;
+    private const string User = "bblp";
+    private static readonly SemaphoreSlim TestGate = new(1, 1);
+
+    private sealed class Link
+    {
+        public required string Signature;
+        public required CancellationTokenSource Stop;
+        public volatile string State = MqttConnection.Connecting;
+        public volatile string? ErrorKind;
+        public long LastMessage;
+        public BambuReport Report = new();
+    }
+
+    private readonly ConcurrentDictionary<string, Link> _links = new(StringComparer.Ordinal);
+    private readonly TimeSpan _firstWait = TimeSpan.FromSeconds(5);
+    private readonly int _port = Port;
+
+    /// <summary>For tests: a printer on another port, and a shorter first wait (internal, so the container does not pick it).</summary>
+    internal BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log, int port, TimeSpan firstWait) : this(config, log)
+    {
+        _port = port;
+        _firstWait = firstWait;
+    }
+
+    /// <summary>The widget's answer: every printer in the settings, in their order.</summary>
+    public IReadOnlyList<BambuPrinterStatus> Snapshot()
+    {
+        var cfg = config.Get().Bambu;
+        return cfg.Printers.Select(p =>
+        {
+            var link = cfg.Enabled ? _links.GetValueOrDefault(p.Serial!) : null;
+            if (link is null) return new BambuPrinterStatus(p.Name!, MqttConnection.Off, null, null, null);
+            var at = Interlocked.Read(ref link.LastMessage);
+            return new BambuPrinterStatus(p.Name!, link.State, link.ErrorKind, at > 0 ? at : null, link.Report.Job());
+        }).ToList();
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var cfg = config.Get().Bambu;
+                var wanted = cfg.Enabled ? cfg.Printers.ToDictionary(p => p.Serial!, p => p) : [];
+                // a printer removed or changed is closed; a new or changed one starts with an empty report
+                foreach (var (serial, link) in _links)
+                    if (!wanted.TryGetValue(serial, out var p) || Signature(p) != link.Signature) { link.Stop.Cancel(); _links.TryRemove(serial, out _); }
+                foreach (var (serial, p) in wanted)
+                    if (!_links.ContainsKey(serial))
+                    {
+                        var link = new Link { Signature = Signature(p), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct) };
+                        _links[serial] = link;
+                        _ = Task.Run(() => RunAsync(p, link, link.Stop.Token), CancellationToken.None);
+                    }
+                await Task.Delay(2000, ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally { foreach (var link in _links.Values) link.Stop.Cancel(); }
+    }
+
+    private static string Signature(BambuPrinter p) => JsonSerializer.Serialize(p);
+
+    /// <summary>One printer: connect, listen until the connection drops, wait, again; until the settings change or the agent stops.</summary>
+    private async Task RunAsync(BambuPrinter printer, Link link, CancellationToken ct)
+    {
+        var wait = _firstWait;
+        string? lastKind = null;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                // never without a pin and a code: the printer's certificate cannot be checked by its address
+                if (printer.Fingerprint is null || printer.AccessCode is null) throw new MqttFailure("config");
+                link.State = MqttConnection.Connecting;
+                await ListenAsync(printer, link, ct, () => { wait = _firstWait; if (lastKind is not null) log.LogInformation("bambu: {Name} connected", printer.Name); lastKind = null; });
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+            catch (Exception ex)
+            {
+                var kind = ex is MqttFailure f ? f.Kind : "other";
+                link.State = MqttConnection.Error;
+                link.ErrorKind = kind;
+                if (kind != lastKind) log.LogInformation("bambu: {Name}: connection failed ({Kind})", printer.Name, kind);
+                lastKind = kind;
+                try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { break; }
+                wait = TimeSpan.FromSeconds(Math.Min(wait.TotalSeconds * 2, 60));
+            }
+        }
+    }
+
+    private async Task ListenAsync(BambuPrinter printer, Link link, CancellationToken ct, Action connected)
+    {
+        var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var report = $"device/{printer.Serial}/report";
+        using var client = await MqttConnection.OpenAsync(Options(printer, _port), "", ct, c =>
+        {
+            c.DisconnectedAsync += _ => { lost.TrySetResult(); return Task.CompletedTask; };
+            c.ApplicationMessageReceivedAsync += e =>
+            {
+                // the report is the only topic subscribed to; a message over 1 MB is not a report
+                if (e.ApplicationMessage.Topic == report && e.ApplicationMessage.Payload.Length <= 1 << 20)
+                {
+                    var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    link.Report.Merge(e.ApplicationMessage.Payload.ToArray(), now);
+                    Interlocked.Exchange(ref link.LastMessage, now);
+                }
+                return Task.CompletedTask;
+            };
+        });
+        try
+        {
+            await client.SubscribeAsync(new MqttClientSubscribeOptionsBuilder()
+                .WithTopicFilter(f => f.WithTopic(report).WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtMostOnce)).Build(), ct);
+            // an A1 or a P1 sends only what changes: ask once for everything, so the widget has a whole picture at once
+            await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic($"device/{printer.Serial}/request")
+                .WithPayload("""{"pushing":{"sequence_id":"0","command":"pushall","version":1,"push_target":1}}""").Build(), ct);
+            link.State = MqttConnection.Connected;
+            link.ErrorKind = null;
+            connected();
+            await Task.WhenAny(lost.Task, Task.Delay(Timeout.Infinite, ct));
+        }
+        finally
+        {
+            if (client.IsConnected)
+            {
+                using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                try { await client.DisconnectAsync(new MqttClientDisconnectOptions(), closing.Token); } catch { /* the printer did not answer the goodbye */ }
+            }
+        }
+        ct.ThrowIfCancellationRequested();
+        throw new MqttFailure("other"); // dropped by the printer or the network
+    }
+
+    /// <summary>The MQTT settings for a printer: its own server, TLS pinned to its certificate, the fixed user and its code.</summary>
+    internal static MqttConfig Options(BambuPrinter p, int port = Port) => new()
+    {
+        Enabled = true, Host = p.Host, Port = port, Tls = true, PinnedFingerprint = p.Fingerprint,
+        Username = User, Password = p.AccessCode ?? "", KeepAliveSec = 30, CleanSession = true,
+        // one id per computer and printer: a second agent elsewhere does not knock this one off
+        ClientId = "phonebox-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Environment.MachineName + "/" + p.Serial)))[..12].ToLowerInvariant(),
+    };
+
+    /// <summary>
+    /// Settings › Test: logs in once and reads the certificate the printer presents, so the page can pin it. It trusts the
+    /// certificate on first use: the user starts it, against the address they typed, and the connection is closed at once.
+    /// </summary>
+    public static async Task<BambuTestResult> TestAsync(BambuPrinter? printer, CancellationToken ct, int port = Port)
+    {
+        if (printer is null) return new(false, "config", null);
+        if (printer.AccessCode is null) return new(false, "auth", null);
+        await TestGate.WaitAsync(ct);
+        try
+        {
+            var trust = MqttTrust.FirstUse();
+            try
+            {
+                using var client = await MqttConnection.OpenAsync(Options(printer, port), "-test", ct, trust: trust);
+                if (client.IsConnected)
+                {
+                    using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                    try { await client.DisconnectAsync(new MqttClientDisconnectOptions(), closing.Token); } catch { /* connected is the answer */ }
+                }
+                return new(true, null, trust.Seen);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (MqttFailure f) { return new(false, f.Kind, null); }
+        }
+        finally { TestGate.Release(); }
+    }
+}

@@ -1,0 +1,235 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>
+/// Bambu Lab printers: the settings, the report merging and the connection, against a broker inside the test process that
+/// stands in for a printer (its own certificate, the user "bblp" and an access code). Nothing here reaches a network.
+/// </summary>
+public sealed class BambuTests : IDisposable
+{
+    private const string Serial = "01P00A123456789", Code = "12345678", Host = "127.0.0.1";
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), $"phonebox-bambu-{Guid.NewGuid():N}");
+
+    public BambuTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+    private ConfigStore Store(BambuConfig cfg)
+    {
+        var path = Path.Combine(_dir, $"{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new { bambu = cfg }, ConfigStore.WriteOpts));
+        return new ConfigStore(path);
+    }
+
+    private static BambuPrinter Printer(string? fingerprint = null, string? code = Code) =>
+        new() { Name = "X2D", Host = Host, Serial = Serial, AccessCode = code, Fingerprint = fingerprint };
+
+    // ---------------------------------------------------------------- settings
+
+    [Fact]
+    public void NormalizingKeepsUsablePrintersOnly()
+    {
+        var cfg = BambuConfig.Normalized(new BambuConfig
+        {
+            Enabled = true,
+            Printers =
+            [
+                new() { Name = " Desk ", Host = " 192.168.1.20 ", Serial = " 01p00a123456789 ", AccessCode = " 1234 ", Fingerprint = "AA:" + new string('b', 62) },
+                new() { Name = "No address", Serial = "ABCD1234" },
+                new() { Name = "Topic trick", Host = "192.168.1.21", Serial = "AB/#+" },
+                new() { Name = "Again", Host = "192.168.1.22", Serial = "01P00A123456789" }, // the same serial: dropped
+                new() { Name = "desk", Host = "192.168.1.23", Serial = "03W00X000000001" },  // the same name: told apart
+                new() { Host = "mqtt://192.168.1.24", Serial = "03W00X000000002" },
+            ],
+        });
+        Assert.Equal(2, cfg.Printers.Count);
+        var p = cfg.Printers[0];
+        Assert.Equal(("Desk", "192.168.1.20", "01P00A123456789", "1234"), (p.Name, p.Host, p.Serial, p.AccessCode));
+        Assert.Equal("aa" + new string('b', 62), p.Fingerprint);
+        Assert.Equal("desk (0001)", cfg.Printers[1].Name);
+    }
+
+    [Fact]
+    public void AtMostFourPrinters()
+    {
+        var cfg = BambuConfig.Normalized(new BambuConfig { Printers = [.. Enumerable.Range(0, 6).Select(i => new BambuPrinter { Host = $"10.0.0.{i + 1}", Serial = $"SERIAL{i}" })] });
+        Assert.Equal(BambuConfig.MaxPrinters, cfg.Printers.Count);
+    }
+
+    [Fact]
+    public void TheAccessCodeIsWriteOnlyAndNeverReachesThePhone()
+    {
+        var config = new AgentConfig { Bambu = new BambuConfig { Enabled = true, Printers = [Printer(code: "SECRET-CODE")] } };
+        var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
+        BambuConfig.Redact(settings);
+        var text = settings.ToJsonString();
+        Assert.DoesNotContain("SECRET-CODE", text);
+        Assert.True(settings["bambu"]!["printers"]![0]!["accessCodeSet"]!.GetValue<bool>());
+        var phone = JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts);
+        Assert.DoesNotContain("SECRET-CODE", phone);
+        Assert.DoesNotContain(Serial, phone);
+    }
+
+    [Fact]
+    public void ASaveWithoutTheCodeKeepsItOnlyForTheSamePrinterAndAddress()
+    {
+        var stored = new BambuConfig { Printers = [Printer(code: "SECRET-CODE")] };
+        var same = new AgentConfig { Bambu = new BambuConfig { Printers = [new() { Name = "Renamed", Host = Host, Serial = Serial }] } };
+        Assert.True(BambuConfig.KeepAccessCodes(same, stored));
+        Assert.Equal("SECRET-CODE", same.Bambu.Printers[0].AccessCode);
+        // a changed address does not carry the code along to it
+        var moved = new AgentConfig { Bambu = new BambuConfig { Printers = [new() { Host = "10.9.9.9", Serial = Serial }] } };
+        Assert.False(BambuConfig.KeepAccessCodes(moved, stored));
+        Assert.Null(moved.Bambu.Printers[0].AccessCode);
+        // "" removes it
+        var removed = new AgentConfig { Bambu = new BambuConfig { Printers = [new() { Host = Host, Serial = Serial, AccessCode = "" }] } };
+        Assert.False(BambuConfig.KeepAccessCodes(removed, stored));
+        Assert.Null(BambuConfig.ForTest(new BambuPrinter { Host = "10.9.9.9", Serial = Serial }, stored)!.AccessCode);
+        Assert.Equal("SECRET-CODE", BambuConfig.ForTest(new BambuPrinter { Host = Host, Serial = Serial }, stored)!.AccessCode);
+    }
+
+    [Fact]
+    public void ThePhoneMayReadTheReportsButNotTest()
+    {
+        Assert.True(Lan.AllowedOverLan(new PathString("/api/bambu")));
+        Assert.False(Lan.AllowedOverLan(new PathString("/api/bambu/test")));
+    }
+
+    // ---------------------------------------------------------------- reports
+
+    private static byte[] Json(string s) => Encoding.UTF8.GetBytes(s);
+
+    [Fact]
+    public void APartialReportKeepsTheFieldsItLeavesOut()
+    {
+        var r = new BambuReport();
+        Assert.Null(r.Job());
+        r.Merge(Json("""{"print":{"gcode_state":"RUNNING","mc_percent":12,"mc_remaining_time":95,"layer_num":10,"total_layer_num":200,"subtask_name":"Gear\u0007box","nozzle_temper":219.94,"nozzle_target_temper":220,"bed_temper":"59.5","bed_target_temper":60,"print_error":0}}"""), 1000);
+        r.Merge(Json("""{"print":{"mc_percent":13,"layer_num":11}}"""), 2000);
+        var j = r.Job()!;
+        Assert.Equal(("RUNNING", 13, 95, 1000L, 11, 200, "Gearbox"), (j.Status, j.Percent, j.RemainingMin, j.RemainingAt, j.Layer, j.Layers, j.File));
+        Assert.Equal((219.9, 220.0, 59.5, 60.0), (j.Nozzle!.Value, j.NozzleTarget!.Value, j.Bed!.Value, j.BedTarget!.Value));
+        Assert.Null(j.ErrorCode);
+        r.Merge(Json("""{"print":{"mc_remaining_time":90}}"""), 3000);
+        Assert.Equal((90, 3000L), (r.Job()!.RemainingMin, r.Job()!.RemainingAt));
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("""{"system":{"command":"ledctrl"}}""")]
+    [InlineData("""{"print":"RUNNING"}""")]
+    public void AnythingButAReportChangesNothing(string payload)
+    {
+        var r = new BambuReport();
+        r.Merge(Json(payload), 1);
+        Assert.Null(r.Job());
+    }
+
+    [Fact]
+    public void TheH2TemperaturesAreUnpacked()
+    {
+        var r = new BambuReport();
+        // nozzle 1 (in use, bits 4-7 of the state) at 215 of 220, bed 55 of 60, chamber 35
+        r.Merge(Json("""{"print":{"device":{"extruder":{"state":16,"info":[{"id":0,"temp":30},{"id":1,"temp":14418135}]},"bed":{"info":{"temp":3932215}},"ctc":{"info":{"temp":35}}}}}"""), 1);
+        var j = r.Job()!;
+        Assert.Equal((215.0, 220.0, 55.0, 60.0, 35.0), (j.Nozzle!.Value, j.NozzleTarget!.Value, j.Bed!.Value, j.BedTarget!.Value, j.Chamber!.Value));
+    }
+
+    // ---------------------------------------------------------------- the connection, against a stand-in printer
+
+    [Fact]
+    public async Task TestPinsTheCertificateAndChecksTheCode()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial); // a printer's certificate names its serial, not its address
+        using var printer = await MqttTestBroker.StartAsync(cert, user: "bblp", password: Code);
+        var ok = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer()), CancellationToken.None, printer.Port);
+        Assert.Equal(new BambuTestResult(true, null, MqttTestBroker.Fingerprint(cert)), ok);
+        var refused = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(code: "wrong")), CancellationToken.None, printer.Port);
+        Assert.Equal(("auth", (string?)null), (refused.ErrorKind, refused.Fingerprint));
+        Assert.Equal("auth", (await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(code: null)), CancellationToken.None, printer.Port)).ErrorKind);
+    }
+
+    [Fact]
+    public async Task TheMonitorReadsReportsFromThePinnedPrinterOnly()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var printer = await MqttTestBroker.StartAsync(cert, user: "bblp", password: Code);
+        var store = Store(new BambuConfig { Enabled = true, Printers = [Printer(MqttTestBroker.Fingerprint(cert))] });
+        using var monitor = new BambuMonitor(store, NullLogger<BambuMonitor>.Instance, printer.Port, TimeSpan.FromMilliseconds(200));
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(() => monitor.Snapshot()[0].State == MqttConnection.Connected);
+            // it asked for a full report, and published nothing else
+            await Until(() => { lock (printer.Published) return printer.Published.Count > 0; });
+            lock (printer.Published)
+            {
+                var (_, topic, payload, _, _) = Assert.Single(printer.Published);
+                Assert.Equal($"device/{Serial}/request", topic);
+                Assert.Contains("\"pushall\"", payload);
+            }
+            await printer.Publish($"device/{Serial}/report", """{"print":{"gcode_state":"RUNNING","mc_percent":42,"mc_remaining_time":97}}""");
+            await printer.Publish($"device/OTHER/report", """{"print":{"mc_percent":99}}""");
+            await Until(() => monitor.Snapshot()[0].Job?.Percent == 42);
+            var s = monitor.Snapshot()[0];
+            Assert.Equal(("X2D", "RUNNING", 97), (s.Name, s.Job!.Status, s.Job.RemainingMin));
+            Assert.NotNull(s.Updated);
+            // what the phone gets names neither the address, the serial number nor the code
+            var phone = JsonSerializer.Serialize(monitor.Snapshot(), ConfigStore.WriteOpts);
+            Assert.DoesNotContain(Serial, phone);
+            Assert.DoesNotContain(Code, phone);
+            Assert.DoesNotContain(Host, phone);
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task AnotherCertificateIsRefused()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var impostor = MqttTestBroker.Certificate(Serial);
+        using var printer = await MqttTestBroker.StartAsync(impostor, user: "bblp", password: Code);
+        var store = Store(new BambuConfig { Enabled = true, Printers = [Printer(MqttTestBroker.Fingerprint(cert))] });
+        using var monitor = new BambuMonitor(store, NullLogger<BambuMonitor>.Instance, printer.Port, TimeSpan.FromMilliseconds(200));
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(() => monitor.Snapshot()[0].State == MqttConnection.Error);
+            Assert.Equal("tls", monitor.Snapshot()[0].ErrorKind);
+            Assert.Empty(printer.Logins); // the code never went to it
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task NoPinNoConnection()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var printer = await MqttTestBroker.StartAsync(cert, user: "bblp", password: Code);
+        var store = Store(new BambuConfig { Enabled = true, Printers = [Printer()] });
+        using var monitor = new BambuMonitor(store, NullLogger<BambuMonitor>.Instance, printer.Port, TimeSpan.FromMilliseconds(200));
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(() => monitor.Snapshot()[0].State == MqttConnection.Error);
+            Assert.Equal("config", monitor.Snapshot()[0].ErrorKind);
+            Assert.Empty(printer.Logins);
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    private static async Task Until(Func<bool> done, int seconds = 30)
+    {
+        for (var i = 0; i < seconds * 20; i++)
+        {
+            if (done()) return;
+            await Task.Delay(50);
+        }
+        Assert.Fail("timed out");
+    }
+}

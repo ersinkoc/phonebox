@@ -40,6 +40,19 @@ internal sealed class MqttTrust
     /// <summary>Set when a certificate was refused, so the failure is reported as "tls" whatever the exception says.</summary>
     public volatile bool Rejected;
 
+    // trust on first use (a Bambu printer's Test, see BambuMonitor.TestAsync): any certificate, whose fingerprint is kept
+    private readonly bool _firstUse;
+    /// <summary>The SHA-256 fingerprint (lower-case hex) of the certificate seen by a first-use trust.</summary>
+    public string? Seen { get; private set; }
+
+    private MqttTrust() => _firstUse = true;
+
+    /// <summary>
+    /// Accepts the certificate the server presents and records its fingerprint, for pinning. Only for a test the user starts
+    /// against an address they typed: the connection it makes is closed at once, and the real one needs the pin.
+    /// </summary>
+    internal static MqttTrust FirstUse() => new();
+
     public MqttTrust(MqttConfig cfg)
     {
         if (!cfg.Tls) return;
@@ -68,6 +81,7 @@ internal sealed class MqttTrust
     internal bool Check(X509Certificate? certificate, X509Chain? presented, SslPolicyErrors errors)
     {
         if (certificate is null) return false;
+        if (_firstUse) { Seen = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData())).ToLowerInvariant(); return true; }
         if (_pin is not null) return CryptographicOperations.FixedTimeEquals(SHA256.HashData(certificate.GetRawCertData()), _pin);
         if (_roots is null) return errors == SslPolicyErrors.None;
         // the chain may fail only because the system does not know this CA; a wrong name or a missing certificate may not
@@ -347,11 +361,11 @@ public sealed class MqttConnection(ConfigStore config, ILogger<MqttConnection> l
     }
 
     /// <summary>A connected client. Throws <see cref="MqttFailure"/> (a kind only) when the connection cannot be made.</summary>
-    internal static async Task<IMqttClient> OpenAsync(MqttConfig cfg, string idSuffix, CancellationToken ct, Action<IMqttClient>? attach = null)
+    internal static async Task<IMqttClient> OpenAsync(MqttConfig cfg, string idSuffix, CancellationToken ct, Action<IMqttClient>? attach = null, MqttTrust? trust = null)
     {
         // the saved text may be anything (a pasted mqtt:// address): only a plain host name or IP address is connected to
         if (MqttConfig.CleanHost(cfg.Host) is null) throw new MqttFailure("config");
-        var trust = new MqttTrust(cfg);
+        trust ??= new MqttTrust(cfg);
         var client = new MqttClientFactory().CreateMqttClient();
         try
         {
