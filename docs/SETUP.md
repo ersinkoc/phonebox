@@ -360,6 +360,14 @@ See the [changelog](../CHANGELOG.md).
 
 ## FAQ & troubleshooting
 
+**The song title updates on Windows, but the progress bar stays at zero.** While a track is playing,
+open `http://127.0.0.1:8765/api/media` on the computer and check `media.posMs` and `media.durMs`.
+If both stay at zero, the player may be publishing track information without a playback timeline through
+Windows System Media Transport Controls (SMTC). This was observed with NetEase Cloud Music 3.1.41.
+With the optional [InfLink-rs](https://github.com/apoint123/inflink-rs) plugin installed and the player
+restarted, the same track reported a duration and an advancing position. Reload the endpoint during playback
+to check whether the position advances on your computer.
+
 <details><summary><b>The panel says "PC not connected".</b></summary>
 
 Is the agent running (tray icon)? Run `adb devices`: the phone must be listed as `device`, not `unauthorized` —
