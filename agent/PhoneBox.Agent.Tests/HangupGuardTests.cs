@@ -22,4 +22,11 @@ public class HangupGuardTests
         Assert.Equal(0, hangup.ExitCode);
         Thread.Sleep(200); // let the signal arrive: this process has to still be here afterwards
     }
+
+    [Fact]
+    public void ClosingTheTerminalStillStopsAnAgentStartedFromIt()
+    {
+        using var guard = HangupGuard.Install(hasTerminal: true);
+        Assert.Null(guard);
+    }
 }
