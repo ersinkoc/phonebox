@@ -502,6 +502,8 @@
   // Control Deck preview data only. Native integrations live in the desktop agent.
   const deck = {
     platform: 'windows', hardwareLoading: false, mediaError: null, ducking: false, sleep: [],
+    // the Equalizer widget (Linux, PipeWire): one gain in dB per band; AudioEqualizer on the agent
+    equalizer: { available: true, enabled: false, error: null, freqs: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], gains: new Array(10).fill(0), limit: 12 },
     audio: { available: true, error: null, defaults:{'output:0':'speaker','output:1':'speaker','output:2':'speaker','input:0':'mic','input:1':'mic','input:2':'mic'}, devices: [
       { id: 'speaker', name: 'Desk speakers', direction: 'output', default: true, volume: 42, muted: false, peak: .45, channels: 2, canControl: true, channelVolumes:[42,42] },
       { id: 'headphones', name: 'Headphones', direction: 'output', default: false, volume: 60, muted: false, peak: .2, channels: 2, canControl: true, channelVolumes:[60,60] },
@@ -533,7 +535,8 @@
     const deckAudio = window.__demoPulse === 'down' ? { available: false, error: 'The sound server did not answer (pactl)', devices: [], sessions: [] }
       : portable ? { ...deck.audio, sessions: [], devices: [{ id: 'default', name: 'System output', direction: 'output',
         default: true, volume: audio.volume, muted: audio.muted, peak: 0, channels: 1, canControl: true }] } : deck.audio;
-    return { ...deck, platform: window.__demoOs || deck.platform, audio: deckAudio, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
+    const demoOs = window.__demoOs || deck.platform;
+    return { ...deck, platform: demoOs, audio: deckAudio, equalizer: demoOs === 'linux' ? deck.equalizer : { ...deck.equalizer, available: false, enabled: false, error: 'The equalizer is available on Linux only' }, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
       // ControlDeck.Describe / DescribeShortcut: ids, labels and kinds only
       actions: (controls.actions || []).filter((a) => a.enabled !== false).map((a) => ({ id: a.id, name: a.label, kind: a.kind, state: actionState[a.id] ?? (/^(app|project|shortcut|focus)$/.test(a.kind) ? (c.shortcuts.some((x) => x.id === a.target) ? 'Ready' : 'Shortcut is missing') : null),
         available: !/^(app|project|shortcut|focus)$/.test(a.kind) || c.shortcuts.some((x) => x.id === a.target) })),
@@ -621,6 +624,14 @@
       }
       const lease = deckLeases.get(q.get('lease')); if (!lease) return { ok: false, error: 'Expired lease' };
       if (op === 'end') { lease.mic.muted = lease.muted; deckLeases.delete(q.get('lease')); }
+    } else if (kind === 'equalizer') {
+      // ControlDeck "equalizer": band (id = band, value = tenths of a dB), reset, on, off; Linux only
+      const eq = deck.equalizer;
+      if ((window.__demoOs || deck.platform) !== 'linux') return { ok: false, error: 'This control is unavailable on the selected device' };
+      if (op === 'band' && value != null && +id >= 0 && +id < eq.gains.length && Math.abs(value) <= eq.limit * 10) eq.gains[+id] = Math.round(value / 5) / 2;
+      else if (op === 'reset') eq.gains = eq.gains.map(() => 0);
+      else if (op === 'on' || op === 'off') eq.enabled = op === 'on';
+      else return { ok: false, error: 'This control is unavailable on the selected device' };
     } else if (kind === 'duck') deck.ducking = op !== 'off';
     else if (kind === 'brightness') deck.monitors[0].brightness = Math.max(0, Math.min(100, value));
     else if (kind === 'panic') { closeMics(); deck.audio.devices.forEach(d => d.muted = true); audio.muted = true; }
