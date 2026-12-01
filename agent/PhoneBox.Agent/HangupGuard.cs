@@ -7,4 +7,6 @@ public static class HangupGuard
 {
     public static IDisposable? Install(bool hasTerminal) => hasTerminal ? null
         : PosixSignalRegistration.Create(PosixSignal.SIGHUP, context => context.Cancel = true);
+
+    internal static bool HasTerminal(string tty = "/dev/tty") => true;
 }
