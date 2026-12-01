@@ -231,6 +231,10 @@ W.media = {
     vol.addEventListener('change', releaseVolumeDrag);
     vol.addEventListener('pointerup', releaseVolumeDrag);
     vol.addEventListener('touchend', releaseVolumeDrag);
+    // a new press within the release delay keeps the drag until that press lifts
+    const holdVolumeDrag = () => clearTimeout(volumeRelease);
+    vol.addEventListener('pointerdown', holdVolumeDrag);
+    vol.addEventListener('touchstart', holdVolumeDrag, { passive: true });
     vol.addEventListener('pointercancel', cancelVolumeDrag);
     q('.mute').addEventListener('click', async () => {
       haptic();

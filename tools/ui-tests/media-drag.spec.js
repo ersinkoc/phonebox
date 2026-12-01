@@ -74,3 +74,21 @@ for (const lift of ['pointerup', 'touchend']) {
     await expect(media.locator('.volr')).toHaveValue('42');
   });
 }
+
+test('a new press within the release delay keeps the volume drag until it lifts', async ({ page }) => {
+  await expect(page.locator('[data-id="media-test"] .w-media')).toBeVisible();
+  const dragging = () => page.evaluate(async () => (await import('/panel/main.js')).volDragging !== null);
+  await page.evaluate(() => {
+    const volume = document.querySelector('[data-id="media-test"] .volr');
+    volume.value = String(Math.min(100, Number(volume.value) + 10));
+    volume.dispatchEvent(new Event('input', { bubbles: true }));
+    volume.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+    // pressed again before the 600 ms release, and held still
+    volume.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+  });
+  await page.waitForTimeout(900);
+  expect(await dragging()).toBe(true);
+  await page.evaluate(() => document.querySelector('[data-id="media-test"] .volr')
+    .dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })));
+  await expect.poll(dragging).toBe(false);
+});
