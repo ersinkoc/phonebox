@@ -89,6 +89,25 @@ test('rotation paces itself with the minimum dwell', async ({ page }) => {
   expect(advances).not.toBeNull();
 });
 
+test('rotation is not dragged home by the idle return', async ({ page }) => {
+  const start = await demo(page);
+  await page.evaluate(async () => {
+    (await import('/panel/main.js')).cfg.display.idleReturnSec = 6;
+  });
+  // collect visited pages; every step must follow rotation order, never a jump home
+  const seen = [];
+  let last = -1;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 16000) {
+    await page.waitForTimeout(1000);
+    const cur = (await state(page)).cur;
+    if (cur !== last) { seen.push(cur); last = cur; }
+  }
+  expect(seen.length).toBeGreaterThanOrEqual(2);
+  const n = start.pages;
+  for (let i = 1; i < seen.length; i++) expect(seen[i]).toBe((seen[i - 1] + 1) % n);
+}, { timeout: 60000 });
+
 test('a rule hold pauses rotation and its back lands', async ({ page }) => {
   const start = await demo(page);
   const from = (await state(page)).cur;

@@ -2427,14 +2427,15 @@ export function rotationDue(now = Date.now()) {
   const d = dsp();
   if (!d.rotationEnabled) return null;
   const sec = Math.min(3600, Math.max(5, +d.rotationSec || 10));
-  if (now - rotAt < sec * 1000) return null;
+  const dwell = d.minDwellSec ?? 15;
+  // paced by its own steps: the interval, or the minimum automatic-switch gap, whichever is longer
+  if (now - rotAt < Math.max(sec * 1000, dwell > 0 ? dwell * 1000 : 0)) return null;
   if (pager.classList.contains('fade')) return null;
-  // Like any other automatic switch, steps keep the minimum gap behind the last one.
-  const dwell = (d.minDwellSec ?? 15) * 1000;
-  if (dwell > 0 && now - lastAutoSwitch < dwell) return null;
   if (rulesPaused && rulesPaused > now) return null;
   if (pagePaused) return null;
-  if (ruleHold) return null;
+  // like the idle return: a hold only counts on its page and within its own time
+  const maxHold = (d.holdMaxMin ?? 30) * 60_000;
+  if (ruleHold && curPage === ruleHold.page && (!maxHold || now - ruleHold.at < maxHold)) return null;
   if (navQueue.length) return null;
   if ($('approval') && !$('approval').hidden) return null;
   if (sheet || !$('overview').hidden) return null;
@@ -2450,7 +2451,6 @@ export function rotationTick(now = Date.now()) {
   const i = pages.findIndex((p) => p.id === id);
   if (i < 0 || i === curPage) return false;
   rotAt = now;
-  lastAutoSwitch = now;
   goPage(i, true);
   return true;
 }
@@ -2537,6 +2537,7 @@ export function onScroll() {
   if (p === curPage) return;
   const prev = curPage;
   curPage = p;
+  rotAt = Date.now(); // a reached page, however it was reached, restarts the rotation interval
   if (prev >= 0 && pagePaused) setPagePaused(false, { feedback: false, resume: false });
   updateDots();
   flashTitle();
@@ -3239,8 +3240,16 @@ export function tick() {
   reconcileUnreachableNight(now);
   if (!PREVIEW && idleDue() && !navQueue.some((r) => r.kind === 'home')) {
     if (curPage === homeIndex()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // only a sheet to close
+    else if (rotationArmed()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // rotation keeps its own page
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
+/** Rotation is set to step on its own (single skips still apply per step). */
+function rotationArmed() {
+  if (PREVIEW) return false;
+  const d = dsp();
+  if (!d.rotationEnabled) return false;
+  return rotationPages() !== null;
+}
   applyBurnIn();
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
   applyPageBar();

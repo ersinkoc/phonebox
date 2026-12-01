@@ -1839,11 +1839,14 @@ function fillRotationPages() {
     h('span', {}, plain(`${p.icon || ''} ${p.title}`.trim())))));
 }
 function setRotationPage(id, on) {
+  // free editing while rotation is off; while it is on a change needs two runnable pages
   const order = cfg.pages.filter((p) => p.id).map((p) => p.id);
+  const enabled = new Set(cfg.pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id));
   let sel = cfg.display.rotationPages ?? [...order];
   sel = on ? [...new Set([...sel, id])] : sel.filter((x) => x !== id);
   sel = order.filter((x) => sel.includes(x));
-  cfg.display.rotationPages = sel.length === order.length ? null : sel;
+  if (cfg.display.rotationEnabled && sel.filter((x) => enabled.has(x)).length < 2) { toast(t('s.js.keepTwoRotation'), true); fillRotationPages(); return; }
+  cfg.display.rotationPages = sel.length === 0 || sel.length === order.length ? null : sel;
   changed(); fillRotationPages();
 }
 function rotationEnabledCount() {

@@ -370,7 +370,7 @@ public sealed class DisplayConfig
     public bool RotationEnabled { get; set; }
     /// <summary>Seconds between two rotation steps. Below the phone's "at least between two automatic switches" the
     /// phone paces the switches itself, so raise both together for a fast cycle.</summary>
-    public int RotationSec { get; set; } = 10;
+    public int RotationSec { get; set; } = 15;
     /// <summary>Page ids to rotate through, in order; null or empty = every enabled page.</summary>
     public List<string>? RotationPages { get; set; }
 }
