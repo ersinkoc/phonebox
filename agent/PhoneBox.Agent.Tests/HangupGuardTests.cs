@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -14,13 +15,19 @@ public class HangupGuardTests
     {
         if (OperatingSystem.IsWindows()) return; // no SIGHUP there
 
-        using var guard = HangupGuard.Install(hasTerminal: false);
+        // Not disposed: the guard stays for the rest of the run, so a SIGHUP that is still being dispatched when this
+        // test ends never meets a process without it. Nothing else in the tests sends SIGHUP.
+        var guard = HangupGuard.Install(hasTerminal: false);
         Assert.NotNull(guard); // without it, the SIGHUP below would end the whole test run
+
+        // A second handler only notes the signal (it doesn't cancel it), so the test knows the signal was dispatched
+        using var delivered = new ManualResetEventSlim();
+        using var observer = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => delivered.Set());
 
         using var hangup = Process.Start("kill", ["-HUP", Environment.ProcessId.ToString()])!;
         hangup.WaitForExit();
         Assert.Equal(0, hangup.ExitCode);
-        Thread.Sleep(200); // let the signal arrive: this process has to still be here afterwards
+        Assert.True(delivered.Wait(TimeSpan.FromSeconds(10)), "the SIGHUP never arrived");
     }
 
     [Fact]
