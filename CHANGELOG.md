@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Agent memory: reading Codex sessions no longer takes gigabytes. On its first look at a rollout written in the last
+  three hours (at every start, whether or not a sessions widget is shown), the agent held the whole file several times
+  over; a 44 MB rollout cost 356 MB. It now reads a block at a time and parses only the lines with a counter, so the same
+  file costs a few megabytes, and a single record over 4 MB (base instructions, tool output) is skipped unread. The agent
+  also uses the workstation garbage collector instead of the server one, which kept a heap for each core (#1048, report
+  by [BrannMojLop](https://github.com/BrannMojLop)).
+
 ## 0.10.5 — 2026-12-01
 
 - Android: while the computer can't be reached, the panel asks for it less often. Its live connection waits 2, 4, 8,
