@@ -8,6 +8,11 @@
   file costs a few megabytes, and a single record over 4 MB (base instructions, tool output) is skipped unread. The agent
   also uses the workstation garbage collector instead of the server one, which kept a heap for each core (#1048, report
   by [BrannMojLop](https://github.com/BrannMojLop)).
+- Antigravity, Linux: a signed-in `agy` is read again. Its sign-in lives in the Secret Service, which `agy` skips in a
+  session marked as remote over SSH, and the agent marked every run that way outside Windows, so the card said to sign
+  in. The agent now asks the Secret Service over D-Bus whether an unlocked item for `agy` is there (its presence only,
+  never the secret) and then runs `agy` as it is, as on Windows since #910 (#1049, report by
+  [h-amirabadi](https://github.com/h-amirabadi)).
 
 ## 0.10.5 — 2026-12-01
 
