@@ -800,6 +800,13 @@ countdown, how long to wait after a touch, the minimum time between switches, th
 keep its page (30 minutes by default, so a rule that never ends can't hold the panel for good; 0 keeps it for as long
 as the rule lasts). The phone's overview (and the Rules widget) pauses all rules for an hour.
 
+**Automatic rotation** (Settings › Display › Page switching) steps through the pages on their own, for a desk
+panel that always shows something different. **Pages in the rotation** picks which pages cycle; the rest stay one
+swipe away and can still be opened by hand. Each step scrolls straight to the next page: no countdown card, no
+vibration, no waking a dimmed panel. A step that cannot happen now is skipped instead of waiting — while the panel
+is touched, the page switch is paused, the overview or a sheet is open, the night screen is up, a rule holds a
+page, or the rules are paused. Rules and webhooks still interrupt the rotation, which continues after their back.
+
 With **only while it lasts**, the effect ends with the condition: the phone goes back to the page it was on (unless
 you moved on yourself) and stays on the rule's page instead of returning home when idle; a pushed value is removed
 again. The editor starts from examples (Claude needs me → AI page, music → Music page, on air during calls, CPU busy,

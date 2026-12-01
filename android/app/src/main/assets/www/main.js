@@ -2409,6 +2409,47 @@ export function pump() {
   renderNav(req);
 }
 
+// ---------------------------------------------------------------- automatic rotation (Settings › Display › Page switching)
+// The panel steps through its own pages on its own: unlike rules and webhooks it never queues a request,
+// so a step that cannot happen now is skipped instead of waiting. Each step scrolls directly: no countdown
+// card, no vibration, no waking a dimmed panel, and it does not count as touching the panel.
+let rotAt = Date.now();
+function rotationPages() {
+  const ids = pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id);
+  const want = dsp().rotationPages;
+  const list = want && want.length ? ids.filter((id) => want.includes(id)) : ids;
+  return list.length >= 2 ? list : null;
+}
+/** The next page id to step to, or null when a step would have to wait: it is skipped, never queued. */
+export function rotationDue(now = Date.now()) {
+  if (PREVIEW) return null;
+  const d = dsp();
+  if (!d.rotationEnabled) return null;
+  const sec = Math.min(3600, Math.max(5, +d.rotationSec || 10));
+  if (now - rotAt < sec * 1000) return null;
+  if (rulesPaused && rulesPaused > now) return null;
+  if (pagePaused) return null;
+  if (ruleHold) return null;
+  if (navQueue.length) return null;
+  if ($('approval') && !$('approval').hidden) return null;
+  if (sheet || !$('overview').hidden) return null;
+  if (nightOn) return null;
+  if (now - lastUserTouch < (d.touchGraceSec ?? 20) * 1000) return null;
+  const list = rotationPages();
+  if (!list) return null;
+  return list[(list.indexOf(pages[curPage]?.id) + 1) % list.length];
+}
+export function rotationTick(now = Date.now()) {
+  const id = rotationDue(now);
+  if (id == null) return false;
+  const i = pages.findIndex((p) => p.id === id);
+  if (i < 0 || i === curPage) return false;
+  rotAt = now;
+  goPage(i, true);
+  return true;
+}
+setInterval(rotationTick, 1000);
+
 let navShown = null;
 let navWoken = null; // the waiting request or the countdown that last brightened a dimmed panel
 function renderNav(req = null, why = '') {

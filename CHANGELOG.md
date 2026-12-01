@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Settings › Display › Page switching › **Rotate through the pages automatically**, off by default: the panel
+  steps through the pages on its own every few seconds (minimum 5). **Pages in the rotation** picks which pages
+  cycle; the rest stay one swipe away and can still be opened by hand. Each step scrolls straight to the next page:
+  no countdown card, no vibration, no waking a dimmed panel. A step that cannot happen now is skipped instead of
+  waiting. Rules and webhooks still interrupt the rotation, which continues after their back.
 - Home Assistant dashboard: an open dashboard no longer loads again every few minutes, nor when the phone turns upright
   or back. With a `.local` address the agent asked Windows for any address of the name, which often answered with its
   IPv6 addresses alone; the IPv4 address to try then came and went, and each change built the panel's pages again. The
