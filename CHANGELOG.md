@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- macOS: the agent no longer stops for good when the Wi-Fi drops. While an adapter went away or came back, reading
+  the network interfaces for the network meter threw, and that one failed reading stopped the whole agent; it is now
+  skipped (the meter keeps its last value, `agent.log` says so once with the exception's type) and read again a
+  second later. Should a background service still fail, the agent names it in `agent.log` with the exception's type
+  and stack trace, and exits with code 70 instead of 0, so the launchd agent and the systemd service start it again
+  (#1008, report by [sellonify](https://github.com/sellonify)).
 - Home Assistant dashboard: an open dashboard no longer loads again every few minutes, nor when the phone turns upright
   or back. With a `.local` address the agent asked Windows for any address of the name, which often answered with its
   IPv6 addresses alone; the IPv4 address to try then came and went, and each change built the panel's pages again. The
@@ -13,6 +19,10 @@
   (only MCP sign-ins, say); it says so, and `agent.log` names once what the item holds, by its top-level key names
   and never a value. The token is still only read, never refreshed (#994, report by
   [lucahenke](https://github.com/lucahenke)).
+- AI quotas: the Claude card no longer disappears for up to three minutes after an agent restart when the last
+  reading (`claude-quota.json`) is missing or unusable while the previous run's schedule still says to wait. The card
+  stays with "Checking Claude usage; next check at HH:mm" until then, and still no request goes to Anthropic before
+  that time (#1012, report by [doguknm](https://github.com/doguknm)).
 - Settings: a grouped index of every setting beside one open setting, at `#s/<area>/<setting>` (Back and bookmarks
   work), each closed entry showing its state (secrets never, only "On" / "Off" or an allowed value such as the
   weather city) and a filter over names and values. The six old section addresses, the landing page and the single
@@ -23,6 +33,10 @@
   only knew its own system's kind: on macOS and Linux an Outlook event, and on Windows a Google or Apple event in a
   named zone, showed at its wall-clock time in your zone instead of being converted. A table from the Unicode CLDR
   maps one kind to the other (#1040, report by [cdiazmo](https://github.com/cdiazmo)).
+- Panel: the app opens on the home page (the device's own from **Settings › Phones**, else the one in **Page
+  switching**) instead of always on the first page. A layout that changes while the app runs keeps the page showing,
+  as before, and goes to the home page only when that page is gone (#1017, report by
+  [muditdua](https://github.com/muditdua)).
 
 ## 0.10.4 — 2026-11-30
 
