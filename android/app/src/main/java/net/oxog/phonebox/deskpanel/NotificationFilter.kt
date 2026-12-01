@@ -16,6 +16,10 @@ data class NotificationInfo(
     val time: Long,
     /** The notification uses the CallStyle template, whatever its type (Samsung's in-call UI posts a ringing call as type "ongoing"). */
     val callStyle: Boolean = false,
+    /** The app asked that nothing of it be shown on a locked screen (VISIBILITY_SECRET). */
+    val secret: Boolean = false,
+    /** The app asked that it stay on this phone (FLAG_LOCAL_ONLY). */
+    val localOnly: Boolean = false,
 )
 
 enum class Decision { SKIP, SEND, SEND_AS_MISSED_CALL }
@@ -35,6 +39,9 @@ class NotificationFilter(
     companion object {
         /** In-call apps that post a call for the default dialer: the dialer's own package is not the one that rings. */
         val IN_CALL_UIS = setOf("com.samsung.android.incallui")
+
+        /** Whether this maker's phones post calls from one of [IN_CALL_UIS]: only those calls ever look a name up in Contacts. */
+        fun looksUpCallers(manufacturer: String?): Boolean = manufacturer.equals("samsung", ignoreCase = true)
     }
 
     fun decide(n: NotificationInfo): Decision {
@@ -49,7 +56,9 @@ class NotificationFilter(
         return when (n.category) {
             "missed_call" -> Decision.SEND_AS_MISSED_CALL
             "call" -> if (n.callStyleIncoming || n.hasAnswerAction) Decision.SEND else Decision.SKIP
-            else -> if (n.ongoing) Decision.SKIP else Decision.SEND
+            // what the app marked secret or for this phone only stays here, also with "all apps" on. Not for calls above:
+            // whoever listed the dialer asked for them, and a dialer may mark a call local because watches show it their own way
+            else -> if (n.ongoing || n.secret || n.localOnly) Decision.SKIP else Decision.SEND
         }
     }
 }

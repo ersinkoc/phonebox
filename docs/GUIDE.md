@@ -527,12 +527,14 @@ Share what you copy between the Mac and the phone. It starts with the clipboard.
   copied", so you can paste it into the site at once. It copies only when it finds exactly one code next to a word like
   code, OTP, PIN or κωδικός; with two numbers, or none, it copies nothing. It knows English and Greek words only, so a
   code in a message in another language is shown but not copied. It does not send the code on to your phones.
+- **Not sent:** except for calls, a notification whose app marks it secret (hidden on a locked screen) or for the phone only
+  stays on the phone.
 - **Calls and delivery:** a call is sent once, when it starts ringing, and is not repeated when you answer or hang up; a
   missed call is sent as "Missed call". Calls show who is calling; the voice stays on the phone. Answer there. If the Mac is asleep or away, notifications are kept for two minutes and sent when it
   is back, then dropped (a login code older than that is no use). On a Samsung phone a ringing call is posted by the in-call
   app rather than the dialer, so it is sent whenever the default dialer is on your app list (other apps' calls, such as
-  WhatsApp, follow your list like any notification); an outgoing call looks the same there and is sent too. Opening the
-  Phone bridge screen while notifications are enabled can prompt once for **Contacts**. If Android shows only the
+  WhatsApp, follow your list like any notification); an outgoing call looks the same there and is sent too. On a
+  Samsung phone, opening the Phone bridge screen while notifications are enabled can prompt once for **Contacts**. If Android shows only the
   number and you allow access, the caller's name is shown on the Mac instead of the
   number (one lookup of that number, nothing is read in bulk or kept), and a name that arrives a moment later replaces
   the first notification.

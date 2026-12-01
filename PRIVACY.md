@@ -10,7 +10,11 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 
 - **Settings and layouts**: `config.json` in `%APPDATA%\PhoneBox` (Windows), `~/.config/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS), plus `data.json` (pushed values and notifications) next to it.
-  On macOS and Linux these files are readable only by your user (0600).
+  On macOS and Linux these files are readable only by your user (0600). The local settings API gives the keys and tokens
+  in them (the Wi-Fi and webhook keys, Home Assistant, OBS, Discord, Steam, Spotify, Plex and Immich) only to the
+  settings page in your browser; other requests get the settings without them. This is not a login: a program running on
+  this computer can imitate the page (see [SECURITY.md](SECURITY.md)). Private addresses you enter (calendars, feeds,
+  cameras with their passwords) and your shortcuts' commands are not left out.
 - **Discord login**: if you use the Discord widget, `discord-token.json` next to `config.json` holds the access and
   refresh token Discord gave PhoneBox (on macOS and Linux readable only by your user).
 - **MQTT broker login**: the address, user name and password you enter in **Settings › General › MQTT** are stored in
@@ -48,7 +52,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   itself), so a restart doesn't ask Anthropic again sooner than it should.
 - **Log**: `agent.log` in `%LOCALAPPDATA%\PhoneBox` (Windows), `~/.local/share/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS).
-- **Phone app**: caches (weather, rates, widget state) in its own app storage. The app asks for `INTERNET`,
+- **Phone app**: caches (weather, rates, widget state) and the keys to your paired computers in its own app storage,
+  which is left out of Android's cloud backup and device-to-device transfer (a new phone is paired again). The app asks for `INTERNET`,
   `VIBRATE` and `ACCESS_NETWORK_STATE` (only to tell which network is Wi-Fi when the Wake button sends its packet; Android
   grants it without a prompt), and for the microphone (`RECORD_AUDIO`) only when a Dictation widget's button is tapped for
   the first time. For the phone bridge's clipboard sharing (off until you turn it on in the app's Phone bridge screen)
@@ -56,8 +61,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the connection to your computer), `POST_NOTIFICATIONS` (so that notification can show, asked when you turn the
   switch on) and `RECEIVE_BOOT_COMPLETED` (to start that service again after a restart; the receiver is switched off,
   and the app does not start at boot, while the bridge is off). Notification forwarding uses Android's **Notification
-  access**, which you grant in Settings. Android may also ask for **Contacts** so PhoneBox can resolve a caller's
-  number as described below. PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
+  access**, which you grant in Settings. On Samsung phones Android may also ask for **Contacts** so PhoneBox can resolve
+  a caller's number as described below. PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
   launchable apps so you can choose which ones to send.
 - **Computer data shown on the panel** (CPU, GPU, memory, disks, processes, media, volume, AI coding sessions and
   quotas, Docker / Podman, OBS) is read locally and goes only to your phone: over the USB cable (`adb reverse` to
@@ -216,8 +221,9 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   on (their name, title, text and kind; for a call, who is calling) and sends them only to your paired computer over the
   same USB / paired Wi-Fi link, together with the posting app's icon (a small PNG, so the computer can show it as the
   notification's picture). The **All apps** switch on the Phone bridge screen (off until you turn it on) sends every app's
-  notifications instead of the list, which includes banking, security and other private ones. Opening the Phone bridge
-  screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
+  notifications instead of the list, which includes banking, security and other private ones. Except for calls, a notification its app marks secret
+  (hidden on a locked screen) or for this phone only is never sent, also with **All apps** on. On a Samsung phone,
+  opening the Phone bridge screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
   in a Samsung in-call UI notification and use a matching contact name as its title. Selecting the default dialer also
   allows Samsung's in-call UI call notifications because that app posts calls for the dialer. Its incoming and outgoing
   calls use the same format, so either can be forwarded. If PhoneBox learns the name later for a Samsung call, it sends

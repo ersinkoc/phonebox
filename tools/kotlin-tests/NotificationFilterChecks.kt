@@ -21,7 +21,8 @@ private fun info(
     pkg: String = "com.msg", key: String = "k", ongoing: Boolean = false, groupSummary: Boolean = false,
     category: String? = null, callStyleIncoming: Boolean = false, hasAnswerAction: Boolean = false,
     title: String = "Anna", text: String = "hi", callStyle: Boolean = false,
-) = NotificationInfo(pkg, key, ongoing, groupSummary, category, callStyleIncoming, hasAnswerAction, title, text, 1L, callStyle)
+    secret: Boolean = false, localOnly: Boolean = false,
+) = NotificationInfo(pkg, key, ongoing, groupSummary, category, callStyleIncoming, hasAnswerAction, title, text, 1L, callStyle, secret, localOnly)
 
 private fun filterChecks() {
     val allowed = mutableSetOf("com.msg", "com.dialer", OWN)
@@ -32,6 +33,12 @@ private fun filterChecks() {
     check("an ongoing notification (media, download) is skipped", f.decide(info(ongoing = true)) == Decision.SKIP)
     check("a group summary is skipped", f.decide(info(groupSummary = true)) == Decision.SKIP)
     check("a notification with no title and no text is skipped", f.decide(info(title = " ", text = "")) == Decision.SKIP)
+    check("a secret notification is skipped", f.decide(info(secret = true)) == Decision.SKIP)
+    check("a notification for this phone only is skipped", f.decide(info(localOnly = true)) == Decision.SKIP)
+    check("a call marked secret or local is still sent", f.decide(info(pkg = "com.dialer", category = "call", hasAnswerAction = true, secret = true, localOnly = true)) == Decision.SEND)
+    check("a missed call marked secret or local is still sent", f.decide(info(pkg = "com.dialer", category = "missed_call", secret = true, localOnly = true)) == Decision.SEND_AS_MISSED_CALL)
+    check("Contacts are for Samsung phones only", NotificationFilter.looksUpCallers("samsung") && NotificationFilter.looksUpCallers("Samsung")
+        && !NotificationFilter.looksUpCallers("Google") && !NotificationFilter.looksUpCallers(null))
     check("a title alone is enough", f.decide(info(title = "Anna", text = "")) == Decision.SEND)
     check("a text alone is enough", f.decide(info(title = "", text = "hello")) == Decision.SEND)
 
@@ -75,6 +82,8 @@ private fun filterChecks() {
     check("an app that is not on the list is skipped while all apps is off", all.decide(shop) == Decision.SKIP)
     everything = true
     check("with all apps on, an app that is not on the list is sent", all.decide(shop) == Decision.SEND)
+    check("with all apps on, a secret notification is still skipped", all.decide(info(pkg = "com.shop", secret = true)) == Decision.SKIP)
+    check("with all apps on, a notification for this phone only is still skipped", all.decide(info(pkg = "com.shop", localOnly = true)) == Decision.SKIP)
     check("with all apps on, PhoneBox's own notifications are still skipped", all.decide(info(pkg = OWN)) == Decision.SKIP)
     check("with all apps on, an ongoing notification is still skipped", all.decide(info(pkg = "com.shop", ongoing = true)) == Decision.SKIP)
     check("with all apps on, a group summary is still skipped", all.decide(info(pkg = "com.shop", groupSummary = true)) == Decision.SKIP)

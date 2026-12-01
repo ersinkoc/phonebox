@@ -182,6 +182,8 @@ class PhoneNotificationListener : NotificationListenerService() {
             groupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             category = n.category, callStyleIncoming = callStyleIncoming, hasAnswerAction = answerAction,
             title = title, text = text, time = sbn.postTime, callStyle = callStyle,
+            secret = n.visibility == Notification.VISIBILITY_SECRET,
+            localOnly = n.flags and Notification.FLAG_LOCAL_ONLY != 0,
         )
     }
 
