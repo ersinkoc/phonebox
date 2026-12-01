@@ -222,10 +222,15 @@ W.media = {
         if (toPhone) phoneVolume(Number(level)); else api('/volume?level=' + level, 'POST').catch(() => {});
       }, 120);
     });
-    vol.addEventListener('change', () => {
+    const releaseVolumeDrag = () => {
       clearTimeout(volumeRelease);
       volumeRelease = setTimeout(() => setVolDragging(vol, false), 600);
-    });
+    };
+    // 'change' only comes when the drag ends on another value than it began on: a drag that ends where it began must
+    // release on the lift as well, or the slider stops following the computer's volume and no swipe wraps any more
+    vol.addEventListener('change', releaseVolumeDrag);
+    vol.addEventListener('pointerup', releaseVolumeDrag);
+    vol.addEventListener('touchend', releaseVolumeDrag);
     vol.addEventListener('pointercancel', cancelVolumeDrag);
     q('.mute').addEventListener('click', async () => {
       haptic();

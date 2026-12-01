@@ -47,3 +47,30 @@ test('rebuilding Media during a volume drag releases the old slider', async ({ p
   });
   await expect(media.locator('.volr')).toHaveValue('42');
 });
+
+// Chromium sends no 'change' when a drag ends on the value it began on, so the lift itself must end the drag: a drag
+// left open kept the slider from following the computer's volume, and stopped every swipe from wrapping the pages
+for (const lift of ['pointerup', 'touchend']) {
+  test(`a volume drag that ends where it began is released by the ${lift}`, async ({ page }) => {
+    const media = page.locator('[data-id="media-test"] .w-media');
+    await expect(media).toBeVisible();
+    await page.evaluate(async (lift) => {
+      const volume = document.querySelector('[data-id="media-test"] .volr');
+      const start = volume.value;
+      volume.value = String(Math.min(100, Number(start) + 10));
+      volume.dispatchEvent(new Event('input', { bubbles: true }));
+      volume.value = start;
+      volume.dispatchEvent(new Event('input', { bubbles: true }));
+      volume.dispatchEvent(lift === 'pointerup'
+        ? new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })
+        : new Event('touchend', { bubbles: true }));
+    }, lift);
+    await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).volDragging === null)).toBe(true);
+    await page.evaluate(async () => {
+      const main = await import('/panel/main.js');
+      main.D.state = { ...main.D.state, audio: { volume: 42, canControl: true } };
+      main.emit('state');
+    });
+    await expect(media.locator('.volr')).toHaveValue('42');
+  });
+}
