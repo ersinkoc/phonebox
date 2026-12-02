@@ -276,6 +276,8 @@ already off, turn *Stay awake* back on in the phone's Developer options, or run
 | Start at login | Startup folder | systemd user service | launchd agent |
 
 On Windows, Now playing shows the apps that appear in Windows' own media controls (the panel above the volume in Quick Settings): Spotify, browsers, Media Player and most streaming apps. A player that does not report itself there, such as VLC 3, stays blank on the phone. While no other app is in those controls, play / pause sends the keyboard's media key, which such a player may act on (VLC does when its media keys are global hotkeys or it is in front), but the phone cannot tell whether it plays.
+Some players report the track without a playback timeline, so the progress bar stays at zero. NetEase Cloud Music 3.1.41 reports the duration and position after you install the optional [InfLink-rs](https://github.com/apoint123/inflink-rs) plugin and restart the player.
+To check what your player reports, open `/api/media` at the settings page address (`http://127.0.0.1:8765/` by default) while a track is playing. Check `media.durMs` for the duration and refresh to see whether `media.posMs` advances.
 
 On macOS, `nowplaying-cli` supplies system media metadata and cover art. The agent labels matching Safari or Chrome tabs as YouTube or YouTube Music. The progress bar advances from the last position supplied by macOS; Safari may report an outdated starting position. Volume follows the selected system output. When macOS does not expose its volume, an optional `m1ddc` installation can read it from a compatible display; display volume is read only in PhoneBox. Unsupported outputs show `n/a`. Apple silicon GPU usage comes from IORegistry when macOS exposes it; temperature, power and VRAM figures may remain unavailable.
 
@@ -359,14 +361,6 @@ in and restarts. The app must sit in a folder you can write to, such as `~/Appli
 See the [changelog](../CHANGELOG.md).
 
 ## FAQ & troubleshooting
-
-**The song title updates on Windows, but the progress bar stays at zero.** While a track is playing,
-open `http://127.0.0.1:8765/api/media` on the computer and check `media.posMs` and `media.durMs`.
-If both stay at zero, the player may be publishing track information without a playback timeline through
-Windows System Media Transport Controls (SMTC). This was observed with NetEase Cloud Music 3.1.41.
-With the optional [InfLink-rs](https://github.com/apoint123/inflink-rs) plugin installed and the player
-restarted, the same track reported a duration and an advancing position. Reload the endpoint during playback
-to check whether the position advances on your computer.
 
 <details><summary><b>The panel says "PC not connected".</b></summary>
 
