@@ -117,6 +117,7 @@ function holdDrag(el, { start, move, end, cancel }) {
   const drop = () => { if (p) clearTimeout(p.timer); p = null; };
   const arm = () => {
     if (!p || p.armed) return;
+    if (!el.isConnected) { drop(); return; } // the layout was rebuilt under the finger: this slider is gone
     if (start(p.x) === false) { drop(); return; }
     p.armed = true;
     haptic();
@@ -124,6 +125,7 @@ function holdDrag(el, { start, move, end, cancel }) {
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (p?.armed) return; // a second finger leaves the first one's drag alone
     drop();
     p = { id: e.pointerId, x: e.clientX, y: e.clientY, armed: false, timer: 0 };
     if (e.pointerType === 'mouse') arm(); else p.timer = setTimeout(arm, HOLD_MS);
@@ -140,9 +142,15 @@ function holdDrag(el, { start, move, end, cancel }) {
     if (armed) end();
     else if (start(x) !== false) end(); // a tap
   });
-  el.addEventListener('pointercancel', () => { const armed = p?.armed; drop(); if (armed) cancel(); });
+  el.addEventListener('pointercancel', (e) => {
+    if (!p || e.pointerId !== p.id) return;
+    const { armed } = p;
+    drop();
+    if (armed) cancel();
+  });
   el.addEventListener('lostpointercapture', (e) => { if (p?.armed && e.pointerId === p.id) { drop(); cancel(); } });
   el.addEventListener('touchmove', (e) => { if (p?.armed && e.cancelable) e.preventDefault(); }, { passive: false });
+  return drop; // for destroy(): a press still waiting to arm must not arm on a slider that is gone
 }
 
 W.media = {
@@ -220,7 +228,7 @@ W.media = {
       else api('/media/seek?ms=' + ms, 'POST').catch(() => {});
     };
     const startScrub = (id, ms) => { scrub = { id, ms, key: trackKey() }; bar.classList.add('scrubbing'); paintScrub(ms); };
-    holdDrag(bar, {
+    const dropBar = holdDrag(bar, {
       start: (x) => {
         if (!canScrub()) return false;
         clearTimeout(seekTimer);
@@ -280,7 +288,7 @@ W.media = {
       vol.value = String(Math.round(f * 100));
       vol.dispatchEvent(new Event('input', { bubbles: true }));
     };
-    holdDrag(q('.vol-guard'), {
+    const dropVol = holdDrag(q('.vol-guard'), {
       start: (x) => { if (vol.closest('.volume-unavailable')) return false; volAt(x); },
       move: volAt,
       end: () => vol.dispatchEvent(new Event('change', { bubbles: true })),
@@ -365,7 +373,7 @@ W.media = {
           else { img.classList.remove('on'); setArtColor(null); }
         }
       },
-      destroy() { endScrub(false); cancelVolumeDrag(); },
+      destroy() { dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); },
     };
   },
 };
