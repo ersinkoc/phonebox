@@ -341,8 +341,8 @@ The **Bambu Lab printer** widget needs each printer's IP address, serial number 
 **Settings › General › Bambu Lab printers**. The access code is an eight-character code on the printer's own screen, not
 your Bambu account password: on the X1, P1, H2 series and X2D under **Settings › Network** (or **WLAN**), on the A1 and
 A1 mini under **Settings › LAN Only Mode**, next to the IP address. Bambu Studio's **Device** tab shows it too for a
-printer in LAN mode. Press **Test** to pin the printer's certificate, then add the widget: the agent connects to a printer
-only while a widget shows it. More in [BAMBU.md](BAMBU.md).
+printer in LAN mode. Press **Test** to pin the printer's certificate and again to check the code, then add the widget: the
+agent connects to a printer only while a widget shows it. More in [BAMBU.md](BAMBU.md).
 
 ## Synced lyrics
 

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -158,6 +159,8 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
     {
         public required string Signature;
         public required CancellationTokenSource Stop;
+        /// <summary>Cancels the link's run; a source already disposed (its run ended with the agent) has nothing left to stop.</summary>
+        public void Cancel() { try { Stop.Cancel(); } catch (ObjectDisposedException) { } }
         public volatile string State = MqttConnection.Connecting;
         public volatile string? ErrorKind;
         public long LastMessage;
@@ -166,13 +169,18 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
 
     private readonly ConcurrentDictionary<string, Link> _links = new(StringComparer.Ordinal);
     private readonly TimeSpan _firstWait = TimeSpan.FromSeconds(5);
+    // a connection counts as working (and the wait goes back to the first one) only once it has stayed up this long, so a
+    // printer that accepts and then drops at once is not asked again every few seconds (as MqttConnection does)
+    private readonly TimeSpan _stableAfter = TimeSpan.FromSeconds(60);
     private readonly int _port = Port;
 
-    /// <summary>For tests: a printer on another port, and a shorter first wait (internal, so the container does not pick it).</summary>
-    internal BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log, int port, TimeSpan firstWait) : this(config, log)
+    /// <summary>For tests: a printer on another port, a shorter first wait and, if given, a shorter time before a
+    /// connection counts as working (internal, so the container does not pick it).</summary>
+    internal BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log, int port, TimeSpan firstWait, TimeSpan? stableAfter = null) : this(config, log)
     {
         _port = port;
         _firstWait = firstWait;
+        if (stableAfter is { } stable) _stableAfter = stable;
     }
 
     /// <summary>The widget's answer: every printer in the settings, in their order.</summary>
@@ -199,19 +207,21 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
                 var wanted = cfg.Enabled ? Shown(all).ToDictionary(p => p.Serial!, p => p) : [];
                 // a printer removed, changed or no longer shown is closed; a new or changed one starts with an empty report
                 foreach (var (serial, link) in _links)
-                    if (!wanted.TryGetValue(serial, out var p) || Signature(p) != link.Signature) { link.Stop.Cancel(); _links.TryRemove(serial, out _); }
+                    if (!wanted.TryGetValue(serial, out var p) || Signature(p) != link.Signature) { link.Cancel(); _links.TryRemove(serial, out _); }
                 foreach (var (serial, p) in wanted)
                     if (!_links.ContainsKey(serial))
                     {
                         var link = new Link { Signature = Signature(p), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Report = new(ChamberSensor(p.Serial!)) };
                         _links[serial] = link;
-                        _ = Task.Run(() => RunAsync(p, link, link.Stop.Token), CancellationToken.None);
+                        // the source is disposed once its run has ended, so a removed printer leaves no registration on the host's token
+                        _ = Task.Run(() => RunAsync(p, link, link.Stop.Token), CancellationToken.None)
+                            .ContinueWith(_ => link.Stop.Dispose(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                     }
                 await Task.Delay(2000, ct);
             }
         }
         catch (OperationCanceledException) { }
-        finally { foreach (var link in _links.Values) link.Stop.Cancel(); }
+        finally { foreach (var link in _links.Values) link.Cancel(); _links.Clear(); }
     }
 
     /// <summary>The printers a Bambu Lab printer widget on an enabled page (or in an enabled Smart Stack) shows: every one for
@@ -239,13 +249,14 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         string? lastKind = null;
         while (!ct.IsCancellationRequested)
         {
+            System.Diagnostics.Stopwatch? up = null;
             try
             {
                 // never without a pin and a code: the printer's certificate cannot be checked by its address
                 if (printer.Fingerprint is null || printer.AccessCode is null) throw new MqttFailure("config");
                 link.State = MqttConnection.Connecting;
                 var checkedPrinter = await LocalOnlyAsync(printer, ct);
-                await ListenAsync(checkedPrinter, link, ct, () => { wait = _firstWait; if (lastKind is not null) log.LogInformation("bambu: {Name} connected", printer.Name); lastKind = null; });
+                await ListenAsync(checkedPrinter, link, ct, () => { up = System.Diagnostics.Stopwatch.StartNew(); if (lastKind is not null) log.LogInformation("bambu: {Name} connected", printer.Name); lastKind = null; });
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
@@ -255,6 +266,7 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
                 link.ErrorKind = kind;
                 if (kind != lastKind) log.LogInformation("bambu: {Name}: connection failed ({Kind})", printer.Name, kind);
                 lastKind = kind;
+                if (up is { } u && u.Elapsed >= _stableAfter) wait = _firstWait; // it worked for a while: start the waits over
                 try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { break; }
                 wait = TimeSpan.FromSeconds(Math.Min(wait.TotalSeconds * 2, 60));
             }
@@ -265,21 +277,31 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
     {
         var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var report = $"device/{printer.Serial}/report";
-        using var client = await MqttConnection.OpenAsync(Options(printer, _port), "", ct, c =>
+        var options = Options(printer, _port);
+        var trust = new MqttTrust(options);
+        IMqttClient client;
+        try
         {
-            c.DisconnectedAsync += _ => { lost.TrySetResult(); return Task.CompletedTask; };
-            c.ApplicationMessageReceivedAsync += e =>
+            client = await MqttConnection.OpenAsync(options, "", ct, c =>
             {
-                // the report is the only topic subscribed to; a message over 1 MB is not a report
-                if (e.ApplicationMessage.Topic == report && e.ApplicationMessage.Payload.Length <= 1 << 20)
+                c.DisconnectedAsync += _ => { lost.TrySetResult(); return Task.CompletedTask; };
+                c.ApplicationMessageReceivedAsync += e =>
                 {
-                    var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                    link.Report.Merge(e.ApplicationMessage.Payload.ToArray(), now);
-                    Interlocked.Exchange(ref link.LastMessage, now);
-                }
-                return Task.CompletedTask;
-            };
-        });
+                    // the report is the only topic subscribed to; a message over 1 MB is not a report
+                    if (e.ApplicationMessage.Topic == report && e.ApplicationMessage.Payload.Length <= 1 << 20)
+                    {
+                        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        link.Report.Merge(e.ApplicationMessage.Payload.ToArray(), now);
+                        Interlocked.Exchange(ref link.LastMessage, now);
+                    }
+                    return Task.CompletedTask;
+                };
+            }, trust);
+        }
+        // the printer presented another certificate than the pinned one (a firmware update, or another machine at its
+        // address): told apart from any other failure of the secure connection, which stays "tls"
+        catch (MqttFailure) when (ChangedCertificate(trust, printer)) { throw new MqttFailure("pinChanged"); }
+        using var owned = client;
         try
         {
             var sub = await client.SubscribeAsync(new MqttClientSubscribeOptionsBuilder()
@@ -346,13 +368,20 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
     public static async Task<BambuTestResult> TestAsync(BambuPrinter? printer, CancellationToken ct, int port = Port)
     {
         if (printer is null) return new(false, "config", null);
-        if (printer.AccessCode is null) return new(false, "auth", null);
+        if (printer.Fingerprint is not null && printer.AccessCode is null) return new(false, "auth", null);
         await TestGate.WaitAsync(ct);
         try
         {
             try { printer = await LocalOnlyAsync(printer, ct); }
             catch (MqttFailure f) { return new(false, f.Kind, null); }
-            var trust = printer.Fingerprint is null ? MqttTrust.FirstUse() : new MqttTrust(Options(printer, port));
+            // no pin yet: only the TLS handshake, to read the certificate for the page to show and pin. The access code goes
+            // on the next Test, to that certificate only, so it never reaches one nobody has seen
+            if (printer.Fingerprint is null)
+            {
+                try { return new(false, "unpinned", await ReadCertificateAsync(printer.Host!, port, ct)); }
+                catch (MqttFailure f) { return new(false, f.Kind, null); }
+            }
+            var trust = new MqttTrust(Options(printer, port));
             try
             {
                 using var client = await MqttConnection.OpenAsync(Options(printer, port), "-test", ct, trust: trust);
@@ -364,9 +393,42 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
                 return new(true, null, trust.Seen);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (MqttFailure f) when (trust.Rejected && trust.Seen is { } seen && seen != printer.Fingerprint) { return new(false, "pinChanged", seen); }
+            catch (MqttFailure) when (ChangedCertificate(trust, printer)) { return new(false, "pinChanged", trust.Seen); }
             catch (MqttFailure f) { return new(false, f.Kind, null); }
         }
         finally { TestGate.Release(); }
+    }
+
+    /// <summary>Whether a failed connection is the printer presenting a certificate other than the pinned one.</summary>
+    private static bool ChangedCertificate(MqttTrust trust, BambuPrinter printer) =>
+        trust.Rejected && trust.Seen is { } seen && seen != printer.Fingerprint;
+
+    /// <summary>
+    /// The SHA-256 fingerprint (lower-case hex, as <see cref="MqttTrust.Seen"/>) of the certificate the printer presents:
+    /// a TLS handshake and nothing more, no MQTT and no access code. Throws <see cref="MqttFailure"/> with a kind.
+    /// </summary>
+    internal static async Task<string> ReadCertificateAsync(string host, int port, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        string? seen = null;
+        try
+        {
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(host, port, timeout.Token);
+            await using var tls = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false, (_, certificate, _, _) =>
+            {
+                if (certificate is not null) seen = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData())).ToLowerInvariant();
+                return seen is not null; // read, not trusted: the connection is closed right after
+            });
+            await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, timeout.Token);
+        }
+        catch (Exception) when (seen is not null && !ct.IsCancellationRequested) { } // the certificate was read; the rest does not matter
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+            throw new MqttFailure(ex is OperationCanceledException ? "timeout" : MqttConnection.KindOf(ex, certificateRefused: false));
+        }
+        return seen ?? throw new MqttFailure("tls");
     }
 }

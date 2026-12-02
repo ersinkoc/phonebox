@@ -236,15 +236,31 @@ public sealed class BambuTests : IDisposable
     // ---------------------------------------------------------------- the connection, against a stand-in printer
 
     [Fact]
-    public async Task TestPinsTheCertificateAndChecksTheCode()
+    public async Task TheFirstTestOnlyReadsTheCertificateAndTheSecondChecksTheCode()
     {
         using var cert = MqttTestBroker.Certificate(Serial); // a printer's certificate names its serial, not its address
         using var printer = await MqttTestBroker.StartAsync(cert, user: "bblp", password: Code);
-        var ok = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer()), CancellationToken.None, printer.Port);
-        Assert.Equal(new BambuTestResult(true, null, MqttTestBroker.Fingerprint(cert)), ok);
-        var refused = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(code: "wrong")), CancellationToken.None, printer.Port);
+        var fingerprint = MqttTestBroker.Fingerprint(cert);
+        // no pin yet: the handshake only, so the page can show the fingerprint; no login, so the code went nowhere
+        var read = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer()), CancellationToken.None, printer.Port);
+        Assert.Equal(new BambuTestResult(false, "unpinned", fingerprint), read);
+        lock (printer.Logins) Assert.Empty(printer.Logins);
+        Assert.Equal(new BambuTestResult(false, "unpinned", fingerprint),
+            await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(code: null)), CancellationToken.None, printer.Port));
+        // the second press goes with the code, to the pinned certificate only
+        var ok = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(fingerprint)), CancellationToken.None, printer.Port);
+        Assert.Equal(new BambuTestResult(true, null, fingerprint), ok);
+        var refused = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(fingerprint, code: "wrong")), CancellationToken.None, printer.Port);
         Assert.Equal(("auth", (string?)null), (refused.ErrorKind, refused.Fingerprint));
-        Assert.Equal("auth", (await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(code: null)), CancellationToken.None, printer.Port)).ErrorKind);
+        Assert.Equal("auth", (await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(fingerprint, code: null)), CancellationToken.None, printer.Port)).ErrorKind);
+    }
+
+    [Fact]
+    public async Task ReadingTheCertificateOfNothingIsANetworkError()
+    {
+        var port = MqttTestBroker.FreePort(); // nobody listens there
+        var r = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer()), CancellationToken.None, port);
+        Assert.Equal(new BambuTestResult(false, "refused", null), r);
     }
 
     [Fact]
@@ -293,7 +309,8 @@ public sealed class BambuTests : IDisposable
         try
         {
             await Until(() => monitor.Snapshot()[0].State == MqttConnection.Error);
-            Assert.Equal("tls", monitor.Snapshot()[0].ErrorKind);
+            // told apart from other failures of the secure connection: the card says the certificate changed
+            Assert.Equal("pinChanged", monitor.Snapshot()[0].ErrorKind);
             Assert.Empty(printer.Logins); // the code never went to it
         }
         finally { await monitor.StopAsync(CancellationToken.None); }
@@ -351,6 +368,45 @@ public sealed class BambuTests : IDisposable
         lock (printer.Logins) Assert.Empty(printer.Logins);
         var same = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(MqttTestBroker.Fingerprint(renewed))), CancellationToken.None, printer.Port);
         Assert.Equal(new BambuTestResult(true, null, MqttTestBroker.Fingerprint(renewed)), same);
+    }
+
+    [Fact]
+    public async Task AFailedSecureConnectionThatIsNotAnotherCertificateIsNotPinChanged()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var plain = await MqttTestBroker.StartAsync(user: "bblp", password: Code); // no TLS at all on that port
+        var store = Store(new BambuConfig { Enabled = true, Printers = [Printer(MqttTestBroker.Fingerprint(cert))] });
+        using var monitor = new BambuMonitor(store, NullLogger<BambuMonitor>.Instance, plain.Port, TimeSpan.FromMilliseconds(200));
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(() => monitor.Snapshot()[0].State == MqttConnection.Error);
+            Assert.NotEqual("pinChanged", monitor.Snapshot()[0].ErrorKind);
+            lock (plain.Logins) Assert.Empty(plain.Logins);
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task APrinterThatDropsEachConnectionAtOnceIsAskedLessAndLessOften()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var printer = await MqttTestBroker.StartAsync(cert, user: "bblp", password: Code);
+        printer.DropAfterPublish = true; // it takes the pushall, then closes the connection
+        var store = Store(new BambuConfig { Enabled = true, Printers = [Printer(MqttTestBroker.Fingerprint(cert))] });
+        // waits of 0.2, 0.4, 0.8 and 1.6 s: at most five connections in 4 s. Were the wait reset by each connection that
+        // opened, it would stay at 0.2 s, and the printer would be asked a dozen times or more
+        using var monitor = new BambuMonitor(store, NullLogger<BambuMonitor>.Instance, printer.Port, TimeSpan.FromMilliseconds(200));
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(() => { lock (printer.Published) return printer.Published.Count > 0; });
+            await Task.Delay(4000);
+            int asked;
+            lock (printer.Published) asked = printer.Published.Count;
+            Assert.InRange(asked, 2, 6);
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
     }
 
     [Fact]

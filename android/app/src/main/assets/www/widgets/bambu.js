@@ -8,7 +8,7 @@ import { every } from './helpers.js';
 // time left counts down here between reports, from when the printer last sent it, and the finish time follows from it.
 
 const STATUS = { RUNNING: 'printing', PREPARE: 'preparing', SLICING: 'preparing', INIT: 'preparing', PAUSE: 'paused', FINISH: 'finished', FAILED: 'failed' };
-const ERR = (kind) => 'w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other');
+const ERR = (kind) => 'w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'pinChanged', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other');
 const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + Math.round(target) : '') + '°');
 
 /** The finish time: the clock time, with the weekday when it is not today. */

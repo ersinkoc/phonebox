@@ -16,8 +16,9 @@ never gets a printer's address, serial number or access code.
    The **serial number** is on the printer's label, in its settings, or in Bambu Studio's **Device** tab.
 2. In **Settings › General › Bambu Lab printers**, press **Add a printer** and enter a name (what the phone shows), the IP
    address, the serial number and the access code.
-3. Press **Test**. It logs in once, reads the printer's certificate and fills in its fingerprint. The line under the
-   button says whether it worked.
+3. Press **Test**. The first press only reads the printer's certificate and fills in its fingerprint; nothing else is
+   sent. Press **Test** again: it logs in once with the access code, to that certificate only. The line under the button
+   says whether it worked.
 4. Turn on **Connect to Bambu Lab printers** and **Save**.
 5. Add a **Bambu Lab printer** widget to a page (under Web & data). Leave its **Printer name** empty to show every printer,
    one under the other, or enter one name to show only that printer.
@@ -46,14 +47,15 @@ Settings and press **Test** again.
 ## The certificate
 
 Every Bambu printer has its own certificate, made for its serial number rather than its address, so the usual check (the
-certificate must match the address you typed) cannot pass. Instead the agent pins the certificate: **Test** trusts the one
-the printer presents on that first use, and its SHA-256 fingerprint is saved with the printer. The agent never connects
+certificate must match the address you typed) cannot pass. Instead the agent pins the certificate: the first **Test** reads
+the one the printer presents, without sending the access code, and its SHA-256 fingerprint is saved with the printer. The
+code goes only on the next **Test**, already pinned to that fingerprint. The agent never connects
 without a pinned fingerprint, and accepts no other certificate.
 
 If a firmware update gives the printer a new certificate, the widget says the certificate is not the pinned one, and the
-agent does not connect. Pressing **Test** checks the printer against the pinned certificate too: it refuses the new one
+agent does not connect (any other failure of the secure connection is shown as such, not as a changed certificate). Pressing **Test** checks the printer against the pinned certificate too: it refuses the new one
 before sending the access code and shows **Pin the new certificate**. Press it only if this is your printer (the address
-is right and you updated its firmware): it pins the new certificate and tests again. Save to keep it. Nothing replaces a
+is right and you updated its firmware): it pins the new certificate; **Save**, then press **Test** again. Nothing replaces a
 pin without that press.
 
 ## Which printers
@@ -89,7 +91,8 @@ The widget's **Show the file name** and **Show the temperatures** options turn t
 
 `GET /api/bambu` (on the computer, and over Wi-Fi with the phone's key) answers with `enabled` and, for each printer in
 the settings, its `name`, the connection's `state` (`off`, `connecting`, `connected` or `error`), a kind of error
-(`dns`, `refused`, `timeout`, `tls`, `auth`, `config` or `other`), the time of the last report in milliseconds since 1970,
+(`dns`, `refused`, `timeout`, `pinChanged` for a certificate other than the pinned one, `tls` for another failure of the
+secure connection, `auth`, `config`, `notLocal` or `other`), the time of the last report in milliseconds since 1970,
 and the `job`: `status` (the printer's own `gcode_state`, such as `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `IDLE`),
 `percent`, `remainingMin` (minutes; with a fraction once a pause took off the time printed) with `remainingAt` (when that value arrived), `layer`, `layers`, `file`, `nozzle`,
 `nozzleTarget`, `bed`, `bedTarget`, `chamber` and `errorCode`. Never the address, the serial number or the access code.

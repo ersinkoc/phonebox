@@ -3285,9 +3285,10 @@ async function renderSlackScopes() {
 }
 setInterval(renderSlackScopes, 10000);
 // Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
-// Test logs in once, reads the printer's certificate and fills in its fingerprint, which the agent needs to connect
+// Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
+// the access code goes on the next Test, to that certificate only
 const BAMBU_MAX = 4;
-const bambuError = (kind) => t('w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other'));
+const bambuError = (kind) => t('w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'pinChanged', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other'));
 const bambuTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
 function renderBambu() {
   const rows = cfg.bambu.printers ??= [];
@@ -3298,8 +3299,9 @@ function renderBambu() {
       placeholder: saved ? '••••••••' : t('s.bambu.code'), 'aria-label': t('s.bambu.code'), style: { flex: '1 1 120px', minWidth: '0' },
       oninput: (e) => { if (e.target.value) p.accessCode = e.target.value; else delete p.accessCode; changed(); } });
     const state = h('span', { class: 'hint bambu-state', role: 'status' });
-    // the first Test pins the certificate it read; with a pin, another certificate is refused before anything is sent, and
-    // only the user's press on "Pin the new certificate" replaces the pin (then the Test runs again against the new one)
+    // the first Test only reads the certificate and pins it (nothing else is sent); with a pin, another certificate is
+    // refused before anything is sent, and only the user's press on "Pin the new certificate" replaces the pin. That press
+    // does not test again: the agent would put the saved pin back for a stored code, so the user saves and tests
     const repin = h('button', { class: 'btn sm', hidden: true }, t('s.bambu.repin'));
     const runTest = async () => {
       bambuTested.set(p, Date.now());
@@ -3312,13 +3314,16 @@ function renderBambu() {
         const r = await (await fetch('/api/bambu/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
         // the row changed while the test ran (another address, serial or code): its answer is not this printer's
         if (target() !== asked) { state.textContent = ''; return; }
-        if (r.ok && r.fingerprint) {
+        if (r.errorKind === 'unpinned' && r.fingerprint) {
+          p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed();
+          state.textContent = t('s.bambu.pinRead');
+        } else if (r.ok && r.fingerprint) {
           if (!p.fingerprint) { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed(); }
           state.textContent = t('s.bambu.testOk');
         } else if (r.errorKind === 'pinChanged' && r.fingerprint) {
           state.textContent = t('s.bambu.pinChanged');
           repin.hidden = false;
-          repin.onclick = () => { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed(); runTest(); };
+          repin.onclick = () => { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; repin.hidden = true; state.textContent = t('s.bambu.repinned'); changed(); };
         } else state.textContent = bambuError(r.errorKind);
       } catch (_) { state.textContent = bambuError('other'); }
     };

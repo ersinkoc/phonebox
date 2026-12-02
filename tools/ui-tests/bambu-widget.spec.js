@@ -53,3 +53,23 @@ test('it speaks the panel language', async ({ page }) => {
   await expect(cards(page).nth(0).locator('.bb-info')).toHaveText(/^Katman 118\/284/);
   await expect(cards(page).nth(1).locator('.bb-status')).toHaveText('Bitti');
 });
+
+test('a changed certificate and another failure of the secure connection get their own lines', async ({ page }) => {
+  // the demo's own /api/bambu is replaced: the page's fetch is wrapped once the demo has installed its own
+  await page.addInitScript(() => {
+    const native = window.fetch.bind(window);
+    let demo = null;
+    const answer = { enabled: true, printers: [
+      { name: 'X2D', state: 'error', errorKind: 'pinChanged', updated: null, job: null },
+      { name: 'A1', state: 'error', errorKind: 'tls', updated: null, job: null },
+    ] };
+    const wrapped = (input, init) => new URL(String(input), location.href).pathname.endsWith('/api/bambu')
+      ? Promise.resolve(new Response(JSON.stringify(answer), { headers: { 'Content-Type': 'application/json' } }))
+      : demo(input, init);
+    Object.defineProperty(window, 'fetch', { configurable: true, get: () => (demo ? wrapped : native), set: (f) => { demo = f; } });
+  });
+  await open(page, config());
+  await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page).nth(0).locator('.st-error')).toHaveText("The printer's certificate is not the pinned one. Press Test in Settings again.");
+  await expect(cards(page).nth(1).locator('.st-error')).toHaveText(/^A secure connection to the printer could not be made/);
+});

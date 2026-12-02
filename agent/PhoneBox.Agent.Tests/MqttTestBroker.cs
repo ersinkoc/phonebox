@@ -16,6 +16,8 @@ internal sealed class MqttTestBroker : IDisposable
     public List<string> Unsubscribed { get; } = [];
     /// <summary>Accepts every login and then disconnects the client at once (a duplicate client id, an access list that kicks).</summary>
     public volatile bool DropClients;
+    /// <summary>Disconnects a client right after each message it publishes (a printer that takes a request, then drops).</summary>
+    public volatile bool DropAfterPublish;
     /// <summary>Refuses every subscription (an access list), as a broker answers with the failure code of MQTT 3.1.1.</summary>
     public volatile bool DenySubscriptions;
     /// <summary>What clients published (not what the test itself injects), as the broker received it.</summary>
@@ -61,7 +63,14 @@ internal sealed class MqttTestBroker : IDisposable
             {
                 var m = e.ApplicationMessage;
                 if (!string.IsNullOrEmpty(e.ClientId))
+                {
                     lock (broker.Published) broker.Published.Add((e.ClientId, m.Topic, System.Text.EncodingExtensions.GetString(System.Text.Encoding.UTF8, m.Payload), m.Retain, (int)m.QualityOfServiceLevel));
+                    if (broker.DropAfterPublish)
+                    {
+                        var id = e.ClientId;
+                        _ = Task.Run(async () => { try { await server.DisconnectClientAsync(id, MqttDisconnectReasonCode.AdministrativeAction); } catch { } });
+                    }
+                }
                 return Task.CompletedTask;
             };
             server.ClientConnectedAsync += async e =>

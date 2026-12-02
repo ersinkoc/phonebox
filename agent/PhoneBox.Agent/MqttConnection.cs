@@ -40,18 +40,8 @@ internal sealed class MqttTrust
     /// <summary>Set when a certificate was refused, so the failure is reported as "tls" whatever the exception says.</summary>
     public volatile bool Rejected;
 
-    // trust on first use (a Bambu printer's Test, see BambuMonitor.TestAsync): any certificate, whose fingerprint is kept
-    private readonly bool _firstUse;
     /// <summary>The SHA-256 fingerprint (lower-case hex) of the certificate the server presented, accepted or not.</summary>
     public string? Seen { get; private set; }
-
-    private MqttTrust() => _firstUse = true;
-
-    /// <summary>
-    /// Accepts the certificate the server presents and records its fingerprint, for pinning. Only for a test the user starts
-    /// against an address they typed: the connection it makes is closed at once, and the real one needs the pin.
-    /// </summary>
-    internal static MqttTrust FirstUse() => new();
 
     public MqttTrust(MqttConfig cfg)
     {
@@ -83,7 +73,6 @@ internal sealed class MqttTrust
         if (certificate is null) return false;
         var hash = SHA256.HashData(certificate.GetRawCertData());
         Seen = Convert.ToHexString(hash).ToLowerInvariant();
-        if (_firstUse) return true;
         if (_pin is not null) return CryptographicOperations.FixedTimeEquals(hash, _pin);
         if (_roots is null) return errors == SslPolicyErrors.None;
         // the chain may fail only because the system does not know this CA; a wrong name or a missing certificate may not
