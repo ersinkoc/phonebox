@@ -91,7 +91,7 @@ The widget's **Show the file name** and **Show the temperatures** options turn t
 the settings, its `name`, the connection's `state` (`off`, `connecting`, `connected` or `error`), a kind of error
 (`dns`, `refused`, `timeout`, `tls`, `auth`, `config` or `other`), the time of the last report in milliseconds since 1970,
 and the `job`: `status` (the printer's own `gcode_state`, such as `RUNNING`, `PAUSE`, `FINISH`, `FAILED` or `IDLE`),
-`percent`, `remainingMin` with `remainingAt` (when that value arrived), `layer`, `layers`, `file`, `nozzle`,
+`percent`, `remainingMin` (minutes; with a fraction once a pause took off the time printed) with `remainingAt` (when that value arrived), `layer`, `layers`, `file`, `nozzle`,
 `nozzleTarget`, `bed`, `bedTarget`, `chamber` and `errorCode`. Never the address, the serial number or the access code.
 
 `POST /api/bambu/test` is the settings page's **Test** and answers on the computer only.

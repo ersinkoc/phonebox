@@ -21,7 +21,7 @@ public sealed record BambuPrinterStatus(string Name, string State, string? Error
 /// phone counts down and works out the finish time itself between reports.
 /// </summary>
 public sealed record BambuJob(
-    string? Status, int? Percent, int? RemainingMin, long? RemainingAt, int? Layer, int? Layers, string? File,
+    string? Status, int? Percent, double? RemainingMin, long? RemainingAt, int? Layer, int? Layers, string? File,
     double? Nozzle, double? NozzleTarget, double? Bed, double? BedTarget, double? Chamber, long? ErrorCode);
 
 /// <summary>The answer to Settings › Bambu › Test: whether the printer took the login, and its certificate's fingerprint.</summary>
@@ -38,7 +38,8 @@ internal sealed class BambuReport(bool chamberSensor = false)
     private readonly bool _chamberSensor = chamberSensor;
     private readonly Lock _lock = new();
     private string? _status, _file;
-    private int? _percent, _remaining, _layer, _layers;
+    private int? _percent, _layer, _layers;
+    private double? _remaining; // minutes: whole as the printer sends them, with a fraction once a pause took off the time printed
     private long? _remainingAt, _error;
     private double? _nozzle, _nozzleTarget, _bed, _bedTarget, _chamber;
 
@@ -64,7 +65,7 @@ internal sealed class BambuReport(bool chamberSensor = false)
                     if (status != _status && _remaining is { } left)
                     {
                         if (_status == "RUNNING" && _remainingAt is { } since && now > since)
-                            _remaining = Math.Max(0, left - (int)Math.Round((now - since) / 60000.0));
+                            _remaining = Math.Max(0, left - (now - since) / 60000.0); // not rounded: short runs add up
                         _remainingAt = now;
                     }
                     _status = status;
@@ -110,7 +111,7 @@ internal sealed class BambuReport(bool chamberSensor = false)
     public BambuJob? Job()
     {
         lock (_lock)
-            return Any ? new(_status, _percent, _remaining, _remainingAt, _layer, _layers, _file, _nozzle, _nozzleTarget, _bed, _bedTarget, _chamber, _error is 0 ? null : _error) : null;
+            return Any ? new(_status, _percent, _remaining is { } m ? Math.Round(m, 2) : null, _remainingAt, _layer, _layers, _file, _nozzle, _nozzleTarget, _bed, _bedTarget, _chamber, _error is 0 ? null : _error) : null;
     }
 
     private static JsonElement? Path(JsonElement e, params string[] names)

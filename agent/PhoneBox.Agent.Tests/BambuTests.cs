@@ -185,6 +185,14 @@ public sealed class BambuTests : IDisposable
         Assert.Equal((50, 1_500_000L), (r.Job()!.RemainingMin, r.Job()!.RemainingAt));
         r.Merge(Json("""{"print":{"mc_percent":40}}"""), 1_560_000); // the same state: the countdown goes on
         Assert.Equal(1_500_000, r.Job()!.RemainingAt);
+        // short runs between pauses are not rounded away: four runs of 20 s take 80 s off, not nothing
+        var t = 1_500_000L;
+        for (var i = 0; i < 4; i++)
+        {
+            r.Merge(Json("""{"print":{"gcode_state":"PAUSE"}}"""), t += 20_000);
+            r.Merge(Json("""{"print":{"gcode_state":"RUNNING"}}"""), t += 60_000);
+        }
+        Assert.Equal(50 - 80 / 60.0, r.Job()!.RemainingMin!.Value, 2);
     }
 
     // Full reports saved from an X2D Combo and an A1 Combo over the same connection (subscribe, one pushall), both after a print
