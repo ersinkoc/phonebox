@@ -374,6 +374,65 @@ const settled = (page) => page.waitForFunction(() => {
   return !!st && st.textContent.trim() !== '';
 });
 
+test('an area can collapse without closing the setting inside it', async ({ page }) => {
+  await page.goto('/settings/#s/device/night');
+  await settled(page);
+  const toggle = page.getByRole('button', { name: 'Device', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#nav a[data-slug="night"]')).toBeHidden();
+  await expect(page.locator('#nav a[data-slug="weather"]')).toBeVisible();
+  await expect(card(page, 'night')).toBeVisible();
+  await toggle.press('Enter');
+  await expect(page.locator('#nav a[data-slug="night"]')).toBeVisible();
+});
+
+test('filtering temporarily reveals a collapsed area and clearing restores it', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  const toggle = page.locator('#idx-toggle-connections');
+  const mqtt = page.locator('#nav a[data-slug="mqtt"]');
+  await toggle.click();
+  await expect(mqtt).toBeHidden();
+  const filter = page.locator('#idxFilter');
+  await filter.fill('mqtt');
+  await expect(mqtt).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeDisabled();
+  await filter.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeEnabled();
+  await expect(mqtt).toBeHidden();
+  await expect(card(page, 'display')).toBeVisible();
+  await page.reload();
+  await settled(page);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('filtering by an area shows its available settings', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  await page.locator('#idxFilter').fill('Connections');
+  await expect(page.locator('#nav a[data-slug="mqtt"]')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug="discord"]')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug="night"]')).toBeHidden();
+  await expect(card(page, 'display')).toBeVisible();
+});
+
+test('opening a deep link expands its collapsed area', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  const toggle = page.locator('#idx-toggle-connections');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.goto('/settings/#s/connections/mqtt');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#nav a[data-slug="mqtt"]')).toHaveAttribute('aria-current', 'page');
+  await expect(card(page, 'mqtt')).toBeVisible();
+});
+
 test('a language change keeps the scroll and the field', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/settings/#s/connections/mqtt');
