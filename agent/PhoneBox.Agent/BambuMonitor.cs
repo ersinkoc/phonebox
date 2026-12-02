@@ -59,8 +59,14 @@ internal sealed class BambuReport(bool chamberSensor = false)
                 if (Text(p, "gcode_state", 16) is { } status)
                 {
                     status = status.ToUpperInvariant();
-                    // a print that resumes counts down from now, not from the last time left sent before the pause
-                    if (status != _status && _remaining is not null) _remainingAt = now;
+                    // the countdown runs only while printing: when the state changes, the time printed since the last time left
+                    // came in is taken off it, and it goes on from now (a pause does not count, a resumed print starts here)
+                    if (status != _status && _remaining is { } left)
+                    {
+                        if (_status == "RUNNING" && _remainingAt is { } since && now > since)
+                            _remaining = Math.Max(0, left - (int)Math.Round((now - since) / 60000.0));
+                        _remainingAt = now;
+                    }
                     _status = status;
                 }
                 if (Text(p, "subtask_name", 120) is { } file) _file = file;

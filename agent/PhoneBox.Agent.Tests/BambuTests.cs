@@ -177,13 +177,14 @@ public sealed class BambuTests : IDisposable
     public void AResumedPrintCountsDownFromWhenItResumed()
     {
         var r = new BambuReport();
-        r.Merge(Json("""{"print":{"gcode_state":"RUNNING","mc_remaining_time":60}}"""), 1000);
-        r.Merge(Json("""{"print":{"gcode_state":"PAUSE"}}"""), 5000);
-        Assert.Equal(5000, r.Job()!.RemainingAt);
-        r.Merge(Json("""{"print":{"gcode_state":"RUNNING"}}"""), 900_000); // 15 minutes later, with no new time left
-        Assert.Equal((60, 900_000L), (r.Job()!.RemainingMin, r.Job()!.RemainingAt));
-        r.Merge(Json("""{"print":{"mc_percent":40}}"""), 960_000); // the same state: the countdown goes on
-        Assert.Equal(900_000, r.Job()!.RemainingAt);
+        r.Merge(Json("""{"print":{"gcode_state":"RUNNING","mc_remaining_time":60}}"""), 0);
+        // paused after 10 minutes of printing: 50 left, and the pause itself does not count
+        r.Merge(Json("""{"print":{"gcode_state":"PAUSE"}}"""), 600_000);
+        Assert.Equal((50, 600_000L), (r.Job()!.RemainingMin, r.Job()!.RemainingAt));
+        r.Merge(Json("""{"print":{"gcode_state":"RUNNING"}}"""), 1_500_000); // resumed 15 minutes later, with no new time left
+        Assert.Equal((50, 1_500_000L), (r.Job()!.RemainingMin, r.Job()!.RemainingAt));
+        r.Merge(Json("""{"print":{"mc_percent":40}}"""), 1_560_000); // the same state: the countdown goes on
+        Assert.Equal(1_500_000, r.Job()!.RemainingAt);
     }
 
     // Full reports saved from an X2D Combo and an A1 Combo over the same connection (subscribe, one pushall), both after a print
