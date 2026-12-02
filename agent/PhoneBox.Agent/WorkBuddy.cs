@@ -311,20 +311,23 @@ public static class WorkBuddyTasks
         lock (Gate)
         {
             if (TeamCache.TryGetValue(home, out var hit) && hit.Stamp == stamp) return hit.Map;
-            var map = ReadTeams(root, out var settled);
+            var map = ReadTeams(root, out var settled, out var unread);
             // A config that could not be opened leaves its team out of this read, and a lock can clear without the
             // file's time or length moving, so a stamp written now would keep the chat without its tasks until
             // something unrelated touched those files. An unsettled read is therefore not cached at all: the teams it
             // did read are returned for this call (a newly added team must show up even while a neighbour is broken),
-            // the previous entry supplies the ones it missed, and the next call reads again and can settle. A config
-            // that merely holds text no one can parse is a settled read: see ReadTeams.
+            // the previous entry supplies only the teams whose own config could not be read (or all of them when the
+            // folder itself could not be listed), so a team deleted since is not brought back by a neighbour's lock,
+            // and the next call reads again and can settle. A config that merely holds text no one can parse is a
+            // settled read: see ReadTeams.
             if (settled)
             {
                 TeamCache[home] = (stamp, map);
                 return map;
             }
             if (TeamCache.TryGetValue(home, out var known))
-                foreach (var (lead, team) in known.Map) map.TryAdd(lead, team);
+                foreach (var (lead, team) in known.Map)
+                    if (unread is null || unread.Contains(team)) map.TryAdd(lead, team);
             return map;
         }
     }
@@ -337,16 +340,19 @@ public static class WorkBuddyTasks
     // to find it is not a team is the cost this avoids.
     private const long MaxTeamConfigBytes = 64 * 1024;
 
-    private static Dictionary<string, string> ReadTeams(string root, out bool settled)
+    /// <param name="unread">The team folders whose config could not be read this time, or null when the teams folder
+    /// itself could not be listed (nothing is known about any team then).</param>
+    private static Dictionary<string, string> ReadTeams(string root, out bool settled, out HashSet<string>? unread)
     {
         settled = true;
+        unread = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var teams = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string[] dirs;
         try { dirs = Directory.GetDirectories(root); }
         // no teams folder at all means "no team list": a definite answer, worth caching
         catch (DirectoryNotFoundException) { return teams; }
         // a folder this user cannot list right now says nothing about the teams inside it, so it is not an answer
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { settled = false; return teams; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { settled = false; unread = null; return teams; }
         // the listing is capped, not the result: the extra folders are simply not looked at this time round. Sorted
         // first so the same teams answer on every frame rather than whichever ones the file system listed first.
         Array.Sort(dirs, StringComparer.Ordinal);
@@ -374,7 +380,7 @@ public static class WorkBuddyTasks
             catch (JsonException) { continue; }
             // A locked file, one this user cannot open, or one another program is midway through writing: a lock can
             // clear without the time or length moving, so the caller must not cache the map as final
-            catch { settled = false; continue; }
+            catch { settled = false; unread.Add(Path.GetFileName(dir)); continue; }
         }
         return teams;
     }

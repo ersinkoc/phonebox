@@ -41,3 +41,20 @@ test('a plain toast gives the a11y attributes back', async ({ page }) => {
   expect(await t.getAttribute('role')).toBeNull();
   expect(await t.getAttribute('tabindex')).toBeNull();
 });
+
+test('a tap toast is no longer reachable once it has gone', async ({ page }) => {
+  await load(page);
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.toast('tap me', 'ok', '', 1, () => { window.__tapped = (window.__tapped || 0) + 1; });
+  });
+  const t = page.locator('#toast');
+  await t.focus();
+  await expect(t).toHaveClass('toast ok', { timeout: 3000 });
+  expect(await t.getAttribute('role')).toBeNull();
+  expect(await t.getAttribute('tabindex')).toBeNull();
+  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('toast');
+  await t.dispatchEvent('keydown', { key: 'Enter' });
+  await t.dispatchEvent('click');
+  expect(await page.evaluate(() => window.__tapped)).toBeUndefined();
+});

@@ -29,5 +29,10 @@ a second source of truth.
 
 ## What it does not do
 
-The phone never answers a WorkBuddy prompt, never sends it a tool call, never asks it to do or stop anything, and
-never writes to any file under `~/.workbuddy`. The chat on the computer is the only place WorkBuddy runs.
+The session rows and the finish toast never answer a WorkBuddy prompt, never send it a tool call, never ask it to do or
+stop anything, and never write to any file under `~/.workbuddy`. The chat on the computer is the only place WorkBuddy
+runs.
+
+Permission prompts are a separate, opt-in feature: with **Ask on the phone** and **Allow WorkBuddy approvals on the
+phone** on, the phone can allow or deny them, and the installer adds a `PermissionRequest` hook to
+`~/.workbuddy/settings.json`. See [AI agent permission prompts](GUIDE.md#ai-agent-permission-prompts).

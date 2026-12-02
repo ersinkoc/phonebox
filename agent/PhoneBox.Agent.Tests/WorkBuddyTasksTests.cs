@@ -204,6 +204,32 @@ public sealed class WorkBuddyTasksTests : IDisposable
     }
 
     [Fact]
+    public void ADeletedTeamIsNotBroughtBackByALockedNeighbour()
+    {
+        // the previous map fills in only the teams whose own config could not be read: a team whose folder is gone
+        // must stay gone even while another team's config is locked, or its chat keeps the deleted team's progress
+        var beta = TaskDir("beta");
+        File.WriteAllText(Path.Combine(beta, "1.json"), """
+            {"subject":"Draft the summary","status":"in_progress","id":"1"}
+            """);
+        Team("beta", "5e5e5e5e-team");
+        Team("gamma", "6f6f6f6f-team");
+        Assert.NotNull(WorkBuddyTasks.For("5e5e5e5e-team", _home)); // seeds the cache with beta and gamma
+
+        Directory.Delete(Path.Combine(_home, ".workbuddy", "teams", "beta"), recursive: true);
+        var gammaConfig = Path.Combine(_home, ".workbuddy", "teams", "gamma", "config.json");
+        FileStream held;
+        try { held = new FileStream(gammaConfig, FileMode.Open, FileAccess.Read, FileShare.None); }
+        // the file could not be held exclusively here (something else has it open), so the read cannot be made to fail: nothing to test
+        catch (IOException) { return; }
+        using (held)
+        {
+            // beta's task folder is still on disk, but no team leads to it any more
+            Assert.Null(WorkBuddyTasks.For("5e5e5e5e-team", _home));
+        }
+    }
+
+    [Fact]
     public void TheChatsOwnFolderWinsOverATeamOfTheSameName()
     {
         // a team folder is shared by every chat that ran in that team, so the chat's own list

@@ -519,6 +519,16 @@ const CHANGE_LIST_SECONDS = 8;
 // toast has to take the old list down, outside-click listener and all, or the listener would outlive what it guards.
 let foldSummary = null;
 
+// Takes away everything that makes the toast reachable: a toast that has gone (it only fades to opacity 0) must not
+// stay focusable, or a keyboard or switch user could still land on it and reopen an old list (#852).
+function toastInert(t) {
+  t.onclick = null;
+  t.onkeydown = null;
+  t.removeAttribute('tabindex');
+  t.removeAttribute('role');
+  if (document.activeElement === t) t.blur();
+}
+
 export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   const t = $('toast');
   if (foldSummary) foldSummary();
@@ -541,12 +551,10 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
     t.setAttribute('role', 'button');
     t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } };
   } else {
-    t.removeAttribute('tabindex');
-    t.removeAttribute('role');
-    t.onkeydown = null;
+    toastInert(t);
   }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.className = 'toast ' + kind), Math.max(1, seconds) * 1000);
+  toastTimer = setTimeout(() => { t.className = 'toast ' + kind; toastInert(t); }, Math.max(1, seconds) * 1000);
 }
 
 /**
@@ -569,7 +577,7 @@ function toastChanges(line, files, total) {
   function fold() {
     foldSummary = null;
     clearTimeout(toastTimer);
-    t.onclick = null;
+    toastInert(t);
     document.removeEventListener('pointerdown', away, true);
     t.replaceChildren();
     t.className = 'toast ok';
