@@ -258,7 +258,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "vi": {
     "strings": {
-      "w.ghstars.title": "Sao GitHub",
+      "w.ghstars.title": "Số sao GitHub",
       "w.ghstars.today": "{n} hôm nay",
       "w.ghstars.days": "{n} trong {d} ngày",
       "w.ghstars.none": "Liệt kê kho mã (chủ sở hữu/tên) trong tùy chọn của tiện ích",
@@ -270,7 +270,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.ghstars.other": "GitHub không trả lời như mong đợi"
     },
     "catalog": {
-      "GitHub stars": "Sao GitHub",
+      "GitHub stars": "Số sao GitHub",
       "The star counts of the public GitHub repositories you list, with the change since yesterday and over the last week.": "Số sao của các kho mã GitHub công khai bạn liệt kê, kèm thay đổi từ hôm qua và trong tuần qua.",
       "Repositories (owner/name, one per line; up to 8)": "Kho mã (chủ sở hữu/tên, mỗi dòng một kho; tối đa 8)",
       "Show the changes": "Hiện thay đổi"
