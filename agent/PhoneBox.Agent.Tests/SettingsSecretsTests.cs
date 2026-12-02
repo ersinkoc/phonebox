@@ -111,6 +111,18 @@ public class SettingsSecretsTests
     }
 
     [Theory]
+    [InlineData("http://ha.local:8123", "http://HA.LOCAL:8123/", true)]
+    [InlineData(" HTTP://ha.local:8123 ", "http://ha.local:8123", true)]
+    [InlineData("http://ha.local:8123/api", "http://ha.local:8123/API", false)]
+    [InlineData("http://ha.local:8123/?a=1", "http://ha.local:8123/?A=1", false)]
+    [InlineData("http://ha.local:8123", "http://ha.local:8124", false)]
+    [InlineData("http://user@ha.local", "http://USER@ha.local", false)]
+    [InlineData("not a url", "NOT A URL", false)]
+    public void OnlyTheSchemeAndHostIgnoreLetterCase(string a, string b, bool same) =>
+        Assert.Equal(same, SettingsSecrets.SameAddress(a, b));
+
+
+    [Theory]
     [InlineData("{}")]
     [InlineData("""{"lan":null,"steam":{"apiKey":null}}""")]
     public void MissingSectionsKeepTheWiFiKeysAndTheSteamKey(string body)
