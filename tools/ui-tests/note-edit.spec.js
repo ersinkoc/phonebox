@@ -158,3 +158,25 @@ test('typing and Escape inside Note editor do not trigger global shortcuts and s
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.note-t').nth(0)).toHaveText('first updated again');
 });
+
+// #1110: in the app's full screen the keyboard covers the lower part of the page without making it shorter, so the
+// editor sits at the top, and on a landscape phone it is compact enough to stay above a keyboard that takes about half
+for (const { label, viewport, bottom } of [
+  { label: 'a landscape phone', viewport: { width: 780, height: 360 }, bottom: 160 },
+  { label: 'a portrait phone', viewport: { width: 360, height: 740 }, bottom: 360 },
+]) {
+  test(`the note editor stays above the keyboard on ${label}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const ta = await openNote(page);
+    const card = await page.locator('.note-card').boundingBox();
+    expect(card.y).toBeLessThanOrEqual(16);
+    expect(card.y + card.height).toBeLessThanOrEqual(bottom);
+    const save = await page.getByRole('button', { name: 'Save' }).boundingBox();
+    expect(save.y + save.height).toBeLessThanOrEqual(bottom);
+    const box = await ta.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(60); // still room for three lines
+    await ta.fill('typed above the keyboard');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.note-t')).toHaveText('typed above the keyboard');
+  });
+}

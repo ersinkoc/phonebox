@@ -1730,6 +1730,17 @@ W.note = {
       haptic();
       const wrap = h('div', 'note-edit');
       wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+      // where the browser makes the visible area shorter for the keyboard, the editor stays inside it
+      const vv = window.visualViewport;
+      if (vv) {
+        const fit = () => {
+          if (!wrap.isConnected) { vv.removeEventListener('resize', fit); return; }
+          wrap.style.top = vv.offsetTop + 'px';
+          wrap.style.height = vv.height + 'px';
+          wrap.style.bottom = 'auto';
+        };
+        vv.addEventListener('resize', fit);
+      }
       const card = h('div', 'note-card');
       const ta = document.createElement('textarea');
       ta.className = 'note-ta';
