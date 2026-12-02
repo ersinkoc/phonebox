@@ -368,7 +368,9 @@ W.quote = {
     const list = custom.length ? custom : QUOTES;
     const mins = Math.max(1, Number(o.minutes) || 30);
     const q = h('div', 'qt-q'), a = h('div', 'qt-a');
-    box.append(h('div', 'qt-mark', '“'), q, a);
+    const mark = h('div', 'qt-mark', '“');
+    mark.setAttribute('aria-hidden', 'true');
+    box.append(mark, q, a);
     let offset = 0, shown = -1;
     const pick = () => {
       const idx = (Math.floor(Date.now() / (mins * 60000)) + offset) % list.length;

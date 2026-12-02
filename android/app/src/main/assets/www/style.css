@@ -2246,3 +2246,12 @@ body[data-theme="white"] .q-dial .pace-outline {
   stroke-linecap: round;
 }
 body[data-theme="white"] .q-dial .pace { stroke: var(--bg); }
+
+/* Colours a widget or the art sets for dark surfaces. Titles stay muted, except a pushed value's title, whose colour
+   is its level; text in the accent or the album colour is darkened so it keeps its hue on white. */
+body[data-theme="white"] .w:not(.w-push) .w-title { color: var(--muted); }
+body[data-theme="white"] :is(.m-app, .wc-main .hr) { color: color-mix(in srgb, rgb(var(--ambient)) 55%, #000); }
+body[data-theme="white"] .qt-mark { color: color-mix(in srgb, rgb(var(--ambient)) 30%, transparent); }
+body[data-theme="white"] .sq-now.playing .sq-label { color: color-mix(in srgb, var(--accent, #1db954) 55%, #000); }
+body[data-theme="white"] .hn-r { color: var(--gputemp); }
+body[data-theme="white"] .pb.main { background: color-mix(in srgb, var(--q) 60%, #000); color: #fff; }
