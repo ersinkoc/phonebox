@@ -5425,10 +5425,9 @@ function markIndex({ reveal = true } = {}) {
   if (row && reveal) {
     const group = row.closest('[data-area]');
     const query = $('idxFilter')?.value || '';
-    if (!query.trim()) {
-      const area = group && collapsedIndexGroups.has(group.dataset.area) ? group.dataset.area : '';
-      if (area !== revealedIndexGroup) { revealedIndexGroup = area; filterIndex(query); }
-    }
+    // also while filtering: the filter keeps its matches visible, and the right area is open once it clears
+    const area = group && collapsedIndexGroups.has(group.dataset.area) ? group.dataset.area : '';
+    if (area !== revealedIndexGroup) { revealedIndexGroup = area; filterIndex(query); }
     if (!row.hidden && !row.closest('[hidden]')) revealIndexRow(row);
   }
 }

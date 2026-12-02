@@ -467,6 +467,23 @@ test('an area shown for the open setting can still be closed and opened', async 
     .not.toContain('connections');
 });
 
+test('a setting opened while filtering moves the visit-only area to its own', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  const layout = page.locator('#idx-toggle-layout');
+  const connections = page.locator('#idx-toggle-connections');
+  await layout.click();
+  await connections.click();
+  await page.goto('/settings/#s/connections/mqtt');
+  await expect(connections).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#idxFilter').fill('pages');
+  await page.locator('#nav a[href="#pages"]').click();
+  await page.locator('#idxFilter').fill('');
+  await expect(layout).toHaveAttribute('aria-expanded', 'true');
+  await expect(connections).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#nav a[href="#pages"]')).toBeVisible();
+});
+
 test('an area name matches only from the start of a word, so a value filter keeps working', async ({ page }) => {
   await page.goto('/settings/#s/device/display');
   await settled(page);
