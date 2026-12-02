@@ -59,6 +59,16 @@
   "no end" (#1113, #1115, [claytonweme](https://github.com/claytonweme)).
 - Community add-ons: PhoneBox Reminders (Windows), reminders written in a note on the panel (#1114,
   [Varucard](https://github.com/Varucard)).
+- Settings: keys and tokens (the Wi-Fi and webhook keys, Home Assistant, OBS, Discord, Spotify, Plex and Immich) are
+  left out of `GET /api/settings` for every caller but the settings page, as Steam's key already was. A save without a
+  key keeps the stored one, `""` clears it, and a key bound to an address is not sent to a new address by a client that
+  never had it. This keeps keys out of plain reads by add-ons and scripts; it is not a login (#1018, #1122,
+  [kumarankitmaurya](https://github.com/kumarankitmaurya)).
+- Android: the app's data, including the keys to your paired computers, is left out of Android backups and transfers to
+  a new phone, so a restored or new phone has to be paired again (#1125,
+  [kumarankitmaurya](https://github.com/kumarankitmaurya)).
+- Phone bridge: the Contacts permission is asked for only on Samsung phones, the only ones whose call notifications
+  need a name looked up (#1124, [kumarankitmaurya](https://github.com/kumarankitmaurya)).
 - Shortcut icons: an `.exe` or `.lnk` on a OneDrive-synced Desktop gets its icon; only App Execution Alias stubs are
   refused (#962, [susantedit](https://github.com/susantedit)).
 - Media remote: a **Show media sources** option (off by default) puts a row of letter badges for the players the
