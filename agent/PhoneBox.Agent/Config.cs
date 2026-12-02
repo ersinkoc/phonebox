@@ -83,6 +83,8 @@ public sealed class AgentConfig
     public SlackConfig Slack { get; set; } = new();
     /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
     public MqttConfig Mqtt { get; set; } = new();
+    /// <summary>Bambu Lab printers on the local network (off by default). The phone gets their names and reports, never their access codes.</summary>
+    public BambuConfig Bambu { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -145,9 +147,11 @@ public sealed class AgentConfig
         charge = new { Charge.Enabled, Charge.Min, Charge.Max, Charge.Reminders, Charge.ReminderAutoDismiss },
         // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern)
         opencode = new { OpenCode.AlwaysCountdownSec },
-        // the WorkBuddy switches as booleans: the phone's self-check card follows them (the
-        // settings file, the timeouts and the paths all stay on this computer)
-        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway },
+        // the WorkBuddy switches as booleans: the phone's self-check card follows them, and ShowProgress is the
+        // one the settings page needs back to draw its own checkbox from the saved file (the settings file, the
+        // timeouts and the paths all stay on this computer). ShareSessionTitles rides along for the same reason:
+        // the settings page has a checkbox of its own for it, and a checkbox drawn from a stale value would lie.
+        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShareSessionTitles },
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
@@ -378,6 +382,14 @@ public sealed class DisplayConfig
     public int MinDwellSec { get; set; } = 15;
     /// <summary>A rule keeps its page at most this many minutes, then the idle return may take over; 0 = as long as the rule lasts.</summary>
     public int HoldMaxMin { get; set; } = 30;
+    /// <summary>Automatically cycle through the pages every <see cref="RotationSec"/> seconds. A rule holding its page
+    /// still wins while it lasts, and the phone still waits until you are done touching it.</summary>
+    public bool RotationEnabled { get; set; }
+    /// <summary>Seconds between two rotation steps. Below the phone's "at least between two automatic switches" the
+    /// phone paces the switches itself, so raise both together for a fast cycle.</summary>
+    public int RotationSec { get; set; } = 15;
+    /// <summary>Page ids to rotate through, in order; null or empty = every enabled page.</summary>
+    public List<string>? RotationPages { get; set; }
 }
 
 public sealed class LanConfig
@@ -524,6 +536,20 @@ public sealed class WorkBuddyConfig
     /// <summary>Show WorkBuddy's live sessions on the AI sessions widget (off by default: sharing
     /// what you chat about is opt-in, like OpenCode's and Cursor's).</summary>
     public bool Sessions { get; set; }
+    /// <summary>Show each WorkBuddy chat's own task progress on the phone: how many of its tasks are done, the total,
+    /// and the step running now. Off by default — a chat's task list is its plan, which says what you are working on,
+    /// so it stays here until you ask for it (like the sessions themselves).</summary>
+    // a hand-edited "showProgress": 0 must read as off rather than fail the whole file, which would leave the previous
+    // config (and so the previous value of this switch) in force
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShowProgress { get; set; }
+    /// <summary>Show the text of those two things on the phone: the step running now ("Sum the quarter · 3/7") and
+    /// the names of the files the last turn touched. Both are sentences from the chat, so they stay here unless this
+    /// is turned on, like Claude's shareSessionTitles. With it off the counts are still shared — "3/7" and
+    /// "3 files · +127 −40" are numbers, and a number names nothing.</summary>
+    // same reason as ShowProgress: a hand-edited 0 is off, not a document the whole config fails on
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
     /// <summary>How long the phone may answer before WorkBuddy asks in its own UI.</summary>
     public int TimeoutSec { get; set; } = 90;
     /// <summary>Only use the phone when the PC has been idle for a minute.</summary>
@@ -1101,6 +1127,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.TouchGraceSec = Math.Clamp(c.Display.TouchGraceSec, 0, 600);
         c.Display.MinDwellSec = Math.Clamp(c.Display.MinDwellSec, 0, 600);
         c.Display.HoldMaxMin = Math.Clamp(c.Display.HoldMaxMin, 0, 1440);
+        c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
@@ -1146,6 +1173,14 @@ public sealed partial class ConfigStore(string path)
             : originalPageIds.TryGetValue(id.Trim(), out var trimmed) ? trimmed
             : id.Trim();
         c.Display.HomePage = string.IsNullOrWhiteSpace(c.Display.HomePage) ? null : PageId(c.Display.HomePage).Trim();
+        // rotation keeps only ids that name a page that exists; an unknown-only list is the same as no list
+        if (c.Display.RotationPages is { } rotation)
+        {
+            var keep = rotation.Where(id => !string.IsNullOrWhiteSpace(id)).Select(PageId).Distinct().ToList();
+            var existing = c.Pages.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+            keep.RemoveAll(id => !existing.Contains(id));
+            c.Display.RotationPages = keep.Count > 0 ? keep : null;
+        }
 
         var used = new HashSet<string>();
         c.Shortcuts = (c.Shortcuts ?? []).Where(s => s is not null).ToList(); // "shortcuts": [null] in a hand-written file
@@ -1219,6 +1254,7 @@ public sealed partial class ConfigStore(string path)
         c.Ping.Adapters = (c.Ping.Adapters ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToList();
         c.Obs ??= new();
         c.Mqtt = MqttConfig.Normalized(c.Mqtt);
+        c.Bambu = BambuConfig.Normalized(c.Bambu);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
         if (!ScrcpyAudio.MicSources.Contains(mic.Source)) mic.Source = "mic-camcorder";

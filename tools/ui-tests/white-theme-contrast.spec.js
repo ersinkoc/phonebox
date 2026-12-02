@@ -86,3 +86,24 @@ for (const tpl of templates) {
     expect(await lowContrast(page)).toEqual([]);
   });
 }
+
+test('a pushed value in a Smart Stack keeps its level colour on the white theme', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({
+    night: { enabled: false }, shortcuts: [], display: { theme: 'white' }, pages: [{ id: 'p', title: 'P', widgets: [] }],
+  })));
+  await page.goto('/panel/');
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'white');
+  const colours = await page.evaluate(() => {
+    const stack = document.createElement('div');
+    stack.className = 'w';
+    stack.innerHTML = '<div class="w w-push" style="--c: rgb(200, 0, 0)"><div class="w-title">level</div></div>'
+      + '<div class="w"><div class="w-title">plain</div></div>';
+    document.body.append(stack);
+    const [pushed, plain] = stack.querySelectorAll('.w-title');
+    return { pushed: getComputedStyle(pushed).color, plain: getComputedStyle(plain).color,
+      muted: getComputedStyle(document.body).getPropertyValue('--muted').trim() };
+  });
+  expect(colours.pushed).toBe('rgb(200, 0, 0)');
+  expect(colours.plain).not.toBe('rgb(200, 0, 0)');
+});
