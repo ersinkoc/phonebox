@@ -10,6 +10,19 @@ import { every } from './helpers.js';
 const STATUS = { printing: 'printing', paused: 'paused', complete: 'finished', cancelled: 'cancelled', error: 'failed', standby: 'idle', startup: 'starting', shutdown: 'failed' };
 const ERR = (kind) => 'w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other');
 const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + Math.round(target) : '') + '°');
+const TEMPS = new Set(['temp', 'target', 'bed', 'bedTarget', 'chamber']);
+
+/**
+ * What the cards draw from an answer, as text for the render key. The times that move with every answer are left out
+ * (when the agent read the printer, the time printed so far) or become the minute the print should finish (the time left
+ * and when it was worked out), and temperatures are whole degrees, as drawn. So an answer that changes nothing on screen
+ * draws nothing; the countdown moves with the minute in the key.
+ */
+const drawn = (data) => JSON.stringify(data, function (k, v) {
+  if (k === 'updated' || k === 'elapsedSec' || k === 'remainingAt') return undefined;
+  if (k === 'remainingSec') return v == null ? v : Math.round(((this.remainingAt || 0) + v * 1000) / 60000);
+  return TEMPS.has(k) && typeof v === 'number' ? Math.round(v) : v;
+});
 
 /** The finish time: the clock time, with the weekday when it is not today. */
 function finishAt(ms) {
@@ -121,7 +134,7 @@ function card(p, o) {
 W.klipper = {
   needs: ['tick'],
   create(box, { o }) {
-    let data = null, failed = false, lastKey = '', list = null;
+    let data = null, failed = false, okAt = 0, lastKey = '', list = null;
     const load = () => api('/klipper', 'GET', 5000).then((r) => { data = r; failed = false; }, () => { failed = true; });
     const render = () => {
       // the countdown is in minutes: draw again when the minute or the data changes, not on every tick. The times of the
@@ -138,12 +151,12 @@ W.klipper = {
       if (!printers.length) { box.replaceChildren(h('div', 'empty', t(want ? 'w.klipper.notFound' : 'w.klipper.none'))); return; }
       list = h('div', 'kp-list', ...printers.map((p) => card(p, o)));
       // a request that failed keeps the last answer on screen, and says how old it is
-      box.replaceChildren(...[failed && data.at ? h('div', 'st-error', t('w.klipper.stale', { age: ago(data.at) })) : null, list].filter(Boolean));
+      box.replaceChildren(...[failed && okAt ? h('div', 'st-error', t('w.klipper.stale', { age: ago(okAt) })) : null, list].filter(Boolean));
       fit(list);
     };
     const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (list?.isConnected) fit(list); }) : null;
     watch?.observe(box);
-    const tick = every(5000, async () => { await load(); if (data && !failed) data.at = Date.now(); render(); });
+    const tick = every(5000, async () => { await load(); if (data && !failed) okAt = Date.now(); render(); });
     return { update: () => { tick(); render(); }, destroy() { watch?.disconnect(); } };
   },
 };

@@ -85,7 +85,7 @@ public sealed class KlipperConfig
     {
         var host = MqttConfig.CleanHost(p.Host);
         // the printer is on the local network: any other address is never one (a name is checked when it connects)
-        if (host is null || (System.Net.IPAddress.TryParse(host, out var ip) && !IsLocal(ip))) return null;
+        if (host is null || NotLocalLiteral(host)) return null;
         var key = p.ApiKey?.Trim();
         return new KlipperPrinter
         {
