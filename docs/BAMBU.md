@@ -56,7 +56,8 @@ pin without that press.
 
 The X1, P1, A1 and H2 series report the same way. An A1 or a P1 sends only what changed, so the agent asks once for a
 full report each time it connects, and keeps every field until a newer one arrives. The H2 series reports its
-temperatures in its own format, which the agent reads too (with two nozzles, the one in use).
+temperatures in its own format, which the agent reads too (with two nozzles, the one in use). The A1 and P1 series have no chamber
+sensor, so the widget shows no chamber temperature for them.
 
 ### Newer firmware
 

@@ -29,8 +29,11 @@ public sealed record BambuTestResult(bool Ok, string? ErrorKind, string? Fingerp
 /// The fields of a printer's report that a widget shows, merged message by message: an A1 or a P1 sends only what changed,
 /// an X1 or an H2 the whole state, so a field a message leaves out keeps its last value.
 /// </summary>
-internal sealed class BambuReport
+internal sealed class BambuReport(bool chamberSensor = false)
 {
+    // The A1 and P1 series have no chamber sensor but still send "chamber_temper" (a fixed 5 on an A1): it counts only for a
+    // printer that has one (the X1 series, see ChamberSensor). The H2 series sends its chamber under "device" (ctc).
+    private readonly bool _chamberSensor = chamberSensor;
     private readonly Lock _lock = new();
     private string? _status, _file;
     private int? _percent, _remaining, _layer, _layers;
@@ -62,7 +65,7 @@ internal sealed class BambuReport
                 _nozzleTarget = Num(p, "nozzle_target_temper") ?? _nozzleTarget;
                 _bed = Num(p, "bed_temper") ?? _bed;
                 _bedTarget = Num(p, "bed_target_temper") ?? _bedTarget;
-                _chamber = Num(p, "chamber_temper") ?? _chamber;
+                if (_chamberSensor) _chamber = Num(p, "chamber_temper") ?? _chamber;
                 // the H2 series reports its temperatures under "device", each as one number: the target in the high 16 bits
                 if (p.TryGetProperty("device", out var device) && device.ValueKind == JsonValueKind.Object) MergeDevice(device);
             }
@@ -143,7 +146,7 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         public volatile string State = MqttConnection.Connecting;
         public volatile string? ErrorKind;
         public long LastMessage;
-        public BambuReport Report = new();
+        public required BambuReport Report;
     }
 
     private readonly ConcurrentDictionary<string, Link> _links = new(StringComparer.Ordinal);
@@ -185,7 +188,7 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
                 foreach (var (serial, p) in wanted)
                     if (!_links.ContainsKey(serial))
                     {
-                        var link = new Link { Signature = Signature(p), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct) };
+                        var link = new Link { Signature = Signature(p), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Report = new(ChamberSensor(p.Serial!)) };
                         _links[serial] = link;
                         _ = Task.Run(() => RunAsync(p, link, link.Stop.Token), CancellationToken.None);
                     }
@@ -207,6 +210,10 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
     }
 
     public const string WidgetType = "bambu";
+
+    /// <summary>Whether "chamber_temper" is a real reading: the X1 series (X1 Carbon serials start with 00M, X1E with 03W).
+    /// The A1 and P1 series send a placeholder; the H2 series and the X2D report the chamber under "device".</summary>
+    internal static bool ChamberSensor(string serial) => serial.StartsWith("00M", StringComparison.Ordinal) || serial.StartsWith("03W", StringComparison.Ordinal);
 
     private static string Signature(BambuPrinter p) => JsonSerializer.Serialize(p);
 

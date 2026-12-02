@@ -142,6 +142,34 @@ public sealed class BambuTests : IDisposable
         Assert.Null(r.Job());
     }
 
+    // Full reports saved from an X2D Combo and an A1 Combo over the same connection (subscribe, one pushall), both after a print
+    // had finished, with the serial numbers, file names, ids and addresses replaced
+    [Fact]
+    public void AnX2DReportSavedFromThePrinter()
+    {
+        var r = new BambuReport();
+        r.Merge(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "bambu-x2d.json")), 1000);
+        Assert.Equal(new BambuJob("FINISH", 100, 0, 1000, 500, 500, "Sample print", 28, 0, 26, 0, 26, null), r.Job());
+    }
+
+    [Fact]
+    public void AnA1ReportSavedFromThePrinter()
+    {
+        // an A1 has no chamber sensor: its "chamber_temper" (5) is not a reading
+        Assert.False(BambuMonitor.ChamberSensor("03919A000000000"));
+        var r = new BambuReport(chamberSensor: false);
+        r.Merge(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "bambu-a1.json")), 1000);
+        Assert.Equal(new BambuJob("FINISH", 100, 0, 1000, 233, 233, "Sample print", 24.4, 0, 23.4, 0, null, null), r.Job());
+        // a delta after it changes only what it names
+        r.Merge("""{"print":{"gcode_state":"RUNNING","mc_percent":3,"mc_remaining_time":41,"layer_num":2,"nozzle_target_temper":220}}"""u8.ToArray(), 2000);
+        Assert.Equal(new BambuJob("RUNNING", 3, 41, 2000, 2, 233, "Sample print", 24.4, 220, 23.4, 0, null, null), r.Job());
+        // an X1 has one, and its reading counts
+        Assert.True(BambuMonitor.ChamberSensor("00M09A000000000"));
+        var x1 = new BambuReport(chamberSensor: true);
+        x1.Merge("""{"print":{"gcode_state":"IDLE","chamber_temper":31}}"""u8.ToArray(), 1);
+        Assert.Equal(31, x1.Job()!.Chamber);
+    }
+
     [Fact]
     public void TheH2TemperaturesAreUnpacked()
     {
