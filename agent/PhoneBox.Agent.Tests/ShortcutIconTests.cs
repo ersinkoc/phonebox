@@ -18,6 +18,7 @@ public sealed class ShortcutIconTests
     [InlineData("explorer.exe", true)]
     [InlineData("code", true)]
     [InlineData(@"C:\Program Files\App\app.exe", true)]
+    [InlineData(@"C:\Users\Public\Desktop\App.lnk", true)]
     [InlineData("/usr/bin/firefox", true)]
     [InlineData("/Applications/Safari.app", true)]
     [InlineData("~/bin/tool", true)]
