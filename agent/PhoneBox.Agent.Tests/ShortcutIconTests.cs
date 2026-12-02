@@ -33,6 +33,19 @@ public sealed class ShortcutIconTests
     public void CommandsWithoutAFileHaveNoIcon(string cmd) =>
         Assert.Null(ShortcutIcons.Icon(new Shortcut { Cmd = cmd }));
 
+    [Theory]
+    [InlineData(FileAttributes.Normal, 0u, true)]
+    [InlineData(FileAttributes.Archive, 0u, true)]
+    // An App Execution Alias stub (wt.exe in WindowsApps\) has no icon of its own.
+    [InlineData(FileAttributes.Archive | FileAttributes.ReparsePoint, ShortcutIcons.AppExecLinkTag, false)]
+    // A file synced by OneDrive is a reparse point with a cloud tag: an .exe or .lnk there keeps its icon.
+    [InlineData(FileAttributes.Archive | FileAttributes.ReparsePoint, 0x9000001Au, true)]
+    [InlineData(FileAttributes.Archive | FileAttributes.ReparsePoint | FileAttributes.Offline, 0x9000601Au, true)]
+    // A symbolic link to a program is still that program.
+    [InlineData(FileAttributes.ReparsePoint, 0xA000000Cu, true)]
+    public void OnlyAnAppExecutionAliasLacksItsOwnIcon(FileAttributes attributes, uint reparseTag, bool expected) =>
+        Assert.Equal(expected, ShortcutIcons.HasOwnIcon(attributes, reparseTag));
+
     [Fact]
     public void AMissingProgramHasNoIcon() =>
         Assert.Null(ShortcutIcons.Icon(new Shortcut { Cmd = "this-program-does-not-exist-12345" }));
