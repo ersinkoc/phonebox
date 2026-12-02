@@ -563,6 +563,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Ayarlanmadı"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Kullanılan swap",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT bağlantısının durumu ve son iletinin zamanı, aboneliklerinizin itilmiş değerlere koyduğu değerler ve izin verirseniz bilgisayarda ayarlanan eylemler için düğmeler, anahtarlar ve kaydırıcılar. Broker, abonelikler ve eylemler Ayarlar › Genel › MQTT altında ayarlanır.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Gösterilecek eylemler, kimlikleriyle, virgülle ayrılmış (Ayarlar › Genel › MQTT › Eylemler)",
@@ -1306,6 +1308,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex çalma listeleri (hiçbiri işaretli değil = hepsi)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Swap yok",
       "Last message": "Son ileti",
       "Turn on MQTT in Settings › General › MQTT.": "MQTT'yi Ayarlar › Genel › MQTT altında açın.",
       "Tap again to send": "Göndermek için yeniden dokunun",

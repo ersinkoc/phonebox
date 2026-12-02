@@ -1210,6 +1210,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "Nenastaveno"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Využité swap",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Stav připojení MQTT a čas poslední zprávy, hodnoty, které vaše odběry ukládají do odeslaných hodnot, a pokud to povolíte, tlačítka, přepínače a posuvníky pro akce nastavené v počítači. Broker, odběry a akce se nastavují v Nastavení › Obecné › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Akce k zobrazení, podle jejich ID, oddělené čárkami (Nastavení › Obecné › MQTT › Akce)",
@@ -1968,6 +1970,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Playlisty Plex (nic nezaškrtnuto = všechny)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Žádný swap",
       "Last message": "Poslední zpráva",
       "Turn on MQTT in Settings › General › MQTT.": "Zapněte MQTT v Nastavení › Obecné › MQTT.",
       "Tap again to send": "Klepněte znovu pro odeslání",

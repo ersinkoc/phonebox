@@ -1210,6 +1210,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "ยังไม่ตั้งค่า"
     },
     "catalog": {
+      "Swap": "สวอป",
+      "Swap used": "สวอปที่ใช้",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "สถานะการเชื่อมต่อ MQTT และเวลาของข้อความล่าสุด ค่าที่การสมัครรับของคุณใส่ไว้ในค่าที่ถูกพุช และหากคุณอนุญาต ปุ่ม สวิตช์ และแถบเลื่อนสำหรับการทำงานที่ตั้งไว้ในคอมพิวเตอร์ ตั้งค่าโบรกเกอร์ การสมัครรับ และการทำงานได้ที่ การตั้งค่า › ทั่วไป › MQTT",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "การทำงานที่จะแสดง ตาม ID คั่นด้วยจุลภาค (การตั้งค่า › ทั่วไป › MQTT › การทำงาน)",
@@ -1968,6 +1970,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "เพลย์ลิสต์ Plex (ไม่เลือกเลย = ทั้งหมด)"
     },
     "panel": {
+      "Swap": "สวอป",
+      "SWAP": "สวอป",
+      "No swap": "ไม่มีสวอป",
       "Last message": "ข้อความล่าสุด",
       "Turn on MQTT in Settings › General › MQTT.": "เปิด MQTT ที่ การตั้งค่า › ทั่วไป › MQTT",
       "Tap again to send": "แตะอีกครั้งเพื่อส่ง",

@@ -1210,6 +1210,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.unset": "未設定"
     },
     "catalog": {
+      "Swap": "スワップ",
+      "Swap used": "スワップ使用量",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT 接続の状態と最後のメッセージの時刻、購読がプッシュ値に入れた値、そして許可すれば、コンピューターで設定したアクションのボタン、トグル、スライダーを表示します。ブローカー、購読、アクションは「設定 › 一般 › MQTT」で設定します。",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "表示するアクション (ID、カンマ区切り。設定 › 一般 › MQTT › アクション)",
@@ -1968,6 +1970,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex プレイリスト（未選択 = すべて）"
     },
     "panel": {
+      "Swap": "スワップ",
+      "SWAP": "スワップ",
+      "No swap": "スワップなし",
       "Last message": "最後のメッセージ",
       "Turn on MQTT in Settings › General › MQTT.": "「設定 › 一般 › MQTT」で MQTT をオンにしてください。",
       "Tap again to send": "もう一度タップして送信",
