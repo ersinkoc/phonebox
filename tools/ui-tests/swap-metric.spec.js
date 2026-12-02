@@ -31,3 +31,22 @@ test('the chart offers swap as a series', async ({ page }) => {
   });
   expect(series).toEqual({ name: 'Swap', label: 'SWAP', history: true });
 });
+
+test('a small swap keeps its hundredths, and a missing one adds no chart samples', async ({ page }) => {
+  await page.goto('/panel/');
+  await expect(page.locator('.w').first()).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    const small = { pc: { swapUsedGb: 0.01, swapTotalGb: 0.03 } };
+    const labels = { fmt: m.METRICS.swap.fmt(m.METRICS.swap.val(small)), sub: m.METRICS.swap.sub(small) };
+    let ts = 9000000000000;
+    const state = (pc) => ({ ts: ts++, host: 'test', evSeq: 0, pc: { ramUsedGb: 1, ramTotalGb: 2, ...pc } });
+    m.applyState(state({ swapUsedGb: 0.5, swapTotalGb: 1 }));
+    const measured = m.hist.swap.length;
+    m.applyState(state({ swapUsedGb: null, swapTotalGb: null })); // Windows, or no swap: not a measured 0
+    m.applyState(state({}));
+    return { ...labels, measured, missing: m.hist.swap.length };
+  });
+  expect(result).toEqual({ fmt: '0.01', sub: '0.01 / 0.03 GB', measured: result.measured, missing: 0 });
+  expect(result.measured).toBeGreaterThan(0);
+});
