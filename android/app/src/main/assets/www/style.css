@@ -877,6 +877,11 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cal-d.out { color: var(--dim); opacity: .5; }
 .cal .we { color: #fca5a5; }
 .cal-d.today { background: rgb(var(--ambient)); color: #06080b; font-weight: 700; }
+.w-calendar .w-title { align-items: center; gap: 2px; }
+.cal-nav { flex: none; border: 0; padding: 0; width: 2.4em; height: 2em; margin: -.4em 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 1.5em; line-height: 1; }
+.cal-nav:active { background: rgba(255, 255, 255, .12); }
+.cal-month { overflow: hidden; text-overflow: ellipsis; }
+.cal-month.away { color: rgb(var(--ambient)); }
 
 /* ---------- pomodoro ---------- */
 .w-pomodoro { --q: #ef4444; }
@@ -1739,6 +1744,12 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 /* ---------- night ---------- */
 #night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; color: #4a3a33; }
 body.night #night { display: flex; }
+/* the night flashlight (Settings › Night mode): a dim icon under the clock, and the layer that is up while it is on */
+#nTorch { margin-top: 6vmin; width: 56px; height: 56px; border-radius: 50%; border: 1px solid #2a211d; background: none; color: inherit; display: flex; align-items: center; justify-content: center; }
+#nTorch[hidden], #torch[hidden] { display: none; }
+#nTorch .ico { width: 24px; height: 24px; }
+#torch { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 32; width: 100%; margin: 0; border: 0; border-radius: 0; background: #000; color: #4a3a33; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 8vmin; font: inherit; font-size: 14px; }
+body.torch-screen #torch { background: #fff; color: #9ca3af; }
 
 /* OLED burn-in protection (Settings › Display): with pixel shift the panel steps a few pixels every 2 minutes and the
    night clock drifts; with idle dim a dark layer covers the panel until it is touched. */
