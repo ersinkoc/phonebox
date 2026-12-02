@@ -130,6 +130,7 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
                 if (altList.Count == 0) continue;
                 cli = _activeCli = alt;
                 fmt = altFmt;
+                output = res.Out; // the stats below parse the list again from it
                 list = altList;
                 break;
             }

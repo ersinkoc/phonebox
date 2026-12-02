@@ -205,12 +205,15 @@ public class DockerTests
             {
                 ("docker", ["ps", ..]) => (0, "", ""),
                 ("podman", ["ps", ..]) => (0, """[{"Id":"c0ffee000001","Image":"nginx","Names":["web"],"State":"running","Status":"Up 2 minutes"}]""", ""),
+                ("podman", ["stats", ..]) => (0, """[{"ID":"c0ffee000001","CPUPerc":"1.50%","MemUsage":"12MiB / 1GiB"}]""", ""),
                 ("podman", ["stop", var id]) => (0, (stopped = id), ""),
                 _ => (1, "", "unexpected"),
             });
             var snap = await mon.SnapshotAsync();
             Assert.Null(snap.Error);
+            // the stats, read from podman as well, are merged into podman's list, not docker's empty one
             Assert.Equal("web", Assert.Single(snap.Containers).Name);
+            Assert.Equal("web", Assert.Single(mon.Snapshot().Containers).Name);
             // and the actions go to the command that listed it
             Assert.Null(await mon.ActAsync("c0ffee000001", "stop"));
             Assert.Equal("c0ffee000001", stopped);
