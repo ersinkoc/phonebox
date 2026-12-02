@@ -170,17 +170,34 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     /// <summary>
     /// The player to show from <c>playerctl --all-players metadata</c> (one tab-separated line per player, instance
-    /// first): the one shown before while it still plays, else the first playing, else the one shown before, else the
-    /// first. Null when no line is complete.
+    /// first): the one shown before while it still plays, else the first playing that reports a length, else the first
+    /// playing, else the one shown before, else the first. Null when no line is complete.
     /// </summary>
+    /// <remarks>
+    /// The length matters for browsers: Firefox's own MPRIS player has no length and stays at Position 0, so a video read
+    /// 0:00 / 0:00, while KDE's Plasma Integration add-on publishes a second player for the same tab with both (#932).
+    /// The one exception to "the shown player stays": a shown player without a length gives way to a playing one with a
+    /// length that describes the same thing (its title contains the shown one's, as "(3) Title - YouTube" does "Title").
+    /// That cannot flip back, because the player taken has a length.
+    /// </remarks>
     internal static string[]? PickPlayer(string? lines, string? previous)
     {
         var players = (lines ?? "").Split('\n').Select(l => l.TrimEnd('\r').Split('\t')).Where(f => f.Length >= 9 && f[0].Length > 0).ToList();
         if (players.Count == 0) return null;
         var before = previous is null ? null : players.FirstOrDefault(f => f[0] == previous);
-        return before is { } b && b[1] == "Playing" ? b
-            : players.FirstOrDefault(f => f[1] == "Playing") ?? before ?? players[0];
+        var playing = players.Where(f => f[1] == "Playing").ToList();
+        if (before is { } b && b[1] == "Playing")
+            return HasLength(b) ? b
+                : playing.FirstOrDefault(f => f != b && HasLength(f) && SameMedia(b, f)) ?? b;
+        return playing.FirstOrDefault(HasLength) ?? playing.FirstOrDefault() ?? before ?? players[0];
     }
+
+    private static bool HasLength(string[] f) => long.TryParse(f[6], out var us) && us > 0;
+
+    /// <summary>Two players showing one thing: the other's title holds the shown one's (a tab counter and site name
+    /// around it), ignoring case. An empty title matches nothing.</summary>
+    private static bool SameMedia(string[] shown, string[] other) =>
+        shown[2].Trim() is { Length: > 0 } title && other[2].Contains(title, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The app's name from its MPRIS player name ("firefox", "chromium", "vlc", "plasma-browser-integration").</summary>
     internal static string PlayerApp(string playerName)
