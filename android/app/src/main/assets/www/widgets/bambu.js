@@ -8,7 +8,7 @@ import { every } from './helpers.js';
 // time left counts down here between reports, from when the printer last sent it, and the finish time follows from it.
 
 const STATUS = { RUNNING: 'printing', PREPARE: 'preparing', SLICING: 'preparing', INIT: 'preparing', PAUSE: 'paused', FINISH: 'finished', FAILED: 'failed' };
-const ERR = (kind) => 'w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other');
+const ERR = (kind) => 'w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other');
 const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + Math.round(target) : '') + '°');
 
 /** The finish time: the clock time, with the weekday when it is not today. */
@@ -35,8 +35,10 @@ function card(p, o) {
     bar.classList.add(kind);
     rows.push(bar);
     if (active && job.remainingMin != null) {
-      // counted from when the printer sent it, on the agent's clock: a report a minute old shows a minute less
-      const left = Math.max(0, job.remainingMin * 60000 - Math.max(0, agentClock() - (job.remainingAt || agentClock())));
+      // counted from when the printer sent it, on the agent's clock: a report a minute old shows a minute less. A paused
+      // print does not count down: its time left is what the printer said
+      const since = kind === 'printing' ? Math.max(0, agentClock() - (job.remainingAt || agentClock())) : 0;
+      const left = Math.max(0, job.remainingMin * 60000 - since);
       rows.push(h('div', 'bb-time', h('b', null, t('w.bambu.left', { dur: fmtDur(left) })),
         kind === 'paused' ? null : h('span', null, t('w.bambu.done', { time: finishAt(left) }))));
     } else if (kind === 'failed' && job.errorCode) rows.push(h('div', 'st-error', t('w.bambu.error', { code: job.errorCode.toString(16).toUpperCase() })));

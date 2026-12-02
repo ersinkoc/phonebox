@@ -22,8 +22,12 @@ never gets a printer's address, serial number or access code.
 5. Add a **Bambu Lab printer** widget to a page (under Web & data). Leave its **Printer name** empty to show every printer,
    one under the other, or enter one name to show only that printer.
 
-Give the printer a fixed address in your router (a DHCP reservation): if its address changes, enter the new one and press
-**Test** again.
+Give the printer a fixed address in your router (a DHCP reservation). If its address changes, enter the new one **and the
+access code again** (a saved code stays with the address it was saved for, so it never goes to another one), press
+**Test** and **Save**.
+
+The address must be on your local network: an internet address is not accepted, and a name that resolves to one is refused
+before anything is sent.
 
 ## Finding the access code
 

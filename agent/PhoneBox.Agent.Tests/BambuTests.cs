@@ -56,13 +56,15 @@ public sealed class BambuTests : IDisposable
                 new() { Name = "Again", Host = "192.168.1.22", Serial = "01P00A123456789" }, // the same serial: dropped
                 new() { Name = "desk", Host = "192.168.1.23", Serial = "03W00X000000001" },  // the same name: told apart
                 new() { Host = "mqtt://192.168.1.24", Serial = "03W00X000000002" },
+                new() { Name = "Desk", Host = "192.168.1.25", Serial = "03W00X000000003" }, // a third: still told apart
+                new() { Name = "Cloud", Host = "8.8.8.8", Serial = "03W00X000000004" },     // not on the local network
+                new() { Host = "printer.local", Serial = "03W00X000000005" },              // no name: never its serial
             ],
         });
-        Assert.Equal(2, cfg.Printers.Count);
+        Assert.Equal(["Desk", "desk 2", "Desk 3", "Printer"], cfg.Printers.Select(x => x.Name));
         var p = cfg.Printers[0];
         Assert.Equal(("Desk", "192.168.1.20", "01P00A123456789", "1234"), (p.Name, p.Host, p.Serial, p.AccessCode));
         Assert.Equal("aa" + new string('b', 62), p.Fingerprint);
-        Assert.Equal("desk (0001)", cfg.Printers[1].Name);
     }
 
     [Fact]
@@ -102,6 +104,28 @@ public sealed class BambuTests : IDisposable
         Assert.False(BambuConfig.KeepAccessCodes(removed, stored));
         Assert.Null(BambuConfig.ForTest(new BambuPrinter { Host = "10.9.9.9", Serial = Serial }, stored)!.AccessCode);
         Assert.Equal("SECRET-CODE", BambuConfig.ForTest(new BambuPrinter { Host = Host, Serial = Serial }, stored)!.AccessCode);
+    }
+
+    [Fact]
+    public void TheStoredCodeIsTestedOnlyAgainstTheStoredPin()
+    {
+        var pin = new string('c', 64);
+        var stored = new BambuConfig { Printers = [Printer(fingerprint: pin, code: "SECRET-CODE")] };
+        // a row that left its pin out takes the saved one along with the saved code: no first-use trust for a saved code
+        var test = BambuConfig.ForTest(new BambuPrinter { Host = Host, Serial = Serial }, stored)!;
+        Assert.Equal(("SECRET-CODE", pin), (test.AccessCode, test.Fingerprint));
+        // a code typed on the page is the user's to test as they like
+        Assert.Null(BambuConfig.ForTest(new BambuPrinter { Host = Host, Serial = Serial, AccessCode = "typed" }, stored)!.Fingerprint);
+    }
+
+    [Fact]
+    public async Task APrinterOnTheInternetIsRefusedBeforeAnythingIsSent()
+    {
+        await BambuMonitor.LocalOnlyAsync("192.168.1.20", CancellationToken.None);
+        await BambuMonitor.LocalOnlyAsync("127.0.0.1", CancellationToken.None);
+        Assert.Equal("notLocal", (await Assert.ThrowsAsync<MqttFailure>(() => BambuMonitor.LocalOnlyAsync("8.8.8.8", CancellationToken.None))).Kind);
+        var r = await BambuMonitor.TestAsync(new BambuPrinter { Name = "X", Host = "1.1.1.1", Serial = Serial, AccessCode = Code }, CancellationToken.None);
+        Assert.Equal(new BambuTestResult(false, "notLocal", null), r);
     }
 
     [Fact]
@@ -298,6 +322,24 @@ public sealed class BambuTests : IDisposable
         lock (printer.Logins) Assert.Empty(printer.Logins);
         var same = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(MqttTestBroker.Fingerprint(renewed))), CancellationToken.None, printer.Port);
         Assert.Equal(new BambuTestResult(true, null, MqttTestBroker.Fingerprint(renewed)), same);
+    }
+
+    [Fact]
+    public async Task ARefusedReportTopicIsNotConnected()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var printer = await MqttTestBroker.StartAsync(cert, user: "bblp", password: Code);
+        printer.DenySubscriptions = true; // what a printer does for another serial number
+        var store = Store(new BambuConfig { Enabled = true, Printers = [Printer(MqttTestBroker.Fingerprint(cert))] });
+        using var monitor = new BambuMonitor(store, NullLogger<BambuMonitor>.Instance, printer.Port, TimeSpan.FromMilliseconds(200));
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(() => monitor.Snapshot()[0].State == MqttConnection.Error);
+            Assert.Equal("config", monitor.Snapshot()[0].ErrorKind);
+            lock (printer.Published) Assert.Empty(printer.Published); // and no pushall
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -229,6 +231,7 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
                 // never without a pin and a code: the printer's certificate cannot be checked by its address
                 if (printer.Fingerprint is null || printer.AccessCode is null) throw new MqttFailure("config");
                 link.State = MqttConnection.Connecting;
+                await LocalOnlyAsync(printer.Host!, ct);
                 await ListenAsync(printer, link, ct, () => { wait = _firstWait; if (lastKind is not null) log.LogInformation("bambu: {Name} connected", printer.Name); lastKind = null; });
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
@@ -266,15 +269,17 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         });
         try
         {
-            await client.SubscribeAsync(new MqttClientSubscribeOptionsBuilder()
+            var sub = await client.SubscribeAsync(new MqttClientSubscribeOptionsBuilder()
                 .WithTopicFilter(f => f.WithTopic(report).WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtMostOnce)).Build(), ct);
+            // a printer that refuses the report topic (a wrong serial number) has nothing to show: not connected
+            if (sub.Items.Count == 0 || sub.Items.Any(i => (int)i.ResultCode >= 0x80)) throw new MqttFailure("config");
             // an A1 or a P1 sends only what changes: ask once for everything, so the widget has a whole picture at once
             await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic($"device/{printer.Serial}/request")
                 .WithPayload("""{"pushing":{"sequence_id":"0","command":"pushall","version":1,"push_target":1}}""").Build(), ct);
             link.State = MqttConnection.Connected;
             link.ErrorKind = null;
             connected();
-            await Task.WhenAny(lost.Task, Task.Delay(Timeout.Infinite, ct));
+            await lost.Task.WaitAsync(ct);
         }
         finally
         {
@@ -286,6 +291,23 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         }
         ct.ThrowIfCancellationRequested();
         throw new MqttFailure("other"); // dropped by the printer or the network
+    }
+
+    /// <summary>
+    /// The printer must be on the local network: a name that resolves to an address on the internet is refused before
+    /// anything is sent ("notLocal"), as an internet address is refused in the settings. A name that does not resolve is
+    /// left to the connection, which reports it as it does any address it cannot reach.
+    /// </summary>
+    internal static async Task LocalOnlyAsync(string host, CancellationToken ct)
+    {
+        IPAddress[] addresses;
+        if (IPAddress.TryParse(host, out var ip)) addresses = [ip];
+        else
+        {
+            try { addresses = await Dns.GetHostAddressesAsync(host, ct); }
+            catch (SocketException) { return; }
+        }
+        if (addresses.Any(WidgetFeedProxy.IsPublicAddress)) throw new MqttFailure("notLocal");
     }
 
     /// <summary>The MQTT settings for a printer: its own server, TLS pinned to its certificate, the fixed user and its code.</summary>
@@ -310,6 +332,8 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         await TestGate.WaitAsync(ct);
         try
         {
+            try { await LocalOnlyAsync(printer.Host!, ct); }
+            catch (MqttFailure f) { return new(false, f.Kind, null); }
             var trust = printer.Fingerprint is null ? MqttTrust.FirstUse() : new MqttTrust(Options(printer, port));
             try
             {

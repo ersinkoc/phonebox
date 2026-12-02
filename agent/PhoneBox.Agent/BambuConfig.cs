@@ -47,9 +47,11 @@ public sealed class BambuConfig
         {
             if (list.Count >= MaxPrinters) break;
             if (p is null || Normalized(p) is not { } n || !serials.Add(n.Serial!)) continue;
-            // two printers with one name could not be told apart by a widget: the second gets its serial's tail
-            if (!names.Add(n.Name!)) n.Name = $"{n.Name} ({n.Serial![^Math.Min(4, n.Serial!.Length)..]})";
-            names.Add(n.Name!);
+            // two printers with one name could not be told apart by a widget: the later one gets a number. A printer with no
+            // name is "Printer", never its serial number, which the phone must not see
+            var name = n.Name ?? "Printer";
+            for (var i = 2; !names.Add(name); i++) name = $"{n.Name ?? "Printer"} {i}";
+            n.Name = name;
             list.Add(n);
         }
         c.Printers = list;
@@ -61,12 +63,13 @@ public sealed class BambuConfig
     {
         var host = MqttConfig.CleanHost(p.Host);
         var serial = CleanSerial(p.Serial);
-        if (host is null || serial is null) return null;
+        // the printer is on the local network: an address on the internet is never one (a name is checked when it connects)
+        if (host is null || serial is null || (System.Net.IPAddress.TryParse(host, out var ip) && WidgetFeedProxy.IsPublicAddress(ip))) return null;
         // not trimmed inside: the code is what the printer shows, but a pasted one may carry spaces around it
         var code = p.AccessCode?.Trim();
         return new BambuPrinter
         {
-            Name = Clean(p.Name, 40) ?? serial,
+            Name = Clean(p.Name, 40), // null: named "Printer" (with a number) by the list, never after its serial
             Host = host,
             Serial = serial,
             AccessCode = string.IsNullOrEmpty(code) ? null : code.Length > 64 ? code[..64] : code,
@@ -117,14 +120,21 @@ public sealed class BambuConfig
     {
         var typed = sent.AccessCode is not null; // "" is a code removed on the page, not one left out
         var test = Normalized(sent);
-        if (test is not null && !typed) test.AccessCode = StoredCode(test, stored);
+        if (test is null || typed) return test;
+        // the stored code goes only where the stored pin goes: a row that left its pin out is tested against the saved one,
+        // so the code is never sent to a certificate trusted on first use
+        var saved = Stored(test, stored);
+        test.AccessCode = saved?.AccessCode;
+        if (saved?.AccessCode is not null) test.Fingerprint ??= saved.Fingerprint;
         return test;
     }
 
-    private static string? StoredCode(BambuPrinter p, BambuConfig stored)
+    private static string? StoredCode(BambuPrinter p, BambuConfig stored) => Stored(p, stored)?.AccessCode;
+
+    private static BambuPrinter? Stored(BambuPrinter p, BambuConfig stored)
     {
         var host = MqttConfig.CleanHost(p.Host);
         var serial = CleanSerial(p.Serial);
-        return stored.Printers.FirstOrDefault(s => s.Serial == serial && string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase))?.AccessCode;
+        return stored.Printers.FirstOrDefault(s => s.Serial == serial && string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase));
     }
 }

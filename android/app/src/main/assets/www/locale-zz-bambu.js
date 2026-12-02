@@ -51,6 +51,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "The printer's certificate is not the pinned one. Press Test in Settings again.",
       "w.bambu.err.auth": "The printer refused the access code. Check it on the printer's screen.",
       "w.bambu.err.config": "Enter the IP address, serial number and access code, then press Test.",
+      "w.bambu.err.notLocal": "This address is not on your local network. Enter the printer's local IP address.",
       "w.bambu.err.other": "The connection failed. On newer firmware, turn on LAN Only mode and Developer Mode."
     }
   },
@@ -91,6 +92,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Yazıcının sertifikası sabitlenen sertifika değil. Ayarlar'da yeniden Test'e basın.",
       "w.bambu.err.auth": "Yazıcı erişim kodunu reddetti. Kodu yazıcının ekranından kontrol edin.",
       "w.bambu.err.config": "IP adresini, seri numarasını ve erişim kodunu girin, ardından Test'e basın.",
+      "w.bambu.err.notLocal": "Bu adres yerel ağınızda değil. Yazıcının yerel IP adresini girin.",
       "w.bambu.err.other": "Bağlantı kurulamadı. Yeni yazılımlarda yazıcıda LAN Only modunu ve Developer Mode'u açın."
     },
     "catalog": {
@@ -138,6 +140,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Das Zertifikat des Druckers ist nicht das festgelegte. Drücke in den Einstellungen erneut Test.",
       "w.bambu.err.auth": "Der Drucker hat den Zugangscode abgelehnt. Prüfe ihn auf dem Display des Druckers.",
       "w.bambu.err.config": "Gib IP-Adresse, Seriennummer und Zugangscode ein und drücke dann Test.",
+      "w.bambu.err.notLocal": "Diese Adresse ist nicht in deinem lokalen Netzwerk. Gib die lokale IP-Adresse des Druckers ein.",
       "w.bambu.err.other": "Die Verbindung ist fehlgeschlagen. Schalte bei neuerer Firmware den LAN-Only-Modus und den Developer Mode ein."
     },
     "catalog": {
@@ -185,6 +188,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Le certificat de l’imprimante n’est pas celui épinglé. Appuyez de nouveau sur Tester dans les paramètres.",
       "w.bambu.err.auth": "L’imprimante a refusé le code d’accès. Vérifiez-le sur son écran.",
       "w.bambu.err.config": "Saisissez l’adresse IP, le numéro de série et le code d’accès, puis appuyez sur Tester.",
+      "w.bambu.err.notLocal": "Cette adresse n'est pas sur votre réseau local. Saisissez l'adresse IP locale de l'imprimante.",
       "w.bambu.err.other": "La connexion a échoué. Avec un firmware récent, activez le mode LAN uniquement et le mode développeur."
     },
     "catalog": {
@@ -232,6 +236,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "El certificado de la impresora no es el fijado. Pulsa Probar de nuevo en Ajustes.",
       "w.bambu.err.auth": "La impresora rechazó el código de acceso. Compruébalo en su pantalla.",
       "w.bambu.err.config": "Introduce la dirección IP, el número de serie y el código de acceso y pulsa Probar.",
+      "w.bambu.err.notLocal": "Esta dirección no está en tu red local. Introduce la dirección IP local de la impresora.",
       "w.bambu.err.other": "La conexión falló. Con un firmware reciente, activa el modo Solo LAN y el modo desarrollador."
     },
     "catalog": {
@@ -279,6 +284,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Il certificato della stampante non è quello fissato. Premi di nuovo Prova nelle impostazioni.",
       "w.bambu.err.auth": "La stampante ha rifiutato il codice di accesso. Controllalo sul suo schermo.",
       "w.bambu.err.config": "Inserisci indirizzo IP, numero di serie e codice di accesso, poi premi Prova.",
+      "w.bambu.err.notLocal": "Questo indirizzo non è nella tua rete locale. Inserisci l'indirizzo IP locale della stampante.",
       "w.bambu.err.other": "Connessione non riuscita. Con un firmware recente, attiva la modalità Solo LAN e la modalità sviluppatore."
     },
     "catalog": {
@@ -326,6 +332,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "O certificado da impressora não é o fixado. Prima novamente Testar nas Definições.",
       "w.bambu.err.auth": "A impressora recusou o código de acesso. Verifique-o no ecrã da impressora.",
       "w.bambu.err.config": "Introduza o endereço IP, o número de série e o código de acesso e prima Testar.",
+      "w.bambu.err.notLocal": "Este endereço não está na sua rede local. Introduza o endereço IP local da impressora.",
       "w.bambu.err.other": "A ligação falhou. Com firmware recente, ative o modo Apenas LAN e o modo de programador."
     },
     "catalog": {
@@ -373,6 +380,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "O certificado da impressora não é o fixado. Toque em Testar de novo nas Configurações.",
       "w.bambu.err.auth": "A impressora recusou o código de acesso. Confira-o na tela da impressora.",
       "w.bambu.err.config": "Digite o endereço IP, o número de série e o código de acesso e toque em Testar.",
+      "w.bambu.err.notLocal": "Este endereço não está na sua rede local. Digite o endereço IP local da impressora.",
       "w.bambu.err.other": "A conexão falhou. Em firmware recente, ative o modo Somente LAN e o modo desenvolvedor."
     },
     "catalog": {
@@ -420,6 +428,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Certificatul imprimantei nu este cel fixat. Apăsați din nou Testează în Setări.",
       "w.bambu.err.auth": "Imprimanta a refuzat codul de acces. Verificați-l pe ecranul imprimantei.",
       "w.bambu.err.config": "Introduceți adresa IP, numărul de serie și codul de acces, apoi apăsați Testează.",
+      "w.bambu.err.notLocal": "Această adresă nu este în rețeaua ta locală. Introdu adresa IP locală a imprimantei.",
       "w.bambu.err.other": "Conexiunea a eșuat. Pe un firmware mai nou, activați modul Doar LAN și modul dezvoltator."
     },
     "catalog": {
@@ -467,6 +476,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Het certificaat van de printer is niet het vastgezette. Druk in Instellingen opnieuw op Testen.",
       "w.bambu.err.auth": "De printer weigerde de toegangscode. Controleer die op het scherm van de printer.",
       "w.bambu.err.config": "Vul het IP-adres, het serienummer en de toegangscode in en druk op Testen.",
+      "w.bambu.err.notLocal": "Dit adres ligt niet in je lokale netwerk. Vul het lokale IP-adres van de printer in.",
       "w.bambu.err.other": "De verbinding is mislukt. Zet bij nieuwere firmware de modus Alleen LAN en de ontwikkelaarsmodus aan."
     },
     "catalog": {
@@ -514,6 +524,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Certyfikat drukarki nie jest przypiętym certyfikatem. Naciśnij ponownie Testuj w ustawieniach.",
       "w.bambu.err.auth": "Drukarka odrzuciła kod dostępu. Sprawdź go na ekranie drukarki.",
       "w.bambu.err.config": "Wpisz adres IP, numer seryjny i kod dostępu, a potem naciśnij Testuj.",
+      "w.bambu.err.notLocal": "Ten adres nie należy do Twojej sieci lokalnej. Wpisz lokalny adres IP drukarki.",
       "w.bambu.err.other": "Połączenie nie powiodło się. W nowszym oprogramowaniu włącz tryb Tylko LAN i tryb dewelopera."
     },
     "catalog": {
@@ -561,6 +572,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Сертификат принтера не совпадает с закреплённым. Снова нажмите «Проверить» в настройках.",
       "w.bambu.err.auth": "Принтер отклонил код доступа. Проверьте его на экране принтера.",
       "w.bambu.err.config": "Введите IP-адрес, серийный номер и код доступа, затем нажмите «Проверить».",
+      "w.bambu.err.notLocal": "Этот адрес не в вашей локальной сети. Введите локальный IP-адрес принтера.",
       "w.bambu.err.other": "Не удалось подключиться. В новых прошивках включите режим «Только LAN» и режим разработчика."
     },
     "catalog": {
@@ -608,6 +620,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Το πιστοποιητικό του εκτυπωτή δεν είναι το καρφιτσωμένο. Πατήστε ξανά Δοκιμή στις Ρυθμίσεις.",
       "w.bambu.err.auth": "Ο εκτυπωτής απέρριψε τον κωδικό πρόσβασης. Ελέγξτε τον στην οθόνη του εκτυπωτή.",
       "w.bambu.err.config": "Εισαγάγετε τη διεύθυνση IP, τον σειριακό αριθμό και τον κωδικό πρόσβασης και πατήστε Δοκιμή.",
+      "w.bambu.err.notLocal": "Αυτή η διεύθυνση δεν είναι στο τοπικό σας δίκτυο. Εισαγάγετε την τοπική διεύθυνση IP του εκτυπωτή.",
       "w.bambu.err.other": "Η σύνδεση απέτυχε. Σε νεότερο υλικολογισμικό, ενεργοποιήστε τη λειτουργία Μόνο LAN και τη λειτουργία προγραμματιστή."
     },
     "catalog": {
@@ -655,6 +668,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Chứng chỉ của máy in không phải chứng chỉ đã ghim. Hãy nhấn Kiểm tra lại trong Cài đặt.",
       "w.bambu.err.auth": "Máy in đã từ chối mã truy cập. Hãy kiểm tra mã trên màn hình máy in.",
       "w.bambu.err.config": "Nhập địa chỉ IP, số sê-ri và mã truy cập, rồi nhấn Kiểm tra.",
+      "w.bambu.err.notLocal": "Địa chỉ này không thuộc mạng cục bộ của bạn. Hãy nhập địa chỉ IP cục bộ của máy in.",
       "w.bambu.err.other": "Kết nối thất bại. Với phần mềm mới, hãy bật chế độ Chỉ LAN và chế độ nhà phát triển."
     },
     "catalog": {
@@ -702,6 +716,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "打印机的证书与已固定的不一致。请在设置中再次按“测试”。",
       "w.bambu.err.auth": "打印机拒绝了访问码。请在打印机屏幕上核对。",
       "w.bambu.err.config": "请输入 IP 地址、序列号和访问码，然后按“测试”。",
+      "w.bambu.err.notLocal": "此地址不在你的局域网内。请输入打印机的局域网 IP 地址。",
       "w.bambu.err.other": "连接失败。较新的固件需要在打印机上开启“仅局域网”模式和开发者模式。"
     },
     "catalog": {
@@ -749,6 +764,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "プリンターの証明書が固定したものと一致しません。設定でもう一度「テスト」を押してください。",
       "w.bambu.err.auth": "プリンターがアクセスコードを拒否しました。プリンターの画面で確認してください。",
       "w.bambu.err.config": "IP アドレス、シリアル番号、アクセスコードを入力してから「テスト」を押してください。",
+      "w.bambu.err.notLocal": "このアドレスはローカルネットワーク上にありません。プリンターのローカル IP アドレスを入力してください。",
       "w.bambu.err.other": "接続に失敗しました。新しいファームウェアでは、プリンターで LAN のみモードと開発者モードをオンにしてください。"
     },
     "catalog": {
@@ -796,6 +812,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "프린터의 인증서가 고정된 인증서와 다릅니다. 설정에서 테스트를 다시 누르세요.",
       "w.bambu.err.auth": "프린터가 액세스 코드를 거부했습니다. 프린터 화면에서 확인하세요.",
       "w.bambu.err.config": "IP 주소, 일련번호, 액세스 코드를 입력한 다음 테스트를 누르세요.",
+      "w.bambu.err.notLocal": "이 주소는 로컬 네트워크에 있지 않습니다. 프린터의 로컬 IP 주소를 입력하세요.",
       "w.bambu.err.other": "연결에 실패했습니다. 최신 펌웨어에서는 프린터에서 LAN 전용 모드와 개발자 모드를 켜세요."
     },
     "catalog": {
@@ -843,6 +860,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Sertifikat printer bukan yang disematkan. Tekan Uji lagi di Pengaturan.",
       "w.bambu.err.auth": "Printer menolak kode akses. Periksa kode di layar printer.",
       "w.bambu.err.config": "Masukkan alamat IP, nomor seri, dan kode akses, lalu tekan Uji.",
+      "w.bambu.err.notLocal": "Alamat ini tidak ada di jaringan lokal Anda. Masukkan alamat IP lokal printer.",
       "w.bambu.err.other": "Koneksi gagal. Pada firmware yang lebih baru, aktifkan mode Hanya LAN dan Mode Pengembang di printer."
     },
     "catalog": {
@@ -890,6 +908,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "ใบรับรองของเครื่องพิมพ์ไม่ใช่ใบที่ปักหมุดไว้ กด ทดสอบ อีกครั้งในการตั้งค่า",
       "w.bambu.err.auth": "เครื่องพิมพ์ปฏิเสธรหัสเข้าถึง ตรวจสอบรหัสบนหน้าจอเครื่องพิมพ์",
       "w.bambu.err.config": "ป้อนที่อยู่ IP หมายเลขซีเรียล และรหัสเข้าถึง แล้วกด ทดสอบ",
+      "w.bambu.err.notLocal": "ที่อยู่นี้ไม่ได้อยู่ในเครือข่ายภายในของคุณ ใส่ที่อยู่ IP ภายในของเครื่องพิมพ์",
       "w.bambu.err.other": "การเชื่อมต่อล้มเหลว สำหรับเฟิร์มแวร์ใหม่ ให้เปิดโหมด LAN เท่านั้น และโหมดนักพัฒนาบนเครื่องพิมพ์"
     },
     "catalog": {
@@ -937,6 +956,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Сертифікат принтера не збігається із закріпленим. Знову натисніть «Перевірити» в налаштуваннях.",
       "w.bambu.err.auth": "Принтер відхилив код доступу. Перевірте його на екрані принтера.",
       "w.bambu.err.config": "Введіть IP-адресу, серійний номер і код доступу, потім натисніть «Перевірити».",
+      "w.bambu.err.notLocal": "Ця адреса не у вашій локальній мережі. Введіть локальну IP-адресу принтера.",
       "w.bambu.err.other": "Не вдалося підключитися. У новіших прошивках увімкніть режим «Лише LAN» і режим розробника."
     },
     "catalog": {
@@ -984,6 +1004,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "प्रिंटर का प्रमाणपत्र पिन किए गए प्रमाणपत्र से मेल नहीं खाता। सेटिंग्स में फिर से टेस्ट दबाएँ।",
       "w.bambu.err.auth": "प्रिंटर ने एक्सेस कोड अस्वीकार कर दिया। प्रिंटर की स्क्रीन पर इसे जाँचें।",
       "w.bambu.err.config": "IP पता, सीरियल नंबर और एक्सेस कोड दर्ज करें, फिर टेस्ट दबाएँ।",
+      "w.bambu.err.notLocal": "यह पता आपके स्थानीय नेटवर्क पर नहीं है। प्रिंटर का स्थानीय IP पता डालें।",
       "w.bambu.err.other": "कनेक्शन विफल रहा। नए फ़र्मवेयर पर, प्रिंटर में केवल LAN मोड और डेवलपर मोड चालू करें।"
     },
     "catalog": {
@@ -1031,6 +1052,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "Certifikát tiskárny není ten připnutý. V Nastavení znovu stiskněte Otestovat.",
       "w.bambu.err.auth": "Tiskárna odmítla přístupový kód. Zkontrolujte ho na displeji tiskárny.",
       "w.bambu.err.config": "Zadejte IP adresu, sériové číslo a přístupový kód a pak stiskněte Otestovat.",
+      "w.bambu.err.notLocal": "Tato adresa není ve vaší místní síti. Zadejte místní IP adresu tiskárny.",
       "w.bambu.err.other": "Připojení selhalo. U novějšího firmwaru zapněte na tiskárně režim Pouze LAN a režim vývojáře."
     },
     "catalog": {
@@ -1078,6 +1100,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "شهادة الطابعة ليست الشهادة المثبّتة. اضغط اختبار مرة أخرى في الإعدادات.",
       "w.bambu.err.auth": "رفضت الطابعة رمز الوصول. تحقّق منه على شاشة الطابعة.",
       "w.bambu.err.config": "أدخل عنوان IP والرقم التسلسلي ورمز الوصول، ثم اضغط اختبار.",
+      "w.bambu.err.notLocal": "هذا العنوان ليس على شبكتك المحلية. أدخل عنوان IP المحلي للطابعة.",
       "w.bambu.err.other": "فشل الاتصال. في البرامج الثابتة الأحدث، شغّل وضع LAN فقط ووضع المطوّر على الطابعة."
     },
     "catalog": {
@@ -1125,6 +1148,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.tls": "印表機的憑證與已釘選的不同。請在設定中再按一次「測試」。",
       "w.bambu.err.auth": "印表機拒絕了存取碼。請在印表機螢幕上確認。",
       "w.bambu.err.config": "請輸入 IP 位址、序號和存取碼，然後按「測試」。",
+      "w.bambu.err.notLocal": "此位址不在你的區域網路內。請輸入印表機的區域網路 IP 位址。",
       "w.bambu.err.other": "連線失敗。較新的韌體需要在印表機上開啟「僅限區域網路」模式和開發者模式。"
     },
     "catalog": {

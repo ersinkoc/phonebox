@@ -3280,7 +3280,7 @@ setInterval(renderSlackScopes, 10000);
 // Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
 // Test logs in once, reads the printer's certificate and fills in its fingerprint, which the agent needs to connect
 const BAMBU_MAX = 4;
-const bambuError = (kind) => t('w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other'));
+const bambuError = (kind) => t('w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other'));
 const bambuTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
 function renderBambu() {
   const rows = cfg.bambu.printers ??= [];
@@ -3300,7 +3300,11 @@ function renderBambu() {
       state.textContent = t('panel.connecting');
       try {
         const { accessCodeSet, ...sent } = p; // a typed code goes along; otherwise the agent uses the stored one for this printer
+        const target = () => JSON.stringify([p.host, p.serial, p.accessCode, p.fingerprint]);
+        const asked = target();
         const r = await (await fetch('/api/bambu/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        // the row changed while the test ran (another address, serial or code): its answer is not this printer's
+        if (target() !== asked) { state.textContent = ''; return; }
         if (r.ok && r.fingerprint) {
           if (!p.fingerprint) { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed(); }
           state.textContent = t('s.bambu.testOk');
