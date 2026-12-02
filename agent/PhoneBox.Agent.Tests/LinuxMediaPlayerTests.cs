@@ -121,4 +121,38 @@ public sealed class LinuxMediaPlayerTests
 
     [Fact]
     public void AMissingToolKeepsNoOutput() => Assert.Null(Sh.RunKeepingOutput("/nonexistent/playerctl", "metadata"));
+
+    private static string Live(string instance, string status, string title, string name) =>
+        $"{instance}\t{status}\t{title}\tArtist\t\t10453012\t9223372036854775807\t\t{name}";
+
+    [Fact]
+    public void ALiveStreamsNoEndLengthIsNoLength()
+    {
+        // Chromium reports a YouTube live stream with mpris:length long.MaxValue and a position that starts over (#1113)
+        var live = MediaMonitor.LinuxSnapshot(MediaMonitor.PickPlayer(Live("chromium.instance7", "Playing", "Live", "chromium"), null)!);
+        Assert.Equal(0, live.DurMs);
+        Assert.False(live.CanSeek);
+        Assert.Equal(10453, live.PosMs);
+        Assert.Equal(0, MediaMonitor.LengthUs("4611686018427387904")); // 2^62 µs: a stand-in, not a length
+        Assert.Equal(4611686018427387903, MediaMonitor.LengthUs("4611686018427387903"));
+        Assert.Equal(0, MediaMonitor.LengthUs("-1"));
+        Assert.Equal(0, MediaMonitor.LengthUs(""));
+    }
+
+    [Fact]
+    public void ARecordingKeepsItsLength()
+    {
+        var song = MediaMonitor.LinuxSnapshot(MediaMonitor.PickPlayer(Line("spotify", "Playing", "Song", "spotify"), null)!);
+        Assert.Equal(200000, song.DurMs);
+        Assert.Equal(1000, song.PosMs);
+        Assert.True(song.CanSeek);
+    }
+
+    [Fact]
+    public void APlayingPlayerWithARealLengthWinsOverALiveTab()
+    {
+        var lines = Live("chromium.instance7", "Playing", "Live", "chromium") + "\n" + Line("vlc", "Playing", "Film", "vlc");
+        Assert.Equal("vlc", MediaMonitor.PickPlayer(lines, null)![0]);
+        Assert.Equal("chromium.instance7", MediaMonitor.PickPlayer(lines, "chromium.instance7")![0]); // shown: it stays
+    }
 }

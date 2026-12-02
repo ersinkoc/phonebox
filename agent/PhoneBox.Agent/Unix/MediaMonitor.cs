@@ -160,9 +160,24 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             "{{playerInstance}}\t{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{playerName}}");
         if (PickPlayer(lines, _shown?.Player) is not { } f) { _readPlayer = null; return (null, ""); }
         _readPlayer = f[0];
-        long Us(string s) => long.TryParse(s, out var v) ? v / 1000 : 0;
-        return (new MediaSnapshot(PlayerApp(f[8]), f[2], f[3], f[4], f[1] == "Playing", Us(f[5]), Us(f[6]), 0, Us(f[6]) > 0), f[7]);
+        return (LinuxSnapshot(f), f[7]);
     }
+
+    /// <summary>The snapshot of one <c>playerctl metadata</c> line (see <see cref="PickPlayer"/>).</summary>
+    internal static MediaSnapshot LinuxSnapshot(string[] f)
+    {
+        var position = long.TryParse(f[5], out var p) && p > 0 ? p / 1000 : 0;
+        var length = LengthUs(f[6]) / 1000;
+        return new MediaSnapshot(PlayerApp(f[8]), f[2], f[3], f[4], f[1] == "Playing", position, length, 0, length > 0);
+    }
+
+    /// <summary>
+    /// A player's <c>mpris:length</c> in microseconds, or 0 when it has none. Chromium reports a live stream as
+    /// <c>long.MaxValue</c> ("no end") while its position starts over every few seconds, so a length from 2^62 µs up
+    /// (about 146,000 years, which only such a stand-in reaches) is no length: the panel then shows the live screen
+    /// instead of a timeline that jumps back (#1113).
+    /// </summary>
+    internal static long LengthUs(string? s) => long.TryParse(s, out var us) && us > 0 && us < 1L << 62 ? us : 0;
 
     /// <summary>The MPRIS player just read (playerctl's instance name, such as "firefox.instance_1_119290"), published in
     /// <see cref="_shown"/> with its snapshot (only used under _pollGate).</summary>
@@ -189,7 +204,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         return playing.FirstOrDefault(HasLength) ?? playing.FirstOrDefault() ?? before ?? players[0];
     }
 
-    private static bool HasLength(string[] f) => long.TryParse(f[6], out var us) && us > 0;
+    private static bool HasLength(string[] f) => LengthUs(f[6]) > 0;
 
     /// <summary>The app's name from its MPRIS player name ("firefox", "chromium", "vlc", "plasma-browser-integration").</summary>
     internal static string PlayerApp(string playerName)
