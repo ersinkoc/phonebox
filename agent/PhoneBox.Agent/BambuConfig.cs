@@ -121,11 +121,12 @@ public sealed class BambuConfig
         var typed = sent.AccessCode is not null; // "" is a code removed on the page, not one left out
         var test = Normalized(sent);
         if (test is null || typed) return test;
-        // the stored code goes only where the stored pin goes: a row that left its pin out is tested against the saved one,
-        // so the code is never sent to a certificate trusted on first use
+        // the stored code goes only where the stored pin goes: it is reused only for a saved printer that has a pin, and the
+        // test then checks that pin, so a saved code is never sent to a certificate trusted on first use. A saved printer
+        // without a pin needs its code typed again for its first Test
         var saved = Stored(test, stored);
-        test.AccessCode = saved?.AccessCode;
-        if (saved?.AccessCode is not null) test.Fingerprint ??= saved.Fingerprint;
+        if (saved is { AccessCode: { } code, Fingerprint: { } pin }) { test.AccessCode = code; test.Fingerprint = pin; }
+        else test.AccessCode = null;
         return test;
     }
 

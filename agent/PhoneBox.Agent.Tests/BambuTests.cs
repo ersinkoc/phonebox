@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -91,7 +92,7 @@ public sealed class BambuTests : IDisposable
     [Fact]
     public void ASaveWithoutTheCodeKeepsItOnlyForTheSamePrinterAndAddress()
     {
-        var stored = new BambuConfig { Printers = [Printer(code: "SECRET-CODE")] };
+        var stored = new BambuConfig { Printers = [Printer(fingerprint: new string('c', 64), code: "SECRET-CODE")] };
         var same = new AgentConfig { Bambu = new BambuConfig { Printers = [new() { Name = "Renamed", Host = Host, Serial = Serial }] } };
         Assert.True(BambuConfig.KeepAccessCodes(same, stored));
         Assert.Equal("SECRET-CODE", same.Bambu.Printers[0].AccessCode);
@@ -116,14 +117,20 @@ public sealed class BambuTests : IDisposable
         Assert.Equal(("SECRET-CODE", pin), (test.AccessCode, test.Fingerprint));
         // a code typed on the page is the user's to test as they like
         Assert.Null(BambuConfig.ForTest(new BambuPrinter { Host = Host, Serial = Serial, AccessCode = "typed" }, stored)!.Fingerprint);
+        // a saved printer that was never pinned does not lend its code to a first-use test: it is typed again
+        var unpinned = new BambuConfig { Printers = [Printer(code: "SECRET-CODE")] };
+        Assert.Null(BambuConfig.ForTest(new BambuPrinter { Host = Host, Serial = Serial }, unpinned)!.AccessCode);
     }
 
     [Fact]
     public async Task APrinterOnTheInternetIsRefusedBeforeAnythingIsSent()
     {
-        await BambuMonitor.LocalOnlyAsync("192.168.1.20", CancellationToken.None);
-        await BambuMonitor.LocalOnlyAsync("127.0.0.1", CancellationToken.None);
-        Assert.Equal("notLocal", (await Assert.ThrowsAsync<MqttFailure>(() => BambuMonitor.LocalOnlyAsync("8.8.8.8", CancellationToken.None))).Kind);
+        BambuPrinter At(string host) => new() { Name = "X", Host = host, Serial = Serial, AccessCode = Code };
+        Assert.Equal("192.168.1.20", (await BambuMonitor.LocalOnlyAsync(At("192.168.1.20"), CancellationToken.None)).Host);
+        // a name connects to the address it was checked at, not to a second lookup
+        Assert.True(IPAddress.IsLoopback(IPAddress.Parse((await BambuMonitor.LocalOnlyAsync(At("localhost"), CancellationToken.None)).Host!)));
+        Assert.Equal("notLocal", (await Assert.ThrowsAsync<MqttFailure>(() => BambuMonitor.LocalOnlyAsync(At("8.8.8.8"), CancellationToken.None))).Kind);
+        Assert.Equal("dns", (await Assert.ThrowsAsync<MqttFailure>(() => BambuMonitor.LocalOnlyAsync(At("no-such-printer.invalid"), CancellationToken.None))).Kind);
         var r = await BambuMonitor.TestAsync(new BambuPrinter { Name = "X", Host = "1.1.1.1", Serial = Serial, AccessCode = Code }, CancellationToken.None);
         Assert.Equal(new BambuTestResult(false, "notLocal", null), r);
     }
@@ -164,6 +171,19 @@ public sealed class BambuTests : IDisposable
         var r = new BambuReport();
         r.Merge(Json(payload), 1);
         Assert.Null(r.Job());
+    }
+
+    [Fact]
+    public void AResumedPrintCountsDownFromWhenItResumed()
+    {
+        var r = new BambuReport();
+        r.Merge(Json("""{"print":{"gcode_state":"RUNNING","mc_remaining_time":60}}"""), 1000);
+        r.Merge(Json("""{"print":{"gcode_state":"PAUSE"}}"""), 5000);
+        Assert.Equal(5000, r.Job()!.RemainingAt);
+        r.Merge(Json("""{"print":{"gcode_state":"RUNNING"}}"""), 900_000); // 15 minutes later, with no new time left
+        Assert.Equal((60, 900_000L), (r.Job()!.RemainingMin, r.Job()!.RemainingAt));
+        r.Merge(Json("""{"print":{"mc_percent":40}}"""), 960_000); // the same state: the countdown goes on
+        Assert.Equal(900_000, r.Job()!.RemainingAt);
     }
 
     // Full reports saved from an X2D Combo and an A1 Combo over the same connection (subscribe, one pushall), both after a print

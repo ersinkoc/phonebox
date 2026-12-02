@@ -56,7 +56,13 @@ internal sealed class BambuReport(bool chamberSensor = false)
             lock (_lock)
             {
                 Any = true;
-                if (Text(p, "gcode_state", 16) is { } status) _status = status.ToUpperInvariant();
+                if (Text(p, "gcode_state", 16) is { } status)
+                {
+                    status = status.ToUpperInvariant();
+                    // a print that resumes counts down from now, not from the last time left sent before the pause
+                    if (status != _status && _remaining is not null) _remainingAt = now;
+                    _status = status;
+                }
                 if (Text(p, "subtask_name", 120) is { } file) _file = file;
                 if (Int(p, "mc_percent") is { } percent) _percent = Math.Clamp(percent, 0, 100);
                 if (Int(p, "mc_remaining_time") is { } remaining) { _remaining = Math.Max(0, remaining); _remainingAt = now; }
@@ -231,8 +237,8 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
                 // never without a pin and a code: the printer's certificate cannot be checked by its address
                 if (printer.Fingerprint is null || printer.AccessCode is null) throw new MqttFailure("config");
                 link.State = MqttConnection.Connecting;
-                await LocalOnlyAsync(printer.Host!, ct);
-                await ListenAsync(printer, link, ct, () => { wait = _firstWait; if (lastKind is not null) log.LogInformation("bambu: {Name} connected", printer.Name); lastKind = null; });
+                var checkedPrinter = await LocalOnlyAsync(printer, ct);
+                await ListenAsync(checkedPrinter, link, ct, () => { wait = _firstWait; if (lastKind is not null) log.LogInformation("bambu: {Name} connected", printer.Name); lastKind = null; });
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
@@ -296,18 +302,23 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
     /// <summary>
     /// The printer must be on the local network: a name that resolves to an address on the internet is refused before
     /// anything is sent ("notLocal"), as an internet address is refused in the settings. A name that does not resolve is
-    /// left to the connection, which reports it as it does any address it cannot reach.
+    /// reported as "dns". Answers the printer with the checked address to connect to.
     /// </summary>
-    internal static async Task LocalOnlyAsync(string host, CancellationToken ct)
+    internal static async Task<BambuPrinter> LocalOnlyAsync(BambuPrinter printer, CancellationToken ct)
     {
+        var host = printer.Host!;
         IPAddress[] addresses;
         if (IPAddress.TryParse(host, out var ip)) addresses = [ip];
         else
         {
             try { addresses = await Dns.GetHostAddressesAsync(host, ct); }
-            catch (SocketException) { return; }
+            catch (SocketException) { throw new MqttFailure("dns"); }
         }
+        if (addresses.Length == 0) throw new MqttFailure("dns");
         if (addresses.Any(WidgetFeedProxy.IsPublicAddress)) throw new MqttFailure("notLocal");
+        // the connection goes to the address checked here, not to a second lookup of the name (the certificate is pinned,
+        // so the address does not have to match it)
+        return new BambuPrinter { Name = printer.Name, Host = addresses[0].ToString(), Serial = printer.Serial, AccessCode = printer.AccessCode, Fingerprint = printer.Fingerprint };
     }
 
     /// <summary>The MQTT settings for a printer: its own server, TLS pinned to its certificate, the fixed user and its code.</summary>
@@ -332,7 +343,7 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         await TestGate.WaitAsync(ct);
         try
         {
-            try { await LocalOnlyAsync(printer.Host!, ct); }
+            try { printer = await LocalOnlyAsync(printer, ct); }
             catch (MqttFailure f) { return new(false, f.Kind, null); }
             var trust = printer.Fingerprint is null ? MqttTrust.FirstUse() : new MqttTrust(Options(printer, port));
             try
