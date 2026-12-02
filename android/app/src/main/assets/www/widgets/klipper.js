@@ -120,8 +120,11 @@ W.klipper = {
     let data = null, failed = false, lastKey = '', list = null;
     const load = () => api('/klipper', 'GET', 5000).then((r) => { data = r; failed = false; }, () => { failed = true; });
     const render = () => {
-      // the countdown is in minutes: draw again when the minute or the data changes, not on every tick
-      const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60000)]);
+      // the countdown is in minutes: draw again when the minute or the data changes, not on every tick. The times of the
+      // answer (at), of each printer's last report (updated) and of the time left (remainingAt) change on every poll; with
+      // the minute in the key, leaving them out keeps an unchanged printer from being rebuilt every 5 s
+      const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60000)],
+        (k, v) => (k === 'at' || k === 'updated' || k === 'remainingAt' ? undefined : v));
       if (key === lastKey) return;
       lastKey = key;
       if (!data) { box.replaceChildren(h('div', 'empty', t(failed ? 'w.unavailable' : 'w.loading'))); return; }

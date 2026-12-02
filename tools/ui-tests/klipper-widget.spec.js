@@ -80,6 +80,16 @@ test('a 3 × 2 tile shows the compact view, and a 2 × 2 tile the smallest one',
   await expect(wide.locator('.kp-time')).toBeVisible();
 });
 
+test('a poll that brings nothing new leaves the cards as they are', async ({ page }) => {
+  await open(page, config(big()));
+  const card = page.locator('.w-klipper .kp-card').first();
+  await expect(card).toBeVisible();
+  await card.evaluate((e) => { e.dataset.kept = '1'; });
+  // the widget asks every 5 s; the demo's answer differs only in its times
+  await page.waitForTimeout(6500);
+  await expect(page.locator('.w-klipper .kp-card[data-kept="1"]')).toHaveCount(1);
+});
+
 test('a row that does not fit is left out whole, the temperatures first', async ({ page }) => {
   await page.setViewportSize({ width: 780, height: 360 });
   await open(page, config([{ id: 'all', type: 'klipper', x: 0, y: 0, w: 6, h: 4, options: {} }]));

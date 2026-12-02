@@ -244,6 +244,80 @@ public sealed class KlipperTests : IDisposable
         Assert.Equal("config", (await KlipperMonitor.TestAsync(null, CancellationToken.None)).ErrorKind);
     }
 
+    [Fact]
+    public async Task APublicAddressIsRefusedBeforeAnythingIsSent()
+    {
+        // the literal branch of the guard: no resolver, no socket
+        var resolved = 0;
+        Task<IPAddress[]> Count(string _, CancellationToken __) { resolved++; return Task.FromResult(Array.Empty<IPAddress>()); }
+        await Assert.ThrowsAsync<KlipperMonitor.NotLocalException>(() => KlipperMonitor.LocalAddressesAsync("8.8.8.8", Count, CancellationToken.None));
+        Assert.Equal(0, resolved);
+        var test = await KlipperMonitor.TestAsync(new KlipperPrinter { Host = "8.8.8.8", Port = 7125, ApiKey = "k" }, CancellationToken.None);
+        Assert.False(test.Ok);
+        Assert.Equal("notLocal", test.ErrorKind);
+
+        // a name: only its local addresses are used, and with none it is refused
+        Task<IPAddress[]> Public(string _, CancellationToken __) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse("64:ff9b::808:808") });
+        await Assert.ThrowsAsync<KlipperMonitor.NotLocalException>(() => KlipperMonitor.LocalAddressesAsync("printer.test", Public, CancellationToken.None));
+        Task<IPAddress[]> Mixed(string _, CancellationToken __) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse("192.168.1.40") });
+        Assert.Equal([IPAddress.Parse("192.168.1.40")], await KlipperMonitor.LocalAddressesAsync("printer.test", Mixed, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ATestOfATypedPublicAddressSaysWhy()
+    {
+        var stored = new KlipperConfig();
+        Assert.Equal("notLocal", (await KlipperMonitor.TestTypedAsync(new KlipperPrinter { Host = "8.8.8.8" }, stored, CancellationToken.None)).ErrorKind);
+        Assert.Equal("notLocal", (await KlipperMonitor.TestTypedAsync(new KlipperPrinter { Host = "2001:4860:4860::8888" }, stored, CancellationToken.None)).ErrorKind);
+        Assert.Equal("config", (await KlipperMonitor.TestTypedAsync(new KlipperPrinter { Host = "" }, stored, CancellationToken.None)).ErrorKind);
+        Assert.True(KlipperConfig.IsPublicLiteral(" 8.8.8.8 "));
+        Assert.False(KlipperConfig.IsPublicLiteral("192.168.1.40"));
+        Assert.False(KlipperConfig.IsPublicLiteral("printer.local")); // a name is checked when it connects
+    }
+
+    [Fact]
+    public async Task APolledNameThatResolvesToAPublicAddressIsNeverAsked()
+    {
+        await using var moonraker = new FakeMoonraker("k");
+        var target = IPAddress.Parse("8.8.8.8");
+        var store = new ConfigStore(_configPath);
+        Assert.Null(store.Save($$"""
+            { "klipper": { "enabled": true, "printers": [ { "name": "U1", "host": "printer.test", "port": {{moonraker.Port}}, "apiKey": "k" } ] },
+              "pages": [ { "id": "p", "title": "P", "widgets": [ { "type": "klipper", "x": 0, "y": 0, "w": 4, "h": 3 } ] } ] }
+            """));
+        using var http = KlipperMonitor.NewClient((_, _) => Task.FromResult(new[] { target }));
+        var monitor = new KlipperMonitor(store, NullLogger<KlipperMonitor>.Instance)
+        {
+            PollEvery = TimeSpan.FromMilliseconds(100), ConfigCheck = TimeSpan.FromMilliseconds(50), FirstRetry = TimeSpan.FromMilliseconds(100),
+            Client = http,
+        };
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(() => monitor.Snapshot().Single().ErrorKind == "notLocal");
+            Assert.Equal("error", monitor.Snapshot().Single().State);
+            await Task.Delay(300);
+            Assert.Empty(moonraker.Paths);
+
+            // the same name on a local address is asked as usual
+            target = IPAddress.Loopback;
+            await Until(() => monitor.Snapshot().Single().State == "connected");
+            Assert.Contains("/printer/objects/query", moonraker.Paths);
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task AnAnswerOverOneMegabyteIsNotRead()
+    {
+        await using var moonraker = new FakeMoonraker("k");
+        moonraker.Body = """{"result":{"klippy_state":"ready","moonraker_version":"v0.9.3","pad":"__PAD__"}}""".Replace("__PAD__", new string('x', KlipperMonitor.MaxBodyBytes));
+        var big = await KlipperMonitor.TestAsync(new KlipperPrinter { Host = "127.0.0.1", Port = moonraker.Port, ApiKey = "k" }, CancellationToken.None);
+        Assert.False(big.Ok);
+        moonraker.Body = """{"result":{"klippy_state":"ready","moonraker_version":"v0.9.3","pad":"__PAD__"}}""".Replace("__PAD__", new string('x', KlipperMonitor.MaxBodyBytes - 200));
+        Assert.True((await KlipperMonitor.TestAsync(new KlipperPrinter { Host = "127.0.0.1", Port = moonraker.Port, ApiKey = "k" }, CancellationToken.None)).Ok);
+    }
+
     private static JsonElement Status(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     private static async Task Until(Func<bool> condition)

@@ -68,6 +68,10 @@ public sealed class KlipperConfig
         return false;
     }
 
+    /// <summary>True for a typed IP address that is not on the local network (a name is checked when it connects).</summary>
+    internal static bool IsPublicLiteral(string? host) =>
+        MqttConfig.CleanHost(host) is { } h && System.Net.IPAddress.TryParse(h, out var ip) && !IsLocal(ip);
+
     /// <summary>A usable printer (an address on the local network), cleaned; null when it is not one.</summary>
     internal static KlipperPrinter? Normalized(KlipperPrinter p)
     {

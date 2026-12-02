@@ -198,6 +198,17 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
     {
         public required string Signature;
         public required CancellationTokenSource Stop;
+        private readonly object _gate = new();
+        private bool _ended;
+
+        /// <summary>Stops the run; a run that already ended (and disposed its source) is left alone.</summary>
+        public void Cancel() { lock (_gate) if (!_ended) Stop.Cancel(); }
+
+        /// <summary>
+        /// Called once the run has returned: disposes the source, which also takes its registration off the host's
+        /// stopping token (a removed or changed printer would otherwise leave one behind until the agent exits).
+        /// </summary>
+        public void End() { lock (_gate) { _ended = true; Stop.Dispose(); } }
         public volatile string State = Connecting;
         public volatile string? ErrorKind;
         public long Updated;
@@ -211,9 +222,23 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
     internal TimeSpan FirstRetry { get; init; } = TimeSpan.FromSeconds(5);
     internal TimeSpan ConfigCheck { get; init; } = TimeSpan.FromSeconds(1);
 
-    private static readonly HttpClient Http = NewClient();
+    private static readonly HttpClient Http = NewClient(Dns.GetHostAddressesAsync);
 
-    private static HttpClient NewClient()
+    /// <summary>The client the monitor asks printers with; a test passes one with its own resolver.</summary>
+    internal HttpClient Client { get; init; } = Http;
+
+    /// <summary>
+    /// The local addresses of <paramref name="host"/>: a literal is checked as it is, a name is resolved once. With none,
+    /// <see cref="NotLocalException"/> is thrown before anything is sent.
+    /// </summary>
+    internal static async Task<List<IPAddress>> LocalAddressesAsync(string host, Func<string, CancellationToken, Task<IPAddress[]>> resolve, CancellationToken ct)
+    {
+        var addresses = IPAddress.TryParse(host, out var literal) ? [literal] : await resolve(host, ct);
+        var local = addresses.Where(KlipperConfig.IsLocal).ToList();
+        return local.Count > 0 ? local : throw new NotLocalException();
+    }
+
+    internal static HttpClient NewClient(Func<string, CancellationToken, Task<IPAddress[]>> resolve)
     {
         var handler = new SocketsHttpHandler
         {
@@ -226,9 +251,7 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
             // within ConnectTimeout
             ConnectCallback = async (ctx, token) =>
             {
-                var addresses = IPAddress.TryParse(ctx.DnsEndPoint.Host, out var literal) ? [literal] : await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, token);
-                var local = addresses.Where(KlipperConfig.IsLocal).ToList();
-                if (local.Count == 0) throw new NotLocalException();
+                var local = await LocalAddressesAsync(ctx.DnsEndPoint.Host, resolve, token);
                 for (var i = 0; ; i++)
                 {
                     var socket = new Socket(local[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
@@ -254,7 +277,7 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         return http;
     }
 
-    private sealed class NotLocalException() : IOException("not a local address");
+    internal sealed class NotLocalException() : IOException("not a local address");
 
     /// <summary>The widget's answer: every printer in the settings, in their order.</summary>
     public IReadOnlyList<KlipperPrinterStatus> Snapshot()
@@ -293,7 +316,7 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
                 foreach (var (key, link) in _links)
                     if (!wanted.TryGetValue(key, out var p) || Signature(p) != link.Signature)
                     {
-                        link.Stop.Cancel();
+                        link.Cancel();
                         _links.TryRemove(key, out _);
                     }
                 foreach (var (key, p) in wanted)
@@ -301,7 +324,12 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
                     if (_links.ContainsKey(key)) continue;
                     var link = new Link { Signature = Signature(p), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct) };
                     _links[key] = link;
-                    _ = Task.Run(() => RunAsync(p, link, link.Stop.Token), CancellationToken.None);
+                    var token = link.Stop.Token;
+                    _ = Task.Run(async () =>
+                    {
+                        try { await RunAsync(p, link, token); }
+                        finally { link.End(); }
+                    }, CancellationToken.None);
                 }
                 await Task.Delay(ConfigCheck, ct);
             }
@@ -309,7 +337,7 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         finally
         {
-            foreach (var link in _links.Values) link.Stop.Cancel();
+            foreach (var link in _links.Values) link.Cancel();
             _links.Clear();
         }
     }
@@ -326,19 +354,19 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
             {
                 if (query is null)
                 {
-                    using var list = await GetAsync(p, "/printer/objects/list", ct);
+                    using var list = await GetAsync(Client, p, "/printer/objects/list", ct);
                     var names = list.RootElement.GetProperty("result").GetProperty("objects").EnumerateArray()
                         .Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!);
                     (extruders, chamber) = KlipperReport.Pick(names);
                     query = KlipperReport.Query(extruders, chamber);
                 }
-                using var doc = await GetAsync(p, "/printer/objects/query?" + query, ct);
+                using var doc = await GetAsync(Client, p, "/printer/objects/query?" + query, ct);
                 var status = doc.RootElement.GetProperty("result").GetProperty("status");
                 var filename = status.TryGetProperty("print_stats", out var ps) && ps.TryGetProperty("filename", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
                 if (filename != lastFile)
                 {
                     lastFile = filename;
-                    file = string.IsNullOrEmpty(filename) ? null : await FileInfoAsync(p, filename, ct);
+                    file = string.IsNullOrEmpty(filename) ? null : await FileInfoAsync(Client, p, filename, ct);
                 }
                 link.Job = KlipperReport.Parse(status, extruders!, chamber, file, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 Interlocked.Exchange(ref link.Updated, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -362,11 +390,11 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         }
     }
 
-    private static async Task<KlipperFileInfo?> FileInfoAsync(KlipperPrinter p, string filename, CancellationToken ct)
+    private static async Task<KlipperFileInfo?> FileInfoAsync(HttpClient http, KlipperPrinter p, string filename, CancellationToken ct)
     {
         try
         {
-            using var doc = await GetAsync(p, "/server/files/metadata?filename=" + Uri.EscapeDataString(filename), ct);
+            using var doc = await GetAsync(http, p, "/server/files/metadata?filename=" + Uri.EscapeDataString(filename), ct);
             return KlipperReport.ParseFile(doc.RootElement.GetProperty("result"));
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -375,12 +403,12 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         }
     }
 
-    private static async Task<JsonDocument> GetAsync(KlipperPrinter p, string pathAndQuery, CancellationToken ct)
+    private static async Task<JsonDocument> GetAsync(HttpClient http, KlipperPrinter p, string pathAndQuery, CancellationToken ct)
     {
         var host = p.Host!.Contains(':') ? $"[{p.Host}]" : p.Host;
         using var req = new HttpRequestMessage(HttpMethod.Get, $"http://{host}:{p.Port}{pathAndQuery}");
         if (p.ApiKey is { } key) req.Headers.TryAddWithoutValidation("X-Api-Key", key);
-        using var res = await Http.SendAsync(req, ct);
+        using var res = await http.SendAsync(req, ct);
         if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new HttpRequestException("auth", null, res.StatusCode);
         res.EnsureSuccessStatusCode();
         await using var body = await res.Content.ReadAsStreamAsync(ct);
@@ -411,13 +439,23 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         return null;
     }
 
+    /// <summary>
+    /// Settings › Test with what the page sent: the saved key stands in for one left out. A printer the settings would drop
+    /// is answered without a request: notLocal for an address off the local network (it would vanish on Save without a
+    /// word otherwise), config for anything else.
+    /// </summary>
+    internal static Task<KlipperTestResult> TestTypedAsync(KlipperPrinter sent, KlipperConfig stored, CancellationToken ct, HttpClient? http = null) =>
+        KlipperConfig.ForTest(sent, stored) is { } p
+            ? TestAsync(p, ct, http)
+            : Task.FromResult(new KlipperTestResult(false, KlipperConfig.IsPublicLiteral(sent.Host) ? "notLocal" : "config", null, null));
+
     /// <summary>Settings › Test: asks Moonraker for <c>/server/info</c> once.</summary>
-    internal static async Task<KlipperTestResult> TestAsync(KlipperPrinter? p, CancellationToken ct)
+    internal static async Task<KlipperTestResult> TestAsync(KlipperPrinter? p, CancellationToken ct, HttpClient? http = null)
     {
         if (p is null) return new(false, "config", null, null);
         try
         {
-            using var doc = await GetAsync(p, "/server/info", ct);
+            using var doc = await GetAsync(http ?? Http, p, "/server/info", ct);
             var r = doc.RootElement.GetProperty("result");
             string? S(string n) => r.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             // Moonraker names itself in both; a server that answers 200 without them is something else on that port
