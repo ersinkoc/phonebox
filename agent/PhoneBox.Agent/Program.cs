@@ -484,16 +484,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // Keep the configured secret if that redacted (or older) client sends it back as missing/null.
     if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // the page never has the MQTT password: a save without one keeps it, an empty one removes it
-    if (MqttConfig.KeepPassword(proposed, cfg.Get().Mqtt))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // the same for the Slack token
-    if (SlackConfig.KeepToken(proposed, cfg.Get().Slack))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // and for the Klipper printers' API keys, each kept only for the printer at the address it was saved for
-    if (KlipperConfig.KeepApiKeys(proposed, cfg.Get().Klipper))
-    // and for the Bambu printers' access codes, each kept only for the printer at the address it was saved for
-    if (BambuConfig.KeepAccessCodes(proposed, cfg.Get().Bambu))
+    // the page never has the MQTT password, the Slack token or the printers' keys and codes: a save without one keeps it
+    // (a printer's only for the printer at the address it was saved for), an empty one removes it
+    if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {

@@ -59,11 +59,15 @@ function mini(job, kind, active, left, bar, o) {
 const DROP = ['kp-temps', 'kp-info', 'kp-tools'];
 function fit(list) {
   for (const c of list.children) {
+    c.style.minHeight = '';
     for (const cls of DROP) c.querySelector(':scope > .' + cls)?.classList.remove('kp-cut');
     for (const cls of DROP) {
       if (c.scrollHeight <= c.clientHeight + 1) break;
       c.querySelector(':scope > .' + cls)?.classList.add('kp-cut');
     }
+    // with only the name, state, bar and time left it still doesn't fit (several printers in a small widget): the card
+    // keeps their height and the list scrolls, so every printer stays readable
+    if (c.scrollHeight > c.clientHeight + 1) c.style.minHeight = c.scrollHeight + 'px';
   }
 }
 

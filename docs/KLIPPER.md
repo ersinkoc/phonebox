@@ -73,7 +73,7 @@ time and the tool head in use. At 2 × 2 it keeps the name, the percentage, the 
 
 A printer is asked only while a **Klipper printer** widget on an enabled page (or in an enabled Smart Stack) shows it:
 every 5 seconds, `/printer/objects/query` for the objects above, `/printer/objects/list` once per connection and the
-file's metadata once per file. With no such widget, with the setting off or the printer removed, the agent does not
+file's metadata once per file (asked again later when a read fails). With no such widget, with the setting off or the printer removed, the agent does not
 ask it on its own. Only **Test** in Settings still asks `/server/info` once, when you press it, even before the setting
 is on. A printer that does not answer is tried again after 5 seconds, then 10, 20, 40 and every 60 seconds.
 

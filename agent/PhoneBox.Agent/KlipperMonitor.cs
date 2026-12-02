@@ -221,6 +221,9 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(5);
     internal TimeSpan FirstRetry { get; init; } = TimeSpan.FromSeconds(5);
     internal TimeSpan ConfigCheck { get; init; } = TimeSpan.FromSeconds(1);
+    /// <summary>How long after a failed metadata read it is asked again, doubling up to <see cref="MetadataRetryMax"/>.</summary>
+    internal TimeSpan MetadataRetry { get; init; } = TimeSpan.FromSeconds(30);
+    internal TimeSpan MetadataRetryMax { get; init; } = TimeSpan.FromMinutes(5);
 
     private static readonly HttpClient Http = NewClient(Dns.GetHostAddressesAsync);
 
@@ -287,6 +290,8 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         {
             var link = cfg.Enabled ? _links.GetValueOrDefault(Key(p)) : null;
             if (link is null) return new KlipperPrinterStatus(p.Name!, Off, null, null, null);
+            // the printer's address or key changed and the old link isn't replaced yet: its report is another printer's
+            if (link.Signature != Signature(p)) return new KlipperPrinterStatus(p.Name!, Connecting, null, null, null);
             var at = Interlocked.Read(ref link.Updated);
             return new KlipperPrinterStatus(p.Name!, link.State, link.ErrorKind, at > 0 ? at : null, link.Job);
         }).ToList();
@@ -348,6 +353,8 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         List<string>? extruders = null;
         string? chamber = null, query = null, lastFile = null;
         KlipperFileInfo? file = null;
+        var fileWait = MetadataRetry;
+        long fileRetryAt = 0; // when to ask again for a file whose metadata read failed, not one that has none
         while (!ct.IsCancellationRequested)
         {
             try
@@ -361,15 +368,26 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
                     query = KlipperReport.Query(extruders, chamber);
                 }
                 using var doc = await GetAsync(Client, p, "/printer/objects/query?" + query, ct);
+                var seen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); // the time of this status, not of the metadata read after it
                 var status = doc.RootElement.GetProperty("result").GetProperty("status");
                 var filename = status.TryGetProperty("print_stats", out var ps) && ps.TryGetProperty("filename", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
                 if (filename != lastFile)
                 {
                     lastFile = filename;
-                    file = string.IsNullOrEmpty(filename) ? null : await FileInfoAsync(Client, p, filename, ct);
+                    file = null;
+                    fileWait = MetadataRetry;
+                    fileRetryAt = string.IsNullOrEmpty(filename) ? 0 : seen; // ask now
                 }
-                link.Job = KlipperReport.Parse(status, extruders!, chamber, file, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                Interlocked.Exchange(ref link.Updated, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                if (fileRetryAt != 0 && seen >= fileRetryAt)
+                {
+                    // a file with no metadata is final (the pace alone gives the time left); a failed read is asked again later
+                    var (info, final) = await FileInfoAsync(Client, p, filename!, ct);
+                    file = info;
+                    fileRetryAt = final ? 0 : seen + (long)fileWait.TotalMilliseconds;
+                    if (!final) fileWait = TimeSpan.FromMilliseconds(Math.Min(MetadataRetryMax.TotalMilliseconds, fileWait.TotalMilliseconds * 2));
+                }
+                link.Job = KlipperReport.Parse(status, extruders!, chamber, file, seen);
+                Interlocked.Exchange(ref link.Updated, seen);
                 link.ErrorKind = null;
                 link.State = Connected;
                 wait = FirstRetry;
@@ -390,16 +408,26 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
         }
     }
 
-    private static async Task<KlipperFileInfo?> FileInfoAsync(HttpClient http, KlipperPrinter p, string filename, CancellationToken ct)
+    /// <summary>A file's slicer metadata, and whether that answer is final: a file with none (a 404, or no "result") is;
+    /// a read that failed (a timeout, a dropped connection, a server error) is not, and is asked again later.</summary>
+    private static async Task<(KlipperFileInfo? Info, bool Final)> FileInfoAsync(HttpClient http, KlipperPrinter p, string filename, CancellationToken ct)
     {
         try
         {
             using var doc = await GetAsync(http, p, "/server/files/metadata?filename=" + Uri.EscapeDataString(filename), ct);
-            return KlipperReport.ParseFile(doc.RootElement.GetProperty("result"));
+            return (KlipperReport.ParseFile(doc.RootElement.GetProperty("result")), true);
+        }
+        catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.NotFound)
+        {
+            return (null, true); // a file printed from elsewhere may have no metadata: the time left then comes from the pace alone
+        }
+        catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException or JsonException)
+        {
+            return (null, true); // an answer without usable metadata
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return null; // a file printed from elsewhere may have no metadata: the time left then comes from the pace alone
+            return (null, false);
         }
     }
 

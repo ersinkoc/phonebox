@@ -168,6 +168,32 @@ public sealed class KlipperTests : IDisposable
         Assert.Null(proposed.Klipper.Printers[1].ApiKey);
     }
 
+    [Fact]
+    public void ANumberedNameFitsAndStaysOnTheNextSave()
+    {
+        var long40 = new string('U', 40);
+        var c = KlipperConfig.Normalized(new KlipperConfig { Printers = [new() { Name = long40, Host = "10.0.0.1" }, new() { Name = long40, Host = "10.0.0.2" }] });
+        var second = c.Printers[1].Name!;
+        Assert.EndsWith(" 2", second);
+        Assert.True(second.Length <= KlipperConfig.MaxName);
+        // the first printer removed: the numbered name is kept as it is, so a widget that saved it still finds it
+        var later = KlipperConfig.Normalized(new KlipperConfig { Printers = [new() { Name = second, Host = "10.0.0.2" }] });
+        Assert.Equal(second, later.Printers[0].Name);
+    }
+
+    [Fact]
+    public void TwoPrintersAtOneAddressEachTestWithTheirOwnKey()
+    {
+        var stored = KlipperConfig.Normalized(new KlipperConfig
+        {
+            Printers = [new() { Name = "Left", Host = "10.0.0.5", Port = 7125 }, new() { Name = "Right", Host = "10.0.0.5", Port = 7125, ApiKey = "right-key" }],
+        });
+        Assert.Equal("right-key", KlipperConfig.ForTest(new KlipperPrinter { Name = "Right", Host = "10.0.0.5", Port = 7125 }, stored)!.ApiKey);
+        Assert.Null(KlipperConfig.ForTest(new KlipperPrinter { Name = "Left", Host = "10.0.0.5", Port = 7125 }, stored)!.ApiKey);
+        // a name that matches none falls back to the address, as before
+        Assert.Null(KlipperConfig.ForTest(new KlipperPrinter { Name = "Other", Host = "10.0.0.5", Port = 7125 }, stored)!.ApiKey);
+    }
+
     [Fact(DisplayName = "Only /api/klipper is reachable from the phone; the test stays on this computer")]
     public void LanAllowList()
     {
@@ -208,7 +234,9 @@ public sealed class KlipperTests : IDisposable
             var phone = JsonSerializer.Serialize(new { enabled = true, printers = monitor.Snapshot() });
             Assert.DoesNotContain("127.0.0.1", phone);
             Assert.DoesNotContain("secret-key", phone);
-            Assert.DoesNotContain(moonraker.Port.ToString(), phone);
+            // the fields the phone gets, and nothing that could carry the address or port
+            var fields = JsonNode.Parse(phone)!["printers"]!.AsArray().SelectMany(x => x!.AsObject().Select(kv => kv.Key)).Distinct().Order();
+            Assert.Equal(["ErrorKind", "Job", "Name", "State", "Updated"], fields);
             Assert.DoesNotContain("secret-key", JsonSerializer.Serialize(store.Get().ToPublic()));
 
             // the widget goes away: the printer is no longer asked
@@ -278,11 +306,24 @@ public sealed class KlipperTests : IDisposable
     [Fact]
     public async Task APolledNameThatResolvesToAPublicAddressIsNeverAsked()
     {
-        await using var moonraker = new FakeMoonraker("k");
+        // a bare listener counts connections: the request names "printer.test" as its host, which an HTTP prefix on 127.0.0.1
+        // refuses on Linux and macOS, and what matters here is only whether the agent connects at all
+        var tcp = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        tcp.Start();
+        var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
+        var accepted = 0;
+        var accepting = Task.Run(async () =>
+        {
+            while (true)
+            {
+                try { using var c = await tcp.AcceptTcpClientAsync(); Interlocked.Increment(ref accepted); }
+                catch { return; }
+            }
+        });
         var target = IPAddress.Parse("8.8.8.8");
         var store = new ConfigStore(_configPath);
         Assert.Null(store.Save($$"""
-            { "klipper": { "enabled": true, "printers": [ { "name": "U1", "host": "printer.test", "port": {{moonraker.Port}}, "apiKey": "k" } ] },
+            { "klipper": { "enabled": true, "printers": [ { "name": "U1", "host": "printer.test", "port": {{port}}, "apiKey": "k" } ] },
               "pages": [ { "id": "p", "title": "P", "widgets": [ { "type": "klipper", "x": 0, "y": 0, "w": 4, "h": 3 } ] } ] }
             """));
         using var http = KlipperMonitor.NewClient((_, _) => Task.FromResult(new[] { target }));
@@ -294,15 +335,44 @@ public sealed class KlipperTests : IDisposable
         await monitor.StartAsync(CancellationToken.None);
         try
         {
-            await Until(() => monitor.Snapshot().Single().ErrorKind == "notLocal");
-            Assert.Equal("error", monitor.Snapshot().Single().State);
+            await Until(() => monitor.Snapshot().Single() is { State: "error", ErrorKind: "notLocal" });
             await Task.Delay(300);
-            Assert.Empty(moonraker.Paths);
+            Assert.Equal(0, Volatile.Read(ref accepted));
 
-            // the same name on a local address is asked as usual
+            // the same name on a local address is connected to as usual
             target = IPAddress.Loopback;
-            await Until(() => monitor.Snapshot().Single().State == "connected");
-            Assert.Contains("/printer/objects/query", moonraker.Paths);
+            await Until(() => Volatile.Read(ref accepted) > 0);
+        }
+        finally
+        {
+            await monitor.StopAsync(CancellationToken.None);
+            tcp.Stop();
+            await accepting;
+        }
+    }
+
+    [Fact]
+    public async Task AFailedMetadataReadIsAskedAgainDuringThePrint()
+    {
+        await using var moonraker = new FakeMoonraker("k") { MetadataFailures = 1 };
+        var store = new ConfigStore(_configPath);
+        Assert.Null(store.Save($$"""
+            { "klipper": { "enabled": true, "printers": [ { "name": "U1", "host": "127.0.0.1", "port": {{moonraker.Port}}, "apiKey": "k" } ] },
+              "pages": [ { "id": "p", "title": "P", "widgets": [ { "type": "klipper", "x": 0, "y": 0, "w": 4, "h": 3 } ] } ] }
+            """));
+        var monitor = new KlipperMonitor(store, NullLogger<KlipperMonitor>.Instance)
+        {
+            PollEvery = TimeSpan.FromMilliseconds(100), ConfigCheck = TimeSpan.FromMilliseconds(50), FirstRetry = TimeSpan.FromMilliseconds(100),
+            MetadataRetry = TimeSpan.FromMilliseconds(200),
+        };
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            // the first read answers 500; the same file's metadata is asked again, and only until it is read
+            await Until(() => moonraker.Paths.Count(x => x == "/server/files/metadata") >= 2);
+            await Task.Delay(600);
+            Assert.Equal(2, moonraker.Paths.Count(x => x == "/server/files/metadata"));
+            Assert.Equal("connected", monitor.Snapshot().Single().State);
         }
         finally { await monitor.StopAsync(CancellationToken.None); }
     }
@@ -336,6 +406,7 @@ public sealed class KlipperTests : IDisposable
         public readonly ConcurrentQueue<string?> KeysQueue = new();
         public volatile bool NotMoonraker;
         public volatile string? Body; // answer this to everything, when set
+        public int MetadataFailures; // answer this many metadata reads with a server error first
         public List<string> Paths => [.. PathsQueue];
         public List<string?> Keys => [.. KeysQueue];
         public int Port => new Uri(_server.Prefixes.Single()).Port;
@@ -360,6 +431,7 @@ public sealed class KlipperTests : IDisposable
                 if (ctx.Request.Headers["X-Api-Key"] != _key) { ctx.Response.StatusCode = 401; body = """{"error":{"code":401}}"""; }
                 else if (NotMoonraker) body = "<html>router</html>";
                 else if (Body is { } fixedBody) body = fixedBody;
+                else if (path == "/server/files/metadata" && Interlocked.Decrement(ref MetadataFailures) >= 0) { ctx.Response.StatusCode = 500; body = """{"error":{"code":500}}"""; }
                 else body = path switch
                 {
                     "/server/info" => """{"result":{"klippy_connected":true,"klippy_state":"ready","moonraker_version":"v0.9.3"}}""",

@@ -1608,7 +1608,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .st-error { color: #f59e0b; font-size: 11px; line-height: 1.3; }
 /* Klipper printers (Snapmaker U1…): one card per printer, sharing the height */
 .w-klipper { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-.kp-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.kp-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden auto; }
 .kp-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
 /* rows keep their height; the auto margins centre the card's rows, and a card too short for them loses the bottom ones, not the top */
 .kp-card > * { flex: none; }

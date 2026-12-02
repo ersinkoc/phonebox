@@ -26,6 +26,8 @@ public sealed class KlipperConfig
     /// <summary>A handful is plenty for a desk; every printer is polled on its own.</summary>
     public const int MaxPrinters = 4;
     public const int DefaultPort = 7125;
+    /// <summary>The longest printer name kept.</summary>
+    internal const int MaxName = 40;
 
     public bool Enabled { get; set; }
     public List<KlipperPrinter> Printers { get; set; } = [];
@@ -41,9 +43,15 @@ public sealed class KlipperConfig
         {
             if (list.Count >= MaxPrinters) break;
             if (p is null || Normalized(p) is not { } n) continue;
-            // two printers with one name could not be told apart by a widget: the later one gets a number
-            var name = n.Name ?? "Printer";
-            for (var i = 2; !names.Add(name); i++) name = $"{n.Name ?? "Printer"} {i}";
+            // two printers with one name could not be told apart by a widget: the later one gets a number, within the
+            // name's length, so the numbered name stays as it is on the next save (a widget may have saved it)
+            var stem = n.Name ?? "Printer";
+            var name = stem;
+            for (var i = 2; !names.Add(name); i++)
+            {
+                var suffix = $" {i}";
+                name = stem[..Math.Min(stem.Length, MaxName - suffix.Length)].TrimEnd() + suffix;
+            }
             n.Name = name;
             list.Add(n);
         }
@@ -81,7 +89,7 @@ public sealed class KlipperConfig
         var key = p.ApiKey?.Trim();
         return new KlipperPrinter
         {
-            Name = Clean(p.Name, 40),
+            Name = Clean(p.Name, MaxName),
             Host = host,
             Port = p.Port is > 0 and <= 65535 ? p.Port : DefaultPort,
             ApiKey = string.IsNullOrEmpty(key) || key.Any(char.IsControl) ? null : key.Length > 128 ? key[..128] : key,
@@ -133,6 +141,9 @@ public sealed class KlipperConfig
     {
         var host = MqttConfig.CleanHost(p.Host);
         var port = p.Port is > 0 and <= 65535 ? p.Port : DefaultPort;
-        return stored.Printers.FirstOrDefault(s => s.Port == port && string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase));
+        bool Same(KlipperPrinter s) => s.Port == port && string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase);
+        // names are unique, so two rows at one address are told apart by theirs; the address must still match
+        return stored.Printers.FirstOrDefault(s => Same(s) && string.Equals(s.Name, p.Name, StringComparison.OrdinalIgnoreCase))
+            ?? stored.Printers.FirstOrDefault(Same);
     }
 }

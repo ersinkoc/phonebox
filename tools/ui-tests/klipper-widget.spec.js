@@ -81,6 +81,8 @@ test('a 3 × 2 tile shows the compact view, and a 2 × 2 tile the smallest one',
 });
 
 test('a poll that brings nothing new leaves the cards as they are', async ({ page }) => {
+  // the render key holds the minute: start early in one, so the 6.5 s wait cannot cross into the next
+  await page.clock.install({ time: new Date(2026, 5, 15, 12, 0, 5) });
   await open(page, config(big()));
   const card = page.locator('.w-klipper .kp-card').first();
   await expect(card).toBeVisible();
@@ -144,4 +146,18 @@ test('without a saved key there is nothing to remove', async ({ page }) => {
   await openSettings(page, [{ name: 'U1', host: '192.168.1.50', port: 7125 }]);
   await expect(page.locator('#klipperPrinters .klipper-printer')).toHaveCount(1);
   await expect(page.locator('#klipperPrinters .klipper-remove-key')).toHaveCount(0);
+});
+
+test('four printers in a 4 × 3 widget each keep their name, state and bar, and the list scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 780, height: 360 });
+  const printers = ['A', 'B', 'C', 'D'].map((name, i) => ({ name, host: '192.168.1.' + (50 + i), port: 7125 }));
+  await open(page, { ...config([{ id: 'four', type: 'klipper', x: 0, y: 0, w: 4, h: 3, options: {} }]), klipper: { enabled: true, printers } });
+  const cards = page.locator('.w-klipper .kp-card');
+  await expect(cards).toHaveCount(4);
+  for (const c of await cards.all()) {
+    // nothing is cut in half: the rows a card keeps fit in it
+    expect(await c.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+    await c.scrollIntoViewIfNeeded();
+    await expect(c.locator('.kp-name')).toBeInViewport({ ratio: 1 });
+  }
 });

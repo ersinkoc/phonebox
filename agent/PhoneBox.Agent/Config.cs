@@ -941,6 +941,20 @@ public sealed partial class ConfigStore(string path)
         return true;
     }
 
+    /// <summary>
+    /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
+    /// Klipper printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
+    /// put one back, so the body is written again from <paramref name="proposed"/>.
+    /// </summary>
+    internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
+    {
+        var kept = MqttConfig.KeepPassword(proposed, current.Mqtt);
+        kept |= SlackConfig.KeepToken(proposed, current.Slack);
+        kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
+        kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
+        return kept;
+    }
+
     private readonly Lock _lock = new();
     private AgentConfig _config = Normalize(new AgentConfig());
     private DateTime _stamp = DateTime.MinValue;
