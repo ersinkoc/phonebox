@@ -73,6 +73,10 @@
   // "actions": [ { "id": "door", "name": "Door", "kind": "button" | "toggle" | "slider", "topic": "home/door/set", "payload": "OPEN" } ]:
   // what an MQTT widget with "control" on may publish, by id; a toggle also has "payloadOff" and "stateKey", a slider "range" and
   // {value} in its payload. "askFirst" is on and "retain" off unless set; the phone never gets the topics or the payloads
+  // Klipper printers on the local network, read through Moonraker (off by default; Settings › General › Klipper printers,
+  // see docs/KLIPPER.md). Each printer: "name", "host" (its IP address), "port" (7125) and "apiKey" (only when Moonraker
+  // asks for one; write-only in Settings). The agent only reads the printers' state and never sends G-code.
+  "klipper": { "enabled": false, "printers": [] },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
