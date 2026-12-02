@@ -9,20 +9,9 @@ import { every } from './helpers.js';
 
 const STATUS = { printing: 'printing', paused: 'paused', complete: 'finished', cancelled: 'cancelled', error: 'failed', standby: 'idle', startup: 'starting', shutdown: 'failed' };
 const ERR = (kind) => 'w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other');
-const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + Math.round(target) : '') + '°');
+// the job's temperatures, rounded in the render key as they are drawn
 const TEMPS = new Set(['temp', 'target', 'bed', 'bedTarget', 'chamber']);
-
-/**
- * What the cards draw from an answer, as text for the render key. The times that move with every answer are left out
- * (when the agent read the printer, the time printed so far) or become the minute the print should finish (the time left
- * and when it was worked out), and temperatures are whole degrees, as drawn. So an answer that changes nothing on screen
- * draws nothing; the countdown moves with the minute in the key.
- */
-const drawn = (data) => JSON.stringify(data, function (k, v) {
-  if (k === 'updated' || k === 'elapsedSec' || k === 'remainingAt') return undefined;
-  if (k === 'remainingSec') return v == null ? v : Math.round(((this.remainingAt || 0) + v * 1000) / 60000);
-  return TEMPS.has(k) && typeof v === 'number' ? Math.round(v) : v;
-});
+const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + Math.round(target) : '') + '°');
 
 /** The finish time: the clock time, with the weekday when it is not today. */
 function finishAt(ms) {
@@ -141,7 +130,8 @@ W.klipper = {
       // answer (at), of each printer's last report (updated) and of the time left (remainingAt) change on every poll; with
       // the minute in the key, leaving them out keeps an unchanged printer from being rebuilt every 5 s
       const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60000)],
-        (k, v) => (k === 'at' || k === 'updated' || k === 'remainingAt' ? undefined : v));
+        (k, v) => (k === 'at' || k === 'updated' || k === 'remainingAt' ? undefined
+          : TEMPS.has(k) && typeof v === 'number' ? Math.round(v) : v)); // temperatures as drawn, in whole degrees
       if (key === lastKey) return;
       lastKey = key;
       if (!data) { box.replaceChildren(h('div', 'empty', t(failed ? 'w.unavailable' : 'w.loading'))); return; }
