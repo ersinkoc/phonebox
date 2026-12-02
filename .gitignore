@@ -47,6 +47,7 @@ config.json.bak
 ui-test-report/
 tools/ui-tests/node_modules/
 tools/ui-tests/test-results/
+tools/material-palette/node_modules/
 
 .wrongstack/
 !/.wrongstack/

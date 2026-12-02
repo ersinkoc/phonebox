@@ -1,4 +1,4 @@
-import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, metricColor, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, every } from './helpers.js';
 
@@ -1918,16 +1918,17 @@ W.pcswitch = {
 };
 
 W.topprocs = {
-  needs: ['procs', 'state'],
+  needs: ['procs', 'state', 'theme'],
   create(box, { o }) {
     const byMem = o.sort === 'mem';
     const list = h('div', 'tp-list');
-    box.style.setProperty('--c', '#f472b6');
+    box.style.setProperty('--c', metricColor('#f472b6'));
     const title = h('div', 'w-title', en(byMem ? 'Top memory' : 'Top CPU'));
     box.append(title, list);
     const rowMap = new Map();
     return {
-      update() {
+      update(kind) {
+        if (kind === 'theme') box.style.setProperty('--c', metricColor('#f472b6'));
         const pc = D.state?.pc;
         if (byMem && pc?.ramTotalGb) {
           const pct = Math.round((pc.ramUsedGb / pc.ramTotalGb) * 100);
@@ -2139,10 +2140,10 @@ const GPU_VENDOR = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel', apple: 'Apple
 const GPU_SOURCE = { 'nvidia-smi': 'nvidia-smi', lhm: 'LibreHardwareMonitor', windows: 'Windows', sysfs: 'sysfs', ioreg: 'ioreg' };
 
 W.gpu = {
-  needs: ['state'],
+  needs: ['state', 'theme'],
   create(box, { o }) {
     const idx = Math.max(0, Math.min(3, Number(o.adapter) || 0));
-    box.style.setProperty('--c', cssVar('--gpu'));
+    box.style.setProperty('--c', metricColor('--gpu'));
     const label = h('span', 's-label', 'GPU'), name = h('span', 's-name');
     const big = h('div', 'gd-big'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
     box.append(h('div', 's-head', label, name), big, rows, chips);
@@ -2152,9 +2153,10 @@ W.gpu = {
       if (c) e.style.setProperty('--c', c);
       return e;
     };
-    const heat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
+    const heat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : metricColor('#f97316'));
     return {
-      update() {
+      update(kind) {
+        if (kind === 'theme') box.style.setProperty('--c', metricColor('--gpu'));
         const g = gpusOf(D.state)[idx];
         if (!g) {
           label.textContent = 'GPU';
@@ -2175,11 +2177,11 @@ W.gpu = {
         const list = [];
         const mem = gpuMem(g);
         if (mem) list.push(meter(mem.label === 'VRAM' ? 'VRAM' : tp('GPU memory'), `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100));
-        if (!g.integrated && g.sharedTotal && g.sharedUsed != null) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, '#64748b'));
+        if (!g.integrated && g.sharedTotal && g.sharedUsed != null) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, metricColor('#64748b')));
         if (g.power != null) {
           list.push(meter(tp('Power'), g.powerLimit ? `${Math.round(g.power)} / ${Math.round(g.powerLimit)} ${tp("W")}` : `${Math.round(g.power)} ${tp("W")}`,
-            g.powerLimit ? (g.power / g.powerLimit) * 100 : g.powerPct, '#facc15'));
-        } else if (g.powerPct != null) list.push(meter(tp('Power'), tpv('{n}% of limit', { n: Math.round(g.powerPct) }), g.powerPct, '#facc15'));
+            g.powerLimit ? (g.power / g.powerLimit) * 100 : g.powerPct, metricColor('#facc15')));
+        } else if (g.powerPct != null) list.push(meter(tp('Power'), tpv('{n}% of limit', { n: Math.round(g.powerPct) }), g.powerPct, metricColor('#facc15')));
         const hottest = Math.max(g.temp ?? -1, g.hotSpot ?? -1);
         if (hottest >= 0) {
           const max = g.tempMax || (g.hotSpot != null ? 110 : 100);

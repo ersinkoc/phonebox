@@ -856,21 +856,70 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="gap:16px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>
             <select data-bind="display.language" id="displayLangSel"></select></div>
-          <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
-            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option></select></div>
+          <div class="field" style="margin:0"><label for="displayTheme" data-i18n="s.display.theme">Theme</label>
+            <select id="displayTheme" data-bind="display.theme">
+              <option value="default" data-i18n="s.display.theme.default">Default</option>
+              <option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option>
+              <option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option>
+              <option value="warm" data-i18n="s.display.theme.warm">Warm</option>
+              <option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option>
+              <option value="bing" data-i18n="s.display.theme.bing">Bing daily wallpaper</option>
+            </select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
           <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="display.artTint"> <span data-i18n="s.display.artTint">Tint the background with the album art</span></label>
         </div>
-        <div class="field" style="max-width:640px"><label data-i18n="s.display.wallpaper">Wallpaper</label>
+        <div class="field" style="max-width:640px">
+          <div class="field" id="wallpaperResolutionField" style="max-width:240px;margin:0 0 8px" hidden>
+            <label for="wallpaperResolution" data-i18n="s.display.wallpaperResolution">Wallpaper resolution</label>
+            <select id="wallpaperResolution" data-bind="display.wallpaper.bingResolution">
+              <option value="1080p">1080p (1920 × 1080)</option>
+              <option value="2k">2K (2560 × 1440)</option>
+              <option value="4k">4K (3840 × 2160)</option>
+            </select>
+          </div>
           <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
-            <img id="wallpaperPreview" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:none">
+            <img id="wallpaperPreview" alt="" hidden style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--line)">
             <input type="file" id="wallpaperFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" style="display:none">
             <button class="btn sm" type="button" id="wallpaperUpload" data-i18n="s.display.wallpaperUpload">Choose a picture…</button>
-            <button class="btn sm" type="button" id="wallpaperRemove" data-i18n="s.k.remove" style="display:none">Remove</button>
+            <button class="btn sm" type="button" id="wallpaperRemove" data-i18n="s.k.remove" hidden>Remove</button>
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperDim">Darken (%)</label><input type="number" min="0" max="90" data-bind="display.wallpaper.dim" data-type="int"></div>
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperBlur">Blur (px)</label><input type="number" min="0" max="20" data-bind="display.wallpaper.blur" data-type="int"></div>
           </div>
-          <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span></div>
+          <div class="row" style="gap:8px;align-items:flex-end">
+            <div class="field" style="margin:0;min-width:180px">
+              <label for="wallpaperFilter" data-i18n="s.display.wallpaperFilter">Wallpaper filter</label>
+              <select id="wallpaperFilter" data-bind="display.wallpaper.filter">
+                <option value="none" data-i18n="s.display.wallpaperFilter.none">None</option>
+                <option value="frosted" data-i18n="s.display.wallpaperFilter.frosted">Frosted glass</option>
+                <option value="blue" data-i18n="s.display.wallpaperFilter.blue">Blue tint</option>
+                <option value="grayscale" data-i18n="s.display.wallpaperFilter.grayscale">Grayscale</option>
+              </select>
+            </div>
+            <div class="field" id="wallpaperFilterStrength" style="margin:0;min-width:110px" hidden>
+              <label for="wallpaperFilterAmount" data-i18n="s.display.wallpaperFilterAmount">Filter strength (%)</label>
+              <input id="wallpaperFilterAmount" type="number" min="0" max="100" data-bind="display.wallpaper.filterAmount" data-type="int">
+            </div>
+          </div>
+          <span class="hint" id="wallpaperUploadHint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span>
+          <span class="hint" id="wallpaperBingHint" data-i18n="s.display.wallpaperBingHint" hidden>The agent downloads the daily picture from Bing after you save.</span>
+          <div id="wallpaperAutoAccentField" hidden>
+            <label class="check"><input type="checkbox" data-bind="display.wallpaper.autoAccent"> <span data-i18n="s.display.wallpaperAutoAccent">Use the wallpaper colour as the accent</span></label>
+            <div class="field" id="wallpaperAccentSchemeField" style="max-width:240px;margin:8px 0 0" hidden>
+              <label for="wallpaperAccentScheme" data-i18n="s.display.wallpaperAccentScheme">Material 3 colour scheme</label>
+              <select id="wallpaperAccentScheme" data-bind="display.wallpaper.accentScheme">
+                <option value="tonal-spot" data-i18n="s.display.wallpaperAccentScheme.tonalSpot">Tonal Spot</option>
+                <option value="vibrant" data-i18n="s.display.wallpaperAccentScheme.vibrant">Vibrant</option>
+                <option value="neutral" data-i18n="s.display.wallpaperAccentScheme.neutral">Neutral</option>
+                <option value="expressive" data-i18n="s.display.wallpaperAccentScheme.expressive">Expressive</option>
+                <option value="monochrome" data-i18n="s.display.wallpaperAccentScheme.monochrome">Monochrome</option>
+                <option value="fidelity" data-i18n="s.display.wallpaperAccentScheme.fidelity">Fidelity</option>
+                <option value="content" data-i18n="s.display.wallpaperAccentScheme.content">Content</option>
+                <option value="rainbow" data-i18n="s.display.wallpaperAccentScheme.rainbow">Rainbow</option>
+                <option value="fruit-salad" data-i18n="s.display.wallpaperAccentScheme.fruitSalad">Fruit Salad</option>
+              </select>
+            </div>
+          </div>
+        </div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.orientation">Orientation</label>
           <select data-bind="display.orientation"><option value="landscape" data-i18n="s.display.orientation.landscape">Landscape</option><option value="portrait" data-i18n="s.display.orientation.portrait">Portrait</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select>
           <span class="hint" data-i18n="s.display.orientationHint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
@@ -1925,8 +1974,7 @@ function updateStageText() {
 function sendPreview() {
   if (!cfg) return;
   const config = JSON.parse(JSON.stringify(cfg));
-  // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
-  // here, so the darkening and blur being edited can be seen on it
+  // The active wallpaper comes from the agent. The preview applies the unsaved appearance controls to that picture.
   config.wallpaperRev = wallpaperShown;
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
@@ -4789,15 +4837,20 @@ function bindForm() {
     else if (type === 'device-serials' || type === 'stock-symbols') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     else el.value = v ?? '';
-    el.oninput = el.onchange = () => {
+    el.oninput = el.onchange = (event) => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
       if (type === 'num') val = parseFloat(val);
       if (type === 'int') val = parseInt(val || '0', 10);
+      if (p === 'display.wallpaper.filterAmount') {
+        val = wallpaperFilterAmount(el.valueAsNumber);
+        if (event.type === 'change') el.value = val;
+      }
       if (p === 'libreHardwareMonitorPort') val = el.valueAsNumber;
       if (type === 'device-serials') val = [...new Set(val.split('\n').map(s => s.trim()).filter(Boolean))];
       if (type === 'stock-symbols') val = [...new Set(val.toLowerCase().split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
+      const wallpaperThemeChanged = p === 'display.theme' && (val === 'bing') !== (getPath(cfg, p) === 'bing');
       setPath(cfg, p, val);
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
@@ -4806,6 +4859,8 @@ function bindForm() {
       if (p === 'bridge.notifications') renderBridge();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
       if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
+      if (wallpaperThemeChanged) refreshWallpaper();
+      if (p === 'display.wallpaper.filter' || p === 'display.wallpaper.autoAccent') renderWallpaperOptions();
       changed();
     };
   });
@@ -4817,6 +4872,8 @@ function bindForm() {
   renderBridge();
   renderClaudeAnswers();
   renderPhotoSource();
+  renderWallpaperOptions();
+  refreshWallpaper();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
 }
 
@@ -4970,6 +5027,13 @@ function fillDefaults() {
   cfg.batteries ??= { corsair: false };
   cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
+  if (!['1080p', '2k', '4k'].includes(cfg.display.wallpaper.bingResolution)) cfg.display.wallpaper.bingResolution = '1080p';
+  cfg.display.wallpaper.autoAccent ??= false;
+  if (![...$('wallpaperAccentScheme').options].some(option => option.value === cfg.display.wallpaper.accentScheme)) {
+    cfg.display.wallpaper.accentScheme = 'tonal-spot';
+  }
+  if (!['frosted', 'blue', 'grayscale'].includes(cfg.display.wallpaper.filter)) cfg.display.wallpaper.filter = 'none';
+  cfg.display.wallpaper.filterAmount = wallpaperFilterAmount(cfg.display.wallpaper.filterAmount);
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishSound: false, approvalSound: false, finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
@@ -5145,31 +5209,59 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
   loadInfo();
 };
 // ---------------------------------------------------------------- wallpaper (Settings › Display)
+function wallpaperFilterAmount(value) {
+  return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.trunc(value))) : 50;
+}
+
+function renderWallpaperOptions() {
+  $('wallpaperFilterStrength').hidden = cfg.display.wallpaper.filter === 'none';
+  $('wallpaperAccentSchemeField').hidden = cfg.display.wallpaper.autoAccent !== true;
+}
+
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.
-let wallpaperRefresh = 0, wallpaperShown = null;
-async function refreshWallpaper() {
+let wallpaperRefresh = 0, wallpaperShown = null, wallpaperPreviewBing = null;
+function setWallpaperThumbnail(src, blobUrl = false) {
   const img = $('wallpaperPreview');
+  if (img.getAttribute('src') === src) return;
+  if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+  img.dataset.url = blobUrl ? src : '';
+  if (src) img.src = src;
+  else img.removeAttribute('src');
+  img.hidden = !src;
+}
+
+async function refreshWallpaper() {
+  const bing = cfg.display.theme === 'bing';
   const mine = ++wallpaperRefresh;
-  try {
-    const res = await fetch('/api/wallpaper?v=' + Date.now(), { cache: 'no-store' });
-    if (mine !== wallpaperRefresh) return;
-    if (!res.ok) throw new Error();
-    const blob = await res.blob();
-    if (mine !== wallpaperRefresh) return;
-    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
-    img.dataset.url = URL.createObjectURL(blob);
-    img.src = img.dataset.url;
-    img.style.display = '';
-    $('wallpaperRemove').style.display = '';
-    wallpaperShown = 'settings-' + mine; // a new address for each picture, which the agent never caches
-  } catch (_) {
-    if (mine !== wallpaperRefresh) return;
-    img.style.display = 'none';
-    $('wallpaperRemove').style.display = 'none';
+  $('wallpaperUpload').hidden = bing;
+  $('wallpaperUploadHint').hidden = bing;
+  $('wallpaperBingHint').hidden = !bing;
+  $('wallpaperResolutionField').hidden = !bing;
+  if (bing !== wallpaperPreviewBing) {
+    wallpaperPreviewBing = bing;
+    setWallpaperThumbnail(null);
+    $('wallpaperRemove').hidden = true;
+    $('wallpaperAutoAccentField').hidden = !bing;
     wallpaperShown = null;
+    queuePreview();
   }
-  queuePreview();
+  const [active, upload] = await Promise.all([
+    fetch('/api/config', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null),
+    bing ? null : fetch('/api/settings/wallpaper', { cache: 'no-store' }).then((r) => r.ok ? r.blob() : null).catch(() => null),
+  ]);
+  if (mine !== wallpaperRefresh) return;
+  const activeBing = active?.config?.display?.theme === 'bing';
+  const revision = bing === activeBing ? active?.config?.wallpaperRev ?? null : null;
+  if (active && wallpaperShown !== revision) {
+    wallpaperShown = revision;
+    queuePreview();
+  }
+  const bingPicture = bing ? active?.bingWallpaperRev : null;
+  if (upload) setWallpaperThumbnail(URL.createObjectURL(upload), true);
+  else if (!bing || active) setWallpaperThumbnail(bingPicture ? '/api/wallpaper?v=' + encodeURIComponent(bingPicture) : null);
+  $('wallpaperRemove').hidden = !upload;
+  $('wallpaperAutoAccentField').hidden = !bing && !upload;
 }
 async function sendWallpaper(method, body, type) {
   const headers = {};
@@ -5193,7 +5285,9 @@ $('wallpaperFile').onchange = (e) => {
   if (f) sendWallpaper('POST', f, f.type);
 };
 $('wallpaperRemove').onclick = () => sendWallpaper('DELETE');
-refreshWallpaper();
+setInterval(() => {
+  if (!document.hidden && cfg?.display?.theme === 'bing') refreshWallpaper();
+}, 5000);
 $('modalClose').onclick = closeModal;
 $('lanPair').onclick = pairOverWifi;
 $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };

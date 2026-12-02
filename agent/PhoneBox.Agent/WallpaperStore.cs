@@ -69,14 +69,16 @@ public sealed class WallpaperStore(string? dir = null)
     }
 
     /// <summary>Reads a request body up to <see cref="MaxBytes"/>; null means it is larger.</summary>
-    public static async Task<byte[]?> ReadBounded(Stream body)
+    public static Task<byte[]?> ReadBounded(Stream body, CancellationToken ct = default) => ReadBounded(body, MaxBytes, ct);
+
+    internal static async Task<byte[]?> ReadBounded(Stream body, int limit, CancellationToken ct)
     {
         using var ms = new MemoryStream();
-        var buf = new byte[81920];
+        var buf = new byte[Math.Min(81920, limit + 1)];
         int read;
-        while ((read = await body.ReadAsync(buf)) > 0)
+        while ((read = await body.ReadAsync(buf.AsMemory(0, Math.Min(buf.Length, limit + 1 - (int)ms.Length)), ct)) > 0)
         {
-            if (ms.Length + read > MaxBytes) return null;
+            if (ms.Length + read > limit) return null;
             ms.Write(buf, 0, read);
         }
         return ms.ToArray();

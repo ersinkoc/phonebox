@@ -9,10 +9,10 @@
   font-size: calc(1rem * var(--widget-font-scale, 1));
 }
 .w[data-widget-border="false"] { border: 0 !important; }
-.w[data-widget-border="true"] { border: 1px solid var(--line) !important; }
+.w[data-widget-border="true"] { border: 1px solid var(--wallpaper-outline, var(--line)) !important; }
 .w[data-widget-shadow="false"] { box-shadow: none !important; }
 .w[data-widget-shadow="true"] { box-shadow: 0 5px 16px rgba(0,0,0,.28) !important; }
-.w:is([data-widget-surface="cards"],[data-widget-surface="seamless"]) { background: var(--card); }
+.w:is([data-widget-surface="cards"],[data-widget-surface="seamless"]) { background: var(--wallpaper-card, var(--card)); }
 .w[data-widget-surface="flat"] {
   background: #15191f;
   background: color-mix(in srgb, var(--bg) 94%, var(--text));
@@ -20,31 +20,33 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+body.wallpaper-theme .w[data-widget-surface="flat"] { background-color: var(--wallpaper-surface); }
 .w[data-widget-surface="borderless"] { background: transparent !important; background-image: none !important; }
 /* Glass: a translucent card with a light rim, a top sheen and depth. Live backdrop blur stays off: on a Helio P35 a
    page swipe took 93 ms per frame with blur(14px) and 15 ms without it. Widgets keep their own look when it carries
    meaning (Note, Image, the Discord bar) or when they are transparent by design: a transparent Custom HTML, and
    Shortcuts, Processes and AI quotas, whose keys, rows and cards get the glass instead. */
 .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
-  background: linear-gradient(145deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05) 45%, rgba(255, 255, 255, .08));
-  border: 1px solid rgba(255, 255, 255, .26);
+  background: linear-gradient(145deg, rgba(var(--wallpaper-rgb, 255, 255, 255), .16),
+    rgba(var(--wallpaper-rgb, 255, 255, 255), .05) 45%, rgba(var(--wallpaper-rgb, 255, 255, 255), .08));
+  border: 1px solid var(--wallpaper-outline, rgba(255, 255, 255, .26));
   box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
   isolation: isolate;
 }
 .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(160deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 38%);
+  background: linear-gradient(160deg, rgba(var(--wallpaper-rgb, 255, 255, 255), .22), transparent 38%);
 }
 .w[data-widget-surface="glass"] .key {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, .12)), rgba(255, 255, 255, .04));
-  border-color: color-mix(in srgb, var(--k) 40%, rgba(255, 255, 255, .26));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--k) 30%, rgba(var(--surface-tint-rgb), .12)), rgba(var(--surface-tint-rgb), .04));
+  border-color: color-mix(in srgb, var(--k) 40%, rgba(var(--surface-tint-rgb), .26));
   box-shadow: 0 6px 18px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .3);
   transition: transform .18s cubic-bezier(.2, .8, .2, 1), opacity .18s cubic-bezier(.2, .8, .2, 1);
 }
 .w[data-widget-surface="glass"] .key:active { transform: scale(.95); filter: none; opacity: .85; }
 .w[data-widget-surface="glass"] :is(.proc, .q-card) {
-  background: linear-gradient(145deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04));
-  border-color: rgba(255, 255, 255, .2);
+  background: linear-gradient(145deg, rgba(var(--wallpaper-rgb, 255, 255, 255), .13), rgba(var(--wallpaper-rgb, 255, 255, 255), .04));
+  border-color: var(--wallpaper-outline, rgba(255, 255, 255, .2));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
 }
 /* an explicit shadow: false clears all of the glass box-shadow, the inset sheen included, as it does on the widget

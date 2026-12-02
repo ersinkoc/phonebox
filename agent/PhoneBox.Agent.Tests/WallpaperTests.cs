@@ -98,16 +98,19 @@ public sealed class WallpaperTests : IDisposable
     public void ThePhoneGetsTheRevisionAndTheLookButNotTheUpload()
     {
         var path = Path.Combine(_dir, "config.json");
-        File.WriteAllText(path, """{"display":{"wallpaper":{"dim":200,"blur":-3}}}""");
+        File.WriteAllText(path, """{"display":{"wallpaper":{"dim":200,"blur":-3,"filter":"grayscale","filterAmount":200}}}""");
         var cfg = new ConfigStore(path).Get();
         Assert.Equal(90, cfg.Display.Wallpaper.Dim); // normalized
         Assert.Equal(0, cfg.Display.Wallpaper.Blur);
+        Assert.Equal("grayscale", cfg.Display.Wallpaper.Filter);
+        Assert.Equal(100, cfg.Display.Wallpaper.FilterAmount);
 
         // a revision past 2^53 as text: as a JavaScript number its last digits would be lost
         var json = JsonSerializer.Serialize(cfg.ToPublic(wallpaperRev: 9019088123725100162), ConfigStore.WriteOpts);
         using var doc = JsonDocument.Parse(json);
         Assert.Equal("9019088123725100162", doc.RootElement.GetProperty("wallpaperRev").GetString());
         Assert.Equal(90, doc.RootElement.GetProperty("display").GetProperty("wallpaper").GetProperty("dim").GetInt32());
+        Assert.Equal("grayscale", doc.RootElement.GetProperty("display").GetProperty("wallpaper").GetProperty("filter").GetString());
 
         // the picture is served to the phone; uploading and removing it stay on this computer
         Assert.True(Lan.AllowedOverLan(new PathString("/api/wallpaper")));

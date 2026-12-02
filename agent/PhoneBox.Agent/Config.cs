@@ -107,8 +107,8 @@ public sealed class AgentConfig
     /// <param name="shortcutIcon">A shortcut's picture: its revision (null when it has none), and whether the user uploaded
     /// it rather than it being the program's own icon; only an upload may fill a Big button (a program icon is small, or on
     /// Linux a theme logo). One lookup gives both, so they always describe the same picture.</param>
-    /// <param name="wallpaperRev">The uploaded wallpaper's revision (null without one): the panel loads the picture
-    /// with it in the URL, so a new upload is fetched and an unchanged one comes from the cache. Sent as text: a 64-bit
+    /// <param name="wallpaperRev">The effective wallpaper's revision (null without one): the panel loads the picture
+    /// with it in the URL, so a new picture is fetched and an unchanged one comes from the cache. Sent as text: a 64-bit
     /// value loses its last digits as a JavaScript number, and two pictures could then share a cached URL.</param>
     /// <param name="standbyForPhone">Whether an ignored or unselected USB phone should use standby mode.</param>
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
@@ -244,19 +244,27 @@ public sealed class NightConfig
     public double Brightness { get; set; } = 0.02;
 }
 
-/// <summary>The wallpaper's look; the picture itself is <see cref="WallpaperStore"/>'s.</summary>
+/// <summary>Resolution and appearance of the panel wallpaper.</summary>
 public sealed class WallpaperConfig
 {
+    internal const string DefaultBingResolution = "1080p";
+    internal const string DefaultAccentScheme = "tonal-spot";
+
+    public string BingResolution { get; set; } = DefaultBingResolution;
+    public bool AutoAccent { get; set; }
+    public string AccentScheme { get; set; } = DefaultAccentScheme;
     /// <summary>How much the picture is darkened under the widgets, in percent (0–90), so they stay readable.</summary>
     public int Dim { get; set; } = 45;
     /// <summary>Blur in pixels (0–20); a little blur keeps a busy picture from competing with the widgets.</summary>
     public int Blur { get; set; }
+    public string Filter { get; set; } = "none";
+    public int FilterAmount { get; set; } = 50;
 }
 
 public sealed class DisplayConfig
 {
     public AppearanceConfig? Appearance { get; set; }
-    /// <summary>How the uploaded wallpaper (Settings › Display) is drawn behind the pages.</summary>
+    /// <summary>Which wallpaper (Settings › Display) is drawn behind the pages and how.</summary>
     public WallpaperConfig Wallpaper { get; set; } = new();
     /// <summary>UI language code ("auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "nl", "pl", "ru", "el", "vi", "zh").</summary>
     public string Language { get; set; } = "auto";
@@ -311,7 +319,8 @@ public sealed class DisplayConfig
     /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
-    /// <summary>default, amoled, midnight, warm or graphite.</summary>
+    internal const string BingTheme = "bing";
+    /// <summary>default, amoled, midnight, warm, graphite or bing.</summary>
     public string Theme { get; set; } = "default";
     /// <summary>Accent colour (background glow, page dots), e.g. "#2dd4bf".</summary>
     public string Accent { get; set; } = "#2dd4bf";
@@ -1076,8 +1085,23 @@ public sealed partial class ConfigStore(string path)
         c.Display.IdleReturnSec = Math.Clamp(c.Display.IdleReturnSec, 0, 3600);
         c.Display.IdleDimMin = Math.Clamp(c.Display.IdleDimMin, 0, 1440);
         c.Display.Wallpaper ??= new();
+        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or DisplayConfig.BingTheme
+            ? c.Display.Theme : "default";
+        c.Display.Wallpaper.BingResolution = c.Display.Wallpaper.BingResolution?.Trim().ToLowerInvariant() switch
+        {
+            "2k" => "2k",
+            "4k" => "4k",
+            _ => WallpaperConfig.DefaultBingResolution,
+        };
+        c.Display.Wallpaper.AccentScheme = c.Display.Wallpaper.AccentScheme is
+            "tonal-spot" or "vibrant" or "neutral" or "expressive" or
+            "monochrome" or "fidelity" or "content" or "rainbow" or "fruit-salad"
+            ? c.Display.Wallpaper.AccentScheme : WallpaperConfig.DefaultAccentScheme;
         c.Display.Wallpaper.Dim = Math.Clamp(c.Display.Wallpaper.Dim, 0, 90);
         c.Display.Wallpaper.Blur = Math.Clamp(c.Display.Wallpaper.Blur, 0, 20);
+        c.Display.Wallpaper.Filter = c.Display.Wallpaper.Filter is "frosted" or "blue" or "grayscale"
+            ? c.Display.Wallpaper.Filter : "none";
+        c.Display.Wallpaper.FilterAmount = Math.Clamp(c.Display.Wallpaper.FilterAmount, 0, 100);
         c.Display.UnreachableNightDelayMin = Math.Clamp(c.Display.UnreachableNightDelayMin, 1, 30);
         // a language the panel does not have falls back to following the phone / browser. Matched case-insensitively
         // so "PT-br" still resolves, but stored in its canonical casing: i18n.js looks pt-BR up by exact code.

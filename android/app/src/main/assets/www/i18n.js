@@ -15497,6 +15497,103 @@
     const strings = STRINGS[lang] || (STRINGS[lang] = {});
     reminderKeys.forEach((key, index) => { strings[key] = labels[index]; });
   }
+  const wallpaperKeys = ['s.display.theme.bing', 's.display.wallpaperBingHint', 's.display.wallpaperAutoAccent',
+    's.display.wallpaperResolution'];
+  const wallpaperLabels = {
+    en: ['Bing daily wallpaper', 'The agent downloads the daily picture from Bing after you save.', 'Use the wallpaper colour as the accent.', 'Wallpaper resolution'],
+    tr: ['Günlük Bing duvar kâğıdı', 'Kaydettikten sonra ajan Bing’den günün resmini indirir.', 'Duvar kâğıdının rengini vurgu rengi olarak kullan.', 'Duvar kâğıdı çözünürlüğü'],
+    de: ['Tägliches Bing-Hintergrundbild', 'Nach dem Speichern lädt der Agent das Bild des Tages von Bing herunter.', 'Die Farbe des Hintergrundbilds als Akzentfarbe verwenden.', 'Auflösung des Hintergrundbilds'],
+    fr: ['Fond d’écran Bing du jour', 'Après l’enregistrement, l’agent télécharge l’image du jour depuis Bing.', 'Utiliser la couleur du fond d’écran comme couleur d’accent.', 'Résolution du fond d’écran'],
+    es: ['Fondo de pantalla diario de Bing', 'Después de guardar, el agente descarga la imagen del día de Bing.', 'Usar el color del fondo de pantalla como color de acento.', 'Resolución del fondo de pantalla'],
+    it: ['Sfondo giornaliero di Bing', 'Dopo il salvataggio, l’agente scarica l’immagine del giorno da Bing.', 'Usa il colore dello sfondo come colore accento.', 'Risoluzione dello sfondo'],
+    pt: ['Imagem de fundo diária do Bing', 'Depois de guardar, o agente descarrega a imagem do dia do Bing.', 'Usar a cor da imagem de fundo como cor de destaque.', 'Resolução da imagem de fundo'],
+    'pt-BR': ['Papel de parede diário do Bing', 'Depois de salvar, o agente baixa a imagem do dia do Bing.', 'Usar a cor do papel de parede como cor de destaque.', 'Resolução do papel de parede'],
+    ro: ['Imaginea de fundal zilnică de la Bing', 'După salvare, agentul descarcă imaginea zilei de la Bing.', 'Folosește culoarea imaginii de fundal drept culoare de accent.', 'Rezoluția imaginii de fundal'],
+    nl: ['Dagelijkse Bing-achtergrond', 'Na het opslaan downloadt de agent de afbeelding van de dag van Bing.', 'Gebruik de kleur van de achtergrond als accentkleur.', 'Resolutie van de achtergrond'],
+    pl: ['Codzienna tapeta z Bing', 'Po zapisaniu agent pobiera obraz dnia z Bing.', 'Użyj koloru tapety jako koloru akcentu.', 'Rozdzielczość tapety'],
+    ru: ['Ежедневные обои Bing', 'После сохранения агент скачает изображение дня из Bing.', 'Использовать цвет обоев как цвет акцента.', 'Разрешение обоев'],
+    el: ['Ημερήσια ταπετσαρία Bing', 'Μετά την αποθήκευση, ο agent κατεβάζει την εικόνα της ημέρας από το Bing.', 'Χρήση του χρώματος της ταπετσαρίας ως χρώματος έμφασης.', 'Ανάλυση ταπετσαρίας'],
+    vi: ['Hình nền hằng ngày của Bing', 'Sau khi bạn lưu, agent sẽ tải ảnh trong ngày từ Bing.', 'Dùng màu của hình nền làm màu nhấn.', 'Độ phân giải hình nền'],
+    zh: ['Bing 每日壁纸', '保存后，代理会从 Bing 下载当天的图片。', '自动从壁纸提取主题色。', '壁纸分辨率'],
+    ja: ['Bing の日替わり壁紙', '保存すると、エージェントが Bing からその日の画像をダウンロードします。', '壁紙の色をアクセントカラーに使う。', '壁紙の解像度'],
+    ko: ['Bing 일일 배경화면', '저장하면 에이전트가 Bing에서 오늘의 이미지를 다운로드합니다.', '배경화면 색상을 강조 색상으로 사용합니다.', '배경화면 해상도'],
+    id: ['Gambar latar harian Bing', 'Setelah Anda menyimpan, agen mengunduh gambar hari ini dari Bing.', 'Gunakan warna gambar latar sebagai warna aksen.', 'Resolusi gambar latar'],
+    th: ['ภาพพื้นหลังประจำวันจาก Bing', 'เมื่อคุณบันทึก เอเจนต์จะดาวน์โหลดภาพประจำวันจาก Bing', 'ใช้สีของภาพพื้นหลังเป็นสีที่เน้น', 'ความละเอียดของภาพพื้นหลัง'],
+    uk: ['Щоденні шпалери Bing', 'Після збереження агент завантажить зображення дня з Bing.', 'Використовувати колір шпалер як колір акценту.', 'Роздільна здатність шпалер'],
+    hi: ['Bing का दैनिक वॉलपेपर', 'सहेजने के बाद एजेंट Bing से उस दिन की तस्वीर डाउनलोड करता है।', 'वॉलपेपर के रंग को उभार रंग के रूप में इस्तेमाल करें।', 'वॉलपेपर का रिज़ॉल्यूशन'],
+    cs: ['Denní tapeta z Bingu', 'Po uložení agent stáhne obrázek dne z Bingu.', 'Použít barvu tapety jako barvu akcentu.', 'Rozlišení tapety'],
+    ar: ['خلفية Bing اليومية', 'ينزّل الوكيل صورة اليوم من Bing بعد الحفظ.', 'استخدم لون خلفية الشاشة كلون للتأكيد.', 'دقة خلفية الشاشة'],
+    'zh-Hant': ['Bing 每日桌布', '儲存後，代理會從 Bing 下載當天的圖片。', '使用桌布色彩作為強調色。', '桌布解析度'],
+  };
+  for (const [lang, labels] of Object.entries(wallpaperLabels)) {
+    const strings = STRINGS[lang] || (STRINGS[lang] = {});
+    wallpaperKeys.forEach((key, index) => { strings[key] = labels[index]; });
+  }
+  const wallpaperFilterKeys = ['s.display.wallpaperFilter', 's.display.wallpaperFilter.none',
+    's.display.wallpaperFilter.frosted', 's.display.wallpaperFilter.blue', 's.display.wallpaperFilter.grayscale',
+    's.display.wallpaperFilterAmount'];
+  const wallpaperFilters = {
+    en: ['Wallpaper filter', 'None', 'Frosted glass', 'Blue tint', 'Grayscale', 'Filter strength (%)'],
+    tr: ['Duvar kâğıdı filtresi', 'Yok', 'Buzlu cam', 'Mavi ton', 'Gri tonlama', 'Filtre yoğunluğu (%)'],
+    de: ['Hintergrundbildfilter', 'Keiner', 'Milchglas', 'Blauton', 'Graustufen', 'Filterstärke (%)'],
+    fr: ['Filtre du fond d’écran', 'Aucun', 'Verre dépoli', 'Teinte bleue', 'Niveaux de gris', 'Intensité du filtre (%)'],
+    es: ['Filtro del fondo de pantalla', 'Ninguno', 'Vidrio esmerilado', 'Tinte azul', 'Escala de grises', 'Intensidad del filtro (%)'],
+    it: ['Filtro dello sfondo', 'Nessuno', 'Vetro satinato', 'Tonalità blu', 'Scala di grigi', 'Intensità del filtro (%)'],
+    pt: ['Filtro da imagem de fundo', 'Nenhum', 'Vidro fosco', 'Tonalidade azul', 'Tons de cinzento', 'Intensidade do filtro (%)'],
+    'pt-BR': ['Filtro do papel de parede', 'Nenhum', 'Vidro fosco', 'Tonalidade azul', 'Tons de cinza', 'Intensidade do filtro (%)'],
+    ro: ['Filtru pentru imaginea de fundal', 'Niciunul', 'Sticlă mată', 'Nuanță albastră', 'Tonuri de gri', 'Intensitatea filtrului (%)'],
+    nl: ['Achtergrondfilter', 'Geen', 'Matglas', 'Blauwe tint', 'Grijstinten', 'Filtersterkte (%)'],
+    pl: ['Filtr tapety', 'Brak', 'Matowe szkło', 'Niebieska poświata', 'Skala szarości', 'Intensywność filtra (%)'],
+    ru: ['Фильтр обоев', 'Без фильтра', 'Матовое стекло', 'Синий оттенок', 'Оттенки серого', 'Интенсивность фильтра (%)'],
+    el: ['Φίλτρο ταπετσαρίας', 'Κανένα', 'Θαμπό γυαλί', 'Μπλε απόχρωση', 'Κλίμακα του γκρι', 'Ένταση φίλτρου (%)'],
+    vi: ['Bộ lọc hình nền', 'Không có', 'Kính mờ', 'Tông xanh dương', 'Thang độ xám', 'Cường độ bộ lọc (%)'],
+    zh: ['壁纸滤镜', '无', '毛玻璃', '蓝色调', '黑白', '滤镜强度（%）'],
+    ja: ['壁紙フィルター', 'なし', 'すりガラス', '青み', 'グレースケール', 'フィルターの強さ（%）'],
+    ko: ['배경화면 필터', '없음', '반투명 유리', '푸른 색조', '회색조', '필터 강도 (%)'],
+    id: ['Filter gambar latar', 'Tidak ada', 'Kaca buram', 'Rona biru', 'Skala abu-abu', 'Intensitas filter (%)'],
+    th: ['ฟิลเตอร์ภาพพื้นหลัง', 'ไม่มี', 'กระจกฝ้า', 'โทนสีน้ำเงิน', 'ระดับสีเทา', 'ความเข้มของฟิลเตอร์ (%)'],
+    uk: ['Фільтр шпалер', 'Без фільтра', 'Матове скло', 'Синій відтінок', 'Відтінки сірого', 'Інтенсивність фільтра (%)'],
+    hi: ['वॉलपेपर फ़िल्टर', 'कोई नहीं', 'धुँधला काँच', 'नीली रंगत', 'धूसर रंग', 'फ़िल्टर की तीव्रता (%)'],
+    cs: ['Filtr tapety', 'Žádný', 'Matné sklo', 'Modrý odstín', 'Odstíny šedi', 'Intenzita filtru (%)'],
+    ar: ['مرشح خلفية الشاشة', 'بلا مرشح', 'زجاج مصنفر', 'صبغة زرقاء', 'تدرج رمادي', 'شدة المرشح (٪)'],
+    'zh-Hant': ['桌布濾鏡', '無', '毛玻璃', '藍色調', '黑白', '濾鏡強度（%）'],
+  };
+  for (const [lang, labels] of Object.entries(wallpaperFilters)) {
+    wallpaperFilterKeys.forEach((key, index) => { STRINGS[lang][key] = labels[index]; });
+  }
+  const wallpaperSchemeKeys = ['s.display.wallpaperAccentScheme', 's.display.wallpaperAccentScheme.tonalSpot',
+    's.display.wallpaperAccentScheme.vibrant', 's.display.wallpaperAccentScheme.neutral', 's.display.wallpaperAccentScheme.expressive',
+    's.display.wallpaperAccentScheme.monochrome', 's.display.wallpaperAccentScheme.fidelity', 's.display.wallpaperAccentScheme.content',
+    's.display.wallpaperAccentScheme.rainbow', 's.display.wallpaperAccentScheme.fruitSalad'];
+  const wallpaperSchemeLabels = {
+    en: ['Material 3 colour scheme', 'Tonal Spot', 'Vibrant', 'Neutral', 'Expressive', 'Monochrome', 'Fidelity', 'Content', 'Rainbow', 'Fruit Salad'],
+    tr: ['Material 3 renk şeması', 'Yumuşak', 'Canlı', 'Nötr', 'Etkileyici', 'Tek renkli', 'Aslına sadık', 'İçerik', 'Gökkuşağı', 'Meyve salatası'],
+    de: ['Material-3-Farbschema', 'Sanft', 'Kräftig', 'Neutral', 'Ausdrucksstark', 'Monochrom', 'Farbgetreu', 'Inhalt', 'Regenbogen', 'Obstsalat'],
+    fr: ['Palette Material 3', 'Douce', 'Vive', 'Neutre', 'Expressive', 'Monochrome', 'Fidèle', 'Contenu', 'Arc-en-ciel', 'Salade de fruits'],
+    es: ['Esquema de colores de Material 3', 'Suave', 'Vibrante', 'Neutro', 'Expresivo', 'Monocromático', 'Fiel', 'Contenido', 'Arcoíris', 'Ensalada de frutas'],
+    it: ['Combinazione di colori Material 3', 'Tenue', 'Vivace', 'Neutra', 'Espressiva', 'Monocromatica', 'Fedele', 'Contenuto', 'Arcobaleno', 'Macedonia'],
+    pt: ['Esquema de cores Material 3', 'Suave', 'Vibrante', 'Neutro', 'Expressivo', 'Monocromático', 'Fiel', 'Conteúdo', 'Arco-íris', 'Salada de fruta'],
+    'pt-BR': ['Esquema de cores Material 3', 'Suave', 'Vibrante', 'Neutro', 'Expressivo', 'Monocromático', 'Fiel', 'Conteúdo', 'Arco-íris', 'Salada de frutas'],
+    ro: ['Schemă de culori Material 3', 'Discretă', 'Vibrantă', 'Neutră', 'Expresivă', 'Monocromă', 'Fidelă', 'Conținut', 'Curcubeu', 'Salată de fructe'],
+    nl: ['Material 3-kleurenschema', 'Zacht', 'Levendig', 'Neutraal', 'Expressief', 'Monochroom', 'Kleurgetrouw', 'Inhoud', 'Regenboog', 'Fruitsalade'],
+    pl: ['Schemat kolorów Material 3', 'Stonowany', 'Żywy', 'Neutralny', 'Ekspresyjny', 'Monochromatyczny', 'Wierny', 'Treść', 'Tęcza', 'Sałatka owocowa'],
+    ru: ['Цветовая схема Material 3', 'Мягкая', 'Яркая', 'Нейтральная', 'Выразительная', 'Монохромная', 'Точная', 'Содержимое', 'Радуга', 'Фруктовый салат'],
+    el: ['Συνδυασμός χρωμάτων Material 3', 'Απαλός', 'Ζωντανός', 'Ουδέτερος', 'Εκφραστικός', 'Μονόχρωμος', 'Πιστός', 'Περιεχόμενο', 'Ουράνιο τόξο', 'Φρουτοσαλάτα'],
+    vi: ['Bảng màu Material 3', 'Dịu', 'Rực rỡ', 'Trung tính', 'Biểu cảm', 'Đơn sắc', 'Trung thực', 'Nội dung', 'Cầu vồng', 'Salad trái cây'],
+    zh: ['Material 3 配色方案', '柔和', '鲜艳', '中性', '表现型', '单色', '保真', '内容', '彩虹', '水果沙拉'],
+    ja: ['Material 3 の配色', 'ソフト', '鮮やか', 'ニュートラル', '表現豊か', '単色', '忠実', 'コンテンツ', '虹色', 'フルーツサラダ'],
+    ko: ['Material 3 색 구성표', '부드럽게', '선명하게', '중립', '표현력', '단색', '원색 충실', '콘텐츠', '무지개', '과일 샐러드'],
+    id: ['Skema warna Material 3', 'Lembut', 'Cerah', 'Netral', 'Ekspresif', 'Monokrom', 'Setia pada warna', 'Konten', 'Pelangi', 'Salad buah'],
+    th: ['ชุดสี Material 3', 'นุ่มนวล', 'สดใส', 'เป็นกลาง', 'สื่ออารมณ์', 'สีเดียว', 'ตรงตามต้นฉบับ', 'เนื้อหา', 'สีรุ้ง', 'สลัดผลไม้'],
+    uk: ['Колірна схема Material 3', 'М’яка', 'Яскрава', 'Нейтральна', 'Виразна', 'Монохромна', 'Точна', 'Вміст', 'Веселка', 'Фруктовий салат'],
+    hi: ['Material 3 रंग योजना', 'मृदु', 'चटख', 'तटस्थ', 'अभिव्यंजक', 'एकरंगी', 'मूल रंग के प्रति निष्ठावान', 'सामग्री', 'इंद्रधनुष', 'फलों का सलाद'],
+    cs: ['Barevné schéma Material 3', 'Jemné', 'Výrazné', 'Neutrální', 'Expresivní', 'Jednobarevné', 'Věrné', 'Obsah', 'Duha', 'Ovocný salát'],
+    ar: ['نظام ألوان Material 3', 'ناعم', 'زاهٍ', 'محايد', 'معبّر', 'أحادي اللون', 'مطابق للأصل', 'المحتوى', 'قوس قزح', 'سلطة الفواكه'],
+    'zh-Hant': ['Material 3 配色方案', '柔和', '鮮豔', '中性', '表現型', '單色', '保真', '內容', '彩虹', '水果沙拉'],
+  };
+  for (const [lang, labels] of Object.entries(wallpaperSchemeLabels)) {
+    wallpaperSchemeKeys.forEach((key, index) => { STRINGS[lang][key] = labels[index]; });
+  }
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';

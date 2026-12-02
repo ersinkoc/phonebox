@@ -81,6 +81,15 @@ builder.Services.AddSingleton<AudioControl>();
 builder.Services.AddSingleton<AppCatalog>();
 builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDir, "icons")));
 builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
+builder.Services.AddHttpClient(nameof(BingWallpaper)).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    AllowAutoRedirect = false,
+    UseCookies = false,
+    PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+});
+builder.Services.AddSingleton(sp => new BingWallpaper(configStore, sp.GetRequiredService<WallpaperStore>(),
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(BingWallpaper))));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BingWallpaper>());
 builder.Services.AddSingleton<PairingCodes>();
 // The iOS app's cable link: usbmuxd reaches the app's loopback relay, and each authenticated pipe carries the
 // panel's TLS to the Wi-Fi listener above (see IosUsbBridge). It starts on its own and is quiet without an iPhone.
@@ -672,13 +681,19 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
 {
     var upd = sp.GetRequiredService<UpdateService>();
     var push = sp.GetRequiredService<PushStore>();
+    var cfg = sp.GetRequiredService<ConfigStore>();
+    var cfgVersion = cfg.VersionText;
+    var settings = cfg.Get();
     return new
     {
         update = upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate } : null,
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         host = Environment.MachineName,
         os = AppPaths.Os, // the Trackpad's gesture vibration is only for the computers that act on a gesture (macOS)
-        cfgVersion = sp.GetRequiredService<ConfigStore>().Version.ToString(),
+        cfgVersion,
+        // A daily image can arrive while the desktop or phone is editing settings.
+        wallpaperRev = sp.GetRequiredService<BingWallpaper>().CachedRevision(settings.Display.Theme)
+            ?.ToString(CultureInfo.InvariantCulture),
         pushVersion = push.Version,
         evSeq = push.Seq,
         events = ev is { } since ? push.Since(since) : [],
@@ -691,7 +706,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
         rulesPaused = sp.GetRequiredService<RuleEngine>().PausedUntil(),
         privacy = sp.GetRequiredService<PrivacyMonitor>().Snapshot(),
         obs = sp.GetRequiredService<ObsMonitor>().Snapshot() is { Connected: true } o ? new { o.Streaming, o.Recording, o.RecordPaused } : null,
-        toggles = Shortcuts.States(sp.GetRequiredService<ConfigStore>().Get(), push, sp.GetRequiredService<AudioControl>()),
+        toggles = Shortcuts.States(settings, push, sp.GetRequiredService<AudioControl>()),
         cycles = Shortcuts.CycleStates(sp.GetRequiredService<ConfigStore>().Get()),
         phoneMic = sp.GetRequiredService<PhoneMic>().PhoneState(),
     };
@@ -1204,58 +1219,69 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? force, CommandRunner runner) =>
     runner.Get(page, widget, force == true) is { } r ? Results.Json(r) : Results.NotFound());
 
-app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, WallpaperStore wallpaper) =>
+app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, BingWallpaper wallpaper, WallpaperStore uploads) =>
 {
+    var version = cfg.VersionText;
     var settings = cfg.Get();
     var standby = req.HttpContext.Connection.LocalPort == usb.Port && usb.MatchesPhone(settings.DeviceSerial, req.Headers.Authorization);
+    var bingRevision = wallpaper.CachedRevision(settings.Display.Theme);
     return Results.Json(new
     {
-        version = cfg.Version.ToString(),
+        version,
+        bingWallpaperRev = bingRevision?.ToString(CultureInfo.InvariantCulture),
         config = settings.ToPublic(req.Headers["X-PhoneBox-Device"].ToString(),
-            s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby)
+            s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false),
+            bingRevision ?? uploads.Revision(), standby)
     });
 });
 
-// The panel's wallpaper (Settings › Display). The panel asks with ?v=<revision>, so the picture may be kept for good.
-app.MapGet("/api/wallpaper", (WallpaperStore wallpaper, HttpResponse res, string? v) =>
+// The panel's effective wallpaper. A revision URL can be cached only when it identifies the bytes actually served.
+app.MapGet("/api/wallpaper", (ConfigStore cfg, BingWallpaper wallpaper, HttpResponse res, string? v) =>
 {
-    if (wallpaper.Read() is not { } found) return Results.NotFound();
-    // kept for good only when these very bytes are the revision asked for (the revision is their hash): an upload
-    // between the config and this request must not leave the new picture cached under the old revision's address
-    res.Headers.CacheControl = v == WallpaperStore.ContentRevision(found.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
+    if (wallpaper.Read(cfg.Get().Display.Theme) is not { } found) return Results.NotFound();
+    res.Headers.CacheControl = v == WallpaperStore.ContentRevision(found.Bytes).ToString(CultureInfo.InvariantCulture)
         ? "private, max-age=31536000, immutable" : "no-store";
     res.Headers.XContentTypeOptions = "nosniff";
     return Results.File(found.Bytes, found.ContentType);
 });
-// Uploading and removing it: under /api/settings, so local only like the rest of the settings API. The version bump
-// tells connected phones to load the config, and with it the new revision.
-app.MapPost("/api/settings/wallpaper", async (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper) =>
+
+// The settings page manages the upload even when Bing supplies the panel's wallpaper.
+app.MapGet("/api/settings/wallpaper", (WallpaperStore wallpaper, HttpResponse res) =>
+{
+    if (wallpaper.Read() is not { } found) return Results.NotFound();
+    res.Headers.XContentTypeOptions = "nosniff";
+    return Results.File(found.Bytes, found.ContentType);
+});
+app.MapPost("/api/settings/wallpaper", async (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, BingWallpaper effective, CancellationToken ct) =>
 {
     var configVersion = req.Headers["X-Config-Version"].ToString();
     if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
-    var bytes = await WallpaperStore.ReadBounded(req.Body);
+    var bytes = await WallpaperStore.ReadBounded(req.Body, ct);
     lock (IconCommit)
     {
         if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        var theme = cfg.Get().Display.Theme;
         var before = wallpaper.Revision();
-        if (wallpaper.Save(bytes) is { } err)
-        {
-            // a save that failed halfway can still have changed the picture served: the panels must hear of it
-            if (wallpaper.Revision() == before) return Results.BadRequest(new { error = err });
-            cfg.Touch();
-            return Results.Json(new { error = err, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
-        }
+        var effectiveBefore = effective.Revision(theme);
+        var error = wallpaper.Save(bytes);
+        // A partial failure can leave a different upload in place.
+        if (error is not null && wallpaper.Revision() == before) return Results.BadRequest(new { error });
         cfg.Touch();
-        return Results.Ok(new { version = cfg.VersionText });
+        if (effective.Revision(theme) != effectiveBefore) StateSignal.Poke();
+        return error is null ? Results.Ok(new { version = cfg.VersionText })
+            : Results.Json(new { error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
     }
 });
-app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper) =>
+app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, BingWallpaper effective) =>
 {
     lock (IconCommit)
     {
         if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        var theme = cfg.Get().Display.Theme;
+        var before = effective.Revision(theme);
         var error = wallpaper.Remove();
-        cfg.Touch(); // also when a file stayed: the panel must load whatever is there now
+        cfg.Touch();
+        if (effective.Revision(theme) != before) StateSignal.Poke();
         return error is null ? Results.Ok(new { version = cfg.VersionText })
             : Results.Json(new { error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
     }

@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, metricColor, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -321,10 +321,10 @@ W.media = {
 };
 
 W.stat = {
-  needs: ['state'],
+  needs: ['state', 'theme'],
   create(box, { o }) {
     const m = METRICS[o.metric] || METRICS.cpu;
-    const c = color(m.color);
+    let c = metricColor(m.color);
     box.style.setProperty('--c', c);
     const canvas = h('canvas');
     const lbl = h('div', 't-label', tp(m.label));
@@ -332,7 +332,11 @@ W.stat = {
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
     if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
     return {
-      update() {
+      update(kind) {
+        if (kind === 'theme') {
+          c = metricColor(m.color);
+          box.style.setProperty('--c', c);
+        }
         const s = D.state;
         if (!s) return;
         const [v, u] = metricText(m, s);
@@ -348,17 +352,18 @@ W.stat = {
 };
 
 W.gauge = {
-  needs: ['state'],
+  needs: ['state', 'theme'],
   create(box, { o }) {
     const m = METRICS[o.metric] || METRICS.cpu;
-    box.style.setProperty('--q', color(m.color));
+    box.style.setProperty('--q', metricColor(m.color));
     const dial = h('div', 'g-dial'), pct = h('div', 'g-val'), sub = h('div', 'g-sub');
     box.append(dial, h('div', 'g-label', tp(m.label)), sub);
     dial.append(pct);
     if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
     let svg = null, ring = '';
     return {
-      update() {
+      update(kind) {
+        if (kind === 'theme') box.style.setProperty('--q', metricColor(m.color));
         const s = D.state;
         if (!s) return;
         const raw = m.pct ? m.pct(s) : m.val(s);
@@ -382,7 +387,7 @@ W.gauge = {
 };
 
 W.chart = {
-  needs: ['state'],
+  needs: ['state', 'theme'],
   create(box, { o }) {
     const requested = Array.isArray(o.metrics) && o.metrics.length ? o.metrics : ['cpu'];
     const known = k => Object.prototype.hasOwnProperty.call(METRICS, k);
@@ -392,7 +397,8 @@ W.chart = {
     const single = keys.length === 1 ? METRICS[keys[0]] : null;
     const isNet = keys.every((k) => k === 'down' || k === 'up');
     const label = single ? tp(single.name) : isNet ? tp('Network') : keys.map((k) => tp(METRICS[k].name)).join(' · ');
-    box.style.setProperty('--c', color((single || METRICS[keys[0]]).color));
+    const headingColor = (single || METRICS[keys[0]]).color;
+    box.style.setProperty('--c', metricColor(headingColor));
     const head = h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
     const main = h('div', 's-main');
     const canvas = h('canvas');
@@ -405,7 +411,8 @@ W.chart = {
     }
     if (keys.includes('cpu') || keys.includes('ram')) bindProcessLink(box, keys.includes('cpu') ? 'cpu' : 'mem');
     return {
-      update() {
+      update(kind) {
+        if (kind === 'theme') box.style.setProperty('--c', metricColor(headingColor));
         const s = D.state;
         if (!s) return;
         if (single) {
@@ -417,21 +424,21 @@ W.chart = {
             const mm = METRICS[k];
             const [v, u] = metricText(mm, s);
             const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : tp(mm.label) + ' '), h('b', null, v + ' ' + u));
-            e.style.color = color(mm.color);
+            e.style.color = metricColor(mm.color);
             return e;
           }));
           head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
         }
-        chart(canvas, keys.map((k) => ({ data: hist[METRICS[k].hist || k], color: color(METRICS[k].color), max: METRICS[k].max(s) })), { grid: true });
+        chart(canvas, keys.map((k) => ({ data: hist[METRICS[k].hist || k], color: metricColor(METRICS[k].color), max: METRICS[k].max(s) })), { grid: true });
       },
     };
   },
 };
 
 W.meters = {
-  needs: ['state'],
+  needs: ['state', 'theme'],
   create(box) {
-    box.style.setProperty('--c', cssVar('--ram'));
+    box.style.setProperty('--c', metricColor('--ram'));
     const up = h('span', 's-name');
     const list = h('div', 'meters');
     box.append(h('div', 's-head', h('span', 's-label', t('w.memory')), up), list);
@@ -443,7 +450,8 @@ W.meters = {
       return e;
     };
     return {
-      update() {
+      update(kind) {
+        if (kind === 'theme') box.style.setProperty('--c', metricColor('--ram'));
         const pc = D.state?.pc;
         if (!pc) return;
         const s = pc.uptimeSec, d = Math.floor(s / 86400), hr = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
@@ -454,9 +462,9 @@ W.meters = {
         for (const g of gpus) {
           const m = gpuMem(g);
           if (m) rows.push(meter(gpus.length > 1 ? `${m.label === 'VRAM' ? 'VRAM' : 'GPU'} · ${shortGpu(g.name)}` : m.label === 'VRAM' ? 'VRAM' : tp('GPU MEMORY'),
-            `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`, (m.used / m.total) * 100, cssVar('--gpu')));
+            `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`, (m.used / m.total) * 100, metricColor('--gpu')));
         }
-        const disks = h('div', 'disks', ...(pc.disks || []).map((dk) => meter(dk.name === '/' ? tp('DISK') : dk.name, Math.round((dk.usedGb / dk.totalGb) * 100) + '%', (dk.usedGb / dk.totalGb) * 100, '#94a3b8')));
+        const disks = h('div', 'disks', ...(pc.disks || []).map((dk) => meter(dk.name === '/' ? tp('DISK') : dk.name, Math.round((dk.usedGb / dk.totalGb) * 100) + '%', (dk.usedGb / dk.totalGb) * 100, metricColor('#94a3b8'))));
         list.replaceChildren(...rows, disks);
       },
     };
@@ -1599,7 +1607,7 @@ W.note = {
   create(box, { o, page, w }) {
     const paint = () => {
       const text = String(o.text ?? '');
-      box.style.setProperty('--n', o.color || '#fbbf24');
+      box.style.setProperty('--n', o.color || 'var(--wallpaper-highlight, #fbbf24)');
       box.style.setProperty('--nf', text.length < 25 ? 15 : text.length < 70 ? 10.5 : text.length < 160 ? 8 : 6.5);
       box.replaceChildren(h('div', 'note-t', text));
     };

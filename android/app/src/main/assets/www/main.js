@@ -505,8 +505,24 @@ export function shortDur(ms) {
 export const ago = (ts) => { const d = Date.now() - ts; return d < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(d) }); };
 export const r1 = (v) => (v == null ? '—' : (Math.round(v * 10) / 10).toString());
 export const fmtMem = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1) + ' ' + tp('GB') : Math.round(mb) + ' ' + tp('MB'));
-export const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-export const color = (c) => (c && c.startsWith('--') ? cssVar(c) : c);
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let metricTint = null;
+const metricColors = new Map();
+
+export function metricColor(name) {
+  if (metricColors.has(name)) return metricColors.get(name);
+  const base = name.startsWith('--') ? cssVar(name) : name;
+  const rgb = metricTint && hexToRgb(base);
+  let color = base;
+  if (rgb) {
+    // Keep the data series distinct by retaining part of each metric's usual colour.
+    const tint = metricTint.split(', ').map(Number);
+    const channels = name === '--cpu' ? tint : rgb.split(', ').map((value, i) => Math.round(.62 * Number(value) + .38 * tint[i]));
+    color = '#' + channels.map((channel) => channel.toString(16).padStart(2, '0')).join('');
+  }
+  metricColors.set(name, color);
+  return color;
+}
 
 export let toastTimer = 0;
 export function toast(msg, kind = '', title = '', seconds = 2.6) {
@@ -533,7 +549,7 @@ export function chart(canvas, series, opts = {}) {
   const [g, w, hh, dpr] = sizeCanvas(canvas);
   g.clearRect(0, 0, w, hh);
   if (opts.grid) {
-    g.strokeStyle = 'rgba(255,255,255,0.06)';
+    g.strokeStyle = `rgba(${metricTint || '255, 255, 255'}, .06)`;
     g.lineWidth = 1;
     for (let i = 1; i < 4; i++) { const y = Math.round((hh * i) / 4) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   }
@@ -848,7 +864,7 @@ export function keyButton(s, { cover = false, label = true } = {}) {
   // is shown; visible text names it otherwise.
   const name = String(s.label || '').trim();
   if (!label || !name) b.setAttribute('aria-label', name || s.id);
-  b.style.setProperty('--k', s.color || '#6b7280');
+  b.style.setProperty('--k', s.color || 'var(--wallpaper-highlight, #6b7280)');
   if (ICON_SIZES.has(s.iconSize)) b.classList.add('k-isz-' + s.iconSize);
   b.dataset.id = s.id;
   b._cover = cover;
@@ -1061,7 +1077,8 @@ async function watchMedia(now = false) {
   } catch (_) {}
 }
 // The background glow: the accent colour (Settings › Display), or the album art's colour while music plays.
-export let DEFAULT_AMBIENT = '45, 212, 191';
+const DEFAULT_ACCENT_RGB = '45, 212, 191';
+export let DEFAULT_AMBIENT = DEFAULT_ACCENT_RGB;
 export let artTint = true;
 export let currentArtColor = null;
 export const setArtColor = (c) => { currentArtColor = c; setAmbient(c); };
@@ -1086,7 +1103,10 @@ export function averageColor(img) {
     return [R, G, B].map((v) => Math.round(Math.min(255, v * k))).join(', ');
   } catch (_) { return null; }
 }
-export const setAmbient = (rgb) => document.documentElement.style.setProperty('--ambient', (artTint && rgb) || DEFAULT_AMBIENT);
+export const setAmbient = (rgb) => {
+  const art = artTint && !document.body.classList.contains('wallpaper-theme') ? rgb : null;
+  document.documentElement.style.setProperty('--ambient', art || DEFAULT_AMBIENT);
+};
 
 /** The empty media card. A function, not a constant: its texts are translated when the widget is built. */
 export const mediaHtml = () => `
@@ -1745,6 +1765,7 @@ function armConfirmAllow(btnId) {
   const id = approvalShown;
   let left = 5;
   b.textContent = `${t('panel.confirmAllow')} · ${left}`;
+  b.classList.add('confirm');
   confirmAllow = btnId;
   confirmAllowTimer = setInterval(() => {
     left -= 1;
@@ -1760,8 +1781,11 @@ function clearConfirmAllow() {
   // the plain label goes back on the armed button: the buttons are shared
   // between cards, and renderApproval only relabels Allow, so an armed
   // Always must not carry its "tap again" text over to the next card
-  if (confirmAllow !== null)
-    $(confirmAllow).textContent = t(confirmAllow === 'apAlways' ? 'panel.allowAlways' : 'panel.allow');
+  if (confirmAllow !== null) {
+    const button = $(confirmAllow);
+    button.classList.remove('confirm');
+    button.textContent = t(confirmAllow === 'apAlways' ? 'panel.allowAlways' : 'panel.allow');
+  }
   confirmAllow = null;
 }
 
@@ -3232,25 +3256,109 @@ export function tick() {
 // ---------------------------------------------------------------- data from the agent
 // The wallpaper (Settings › Display): one picture behind every page, darkened and optionally blurred so the widgets
 // stay readable. Its revision is in the URL, so an unchanged picture comes from the cache and a new one is fetched.
-let wallpaperRev = null;
+let wallpaper = null, shownWallpaper = null;
+// Mix the wallpaper hue into dark surfaces and readable foregrounds in sRGB, including on older WebViews.
+const wallpaperTones = [
+  ['--wallpaper-surface-rgb', 10, .18],
+  ['--wallpaper-text-rgb', 222, .12],
+  ['--wallpaper-muted-rgb', 170, .14],
+  ['--wallpaper-dim-rgb', 130, .14],
+];
+function relativeLuminance(channels) {
+  const [r, g, b] = channels.map((channel) => {
+    const value = channel / 255;
+    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+
+function applyAccent() {
+  const d = cfg.display || {};
+  const accents = shownWallpaper?.accents;
+  const wallpaperRgb = d.wallpaper?.autoAccent === true
+    ? hexToRgb(accents?.get(d.wallpaper.accentScheme) ?? accents?.get('tonal-spot')) : null;
+  DEFAULT_AMBIENT = wallpaperRgb || hexToRgb(d.accent) || DEFAULT_ACCENT_RGB;
+  const root = document.documentElement.style;
+  const accentChannels = DEFAULT_AMBIENT.split(', ').map(Number);
+  const lightAccent = relativeLuminance(accentChannels) >= .18;
+  root.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
+  root.setProperty('--accent-rgb', DEFAULT_AMBIENT);
+  root.setProperty('--accent-ink', lightAccent ? '#000' : '#fff');
+  document.body.classList.toggle('wallpaper-theme', wallpaperRgb !== null);
+  if (wallpaperRgb) root.setProperty('--wallpaper-rgb', wallpaperRgb);
+  else root.removeProperty('--wallpaper-rgb');
+  const channels = wallpaperRgb?.split(', ').map(Number);
+  for (const [name, base, tint] of wallpaperTones) {
+    if (channels) root.setProperty(name, channels.map((channel) => Math.round(base + channel * tint)).join(', '));
+    else root.removeProperty(name);
+  }
+  setAmbient(currentArtColor);
+
+  const themedMetrics = wallpaperRgb !== null || DEFAULT_AMBIENT !== DEFAULT_ACCENT_RGB;
+  const readableAccent = lightAccent ? accentChannels : accentChannels.map((channel) => Math.round(150 + .4 * channel));
+  const nextTint = themedMetrics ? readableAccent.join(', ') : null;
+  if (metricTint !== nextTint) {
+    metricTint = nextTint;
+    metricColors.clear();
+    emit('theme');
+  }
+}
+
+async function sampleWallpaper(picture) {
+  if (cfg.display?.wallpaper?.autoAccent !== true || picture.accents !== undefined || !picture.image.naturalWidth) return;
+  picture.accents = null;
+  try {
+    const { wallpaperAccents } = await import('./wallpaper-palette.js');
+    if (shownWallpaper !== picture) return;
+    picture.accents = wallpaperAccents(picture.image);
+    applyAccent();
+  } catch (_) {} // keep the configured accent if image sampling is unavailable
+}
+
 function applyWallpaper(w = {}) {
   const rev = cfg.wallpaperRev ?? null;
-  let el = document.getElementById('wallpaper');
-  document.body.classList.toggle('has-wallpaper', rev != null);
-  if (rev == null) { el?.remove(); wallpaperRev = null; return; }
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'wallpaper';
-    el.setAttribute('aria-hidden', 'true');
-    document.body.prepend(el);
+  let layer = document.getElementById('wallpaper');
+  if (rev == null) {
+    layer?.remove();
+    wallpaper = shownWallpaper = null;
+    document.body.classList.remove('has-wallpaper');
+    return;
+  }
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'wallpaper';
+    layer.hidden = true;
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.prepend(layer);
+  }
+  if (rev === shownWallpaper?.rev) {
+    wallpaper = shownWallpaper;
+  } else if (rev !== wallpaper?.rev || wallpaper.failed) {
+    const image = document.createElement('img');
+    image.alt = '';
+    const picture = { rev, image };
+    wallpaper = picture;
+    image.addEventListener('error', () => { picture.failed = true; });
+    image.addEventListener('load', () => {
+      if (wallpaper !== picture) return;
+      shownWallpaper = picture;
+      layer.replaceChildren(image);
+      layer.hidden = false;
+      document.body.classList.add('has-wallpaper');
+      applyAccent();
+      sampleWallpaper(picture);
+    });
+    image.src = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}`;
   }
   const num = (v, def, max) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(0, +v)) : def);
-  el.style.setProperty('--wp-dim', String(num(w.dim, 45, 90) / 100));
-  el.style.setProperty('--wp-blur', `${num(w.blur, 0, 20)}px`);
-  if (rev !== wallpaperRev) {
-    el.style.backgroundImage = `url("${API}/wallpaper?v=${encodeURIComponent(String(rev))}")`;
-    wallpaperRev = rev;
-  }
+  const strength = num(w.filterAmount, 50, 100);
+  const blur = Math.max(num(w.blur, 0, 20), w.filter === 'frosted' ? strength / 5 : 0);
+  layer.dataset.filter = w.filter || 'none';
+  layer.style.setProperty('--wp-dim', String(num(w.dim, 45, 90) / 100));
+  layer.style.setProperty('--wp-blur', `${blur}px`);
+  layer.style.setProperty('--wp-strength', String(strength / 100));
+  layer.style.setProperty('--wp-gray', w.filter === 'grayscale' ? `${strength}%` : '0%');
+  if (shownWallpaper) sampleWallpaper(shownWallpaper);
 }
 
 export function applyDisplay() {
@@ -3259,14 +3367,10 @@ export function applyDisplay() {
   LOCALE = I18n ? I18n.getLocale() : 'en-GB';
   I18n?.applyDom();
   // theme and accent apply in the preview and the browser too
-  document.body.dataset.theme = ['amoled', 'midnight', 'warm', 'graphite'].includes(d.theme) ? d.theme : 'default';
-  const accent = hexToRgb(d.accent);
-  const before = DEFAULT_AMBIENT;
-  DEFAULT_AMBIENT = accent || '45, 212, 191';
-  document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
+  document.body.dataset.theme = ['amoled', 'midnight', 'warm', 'graphite', 'bing'].includes(d.theme) ? d.theme : 'default';
   artTint = d.artTint !== false;
-  if (before !== DEFAULT_AMBIENT || !artTint) setAmbient(artTint ? currentArtColor : null);
   applyWallpaper(d.wallpaper);
+  applyAccent();
   if (langChanged) { buildLayout(); renderApproval(); }
   renderRulesBtn();
   if (PREVIEW || !bridge) return;
@@ -3312,6 +3416,7 @@ export async function loadConfig() {
       }
       loadWeather();
     }
+    if (wallpaper?.failed) applyWallpaper(cfg.display?.wallpaper);
   } catch (_) {}
 }
 
@@ -3452,7 +3557,8 @@ export function applyState(s, replayGen = null) {
   D.state = s;
   media = mediaFrom(media, shownMedia);
   setOnline(true);
-  if (s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
+  if ((s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion)
+      || (s.wallpaperRev != null && s.wallpaperRev !== cfg.wallpaperRev)) loadConfig();
   if (s.pushVersion !== undefined && s.pushVersion !== pushVersion) loadPush();
   if (fresh) {
     if (s.ts != null) { stateTs = s.ts; stateTsAt = Date.now(); }

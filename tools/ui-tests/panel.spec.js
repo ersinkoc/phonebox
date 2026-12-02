@@ -395,6 +395,7 @@ test('a high-risk prompt needs a second tap on Allow, and Always asks twice too'
   await allow.click();
   await expect(prompt).toBeVisible(); // the card stays: the tap only armed the gate
   await expect(allow).toContainText('Tap again to confirm');
+  await expect(allow).toHaveCSS('background-color', 'rgba(239, 68, 68, 0.2)');
   await page.waitForTimeout(500);
   await allow.click();
   await expect(prompt).toBeHidden(); // the second tap answers
@@ -409,6 +410,7 @@ test('a high-risk prompt needs a second tap on Allow, and Always asks twice too'
   await always.click();
   await expect(prompt).toBeVisible();
   await expect(always).toContainText('Tap again to confirm');
+  await expect(always).toHaveCSS('background-color', 'rgba(239, 68, 68, 0.2)');
   await page.waitForTimeout(500);
   await always.click();
   await expect(prompt).toBeHidden();
