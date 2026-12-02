@@ -118,6 +118,8 @@ public class SettingsSecretsTests
     [InlineData("http://ha.local:8123", "http://ha.local:8124", false)]
     [InlineData("http://user@ha.local", "http://USER@ha.local", false)]
     [InlineData("not a url", "NOT A URL", false)]
+    [InlineData("http://ha.local/?tenant=a", "http://ha.local/?tenant=a/", false)] // a / in the query is part of it
+    [InlineData("http://ha.local/api/?x=1", "http://ha.local/api?x=1", true)] // a / at the end of the path is not
     public void OnlyTheSchemeAndHostIgnoreLetterCase(string a, string b, bool same) =>
         Assert.Equal(same, SettingsSecrets.SameAddress(a, b));
 

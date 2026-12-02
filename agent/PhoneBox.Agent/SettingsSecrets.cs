@@ -78,19 +78,19 @@ internal static class SettingsSecrets
     /// <summary>
     /// Whether two addresses are the same destination: the scheme and the host in any letter case (DNS ignores it), the
     /// port, and the user part, path and query exactly, since a server can tell those apart. Spaces around it and a
-    /// trailing / don't count.
+    /// trailing / at the end of the path don't count; one in the query does.
     /// </summary>
     internal static bool SameAddress(string? a, string? b)
     {
-        static string Of(string? s) => (s ?? "").Trim().TrimEnd('/');
-        string x = Of(a), y = Of(b);
+        string x = (a ?? "").Trim(), y = (b ?? "").Trim();
         if (!Uri.TryCreate(x, UriKind.Absolute, out var ux) || !Uri.TryCreate(y, UriKind.Absolute, out var uy))
-            return string.Equals(x, y, StringComparison.Ordinal);
+            return string.Equals(x.TrimEnd('/'), y.TrimEnd('/'), StringComparison.Ordinal);
         return string.Equals(ux.Scheme, uy.Scheme, StringComparison.OrdinalIgnoreCase)
             && string.Equals(ux.IdnHost, uy.IdnHost, StringComparison.OrdinalIgnoreCase)
             && ux.Port == uy.Port
             && string.Equals(ux.UserInfo, uy.UserInfo, StringComparison.Ordinal)
-            && string.Equals(ux.PathAndQuery.TrimEnd('/'), uy.PathAndQuery.TrimEnd('/'), StringComparison.Ordinal);
+            && string.Equals(ux.AbsolutePath.TrimEnd('/'), uy.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal)
+            && string.Equals(ux.Query, uy.Query, StringComparison.Ordinal);
     }
 
     /// <summary>Whether the JSON gives section.field a value other than null, with names in any letter case, as the settings are read.</summary>
