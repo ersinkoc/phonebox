@@ -124,7 +124,10 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
             foreach (var alt in clis.Where(c => c != cli))
             {
                 var altFmt = FormatArg(alt);
-                var res = await Exec(alt, ct, "ps", "-a", "--format", altFmt);
+                (int Code, string Out, string Err) res;
+                // one that hangs or fails is a command with no containers: docker's answer still stands
+                try { res = await Exec(alt, ct, "ps", "-a", "--format", altFmt); }
+                catch (Exception) when (!ct.IsCancellationRequested) { continue; }
                 if (res.Code != 0) continue;
                 var altList = ParseContainers(res.Out, _stats);
                 if (altList.Count == 0) continue;

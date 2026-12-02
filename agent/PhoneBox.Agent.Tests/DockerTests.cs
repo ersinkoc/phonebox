@@ -222,6 +222,28 @@ public class DockerTests
     }
 
     [Fact]
+    public async Task AnOtherCommandThatHangsLeavesDockersEmptyAnswer()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-docker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var mon = TwoClis(dir, (cli, args) => (cli, args) switch
+            {
+                ("docker", ["ps", ..]) => (0, "", ""),
+                ("podman", ["ps", ..]) => throw new OperationCanceledException("simulated podman timeout"),
+                _ => (1, "", "unexpected"),
+            });
+            var snap = await mon.SnapshotAsync();
+            Assert.True(snap.Available);
+            Assert.Null(snap.Error);
+            Assert.Empty(snap.Containers);
+            Assert.NotEqual(0, snap.Updated);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public async Task NoContainersAnywhereIsAnEmptyListNotAnError()
     {
         var dir = Path.Combine(Path.GetTempPath(), "phonebox-docker-" + Guid.NewGuid().ToString("N"));
