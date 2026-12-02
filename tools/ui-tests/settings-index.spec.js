@@ -433,6 +433,51 @@ test('opening a deep link expands its collapsed area', async ({ page }) => {
   await expect(card(page, 'mqtt')).toBeVisible();
 });
 
+test('opening a setting in a closed area shows it open for that visit only', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  const layout = page.locator('#idx-toggle-layout');
+  await layout.click();
+  await expect(layout).toHaveAttribute('aria-expanded', 'false');
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('pb-settings-index-collapsed') || '[]'));
+  // plain /settings/ lands on the Pages editor, inside Layout
+  await page.goto('/settings/');
+  await expect(layout).toHaveAttribute('aria-expanded', 'true');
+  expect(await stored()).toContain('layout');
+  await page.goto('/settings/#s/device/display');
+  await expect(layout).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  await settled(page);
+  await expect(layout).toHaveAttribute('aria-expanded', 'false');
+  expect(await stored()).toContain('layout');
+});
+
+test('an area shown for the open setting can still be closed and opened', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  const connections = page.locator('#idx-toggle-connections');
+  await connections.click();
+  await page.goto('/settings/#s/connections/mqtt');
+  await expect(connections).toHaveAttribute('aria-expanded', 'true');
+  await connections.click();
+  await expect(connections).toHaveAttribute('aria-expanded', 'false');
+  await connections.click();
+  await expect(connections).toHaveAttribute('aria-expanded', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pb-settings-index-collapsed') || '[]')))
+    .not.toContain('connections');
+});
+
+test('an area name matches only from the start of a word, so a value filter keeps working', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  await settled(page);
+  const filter = page.locator('#idxFilter');
+  // "Connections" contains "on", but that must not list every Connections row
+  await filter.fill('on');
+  await expect(page.locator('#nav a[data-slug="mqtt"]')).toBeHidden();
+  await filter.fill('conn');
+  await expect(page.locator('#nav a[data-slug="mqtt"]')).toBeVisible();
+});
+
 test('a language change keeps the scroll and the field', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/settings/#s/connections/mqtt');

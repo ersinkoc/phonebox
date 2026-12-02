@@ -5273,6 +5273,9 @@ const LAYOUT_ROWS = ['pages', 'shortcuts', 'rules'];
 const LEGACY_ROWS = ['webhooks', 'general', 'advanced'];
 const INDEX_COLLAPSED_KEY = 'pb-settings-index-collapsed';
 const collapsedIndexGroups = new Set();
+// The closed area that holds the open setting, shown open for this visit only: opening a setting never rewrites what
+// the reader chose to close.
+let revealedIndexGroup = '';
 try {
   const stored = JSON.parse(localStorage.getItem(INDEX_COLLAPSED_KEY) || '[]');
   if (Array.isArray(stored)) for (const id of stored) if (typeof id === 'string') collapsedIndexGroups.add(id);
@@ -5349,7 +5352,9 @@ function indexGroup(id, title, more = false) {
     id: 'idx-toggle-' + id, 'aria-controls': items.id }, title);
   toggle.addEventListener('click', () => {
     const query = $('idxFilter')?.value || '';
-    setIndexCollapsed(id, !collapsedIndexGroups.has(id));
+    const open = toggle.getAttribute('aria-expanded') !== 'false';
+    if (revealedIndexGroup === id) revealedIndexGroup = '';
+    setIndexCollapsed(id, open);
     filterIndex(query);
   });
   const group = h('div', { class: more ? 'idx-rest' : 'idx-group' }, toggle, items);
@@ -5420,9 +5425,9 @@ function markIndex({ reveal = true } = {}) {
   if (row && reveal) {
     const group = row.closest('[data-area]');
     const query = $('idxFilter')?.value || '';
-    if (group && collapsedIndexGroups.has(group.dataset.area) && !query.trim()) {
-      setIndexCollapsed(group.dataset.area, false);
-      filterIndex(query);
+    if (!query.trim()) {
+      const area = group && collapsedIndexGroups.has(group.dataset.area) ? group.dataset.area : '';
+      if (area !== revealedIndexGroup) { revealedIndexGroup = area; filterIndex(query); }
     }
     if (!row.hidden && !row.closest('[hidden]')) revealIndexRow(row);
   }
@@ -5447,7 +5452,8 @@ function filterIndex(query) {
   document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
     let visible = 0;
     const toggle = group.firstElementChild;
-    const matchesGroup = (toggle.textContent || '').toLowerCase().includes(needle);
+    // an area's name matches only from the start of one of its words, so "on" doesn't list every Connections row
+    const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
       const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle));
@@ -5455,7 +5461,7 @@ function filterIndex(query) {
       if (hit) visible++;
     });
     group.hidden = visible === 0;
-    const expanded = !!needle || !collapsedIndexGroups.has(group.dataset.area);
+    const expanded = !!needle || group.dataset.area === revealedIndexGroup || !collapsedIndexGroups.has(group.dataset.area);
     // Keep matches open during search and preserve the manual state for when the filter clears.
     toggle.setAttribute('aria-expanded', String(expanded));
     toggle.disabled = !!needle;
