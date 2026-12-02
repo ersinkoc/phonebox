@@ -172,6 +172,8 @@ W.spectrum = {
       // showing stops its loop and starts flat when it shows again (the next frame's update() kicks it)
       if (!shows(me)) { level.fill(0); peak.fill(0); target.fill(0); last = 0; draw(); return; }
       if (eInk) {
+        // frames stopped (agent gone, capture off): the bars go flat, as they fall in the other modes
+        if (Date.now() - (D.spectrumAt || 0) > 600) target.fill(0);
         level.set(target);
         peak.set(target);
         last = 0;
@@ -200,6 +202,8 @@ W.spectrum = {
     const hint = setInterval(() => {
       if (!box.isConnected) return clearInterval(hint);
       const stale = Date.now() - (D.spectrumAt || 0) > 3000;
+      // e-ink draws only when a frame comes: once they stop, draw once more so lit bars don't stay on screen
+      if (eInk && Date.now() - (D.spectrumAt || 0) > 600 && level.some((v) => v > 0)) kick();
       msg.textContent = t(D.spectrumShown === false ? 'w.spectrum.save' : D.spectrumOk === false ? 'w.spectrum.unavailable' : 'w.spectrum.waiting');
       msg.hidden = !stale;
     }, 1000);

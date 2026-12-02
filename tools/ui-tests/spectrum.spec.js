@@ -162,3 +162,17 @@ test('e-ink draws the spectrum at most once every five seconds', async ({ page }
   expect(draws.slice(1).every((time, index) => time - draws[index] >= 4980)).toBe(true);
   expect(await lit(page)).toBeGreaterThan(500);
 });
+
+test('e-ink clears the bars once the frames stop', async ({ page }) => {
+  await page.clock.install();
+  await show(page, {}, { w: 12, h: 3 }, { eInk: true });
+  await page.clock.runFor(6000);
+  expect(await lit(page)).toBeGreaterThan(500);
+  // the agent stops answering with bands (capture off, connection gone)
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, ...rest) => String(url).includes('/spectrum') ? Promise.reject(new Error('gone')) : original(url, ...rest);
+  });
+  await page.clock.runFor(6000);
+  expect(await lit(page)).toBe(0);
+});
