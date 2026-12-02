@@ -189,6 +189,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Claude quota card when the sign-in has ended** ([#1121](https://github.com/ersinkoc/phonebox/issues/1121)):
+  past the sign-in's own end (`loginExpiresAt`), the card says to sign in to Claude Code again instead of waiting
+  for Claude Code to run, and a tap on the card reads the usage again without waiting for the next poll. PhoneBox
+  still never renews the token, nor asks Claude Code to.
 - **A sound for notifications** ([#1126](https://github.com/ersinkoc/phonebox/issues/1126)): an option, off by
   default, next to the finish and approval sounds, with the same chime and volume and silent on the night screen;
   then a `sound` field in `POST /api/notify` and a sound box on `notify` rules, so only some notifications chime.
