@@ -154,6 +154,7 @@ AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
+AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
 builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
@@ -405,6 +406,11 @@ app.MapGet("/api/update", (UpdateService upd, ConfigStore cfg, HttpRequest req) 
 app.MapPost("/api/phone/install", async (UpdateService upd) =>
     await upd.InstallAppAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
+// Settings › Updates › See changelog (local only, like the other update routes: not on the phone's allow-lists)
+app.MapGet("/api/update/changelog", async (UpdateService upd, HttpRequest req, CancellationToken ct) =>
+    await upd.ChangelogAsync(!RequestGate.IsIosApp(req.Headers), ct) is { } changelog
+        ? Results.Json(changelog)
+        : Results.Json(new { error = "Could not read the release notes from GitHub." }, statusCode: StatusCodes.Status502BadGateway));
 app.MapPost("/api/update/apply", (UpdateService upd) => { _ = Task.Run(() => upd.ApplyAsync()); return Results.Accepted(); });
 
 app.MapPost("/api/restart", (IHostApplicationLifetime life) =>
@@ -456,6 +462,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
     KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
+    BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -485,6 +492,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // and for the Klipper printers' API keys, each kept only for the printer at the address it was saved for
     if (KlipperConfig.KeepApiKeys(proposed, cfg.Get().Klipper))
+    // and for the Bambu printers' access codes, each kept only for the printer at the address it was saved for
+    if (BambuConfig.KeepAccessCodes(proposed, cfg.Get().Bambu))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -779,6 +788,12 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
     Results.Json(new { enabled = cfg.Get().Klipper.Enabled, printers = klipper.Snapshot() }));
 app.MapPost("/api/klipper/test", async (KlipperPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await KlipperMonitor.TestTypedAsync(body, cfg.Get().Klipper, ct)));
+// Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never
+// the address, the serial number or the access code). The test, which reads the printer's certificate to pin it, stays local.
+app.MapGet("/api/bambu", (BambuMonitor bambu, ConfigStore cfg) =>
+    Results.Json(new { enabled = cfg.Get().Bambu.Enabled, printers = bambu.Snapshot() }));
+app.MapPost("/api/bambu/test", async (BambuPrinter body, ConfigStore cfg, CancellationToken ct) =>
+    Results.Json(await BambuMonitor.TestAsync(BambuConfig.ForTest(body, cfg.Get().Bambu), ct)));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 
@@ -890,6 +905,13 @@ app.MapGet("/api/slack/scopes", (SlackMonitor slack, HttpResponse res) =>
 {
     res.Headers.CacheControl = "no-store";
     return Results.Json(new { extraScopes = slack.ExtraScopes() });
+});
+// The widget's refresh button: see SlackMonitor.Refresh.
+app.MapPost("/api/slack/refresh", (SlackMonitor slack, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var (accepted, retryIn, @checked) = slack.Refresh();
+    return Results.Json(new { accepted, retryIn, @checked });
 });
 
 // Steam library from Steam's own files on this computer (no API key, no account): installed games, covers, the game
