@@ -2427,6 +2427,53 @@ export function pump() {
   renderNav(req);
 }
 
+// ---------------------------------------------------------------- automatic rotation (Settings › Display › Page switching)
+// The panel steps through its own pages on its own: unlike rules and webhooks it never queues a request,
+// so a step that cannot happen now is skipped instead of waiting. Each step scrolls directly: no countdown
+// card, no vibration, no waking a dimmed panel, and it does not count as touching the panel.
+let rotAt = Date.now();
+function rotationPages() {
+  const ids = pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id);
+  const want = dsp().rotationPages;
+  // An explicit selection keeps the configured order; without one the panel order wins.
+  const list = want && want.length ? want.filter((id) => ids.includes(id)) : ids;
+  return list.length >= 2 ? list : null;
+}
+/** The next page id to step to, or null when a step would have to wait: it is skipped, never queued. */
+export function rotationDue(now = Date.now()) {
+  if (PREVIEW) return null;
+  const d = dsp();
+  if (!d.rotationEnabled) return null;
+  const sec = Math.min(3600, Math.max(5, +d.rotationSec || 10));
+  const dwell = d.minDwellSec ?? 15;
+  // paced by its own steps: the interval, or the minimum automatic-switch gap, whichever is longer
+  if (now - rotAt < Math.max(sec * 1000, dwell > 0 ? dwell * 1000 : 0)) return null;
+  if (pager.classList.contains('fade')) return null;
+  if (rulesPaused && rulesPaused > now) return null;
+  if (pagePaused) return null;
+  // like the idle return: a hold only counts on its page and within its own time
+  const maxHold = (d.holdMaxMin ?? 30) * 60_000;
+  if (ruleHold && curPage === ruleHold.page && (!maxHold || now - ruleHold.at < maxHold)) return null;
+  if (navQueue.length) return null;
+  if ($('approval') && !$('approval').hidden) return null;
+  if (sheet || !$('overview').hidden) return null;
+  if (nightOn) return null;
+  if (now - lastUserTouch < (d.touchGraceSec ?? 20) * 1000) return null;
+  const list = rotationPages();
+  if (!list) return null;
+  return list[(list.indexOf(pages[curPage]?.id) + 1) % list.length];
+}
+export function rotationTick(now = Date.now()) {
+  const id = rotationDue(now);
+  if (id == null) return false;
+  const i = pages.findIndex((p) => p.id === id);
+  if (i < 0 || i === curPage) return false;
+  rotAt = now;
+  goPage(i, true);
+  return true;
+}
+setInterval(rotationTick, 1000);
+
 let navShown = null;
 let navWoken = null; // the waiting request or the countdown that last brightened a dimmed panel
 function renderNav(req = null, why = '') {
@@ -2513,6 +2560,7 @@ export function onScroll() {
   if (!going || goingTo.page === p) goingTo = null;
   if (!going && prev >= 0) lastTouch = Date.now(); // a swipe (#1015); the panel's own switches leave the idle timer alone
   if (prev >= 0) openedOnHome = false;
+  rotAt = Date.now(); // a reached page, however it was reached, restarts the rotation interval
   if (prev >= 0 && pagePaused) setPagePaused(false, { feedback: false, resume: false });
   updateDots();
   flashTitle();
@@ -3271,8 +3319,16 @@ export function tick() {
   renderTorch();
   if (!PREVIEW && idleDue() && !navQueue.some((r) => r.kind === 'home')) {
     if (curPage === homeIndex()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // only a sheet to close
+    else if (rotationArmed()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // rotation keeps its own page
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
+/** Rotation is set to step on its own (single skips still apply per step). */
+function rotationArmed() {
+  if (PREVIEW) return false;
+  const d = dsp();
+  if (!d.rotationEnabled) return false;
+  return rotationPages() !== null;
+}
   applyBurnIn();
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
   applyPageBar();
