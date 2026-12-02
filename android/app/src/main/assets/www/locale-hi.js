@@ -1673,7 +1673,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "उद्धरण",
       "RAM": "RAM",
       "RAM used": "RAM प्रयोग में",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM, VRAM और डिस्क उपयोग बार, अपटाइम।",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "RAM, स्वैप, VRAM और डिस्क उपयोग बार, अपटाइम।",
       "Range": "सीमा",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "हाल ही के चेतावनी जब दोस्त ऑनलाइन आते हैं, खेलना शुरू करते हैं या ऑफ़लाइन जाते हैं. Steam चैट संदेश सार्वजनिक वेब API से उपलब्ध नहीं है.",
       "Recognize on the phone only (Android 12+, with its offline language)": "फोन पर सिर्फ पहचानें (Android 12+, अपनी ऑफ़लाइन भाषा के साथ)",

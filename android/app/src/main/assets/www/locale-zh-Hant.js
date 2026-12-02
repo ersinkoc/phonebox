@@ -1673,7 +1673,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "引用",
       "RAM": "RAM",
       "RAM used": "RAM 用過",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM 和磁碟使用條, 正常執行時間。",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "RAM、交換空間、VRAM 和磁碟使用條，以及運行時間。",
       "Range": "範圍",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "好友上線、開始遊戲或下線時的近期提醒。公開 Web API 不提供 Steam 聊天訊息。",
       "Recognize on the phone only (Android 12+, with its offline language)": "只能在電話上辨識 (Android 12+, 有離線語言)",

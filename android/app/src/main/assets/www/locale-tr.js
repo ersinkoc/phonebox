@@ -1026,7 +1026,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Alıntı",
       "RAM": "RAM",
       "RAM used": "RAM kullanıldı",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM ve disk kullanım barları, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "RAM, takas, VRAM ve disk kullanım çubukları, çalışma süresi.",
       "Range": "Araç",
       "Recognize on the phone only (Android 12+, with its offline language)": "Sadece telefonda tanı (Android 12+, çevrimdışı diliyle)",
       "Recording, pause and stream controls with elapsed time.": "Kayıt, durdur ve geçen zamanla akışı kontrol.",

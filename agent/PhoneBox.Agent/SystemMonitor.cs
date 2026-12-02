@@ -97,9 +97,19 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 UptimeSec: Environment.TickCount64 / 1000,
                 Gpus: gpus,
                 CpuPower: _cpuPower,
-                SwapUsedGb: swapTotal > 0 ? Math.Round(swapUsed / Gb, 1) : null,
-                SwapTotalGb: swapTotal > 0 ? Math.Round(swapTotal / Gb, 1) : null));
+                SwapUsedGb: SwapGb(swapUsed, swapTotal).Used,
+                SwapTotalGb: SwapGb(swapUsed, swapTotal).Total));
         }
+    }
+
+    /// <summary>Swap in GB for the panel, or nulls without swap. Checked before rounding and rounded to 0.01 GB, with at
+    /// least 0.01 GB in total, so a small swap (32 MiB) is not "No swap" and a 0.5 GB one doesn't move in 20 % steps.</summary>
+    internal static (double? Used, double? Total) SwapGb(double usedBytes, double totalBytes)
+    {
+        if (!(totalBytes > 0)) return (null, null);
+        const double Gb = 1024d * 1024 * 1024;
+        var total = Math.Max(0.01, Math.Round(totalBytes / Gb, 2));
+        return (Math.Clamp(Math.Round(usedBytes / Gb, 2), 0, total), total);
     }
 
     private Task GpuLoop(CancellationToken ct)
