@@ -189,6 +189,15 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Open a YouTube video on the phone** ([#1130](https://github.com/ersinkoc/phonebox/issues/1130)): a bridge call
+  `openYouTubeVideo(key, videoId)` in the Android app on the pattern of #825: an 11-character id checked against a
+  fixed pattern, the address built by the app, `ACTION_VIEW` only on a tap; plain text in desktop panels, the
+  editor preview and iOS.
+- **The PC's screen in the Camera widget** ([#1131](https://github.com/ersinkoc/phonebox/issues/1131)): a camera
+  source that captures this computer's desktop (Windows, ffmpeg `gdigrab`, no RTSP server or network) through the
+  existing camera path, kept alive by `CameraFeeds`. Off by default behind its own switch, a visible sign on the
+  panel while the screen is shown, not over Wi-Fi unless that is allowed separately, and a PRIVACY row: everything
+  on the screen reaches the phone.
 - **Claude quota card when the sign-in has ended** ([#1121](https://github.com/ersinkoc/phonebox/issues/1121)):
   past the sign-in's own end (`loginExpiresAt`), the card says to sign in to Claude Code again instead of waiting
   for Claude Code to run, and a tap on the card reads the usage again without waiting for the next poll. PhoneBox
