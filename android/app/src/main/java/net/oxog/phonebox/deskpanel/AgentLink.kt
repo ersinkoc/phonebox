@@ -735,7 +735,7 @@ class AgentLink(private val context: Context) {
             background.execute {
                 val logged = HashSet<String>() // each kind of failure once per burst, not once per packet
                 val failed = { e: Exception ->
-                    if (logged.add(e.javaClass.name + e.message)) android.util.Log.w("PhoneBox", "wake: a packet could not be sent: $e")
+                    if (logged.add(e.javaClass.name + e.message)) android.util.Log.w("PhoneBox", "wake: a send attempt failed: $e")
                 }
                 val sent = WakePacket.burst(macs, targets.map { it.first }, send = { link, target, packet ->
                     val network = networks.getValue(link)
