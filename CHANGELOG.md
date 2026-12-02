@@ -27,6 +27,13 @@
   the rest; when the light fell fast, the last reading (0 lux) was dropped and none came after it, so the panel never
   saw the room go dark. The latest held-back reading is now sent once its time comes, and the same goes for the light
   coming back (#1063, report by [amirabasalinaghi](https://github.com/amirabasalinaghi)).
+- **WorkBuddy on the phone** (Settings › General › WorkBuddy, off by default): share task progress (`3/7`)
+  and last-turn change counts (`3 files · +127 −40`) in AI sessions. A small status light appears in the widget
+  header when WorkBuddy sessions and progress sharing are enabled. The separate **Show step and file names
+  (they are read from your chat)** switch shares those names; without it only the counts go out. `models.json`
+  is never opened. The finish and failed toasts only fire when the WorkBuddy file has an explicit completion
+  state; with WorkBuddy 5.11.3 the rows are busy or unknown, which the panel says honestly, and reliable finish
+  detection has its own line on the roadmap (#853, [elong365](https://github.com/elong365)).
 
 ## 0.10.6 — 2026-12-02
 
