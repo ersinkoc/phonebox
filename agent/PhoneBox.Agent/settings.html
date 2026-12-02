@@ -5154,15 +5154,21 @@ function mdBlocks(md) {
     if (!line.trim()) cur = null;
     else if ((m = /^ {0,3}#{1,6} +(.*)$/.exec(line))) { blocks.push({ tag: 'h5', text: m[1] }); cur = null; }
     else if (/^ {0,3}(?:-{3,}|\*{3,}|_{3,}) *$/.test(line)) { blocks.push({ tag: 'hr' }); cur = null; }
-    else if ((m = /^ {0,3}[-*+] +(.*)$/.exec(line))) blocks.push(cur = { tag: 'li', text: m[1] });
+    else if ((m = /^( *)[-*+] +(.*)$/.exec(line)) && (m[1].length <= 3 || (cur && cur.tag !== 'p'))) {
+      // an item indented under another item is nested one level (deeper ones stay at that level)
+      const nested = m[1].length >= 2 && cur && cur.tag !== 'p';
+      blocks.push(cur = { tag: nested ? 'li2' : 'li', text: m[2] });
+    }
     else if (cur) cur.text += ' ' + line.trim(); // an indented continuation, or the next line of a paragraph
     else blocks.push(cur = { tag: 'p', text: line.trim() });
   }
   const out = [];
-  let ul = null;
+  let ul = null, sub = null;
   for (const b of blocks) {
-    const e = b.tag === 'hr' ? h('hr') : h(b.tag, {}, mdInline(b.text));
-    if (b.tag !== 'li') { ul = null; out.push(e); } else { if (!ul) out.push(ul = h('ul')); ul.append(e); }
+    const e = b.tag === 'hr' ? h('hr') : h(b.tag === 'li2' ? 'li' : b.tag, {}, mdInline(b.text));
+    if (b.tag === 'li2' && ul?.lastElementChild) { if (!sub) ul.lastElementChild.append(sub = h('ul')); sub.append(e); }
+    else if (b.tag === 'li' || b.tag === 'li2') { sub = null; if (!ul) out.push(ul = h('ul')); ul.append(e); }
+    else { ul = sub = null; out.push(e); }
   }
   return out;
 }
@@ -5194,6 +5200,9 @@ async function openChangelog() {
         date && !isNaN(date) ? h('small', { class: 'hint' }, date.toLocaleDateString(lang)) : null),
       ...mdBlocks(rel.notes));
   }) : [h('p', { class: 'hint' }, t('s.upd.changelogNone'))]));
+  // the dialog shows the newest 30; the rest are on the releases page
+  const older = r.more && httpsUrl(r.releasesUrl);
+  if (older) body.append(h('p', { class: 'hint' }, h('a', { href: older, target: '_blank', rel: 'noopener noreferrer' }, t('s.upd.changelogOlder'))));
 }
 $('updChangelog').onclick = openChangelog;
 $('lanRegen').onclick = () => {
