@@ -39,7 +39,9 @@ static class TestPorts
                 var listener = new HttpListener();
                 listener.Prefixes.Add($"http://127.0.0.1:{port}/");
                 try { listener.Start(); return listener; }
-                catch (HttpListenerException ex) when (ex.NativeErrorCode is 48 or 98 or 10048 or 183)
+                // the port went to something else between Free() and Start(): any failure to start tries another one.
+                // macOS's managed listener reports "Address already in use" with a code none of 48, 98, 10048 or 183
+                catch (HttpListenerException)
                 {
                     try { listener.Close(); } catch (HttpListenerException) { }
                 }
