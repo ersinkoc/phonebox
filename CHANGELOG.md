@@ -54,6 +54,11 @@
 - Note widget: the editor opens at the top of the screen, and on a phone in landscape it is compact (three lines
   beside the buttons), so the on-screen keyboard no longer covers it (#1110, report by
   [Varucard](https://github.com/Varucard)).
+- Linux Now Playing: a live stream in Chromium (a YouTube live, for example) shows the live screen, with no times and
+  no seeking, instead of a timeline that jumped back every few seconds. Chromium reports such a stream's length as
+  "no end" (#1113, report by [claytonweme](https://github.com/claytonweme)).
+- Community add-ons: PhoneBox Reminders (Windows), reminders written in a note on the panel (#1114,
+  [Varucard](https://github.com/Varucard)).
 - Shortcut icons: an `.exe` or `.lnk` on a OneDrive-synced Desktop gets its icon; only App Execution Alias stubs are
   refused (#962, [susantedit](https://github.com/susantedit)).
 - Media remote: a **Show media sources** option (off by default) puts a row of letter badges for the players the
