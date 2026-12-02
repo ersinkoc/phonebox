@@ -3185,7 +3185,8 @@ window.onAndroidSensor = (kind, value) => {
     lux = +value;
     // dark room: below 3 lux for 30 s; light again above 15 lux
     if (lux < 3) { darkSince = darkSince || Date.now(); } else darkSince = 0;
-    if (darkRoom && lux > 15) darkRoom = false;
+    // the flashlight's own light is not the room's: it must not end the dark room's night screen it lights
+    if (darkRoom && lux > 15 && !torchOn) darkRoom = false;
     applyBrightness();
   } else if (kind === 'proximity' && value === true && cfg.display?.proximityWake !== false && (nightOn || dimmed)) {
     undim();

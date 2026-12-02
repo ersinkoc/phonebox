@@ -114,3 +114,26 @@ test('the flashlight goes out when the night screen ends', async ({ page }) => {
   await expect(page.locator('#torch')).toBeHidden();
   expect(await calls(page)).toEqual([true, false]);
 });
+
+test("the flashlight's own light does not end a night screen that came from a dark room", async ({ page }) => {
+  await openNight(page);
+  // night from the dark room alone: the schedule no longer covers now
+  await page.evaluate(async () => {
+    const key = 'pb-demo-config';
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.night = { ...saved.night, start: '03:00', end: '04:00' };
+    saved.display = { ...(saved.display || {}), nightWhenDark: true };
+    localStorage.setItem(key, JSON.stringify(saved));
+    const panel = await import('/panel/main.js');
+    panel.cfg.night = saved.night;
+    panel.cfg.display = { ...panel.cfg.display, nightWhenDark: true };
+    window.onAndroidSensor('light', 1);
+  });
+  await page.clock.runFor(31_000);
+  await expect(page.locator('body')).toHaveClass(night);
+  await page.locator('#nTorch').click();
+  await page.evaluate(() => window.onAndroidSensor('light', 40)); // the flash lights the sensor
+  await page.clock.runFor(2_000);
+  await expect(page.locator('body')).toHaveClass(night);
+  expect(await calls(page)).toEqual([true]);
+});
