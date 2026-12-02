@@ -107,3 +107,22 @@ test('a pushed value in a Smart Stack keeps its level colour on the white theme'
   expect(colours.pushed).toBe('rgb(200, 0, 0)');
   expect(colours.plain).not.toBe('rgb(200, 0, 0)');
 });
+
+test('a playing radio card in a carousel gets the dark border on the white theme', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({
+    night: { enabled: false }, shortcuts: [], display: { theme: 'white' }, pages: [{ id: 'p', title: 'P', widgets: [] }],
+  })));
+  await page.goto('/panel/');
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'white');
+  const borders = await page.evaluate(() => {
+    const carousel = document.createElement('div');
+    carousel.className = 'radio-carousel';
+    carousel.innerHTML = '<div class="radio-card is-playing">a</div><div class="radio-card">b</div>';
+    document.body.append(carousel);
+    const [playing, idle] = carousel.querySelectorAll('.radio-card');
+    return { playing: getComputedStyle(playing).borderTopColor, idle: getComputedStyle(idle).borderTopColor };
+  });
+  expect(borders.playing).toBe('rgb(0, 0, 0)');
+  expect(borders.idle).not.toBe('rgb(0, 0, 0)');
+});
