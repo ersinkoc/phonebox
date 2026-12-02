@@ -56,7 +56,7 @@
   [Varucard](https://github.com/Varucard)).
 - Linux Now Playing: a live stream in Chromium (a YouTube live, for example) shows the live screen, with no times and
   no seeking, instead of a timeline that jumped back every few seconds. Chromium reports such a stream's length as
-  "no end" (#1113, report by [claytonweme](https://github.com/claytonweme)).
+  "no end" (#1113, #1115, [claytonweme](https://github.com/claytonweme)).
 - Community add-ons: PhoneBox Reminders (Windows), reminders written in a note on the panel (#1114,
   [Varucard](https://github.com/Varucard)).
 - Shortcut icons: an `.exe` or `.lnk` on a OneDrive-synced Desktop gets its icon; only App Execution Alias stubs are
