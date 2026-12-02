@@ -30,7 +30,8 @@ that changes the printer, so it cannot start, pause, stop or change a print.
 Up to four printers can be added. The printer has to be on your local network: a private IPv4 address (`10.x`,
 `172.16–31.x`, `192.168.x`), a link-local one, an IPv6 unique local one (`fd…`) or this computer. Any other address is
 refused, and so is a name that resolves to none of these, before anything is sent. **Test** says so for such an address,
-and saving leaves that printer out. When a name resolves to several local addresses, they are tried in turn.
+and saving leaves that printer out. When a name resolves to several local addresses, they are tried in turn. A name is
+looked up through this computer's DNS resolver first, which may be outside your network; an IP address needs no lookup.
 
 ### API key
 

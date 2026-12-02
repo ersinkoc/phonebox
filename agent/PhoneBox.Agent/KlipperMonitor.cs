@@ -70,10 +70,11 @@ internal static class KlipperReport
         var state = klippy is null or "ready" ? Text(ps, "state", 16) ?? "standby" : klippy;
         var printing = state is "printing" or "paused";
 
-        // progress: the slicer's own (M73, time based) when it sends one, else how far the file has been read
+        // progress: display_status's, which is the slicer's own (M73, time based) when it sends one and how far the file
+        // has been read otherwise; an M73 P0 is a real 0. virtual_sdcard only when display_status gives none
         var display = Num(Obj(status, "display_status"), "progress");
         var sd = Num(Obj(status, "virtual_sdcard"), "progress");
-        var p = display is > 0 ? display : sd;
+        var p = display ?? sd;
         p = p is { } v ? Math.Clamp(v, 0, 1) : null;
 
         double? elapsed = Num(ps, "print_duration");
@@ -283,9 +284,11 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
     internal sealed class NotLocalException() : IOException("not a local address");
 
     /// <summary>The widget's answer: every printer in the settings, in their order.</summary>
-    public IReadOnlyList<KlipperPrinterStatus> Snapshot()
+    public IReadOnlyList<KlipperPrinterStatus> Snapshot() => Snapshot(config.Get().Klipper);
+
+    /// <summary>The widget's answer for <paramref name="cfg"/>, the configuration the caller also reads its switch from.</summary>
+    public IReadOnlyList<KlipperPrinterStatus> Snapshot(KlipperConfig cfg)
     {
-        var cfg = config.Get().Klipper;
         return cfg.Printers.Select(p =>
         {
             var link = cfg.Enabled ? _links.GetValueOrDefault(Key(p)) : null;
@@ -401,7 +404,9 @@ public sealed class KlipperMonitor(ConfigStore config, ILogger<KlipperMonitor> l
                 link.ErrorKind = kind;
                 link.State = Error;
                 query = null; // a restarted printer may have other objects
-                lastFile = null;
+                lastFile = null; // and the file read again: its metadata is not carried over to an answer without one
+                file = null;
+                fileRetryAt = 0;
                 try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { return; }
                 wait = TimeSpan.FromSeconds(Math.Min(60, wait.TotalSeconds * 2));
             }

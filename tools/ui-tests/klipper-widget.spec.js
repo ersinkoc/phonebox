@@ -161,3 +161,24 @@ test('four printers in a 4 × 3 widget each keep their name, state and bar, and 
     await expect(c.locator('.kp-name')).toBeInViewport({ ratio: 1 });
   }
 });
+
+test('a Test answer for an address changed meanwhile is not shown, and an edited row shows no live state', async ({ page }) => {
+  await openSettings(page, [{ name: 'U1', host: '192.168.1.50', port: 7125 }]);
+  const row = page.locator('#klipperPrinters .klipper-printer');
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.releaseTest = null;
+    window.fetch = (url, ...rest) => String(url).includes('/api/klipper/test')
+      ? new Promise((resolve) => { window.releaseTest = () => resolve(original(url, ...rest)); })
+      : original(url, ...rest);
+  });
+  await row.getByRole('button', { name: 'Test' }).click();
+  await expect.poll(() => page.evaluate(() => typeof window.releaseTest)).toBe('function');
+  await row.locator('input[aria-label="IP address"], input[placeholder="IP address"]').first().fill('192.168.1.60');
+  await page.evaluate(() => window.releaseTest());
+  await page.waitForTimeout(300);
+  await expect(row.locator('.klipper-state')).toHaveText('');
+  // the live refresh (every 3 s) still reads the saved printer: it leaves the edited row alone
+  await page.waitForTimeout(3500);
+  await expect(row.locator('.klipper-state')).toHaveText('');
+});

@@ -3368,25 +3368,32 @@ const klipperTested = new WeakMap(); // row → when its test answered, so the l
 function renderKlipper() {
   const rows = cfg.klipper.printers ??= [];
   $('klipperPrinters').replaceChildren(...rows.map((p, i) => {
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; changed(); } });
+    // host, port or key typed in: until the next save the agent still reads the saved printer, so its live state and the
+    // answer of a test still running are not this row's (a save or Revert draws the rows again)
+    const edited = () => { row.klipperEdited = true; testRun++; state.textContent = ''; };
+    let testRun = 0;
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; if (key === 'host') edited(); changed(); } });
     const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 7125, placeholder: '7125', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
-      oninput: (e) => { p.port = Number(e.target.value) || 7125; changed(); } });
+      oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
     const saved = !!p.apiKeySet && p.apiKey !== '';
     const removed = !!p.apiKeySet && p.apiKey === '';
     const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
       placeholder: saved ? '••••••••' : t('s.klipper.key'), 'aria-label': t('s.klipper.key'), style: { flex: '1 1 140px', minWidth: '0' },
-      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; changed(); } });
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
     const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
     const state = h('span', { class: 'hint klipper-state', role: 'status' });
     const runTest = async () => {
       klipperTested.set(p, Date.now());
+      const run = ++testRun; // only the latest test of this row, for the address it was started with, writes its answer
       state.textContent = t('panel.connecting');
+      let text;
       try {
         const { apiKeySet, ...sent } = p; // a typed key goes along; otherwise the agent uses the stored one for this printer
         const r = await (await fetch('/api/klipper/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
-        state.textContent = r.ok ? t('s.klipper.testOk', { state: r.klippyState || '?', version: r.version || '?' }) : klipperError(r.errorKind);
-      } catch (_) { state.textContent = klipperError('other'); }
+        text = r.ok ? t('s.klipper.testOk', { state: r.klippyState || '?', version: r.version || '?' }) : klipperError(r.errorKind);
+      } catch (_) { text = klipperError('other'); }
+      if (run === testRun) state.textContent = text;
     };
     const row = h('div', { class: 'ha-row klipper-printer' },
       h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port, key,
@@ -3412,7 +3419,7 @@ async function renderKlipperState() {
     const r = await (await fetch('/api/klipper', { cache: 'no-store' })).json();
     for (const row of $('klipperPrinters').children) {
       const p = row.klipperPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
-      if (!p || !s || Date.now() - (klipperTested.get(p) || 0) < 15000) continue;
+      if (!p || !s || row.klipperEdited || Date.now() - (klipperTested.get(p) || 0) < 15000) continue;
       row.querySelector('.klipper-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? klipperError(s.errorKind) : '';
     }
   } catch (_) {}

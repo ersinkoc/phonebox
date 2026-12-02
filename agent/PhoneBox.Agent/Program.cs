@@ -778,7 +778,10 @@ app.MapPost("/api/mqtt/action/{id}", async (string id, string? widget, string? v
 // Klipper printers: each printer's name, the connection's state and its last state, for the Klipper printer widget (never
 // the address or the API key). The test, which asks the address typed in Settings, stays local.
 app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
-    Results.Json(new { enabled = cfg.Get().Klipper.Enabled, printers = klipper.Snapshot() }));
+{
+    var k = cfg.Get().Klipper; // one read: the switch and the printers come from the same save
+    return Results.Json(new { enabled = k.Enabled, printers = klipper.Snapshot(k) });
+});
 app.MapPost("/api/klipper/test", async (KlipperPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await KlipperMonitor.TestTypedAsync(body, cfg.Get().Klipper, ct)));
 // Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never

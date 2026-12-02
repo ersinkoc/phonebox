@@ -182,6 +182,47 @@ public sealed class KlipperTests : IDisposable
     }
 
     [Fact]
+    public void ARenamedPrinterNeverTakesAnotherPrintersName()
+    {
+        // "Spare" renamed to "Desk": it becomes "Desk 3", and the printer already called "Desk 2" keeps its name
+        var c = KlipperConfig.Normalized(new KlipperConfig
+        {
+            Printers = [new() { Name = "Desk", Host = "10.0.0.1" }, new() { Name = "Desk", Host = "10.0.0.2" }, new() { Name = "Desk 2", Host = "10.0.0.3" }],
+        });
+        Assert.Equal(["Desk", "Desk 3", "Desk 2"], c.Printers.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void ANameCutOnASpaceEndsWithoutIt()
+    {
+        var c = KlipperConfig.Normalized(new KlipperConfig { Printers = [new() { Name = new string('A', 39) + " B", Host = "10.0.0.1" }] });
+        Assert.Equal(new string('A', 39), c.Printers[0].Name);
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("\"yes\"", false)]
+    public void OnlyTrueTurnsThePrintersOn(string value, bool enabled)
+    {
+        var c = JsonSerializer.Deserialize<KlipperConfig>("{\"enabled\": " + value + "}", new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Assert.Equal(enabled, c.Enabled);
+    }
+
+    [Fact]
+    public void AnM73ProgressOfZeroIsZero()
+    {
+        // display_status reports the slicer's M73 P0; the file position is already 4 %
+        var status = JsonDocument.Parse("{\"print_stats\":{\"state\":\"printing\"},\"display_status\":{\"progress\":0},\"virtual_sdcard\":{\"progress\":0.04}}").RootElement.Clone();
+        Assert.Equal(0, KlipperReport.Parse(status, [], null, null, now: 1000)!.Percent);
+        // without display_status the file position is the progress
+        var bare = JsonDocument.Parse("{\"print_stats\":{\"state\":\"printing\"},\"virtual_sdcard\":{\"progress\":0.04}}").RootElement.Clone();
+        Assert.Equal(4, KlipperReport.Parse(bare, [], null, null, now: 1000)!.Percent);
+    }
+
+    [Fact]
     public void TwoPrintersAtOneAddressEachTestWithTheirOwnKey()
     {
         var stored = KlipperConfig.Normalized(new KlipperConfig
@@ -308,7 +349,7 @@ public sealed class KlipperTests : IDisposable
     {
         // a bare listener counts connections: the request names "printer.test" as its host, which an HTTP prefix on 127.0.0.1
         // refuses on Linux and macOS, and what matters here is only whether the agent connects at all
-        var tcp = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        using var tcp = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); // closed even when the setup fails
         tcp.Start();
         var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
         var accepted = 0;

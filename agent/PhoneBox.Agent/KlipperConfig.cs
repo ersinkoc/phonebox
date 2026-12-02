@@ -29,6 +29,8 @@ public sealed class KlipperConfig
     /// <summary>The longest printer name kept.</summary>
     internal const int MaxName = 40;
 
+    /// <summary>Only <c>true</c> turns it on; any other value a hand edit leaves turns it off.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Enabled { get; set; }
     public List<KlipperPrinter> Printers { get; set; } = [];
 
@@ -37,23 +39,29 @@ public sealed class KlipperConfig
     internal static KlipperConfig Normalized(KlipperConfig? c)
     {
         c ??= new();
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var list = new List<KlipperPrinter>();
         foreach (var p in c.Printers ?? [])
         {
             if (list.Count >= MaxPrinters) break;
-            if (p is null || Normalized(p) is not { } n) continue;
-            // two printers with one name could not be told apart by a widget: the later one gets a number, within the
-            // name's length, so the numbered name stays as it is on the next save (a widget may have saved it)
+            if (p is not null && Normalized(p) is { } n) list.Add(n);
+        }
+        // two printers with one name could not be told apart by a widget: the later one gets a number, within the
+        // name's length, so the numbered name stays as it is on the next save (a widget may have saved it). A number is
+        // never one another printer already has as its own name, or that printer would be renamed in turn
+        var reserved = new HashSet<string>(list.Select(n => n.Name ?? "Printer"), StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in list)
+        {
             var stem = n.Name ?? "Printer";
             var name = stem;
-            for (var i = 2; !names.Add(name); i++)
-            {
-                var suffix = $" {i}";
-                name = stem[..Math.Min(stem.Length, MaxName - suffix.Length)].TrimEnd() + suffix;
-            }
+            if (!names.Add(name))
+                for (var i = 2; ; i++)
+                {
+                    var suffix = $" {i}";
+                    name = stem[..Math.Min(stem.Length, MaxName - suffix.Length)].TrimEnd() + suffix;
+                    if (!reserved.Contains(name) && names.Add(name)) break;
+                }
             n.Name = name;
-            list.Add(n);
         }
         c.Printers = list;
         return c;
@@ -99,7 +107,7 @@ public sealed class KlipperConfig
     private static string? Clean(string? text, int max)
     {
         var t = new string((text ?? "").Where(ch => !char.IsControl(ch)).ToArray()).Trim();
-        return t.Length == 0 ? null : t.Length > max ? t[..max] : t;
+        return t.Length == 0 ? null : t.Length > max ? t[..max].TrimEnd() : t; // a cut can end on a space
     }
 
     /// <summary>The settings page's copy: each printer's "apiKeySet" instead of its key, as for the MQTT password.</summary>
