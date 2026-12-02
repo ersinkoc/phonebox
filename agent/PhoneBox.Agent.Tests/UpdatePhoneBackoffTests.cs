@@ -8,7 +8,7 @@ using Xunit;
 /// <summary>
 /// The once-a-minute updater and a phone whose app install failed: it waits longer after each failure, the longest at
 /// once for a refusal such as INSTALL_FAILED_USER_RESTRICTED (Xiaomi's Install via USB off), instead of installing again
-/// every minute. Update now never waits.
+/// every minute. Update now never waits, and a phone plugged in again starts afresh.
 /// </summary>
 [Collection("Approval request expiry")] // UpdateService.AppVersion is static, and UpdateChecksumTests sets it too
 public class UpdatePhoneBackoffTests
@@ -84,18 +84,120 @@ public class UpdatePhoneBackoffTests
     [Fact]
     public async Task APhoneThatRefusesTheAppIsNotInstalledOnEveryMinute()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "pb-upd-backoff-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        var prevAppVer = UpdateService.AppVersion;
-        try
+        using var rig = new Rig();
+        var svc = rig.Svc;
+        rig.Refuse("SERA");
+        rig.Plug("SERA");
+        await svc.CheckAsync();
+
+        // refused: the update stays pending, with the reason and what to do about it
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA"], rig.Installs());
+        Assert.True(svc.Status().AppUpdate);
+        Assert.Contains("INSTALL_FAILED_USER_RESTRICTED", svc.Status().Error);
+        Assert.Contains("Install via USB", svc.Status().Error);
+
+        // the rounds after it leave the phone alone, and the reason stays even after a check cleared the error
+        await svc.CheckAsync();
+        rig.Now += TimeSpan.FromMinutes(1);
+        await svc.ApplyAsync(automatic: true);
+        rig.Now += TimeSpan.FromHours(5);
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA"], rig.Installs());
+        Assert.True(svc.Status().AppUpdate);
+        Assert.Contains("Install via USB", svc.Status().Error);
+
+        // a phone that never failed is updated meanwhile
+        rig.Plug("SERA", "SERB");
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB"], rig.Installs());
+        rig.Plug("SERA");
+
+        // the wait is over: tried again
+        rig.Now += TimeSpan.FromHours(2);
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB", "SERA"], rig.Installs());
+
+        // Install via USB turned on: the loop still waits, Update now does not
+        rig.Refuse("none");
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB", "SERA"], rig.Installs());
+        await svc.ApplyAsync();
+        Assert.Equal(["SERA", "SERB", "SERA", "SERA"], rig.Installs());
+        Assert.Null(svc.Status().Error);
+        Assert.False(svc.Status().AppUpdate);
+        Assert.Equal(rig.Version, UpdateService.AppVersion);
+
+        // an update that worked ends the wait: put back on an older app and refused again, it is tried at once
+        UpdateService.AppVersion = "0.0.1";
+        rig.Refuse("SERA");
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB", "SERA", "SERA", "SERA"], rig.Installs());
+    }
+
+    /// <summary>
+    /// A phone that goes off adb and comes back (plugged in again, perhaps after turning Install via USB on) is tried on
+    /// the next round; a phone that stays plugged in keeps waiting, whatever happens to the others.
+    /// </summary>
+    [Fact]
+    public async Task APhonePluggedInAgainIsTriedAgainAtOnce()
+    {
+        using var rig = new Rig();
+        var svc = rig.Svc;
+        rig.Refuse("all");
+        rig.Plug("SERA", "SERB");
+        await svc.CheckAsync();
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB"], rig.Installs());
+
+        // both stay plugged in: both wait
+        rig.Now += TimeSpan.FromMinutes(1);
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB"], rig.Installs());
+
+        // SERB unplugged: nothing; plugged in again: tried on the next round, while SERA, plugged in all along, waits
+        rig.Plug("SERA");
+        rig.Now += TimeSpan.FromMinutes(1);
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB"], rig.Installs());
+        rig.Plug("SERA", "SERB");
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB", "SERB"], rig.Installs());
+        Assert.True(svc.Status().AppUpdate);
+        Assert.Contains("Install via USB", svc.Status().Error);
+
+        // refused again, SERB waits again; SERA coming back does not end SERB's wait
+        rig.Now += TimeSpan.FromMinutes(1);
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB", "SERB"], rig.Installs());
+        rig.Plug("SERB");
+        rig.Plug("SERA", "SERB");
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERB", "SERB", "SERA"], rig.Installs());
+    }
+
+    /// <summary>
+    /// An updater with a fake adb in a folder of its own: installs are listed in installs.txt, and the phone named in
+    /// mode.txt ("all" for every phone) refuses them as MIUI does with Install via USB off. The release is this agent's
+    /// version, so only the phone app is updated.
+    /// </summary>
+    private sealed class Rig : IDisposable
+    {
+        private readonly string _dir = Path.Combine(Path.GetTempPath(), "pb-upd-backoff-" + Guid.NewGuid().ToString("N"));
+        private readonly string? _prevAppVer = UpdateService.AppVersion;
+        public readonly string Version = AppPaths.Version;
+        public readonly AdbReverse Adb;
+        public readonly UpdateService Svc;
+        public DateTime Now = T0;
+
+        public Rig()
         {
-            // installs are listed in installs.txt; the phone named in mode.txt refuses them as MIUI does
-            var mode = Path.Combine(dir, "mode.txt");
-            File.WriteAllText(mode, "SERA");
+            Directory.CreateDirectory(_dir);
+            Refuse("none");
             string fakeAdb;
             if (OperatingSystem.IsWindows())
             {
-                fakeAdb = Path.Combine(dir, "adb.cmd");
+                fakeAdb = Path.Combine(_dir, "adb.cmd");
                 File.WriteAllText(fakeAdb, """
                     @echo off
                     set /p MODE=<"%~dp0mode.txt"
@@ -103,6 +205,7 @@ public class UpdatePhoneBackoffTests
                     if "%4"=="am" ( echo 0& exit /b 0 )
                     if not "%3"=="install" ( echo ok& exit /b 0 )
                     echo %2>>"%~dp0installs.txt"
+                    if "%MODE%"=="all" set MODE=%2
                     if "%MODE%"=="%2" (
                       echo adb: failed to install PhoneBox.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]
                       exit /b 1
@@ -112,7 +215,7 @@ public class UpdatePhoneBackoffTests
             }
             else
             {
-                fakeAdb = Path.Combine(dir, "adb");
+                fakeAdb = Path.Combine(_dir, "adb");
                 File.WriteAllText(fakeAdb, string.Join("\n",
                     "#!/bin/sh",
                     "D=$(dirname \"$0\"); MODE=$(cat \"$D/mode.txt\")",
@@ -120,96 +223,54 @@ public class UpdatePhoneBackoffTests
                     "if [ \"$4\" = am ]; then echo 0; exit 0; fi",
                     "if [ \"$3\" != install ]; then echo ok; exit 0; fi",
                     "echo \"$2\" >> \"$D/installs.txt\"",
-                    "if [ \"$MODE\" = \"$2\" ]; then echo 'adb: failed to install PhoneBox.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]'; exit 1; fi",
+                    "if [ \"$MODE\" = \"$2\" ] || [ \"$MODE\" = all ]; then echo 'adb: failed to install PhoneBox.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]'; exit 1; fi",
                     "echo Success", ""));
                 File.SetUnixFileMode(fakeAdb, (UnixFileMode)0b111_101_101);
             }
-            var installs = Path.Combine(dir, "installs.txt");
-            string[] Installs() => File.Exists(installs) ? File.ReadAllLines(installs).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray() : [];
-
-            var cfgPath = Path.Combine(dir, "config.json");
+            var cfgPath = Path.Combine(_dir, "config.json");
             File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false } }));
             var cfg = new ConfigStore(cfgPath);
-            var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
-            var devices = typeof(AdbReverse).GetField("_devices", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            Adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
 
-            var ver = AppPaths.Version;
             var apkBytes = "apk-v-test"u8.ToArray();
-            var sums = $"{Convert.ToHexStringLower(SHA256.HashData(apkBytes))}  PhoneBox-{ver}.apk\n";
+            var sums = $"{Convert.ToHexStringLower(SHA256.HashData(apkBytes))}  PhoneBox-{Version}.apk\n";
             var relJson = $$"""
                 {
-                  "tag_name": "v{{ver}}",
+                  "tag_name": "v{{Version}}",
                   "html_url": "https://example.invalid/release",
                   "assets": [
-                    { "name": "PhoneBox-{{ver}}.apk", "browser_download_url": "https://example.invalid/PhoneBox-{{ver}}.apk" },
-                    { "name": "SHA256SUMS-{{ver}}.txt", "browser_download_url": "https://example.invalid/SHA256SUMS-{{ver}}.txt" }
+                    { "name": "PhoneBox-{{Version}}.apk", "browser_download_url": "https://example.invalid/PhoneBox-{{Version}}.apk" },
+                    { "name": "SHA256SUMS-{{Version}}.txt", "browser_download_url": "https://example.invalid/SHA256SUMS-{{Version}}.txt" }
                   ]
                 }
                 """;
-            var now = T0;
-            var svc = new UpdateService(cfg, adb, new UpdateChecksumTests.NoopLifetime(), NullLogger<UpdateService>.Instance)
+            Svc = new UpdateService(cfg, Adb, new UpdateChecksumTests.NoopLifetime(), NullLogger<UpdateService>.Instance)
             {
-                DownloadsDir = Path.Combine(dir, "dl"),
-                Clock = () => now,
+                DownloadsDir = Path.Combine(_dir, "dl"),
+                Clock = () => Now,
             };
             typeof(UpdateService).GetField("_http", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(svc, new HttpClient(new UpdateChecksumTests.FakeReleaseHandler(relJson, apkBytes, sums)));
-
+                .SetValue(Svc, new HttpClient(new UpdateChecksumTests.FakeReleaseHandler(relJson, apkBytes, sums)));
             UpdateService.AppVersion = "0.0.1";
-            devices.SetValue(adb, new[] { "SERA" });
-            await svc.CheckAsync();
-
-            // refused: the update stays pending, with the reason and what to do about it
-            await svc.ApplyAsync(automatic: true);
-            Assert.Equal(["SERA"], Installs());
-            Assert.True(svc.Status().AppUpdate);
-            Assert.Contains("INSTALL_FAILED_USER_RESTRICTED", svc.Status().Error);
-            Assert.Contains("Install via USB", svc.Status().Error);
-
-            // the rounds after it leave the phone alone, and the reason stays even after a check cleared the error
-            await svc.CheckAsync();
-            now += TimeSpan.FromMinutes(1);
-            await svc.ApplyAsync(automatic: true);
-            now += TimeSpan.FromHours(5);
-            await svc.ApplyAsync(automatic: true);
-            Assert.Equal(["SERA"], Installs());
-            Assert.True(svc.Status().AppUpdate);
-            Assert.Contains("Install via USB", svc.Status().Error);
-
-            // a phone that never failed is updated meanwhile
-            devices.SetValue(adb, new[] { "SERA", "SERB" });
-            await svc.ApplyAsync(automatic: true);
-            Assert.Equal(["SERA", "SERB"], Installs());
-
-            // unplugged past the end of its wait: still pending, and tried on the first round once it is back
-            devices.SetValue(adb, Array.Empty<string>());
-            now += TimeSpan.FromHours(2);
-            await svc.ApplyAsync(automatic: true);
-            Assert.True(svc.Status().AppUpdate);
-            devices.SetValue(adb, new[] { "SERA" });
-            await svc.ApplyAsync(automatic: true);
-            Assert.Equal(["SERA", "SERB", "SERA"], Installs());
-
-            // Install via USB turned on: the loop still waits, Update now does not
-            File.WriteAllText(mode, "none");
-            await svc.ApplyAsync(automatic: true);
-            Assert.Equal(["SERA", "SERB", "SERA"], Installs());
-            await svc.ApplyAsync();
-            Assert.Equal(["SERA", "SERB", "SERA", "SERA"], Installs());
-            Assert.Null(svc.Status().Error);
-            Assert.False(svc.Status().AppUpdate);
-            Assert.Equal(ver, UpdateService.AppVersion);
-
-            // an update that worked ends the wait: put back on an older app and refused again, it is tried at once
-            UpdateService.AppVersion = "0.0.1";
-            File.WriteAllText(mode, "SERA");
-            await svc.ApplyAsync(automatic: true);
-            Assert.Equal(["SERA", "SERB", "SERA", "SERA", "SERA"], Installs());
         }
-        finally
+
+        /// <summary>The phone that refuses installs from now on: a serial, "all" or "none".</summary>
+        public void Refuse(string who) => File.WriteAllText(Path.Combine(_dir, "mode.txt"), who);
+
+        /// <summary>Sets adb's phone list the way its loop does, change event included: a phone not listed before is back.</summary>
+        public void Plug(params string[] serials) =>
+            typeof(AdbReverse).GetMethod("SetDevices", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Adb, [serials]);
+
+        public string[] Installs()
         {
-            UpdateService.AppVersion = prevAppVer;
-            try { Directory.Delete(dir, true); } catch { }
+            var installs = Path.Combine(_dir, "installs.txt");
+            return File.Exists(installs) ? File.ReadAllLines(installs).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray() : [];
+        }
+
+        public void Dispose()
+        {
+            UpdateService.AppVersion = _prevAppVer;
+            try { Directory.Delete(_dir, true); } catch { }
         }
     }
 }

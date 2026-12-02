@@ -36,7 +36,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private volatile string[] _phoneRetry = [];
     private volatile string? _phoneRetryFor;
     // per phone, its failed installs in a row: the once-a-minute loop waits before it tries such a phone again
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PhoneFailure> _phoneFailures = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PhoneFailure> _phoneFailures = ForgetOnReconnect(adb);
     internal Func<DateTime> Clock { get; init; } = () => DateTime.UtcNow;
 
     /// <summary>Android app version reported by the Android client.</summary>
@@ -311,7 +311,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         {
             if (!cfg.Get().UsesUsbDevice(serial)) continue;
             // A phone that refused the install (a Xiaomi with Install via USB off) refuses it again a minute later: the loop
-            // waits, and asks the phone nothing meanwhile. The phone stays pending with its reason; Update now tries at once.
+            // waits, and asks the phone nothing meanwhile. The phone stays pending with its reason; Update now tries at once,
+            // and plugging the phone in again ends the wait (ForgetOnReconnect).
             if (_phoneFailures.TryGetValue(serial, out var last) && PhoneWaits(last, _latest.Version, automatic, Clock()))
             {
                 failed.Add((serial, last.Why));
@@ -891,6 +892,27 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// <summary>Whether the once-a-minute loop leaves the phone alone for now. Update now never waits; a new release starts afresh.</summary>
     internal static bool PhoneWaits(PhoneFailure? last, string version, bool automatic, DateTime now) =>
         automatic && last is { } l && l.Version == version && now < l.Next;
+
+    /// <summary>
+    /// The per-phone failure records, each dropped when its phone comes back on adb after being gone from it, so the next
+    /// round tries it: a phone plugged in again, often after a change on it, starts afresh. adb's device list is read every
+    /// few seconds (<see cref="AdbReverse.StateChanged"/>), so a phone gone for less than that is not seen to come back.
+    /// The cost: a phone whose adbd keeps crashing comes back after each crash too, and is then tried more often than
+    /// <see cref="PhoneRetryWaits"/> says.
+    /// </summary>
+    private static System.Collections.Concurrent.ConcurrentDictionary<string, PhoneFailure> ForgetOnReconnect(AdbReverse adb)
+    {
+        var failures = new System.Collections.Concurrent.ConcurrentDictionary<string, PhoneFailure>();
+        var present = adb.DeviceList;
+        // raised by the adb loop only, one change at a time
+        adb.StateChanged += () =>
+        {
+            var now = adb.DeviceList;
+            foreach (var back in now.Except(present)) failures.TryRemove(back, out _);
+            present = now;
+        };
+        return failures;
+    }
 
     /// <summary>The asset's file name: the last segment of its download link.</summary>
     internal static string AssetName(string url) => Uri.UnescapeDataString(new Uri(url).Segments[^1]);
