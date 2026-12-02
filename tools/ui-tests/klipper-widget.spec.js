@@ -98,7 +98,13 @@ test('a row that does not fit is left out whole, the temperatures first', async 
   const u1 = page.locator('.w-klipper .kp-card').nth(0);
   await expect(u1.locator('.kp-time')).toBeVisible();
   await expect(u1.locator('.kp-temps')).toBeHidden();
-  await expect(u1.locator('.kp-tools')).toBeVisible();
+  // rows go in a fixed order, the temperatures first, then the info line, then the tool heads: how many go depends on
+  // the fonts (Linux's are a little taller), the order does not
+  const shown = await u1.evaluate((card) => ['kp-temps', 'kp-info', 'kp-tools'].map((c) => {
+    const row = card.querySelector('.' + c);
+    return !!row && row.checkVisibility();
+  }));
+  for (let i = 1; i < shown.length; i++) if (shown[i - 1]) expect(shown[i]).toBe(true);
   // nothing is cut in half: every card's rows fit in it
   for (const c of await page.locator('.w-klipper .kp-card').all()) {
     expect(await c.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
