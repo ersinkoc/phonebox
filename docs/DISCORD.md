@@ -174,8 +174,10 @@ write: **Open in Discord** (needs the **Control** option of a Discord or Discord
 - In the **Discord** widget, the agent reads a channel only while the chat tab is open on the phone (the last 30
   messages), and follows new messages for at most 25 channels you opened. Listing the channels to pick from reads no
   messages. While a **Discord quick view** widget is on screen, it polls the active chat (the channel chosen in the
-  Discord widget, or your active voice channel / DM or group call) every 5 seconds without opening the chat tab, which
-  subscribes the agent to that channel's messages while it is shown. Message text is kept in memory only: never written
+  Discord widget, or your active voice channel / DM or group call) every 5 seconds without opening the chat tab. That
+  subscribes the agent to the channel's messages, and the subscription stays when the quick view leaves the screen: it
+  ends when another of the 25 followed channels replaces it, the chat is turned off or the connection to Discord ends,
+  and until then up to 30 of the channel's messages are kept. Message text is kept in memory only: never written
   to a file or the log, and dropped when the connection to Discord ends or the setting is turned off, when Discord is
   also told to stop sending it.
 - The chat answers only while a Discord or Discord quick view widget is on an enabled page.

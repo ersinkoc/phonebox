@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "從手機開始和停止 Discord 螢幕分享",
       "s.discord.screenShareHint": "會向 Discord 要求開始螢幕分享的權限，所以 Discord 會請你再核准一次 PhoneBox。手機上的分享畫面開啟時，PhoneBox 會列出這台電腦上有視窗的應用程式（僅名稱）。能否直接分享由 Discord 決定；其他情況請在電腦上用它的選擇器。還需要一個已開啟控制的 Discord 小工具。",
       "s.discord.chat": "在手機上顯示 Discord 聊天和新訊息圓點（唯讀）",
-      "s.discord.chatHint": "把你在 Discord 小工具中開啟的頻道文字傳到手機；當「Discord 快捷訊息」顯示在畫面上時，也會傳送已選聊天或目前語音頻道／通話中的文字。會向 Discord 要求讀取訊息的權限，所以 Discord 會請你再核准一次 PhoneBox。文字只儲存在記憶體中（絕不寫入檔案或記錄），Discord 中斷連線或關閉此項後即消失。如果拒絕，只有聊天保持關閉。",
+      "s.discord.chatHint": "把你在 Discord 小工具中開啟的頻道文字傳到手機；當「Discord 快速檢視」顯示在畫面上時，也會傳送已選聊天或目前語音頻道／通話中的文字。會向 Discord 要求讀取訊息的權限，所以 Discord 會請你再核准一次 PhoneBox。文字只儲存在記憶體中（絕不寫入檔案或記錄），Discord 中斷連線或關閉此項後即消失。如果拒絕，只有聊天保持關閉。",
       "w.steam.turnOn": "請在 設定 › 一般 中連線 Steam",
       "w.steam.stale": "Steam 重新整理失敗；正在顯示舊資料",
       "w.steam.onlineCount": "{online} 人線上 · 共 {total} 位好友",
