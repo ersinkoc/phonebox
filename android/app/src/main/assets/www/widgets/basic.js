@@ -1245,6 +1245,10 @@ W.calendar = {
         const grid = h('div', 'cal', cells);
         grid.style.gridTemplateRows = `auto repeat(${total / 7 - 1}, 1fr)`;
         const prev = h('button', 'cal-nav', '‹'), next = h('button', 'cal-nav', '›');
+        // each arrow is named by the month it shows, which Intl words in every language
+        const monthName = (d) => new Date(y, m + d, 1).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
+        prev.setAttribute('aria-label', monthName(-1));
+        next.setAttribute('aria-label', monthName(1));
         const name = h('span', 'cal-month' + (offset ? ' away' : ''), month.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }));
         prev.addEventListener('click', (e) => { e.stopPropagation(); browse(offset - 1); });
         next.addEventListener('click', (e) => { e.stopPropagation(); browse(offset + 1); });

@@ -114,6 +114,8 @@ test('the calendar pages through months and comes back to today', async ({ page 
     W.calendar.create(box).update();
   });
   expect(await read()).toEqual({ month: 'December 2026', away: false, today: 1, week: 'Week 49' });
+  expect(await page.evaluate(() => [...window.__cal.querySelectorAll('.cal-nav')].map((b) => b.getAttribute('aria-label'))))
+    .toEqual(['November 2026', 'January 2027']);
   const nav = (i) => page.evaluate((i) => window.__cal.querySelectorAll('.cal-nav')[i].click(), i);
   await nav(1);
   expect(await read()).toEqual({ month: 'January 2027', away: true, today: 0, week: 'Week 49' });
