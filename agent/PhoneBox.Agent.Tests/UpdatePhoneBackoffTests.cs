@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
@@ -158,6 +159,42 @@ public class UpdatePhoneBackoffTests
         Assert.True(svc.Status().AppUpdate);
     }
 
+    /// <summary>
+    /// A try after the wait is logged each time: the failure's reason is logged once per release, so without this line
+    /// the loop's later installs would leave nothing in the log.
+    /// </summary>
+    [Fact]
+    public async Task EachTryAfterAWaitIsLogged()
+    {
+        using var rig = new Rig();
+        var svc = rig.Svc;
+        rig.Refuse("SERA");
+        rig.Plug("SERA");
+        await svc.CheckAsync();
+        await svc.ApplyAsync(automatic: true);
+        rig.Now += TimeSpan.FromHours(6) + TimeSpan.FromMinutes(1);
+        await svc.ApplyAsync(automatic: true);
+        rig.Now += TimeSpan.FromHours(6) + TimeSpan.FromMinutes(1);
+        await svc.ApplyAsync(automatic: true);
+        Assert.Equal(["SERA", "SERA", "SERA"], rig.Installs());
+        lock (rig.Log.Lines)
+        {
+            Assert.Contains(rig.Log.Lines, l => l.Contains("SERA") && l.Contains("installing again after 1 failed install"));
+            Assert.Contains(rig.Log.Lines, l => l.Contains("SERA") && l.Contains("installing again after 2 failed install"));
+        }
+    }
+
+    internal sealed class CaptureLog : ILogger<UpdateService>
+    {
+        public readonly List<string> Lines = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (Lines) Lines.Add(formatter(state, exception));
+        }
+    }
+
     /// <summary>A waiting phone whose app was updated by hand is no longer pending on the next round, wait or not.</summary>
     [Fact]
     public async Task APhoneUpdatedByHandWhileItWaitsIsNoLongerPending()
@@ -280,7 +317,7 @@ public class UpdatePhoneBackoffTests
                   ]
                 }
                 """;
-            Svc = new UpdateService(cfg, Adb, new UpdateChecksumTests.NoopLifetime(), NullLogger<UpdateService>.Instance)
+            Svc = new UpdateService(cfg, Adb, new UpdateChecksumTests.NoopLifetime(), Log)
             {
                 DownloadsDir = Path.Combine(_dir, "dl"),
                 Clock = () => Now,
@@ -291,6 +328,9 @@ public class UpdatePhoneBackoffTests
         }
 
         /// <summary>The phone that refuses installs from now on, or "none"; "offline" fails every install on its way.</summary>
+        /// <summary>What the service logged, one formatted line per entry.</summary>
+        public readonly CaptureLog Log = new();
+
         public void Refuse(string who) => File.WriteAllText(Path.Combine(_dir, "mode.txt"), who);
 
         /// <summary>The app version the phones report from now on (an update by hand, for instance).</summary>

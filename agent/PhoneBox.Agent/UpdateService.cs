@@ -358,6 +358,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                     failed.Add((serial, last.Why));
                     continue;
                 }
+                // a try after a failed one is logged each time, since the failure itself is logged only once per reason
+                if (last is { } previous && previous.Version == _latest.Version)
+                    log.LogInformation("phone app on {Serial}: installing again after {Count} failed install(s)", serial, previous.Count);
                 _state = "updating phone app";
                 output = await InstallAsync(adbExe, serial, apk, replace: true, user!.Value, ct);
             }
