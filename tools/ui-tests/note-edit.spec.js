@@ -180,3 +180,27 @@ for (const { label, viewport, bottom } of [
     await expect(page.locator('.note-t')).toHaveText('typed above the keyboard');
   });
 }
+
+test('closing the note editor leaves no viewport listener behind', async ({ page }) => {
+  await openNote(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  const live = await page.evaluate(() => {
+    const vv = window.visualViewport;
+    let n = 0;
+    const add = vv.addEventListener.bind(vv), remove = vv.removeEventListener.bind(vv);
+    vv.addEventListener = (type, fn, o) => { if (type === 'resize') n++; return add(type, fn, o); };
+    vv.removeEventListener = (type, fn, o) => { if (type === 'resize') n--; return remove(type, fn, o); };
+    window.liveResize = () => n;
+    return n;
+  });
+  expect(live).toBe(0);
+  for (let i = 0; i < 3; i++) {
+    await page.locator('.note-t').click();
+    await expect(page.locator('.note-ta')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  }
+  await page.locator('.note-t').click();
+  await page.locator('.note-edit').click({ position: { x: 5, y: 300 } }); // the backdrop
+  await expect(page.locator('.note-edit')).toHaveCount(0);
+  expect(await page.evaluate(() => window.liveResize())).toBe(0);
+});

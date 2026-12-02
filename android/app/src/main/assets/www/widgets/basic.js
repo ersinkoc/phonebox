@@ -1729,18 +1729,17 @@ W.note = {
       if (!$('overview').hidden) return;
       haptic();
       const wrap = h('div', 'note-edit');
-      wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
       // where the browser makes the visible area shorter for the keyboard, the editor stays inside it
       const vv = window.visualViewport;
-      if (vv) {
-        const fit = () => {
-          if (!wrap.isConnected) { vv.removeEventListener('resize', fit); return; }
-          wrap.style.top = vv.offsetTop + 'px';
-          wrap.style.height = vv.height + 'px';
-          wrap.style.bottom = 'auto';
-        };
-        vv.addEventListener('resize', fit);
-      }
+      const fit = () => {
+        wrap.style.top = vv.offsetTop + 'px';
+        wrap.style.height = vv.height + 'px';
+        wrap.style.bottom = 'auto';
+      };
+      vv?.addEventListener('resize', fit);
+      // every way out closes through here, so no resize listener outlives the editor
+      const close = () => { vv?.removeEventListener('resize', fit); wrap.remove(); };
+      wrap.onclick = (e) => { if (e.target === wrap) close(); };
       const card = h('div', 'note-card');
       const ta = document.createElement('textarea');
       ta.className = 'note-ta';
@@ -1751,7 +1750,7 @@ W.note = {
       ta.rows = 6;
       const row = h('div', 'note-actions');
       const cancel = h('button', 'btn sm', t('w.note.cancel'));
-      cancel.onclick = () => wrap.remove();
+      cancel.onclick = () => close();
       const save = h('button', 'btn primary sm', t('w.note.save'));
       save.onclick = async () => {
         const submitted = ta.value;
@@ -1774,7 +1773,7 @@ W.note = {
           paint();
           // a refresh while the editor was open rebuilt the page under it: draw the new widget from the updated config
           if (!box.isConnected) buildLayout();
-          wrap.remove();
+          close();
         } catch (error) {
           if (error?.status === 409) {
             // a save that timed out may have been stored: then this conflict is our own, so save again on top of it
@@ -1790,7 +1789,7 @@ W.note = {
                 return save.onclick();
               }
             }
-            wrap.remove();
+            close();
             toast(t('w.note.changed'));
             return;
           }
