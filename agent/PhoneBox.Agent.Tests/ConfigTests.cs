@@ -38,23 +38,6 @@ public class ConfigTests
         Assert.Equal(18085, config.LibreHardwareMonitorPort);
     }
 
-    [Fact]
-    public void NullOrMissingSteamApiKeyKeepsStoredKeyButEmptyCanClearIt()
-    {
-        var proposed = JsonSerializer.Deserialize<AgentConfig>("{}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
-
-        proposed = JsonSerializer.Deserialize<AgentConfig>("{\"steam\":{\"apiKey\":null}}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
-
-        proposed.Steam.ApiKey = "";
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("", proposed.Steam.ApiKey);
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, null));
-    }
-
     [Theory]
     [InlineData("glass", "glass")]
     [InlineData("Glass", null)]
@@ -1134,6 +1117,43 @@ public class PageBarConfigTests
             File.Delete(path + ".bak");
         }
     }
+}
+
+public class DisplayThemeConfigTests
+{
+    private static DisplayConfig SavedDisplay(string input)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-display-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(input));
+            return store.Get().Display;
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"display":{"theme":"white"}}""", "white")]
+    [InlineData("""{"display":{"theme":"graphite"}}""", "graphite")]
+    [InlineData("""{"display":{"theme":"unknown"}}""", "default")]
+    public void NormalizesThemeOnSave(string input, string expected) =>
+        Assert.Equal(expected, SavedDisplay(input).Theme);
+
+    [Theory]
+    [InlineData("""{"display":{"eInk":true}}""", true)]
+    [InlineData("""{"display":{"eInk":false}}""", false)]
+    [InlineData("""{"display":{"eInk":"true"}}""", false)]
+    [InlineData("""{"display":{"eInk":1}}""", false)]
+    [InlineData("""{"display":{"eInk":null}}""", false)]
+    [InlineData("{}", false)]
+    public void EInkRequiresAnExplicitBooleanTrue(string input, bool expected) =>
+        Assert.Equal(expected, SavedDisplay(input).EInk);
 }
 
 /// <summary>The shared "Tracked AI services" list (#351) that widgets without their own Providers list follow.</summary>

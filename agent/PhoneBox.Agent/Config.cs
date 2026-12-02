@@ -83,6 +83,8 @@ public sealed class AgentConfig
     public SlackConfig Slack { get; set; } = new();
     /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
     public MqttConfig Mqtt { get; set; } = new();
+    /// <summary>Klipper printers on the local network, read through Moonraker (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
+    public KlipperConfig Klipper { get; set; } = new();
     /// <summary>Bambu Lab printers on the local network (off by default). The phone gets their names and reports, never their access codes.</summary>
     public BambuConfig Bambu { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
@@ -325,8 +327,11 @@ public sealed class DisplayConfig
     /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
-    /// <summary>default, amoled, midnight, warm or graphite.</summary>
+    /// <summary>default, amoled, midnight, warm, graphite or white.</summary>
     public string Theme { get; set; } = "default";
+    /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool EInk { get; set; }
     /// <summary>Accent colour (background glow, page dots), e.g. "#2dd4bf".</summary>
     public string Accent { get; set; } = "#2dd4bf";
     /// <summary>Tint the background with the album art's colour while music plays.</summary>
@@ -767,7 +772,9 @@ public sealed class PhoneMicConfig
 public sealed class ObsConfig
 {
     public bool Enabled { get; set; }
-    public string Url { get; set; } = "ws://127.0.0.1:4455";
+    /// <summary>The address an empty one stands for (ConfigStore.Normalize puts it back).</summary>
+    internal const string DefaultUrl = "ws://127.0.0.1:4455";
+    public string Url { get; set; } = DefaultUrl;
     public string? Password { get; set; }
 }
 
@@ -931,12 +938,18 @@ public sealed partial class ConfigStore(string path)
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    /// <summary>Retain a secret redacted from settings GETs when a client sends it back as missing or null.</summary>
-    internal static bool PreserveSteamApiKey(AgentConfig? proposed, string? storedKey)
+    /// <summary>
+    /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
+    /// Klipper printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
+    /// put one back, so the body is written again from <paramref name="proposed"/>.
+    /// </summary>
+    internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
     {
-        if (proposed?.Steam is not { ApiKey: null } steam || storedKey is null) return false;
-        steam.ApiKey = storedKey;
-        return true;
+        var kept = MqttConfig.KeepPassword(proposed, current.Mqtt);
+        kept |= SlackConfig.KeepToken(proposed, current.Slack);
+        kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
+        kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
+        return kept;
     }
 
     private readonly Lock _lock = new();
@@ -1105,6 +1118,7 @@ public sealed partial class ConfigStore(string path)
         c.WorkBuddy.TimeoutSec = Math.Clamp(c.WorkBuddy.TimeoutSec, 10, 3600);
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
+        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
@@ -1250,6 +1264,7 @@ public sealed partial class ConfigStore(string path)
         c.Ping.Adapters = (c.Ping.Adapters ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToList();
         c.Obs ??= new();
         c.Mqtt = MqttConfig.Normalized(c.Mqtt);
+        c.Klipper = KlipperConfig.Normalized(c.Klipper);
         c.Bambu = BambuConfig.Normalized(c.Bambu);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
@@ -1267,7 +1282,7 @@ public sealed partial class ConfigStore(string path)
         c.Steam.ApiKey = string.IsNullOrWhiteSpace(c.Steam.ApiKey) ? null : c.Steam.ApiKey.Trim();
         c.Slack ??= new();
         c.Slack.Token = string.IsNullOrWhiteSpace(c.Slack.Token) ? null : c.Slack.Token.Trim();
-        if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = "ws://127.0.0.1:4455";
+        if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = ObsConfig.DefaultUrl;
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();

@@ -153,6 +153,7 @@ AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
+AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
@@ -449,17 +450,12 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
 {
     var config = cfg.Get();
     var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
-    // Only a same-origin browser fetch from the desktop settings page gets credentials. The phone's native USB proxy
-    // does not send Fetch Metadata headers; redact for every other request on the local port, including callers that
-    // omit the phone headers or try to supply them themselves.
-    var desktopSettingsFetch = req.HttpContext.Connection.LocalPort == Port
-        && req.Headers["Sec-Fetch-Site"] == "same-origin"
-        && req.Headers["Sec-Fetch-Mode"] == "cors"
-        && req.Headers["Sec-Fetch-Dest"] == "empty";
-    if (req.HttpContext.Connection.LocalPort == Port && !desktopSettingsFetch && settings["steam"] is JsonObject steam) steam.Remove("apiKey");
+    // Only a same-origin browser fetch from the desktop settings page gets the keys and tokens (see SettingsSecrets).
+    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
     // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
     MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
+    KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
     BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
@@ -473,23 +469,19 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     var body = await r.ReadToEndAsync();
     if (LanPortCollidesWithLocal(body, Port))
         return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({Port})" });
-    if (LanKeysShared(body))
-        return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
-    // /api/settings redacts Steam's key for callers that are not the same-origin desktop page.
-    // Keep the configured secret if that redacted (or older) client sends it back as missing/null.
-    if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey))
+    // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
+    // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
+    if (SettingsSecrets.Keep(proposed, cfg.Get(), body))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // the page never has the MQTT password: a save without one keeps it, an empty one removes it
-    if (MqttConfig.KeepPassword(proposed, cfg.Get().Mqtt))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // the same for the Slack token
-    if (SlackConfig.KeepToken(proposed, cfg.Get().Slack))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // and for the Bambu printers' access codes, each kept only for the printer at the address it was saved for
-    if (BambuConfig.KeepAccessCodes(proposed, cfg.Get().Bambu))
+    // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
+    if (LanKeysShared(body))
+        return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
+    // the page never has the MQTT password, the Slack token or the printers' keys and codes: a save without one keeps it
+    // (a printer's only for the printer at the address it was saved for), an empty one removes it
+    if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -778,6 +770,15 @@ app.MapPost("/api/mqtt/action/{id}", async (string id, string? widget, string? v
     await MqttActions.RunAsync(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget, id, value, push, mqtt.PublishAsync, ValueRateGate.Shared, ct) is { } refused
         ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
         : Results.Json(new { ok = true }));
+// Klipper printers: each printer's name, the connection's state and its last state, for the Klipper printer widget (never
+// the address or the API key). The test, which asks the address typed in Settings, stays local.
+app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
+{
+    var k = cfg.Get().Klipper; // one read: the switch and the printers come from the same save
+    return Results.Json(new { enabled = k.Enabled, printers = klipper.Snapshot(k) });
+});
+app.MapPost("/api/klipper/test", async (KlipperPrinter body, ConfigStore cfg, CancellationToken ct) =>
+    Results.Json(await KlipperMonitor.TestTypedAsync(body, cfg.Get().Klipper, ct)));
 // Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never
 // the address, the serial number or the access code). The test, which reads the printer's certificate to pin it, stays local.
 app.MapGet("/api/bambu", (BambuMonitor bambu, ConfigStore cfg) =>

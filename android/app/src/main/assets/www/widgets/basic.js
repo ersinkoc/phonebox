@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -401,7 +401,7 @@ W.stat = {
         val.textContent = v;
         unit.textContent = u;
         const pctVal = m.pct?.(s);
-        lbl.textContent = pctVal != null && m.label === 'RAM' ? `${tp('RAM')} (${Math.round(pctVal)}%)` : tp(m.label);
+        lbl.textContent = pctVal != null && (m.label === 'RAM' || m.label === 'SWAP') ? `${tp(m.label === 'RAM' ? 'RAM' : 'SWAP')} (${Math.round(pctVal)}%)` : tp(m.label);
         sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
         chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: m.max(s) }]);
       },
@@ -425,7 +425,7 @@ W.gauge = {
         if (!s) return;
         const raw = m.pct ? m.pct(s) : m.val(s);
         const p = raw == null ? 0 : (raw / (m.pct ? 100 : m.max(s))) * 100;
-        const warn = m.hot ? (raw > m.hot[1] ? '#ef4444' : raw > m.hot[0] ? '#f59e0b' : '') : (p >= 95 ? '#ef4444' : p >= 85 ? '#f59e0b' : '');
+        const warn = m.hot ? (raw > m.hot[1] ? 'var(--err)' : raw > m.hot[0] ? 'var(--warn)' : '') : (p >= 95 ? 'var(--err)' : p >= 85 ? 'var(--warn)' : '');
         dial.style.setProperty('--qc', warn || 'var(--q)');
         // the ring is rebuilt only when it changes: a state frame arrives every second, and most leave it as it was
         const next = ringSvg(p);
@@ -475,11 +475,28 @@ W.chart = {
           main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', single.sub?.(s) ? h('span', 'chip', h('bdi', null, single.sub(s))) : ''));
           head.lastChild.textContent = single.title?.(s) || '';
         } else {
-          main.replaceChildren(...keys.map((k) => {
+          const white = document.body.dataset.theme === 'white';
+          main.replaceChildren(...keys.map((k, i) => {
             const mm = METRICS[k];
             const [v, u] = metricText(mm, s);
             const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : tp(mm.label) + ' '), h('b', null, v + ' ' + u));
-            e.style.color = color(mm.color);
+            if (white) {
+              const dash = whiteChartDash(i);
+              const ns = 'http://www.w3.org/2000/svg';
+              const swatch = document.createElementNS(ns, 'svg');
+              swatch.setAttribute('class', 'chart-swatch');
+              swatch.setAttribute('aria-hidden', 'true');
+              swatch.setAttribute('viewBox', '0 0 28 8');
+              const line = document.createElementNS(ns, 'path');
+              line.setAttribute('d', 'M0 4H28');
+              line.setAttribute('stroke', color(mm.color));
+              line.setAttribute('stroke-width', '2');
+              if (dash.length) line.setAttribute('stroke-dasharray', dash.join(' '));
+              swatch.append(line);
+              e.prepend(swatch);
+            } else {
+              e.style.color = color(mm.color);
+            }
             return e;
           }));
           head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
@@ -511,6 +528,7 @@ W.meters = {
         const s = pc.uptimeSec, d = Math.floor(s / 86400), hr = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
         up.textContent = tp('Up ') + (d ? t('time.dH', { d, h: hr }) : hr ? t('time.hMin', { h: hr, m }) : t('time.min', { m }));
         const rows = [meter(tp('RAM'), `${r1(pc.ramUsedGb)} / ${Math.round(pc.ramTotalGb)} ${tp('GB')}`, (pc.ramUsedGb / pc.ramTotalGb) * 100)];
+        if (pc.swapTotalGb) rows.push(meter(tp('SWAP'), `${swapGb(pc.swapUsedGb)} / ${swapGb(pc.swapTotalGb)} ${tp('GB')}`, (pc.swapUsedGb / pc.swapTotalGb) * 100, cssVar('--swap')));
         // one row per GPU (the integrated one counts its shared memory); named once there is more than one
         const gpus = gpusOf(D.state);
         for (const g of gpus) {
@@ -644,7 +662,7 @@ W.quotas = {
         }
         const st = Q_STYLE[p.id.split('@')[0]] || { color: '#94a3b8', logo: '●' };
         const card = h('div', 'q-card' + (p.limits.length >= 4 ? ' q-card-compact' : ''));
-        card.style.setProperty('--q', st.color);
+        card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
         card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
         card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.plan),
           p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
@@ -657,8 +675,8 @@ W.quotas = {
             dial.style.width = '86px';
             dial.style.height = '86px';
           }
-          if (l.percent >= 95 || l.severity === 'critical') dial.style.setProperty('--qc', '#ef4444');
-          else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', '#f59e0b');
+          if (l.percent >= 95 || l.severity === 'critical') dial.style.setProperty('--qc', 'var(--err)');
+          else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', 'var(--warn)');
           dial.innerHTML = ringSvg(l.percent, pace?.elapsed); // numbers only
           const pctEl = h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%'));
           if (compact) pctEl.style.fontSize = 'calc(22px * var(--widget-font-scale, 1))';
@@ -1729,7 +1747,19 @@ W.note = {
       if (!$('overview').hidden) return;
       haptic();
       const wrap = h('div', 'note-edit');
-      wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+      // where the browser makes the visible area shorter for the keyboard, the editor stays inside it
+      const vv = window.visualViewport;
+      const fit = () => {
+        if (!wrap.isConnected) { vv.removeEventListener('resize', fit); return; } // removed some other way
+        wrap.style.top = vv.offsetTop + 'px';
+        wrap.style.height = vv.height + 'px';
+        wrap.style.bottom = 'auto';
+      };
+      vv?.addEventListener('resize', fit);
+      // every way out closes through here, so no resize listener outlives the editor
+      const close = () => { vv?.removeEventListener('resize', fit); wrap.remove(); };
+      wrap.close = close; // Escape and Back (main.js) close through it too
+      wrap.onclick = (e) => { if (e.target === wrap) close(); };
       const card = h('div', 'note-card');
       const ta = document.createElement('textarea');
       ta.className = 'note-ta';
@@ -1740,7 +1770,7 @@ W.note = {
       ta.rows = 6;
       const row = h('div', 'note-actions');
       const cancel = h('button', 'btn sm', t('w.note.cancel'));
-      cancel.onclick = () => wrap.remove();
+      cancel.onclick = () => close();
       const save = h('button', 'btn primary sm', t('w.note.save'));
       save.onclick = async () => {
         const submitted = ta.value;
@@ -1763,7 +1793,7 @@ W.note = {
           paint();
           // a refresh while the editor was open rebuilt the page under it: draw the new widget from the updated config
           if (!box.isConnected) buildLayout();
-          wrap.remove();
+          close();
         } catch (error) {
           if (error?.status === 409) {
             // a save that timed out may have been stored: then this conflict is our own, so save again on top of it
@@ -1779,7 +1809,7 @@ W.note = {
                 return save.onclick();
               }
             }
-            wrap.remove();
+            close();
             toast(t('w.note.changed'));
             return;
           }

@@ -22,6 +22,7 @@ import './widgets/steam-library.js';
 import './widgets/lyrics.js';
 import './widgets/prayer-times.js';
 import './widgets/slack.js';
+import './widgets/klipper.js';
 import './widgets/bambu.js';
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
@@ -147,7 +148,7 @@ export let pushVersion = null;
 export const D = { state: null, quotas: null, llamaswap: null, work: null, procs: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
 
 export const HIST = 90;
-export const hist = { cpu: [], gpu: [], ram: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
+export const hist = { cpu: [], gpu: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
 export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.length > HIST) a.shift(); };
 // the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
 // adds no point, so the charts move once per sample. Agents before seq send none: every state adds a point, as before
@@ -505,8 +506,11 @@ export function shortDur(ms) {
 }
 export const ago = (ts) => { const d = Date.now() - ts; return d < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(d) }); };
 export const r1 = (v) => (v == null ? '—' : (Math.round(v * 10) / 10).toString());
+// Swap is sent to 0.01 GB so a small one is not "No swap": below 1 GB it keeps those hundredths, or 8 MiB of 32 MiB would
+// read "0 / 0 GB".
+export const swapGb = (v) => (v == null ? '—' : v < 1 ? (Math.round(v * 100) / 100).toString() : r1(v));
 export const fmtMem = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1) + ' ' + tp('GB') : Math.round(mb) + ' ' + tp('MB'));
-export const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export const cssVar = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
 export const color = (c) => (c && c.startsWith('--') ? cssVar(c) : c);
 
 export let toastTimer = 0;
@@ -612,18 +616,24 @@ export function sizeCanvas(c) {
   return [c.getContext('2d'), w, hh, dpr];
 }
 
+export function whiteChartDash(index) {
+  return index ? [2 + index, 3] : [];
+}
+
 /** Draws series as area charts. series: [{ data, color, max }] */
 export function chart(canvas, series, opts = {}) {
   if (!canvas.clientWidth) return;
   const [g, w, hh, dpr] = sizeCanvas(canvas);
   g.clearRect(0, 0, w, hh);
+  const white = document.body.dataset.theme === 'white';
   if (opts.grid) {
-    g.strokeStyle = 'rgba(255,255,255,0.06)';
+    g.strokeStyle = white ? '#bcbcbc' : 'rgba(255,255,255,0.06)';
     g.lineWidth = 1;
     for (let i = 1; i < 4; i++) { const y = Math.round((hh * i) / 4) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   }
   const top = 4 * dpr, step = w / (HIST - 1);
-  const visible = series.filter(s => s.data.length >= 2);
+  const rendered = (white ? series.map((s, i) => ({ ...s, dash: whiteChartDash(i) })) : series)
+    .filter(s => s.data.length >= 2);
   const trace = ({ data, max = 1 }) => {
     max = max || 1;
     const x0 = w - (data.length - 1) * step;
@@ -634,24 +644,26 @@ export function chart(canvas, series, opts = {}) {
     return x0;
   };
   // Draw all shading first so a higher series cannot paint over a different series' line.
-  for (const s of visible) {
+  for (const s of rendered) {
     const x0 = trace(s);
     g.lineTo(w, hh);
     g.lineTo(x0, hh);
     g.closePath();
     const grad = g.createLinearGradient(0, 0, 0, hh);
-    grad.addColorStop(0, s.color + '55');
+    grad.addColorStop(0, s.color + (white ? '18' : '55'));
     grad.addColorStop(1, s.color + '00');
     g.fillStyle = grad;
     g.fill();
   }
   g.lineWidth = 1.6 * dpr;
   g.lineJoin = 'round';
-  for (const s of visible) {
+  for (const s of rendered) {
     trace(s);
     g.strokeStyle = s.color;
+    if (white) g.setLineDash(s.dash.map(length => length * dpr));
     g.stroke();
   }
+  if (white) g.setLineDash([]);
 }
 
 export function ringSvg(pct, elapsed) {
@@ -662,7 +674,8 @@ export function ringSvg(pct, elapsed) {
     const a = elapsed * 2 * Math.PI;
     const p = (rad) => [50 + Math.cos(a) * rad, 50 + Math.sin(a) * rad].map((v) => v.toFixed(1));
     const [x1, y1] = p(35), [x2, y2] = p(49);
-    tick = `<line class="pace" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    const points = `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+    tick = `<line class="pace-outline" ${points}/><line class="pace" ${points}/>`;
   }
   return `<svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="${r}"/>` +
     `<circle class="fg" cx="50" cy="50" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/>${tick}</svg>`;
@@ -708,6 +721,9 @@ export const METRICS = {
     }, title: (s) => gpuOf(s)?.name },
   ram: { label: 'RAM', name: 'Memory', color: '--ram', unit: 'GB', max: (s) => s.pc?.ramTotalGb || 1, val: (s) => s.pc?.ramUsedGb, fmt: r1,
     pct: (s) => (s.pc ? (s.pc.ramUsedGb / s.pc.ramTotalGb) * 100 : null), sub: (s) => (s.pc && s.pc.ramTotalGb ? `${r1(s.pc.ramUsedGb)} / ${Math.round(s.pc.ramTotalGb)} ${tp('GB')}` : '') },
+  swap: { label: 'SWAP', name: 'Swap', color: '--swap', unit: 'GB', max: (s) => s.pc?.swapTotalGb || 1, val: (s) => s.pc?.swapUsedGb, fmt: swapGb,
+    pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
+    sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
   vram: { label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
     val: (s) => { const m = gpuMem(gpuOf(s)); return m ? (m.used / m.total) * 100 : null; },
     sub: (s) => { const m = gpuMem(gpuOf(s)); return m ? memText(m) : tp('No GPU data'); } },
@@ -715,9 +731,9 @@ export const METRICS = {
     sub: (s) => '↑ ' + rateStr(s.pc?.netUpBps) + (s.ping?.ms != null ? ` · ${Math.round(s.ping.ms)} ms` : '') },
   down: { label: 'DOWNLOAD', name: 'Download', color: '--net', rate: true, max: netMax, val: (s) => s.pc?.netDownBps },
   up: { label: 'UPLOAD', name: 'Upload', color: '--up', rate: true, max: netMax, val: (s) => s.pc?.netUpBps },
-  ping: { label: 'PING', name: 'Ping', color: '#38bdf8', unit: 'ms', max: () => Math.max(50, ...hist.ping) * 1.2, val: (s) => s.ping?.ms,
+  ping: { label: 'PING', name: 'Ping', color: '--ping', unit: 'ms', max: () => Math.max(50, ...hist.ping) * 1.2, val: (s) => s.ping?.ms,
     sub: (s) => (s.ping ? tpv('avg {avg} ms · loss {loss}%', { avg: s.ping.avgMs ?? '—', loss: s.ping.lossPct }) : '') },
-  gputemp: { label: 'GPU TEMP', name: 'GPU temperature', color: '#f97316', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => gpuOf(s)?.temp,
+  gputemp: { label: 'GPU TEMP', name: 'GPU temperature', color: '--gputemp', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => gpuOf(s)?.temp,
     sub: (s) => {
       const g = gpuOf(s);
       if (!g) return tp('No GPU data');
@@ -726,13 +742,13 @@ export const METRICS = {
         g.clock != null ? `${Math.round(g.clock)} MHz` : null].filter(Boolean);
       return detail.length ? detail.join(' · ') : (g.temp != null ? tp('Temperature') : tp('No GPU data'));
     } },
-  hotspot: { label: 'HOT SPOT', name: 'GPU hot spot', color: '#ef4444', unit: '°C', max: () => 110, hot: [90, 100], val: (s) => gpuOf(s)?.hotSpot,
+  hotspot: { label: 'HOT SPOT', name: 'GPU hot spot', color: '--hotspot', unit: '°C', max: () => 110, hot: [90, 100], val: (s) => gpuOf(s)?.hotSpot,
     sub: (s) => {
       const g = gpuOf(s);
       if (g?.hotSpot == null) return tp('needs LibreHardwareMonitor');
       return [g.temp != null ? tpv('Edge {n}°', { n: Math.round(g.temp) }) : null, g.memTemp != null ? tpv('Memory {n}°', { n: Math.round(g.memTemp) }) : null].filter(Boolean).join(' · ');
     } },
-  gpupower: { label: 'GPU POWER', name: 'GPU power', color: '#facc15', unit: (s) => (gpuOf(s)?.power != null ? 'W' : '%'),
+  gpupower: { label: 'GPU POWER', name: 'GPU power', color: '--gpupower', unit: (s) => (gpuOf(s)?.power != null ? 'W' : '%'),
     max: (s) => { const g = gpuOf(s); return g?.power != null ? Math.max(g.powerLimit || 0, ...hist.gpupower, 50) : 100; },
     val: (s) => { const g = gpuOf(s); return g?.power ?? g?.powerPct; },
     sub: (s) => {
@@ -741,11 +757,11 @@ export const METRICS = {
       if (g.power != null && g.powerLimit) return tpv('of {n} W limit', { n: Math.round(g.powerLimit) });
       return g.power != null ? shortGpu(g.name) : tp('of the power limit');
     } },
-  gpuclock: { label: 'GPU CLOCK', name: 'GPU clock', color: '#a78bfa', unit: 'MHz', max: () => Math.max(1000, ...hist.gpuclock) * 1.1, val: (s) => gpuOf(s)?.clock,
+  gpuclock: { label: 'GPU CLOCK', name: 'GPU clock', color: '--gpuclock', unit: 'MHz', max: () => Math.max(1000, ...hist.gpuclock) * 1.1, val: (s) => gpuOf(s)?.clock,
     sub: (s) => { const g = gpuOf(s); return g?.memClock != null ? tpv('Memory {n} MHz', { n: Math.round(g.memClock) }) : g?.clock == null ? tp('No clock data') : ''; } },
-  cputemp: { label: 'CPU TEMP', name: 'CPU temperature', color: '#fb7185', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => s.pc?.cpuTemp,
+  cputemp: { label: 'CPU TEMP', name: 'CPU temperature', color: '--cputemp', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => s.pc?.cpuTemp,
     sub: (s) => (s.pc?.cpuTemp == null ? tp('needs LibreHardwareMonitor') : shortCpu(s.pc?.cpuName)) },
-  cpupower: { label: 'CPU POWER', name: 'CPU power', color: '#a3e635', unit: 'W', max: () => Math.max(...hist.cpupower, 50), val: (s) => s.pc?.cpuPower,
+  cpupower: { label: 'CPU POWER', name: 'CPU power', color: '--cpupower', unit: 'W', max: () => Math.max(...hist.cpupower, 50), val: (s) => s.pc?.cpuPower,
     sub: (s) => (s.pc?.cpuPower != null ? shortCpu(s.pc?.cpuName) : s.os === 'windows' ? tp('needs LibreHardwareMonitor') : tp('No power data')) },
 };
 
@@ -1200,7 +1216,13 @@ export const mediaHtml = () => `
     <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span></div>`;
 
 // ---------------------------------------------------------------- quotas
-export const Q_STYLE = { antigravity: { color: '#38bdf8', logo: '✦' }, claude: { color: '#d97757', logo: '✳' }, codex: { color: '#e5e7eb', logo: '◎' }, cursor: { color: '#67e8f9', logo: '◆' }, grok: { color: '#f8fafc', logo: '✶' } };
+export const Q_STYLE = {
+  antigravity: { color: '#38bdf8', light: '#245c98', logo: '✦' },
+  claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
+  codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
+  cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
+  grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
+};
 
 export function fmtReset(ts) {
   if (!ts) return '';
@@ -1514,7 +1536,7 @@ export function fmtValue(x) {
   if (typeof x === 'boolean') return x ? tp('On') : tp('Off');
   return x == null ? '—' : String(x);
 }
-export const LEVEL_COLOR = { ok: '#22c55e', success: '#22c55e', warn: '#f59e0b', warning: '#f59e0b', error: '#ef4444', fail: '#ef4444', failure: '#ef4444', info: '#60a5fa' };
+export const LEVEL_COLOR = { ok: 'var(--ok)', success: 'var(--ok)', warn: 'var(--warn)', warning: 'var(--warn)', error: 'var(--err)', fail: 'var(--err)', failure: 'var(--err)', info: 'var(--info)' };
 export const levelOf = (v) => v.level || (typeof v.value === 'string' ? (/^(ok|pass(ed)?|success|green|up|online)$/i.test(v.value) ? 'ok'
   : /^(fail(ed|ure)?|error|red|down|offline|broken)$/i.test(v.value) ? 'error' : /^(running|pending|building|warn(ing)?|yellow)$/i.test(v.value) ? 'warn' : '') : '');
 
@@ -1932,7 +1954,7 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
+export const WIDGET_ICONS = { camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
   github: '🐙', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻',
   push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶' };
@@ -1966,6 +1988,7 @@ function pageLayout(page, viewport, designed) {
 }
 
 export function buildLayout() {
+  const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
   const next = enabled.length ? enabled : FALLBACK_PAGES;
   const viewport = gridForViewport(window.innerWidth, window.innerHeight, gridOptions());
@@ -1978,7 +2001,7 @@ export function buildLayout() {
   // Home Assistant address, which the dashboard widget reads once (of the address only the URL itself: the other
   // addresses to try, looked up again on the computer every few minutes, are read on each check), and the two
   // WorkBuddy switches that decide whether the sessions widget builds its light.
-  const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const key = JSON.stringify([next, theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
   if (key === layoutKey) return;
   layoutKey = key;
   lastHour12 = h12;
@@ -2382,6 +2405,9 @@ let goingTo = null; // { page, until }
 export function noteFrameTouch() { lastTouch = Date.now(); }
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+export const scrollBehavior = () => eInk || reducedMotion.matches ? 'auto' : 'smooth';
+
 let rotAt = Date.now(); // when automatic rotation last counted from (its own step or any page change)
 export function goPage(i, instant = false) {
   i = Math.max(0, Math.min(pages.length - 1, i));
@@ -2389,7 +2415,7 @@ export function goPage(i, instant = false) {
   goingTo = i !== curPage ? { page: i, until: Date.now() + 1500 } : null;
   if (i !== curPage) rotAt = Date.now(); // a rule, a webhook or /api/goto: rotation counts from the start of the move
   if (curPage >= 0 && i !== curPage && pagePaused) setPagePaused(false, { feedback: false, resume: false });
-  if (!instant) { pager.scrollTo({ left: i * pageWidth(), behavior: 'smooth' }); return; }
+  if (!instant && scrollBehavior() === 'smooth') { pager.scrollTo({ left: i * pageWidth(), behavior: 'smooth' }); return; }
   // scroll-snap-stop: always would stop a programmatic jump at the next page, so snapping is paused for the jump.
   pager.style.scrollSnapType = 'none';
   pager.scrollLeft = i * pageWidth();
@@ -2506,7 +2532,7 @@ function idleDue() {
 
 function softGo(i) {
   if (i === curPage) return;
-  if (Math.abs(i - curPage) === 1) { goPage(i); return; }
+  if (scrollBehavior() === 'auto' || Math.abs(i - curPage) === 1) { goPage(i); return; }
   pager.classList.add('fade');
   const pausedBefore = pagePaused; // the Back key goes home through here while paused, and that must still work
   setTimeout(() => {
@@ -3040,7 +3066,7 @@ let wrapping = false;
 function wrapTo(i, dir) {
   if (wrapping) return;
   haptic();
-  if (typeof pager.animate !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) { goPage(i, true); return; }
+  if (scrollBehavior() === 'auto' || typeof pager.animate !== 'function') { goPage(i, true); return; }
   wrapping = true;
   const at = (s) => `translateX(${s * 8}%)`;
   // forwards, so the old page stays out of view until the new one starts to come in
@@ -3128,7 +3154,7 @@ window.onAndroidKey = (k) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     const noteEdit = document.querySelector('.note-edit');
-    if (noteEdit) { e.preventDefault(); noteEdit.remove(); return; }
+    if (noteEdit) { e.preventDefault(); (noteEdit.close || noteEdit.remove).call(noteEdit); return; } // its own close: the editor's listeners go too
     if (closeSessionDetails()) { e.preventDefault(); return; }
     if (sheet) { e.preventDefault(); closeSheet(); return; }
     $('overview').hidden ? openOverview() : closeOverview();
@@ -3143,7 +3169,7 @@ document.addEventListener('keydown', (e) => {
 window.onAndroidBack = () => {
   if (!$('approval').hidden) return; // answer it (or let it time out); Back must not dismiss a permission prompt
   const noteEdit = document.querySelector('.note-edit');
-  if (noteEdit) { noteEdit.remove(); return; }
+  if (noteEdit) { (noteEdit.close || noteEdit.remove).call(noteEdit); return; }
   if (closeSessionDetails()) return;
   if (!$('overview').hidden) closeOverview();
   else if (sheet) closeSheet();
@@ -3537,19 +3563,27 @@ function applyWallpaper(w = {}) {
   }
 }
 
+function applyTheme() {
+  const theme = cfg.display?.theme;
+  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white'].includes(theme) ? theme : 'default';
+  document.body.dataset.theme = name;
+  return name;
+}
+
 export function applyDisplay() {
   const d = cfg.display || {};
   const langChanged = I18n ? I18n.setLang(d.language || 'auto') : false;
   LOCALE = I18n ? I18n.getLocale() : 'en-GB';
   I18n?.applyDom();
-  // theme and accent apply in the preview and the browser too
-  document.body.dataset.theme = ['amoled', 'midnight', 'warm', 'graphite'].includes(d.theme) ? d.theme : 'default';
+  applyTheme();
+  applyEInk(d.eInk === true);
   const accent = hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
+  const beforeTint = artTint;
   DEFAULT_AMBIENT = accent || '45, 212, 191';
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
   artTint = d.artTint !== false;
-  if (before !== DEFAULT_AMBIENT || !artTint) setAmbient(artTint ? currentArtColor : null);
+  if (before !== DEFAULT_AMBIENT || beforeTint !== artTint || !artTint) setAmbient(artTint ? currentArtColor : null);
   applyWallpaper(d.wallpaper);
   if (langChanged) { buildLayout(); renderApproval(); }
   renderRulesBtn();
@@ -3756,6 +3790,9 @@ export function applyState(s, replayGen = null) {
       pushHist('cpu', pc.cpu);
       pushHist('gpu', pc.gpu?.util);
       pushHist('ram', pc.ramUsedGb);
+      // no swap, or an agent that doesn't measure it (Windows): no samples rather than a measured 0, so a chart shows
+      // nothing for it instead of a flat line at zero
+      if (pc.swapTotalGb != null) pushHist('swap', pc.swapUsedGb); else hist.swap.length = 0;
       const mem = gpuMem(pc.gpu);
       pushHist('vram', mem ? (mem.used / mem.total) * 100 : 0);
       pushHist('down', pc.netDownBps);
@@ -3848,6 +3885,26 @@ export async function poll() {
 const PULSING = '.sess.busy, .sess.shell, .sess.waiting, .obs-pill.on, .w-onair.on, .dc-mic.on, .radio-card.is-playing, .ls-dot.on';
 const pulseShown = (el) => { if (el.closest('.stack-item:not(.active)')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
 let beatN = 0;
+export const E_INK_REFRESH_MS = 5000;
+export let eInk = false;
+let fastTimer = null;
+
+function applyEInk(enabled) {
+  if (fastTimer !== null && enabled === eInk) return;
+  eInk = enabled;
+  document.body.classList.toggle('e-ink', enabled);
+  if (enabled) {
+    beatN = 0;
+    document.documentElement.classList.remove('beat-2', 'beat-3', 'beat-4');
+  }
+  clearInterval(fastTimer);
+  fastTimer = setInterval(() => {
+    if (nightOn || idle()) return;
+    emit('fast');
+    if (!eInk) beat();
+  }, enabled ? E_INK_REFRESH_MS : 250);
+}
+
 function beat() {
   if (![...document.querySelectorAll(PULSING)].some(pulseShown)) return;
   beatN++;
@@ -3862,7 +3919,6 @@ applyDisplay();
 tick();
 loadWeather();
 setInterval(loadWeather, 15 * 60_000);
-setInterval(() => { if (!nightOn && !idle()) { emit('fast'); beat(); } }, 250);
 setInterval(() => { if (online && !idle() && anyNeeds('quotas')) loadQuotas(); }, 30_000);
 setInterval(() => { if (online && !idle() && anyNeeds('llamaswap')) loadLlamaSwap(); }, 30_000);
 // while the router serves requests, their ages change fast: poll every 5 s instead of 30

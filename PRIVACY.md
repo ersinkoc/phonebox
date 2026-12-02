@@ -10,7 +10,11 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 
 - **Settings and layouts**: `config.json` in `%APPDATA%\PhoneBox` (Windows), `~/.config/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS), plus `data.json` (pushed values and notifications) next to it.
-  On macOS and Linux these files are readable only by your user (0600).
+  On macOS and Linux these files are readable only by your user (0600). The local settings API gives the keys and tokens
+  in them (the Wi-Fi and webhook keys, Home Assistant, OBS, Discord, Steam, Spotify, Plex and Immich) only to the
+  settings page in your browser; other requests get the settings without them. This is not a login: a program running on
+  this computer can imitate the page (see [SECURITY.md](SECURITY.md)). Private addresses you enter (calendars, feeds,
+  cameras with their passwords) and your shortcuts' commands are not left out.
 - **Discord login**: if you use the Discord widget, `discord-token.json` next to `config.json` holds the access and
   refresh token Discord gave PhoneBox (on macOS and Linux readable only by your user).
 - **MQTT broker login**: the address, user name and password you enter in **Settings › General › MQTT** are stored in
@@ -19,6 +23,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   are never sent to the phone, the log or the status either, and neither are the actions' topics and messages: the phone
   gets only an action's ID, name, kind, range and state key. The value of a subscribed message is stored in `data.json`
   like a webhook's, and the phone gets it under the key you chose.
+- **Klipper printers**: each printer's name, IP address, port and, if you enter one, Moonraker API key, entered in
+  **Settings › General › Klipper printers**, are stored in `config.json` on this computer. The API key is write-only: the
+  settings page never gets it back, and it is never sent to the phone or written to the log. The phone gets each
+  printer's name, the connection's state and the print's state (status, progress, time left, layer, the file name, the
+  temperatures, the tool heads' filament colours and materials and, when the printer reports an error, a shutdown or a
+  start-up, its message, up to 160 characters, passed on as the printer wrote it, so it holds whatever the printer puts
+  in it), never the address, the port or the key. The previous
+  key stays in `config.json.bak` until the next save, and clearing it in Settings does not change it in Moonraker: to
+  retire a key, remove or replace it in Moonraker.
 - **Bambu Lab printers**: each printer's name, IP address, serial number, LAN access code and certificate fingerprint,
   entered in **Settings › General › Bambu Lab printers**, are stored in `config.json` on this computer. The access code
   is write-only: the settings page never gets it back, and it is never sent to the phone or written to the log. The phone
@@ -57,7 +70,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   scripts shouldn't write files of their own under these names.
 - **Log**: `agent.log` in `%LOCALAPPDATA%\PhoneBox` (Windows), `~/.local/share/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS).
-- **Phone app**: caches (weather, rates, widget state) in its own app storage. The app asks for `INTERNET`,
+- **Phone app**: caches (weather, rates, widget state) and the keys to your paired computers in its own app storage,
+  which is left out of Android's cloud backup and device-to-device transfer (a new phone is paired again). The app asks for `INTERNET`,
   `VIBRATE` and `ACCESS_NETWORK_STATE` (only to tell which network is Wi-Fi when the Wake button sends its packet; Android
   grants it without a prompt), and for the microphone (`RECORD_AUDIO`) only when a Dictation widget's button is tapped for
   the first time. For the phone bridge's clipboard sharing (off until you turn it on in the app's Phone bridge screen)
@@ -65,8 +79,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the connection to your computer), `POST_NOTIFICATIONS` (so that notification can show, asked when you turn the
   switch on) and `RECEIVE_BOOT_COMPLETED` (to start that service again after a restart; the receiver is switched off,
   and the app does not start at boot, while the bridge is off). Notification forwarding uses Android's **Notification
-  access**, which you grant in Settings. Android may also ask for **Contacts** so PhoneBox can resolve a caller's
-  number as described below. PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
+  access**, which you grant in Settings. On Samsung phones Android may also ask for **Contacts** so PhoneBox can resolve
+  a caller's number as described below. PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
   launchable apps so you can choose which ones to send.
 - **Computer data shown on the panel** (CPU, GPU, memory, disks, processes, media, volume, AI coding sessions and
   quotas, Docker / Podman, OBS) is read locally and goes only to your phone: over the USB cable (`adb reverse` to
@@ -225,8 +239,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   on (their name, title, text and kind; for a call, who is calling) and sends them only to your paired computer over the
   same USB / paired Wi-Fi link, together with the posting app's icon (a small PNG, so the computer can show it as the
   notification's picture). The **All apps** switch on the Phone bridge screen (off until you turn it on) sends every app's
-  notifications instead of the list, which includes banking, security and other private ones. Opening the Phone bridge
-  screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
+  notifications instead of the list, which includes banking, security and other private ones. On a Samsung phone, opening
+  the Phone bridge screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
   in a Samsung in-call UI notification and use a matching contact name as its title. Selecting the default dialer also
   allows Samsung's in-call UI call notifications because that app posts calls for the dialer. Its incoming and outgoing
   calls use the same format, so either can be forwarded. If PhoneBox learns the name later for a Samsung call, it sends
@@ -366,6 +380,7 @@ shows it.
 | News feeds widget | The RSS and Atom addresses you add in **Settings › General**, fetched by the agent at most every 15 minutes and only while a page shows the widget; the phone never contacts the feed sites. With the widget's **Open articles on the PC** option on (off by default), tapping a headline opens its article in the computer's browser. Turn the requests off by removing the feeds in **Settings › General › News feeds**, or the widget from your pages | The request to that address, with the feed's last `ETag` / `Last-Modified` so an unchanged feed is not sent again |
 | Home Assistant | Your Home Assistant server | The access token you enter |
 | MQTT broker (off by default) | The broker you enter in **Settings › General › MQTT**, which may be on this network or on the internet (a public broker sees this computer's address, the client id and everything the agent sends it). Once **Connect to an MQTT broker** is on, the agent connects and stays connected, trying again after a failure with a wait that grows to a minute, until you turn it off or clear the address; the agent subscribes to the topics you list in the same card (with **Clean session** off a broker may keep a removed topic after the agent restarts, and its messages are ignored), and publishes only the actions you define in the same card, each when an **MQTT** widget that lists it with **Allow MQTT actions from the phone** on (off by default) asks for it: the phone sends the action's ID (and a slider its number), never a topic or a message. Each message of such a topic becomes the pushed value of the key you chose (at most once a second per key), which the phone then shows like a webhook's value. An **MQTT** widget also asks for the connection's state (over Wi-Fi with the phone's key): it gets the state, the time of the last message and a kind of error, nothing else. **Test** connects once and disconnects, and subscribes to nothing. The phone never contacts the broker and never gets its address, user name, password or topics. The certificate is always checked: a broker with its own certificate is trusted only through the CA file or the fingerprint you enter, and there is no switch to skip the check. A last will is sent only if you enter a topic (retained only if you tick it) | The login you enter (user name and password, in MQTT's CONNECT packet; in the clear unless you tick **Use TLS**), the keep-alive pings, the client id (yours, or `phonebox-` and eight characters derived from this computer's name), the topics you subscribe to, the actions' topics and messages when the phone sends one and, if you set one, the last will's topic and message. The address, user name and password stay in `config.json` |
+| Klipper printers (off by default) | The printers you enter in **Settings › General › Klipper printers**, on your local network only (this computer, a private, link-local or unique local address; any other address, or a name that resolves to none of these, is refused before anything is sent to the printer; a name rather than an address is looked up first through this computer's DNS resolver, which may be outside your network): their own Moonraker API, nothing goes to a printer maker's cloud. Once **Read Klipper printers** is on, the agent asks a printer only while a **Klipper printer** widget on an enabled page shows it, every 5 seconds, trying again after a failure with a wait that grows to a minute; it stops when the widget is removed, the page is turned off, the setting is turned off or the printer is removed. It reads the printer's state (`/printer/objects/query`), its list of objects once per connection, and the printed file's metadata (`/server/files/metadata`, with the file name the printer reports, folders included) once per file; both are asked again after a failed poll, and a metadata read that failed is asked again later in the same print; it sends no G-code and calls nothing that changes the printer, so it cannot start, stop or change a print. **Test** asks `/server/info` once. A **Klipper printer** widget asks the agent for the printers' state (over Wi-Fi with the phone's key) | Plain HTTP requests on your network, with the API key you enter (if any) in the `X-Api-Key` header and the agent's version in the `User-Agent` |
 | Bambu Lab printers (off by default) | The printers you enter in **Settings › General › Bambu Lab printers**, on your local network only (an internet address, or a name that resolves to one, is refused before anything is sent): nothing goes to Bambu's cloud. Once **Connect to Bambu Lab printers** is on, the agent connects to a printer's own MQTT server (port 8883, TLS pinned to the printer's certificate) only while a **Bambu Lab printer** widget on an enabled page shows that printer, trying again after a failure with a wait that grows to a minute; it disconnects when the widget is removed, the page is turned off, the setting is turned off or the printer is removed. It subscribes to the printer's reports and asks once per connection for a full report; it publishes nothing else, so it cannot start, stop or change a print. **Test** connects once and disconnects: with no pin yet it only makes the TLS handshake to read the certificate the printer presents, so the page can show and pin it, and sends no login and no access code; with a pin it logs in, accepts only that certificate, and a different one is refused before the login and replaced only when you press **Pin the new certificate**. A **Bambu Lab printer** widget asks the agent for the printers' reports (over Wi-Fi with the phone's key) | The user name `bblp` and the access code you enter (in MQTT's CONNECT packet, inside TLS), the keep-alive pings, a client id derived from this computer's name and the printer's serial number, the subscription to the printer's report topic and the request for a full report |
 | Home Assistant dashboard widget | Your Home Assistant server (the address in Settings › General, or the widget's own): while the widget is on screen, the phone checks every minute (every 15 seconds while it does not answer) that the server answers, with a request for `/manifest.json`, and opens the dashboard, which then stays open on its page; remove the widget or turn its page off to stop both | The dashboard's own requests, as Home Assistant's pages make them. The phone signs in to Home Assistant itself, as a browser would, and keeps that session in the dashboard's own storage; the token from Settings › General never goes to the phone |
 | Web page in a Custom HTML widget | The address you enter in the widget: the phone loads it, like a browser, while a page shows the widget, and only once an address is entered. Clear the address or remove the widget to stop it | Whatever that page asks for, as a browser would, over plain http if the address is http; PhoneBox adds nothing. The page cannot keep third-party cookies (a sign-in kept in the page's own storage, as Home Assistant does, works) |
