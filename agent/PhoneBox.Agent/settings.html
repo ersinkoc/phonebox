@@ -3372,7 +3372,7 @@ function renderKlipper() {
     // answer of a test still running are not this row's (a save or Revert draws the rows again)
     const edited = () => { row.klipperEdited = true; testRun++; state.textContent = ''; };
     let testRun = 0;
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; if (key === 'host') edited(); changed(); } });
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } }); // a renamed row is no longer the printer a running test asked for
     const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 7125, placeholder: '7125', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
       oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it

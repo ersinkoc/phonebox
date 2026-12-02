@@ -24,7 +24,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   settings page never gets it back, and it is never sent to the phone or written to the log. The phone gets each
   printer's name, the connection's state and the print's state (status, progress, time left, layer, the file name, the
   temperatures, the tool heads' filament colours and materials and, when the printer reports an error, a shutdown or a
-  start-up, its message, up to 160 characters), never the address, the port or the key. The previous
+  start-up, its message, up to 160 characters, passed on as the printer wrote it, so it holds whatever the printer puts
+  in it), never the address, the port or the key. The previous
   key stays in `config.json.bak` until the next save, and clearing it in Settings does not change it in Moonraker: to
   retire a key, remove or replace it in Moonraker.
 - **Bambu Lab printers**: each printer's name, IP address, serial number, LAN access code and certificate fingerprint,
