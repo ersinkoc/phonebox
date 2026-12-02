@@ -162,7 +162,8 @@ public sealed partial class GitHubStars : BackgroundService
             // as for the update check: GitHub sometimes turns away an anonymous request with a 5xx while it serves a
             // signed-in one, so only that is asked again with the gh CLI's token. A 404 is never retried with it: a private
             // or mistyped repository stays "not found", so the widget only ever shows public repositories
-            if (answer.Status >= 500 && Listed(e.Repo) && await _token(ct) is { } token) answer = await SendAsync(url, token, ct);
+            // (the list is checked once the token is in hand, right before that request goes out)
+            if (answer.Status >= 500 && await _token(ct) is { } token && Listed(e.Repo)) answer = await SendAsync(url, token, ct);
             error = Handle(e, answer);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
