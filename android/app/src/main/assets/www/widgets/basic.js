@@ -107,6 +107,44 @@ W.forecast = {
   },
 };
 
+// A press on a slider that becomes a drag only once it has been held still for about 300 ms (#881): a quick sideways swipe
+// that starts on the slider turns the page instead of seeking or changing the volume (the element lets the browser pan,
+// so the pager scrolls and the press ends in a pointercancel). A mouse drags at once. A tap that does not move counts as
+// a press at that point. Once armed, the drag keeps the finger: the page does not scroll under it.
+const HOLD_MS = 300, HOLD_SLOP = 8;
+function holdDrag(el, { start, move, end, cancel }) {
+  let p = null; // { id, x, y, armed, timer } while pressed
+  const drop = () => { if (p) clearTimeout(p.timer); p = null; };
+  const arm = () => {
+    if (!p || p.armed) return;
+    if (start(p.x) === false) { drop(); return; }
+    p.armed = true;
+    haptic();
+    try { el.setPointerCapture(p.id); } catch (_) {}
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    drop();
+    p = { id: e.pointerId, x: e.clientX, y: e.clientY, armed: false, timer: 0 };
+    if (e.pointerType === 'mouse') arm(); else p.timer = setTimeout(arm, HOLD_MS);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!p || e.pointerId !== p.id) return;
+    if (p.armed) { move(e.clientX); return; }
+    if (Math.abs(e.clientX - p.x) > HOLD_SLOP || Math.abs(e.clientY - p.y) > HOLD_SLOP) drop(); // a swipe: the page takes it
+  });
+  el.addEventListener('pointerup', (e) => {
+    if (!p || e.pointerId !== p.id) return;
+    const { armed, x } = p;
+    drop();
+    if (armed) end();
+    else if (start(x) !== false) end(); // a tap
+  });
+  el.addEventListener('pointercancel', () => { const armed = p?.armed; drop(); if (armed) cancel(); });
+  el.addEventListener('lostpointercapture', (e) => { if (p?.armed && e.pointerId === p.id) { drop(); cancel(); } });
+  el.addEventListener('touchmove', (e) => { if (p?.armed && e.cancelable) e.preventDefault(); }, { passive: false });
+}
+
 W.media = {
   needs: ['state', 'fast', 'media'], // 'media': the agent reads the players every second while this is on screen
   create(box, { o }) {
@@ -182,18 +220,16 @@ W.media = {
       else api('/media/seek?ms=' + ms, 'POST').catch(() => {});
     };
     const startScrub = (id, ms) => { scrub = { id, ms, key: trackKey() }; bar.classList.add('scrubbing'); paintScrub(ms); };
-    bar.addEventListener('pointerdown', (e) => {
-      if (!canScrub() || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      clearTimeout(seekTimer);
-      startScrub(e.pointerId, msFrom(e.clientX));
-      try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+    holdDrag(bar, {
+      start: (x) => {
+        if (!canScrub()) return false;
+        clearTimeout(seekTimer);
+        startScrub(0, msFrom(x));
+      },
+      move: (x) => { if (scrub) { scrub.ms = msFrom(x); paintScrub(scrub.ms); } },
+      end: () => endScrub(true),
+      cancel: () => endScrub(false),
     });
-    bar.addEventListener('pointermove', (e) => {
-      if (scrub && e.pointerId === scrub.id) { scrub.ms = msFrom(e.clientX); paintScrub(scrub.ms); }
-    });
-    bar.addEventListener('pointerup', (e) => { if (scrub && e.pointerId === scrub.id) endScrub(true); });
-    bar.addEventListener('pointercancel', () => endScrub(false));
-    bar.addEventListener('lostpointercapture', () => endScrub(false)); // a no-op after pointerup: the scrub has ended
     bar.addEventListener('keydown', (e) => {
       const step = { ArrowRight: 5000, ArrowUp: 5000, ArrowLeft: -5000, ArrowDown: -5000, PageUp: 30000, PageDown: -30000 }[e.key];
       if (step === undefined && e.key !== 'Home' && e.key !== 'End') return;
@@ -236,6 +272,20 @@ W.media = {
     vol.addEventListener('pointerdown', holdVolumeDrag);
     vol.addEventListener('touchstart', holdVolumeDrag, { passive: true });
     vol.addEventListener('pointercancel', cancelVolumeDrag);
+    // Touch and mouse reach the slider through a cover over it, held like the position bar (#881); the slider itself
+    // keeps the keyboard. The cover sets the slider and fires its own input / change events, so the code above runs.
+    const volAt = (x) => {
+      const r = vol.getBoundingClientRect(), thumb = 16;
+      const f = Math.min(1, Math.max(0, (x - r.left - thumb / 2) / Math.max(1, r.width - thumb)));
+      vol.value = String(Math.round(f * 100));
+      vol.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    holdDrag(q('.vol-guard'), {
+      start: (x) => { if (vol.closest('.volume-unavailable')) return false; volAt(x); },
+      move: volAt,
+      end: () => vol.dispatchEvent(new Event('change', { bubbles: true })),
+      cancel: cancelVolumeDrag,
+    });
     q('.mute').addEventListener('click', async () => {
       haptic();
       if (media?.phone) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
