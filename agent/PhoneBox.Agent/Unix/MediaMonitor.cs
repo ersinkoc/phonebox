@@ -176,9 +176,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     /// <remarks>
     /// The length matters for browsers: Firefox's own MPRIS player has no length and stays at Position 0, so a video read
     /// 0:00 / 0:00, while KDE's Plasma Integration add-on publishes a second player for the same tab with both (#932).
-    /// The one exception to "the shown player stays": a shown player without a length gives way to a playing one with a
-    /// length that describes the same thing (its title contains the shown one's, as "(3) Title - YouTube" does "Title").
-    /// That cannot flip back, because the player taken has a length.
+    /// The shown player still stays while it plays, with or without a length: the add-on's player reports its length
+    /// within seconds, so it is the one picked once the shown player stops or when nothing was shown.
     /// </remarks>
     internal static string[]? PickPlayer(string? lines, string? previous)
     {
@@ -186,18 +185,11 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         if (players.Count == 0) return null;
         var before = previous is null ? null : players.FirstOrDefault(f => f[0] == previous);
         var playing = players.Where(f => f[1] == "Playing").ToList();
-        if (before is { } b && b[1] == "Playing")
-            return HasLength(b) ? b
-                : playing.FirstOrDefault(f => f != b && HasLength(f) && SameMedia(b, f)) ?? b;
+        if (before is { } b && b[1] == "Playing") return b;
         return playing.FirstOrDefault(HasLength) ?? playing.FirstOrDefault() ?? before ?? players[0];
     }
 
     private static bool HasLength(string[] f) => long.TryParse(f[6], out var us) && us > 0;
-
-    /// <summary>Two players showing one thing: the other's title holds the shown one's (a tab counter and site name
-    /// around it), ignoring case. An empty title matches nothing.</summary>
-    private static bool SameMedia(string[] shown, string[] other) =>
-        shown[2].Trim() is { Length: > 0 } title && other[2].Contains(title, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The app's name from its MPRIS player name ("firefox", "chromium", "vlc", "plasma-browser-integration").</summary>
     internal static string PlayerApp(string playerName)

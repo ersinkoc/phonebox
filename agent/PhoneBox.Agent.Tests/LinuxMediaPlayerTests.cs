@@ -58,13 +58,17 @@ public sealed class LinuxMediaPlayerTests
     }
 
     [Fact]
-    public void AShownPlayerWithoutALengthGivesWayToTheSameTabWithOne()
+    public void AShownPlayerWithoutALengthStaysEvenForASimilarTitle()
     {
-        // Firefox's player was shown before the add-on's appeared: the same video, now with its length; it does not flip back
-        var lines = NoLength("firefox.instance_1_9", "Playing", "RUBIUS Airport", "firefox") + "\n"
-            + Line("plasma-browser-integration", "Playing", "(53) rubius airport - YouTube", "plasma-browser-integration");
-        Assert.Equal("plasma-browser-integration", MediaMonitor.PickPlayer(lines, "firefox.instance_1_9")![0]);
-        Assert.Equal("plasma-browser-integration", MediaMonitor.PickPlayer(lines, "plasma-browser-integration")![0]);
+        // the shown player stays while it plays: a title that holds the shown one's ("Live" in "Live at …") may be
+        // something else entirely, so it is no reason to switch
+        var lines = NoLength("firefox.instance_1_9", "Playing", "Live", "firefox") + "\n"
+            + Line("spotify", "Playing", "Live at Wembley", "spotify");
+        Assert.Equal("firefox.instance_1_9", MediaMonitor.PickPlayer(lines, "firefox.instance_1_9")![0]);
+        // once it stops playing, the playing one with a length is taken
+        var stopped = NoLength("firefox.instance_1_9", "Paused", "Live", "firefox") + "\n"
+            + Line("spotify", "Playing", "Live at Wembley", "spotify");
+        Assert.Equal("spotify", MediaMonitor.PickPlayer(stopped, "firefox.instance_1_9")![0]);
     }
 
     [Theory]
