@@ -10,6 +10,10 @@ using Xunit;
 /// </summary>
 public class HangupGuardTests
 {
+    // Held here so the registration can't be collected: its finalizer would unregister the cancelling handler, and a
+    // SIGHUP that arrives after that ends the whole test run.
+    private static IDisposable? _guard;
+
     [Fact]
     public void WithoutATerminalAHangupDoesNotStopTheAgent()
     {
@@ -17,8 +21,8 @@ public class HangupGuardTests
 
         // Not disposed: the guard stays for the rest of the run, so a SIGHUP that is still being dispatched when this
         // test ends never meets a process without it. Nothing else in the tests sends SIGHUP.
-        var guard = HangupGuard.Install(hasTerminal: false);
-        Assert.NotNull(guard); // without it, the SIGHUP below would end the whole test run
+        _guard ??= HangupGuard.Install(hasTerminal: false);
+        Assert.NotNull(_guard); // without it, the SIGHUP below would end the whole test run
 
         // A second handler only notes the signal (it doesn't cancel it), so the test knows the signal was dispatched
         using var delivered = new ManualResetEventSlim();
