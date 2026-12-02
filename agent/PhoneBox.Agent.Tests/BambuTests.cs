@@ -18,12 +18,24 @@ public sealed class BambuTests : IDisposable
     public BambuTests() => Directory.CreateDirectory(_dir);
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
-    private ConfigStore Store(BambuConfig cfg)
+    /// <summary>The settings with these printers and, unless <paramref name="shown"/> is false, a Bambu Lab printer widget on an
+    /// enabled page that shows <paramref name="printer"/> (empty: every printer).</summary>
+    private ConfigStore Store(BambuConfig cfg, bool shown = true, string printer = "")
     {
         var path = Path.Combine(_dir, $"{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(new { bambu = cfg }, ConfigStore.WriteOpts));
+        File.WriteAllText(path, Settings(cfg, shown, printer));
         return new ConfigStore(path);
     }
+
+    private static string Settings(BambuConfig cfg, bool shown, string printer = "", bool pageEnabled = true) => JsonSerializer.Serialize(new
+    {
+        bambu = cfg,
+        pages = new object[]
+        {
+            new { id = "home", enabled = true, widgets = new object[] { new { id = "c", type = "clock" } } }, // one page is always on
+            new { id = "p", enabled = pageEnabled, widgets = shown ? new object[] { new { id = "bb", type = "bambu", options = new { printer } } } : [] },
+        },
+    }, ConfigStore.WriteOpts);
 
     private static BambuPrinter Printer(string? fingerprint = null, string? code = Code) =>
         new() { Name = "X2D", Host = Host, Serial = Serial, AccessCode = code, Fingerprint = fingerprint };
@@ -204,6 +216,60 @@ public sealed class BambuTests : IDisposable
             Assert.Empty(printer.Logins); // the code never went to it
         }
         finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public void OnlyThePrintersAWidgetShowsAreConnected()
+    {
+        AgentConfig Cfg(bool shown, string printer = "", bool pageEnabled = true)
+        {
+            var path = Path.Combine(_dir, $"{Guid.NewGuid():N}.json");
+            var two = new BambuConfig { Enabled = true, Printers = [Printer(), new() { Name = "A1", Host = "127.0.0.2", Serial = "03919A000000000", AccessCode = Code }] };
+            File.WriteAllText(path, Settings(two, shown, printer, pageEnabled));
+            return new ConfigStore(path).Get();
+        }
+        Assert.Empty(BambuMonitor.Shown(Cfg(shown: false)));
+        Assert.Empty(BambuMonitor.Shown(Cfg(shown: true, pageEnabled: false)));
+        Assert.Equal(["X2D", "A1"], BambuMonitor.Shown(Cfg(shown: true)).Select(p => p.Name));
+        Assert.Equal(["A1"], BambuMonitor.Shown(Cfg(shown: true, printer: " a1 ")).Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task NoWidgetNoConnection()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var printer = await MqttTestBroker.StartAsync(cert, user: "bblp", password: Code);
+        var bambu = new BambuConfig { Enabled = true, Printers = [Printer(MqttTestBroker.Fingerprint(cert))] };
+        var store = Store(bambu, shown: false);
+        using var monitor = new BambuMonitor(store, NullLogger<BambuMonitor>.Instance, printer.Port, TimeSpan.FromMilliseconds(200));
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            await Task.Delay(2500); // more than one round of the supervisor
+            Assert.Equal(MqttConnection.Off, monitor.Snapshot()[0].State);
+            lock (printer.Logins) Assert.Empty(printer.Logins);
+            // a widget added connects it; the widget removed closes it again
+            Assert.Null(store.Save(Settings(bambu, shown: true)));
+            await Until(() => monitor.Snapshot()[0].State == MqttConnection.Connected);
+            Assert.Null(store.Save(Settings(bambu, shown: false)));
+            await Until(() => monitor.Snapshot()[0].State == MqttConnection.Off);
+            await Until(() => printer.ClientCount().GetAwaiter().GetResult() == 0); // the connection is closed, not only hidden
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task TestWithAPinRefusesAChangedCertificateAndPinsNothing()
+    {
+        using var cert = MqttTestBroker.Certificate(Serial);
+        using var renewed = MqttTestBroker.Certificate(Serial);
+        using var printer = await MqttTestBroker.StartAsync(renewed, user: "bblp", password: Code);
+        var r = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(MqttTestBroker.Fingerprint(cert))), CancellationToken.None, printer.Port);
+        // refused before the login: the page shows the new fingerprint and pins it only when the user says so
+        Assert.Equal(new BambuTestResult(false, "pinChanged", MqttTestBroker.Fingerprint(renewed)), r);
+        lock (printer.Logins) Assert.Empty(printer.Logins);
+        var same = await BambuMonitor.TestAsync(BambuConfig.Normalized(Printer(MqttTestBroker.Fingerprint(renewed))), CancellationToken.None, printer.Port);
+        Assert.Equal(new BambuTestResult(true, null, MqttTestBroker.Fingerprint(renewed)), same);
     }
 
     [Fact]

@@ -42,7 +42,7 @@ internal sealed class MqttTrust
 
     // trust on first use (a Bambu printer's Test, see BambuMonitor.TestAsync): any certificate, whose fingerprint is kept
     private readonly bool _firstUse;
-    /// <summary>The SHA-256 fingerprint (lower-case hex) of the certificate seen by a first-use trust.</summary>
+    /// <summary>The SHA-256 fingerprint (lower-case hex) of the certificate the server presented, accepted or not.</summary>
     public string? Seen { get; private set; }
 
     private MqttTrust() => _firstUse = true;
@@ -81,8 +81,10 @@ internal sealed class MqttTrust
     internal bool Check(X509Certificate? certificate, X509Chain? presented, SslPolicyErrors errors)
     {
         if (certificate is null) return false;
-        if (_firstUse) { Seen = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData())).ToLowerInvariant(); return true; }
-        if (_pin is not null) return CryptographicOperations.FixedTimeEquals(SHA256.HashData(certificate.GetRawCertData()), _pin);
+        var hash = SHA256.HashData(certificate.GetRawCertData());
+        Seen = Convert.ToHexString(hash).ToLowerInvariant();
+        if (_firstUse) return true;
+        if (_pin is not null) return CryptographicOperations.FixedTimeEquals(hash, _pin);
         if (_roots is null) return errors == SslPolicyErrors.None;
         // the chain may fail only because the system does not know this CA; a wrong name or a missing certificate may not
         if ((errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None) return false;

@@ -176,9 +176,10 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         {
             while (!ct.IsCancellationRequested)
             {
-                var cfg = config.Get().Bambu;
-                var wanted = cfg.Enabled ? cfg.Printers.ToDictionary(p => p.Serial!, p => p) : [];
-                // a printer removed or changed is closed; a new or changed one starts with an empty report
+                var all = config.Get();
+                var cfg = all.Bambu;
+                var wanted = cfg.Enabled ? Shown(all).ToDictionary(p => p.Serial!, p => p) : [];
+                // a printer removed, changed or no longer shown is closed; a new or changed one starts with an empty report
                 foreach (var (serial, link) in _links)
                     if (!wanted.TryGetValue(serial, out var p) || Signature(p) != link.Signature) { link.Stop.Cancel(); _links.TryRemove(serial, out _); }
                 foreach (var (serial, p) in wanted)
@@ -194,6 +195,18 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         catch (OperationCanceledException) { }
         finally { foreach (var link in _links.Values) link.Stop.Cancel(); }
     }
+
+    /// <summary>The printers a Bambu Lab printer widget on an enabled page (or in an enabled Smart Stack) shows: every one for
+    /// a widget with no printer name, else the one with that name. Only these are connected; with no such widget, none is.</summary>
+    internal static IEnumerable<BambuPrinter> Shown(AgentConfig c)
+    {
+        var names = c.Widgets(enabledPagesOnly: true).Where(w => w.Type == WidgetType).Select(w => (w.Str("printer") ?? "").Trim()).ToList();
+        if (names.Count == 0) return [];
+        if (names.Contains("")) return c.Bambu.Printers;
+        return c.Bambu.Printers.Where(p => names.Contains(p.Name!, StringComparer.OrdinalIgnoreCase));
+    }
+
+    public const string WidgetType = "bambu";
 
     private static string Signature(BambuPrinter p) => JsonSerializer.Serialize(p);
 
@@ -278,8 +291,10 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
     };
 
     /// <summary>
-    /// Settings › Test: logs in once and reads the certificate the printer presents, so the page can pin it. It trusts the
-    /// certificate on first use: the user starts it, against the address they typed, and the connection is closed at once.
+    /// Settings › Test: logs in once, so the page can say whether the address, serial and code work, and closes the connection.
+    /// A printer with no pin yet trusts the certificate on first use (the user starts it, against the address they typed) and
+    /// answers its fingerprint for the page to pin. A printer with a pin accepts only that certificate: another one is refused
+    /// before anything is sent and answered as "pinChanged" with its fingerprint, which the page pins only when the user says so.
     /// </summary>
     public static async Task<BambuTestResult> TestAsync(BambuPrinter? printer, CancellationToken ct, int port = Port)
     {
@@ -288,7 +303,7 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
         await TestGate.WaitAsync(ct);
         try
         {
-            var trust = MqttTrust.FirstUse();
+            var trust = printer.Fingerprint is null ? MqttTrust.FirstUse() : new MqttTrust(Options(printer, port));
             try
             {
                 using var client = await MqttConnection.OpenAsync(Options(printer, port), "-test", ct, trust: trust);
@@ -300,6 +315,7 @@ public sealed class BambuMonitor(ConfigStore config, ILogger<BambuMonitor> log) 
                 return new(true, null, trust.Seen);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (MqttFailure f) when (trust.Rejected && trust.Seen is { } seen && seen != printer.Fingerprint) { return new(false, "pinChanged", seen); }
             catch (MqttFailure f) { return new(false, f.Kind, null); }
         }
         finally { TestGate.Release(); }

@@ -77,6 +77,9 @@ internal sealed class MqttTestBroker : IDisposable
     public Task Publish(string topic, byte[] payload, bool retain = false) => _server.InjectApplicationMessage(
         new InjectedMqttApplicationMessage(new MqttApplicationMessageBuilder().WithTopic(topic).WithPayload(payload).WithRetainFlag(retain).Build()));
 
+    /// <summary>How many clients are connected now.</summary>
+    public async Task<int> ClientCount() => (await _server.GetClientsAsync()).Count;
+
     public Task Publish(string topic, string payload, bool retain = false) => Publish(topic, System.Text.Encoding.UTF8.GetBytes(payload), retain);
 
     /// <summary>A port no other fixture of this run has been given (the HTTP fixtures share the same list).</summary>

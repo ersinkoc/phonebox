@@ -12,9 +12,8 @@ never gets a printer's address, serial number or access code.
 
 ## Set it up
 
-1. On the printer, find its **IP address** and its **LAN access code** (on most models under the network or WLAN
-   settings on its screen; on the A1 series under **Settings › LAN Only**). The **serial number** is on the same screen,
-   on the printer's label, or in Bambu Studio's **Device** tab.
+1. On the printer, find its **IP address** and its **LAN access code** (see [Finding the access code](#finding-the-access-code)).
+   The **serial number** is on the printer's label, in its settings, or in Bambu Studio's **Device** tab.
 2. In **Settings › General › Bambu Lab printers**, press **Add a printer** and enter a name (what the phone shows), the IP
    address, the serial number and the access code.
 3. Press **Test**. It logs in once, reads the printer's certificate and fills in its fingerprint. The line under the
@@ -26,6 +25,20 @@ never gets a printer's address, serial number or access code.
 Give the printer a fixed address in your router (a DHCP reservation): if its address changes, enter the new one and press
 **Test** again.
 
+## Finding the access code
+
+The LAN access code is an eight-character code that the printer shows on its own screen. It is not your Bambu account
+password.
+
+- **X1, P1, H2 series (and X2D)**: on the printer's screen, open **Settings** and then the **Network** or **WLAN** page:
+  the IP address and the **Access Code** are listed there.
+- **A1 and A1 mini**: open **Settings**, then **LAN Only Mode** (or **Network**): the IP address and the access code are
+  shown next to it. You do not have to turn LAN Only on to read them.
+- In **Bambu Studio**, the **Device** tab of a printer connected in LAN mode shows the same code.
+
+The printer makes a new code when you turn LAN Only mode on or off, or press its refresh button: enter the new one in
+Settings and press **Test** again.
+
 ## The certificate
 
 Every Bambu printer has its own certificate, made for its serial number rather than its address, so the usual check (the
@@ -33,8 +46,11 @@ certificate must match the address you typed) cannot pass. Instead the agent pin
 the printer presents on that first use, and its SHA-256 fingerprint is saved with the printer. The agent never connects
 without a pinned fingerprint, and accepts no other certificate.
 
-If a firmware update gives the printer a new certificate, the widget says the certificate is not the pinned one. Press
-**Test** again: the page pins the new one and says so. Save to keep it.
+If a firmware update gives the printer a new certificate, the widget says the certificate is not the pinned one, and the
+agent does not connect. Pressing **Test** checks the printer against the pinned certificate too: it refuses the new one
+before sending the access code and shows **Pin the new certificate**. Press it only if this is your printer (the address
+is right and you updated its firmware): it pins the new certificate and tests again. Save to keep it. Nothing replaces a
+pin without that press.
 
 ## Which printers
 
@@ -48,8 +64,10 @@ Since 2025 Bambu firmware can limit what other programs may do on the local netw
 widget needs, and it is allowed in the usual setup. If **Test** fails with a connection error on a printer that Bambu
 Studio reaches, turn on **LAN Only** mode and **Developer Mode** on the printer, and try again.
 
-A printer accepts only a few connections at a time. The agent uses one per printer; Bambu Studio, Bambu Handy and other
-tools use their own.
+The agent connects to a printer only while a **Bambu Lab printer** widget on an enabled page shows it (a widget with no
+printer name shows every printer). With no such widget it holds no connection, and removing the widget, turning its page
+off or turning the setting off closes it. A printer accepts only a few connections at a time: the agent uses one per
+printer; Bambu Studio, Bambu Handy and other tools use their own.
 
 ## What the widget shows
 
