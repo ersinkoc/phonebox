@@ -202,5 +202,9 @@ test('closing the note editor leaves no viewport listener behind', async ({ page
   await page.locator('.note-t').click();
   await page.locator('.note-edit').click({ position: { x: 5, y: 300 } }); // the backdrop
   await expect(page.locator('.note-edit')).toHaveCount(0);
+  await page.locator('.note-t').click();
+  await expect(page.locator('.note-ta')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.note-edit')).toHaveCount(0);
   expect(await page.evaluate(() => window.liveResize())).toBe(0);
 });

@@ -1732,6 +1732,7 @@ W.note = {
       // where the browser makes the visible area shorter for the keyboard, the editor stays inside it
       const vv = window.visualViewport;
       const fit = () => {
+        if (!wrap.isConnected) { vv.removeEventListener('resize', fit); return; } // removed some other way
         wrap.style.top = vv.offsetTop + 'px';
         wrap.style.height = vv.height + 'px';
         wrap.style.bottom = 'auto';
@@ -1739,6 +1740,7 @@ W.note = {
       vv?.addEventListener('resize', fit);
       // every way out closes through here, so no resize listener outlives the editor
       const close = () => { vv?.removeEventListener('resize', fit); wrap.remove(); };
+      wrap.close = close; // Escape and Back (main.js) close through it too
       wrap.onclick = (e) => { if (e.target === wrap) close(); };
       const card = h('div', 'note-card');
       const ta = document.createElement('textarea');
