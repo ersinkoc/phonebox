@@ -600,7 +600,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pageSwitch.holdMax": "規則最多保留其頁面 (分鐘,0=只要它持續)",
       "s.pageSwitch.holdMaxHint": "之後 ， 當沒有人碰到時 ， 電池板就會回家 。",
       "s.pageSwitch.rotation": "自動輪換頁面",
-      "s.pageSwitch.rotationHint": "每隔幾秒輪流切換已啟用的頁面。正在保持頁面的規則在有效期內優先，手機也會等到您停止觸碰後再切換。",
+      "s.pageSwitch.rotationHint": "每隔幾秒輪流切換已啟用的頁面。正在保持頁面的規則在有效期內優先，手機也會等到您停止觸碰後再切換。輪換期間，面板會停留在其頁面上，不會返回主頁。",
       "s.pageSwitch.rotationSec": "輪換間隔（秒，最少 5）",
       "s.pageSwitch.rotationSecHint": "低於「至少 (兩次自動切換之間的秒數)」時，由手機自行掌握節奏。",
       "s.pageSwitch.rotationPages": "參與輪換的頁面",

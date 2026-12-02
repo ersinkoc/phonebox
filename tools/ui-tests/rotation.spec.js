@@ -41,11 +41,21 @@ test('rotation steps quietly to the next page', async ({ page }) => {
   const start = await demo(page);
   expect(start.pages).toBeGreaterThanOrEqual(3);
   const first = (await state(page)).cur;
+  // watch the cards and the queue on every frame while the step happens, not only after it
+  await page.evaluate(async () => {
+    const M = await import('/panel/main.js');
+    window.rotationSeen = { cards: 0, nav: 0 };
+    const watch = () => {
+      window.rotationSeen.cards = Math.max(window.rotationSeen.cards, document.querySelectorAll('#navCard.on, #navChip.on').length);
+      window.rotationSeen.nav = Math.max(window.rotationSeen.nav, M.navQueue.length);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
   await waitFor(page, async () => (await state(page)).cur !== first);
   const s = await state(page);
   expect(s.cur).not.toBe(first);
-  expect(s.cards).toBe(0);
-  expect(s.nav).toBe(0);
+  expect(await page.evaluate(() => window.rotationSeen)).toEqual({ cards: 0, nav: 0 });
 });
 
 test('rotation skips while touched or paused', async ({ page }) => {
@@ -71,22 +81,24 @@ test('rotation skips while touched or paused', async ({ page }) => {
 });
 
 test('rotation paces itself with the minimum dwell', async ({ page }) => {
-  const start = await demo(page);
-  await page.evaluate(async () => {
+  await demo(page);
+  // a real step first, so the next one is counted from it
+  const first = (await state(page)).cur;
+  await waitFor(page, async () => (await state(page)).cur !== first);
+  const due = await page.evaluate(async () => {
     const M = await import('/panel/main.js');
+    const now = Date.now();
     M.cfg.display.minDwellSec = 30;
-  });
-  // the first step still happens on the interval (no automatic switch yet)
-  await waitFor(page, async () => (await state(page)).cur !== start.cur);
-  // right after a step, the dwell window blocks the next one
-  expect(await page.evaluate(async () => (await import('/panel/main.js')).rotationDue(Date.now()))).toBeNull();
-  // ...and with the dwell off, a later moment is due again
-  const advances = await page.evaluate(async () => {
-    const M = await import('/panel/main.js');
+    // past the 5 s interval but inside the 30 s dwell: not due yet; past the dwell: due
+    const insideDwell = M.rotationDue(now + 6000);
+    const pastDwell = M.rotationDue(now + 31000);
     M.cfg.display.minDwellSec = 0;
-    return M.rotationDue(Date.now() + 120000);
+    const noDwell = M.rotationDue(now + 6000);
+    return { insideDwell, pastDwell, noDwell };
   });
-  expect(advances).not.toBeNull();
+  expect(due.insideDwell).toBeNull();
+  expect(due.pastDwell).not.toBeNull();
+  expect(due.noDwell).not.toBeNull();
 });
 
 test('rotation is not dragged home by the idle return', async ({ page }) => {

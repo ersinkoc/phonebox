@@ -600,7 +600,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pageSwitch.holdMax": "규칙은 최대로 페이지를 유지합니다(분, 0 = 지속되는 동안)",
       "s.pageSwitch.holdMaxHint": "그 후 패널은 아무도 만지지 않을 때 집으로 간다.",
       "s.pageSwitch.rotation": "페이지를 자동으로 순환",
-      "s.pageSwitch.rotationHint": "몇 초마다 사용 중인 페이지를 순환합니다. 페이지를 유지하는 규칙은 유효한 동안 우선하며, 터치를 멈출 때까지 대기합니다.",
+      "s.pageSwitch.rotationHint": "몇 초마다 사용 중인 페이지를 순환합니다. 페이지를 유지하는 규칙은 유효한 동안 우선하며, 터치를 멈출 때까지 대기합니다. 순환하는 동안 패널은 홈으로 돌아가지 않고 해당 페이지에 머뭅니다.",
       "s.pageSwitch.rotationSec": "순환 간격(초, 최소 5)",
       "s.pageSwitch.rotationSecHint": "“적어도 (두 개의 자동 스위치 사이 초)”보다 짧으면 휴대폰이 속도를 조절합니다.",
       "s.pageSwitch.rotationPages": "순환에 포함된 페이지",

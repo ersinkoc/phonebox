@@ -596,7 +596,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pageSwitch.holdMax": "O regulă își ține pagina cel mult (minute, 0 = cât durează)",
       "s.pageSwitch.holdMaxHint": "După aceea, panoul revine la pagina principală dacă nu-l atinge nimeni.",
       "s.pageSwitch.rotation": "Comută automat paginile",
-      "s.pageSwitch.rotationHint": "Parcurge paginile activate la fiecare câteva secunde. O regulă care își păstrează pagina rămâne prioritară cât timp este valabilă, iar telefonul așteaptă până nu îl mai atingi.",
+      "s.pageSwitch.rotationHint": "Parcurge paginile activate la fiecare câteva secunde. O regulă care își păstrează pagina rămâne prioritară cât timp este valabilă, iar telefonul așteaptă până nu îl mai atingi. Cât timp rotește, panoul rămâne pe paginile lui în loc să revină la pagina principală.",
       "s.pageSwitch.rotationSec": "Comută la (secunde, minim 5)",
       "s.pageSwitch.rotationSecHint": "Sub „Cel puțin (secunde între două schimbări automate)”, telefonul își stabilește singur ritmul.",
       "s.pageSwitch.rotationPages": "Pagini în rotație",

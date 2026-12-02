@@ -600,7 +600,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pageSwitch.holdMax": "Aturan menyimpan halamannya paling banyak (menit, 0 = selama berlangsung)",
       "s.pageSwitch.holdMaxHint": "Setelah itu panel pergi ke rumah ketika tidak ada yang menyentuhnya.",
       "s.pageSwitch.rotation": "Putar halaman secara otomatis",
-      "s.pageSwitch.rotationHint": "Berpindah antar-halaman yang aktif setiap beberapa detik. Aturan yang menahan halamannya tetap diutamakan selama berlaku, dan ponsel tetap menunggu hingga Anda berhenti menyentuh.",
+      "s.pageSwitch.rotationHint": "Berpindah antar-halaman yang aktif setiap beberapa detik. Aturan yang menahan halamannya tetap diutamakan selama berlaku, dan ponsel tetap menunggu hingga Anda berhenti menyentuh. Selama berotasi, panel tetap di halamannya alih-alih kembali ke beranda.",
       "s.pageSwitch.rotationSec": "Putar setiap (detik, minimal 5)",
       "s.pageSwitch.rotationSecHint": "Di bawah “Setidaknya (detik antara dua switch otomatis)” ponsel mengatur sendiri ritmenya.",
       "s.pageSwitch.rotationPages": "Halaman dalam rotasi",

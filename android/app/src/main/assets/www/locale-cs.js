@@ -600,7 +600,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pageSwitch.holdMax": "Pravidlo si uchovává svou stránku maximálně (minuty, 0 = po dobu trvání)",
       "s.pageSwitch.holdMaxHint": "Poté panel jde domů, když se ho nikdo nedotkne.",
       "s.pageSwitch.rotation": "Automaticky střídat stránky",
-      "s.pageSwitch.rotationHint": "Prochází povolené stránky každých pár sekund. Pravidlo, které drží svou stránku, má přednost, dokud platí, a telefon dál čeká, dokud se ho nepřestanete dotýkat.",
+      "s.pageSwitch.rotationHint": "Prochází povolené stránky každých pár sekund. Pravidlo, které drží svou stránku, má přednost, dokud platí, a telefon dál čeká, dokud se ho nepřestanete dotýkat. Během rotace panel zůstává na svých stránkách a nevrací se na domovskou.",
       "s.pageSwitch.rotationSec": "Střídat každých (sekund, nejméně 5)",
       "s.pageSwitch.rotationSecHint": "Pod hodnotou „Alespoň (sekundy mezi dvěma automatickými přepínači)“ si tempo určuje sám telefon.",
       "s.pageSwitch.rotationPages": "Stránky v rotaci",

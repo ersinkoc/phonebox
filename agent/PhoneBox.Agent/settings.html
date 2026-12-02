@@ -944,7 +944,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label data-i18n="s.pageSwitch.holdMax">A rule keeps its page at most (minutes, 0 = while it lasts)</label><input type="number" min="0" max="1440" data-bind="display.holdMaxMin" data-type="int">
             <span class="hint" data-i18n="s.pageSwitch.holdMaxHint">After that the panel goes home when nobody touches it.</span></div>
           <div class="field"><label class="check"><input type="checkbox" id="rotationEnabledChk" onchange="setRotationEnabled(this.checked)"> <span data-i18n="s.pageSwitch.rotation">Rotate through the pages automatically</span></label>
-            <span class="hint" data-i18n="s.pageSwitch.rotationHint">Steps through the enabled pages every few seconds. A rule holding its page still wins while it lasts, and the phone still waits until you stop touching it.</span></div>
+            <span class="hint" data-i18n="s.pageSwitch.rotationHint">Steps through the enabled pages every few seconds. A rule holding its page still wins while it lasts, and the phone still waits until you stop touching it. While it rotates, the panel stays on its pages instead of going home.</span></div>
           <div class="field"><label data-i18n="s.pageSwitch.rotationSec">Rotate every (seconds, minimum 5)</label><input type="number" min="5" max="3600" data-bind="display.rotationSec" data-type="int">
             <span class="hint" data-i18n="s.pageSwitch.rotationSecHint">Below “At least (seconds between two automatic switches)” the phone paces the steps itself.</span></div>
           <div class="field"><label data-i18n="s.pageSwitch.rotationPages">Pages in the rotation</label>
@@ -1848,13 +1848,14 @@ function fillRotationPages() {
     h('span', {}, plain(`${p.icon || ''} ${p.title}`.trim())))));
 }
 function setRotationPage(id, on) {
-  // free editing while rotation is off; while it is on a change needs two runnable pages
+  // free editing while rotation is off; while it is on, only an uncheck that would leave fewer than two runnable
+  // pages is refused (ticking a page is always fine, even when the chosen pages have since been disabled)
   const order = cfg.pages.filter((p) => p.id).map((p) => p.id);
   const enabled = new Set(cfg.pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id));
   let sel = cfg.display.rotationPages ?? [...order];
   sel = on ? [...new Set([...sel, id])] : sel.filter((x) => x !== id);
   sel = order.filter((x) => sel.includes(x));
-  if (cfg.display.rotationEnabled && sel.filter((x) => enabled.has(x)).length < 2) { toast(t('s.js.keepTwoRotation'), true); fillRotationPages(); return; }
+  if (cfg.display.rotationEnabled && !on && sel.filter((x) => enabled.has(x)).length < 2) { toast(t('s.js.keepTwoRotation'), true); fillRotationPages(); return; }
   cfg.display.rotationPages = sel.length === 0 || sel.length === order.length ? null : sel;
   changed(); fillRotationPages();
 }

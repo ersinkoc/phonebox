@@ -2214,10 +2214,12 @@ let goingTo = null; // { page, until }
 export function noteFrameTouch() { lastTouch = Date.now(); }
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
+let rotAt = Date.now(); // when automatic rotation last counted from (its own step or any page change)
 export function goPage(i, instant = false) {
   i = Math.max(0, Math.min(pages.length - 1, i));
   // only a move to another page: staying put (a resize, the current page's tile) must leave no mark behind
   goingTo = i !== curPage ? { page: i, until: Date.now() + 1500 } : null;
+  if (i !== curPage) rotAt = Date.now(); // a rule, a webhook or /api/goto: rotation counts from the start of the move
   if (curPage >= 0 && i !== curPage && pagePaused) setPagePaused(false, { feedback: false, resume: false });
   if (!instant) { pager.scrollTo({ left: i * pageWidth(), behavior: 'smooth' }); return; }
   // scroll-snap-stop: always would stop a programmatic jump at the next page, so snapping is paused for the jump.
@@ -2431,7 +2433,6 @@ export function pump() {
 // The panel steps through its own pages on its own: unlike rules and webhooks it never queues a request,
 // so a step that cannot happen now is skipped instead of waiting. Each step scrolls directly: no countdown
 // card, no vibration, no waking a dimmed panel, and it does not count as touching the panel.
-let rotAt = Date.now();
 function rotationPages() {
   const ids = pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id);
   const want = dsp().rotationPages;
@@ -2444,7 +2445,7 @@ export function rotationDue(now = Date.now()) {
   if (PREVIEW) return null;
   const d = dsp();
   if (!d.rotationEnabled) return null;
-  const sec = Math.min(3600, Math.max(5, +d.rotationSec || 10));
+  const sec = Math.min(3600, Math.max(5, +d.rotationSec || 15));
   const dwell = d.minDwellSec ?? 15;
   // paced by its own steps: the interval, or the minimum automatic-switch gap, whichever is longer
   if (now - rotAt < Math.max(sec * 1000, dwell > 0 ? dwell * 1000 : 0)) return null;
@@ -2462,6 +2463,15 @@ export function rotationDue(now = Date.now()) {
   const list = rotationPages();
   if (!list) return null;
   return list[(list.indexOf(pages[curPage]?.id) + 1) % list.length];
+}
+/** Rotation is set to step on its own (single skips still apply per step). While the rules are paused from the
+ * overview it doesn't step, so it doesn't keep the idle return from taking the panel home either. */
+function rotationArmed(now = Date.now()) {
+  if (PREVIEW) return false;
+  const d = dsp();
+  if (!d.rotationEnabled) return false;
+  if (rulesPaused && rulesPaused > now) return false;
+  return rotationPages() !== null;
 }
 export function rotationTick(now = Date.now()) {
   const id = rotationDue(now);
@@ -3319,16 +3329,10 @@ export function tick() {
   renderTorch();
   if (!PREVIEW && idleDue() && !navQueue.some((r) => r.kind === 'home')) {
     if (curPage === homeIndex()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // only a sheet to close
-    else if (rotationArmed()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // rotation keeps its own page
+    // rotation keeps its own page; lastNav stays, so the burn-in dim still measures from the last real change
+    else if (rotationArmed()) { closeSheet(); closeOverview(); }
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
-/** Rotation is set to step on its own (single skips still apply per step). */
-function rotationArmed() {
-  if (PREVIEW) return false;
-  const d = dsp();
-  if (!d.rotationEnabled) return false;
-  return rotationPages() !== null;
-}
   applyBurnIn();
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
   applyPageBar();

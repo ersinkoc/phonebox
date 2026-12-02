@@ -53,3 +53,20 @@ test('shrinking below two pages while on is refused', async ({ page }) => {
   await expect(page.locator('#toast')).toContainText('at least two pages');
   expect(await page.evaluate(() => cfg.display.rotationPages ?? null)).toBeNull();
 });
+
+test('ticking a page while on is accepted even when the chosen pages were disabled since', async ({ page }) => {
+  await general(page);
+  const ids = await page.evaluate(() => {
+    const all = cfg.pages.filter((p) => p.id);
+    cfg.display.rotationPages = [all[0].id, all[1].id];
+    cfg.display.rotationEnabled = true;
+    all.forEach((p, i) => { p.enabled = i >= 2; }); // the two chosen pages are disabled now
+    renderPageEditor(); changed();
+    return all.map((p) => p.id);
+  });
+  await page.evaluate(() => {
+    document.querySelectorAll('#rotationPages input[type="checkbox"]')[2].click();
+  });
+  await expect.poll(async () => page.evaluate(() => cfg.display.rotationPages), { timeout: 5000 })
+    .toEqual([ids[0], ids[1], ids[2]]);
+});

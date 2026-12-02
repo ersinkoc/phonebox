@@ -122,7 +122,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pageSwitch.holdMax": "Bir kural en fazla sayfasını koruyor (dakikalar, 0 = süresi kadar)",
       "s.pageSwitch.holdMaxHint": "Sonra panel, kimsenin dokunmadığı zaman eve gider.",
       "s.pageSwitch.rotation": "Sayfaları otomatik olarak döndür",
-      "s.pageSwitch.rotationHint": "Etkin sayfalar arasında her birkaç saniyede bir geçiş yapar. Sayfasını tutan bir kural sürdükçe önceliğini korur ve telefon, dokunmayı bırakana kadar bekler.",
+      "s.pageSwitch.rotationHint": "Etkin sayfalar arasında her birkaç saniyede bir geçiş yapar. Sayfasını tutan bir kural sürdükçe önceliğini korur ve telefon, dokunmayı bırakana kadar bekler. Dönüş sürerken panel ana sayfaya dönmek yerine kendi sayfalarında kalır.",
       "s.pageSwitch.rotationSec": "Döndürme sıklığı (saniye, en az 5)",
       "s.pageSwitch.rotationSecHint": "“En azından (iki otomatik geçiş arasında geçen saniyeler)” değerinin altında telefon adımları kendisi ayarlar.",
       "s.pageSwitch.rotationPages": "Döndürmedeki sayfalar",

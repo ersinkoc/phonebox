@@ -600,7 +600,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pageSwitch.holdMax": "ルールはページを最長で (分、0 = 持続時間) 保持します",
       "s.pageSwitch.holdMaxHint": "それから誰も触らないとパネルは家に帰る。",
       "s.pageSwitch.rotation": "ページを自動で切り替える",
-      "s.pageSwitch.rotationHint": "有効なページを数秒ごとに切り替えます。ページを保持しているルールは有効な間優先され、タッチをやめるまで待機します。",
+      "s.pageSwitch.rotationHint": "有効なページを数秒ごとに切り替えます。ページを保持しているルールは有効な間優先され、タッチをやめるまで待機します。ローテーション中は、ホームに戻らずにそのページに留まります。",
       "s.pageSwitch.rotationSec": "切り替え間隔（秒、最小5）",
       "s.pageSwitch.rotationSecHint": "「少なくとも (自動スイッチの間隔秒)」より短い場合、端末側でペースを調整します。",
       "s.pageSwitch.rotationPages": "ローテーション対象のページ",
