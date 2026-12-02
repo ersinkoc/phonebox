@@ -772,7 +772,9 @@ public sealed class PhoneMicConfig
 public sealed class ObsConfig
 {
     public bool Enabled { get; set; }
-    public string Url { get; set; } = "ws://127.0.0.1:4455";
+    /// <summary>The address an empty one stands for (ConfigStore.Normalize puts it back).</summary>
+    internal const string DefaultUrl = "ws://127.0.0.1:4455";
+    public string Url { get; set; } = DefaultUrl;
     public string? Password { get; set; }
 }
 
@@ -1280,7 +1282,7 @@ public sealed partial class ConfigStore(string path)
         c.Steam.ApiKey = string.IsNullOrWhiteSpace(c.Steam.ApiKey) ? null : c.Steam.ApiKey.Trim();
         c.Slack ??= new();
         c.Slack.Token = string.IsNullOrWhiteSpace(c.Slack.Token) ? null : c.Slack.Token.Trim();
-        if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = "ws://127.0.0.1:4455";
+        if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = ObsConfig.DefaultUrl;
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();

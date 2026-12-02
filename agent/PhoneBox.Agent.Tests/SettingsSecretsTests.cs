@@ -111,6 +111,17 @@ public class SettingsSecretsTests
     }
 
     [Theory]
+    [InlineData("", "secret-4")] // an empty address is the default one OBS is at already
+    [InlineData("ws://other.local:4455", null)] // another address: the stored password stays behind
+    public void AnEmptyObsAddressIsTheDefaultOne(string url, string? kept)
+    {
+        var body = $$"""{ "obs": { "url": "{{url}}" } }""";
+        var proposed = Read(body);
+        SettingsSecrets.Keep(proposed, Read(Full), body);
+        Assert.Equal(kept, string.IsNullOrEmpty(proposed.Obs.Password) ? null : proposed.Obs.Password);
+    }
+
+    [Theory]
     [InlineData("http://ha.local:8123", "http://HA.LOCAL:8123/", true)]
     [InlineData(" HTTP://ha.local:8123 ", "http://ha.local:8123", true)]
     [InlineData("http://ha.local:8123/api", "http://ha.local:8123/API", false)]

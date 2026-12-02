@@ -57,7 +57,7 @@ internal static class SettingsSecrets
         if (proposed.HomeAssistant is { } ha && stored.HomeAssistant is { } oldHa)
             ha.Token = Or(ha.Token, oldHa.Token, SameAddress(ha.Url, oldHa.Url));
         if (proposed.Obs is { } obs && stored.Obs is { } oldObs)
-            obs.Password = Or(obs.Password, oldObs.Password, SameAddress(obs.Url, oldObs.Url));
+            obs.Password = Or(obs.Password, oldObs.Password, SameAddress(ObsAddress(obs.Url), ObsAddress(oldObs.Url)));
         if (proposed.Discord is { } discord && stored.Discord is { } oldDiscord)
             discord.ClientSecret = Or(discord.ClientSecret, oldDiscord.ClientSecret);
         if (proposed.Steam is { } steam && stored.Steam is { } oldSteam)
@@ -74,6 +74,9 @@ internal static class SettingsSecrets
                 SameAddress(photos.ImmichUrl, oldPhotos.ImmichUrl)) ?? "";
         return kept;
     }
+
+    /// <summary>OBS's address as it will be used: an empty one is the default the settings put back.</summary>
+    private static string ObsAddress(string? url) => string.IsNullOrWhiteSpace(url) ? ObsConfig.DefaultUrl : url;
 
     /// <summary>
     /// Whether two addresses are the same destination: the scheme and the host in any letter case (DNS ignores it), the
