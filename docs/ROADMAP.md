@@ -189,6 +189,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Page dots on the left or right** ([#1116](https://github.com/ersinkoc/phonebox/issues/1116)): next to the
+  existing top option (`display.controlsTop`), a left or right edge for the page dots and the Allow / Deny buttons,
+  stacked vertically, for a phone on a stand whose bottom edge is hard to reach.
 - **Media remote follow-ups** ([#1086](https://github.com/ersinkoc/phonebox/issues/1086)): after the source picker
   (#1043), each judged on its own: application icons resolved once in the background and sent by reference, artwork
   of the chosen session (opt-in where Windows thumbnail providers go online), a position display and seeking with
