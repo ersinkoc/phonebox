@@ -2886,9 +2886,10 @@ $('ovConn').addEventListener('click', (e) => { e.stopPropagation(); haptic(); cl
 // screen instead, with ctx.zoomed set, and lays itself out with more in it. zoom: false (or NO_ZOOM) keeps it out.
 // It closes like the other overlays: a tap anywhere but on a control, Back, the idle return, a page change or a new layout.
 const ZOOM_HOLD_MS = 500, ZOOM_SLOP = 12, ZOOM_MAX = 4, ZOOM_MIN = 1.15;
-// widgets that are controls only, or whose own press or hold already means something
+// widgets that are controls only, or whose own press or hold already means something. The photo frame too: a second
+// copy would start its own slideshow on another photo, so it needs a view of its own (the photo on show, larger)
 const NO_ZOOM = new Set(['shortcuts', 'button', 'pagebuttons', 'note', 'label', 'dictate', 'html', 'volume', 'pcswitch', 'phoneapps',
-  'app-console', 'discord-bar', 'trackpad', 'counter', 'checklist', 'water-intake', 'camera']);
+  'app-console', 'discord-bar', 'trackpad', 'counter', 'checklist', 'water-intake', 'camera', 'photos']);
 // a press that starts on one of these is the control's own, not a hold on the widget; in the enlarged widget a tap on
 // one works as usual, any other tap closes it
 const ZOOM_CONTROLS = 'button, a, input, select, textarea, label, [contenteditable], [role="button"], [role="slider"], .bar, .vb, .key, .ac-dial';
