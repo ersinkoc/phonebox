@@ -44,10 +44,10 @@ Windows, Linux và macOS. Không cần root, tài khoản PhoneBox hay dịch v�
   <a href="https://github.com/ersinkoc/phonebox/releases/latest"><img src="https://img.shields.io/github/v/release/ersinkoc/phonebox?label=release" alt="Bản phát hành mới nhất"></a>
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-.NET%2010-512bd4" alt="Windows, Linux, macOS; .NET 10">
   <img src="https://img.shields.io/badge/Android-5%2B-3ddc84" alt="Android 5+">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="Giấy phép MIT"></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="Giấy phép MIT"></a>
 </p>
 
-<p align="center"><img src="docs/hero-0.6.png" width="900" alt="PhoneBox trên ba chiếc điện thoại hiển thị các trang tự động hóa, trang chủ và lập kế hoạch"><br>
+<p align="center"><img src="hero-0.6.png" width="900" alt="PhoneBox trên ba chiếc điện thoại hiển thị các trang tự động hóa, trang chủ và lập kế hoạch"><br>
 <sub>Các bố cục ví dụ với dữ liệu demo.</sub></p>
 
 PhoneBox ghép nối một **ứng dụng Android** toàn màn hình với một **tác nhân máy tính (agent)** nhỏ gọn. Hãy xây dựng bảng điều khiển của bạn trong trình chỉnh sửa trực quan chạy trên trình duyệt: **148 widget**, **30 mẫu**, nhiều trang và xem trước trực tiếp. Kết nối nhiều điện thoại, mỗi chiếc với bố cục riêng, hoặc chuyển một chiếc điện thoại giữa các máy tính đã ghép nối.
@@ -58,14 +58,14 @@ PhoneBox ghép nối một **ứng dụng Android** toàn màn hình với một
 |---|---|
 | **Giám sát PC** | CPU, GPU, RAM, ổ đĩa, mạng và ping; biểu đồ, chi tiết GPU và điều khiển tiến trình |
 | **Lập trình bằng AI** | Hạn mức của Claude, Codex, Grok và Antigravity, thời gian đặt lại và dự báo tốc độ tiêu thụ; các phiên Claude Code, Codex, OpenCode và Cursor cục bộ (chạy nguyên bản và bên trong WSL), cùng các phiên Grok, Antigravity, Pi, Gentle Shell và WorkBuddy; trạng thái review và CI trên GitHub; một bộ định tuyến LLM cục bộ (llama-swap) |
-| **Điều khiển cảm ứng** | Phím tắt ứng dụng và URL, tổ hợp phím và macro; điều khiển âm thanh ứng dụng, micro, đa phương tiện, OBS và hệ thống thông qua [Control Deck](docs/CONTROL-DECK.md) |
+| **Điều khiển cảm ứng** | Phím tắt ứng dụng và URL, tổ hợp phím và macro; điều khiển âm thanh ứng dụng, micro, đa phương tiện, OBS và hệ thống thông qua [Control Deck](CONTROL-DECK.md) |
 | **Dùng hằng ngày** | Đang phát, radio trên internet, đồng hồ, thời tiết, lịch, lượt nhắc đến trên Slack, giờ cầu nguyện, ghi chú, danh sách kiểm tra, pomodoro và hẹn giờ |
 | **Tự động hóa** | Giá trị và thông báo qua webhook, MQTT, điều khiển Home Assistant và dashboard, cùng các quy tắc phản ứng theo hoạt động trên máy tính |
 
-Chạm vào một phiên AI để xem chi tiết về mô hình, thời gian và token của nó. Bật tùy chọn nhắc cấp quyền của Codex, Claude Code, OpenCode, Cursor, Pi, Gentle Shell hoặc WorkBuddy để trả lời **Cho phép (Allow)**, **Từ chối (Deny)** (và **Luôn cho phép (Always allow)** đối với OpenCode) ngay từ điện thoại, trả lời các câu hỏi của Claude Code và OpenCode, hoặc trả lời Claude Code khi một lượt kết thúc. Tích hợp tùy chọn [CodexBar](docs/GUIDE.md#widgets) bổ sung các nhà cung cấp hạn mức và tổng quan chi phí.
+Chạm vào một phiên AI để xem chi tiết về mô hình, thời gian và token của nó. Bật tùy chọn nhắc cấp quyền của Codex, Claude Code, OpenCode, Cursor, Pi, Gentle Shell hoặc WorkBuddy để trả lời **Cho phép (Allow)**, **Từ chối (Deny)** (và **Luôn cho phép (Always allow)** đối với OpenCode) ngay từ điện thoại, trả lời các câu hỏi của Claude Code và OpenCode, hoặc trả lời Claude Code khi một lượt kết thúc. Tích hợp tùy chọn [CodexBar](GUIDE.md#widgets) bổ sung các nhà cung cấp hạn mức và tổng quan chi phí.
 
-<p align="center"><a href="docs/tour-0.6.mp4"><img src="docs/tour-0.6.gif" width="780" alt="Chuyến tham quan PhoneBox hiển thị thông báo, lời nhắc cấp quyền của Claude Code và chuyển trang tự động"></a><br>
-<sub>Một chuyến tham quan với dữ liệu demo: thông báo, lời nhắc cấp quyền và chuyển trang tự động. <a href="docs/tour-0.6.mp4">Xem bản MP4</a></sub></p>
+<p align="center"><a href="tour-0.6.mp4"><img src="tour-0.6.gif" width="780" alt="Chuyến tham quan PhoneBox hiển thị thông báo, lời nhắc cấp quyền của Claude Code và chuyển trang tự động"></a><br>
+<sub>Một chuyến tham quan với dữ liệu demo: thông báo, lời nhắc cấp quyền và chuyển trang tự động. <a href="tour-0.6.mp4">Xem bản MP4</a></sub></p>
 
 ## Bắt đầu nhanh
 
@@ -90,10 +90,10 @@ Chạy lại trình cài đặt để cập nhật hoặc sửa chữa bản cà
 
 > **Ký số trên Windows:** các agent bản phát hành vẫn chưa được ký số: SignPath Foundation đã chấp nhận PhoneBox và việc ký thử đã hoạt động; bản phát hành sẽ được ký khi chứng chỉ phát hành được cấp.
 > SmartScreen hoặc phần mềm diệt virus có thể cảnh báo hoặc chặn chúng. Xem [chính sách ký mã](#chính-sách-ký-mã)
-> và [cảnh báo khi cài đặt](docs/SETUP.md#quick-start). Chỉ nên cấp quyền gỡ lỗi USB trên những máy tính mà bạn tin tưởng.
+> và [cảnh báo khi cài đặt](SETUP.md#quick-start). Chỉ nên cấp quyền gỡ lỗi USB trên những máy tính mà bạn tin tưởng.
 
-Hãy đọc các script trước khi chạy chúng: [Windows](setup.ps1) · [Linux/macOS](setup.sh).
-[Hướng dẫn cài đặt](docs/SETUP.md) bao gồm các tùy chọn, thành phần phụ thuộc, đường dẫn cài đặt, khắc phục sự cố và gỡ cài đặt.
+Hãy đọc các script trước khi chạy chúng: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
+[Hướng dẫn cài đặt](SETUP.md) bao gồm các tùy chọn, thành phần phụ thuộc, đường dẫn cài đặt, khắc phục sự cố và gỡ cài đặt.
 
 ### 2. Kết nối điện thoại
 
@@ -104,10 +104,10 @@ Hãy đọc các script trước khi chạy chúng: [Windows](setup.ps1) · [Lin
 
 Ứng dụng điện thoại không có trên bất kỳ cửa hàng ứng dụng nào; nó chỉ được cung cấp qua các bản phát hành của kho này. Nó chạy trên Android 5.0
 trở lên. Một ứng dụng iOS đi kèm đang thử nghiệm (SwiftUI, dựng từ mã nguồn bằng Xcode) được mô tả trong
-[ios/PhoneBox](ios/PhoneBox/README.md); nó chưa có bản phát hành và không có các tính năng bảng điều khiển chỉ dành cho Android.
+[ios/PhoneBox](../ios/PhoneBox/README.md); nó chưa có bản phát hành và không có các tính năng bảng điều khiển chỉ dành cho Android.
 
 Để tự động dự phòng USB/Wi-Fi, hãy bật Wi-Fi và kết nối điện thoại qua USB một lần.
-[Chi tiết kết nối và thiết lập Tailscale →](docs/SETUP.md#wi-fi--tailscale)
+[Chi tiết kết nối và thiết lập Tailscale →](SETUP.md#wi-fi--tailscale)
 
 ### 3. Tùy biến theo ý bạn
 
@@ -126,8 +126,8 @@ Vuốt, chạm vào các chấm chỉ trang hoặc dùng phím âm lượng củ
   scoop install main/adb phonebox/phonebox
   ```
 
-- **Từ mã nguồn:** xem [hướng dẫn cài đặt](docs/SETUP.md#other-ways-to-install) và [hướng dẫn phát triển](docs/DEVELOPMENT.md).
-- **winget:** các manifest đã được chuẩn bị sẵn trong [packaging/winget](packaging/winget); xem hướng dẫn cài đặt để biết chi tiết.
+- **Từ mã nguồn:** xem [hướng dẫn cài đặt](SETUP.md#other-ways-to-install) và [hướng dẫn phát triển](DEVELOPMENT.md).
+- **winget:** các manifest đã được chuẩn bị sẵn trong [packaging/winget](../packaging/winget); xem hướng dẫn cài đặt để biết chi tiết.
 
 </details>
 
@@ -137,12 +137,12 @@ Bắt đầu với mẫu Trang chủ, Hệ thống, Hạn mức AI, Phiên, Nh�
 
 | Trang chủ | Phiên AI |
 |---|---|
-| ![Đồng hồ, thời tiết, đa phương tiện và thông số PC](docs/screenshots/home.png) | ![Các phiên lập trình và hoạt động GitHub](docs/screenshots/work.png) |
+| ![Đồng hồ, thời tiết, đa phương tiện và thông số PC](screenshots/home.png) | ![Các phiên lập trình và hoạt động GitHub](screenshots/work.png) |
 | **Hệ thống** | **Trình chỉnh sửa bố cục** |
-| ![Biểu đồ CPU, GPU, bộ nhớ và mạng](docs/screenshots/system.png) | ![Trang và cài đặt widget trong trình chỉnh sửa trực quan](docs/screenshots/settings-editor.png) |
+| ![Biểu đồ CPU, GPU, bộ nhớ và mạng](screenshots/system.png) | ![Trang và cài đặt widget trong trình chỉnh sửa trực quan](screenshots/settings-editor.png) |
 
-Ảnh chụp màn hình sử dụng dữ liệu demo. [Duyệt thư viện mẫu và widget](docs/GUIDE.md#pages--templates).
-Thay đổi phông chữ, kích thước, khoảng cách, góc bo và bề mặt trên toàn cục hoặc cho riêng một trang hay widget bằng [hướng dẫn giao diện](docs/APPEARANCE.md).
+Ảnh chụp màn hình sử dụng dữ liệu demo. [Duyệt thư viện mẫu và widget](GUIDE.md#pages--templates).
+Thay đổi phông chữ, kích thước, khoảng cách, góc bo và bề mặt trên toàn cục hoặc cho riêng một trang hay widget bằng [hướng dẫn giao diện](APPEARANCE.md).
 
 ## Hỗ trợ nền tảng
 
@@ -150,38 +150,38 @@ Thay đổi phông chữ, kích thước, khoảng cách, góc bo và bề mặt
 |---|---|---|---|
 | Bản dựng phát hành | x64 / ARM64 (Windows 11) | x64 / ARM64, glibc | Apple silicon / Intel |
 | CPU, RAM, ổ đĩa, mạng, tiến trình | ✓ | ✓ | ✓ |
-| Dữ liệu GPU | Bộ đếm của Windows; NVIDIA qua `nvidia-smi`; thêm cảm biến qua [LibreHardwareMonitor](docs/SETUP.md#librehardwaremonitor-on-windows) | NVIDIA / AMD; xung nhịp Intel | Apple silicon, khi macOS cung cấp dữ liệu đó; GPU AMD rời và eGPU trên các máy Mac Intel |
+| Dữ liệu GPU | Bộ đếm của Windows; NVIDIA qua `nvidia-smi`; thêm cảm biến qua [LibreHardwareMonitor](SETUP.md#librehardwaremonitor-on-windows) | NVIDIA / AMD; xung nhịp Intel | Apple silicon, khi macOS cung cấp dữ liệu đó; GPU AMD rời và eGPU trên các máy Mac Intel |
 | Đa phương tiện | Các phiên media của hệ thống | `playerctl` | `nowplaying-cli`; dự phòng Spotify / Music |
 | Âm lượng | Nguyên bản | `wpctl` / `pactl` | Đầu ra hệ thống; tùy thuộc vào thiết bị |
 | Giao diện agent | Biểu tượng khay hệ thống + cài đặt trên trình duyệt | Cài đặt trên trình duyệt | Biểu tượng trên thanh menu (PhoneBox.app) + cài đặt trên trình duyệt |
 
 Widget phụ thuộc vào phần cứng, công cụ đã cài và quyền của máy chủ. Các tính năng nâng cao của Control Deck có
-[yêu cầu nền tảng riêng](docs/CONTROL-DECK.md). Windows trên ARM yêu cầu Windows 11.
-Linux musl (như Alpine) không có bản dựng phát hành. Xem [bảng tương thích đầy đủ](docs/SETUP.md#what-works-where).
+[yêu cầu nền tảng riêng](CONTROL-DECK.md). Windows trên ARM yêu cầu Windows 11.
+Linux musl (như Alpine) không có bản dựng phát hành. Xem [bảng tương thích đầy đủ](SETUP.md#what-works-where).
 
 ## Tài liệu
 
 | Hướng dẫn | Nội dung |
 |---|---|
-| [Cài đặt và kết nối](docs/SETUP.md) | Tùy chọn cài đặt, cảnh báo, cài thủ công và từ mã nguồn, USB, Wi-Fi, Tailscale, cập nhật, gỡ cài đặt và khắc phục sự cố |
-| [Hướng dẫn sử dụng](docs/GUIDE.md) | Thư viện mẫu, widget, tích hợp AI, trình chỉnh sửa, lời nhắc của Claude Code, webhook và quy tắc tự động hóa |
-| [Giao diện](docs/APPEARANCE.md) | Phông chữ, bề mặt, preset, kế thừa và xem trước trực tiếp |
-| [Control Deck](docs/CONTROL-DECK.md) | Âm thanh, đa phương tiện, OBS, phím tắt, tác vụ, giao thức, thành phần phụ thuộc và giới hạn nền tảng |
-| [Widget Discord](docs/DISCORD.md) | Tạo ứng dụng Discord, kết nối, điều khiển và khắc phục sự cố |
-| [Widget Slack](docs/SLACK.md) | Kết nối Slack, nội dung widget hiển thị và những gì được giữ riêng tư |
-| [Dashboard Home Assistant](docs/HOME-ASSISTANT.md) | Hiển thị một dashboard Home Assistant trên bảng điều khiển, đăng nhập và các địa chỉ |
-| [MQTT](docs/MQTT.md) | Kết nối tới broker, các đăng ký, các hành động và widget MQTT |
-| [Máy in Klipper](docs/KLIPPER.md) | Snapmaker U1 và các máy in Klipper khác với Moonraker, cùng widget máy in Klipper |
-| [Máy in Bambu Lab](docs/BAMBU.md) | Kết nối các máy in Bambu Lab trong mạng của bạn và widget máy in Bambu Lab |
-| [Widget Steam](docs/STEAM.md) | Bạn bè trên Steam và hoạt động của bạn bè, cùng khóa Steam Web API |
-| [GitHub Copilot CLI](docs/COPILOT-CLI.md) | Trạng thái của một phiên Copilot CLI trên bảng điều khiển, thông qua các hook của nó và webhook API |
-| [QNAP NAS](docs/QNAP.md) | Chạy agent trong Container Station |
-| [Phát triển](docs/DEVELOPMENT.md) | Kiến trúc, demo cục bộ, bản dựng, kiểm thử, nguồn widget và chạy agent tách biệt |
-| [Đóng góp](CONTRIBUTING.md) | Phạm vi đóng góp, kỳ vọng khi review, quyền riêng tư và các kiểm tra bắt buộc |
-| [Nhật ký thay đổi](CHANGELOG.md) | Lịch sử phát hành và các thay đổi chưa phát hành |
-| [Danh sách kiểm tra phát hành](docs/RELEASING.md) | Quy trình dựng, ký số và công bố của người bảo trì |
+| [Cài đặt và kết nối](SETUP.md) | Tùy chọn cài đặt, cảnh báo, cài thủ công và từ mã nguồn, USB, Wi-Fi, Tailscale, cập nhật, gỡ cài đặt và khắc phục sự cố |
+| [Hướng dẫn sử dụng](GUIDE.md) | Thư viện mẫu, widget, tích hợp AI, trình chỉnh sửa, lời nhắc của Claude Code, webhook và quy tắc tự động hóa |
+| [Giao diện](APPEARANCE.md) | Phông chữ, bề mặt, preset, kế thừa và xem trước trực tiếp |
+| [Control Deck](CONTROL-DECK.md) | Âm thanh, đa phương tiện, OBS, phím tắt, tác vụ, giao thức, thành phần phụ thuộc và giới hạn nền tảng |
+| [Widget Discord](DISCORD.md) | Tạo ứng dụng Discord, kết nối, điều khiển và khắc phục sự cố |
+| [Widget Slack](SLACK.md) | Kết nối Slack, nội dung widget hiển thị và những gì được giữ riêng tư |
+| [Dashboard Home Assistant](HOME-ASSISTANT.md) | Hiển thị một dashboard Home Assistant trên bảng điều khiển, đăng nhập và các địa chỉ |
+| [MQTT](MQTT.md) | Kết nối tới broker, các đăng ký, các hành động và widget MQTT |
+| [Máy in Klipper](KLIPPER.md) | Snapmaker U1 và các máy in Klipper khác với Moonraker, cùng widget máy in Klipper |
+| [Máy in Bambu Lab](BAMBU.md) | Kết nối các máy in Bambu Lab trong mạng của bạn và widget máy in Bambu Lab |
+| [Widget Steam](STEAM.md) | Bạn bè trên Steam và hoạt động của bạn bè, cùng khóa Steam Web API |
+| [GitHub Copilot CLI](COPILOT-CLI.md) | Trạng thái của một phiên Copilot CLI trên bảng điều khiển, thông qua các hook của nó và webhook API |
+| [QNAP NAS](QNAP.md) | Chạy agent trong Container Station |
+| [Phát triển](DEVELOPMENT.md) | Kiến trúc, demo cục bộ, bản dựng, kiểm thử, nguồn widget và chạy agent tách biệt |
+| [Đóng góp](../CONTRIBUTING.md) | Phạm vi đóng góp, kỳ vọng khi review, quyền riêng tư và các kiểm tra bắt buộc |
+| [Nhật ký thay đổi](../CHANGELOG.md) | Lịch sử phát hành và các thay đổi chưa phát hành |
+| [Danh sách kiểm tra phát hành](RELEASING.md) | Quy trình dựng, ký số và công bố của người bảo trì |
 
-Các [tiện ích bổ sung cho UMIDIGI BISON](extras/umidigi-bison) chứa bản tinh chỉnh có thể hoàn tác, không cần root, từng được dùng trên chiếc điện thoại phát triển gốc.
+Các [tiện ích bổ sung cho UMIDIGI BISON](../extras/umidigi-bison) chứa bản tinh chỉnh có thể hoàn tác, không cần root, từng được dùng trên chiếc điện thoại phát triển gốc.
 
 ## Tiện ích cộng đồng
 
@@ -193,10 +193,10 @@ máy tính của bạn có thể giả dạng trang cài đặt.
 | Tiện ích bổ sung | Chức năng | Những gì nó gửi ra ngoài PC |
 |---|---|---|
 | [PhoneBox Games Tab](https://github.com/lucasaz/phonebox-games-tab) (Windows) | Một trang Trò chơi với FPS trực tiếp, ảnh bìa và thời gian chơi, thông qua push API và một widget HTML tùy chỉnh | Tên gói của các ứng dụng Store / Xbox, kèm ngôn ngữ hiển thị và khu vực của Windows, gửi tới danh mục Microsoft Store (`displaycatalog.mp.microsoft.com`); ID ứng dụng của các trò chơi Steam gửi tới cửa hàng Steam (`store.steampowered.com`) để lấy địa chỉ ảnh bìa; điện thoại tải ảnh bìa từ các máy chủ hình ảnh của Microsoft và của Steam, mà URL của Steam chứa ID ứng dụng Steam của trò chơi |
-| [PhoneBox for GNOME](https://github.com/Gabrielmororo180/phonebox-gnome) (Linux, GNOME) | CPU và hạn mức phiên Claude trên thanh trên cùng của GNOME; một cú nhấp chuột sẽ mở bảng điều khiển, với các tab trang, ngay bên dưới nó. Cũng hoạt động như một widget trên màn hình nền | Không có gì của riêng nó; bảng điều khiển mà nó mở gửi các yêu cầu giống như trên điện thoại, chẳng hạn như dữ liệu thời tiết từ `api.open-meteo.com` (xem [PRIVACY.md](PRIVACY.md)) |
+| [PhoneBox for GNOME](https://github.com/Gabrielmororo180/phonebox-gnome) (Linux, GNOME) | CPU và hạn mức phiên Claude trên thanh trên cùng của GNOME; một cú nhấp chuột sẽ mở bảng điều khiển, với các tab trang, ngay bên dưới nó. Cũng hoạt động như một widget trên màn hình nền | Không có gì của riêng nó; bảng điều khiển mà nó mở gửi các yêu cầu giống như trên điện thoại, chẳng hạn như dữ liệu thời tiết từ `api.open-meteo.com` (xem [PRIVACY.md](../PRIVACY.md)) |
 | [Phonebox Keyboard Addon](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox) (Windows) | Phím tắt bàn phím toàn cục để điều hướng trang trực tiếp, cùng các nút điều khiển Tiếp / Trước và một bảng cài đặt trên khay hệ thống | Không có gì; nó chỉ gọi agent cục bộ tại `127.0.0.1`|
 | [PhoneBox Spellbox](https://github.com/OtosanX/phonebox-spellbox) (Windows) | Một ứng dụng đi kèm và một add-on cho WoW Forever: phép thuật, thanh hành động, macro, vật phẩm và điều khiển thú cưng trên bảng điều khiển, thông qua push API và một widget HTML tùy chỉnh | Dữ liệu nhân vật và thanh hành động, nhãn launcher và hình ảnh bạn thêm vào, chỉ gửi tới các bảng điều khiển PhoneBox đã ghép nối của bạn; không gửi tới máy chủ nào khác |
-| [DeskPane](https://github.com/tomarai85/deskpane) (iPhone, iOS 15+) | Một ứng dụng iPhone không chính thức được dựng từ ứng dụng iOS đi kèm trong [ios/PhoneBox](ios/PhoneBox/README.md), với giao diện đậm chất iOS, do tác giả của nó dựng và ký, không phải PhoneBox; có [bản beta TestFlight](https://testflight.apple.com/join/9BQYYgP9) cho những người không tự dựng bằng Xcode (bản thân TestFlight cần iOS 16 trở lên) | Không có gì của riêng nó; bảng điều khiển gửi các yêu cầu giống như trong ứng dụng Android, chẳng hạn như dữ liệu thời tiết từ `api.open-meteo.com` (xem [PRIVACY.md](PRIVACY.md)). TestFlight gửi báo cáo sự cố, dữ liệu sử dụng như số phiên và số lượt cài đặt, cùng phản hồi bạn chọn gửi, tới Apple và nhà phát triển |
+| [DeskPane](https://github.com/tomarai85/deskpane) (iPhone, iOS 15+) | Một ứng dụng iPhone không chính thức được dựng từ ứng dụng iOS đi kèm trong [ios/PhoneBox](../ios/PhoneBox/README.md), với giao diện đậm chất iOS, do tác giả của nó dựng và ký, không phải PhoneBox; có [bản beta TestFlight](https://testflight.apple.com/join/9BQYYgP9) cho những người không tự dựng bằng Xcode (bản thân TestFlight cần iOS 16 trở lên) | Không có gì của riêng nó; bảng điều khiển gửi các yêu cầu giống như trong ứng dụng Android, chẳng hạn như dữ liệu thời tiết từ `api.open-meteo.com` (xem [PRIVACY.md](../PRIVACY.md)). TestFlight gửi báo cáo sự cố, dữ liệu sử dụng như số phiên và số lượt cài đặt, cùng phản hồi bạn chọn gửi, tới Apple và nhà phát triển |
 | [PhoneBox Reminders](https://github.com/Varucard/phonebox-reminders) (Windows) | Lời nhắc và báo thức được viết trong một ghi chú trên bảng điều khiển và hiển thị dưới dạng thông báo PhoneBox, thông qua push API cùng các widget Note, Pushed value và HTML tùy chỉnh. Nó thêm một trang và hai phím tắt vào cài đặt PhoneBox, một lối tắt trên màn hình nền để mở cửa sổ quản lý lời nhắc từ máy tính, một lối tắt Startup kèm tiến trình PowerShell chạy nền, một tác vụ Task Scheduler cho mỗi lời nhắc, và một bản sao của `config.json` (có thể chứa các khóa PhoneBox của bạn) trong thư mục của nó; trình gỡ cài đặt của nó sẽ xóa tất cả những thứ đó | Không có gì; nó chỉ gọi agent cục bộ tại `127.0.0.1` |
 
 ## Bảo mật & quyền riêng tư
@@ -209,14 +209,14 @@ luôn ở cục bộ. Điện thoại yêu cầu các hành động đã cấu h
 PhoneBox không có hệ thống đo lường từ xa (telemetry), phân tích hay tài khoản riêng. Các widget và tích hợp tùy chọn sẽ liên hệ với
 các dịch vụ bên ngoài để lấy dữ liệu thời tiết, hạn mức, GitHub và các dữ liệu khác, và agent sẽ kiểm tra bản cập nhật trên GitHub.
 Các nguồn cấp công khai được hỗ trợ có thể dự phòng qua agent bằng USB khi điện thoại không có internet.
-[Chính sách quyền riêng tư](PRIVACY.md) liệt kê các kết nối ra ngoài và cách tắt chúng.
-Đọc [chi tiết bảo mật](docs/GUIDE.md#security--privacy). Để báo cáo một lỗ hổng bảo mật, hãy làm theo [SECURITY.md](SECURITY.md).
+[Chính sách quyền riêng tư](../PRIVACY.md) liệt kê các kết nối ra ngoài và cách tắt chúng.
+Đọc [chi tiết bảo mật](GUIDE.md#security--privacy). Để báo cáo một lỗ hổng bảo mật, hãy làm theo [SECURITY.md](../SECURITY.md).
 
 ## Phát triển
 
 Agent dùng **.NET 10**; ứng dụng Android dùng **Kotlin và WebView** với các widget viết bằng JavaScript thuần. Ứng dụng
 iOS tùy chọn dùng SwiftUI + `WKWebView` và tái sử dụng các tài nguyên bảng điều khiển của Android; xem
-[ios/PhoneBox/README.md](ios/PhoneBox/README.md).
+[ios/PhoneBox/README.md](../ios/PhoneBox/README.md).
 Để dựng bản Android, cài **JDK 17** và **Android SDK Platform 35** (SDK dùng để dựng ứng dụng; bản thân ứng dụng
 chạy trên Android 5.0, API 21, trở lên).
 Xem trước bảng điều khiển và trình chỉnh sửa từ mã nguồn bằng Python 3, với dữ liệu mô phỏng:
@@ -226,8 +226,8 @@ python tools/demo-server.py
 ```
 
 Mở <http://127.0.0.1:8790/panel/> hoặc <http://127.0.0.1:8790/settings/>.
-Xem [các lệnh phát triển](docs/DEVELOPMENT.md#development) để chạy agent, dựng APK và kiểm thử thay đổi.
-Rất hoan nghênh đóng góp; hãy bắt đầu với [CONTRIBUTING.md](CONTRIBUTING.md).
+Xem [các lệnh phát triển](DEVELOPMENT.md#development) để chạy agent, dựng APK và kiểm thử thay đổi.
+Rất hoan nghênh đóng góp; hãy bắt đầu với [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Chính sách ký mã
 
@@ -236,12 +236,12 @@ Ký mã miễn phí do [SignPath.io](https://about.signpath.io/) cung cấp, ch�
 
 - **Agent Windows:** SignPath Foundation đã chấp nhận dự án và một bản dựng ký thử đã chạy được; các bản phát hành vẫn chưa được ký cho đến khi Foundation cấp chứng chỉ phát hành.
   Đối tượng ký dự kiến là `PhoneBoxAgent.exe` trong các tệp zip bản phát hành `win-x64` và `win-arm64`, được dựng bởi
-  [quy trình phát hành](.github/workflows/release.yml). Mọi yêu cầu ký đều cần phê duyệt thủ công.
-  Thông báo về runtime và thư viện đi kèm nằm trong [THIRD-PARTY-NOTICES.txt](agent/PhoneBox.Agent/THIRD-PARTY-NOTICES.txt).
+  [quy trình phát hành](../.github/workflows/release.yml). Mọi yêu cầu ký đều cần phê duyệt thủ công.
+  Thông báo về runtime và thư viện đi kèm nằm trong [THIRD-PARTY-NOTICES.txt](../agent/PhoneBox.Agent/THIRD-PARTY-NOTICES.txt).
 - **Ứng dụng Android:** các APK bản phát hành dùng khóa ký riêng của dự án, độc lập với SignPath.
 - **Vai trò trong nhóm:** người commit, người review và người phê duyệt ký số: [ersinkoc](https://github.com/ersinkoc).
   Pull request từ các cộng tác viên khác sẽ được review trước khi hợp nhất.
-- **Quyền riêng tư:** xem [chính sách quyền riêng tư](PRIVACY.md).
+- **Quyền riêng tư:** xem [chính sách quyền riêng tư](../PRIVACY.md).
 
 ## Lời cảm ơn
 
@@ -254,7 +254,7 @@ Những người đã thử nghiệm PhoneBox trên phần cứng của chính h
 <!-- sponsor: WrongStack -->
 <p align="center">
   <a href="https://wrongstack.com">
-    <img src="docs/sponsors/wrongstack.svg" width="900" alt="Được tài trợ bởi WrongStack — lập trình bằng AI mã nguồn mở với bộ nhớ bền vững và quy trình đa agent. Khám phá tại wrongstack.com.">
+    <img src="sponsors/wrongstack.svg" width="900" alt="Được tài trợ bởi WrongStack — lập trình bằng AI mã nguồn mở với bộ nhớ bền vững và quy trình đa agent. Khám phá tại wrongstack.com.">
   </a>
 </p>
 <p align="center">
@@ -277,4 +277,4 @@ Những người đã thử nghiệm PhoneBox trên phần cứng của chính h
 
 ## Giấy phép
 
-[MIT](LICENSE)
+[MIT](../LICENSE)
