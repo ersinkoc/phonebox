@@ -363,6 +363,28 @@ public sealed class WorkBuddyTasksTests : IDisposable
         Assert.Equal(1, entry.GetProperty("done").GetInt32());
         Assert.Equal(2, entry.GetProperty("total").GetInt32());
         Assert.Equal("Sum the quarter", entry.GetProperty("current").GetString());
+        // the steps list is carried when titles are on
+        Assert.True(entry.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array);
+    }
+
+    /// <summary>The row-detail switch travels to the phone as a lower-case string, and a hand-edited
+    /// value that is not one of the three names reads as off rather than failing the whole file.</summary>
+    [Theory]
+    [InlineData("off", "off")]
+    [InlineData("compact", "compact")]
+    [InlineData("full", "full")]
+    [InlineData("OFF", "off")]          // hand-edited case: read, not refused
+    [InlineData("3", "off")]            // a number is not a name: off, not a failed parse
+    [InlineData("\"", "off")]           // a string that is not a name: off, not a failed parse
+    public void ThePublicConfigCarriesTheRowDetailSwitchAndUnknownValuesReadAsOff(string written, string expected)
+    {
+        var path = Path.Combine(_home, "config-detail.json");
+        // built by concatenation: a raw interpolated literal cannot hold this many braces without escaping them
+        File.WriteAllText(path, "{\"workbuddy\":{\"sessions\":true,\"showProgress\":true,\"shareSessionTitles\":true,\"progressDetail\":\"" + written.Replace("\"", "\\\"") + "\"}}");
+        var cfg = new ConfigStore(path);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(cfg.Get(), new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        var wb = doc.RootElement.GetProperty("workBuddy");
+        Assert.Equal(expected, wb.GetProperty("progressDetail").GetString());
     }
 
     /// <summary>The two switches, end to end as the phone reads them: progress on and titles off must still deliver
@@ -384,6 +406,8 @@ public sealed class WorkBuddyTasksTests : IDisposable
         Assert.Equal(1, entry.GetProperty("done").GetInt32());
         Assert.Equal(2, entry.GetProperty("total").GetInt32());
         Assert.Equal(JsonValueKind.Null, entry.GetProperty("current").ValueKind);
+        // steps must be an empty array when titles are off
+        Assert.True(entry.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array && steps.GetArrayLength() == 0);
         // the subject reached nothing else in the frame either
         Assert.DoesNotContain("Sum the quarter", JsonSerializer.Serialize(WorkFeed.Build(monitor, GitHub(), cfg.Get().WorkBuddy, homeDir: _home)));
     }
@@ -635,6 +659,62 @@ public sealed class WorkBuddyTasksTests : IDisposable
             {"name":"zzz","leadSessionId":"zzz-lead"}
             """);
         Assert.NotNull(WorkBuddyTasks.For("zzz-lead", _home));
+    }
+
+    [Fact]
+    public void TheStepsListCarriesEveryStepsSubjectAndStatus()
+    {
+        var dir = TaskDir("steps");
+        File.WriteAllText(Path.Combine(dir, "1.json"), """
+            {"subject":"Read the spreadsheet","status":"completed","id":"1"}
+            """);
+        File.WriteAllText(Path.Combine(dir, "2.json"), """
+            {"subject":"Sum the quarter","status":"in_progress","id":"2"}
+            """);
+        File.WriteAllText(Path.Combine(dir, "3.json"), """
+            {"subject":"Write the summary","status":"pending","id":"3"}
+            """);
+
+        var progress = WorkBuddyTasks.For("steps", _home, titles: true);
+        Assert.NotNull(progress);
+        Assert.Equal(3, progress!.Value.Steps.Count);
+        Assert.Equal("Read the spreadsheet", progress.Value.Steps[0].Subject);
+        Assert.Equal("completed", progress.Value.Steps[0].Status);
+        Assert.Equal("Sum the quarter", progress.Value.Steps[1].Subject);
+        Assert.Equal("in_progress", progress.Value.Steps[1].Status);
+        Assert.Equal("Write the summary", progress.Value.Steps[2].Subject);
+        Assert.Equal("pending", progress.Value.Steps[2].Status);
+    }
+
+    [Fact]
+    public void StepsListIsEmptyWhenTitlesAreOff()
+    {
+        var dir = TaskDir("steps-off");
+        File.WriteAllText(Path.Combine(dir, "1.json"), """
+            {"subject":"Read the spreadsheet","status":"completed","id":"1"}
+            """);
+
+        var progress = WorkBuddyTasks.For("steps-off", _home, titles: false);
+        Assert.NotNull(progress);
+        Assert.Empty(progress!.Value.Steps);
+    }
+
+    /// <summary>Step files are numbered, so "10" must come after "2": compared as text a long
+    /// list draws out of order, and past the file cap the wrong steps are the ones kept.</summary>
+    [Fact]
+    public void TheStepsListIsInNumericOrder()
+    {
+        var dir = TaskDir("numeric");
+        for (var i = 1; i <= 12; i++)
+            File.WriteAllText(Path.Combine(dir, $"{i}.json"),
+                $$"""{"subject":"Step {{i}}","status":"{{(i <= 10 ? "completed" : "pending")}}","id":"{{i}}"}""");
+
+        var progress = WorkBuddyTasks.For("numeric", _home, titles: true);
+        Assert.NotNull(progress);
+        // text order would list 1, 10, 11, 12, 2, … and cap the list at the wrong tail
+        Assert.Equal("Step 10", progress!.Value.Steps[9].Subject);
+        Assert.Equal("Step 11", progress.Value.Steps[10].Subject);
+        Assert.Equal("Step 12", progress.Value.Steps[11].Subject);
     }
 
     private string TaskDir(string sessionId) =>

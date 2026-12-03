@@ -79,10 +79,21 @@ public static class WorkBuddyNames
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }
 
-/// <summary>How far a WorkBuddy chat's own task list has got: completed, total, and the step running now.</summary>
-/// <param name="Current">The running step's subject, or null when titles are not shared (or no step names one). The
+/// <summary>One step in a WorkBuddy chat's task list: its name and current status.</summary>
+/// <param name="Subject">The step's title, or null when titles are not shared.</param>
+/// <param name="Status">pending | in_progress | completed</param>
+public readonly record struct WorkBuddyStep(string? Subject, string Status);
+
+/// <summary>How far a WorkBuddy chat's own task list has got: completed, total, the step running now,
+/// and the full list of steps for detail display.</summary>
+/// <param name="Current">The running step's subject, or null when titles are not shared (or no step has one). The
 /// count stays either way: "3/7" is a number and says nothing about what the work is.</param>
-public readonly record struct WorkBuddyProgress(int Done, int Total, string? Current);
+/// <param name="Steps">Every step's subject and status, capped at 50 entries. Empty when titles are not shared.
+/// The phone expands this into a checklist.</param>
+public readonly record struct WorkBuddyProgress(int Done, int Total, string? Current, IReadOnlyList<WorkBuddyStep> Steps)
+{
+    public WorkBuddyProgress(int Done, int Total, string? Current) : this(Done, Total, Current, []) { }
+}
 
 /// <summary>
 /// WorkBuddy writes each chat's task list to ~/.workbuddy/tasks/&lt;sessionId&gt;/&lt;n&gt;.json, one task per file, so the
@@ -101,6 +112,9 @@ public static class WorkBuddyTasks
     // A chat's list is a handful of steps; a folder holding thousands means something else is filing JSON here. The
     // cap keeps one such folder from costing every other chat's progress its turn on the two-second clock.
     private const int MaxStepFiles = 200;
+    // The full step list sent to the phone: a chat rarely has more than a dozen steps, and this cap keeps a runaway
+    // folder from flooding the progress payload.
+    private const int MaxStepsInList = 50;
     private static readonly object Gate = new();
 
     // The team lookup runs on every state refresh, and a team's lead session never changes; the stamp makes a
@@ -137,9 +151,12 @@ public static class WorkBuddyTasks
         if (!WorkBuddyIds.Usable(sessionId)) return null;
 
         if (ListOf(home, sessionId) is not { } progress) return null;
-        // The subject is kept in the cache beside the counts so that flipping the switch costs no re-parse; it is
-        // dropped here, the one place the value leaves for the phone.
-        return titles ? progress : progress with { Current = null };
+        // The steps and subject are kept in the cache beside the counts so that flipping the switch costs no
+        // re-parse; they are dropped here, the one place the value leaves for the phone.
+        if (!titles) return progress with { Current = null, Steps = [] };
+        // When titles are on, the subject is kept; the step names still have the subject clipped to MaxSubject.
+        // The Steps list is returned as-is (already clipped during Read).
+        return progress;
     }
 
     /// <summary>
@@ -178,7 +195,44 @@ public static class WorkBuddyTasks
         }
         // Sorted before the cap is applied: GetFiles returns them in whatever order the file system hands them over,
         // so an unsorted truncation would count a different 200 on every frame and the row's "3/7" would jitter.
-        Array.Sort(files, static (a, b) => string.CompareOrdinal(a.Name, b.Name));
+        // Numeric order, not text order: the files are numbered "1", "2", …, and compared as text
+        // "10" comes before "2", so a long list would draw out of order and a folder past the
+        // file cap would keep the wrong steps.
+        Array.Sort(files, static (a, b) =>
+        {
+            var an = a.Name;
+            var bn = b.Name;
+            // a name holds one digit run each side of any other characters; numbers without a
+            // shared prefix compare by length first, so "10" sorts after "9"
+            var i = 0;
+            var j = 0;
+            while (i < an.Length && j < bn.Length)
+            {
+                var (ad, bd) = (char.IsDigit(an[i]), char.IsDigit(bn[j]));
+                if (ad && bd)
+                {
+                    var i0 = i;
+                    var j0 = j;
+                    while (i < an.Length && char.IsDigit(an[i])) i++;
+                    while (j < bn.Length && char.IsDigit(bn[j])) j++;
+                    // leading zeros are treated as text would: longer run is the larger number
+                    // ("007" vs "8"), unless the same length, where ordinal on the run decides
+                    var ai = i - i0;
+                    var bj = j - j0;
+                    if (ai != bj) return ai - bj;
+                    var c = string.CompareOrdinal(an, i0, bn, j0, ai);
+                    if (c != 0) return c;
+                }
+                else
+                {
+                    var c = string.CompareOrdinal(an[i].ToString(), bn[j].ToString());
+                    if (c != 0) return c;
+                    i++;
+                    j++;
+                }
+            }
+            return (an.Length - i) - (bn.Length - j);
+        });
         if (files.Length > MaxStepFiles) Array.Resize(ref files, MaxStepFiles);
 
         var stamp = StampOf(dir, files);
@@ -205,6 +259,7 @@ public static class WorkBuddyTasks
         var total = 0;
         string? current = null;
         var currentAt = long.MinValue;
+        var steps = new List<WorkBuddyStep>();
         foreach (var file in files)
         {
             // the size is the cap on what gets parsed: a file over it is skipped unread rather than counted wrong
@@ -238,10 +293,13 @@ public static class WorkBuddyTasks
                     currentAt = at;
                     current = Clip(subject);
                 }
+                // Collect the step for the phone's detail view. Clipped subject like the current step.
+                if (steps.Count < MaxStepsInList)
+                    steps.Add(new WorkBuddyStep(Clip(Str(doc.RootElement, "subject")), status));
             }
         }
         // an empty list is not "0 of 0 done": there is no denominator the phone could draw, so say nothing instead
-        return total == 0 ? null : new WorkBuddyProgress(done, total, current);
+        return total == 0 ? null : new WorkBuddyProgress(done, total, current, steps.AsReadOnly());
     }
 
     /// <summary>
