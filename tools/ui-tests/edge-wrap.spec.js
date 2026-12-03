@@ -122,3 +122,20 @@ test('with reduced motion the wrap is a plain jump', async ({ page }) => {
   await expect.poll(() => active(page)).toBe(0);
   expect(await page.evaluate(() => window.__slides)).toBe(0);
 });
+
+// #1151: an older WebView (Chrome before 84, Android 10 on MIUI 12) has Element.animate but no Animation.finished;
+// reading .then of it threw half way through the wrap, and the panel stayed blank
+test('a wrap still turns the page, and the next one too, where animations have no finished promise', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Animation.prototype, 'finished', { get: () => undefined, configurable: true }));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const key = await open(page);
+  await swipeLeft(key);
+  await expect.poll(() => active(page)).toBe(0);
+  await expect(page.locator('[data-id="home"] .note-t')).toHaveText('Home');
+  await page.evaluate(() => window.onAndroidKey('prev'));
+  await expect.poll(() => active(page)).toBe(2);
+  await swipeLeft(key);
+  await expect.poll(() => active(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
