@@ -45,7 +45,7 @@ class AgentStream(
     }
 
     private val gate = Any()
-    private val retrySleep = RetrySleep()
+    private var retrySleep: RetrySleep? = null
     @Volatile private var running = false
     // each start() / stop() advances generation; a thread from an earlier one (still connecting or closing)
     // sees the change and ends without touching replacement state or firing post-stop callbacks
@@ -59,7 +59,8 @@ class AgentStream(
      */
     fun wake() {
         if (!running || current != null) return
-        retrySleep.wake()
+        val sleep = synchronized(gate) { if (!running || current != null) null else retrySleep } ?: return
+        sleep.wake()
     }
 
     fun start() {
@@ -68,7 +69,9 @@ class AgentStream(
             if (running) return
             running = true
             val gen = ++generation
-            worker = Thread({ loop(gen) }, "agent-stream").apply { isDaemon = true }
+            val sleep = RetrySleep()
+            retrySleep = sleep
+            worker = Thread({ loop(gen, sleep) }, "agent-stream").apply { isDaemon = true }
             thread = worker
         }
         worker.start()
@@ -77,6 +80,7 @@ class AgentStream(
     fun stop() {
         val active: Closeable?
         val worker: Thread?
+        val sleep: RetrySleep?
         synchronized(gate) {
             running = false
             ++generation
@@ -84,9 +88,11 @@ class AgentStream(
             current = null
             worker = thread
             thread = null
+            sleep = retrySleep
+            retrySleep = null
         }
         try { active?.close() } catch (_: Exception) {}
-        retrySleep.cancel()
+        sleep?.cancel()
         worker?.interrupt()
     }
 
@@ -111,7 +117,7 @@ class AgentStream(
         }
     }
 
-    private fun loop(gen: Int) {
+    private fun loop(gen: Int, retrySleep: RetrySleep) {
         val alive = { running && gen == generation }
         var failures = 0 // in a row, for the backoff
         while (alive()) {
