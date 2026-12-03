@@ -1025,7 +1025,9 @@ W.sessions = {
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
               folderOf(s),
               [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
-              prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total }) + (detail !== 'full' && prog.current ? ' · ' + prog.current : '') : '',
+              // the running step's name, unless the full list below already shows it (past the 50 steps sent, it doesn't)
+              prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
+                + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
             ].filter(Boolean).join(' · ')), bar, list),
             h('span', 'ds', shortDur(Date.now() - s.since)),
             stale ? h('span', 'stale-badge', tp('stale')) : null);

@@ -65,6 +65,14 @@ test('full: every step with its state and name under the meta line', async ({ pa
   expect(list.y).toBeGreaterThanOrEqual(meta.y + meta.height - 1);
 });
 
+test('full: the running step is named on the meta line only when the list sent does not hold it', async ({ page }) => {
+  await show(page, 'full', named);
+  await expect(page.locator('button.sess .sess-meta')).not.toContainText('Sum the quarter');
+  // past the 50 steps sent, the running one is not in the list: the meta line names it
+  await show(page, 'full', [named[0], named[2]]);
+  await expect(page.locator('button.sess .sess-meta')).toContainText('Sum the quarter');
+});
+
 test('an older agent that sends no progressDetail reads as off', async ({ page }) => {
   await show(page, undefined, named);
   await expect(page.locator('button.sess .sess-steps')).toHaveCount(0);
