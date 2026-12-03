@@ -41,14 +41,14 @@ public static class WorkBuddyAlways
         var key = Key(cwd, tool)!;
         lock (Gate)
         {
-            Load(file);
-            return _entries.ContainsKey(key);
+            // a file that changed and cannot be read now is no answer: the old entries may include a forgotten one
+            return Load(file) && _entries.ContainsKey(key);
         }
     }
 
     /// <summary>Remembers the workspace + tool the phone allowed always, for the next request. Returns false when
-    /// nothing was remembered: a request that may not be, or a file that could not be read (an existing file is never
-    /// replaced by one that lost its entries).</summary>
+    /// nothing was remembered: a request that may not be, a file that could not be read (an existing file is never
+    /// replaced by one that lost its entries), or one that could not be written.</summary>
     public static bool Remember(string cwd, string tool, string? homeDir = null)
     {
         if (!Rememberable(cwd, tool) || StorePath(homeDir) is not { } file) return false;
@@ -56,10 +56,9 @@ public static class WorkBuddyAlways
         lock (Gate)
         {
             if (!Load(file)) return false;
-            _entries[key] = new Entry(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), tool, cwd.Trim());
+            _entries[key] = new Entry(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), tool, cwd);
             Trim(_entries);
-            Write(file);
-            return true;
+            return Write(file);
         }
     }
 
@@ -75,15 +74,16 @@ public static class WorkBuddyAlways
         }
     }
 
-    /// <summary>Forgets one remembered pair by its key (see <see cref="All"/>). Returns whether it was there.</summary>
+    /// <summary>Forgets one remembered pair by its key (see <see cref="All"/>). True once it is not in the file: also
+    /// for a key that was not there; false when the file could not be read or changed.</summary>
     public static bool Forget(string key, string? homeDir = null)
     {
-        if (string.IsNullOrEmpty(key) || StorePath(homeDir) is not { } file) return false;
+        if (StorePath(homeDir) is not { } file) return true;
         lock (Gate)
         {
-            if (!Load(file) || !_entries.Remove(key)) return false;
-            if (_entries.Count == 0) Delete(file); else Write(file);
-            return true;
+            if (!Load(file)) return false;
+            if (!_entries.Remove(key)) return true;
+            return _entries.Count == 0 ? Delete(file) : Write(file);
         }
     }
 
@@ -109,14 +109,10 @@ public static class WorkBuddyAlways
     };
 
     /// <summary>The settings page's Forget (one pair, by its key) and Forget all (no key) for DELETE
-    /// /api/workbuddy/always, local only. False only when the file could not be changed; a key that is not there (already
-    /// forgotten) is fine.</summary>
-    public static bool ForgetFromSettings(string? key, string? homeDir = null)
-    {
-        if (key is null) return Clear(homeDir);
-        Forget(key, homeDir);
-        return true;
-    }
+    /// /api/workbuddy/always, local only. False when the file could not be read or changed; a key that is not there
+    /// (already forgotten) is fine.</summary>
+    public static bool ForgetFromSettings(string? key, string? homeDir = null) =>
+        key is null ? Clear(homeDir) : Forget(key, homeDir);
 
     // the stamp cache like WorkBuddyNames.Load: the hook runs on every permission request, so the file is re-read only
     // when it changed. Called under the gate. False when the file is there but could not be read (locked, no access):
@@ -180,8 +176,9 @@ public static class WorkBuddyAlways
     }
 
     // Written to a temporary file next to it (owner-only on macOS and Linux) and moved over the old one, so a write that
-    // stops half-way never leaves a truncated file. Called under the gate.
-    private static void Write(string file)
+    // stops half-way never leaves a truncated file. Called under the gate. False when it could not be written: the cache
+    // is then dropped, so what counts is what the file still says.
+    private static bool Write(string file)
     {
         var tmp = file + ".tmp";
         try
@@ -195,12 +192,15 @@ public static class WorkBuddyAlways
             var info = new FileInfo(file);
             _cachedFile = file;
             _stamp = info.Exists ? info.LastWriteTimeUtc.Ticks + "|" + info.Length : "-";
+            return true;
         }
-        // a write that fails (a locked file, a read-only home) leaves the entries in memory only, until the file
-        // changes; the next Remember tries the file again
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             try { File.Delete(tmp); } catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
+            _cachedFile = null;
+            _stamp = "";
+            _entries = [];
+            return false;
         }
     }
 
@@ -221,10 +221,11 @@ public static class WorkBuddyAlways
 
     /// <summary>
     /// The workspace part of a key: the full path, with "." and ".." segments resolved and no trailing separator, so
-    /// only spellings of the same folder match. Windows paths compare with forward slashes and without case (as the
-    /// file system does), and so do macOS paths (APFS ignores case by default); Linux paths keep their case and their
-    /// backslashes, which are ordinary characters in a name there. Null for a path that is not fully qualified (a
-    /// relative "." would match every workspace) and for the root of a file system.
+    /// only spellings of the same folder match. Windows paths compare with forward slashes and without case, as NTFS
+    /// does. macOS and Linux paths keep their case (a volume can be case-sensitive), their spaces and their
+    /// backslashes, which are ordinary characters in a name there: a spelling that differs only in those asks again
+    /// rather than matching another folder. Null for a path that is not fully qualified (a relative "." would match
+    /// every workspace) and for the root of a file system.
     /// </summary>
     internal static string? WorkspaceKey(string? cwd)
     {
@@ -232,16 +233,15 @@ public static class WorkBuddyAlways
         string full;
         try
         {
-            var path = cwd.Trim();
-            if (!System.IO.Path.IsPathFullyQualified(path)) return null;
-            full = System.IO.Path.GetFullPath(path);
+            if (!System.IO.Path.IsPathFullyQualified(cwd)) return null;
+            full = System.IO.Path.GetFullPath(cwd);
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
         if (OperatingSystem.IsWindows()) full = full.Replace('\\', '/');
         full = full.TrimEnd('/');
         // "C:" or "": a whole drive is never one workspace
         if (full.Length == 0 || full.EndsWith(':')) return null;
-        return OperatingSystem.IsLinux() ? full : full.ToLowerInvariant();
+        return OperatingSystem.IsWindows() ? full.ToLowerInvariant() : full;
     }
 
     /// <summary>The key one request matches by: the workspace key and the tool name (null when it has none).</summary>

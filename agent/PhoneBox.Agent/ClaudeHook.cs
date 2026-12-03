@@ -210,7 +210,8 @@ public static class ClaudeHook
         int? timeoutSec, WorkBuddyConfig? workBuddy, string? homeDir = null)
     {
         if (Card(input, cfg, sessions, source, sessionPrefix, allowQuestions, timeoutSec) is not { } a) return null;
-        var cwd = (Str(input, "cwd") ?? "").Trim();
+        // the workspace exactly as sent: on Linux and macOS a trailing space is part of a folder's name
+        var cwd = Str(input, "cwd") ?? "";
         var tool = Str(input, "tool_name") ?? "";
         // the switch is read live, not from the snapshot the hook started with
         if (workBuddy is not null && cfg.Get().WorkBuddy is { AlwaysAllow: true } live
@@ -240,6 +241,7 @@ public static class ClaudeHook
                 return null;
             }
             if (WorkBuddyAlways.Remember(cwd, tool, homeDir)) approvals.RememberedAlways(source, tool, FolderName(cwd));
+            else approvals.Skipped(source, $"Allow always for {tool} in {FolderName(cwd)} could not be saved; allowed once");
             decision = "allow"; // the Claude hook protocol has no "always": it allows once, the memory holds
         }
         // "skip" and an OpenCode-style typed answer ("answer") have no hook equivalent: no decision here

@@ -102,7 +102,6 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
         Assert.True(WorkBuddyAlways.IsAlways(_app + Path.DirectorySeparatorChar, "Read", _home));
         Assert.True(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", ".", "app"), "Read", _home));
         Assert.True(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", "x", "..", "app"), "Read", _home));
-        Assert.True(WorkBuddyAlways.IsAlways("  " + _app + "  ", "Read", _home));
         if (OperatingSystem.IsWindows())
         {
             Assert.True(WorkBuddyAlways.IsAlways(_app.Replace('\\', '/'), "Read", _home));
@@ -121,8 +120,13 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
         Assert.False(WorkBuddyAlways.IsAlways("app", "Read", _home));                            // relative: never matched
         Assert.False(WorkBuddyAlways.IsAlways(".", "Read", _home));
         Assert.False(WorkBuddyAlways.IsAlways(_app + "|Read", "Read", _home));
-        // on Linux two names that differ only in case are two folders
-        if (OperatingSystem.IsLinux()) Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", "APP"), "Read", _home));
+        // on Linux and macOS (a volume can be case-sensitive) two names that differ only in case, or by a trailing
+        // space, are two folders
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", "APP"), "Read", _home));
+            Assert.False(WorkBuddyAlways.IsAlways(_app + " ", "Read", _home));
+        }
     }
 
     [Fact]
@@ -163,6 +167,21 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
         // and the next Remember replaces it with a working file
         Assert.True(WorkBuddyAlways.Remember(_app, "Read", _home));
         Assert.True(WorkBuddyAlways.IsAlways(_app, "Read", _home));
+    }
+
+    [Fact]
+    public void AFileThatCannotBeReadIsNoAnswerAndIsNotWrittenOver()
+    {
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        Assert.True(WorkBuddyAlways.IsAlways(_app, "Read", _home));
+        // the file is replaced by something that cannot be read as a file
+        File.Delete(FileOf(_home));
+        Directory.CreateDirectory(FileOf(_home));
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home));         // the cached entry no longer counts
+        Assert.False(WorkBuddyAlways.Remember(_app, "Grep", _home));         // nothing is written over it
+        Assert.False(WorkBuddyAlways.ForgetFromSettings(WorkBuddyAlways.Key(_app, "Read"), _home)); // Forget says so
+        Assert.True(Directory.Exists(FileOf(_home)));
+        Directory.Delete(FileOf(_home));
     }
 
     [Fact]
