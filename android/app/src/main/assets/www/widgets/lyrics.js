@@ -67,7 +67,7 @@ W.lyrics = {
     translate.title = t('w.lyrics.translate');
     translate.setAttribute('aria-label', translate.title);
     const language = o.translationLanguage;
-    const canTranslate = o.lookup === true && o.translate === true && typeof language === 'string' && language !== '';
+    const canTranslate = o.translate === true && typeof language === 'string' && language !== '';
     if (canTranslate) box.append(h('div', 'ly-head', title, credit, translate), list, note, translationStatus);
     else box.append(title, list, note, credit);
     const offset = Math.max(-5000, Math.min(5000, Number(o.offset) || 0)); // ms: a positive value shows the lines earlier

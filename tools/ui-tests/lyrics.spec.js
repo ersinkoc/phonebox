@@ -72,9 +72,12 @@ test('lyrics are looked up only with the lookup option turned on', async ({ page
 
 test('translation stays in time, uses the saved language and waits for a tap on the next song', async ({ page }) => {
   const widgetConfig = { id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { lookup: true, translate: true } };
-  await showPage(page, [widgetConfig]);
   const widget = page.locator('.w-lyrics');
   const button = widget.getByRole('button', { name: 'Translate lyrics' });
+  await showPage(page, [{ ...widgetConfig, options: { lookup: false, translate: true, translationLanguage: 'tr' } }]);
+  await expect(button).toBeVisible();
+  await expect(button).toBeDisabled();
+  await showPage(page, [widgetConfig]);
   await expect(widget.locator('.ly-line.now')).toHaveCount(1);
   await expect(button).toHaveCount(0);
   await showPage(page, [{ ...widgetConfig, options: { ...widgetConfig.options, translationLanguage: 'tr' } }]);
