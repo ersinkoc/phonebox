@@ -748,15 +748,17 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             // one reader, schedule and cache per folder however it is spelled, so an equivalent edit keeps a Retry-After
             var key = d.Key();
             keep.Add(key);
-            if (!_extraClaude.TryGetValue(key, out var m))
+            var dir = Path.GetFullPath(d.FullPath());
+            // on macOS Claude Code keeps this folder's sign-in in its own Keychain item, not in the file (#1189); the
+            // item is named by the path as spelled, so a spelling the key folds together still needs its own reader
+            var service = OperatingSystem.IsMacOS() ? KeychainServiceFor(dir) : null;
+            if (!_extraClaude.TryGetValue(key, out var m) || m.KeychainService != service)
             {
                 // the cache file is named by a hash so the folder path itself is never written next to the readings
-                var dir = Path.GetFullPath(d.FullPath());
                 _extraClaude[key] = m = new QuotaMonitor(log)
                 {
                     CredentialsPath = Path.Combine(dir, ".credentials.json"),
-                    // on macOS Claude Code keeps this folder's sign-in in its own Keychain item, not in the file (#1189)
-                    KeychainService = OperatingSystem.IsMacOS() ? KeychainServiceFor(dir) : null,
+                    KeychainService = service,
                     ReadKeychain = ReadKeychain is null ? null : () => null, // a test's monitor never reaches the real Keychain
                     ClaudeCachePath = Path.Combine(Path.GetDirectoryName(ClaudeCachePath)!, $"claude-quota-{Fingerprint(key)}.json"),
                     HttpHandler = HttpHandler,
