@@ -37,6 +37,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Lyrics translation through a LibreTranslate server you configure** ([#1206](https://github.com/ersinkoc/phonebox/issues/1206)):
+  the Synced lyrics widget translates the current song on a tap, through a LibreTranslate URL (and optional key) set
+  in the agent's settings. Off while no URL is set; only the lyric lines and the target language are sent, https or
+  a private address only; the key never reaches the phone. Follows #1195, which used Google's keyless web endpoint.
 - **Discord voice channel counts for the server on screen** ([#1163](https://github.com/ersinkoc/phonebox/issues/1163)):
   while a Discord widget shows a server's channels, the panel names the servers on screen (ids only) and the agent
   reads who is in their voice channels for 30 s after the last call, at most 10 servers and 20 channels every 10 s,
