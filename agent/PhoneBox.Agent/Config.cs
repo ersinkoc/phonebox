@@ -561,7 +561,8 @@ public sealed class WorkBuddyConfig
     /// tokens and credit, plus the busiest models. Read from
     /// ~/.workbuddy/model-usage-transcripts.json (aggregates only; the per-request
     /// archive is never touched). Off by default — spending is yours alone, like
-    /// the sessions and the progress above.</summary>
+    /// the sessions and the progress above. It needs <see cref="Sessions"/> too: the totals are
+    /// drawn in a WorkBuddy row's details panel, and without rows the file is not read.</summary>
     // a hand-edited "showUsage": 0 must read as off rather than fail the whole file, which would leave the
     // previous config (and so the previous value of this switch) in force
     [JsonConverter(typeof(OptInBoolJsonConverter))]

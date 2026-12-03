@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,7 +23,7 @@ public sealed class WorkBuddyUsageTests : IDisposable
     public WorkBuddyUsageTests() => WorkBuddyUsage.Day = () => Today;
     public void Dispose()
     {
-        WorkBuddyUsage.Day = () => DateTime.Now.ToString("yyyy-MM-dd");
+        WorkBuddyUsage.Day = WorkBuddyUsage.LocalDay;
         try { Directory.Delete(_home, recursive: true); } catch { }
     }
 
@@ -118,25 +119,114 @@ public sealed class WorkBuddyUsageTests : IDisposable
         Assert.DoesNotContain("secret-project", json);
         Assert.DoesNotContain("Users", json);
 
-        // and the same holds for the frame the phone actually reads
-        var cfg = new ConfigStore(ConfigFile(showUsage: true));
+        // and the same holds for the frame the phone actually reads, with the switch really on
+        var cfg = Store(showUsage: true);
         var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance, cfg)
         { Sessions = [new("workbuddy:conv-1", "workbuddy", "project", "project", "idle", null, 0, 0)] };
         var work = WorkFeed.Build(monitor, new GitHubMonitor(NullLogger<GitHubMonitor>.Instance), cfg.Get().WorkBuddy, homeDir: _home);
         var frame = JsonSerializer.Serialize(work, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        using (var doc = JsonDocument.Parse(frame))
+            Assert.Equal(JsonValueKind.Object, doc.RootElement.GetProperty("workbuddy").GetProperty("usage").ValueKind);
         Assert.DoesNotContain("yuanl", frame);
         Assert.DoesNotContain("secret-project", frame);
     }
 
-    /// <summary>A config file of its own per call, with the usage switch written out.</summary>
-    private string ConfigFile(bool showUsage) =>
-        Path.Combine(_home, "config-" + (showUsage ? "on" : "off") + ".json");
-
-    private ConfigStore Store(bool showUsage)
+    /// <summary>A config file of its own per call, with the usage and sessions switches written out.</summary>
+    private ConfigStore Store(bool showUsage, bool sessions = true)
     {
-        var path = ConfigFile(showUsage);
-        File.WriteAllText(path, "{\"workbuddy\":{\"showUsage\":" + (showUsage ? "true" : "false") + "}}");
+        var path = Path.Combine(_home, $"config-{showUsage}-{sessions}.json");
+        File.WriteAllText(path, "{\"workbuddy\":{\"sessions\":" + (sessions ? "true" : "false")
+            + ",\"showUsage\":" + (showUsage ? "true" : "false") + "}}");
         return new ConfigStore(path);
+    }
+
+    private JsonDocument Frame(ConfigStore cfg)
+    {
+        var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance, cfg)
+        { Sessions = [new("workbuddy:conv-1", "workbuddy", "project", "project", "idle", null, 0, 0)] };
+        var work = WorkFeed.Build(monitor, new GitHubMonitor(NullLogger<GitHubMonitor>.Instance), cfg.Get().WorkBuddy, homeDir: _home);
+        return JsonDocument.Parse(JsonSerializer.Serialize(work, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    }
+
+    /// <summary>The card is drawn in a WorkBuddy row's details panel: with the sessions switch off
+    /// there are no rows, so the usage switch alone reads nothing and sends nothing.</summary>
+    [Fact]
+    public void TheUsageSwitchWithoutSessionsCarriesNoUsage()
+    {
+        Write(Doc(Today, "2026-12-01", "glm-5.3-flash", @"C:\Users\me\proj"));
+        var cfg = Store(showUsage: true, sessions: false);
+        Assert.True(cfg.Get().WorkBuddy.ShowUsage);
+        using var doc = Frame(cfg);
+        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("workbuddy").GetProperty("usage").ValueKind);
+    }
+
+    /// <summary>Credits past double's range parse as infinity, and the frame's serializer refuses a
+    /// non-finite number: one such file must not take the work frame down. Counts that are negative
+    /// or past long's range are not counts either.</summary>
+    [Fact]
+    public void NumbersThatAreNotTotalsCannotBreakTheFrame()
+    {
+        Write($$"""
+            {"byDay":[
+              {"date":"{{Today}}","calls":-5,"total":9223372036854775807,"credit":1e400},
+              {"date":"2026-12-01","calls":3,"total":9223372036854775807,"credit":1.5e308},
+              {"date":"2026-12-02","calls":4,"total":10,"credit":1.5e308}],
+             "byModel":[{"calls":-1,"total":1,"credit":-2,"model":"m"}]}
+            """);
+        Assert.Null(Read(_home)); // 1.5e308 twice is infinity: not a total to show
+        using (var doc = Frame(Store(showUsage: true)))
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("workbuddy").GetProperty("usage").ValueKind);
+
+        Write($$"""
+            {"byDay":[
+              {"date":"{{Today}}","calls":-5,"total":9223372036854775807,"credit":1e400},
+              {"date":"2026-12-01","calls":3,"total":9223372036854775807,"credit":-1}],
+             "byModel":[{"calls":-1,"total":1,"credit":-2,"model":"m"}]}
+            """);
+        var usage = Read(_home)!;
+        Assert.Equal(0, usage.Today.Calls);
+        Assert.Equal(0d, usage.Today.Credit);
+        Assert.Equal(3, usage.Month.Calls);
+        Assert.Equal(long.MaxValue, usage.Month.Tokens); // saturated, not wrapped negative
+        Assert.Equal(0d, usage.Month.Credit);
+        Assert.Equal(0, usage.Models[0].Calls);
+        Assert.Equal(0d, usage.Models[0].Credit);
+    }
+
+    /// <summary>A custom model's name is free text: one that reads as a local path keeps only its last
+    /// segment, control characters are dropped, and "vendor/model" names stay whole.</summary>
+    [Theory]
+    [InlineData("glm-5.3-flash", "glm-5.3-flash")]
+    [InlineData("anthropic/claude-sonnet-4.5", "anthropic/claude-sonnet-4.5")]
+    [InlineData(@"C:\Users\yuanl\models\local-q4.gguf", "local-q4.gguf")]
+    [InlineData("/home/yuanl/models/local.gguf", "local.gguf")]
+    [InlineData("~/models/local.gguf", "local.gguf")]
+    [InlineData("D:local", "local")]
+    [InlineData("bad\u0007name\n", "badname")]
+    public void AModelNameIsANameNotAPath(string raw, string shown) => Assert.Equal(shown, WorkBuddyUsage.Clip(raw));
+
+    [Fact]
+    public void ALongModelNameIsClippedWithoutSplittingACharacter()
+    {
+        Assert.Equal(new string('a', 40) + "…", WorkBuddyUsage.Clip(new string('a', 60)));
+        // an emoji straddling the cut is dropped whole rather than halved
+        var clipped = WorkBuddyUsage.Clip(new string('a', 39) + "\U0001F600" + "tail");
+        Assert.Equal(new string('a', 39) + "…", clipped);
+    }
+
+    /// <summary>"Today" is the file's Gregorian date whatever the culture: under th-TH the current
+    /// culture's "yyyy" is the Buddhist year, which no entry in the file carries.</summary>
+    [Fact]
+    public void TheLocalDayIsGregorianUnderAnyCulture()
+    {
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("th-TH");
+            Assert.Equal(DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), WorkBuddyUsage.LocalDay());
+            Assert.StartsWith(DateTime.Now.Year.ToString(CultureInfo.InvariantCulture), WorkBuddyUsage.LocalDay());
+        }
+        finally { CultureInfo.CurrentCulture = before; }
     }
 
     [Fact]
@@ -146,11 +236,7 @@ public sealed class WorkBuddyUsageTests : IDisposable
 
         var cfg = Store(showUsage: false);
         Assert.False(cfg.Get().WorkBuddy.ShowUsage);
-        var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance, cfg)
-        { Sessions = [new("workbuddy:conv-1", "workbuddy", "project", "project", "idle", null, 0, 0)] };
-
-        var work = WorkFeed.Build(monitor, new GitHubMonitor(NullLogger<GitHubMonitor>.Instance), cfg.Get().WorkBuddy, homeDir: _home);
-        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(work, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        using var doc = Frame(cfg);
         // the block is null rather than an empty object: an empty object would read as "you used nothing".
         // It rides inside the workbuddy block, where the panel reads it, not at the frame's root.
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("workbuddy").GetProperty("usage").ValueKind);
@@ -161,12 +247,7 @@ public sealed class WorkBuddyUsageTests : IDisposable
     {
         Write(Doc(Today, "2026-12-01", "glm-5.3-flash", @"C:\Users\me\proj"));
 
-        var cfg = Store(showUsage: true);
-        var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance, cfg)
-        { Sessions = [new("workbuddy:conv-1", "workbuddy", "project", "project", "idle", null, 0, 0)] };
-
-        var work = WorkFeed.Build(monitor, new GitHubMonitor(NullLogger<GitHubMonitor>.Instance), cfg.Get().WorkBuddy, homeDir: _home);
-        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(work, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        using var doc = Frame(Store(showUsage: true));
         var usage = doc.RootElement.GetProperty("workbuddy").GetProperty("usage");
         Assert.Equal(876, usage.GetProperty("today").GetProperty("calls").GetInt64());
         Assert.Equal(100371128, usage.GetProperty("today").GetProperty("tokens").GetInt64());

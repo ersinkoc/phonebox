@@ -908,20 +908,35 @@ W.sessions = {
     // sends nothing otherwise), so the card follows the same frames the check above follows
     // and never phones home. A null block means the switch is off or the agent is older: it
     // says nothing rather than "you used nothing" — that is a claim, not an absence.
-    // Values go in with textContent only.
+    // Values go in with textContent only. With no block the card is not drawn at all — not even its heading — and it
+    // appears on the next frame that carries one.
     const workbuddyUsage = (panel) => {
       const box = h('div', 'session-conv wb-check wb-usage');
+      box.hidden = true;
       panel.append(box);
+      // numbers in the panel's language: grouped counts, compact token totals ("100 M", "1,2 Mrd."), and credit with two
+      // decimals and no currency sign — WorkBuddy reports it as a bare credit figure, so the word "credits" is the unit.
+      // An old WebView without compact notation ignores the option and prints the whole grouped number instead.
+      const fmt = (opts) => { try { return new Intl.NumberFormat(LOCALE, opts); } catch (e) { return new Intl.NumberFormat('en', opts); } };
+      const count = fmt({ maximumFractionDigits: 0 });
+      const compact = fmt({ notation: 'compact', maximumFractionDigits: 1 });
+      const decimal = fmt({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const num = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
+      const tokenText = (n) => tpv('{n} tokens', { n: compact.format(num(n)) });
+      const creditText = (n) => tpv('{n} credits', { n: decimal.format(num(n)) });
       const render = () => {
         const u = D.work?.workbuddy?.usage || null;
-        const kids = [h('div', 'conv-h', tp('WorkBuddy usage'))];
-        if (!u) { box.replaceChildren(...kids); return; }
+        box.hidden = !u;
+        if (!u) { box.replaceChildren(); return; }
         const period = (label, p) => h('div', 'wb-check-row', h('span', null, label),
-          h('strong', null, p == null ? '—' : `${tokens(p.tokens)} · ${p.credit != null ? p.credit.toFixed(2) : '—'} · ${tpv('{n} calls', { n: p.calls ?? 0 })}`));
-        kids.push(period(tp('Today'), u.today), period(tp('This month'), u.month));
-        for (const m of u.models || []) {
+          h('strong', null, p == null ? '—' : `${tokenText(p.tokens)} · ${creditText(p.credit)} · ${tpv('{n} calls', { n: count.format(num(p.calls)) })}`));
+        const kids = [h('div', 'conv-h', tp('WorkBuddy usage')), period(tp('Today'), u.today), period(tp('This month'), u.month)];
+        const models = Array.isArray(u.models) ? u.models : [];
+        // the file's per-model totals are not split by day or month: the heading says they cover all time
+        if (models.length > 0) kids.push(h('div', 'conv-h', tp('Busiest models, all time')));
+        for (const m of models) {
           kids.push(h('div', 'wb-check-row wb-usage-model', h('span', null, m.name || '—'),
-            h('strong', null, `${tokens(m.tokens)} · ${m.credit != null ? m.credit.toFixed(2) : '—'}`)));
+            h('strong', null, `${tokenText(m.tokens)} · ${creditText(m.credit)}`)));
         }
         box.replaceChildren(...kids);
       };

@@ -61,7 +61,7 @@
   // "full" expands every step under the row (needs showProgress; the names need shareSessionTitles too).
   // "showUsage" puts what the model calls cost on the phone: today's and this month's tokens and credit, plus
   // the busiest models, read from the usage transcripts (aggregates only). Off by default: spending is yours
-  // alone, and while it is off that file is not read at all
+  // alone, and while it (or "sessions") is off that file is not read at all
   "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "showUsage": false, "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90, "progressDetail": "off" },
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name
   "console": { "profiles": [] },

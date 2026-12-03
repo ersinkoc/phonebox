@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -44,7 +45,12 @@ public static class WorkBuddyUsage
     /// <summary>The clock behind "today", as a field rather than a call so the tests can pin
     /// it: a fixture written with a hard-coded date would drift one midnight after the test
     /// was written, and tests must not depend on the machine they run on.</summary>
-    internal static Func<string> Day { get; set; } = () => DateTime.Now.ToString("yyyy-MM-dd");
+    internal static Func<string> Day { get; set; } = LocalDay;
+
+    /// <summary>This computer's local date as the file writes its days. The invariant culture keeps
+    /// the year Gregorian: under a culture whose calendar is not (th-TH counts 2569), the current
+    /// culture's "yyyy" names a year no entry in the file carries, and every total would read zero.</summary>
+    internal static string LocalDay() => DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     internal static WorkBuddyUsageSummary? Latest(string? homeDir, string day)
     {
@@ -82,13 +88,18 @@ public static class WorkBuddyUsage
         {
             if (Cache.TryGetValue(path, out var hit) && hit.Stamp == stamp) return hit.Value;
             WorkBuddyUsageSummary? parsed;
-            try { parsed = Parse(File.ReadAllBytes(path), day); }
+            byte[]? bytes;
+            try { bytes = ReadCapped(path); }
             // a file being rewritten, or one this user cannot open: the card shows nothing, and the
             // stamp is deliberately not cached here — a lock can clear without the file moving, so
             // the next frame tries again. Malformed JSON is different: Parse catches JsonException
             // and answers null, which IS cached with the stamp below — the same bytes fail the same
             // way until something writes the file.
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+            // the file grew past the cap after the size check above, or grew while it was read: nothing
+            // to show this frame and nothing remembered, so the next frame looks again
+            if (bytes is null) return null;
+            parsed = Parse(bytes, day);
             // a read that raced a write would otherwise stick: the caller sees this parse, and the
             // next call with a moved stamp reads again. Only a settled read is remembered.
             var settled = new FileInfo(path);
@@ -101,17 +112,33 @@ public static class WorkBuddyUsage
         }
     }
 
+    /// <summary>The file's bytes, or null when it holds more than <see cref="MaxFileBytes"/>. The cap is
+    /// checked on the open handle and the read stops one byte past the length that handle reports:
+    /// the size the stamp above saw can be stale by the time the file is opened, and a file swapped
+    /// for a larger one in between must not be read whole into memory.</summary>
+    private static byte[]? ReadCapped(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (fs.Length > MaxFileBytes) return null;
+        // one byte more than the reported length: filling it means the file grew mid-read
+        var buffer = new byte[fs.Length + 1];
+        var total = 0;
+        int n;
+        while (total < buffer.Length && (n = fs.Read(buffer, total, buffer.Length - total)) > 0) total += n;
+        return total == buffer.Length ? null : buffer[..total];
+    }
+
     /// <summary>The aggregates of a usage document for <paramref name="day"/>: the day's own entry,
     /// every entry of its month summed, and the busiest models. A day with no entry yet answers
     /// zero — that is what the file says — while a document without a byDay section is not a usage
     /// document at all, and answers null.</summary>
-    internal static WorkBuddyUsageSummary? Parse(ReadOnlySpan<byte> json, string day)
+    internal static WorkBuddyUsageSummary? Parse(ReadOnlyMemory<byte> json, string day)
     {
         // JsonDocument rather than a streaming reader, as the changes-index parse does: the file is
         // written by another program, and a reader that tracks its own depth breaks on any shape it
         // did not anticipate. A malformed document is the caller's "nothing to show", not an error.
         JsonDocument doc;
-        try { doc = JsonDocument.Parse(json.ToArray()); }
+        try { doc = JsonDocument.Parse(json); }
         catch (JsonException) { return null; }
         using (doc)
         {
@@ -138,8 +165,8 @@ public static class WorkBuddyUsage
                 if (date == day) { todayCalls = calls; todayTokens = tokens; todayCredit = credit; }
                 if (date.StartsWith(month, StringComparison.Ordinal))
                 {
-                    monthCalls += calls;
-                    monthTokens += tokens;
+                    monthCalls = Add(monthCalls, calls);
+                    monthTokens = Add(monthTokens, tokens);
                     monthCredit += credit;
                 }
             }
@@ -154,6 +181,9 @@ public static class WorkBuddyUsage
             // the file lists its models busiest-first; the sort only guards a file that is not
             // sorted, and ties keep the file's own order
             var top = models.OrderByDescending(m => m.Calls).Take(MaxModels).ToList();
+            // every credit is finite on its own, but enough of them near double's limit sum to infinity,
+            // which the frame's serializer refuses: a total that is not a number is not shown
+            if (!double.IsFinite(monthCredit)) return null;
             // the per-project section is not read: its paths name the user's home folder, and the
             // phone has no use for them the day's and month's totals do not already serve
             return dated ? new WorkBuddyUsageSummary(new WorkBuddyUsagePeriod(todayCalls, todayTokens, todayCredit),
@@ -161,13 +191,31 @@ public static class WorkBuddyUsage
         }
     }
 
-    private static string Clip(string name) => name.Length > MaxModelName ? name[..MaxModelName] + "…" : name;
+    /// <summary>A model's name as the card draws it. The field is free text for a custom model, so a
+    /// name that reads as a local path (a backslash, a drive letter, a leading / or ~) keeps only its
+    /// last segment, as the change summary keeps only a file's own name; control characters are
+    /// dropped; and the result is clipped to one line. A "vendor/model" name is left whole.</summary>
+    internal static string Clip(string name)
+    {
+        if (name.Contains('\\') || name.StartsWith('/') || name.StartsWith('~') || (name.Length >= 2 && name[1] == ':' && char.IsAsciiLetter(name[0])))
+            name = name[(name.LastIndexOfAny(['/', '\\', ':']) + 1)..];
+        if (name.Any(char.IsControl)) name = new string(name.Where(c => !char.IsControl(c)).ToArray());
+        if (name.Length <= MaxModelName) return name;
+        // never split a surrogate pair at the cut
+        var cut = char.IsHighSurrogate(name[MaxModelName - 1]) ? MaxModelName - 1 : MaxModelName;
+        return name[..cut] + "…";
+    }
 
+    // the month's sums saturate rather than wrap: absurd counts must not turn into a negative total
+    private static long Add(long a, long b) => b > long.MaxValue - a ? long.MaxValue : a + b;
+
+    // a count is never negative; a negative one is not a count and reads as zero
     private static long Number(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : 0;
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) && n >= 0 ? n : 0;
 
+    // the same for credit, and a value past double's range (1e400 parses as infinity) is not a credit either
     private static double Double(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : 0d;
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) && d >= 0 ? d : 0d;
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
