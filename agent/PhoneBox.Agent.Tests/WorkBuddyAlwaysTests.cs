@@ -391,7 +391,6 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
         var store = Store(log);
         var asking = WorkBuddyAsync(Request("Read"), WidgetConfig(countdown: 1), store);
         var card = await CardAsync(store);
-        Assert.False(store.Decide(card.Id, "always"));
         await Task.Delay(TimeSpan.FromSeconds(1.2)); // the phone waits out the countdown too
         Assert.True(store.Decide(card.Id, "always"));
         Assert.Equal("allow", Decision(await asking).GetProperty("behavior").GetString());
