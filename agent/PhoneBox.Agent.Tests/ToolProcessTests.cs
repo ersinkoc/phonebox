@@ -103,4 +103,20 @@ public sealed class ToolProcessTests
         }
     }
 
+    /// <summary>#1203: gh writes UTF-8; Windows' own code page would turn its accents into mojibake.</summary>
+    [Fact]
+    public async Task GhOutputIsReadAsUtf8()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "relatório de segurança", new System.Text.UTF8Encoding(false));
+            var start = new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/cat");
+            foreach (var a in OperatingSystem.IsWindows() ? new[] { "/c", "type", file } : [file]) start.ArgumentList.Add(a);
+            var output = await GitHubMonitor.RunGh(start, CancellationToken.None);
+            Assert.Equal("relatório de segurança", output);
+            Assert.Equal("utf-8", start.StandardOutputEncoding?.WebName);
+        }
+        finally { File.Delete(file); }
+    }
 }

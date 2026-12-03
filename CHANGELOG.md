@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- GitHub widget: accented and other non-English letters in titles are no longer garbled on Windows (#1203, report by
+  [gabrielalva99](https://github.com/gabrielalva99)).
+
 ## 0.10.10 — 2026-12-03
 
 - **Clipboard history** widget (Computer, Windows): the last 10 texts copied on the computer, kept in memory only;

@@ -139,6 +139,8 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
 
     internal static async Task<string> RunGh(ProcessStartInfo psi, CancellationToken ct)
     {
+        // gh writes UTF-8; without this, Windows decodes it with the legacy code page (#1203)
+        psi.StandardOutputEncoding = psi.StandardErrorEncoding = new System.Text.UTF8Encoding(false);
         var result = await ToolProcess.RunAsync(psi, TimeSpan.FromSeconds(20), ct);
         if (result.ExitCode != 0) throw new InvalidOperationException("gh: " + result.Error.Trim().Split('\n')[0]);
         return result.Output;
