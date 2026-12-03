@@ -51,7 +51,7 @@ W.phoneapps = {
       const letter = () => { if (tile.img.isConnected) tile.img.replaceWith(h('span', 'ap-ico ap-letter', (tile.name || '?').slice(0, 1).toUpperCase())); };
       if (!tile.version) { letter(); return; } // the phone could not draw this app's icon
       fetch(`${ICON_BASE}${tile.id}.png?v=${encodeURIComponent(tile.version)}`, { headers: PANEL_HEADERS })
-        .then((r) => { if (!r.ok) throw new Error('App icon unavailable'); return r.blob(); })
+        .then((r) => { if (!r.ok || r.status === 204) throw new Error('App icon unavailable'); return r.blob(); }) // 204: not drawn yet
         .then((blob) => {
           if (destroyed || !tile.img.isConnected) return;
           const url = URL.createObjectURL(blob);

@@ -24,6 +24,8 @@ async function openWidget(page, { app = true, apps = APPS, options = {}, display
       await route.fulfill({ status: 403, body: '' });
       return;
     }
+    // the phone answers 204 for an icon that is not in its cache (cleared by the system)
+    if (request.url().includes('.gone.')) { await route.fulfill({ status: 204, body: '' }); return; }
     await route.fulfill({
       contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="purple"/></svg>',
@@ -122,6 +124,31 @@ test('while the phone reads the list it says so, and the list appears on the pho
   await page.evaluate(() => { window.__ready = true; window.dispatchEvent(new Event('phoneapps')); });
   await expect(widget.locator('.ap-name')).toHaveText(['Calendar', 'Firefox']);
   await expect(widget.locator('.empty')).toBeHidden();
+});
+
+test('an icon the phone no longer has shows the initial', async ({ page }) => {
+  const widget = await openWidget(page, { apps: [{ id: 'org.gone.notes', name: 'notes', iconVersion: '1' }] });
+  await expect(widget.locator('[title="notes"] .ap-letter')).toHaveText('N');
+});
+
+test('with 300 apps the tiles are built once and icons are fetched as they scroll into view', async ({ page }) => {
+  const apps = Array.from({ length: 300 }, (_, i) => ({ id: `org.example.app${i}`, name: `App ${i + 1}`, iconVersion: '1' }));
+  const widget = await openWidget(page, { apps, w: 12, h: 6 });
+  await expect(widget.locator('.ap-tile')).toHaveCount(300);
+  await expect(widget.locator('.ap-count')).toHaveText('300');
+  await expect(widget.locator('.ap-name').first()).toHaveText('App 1');
+  await expect(widget.locator('.ap-name').nth(1)).toHaveText('App 2'); // numbers in names sort as numbers
+  const requests = () => ICON_REQUESTS.get(page).length;
+  await expect.poll(requests).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  // a screenful and a margin, not all 300 (the panel may build the page twice while it starts)
+  expect(requests()).toBeLessThan(150);
+  const search = widget.getByRole('searchbox', { name: 'Search apps' });
+  await search.fill('app 29');
+  await expect(widget.locator('.ap-tile:visible .ap-name')).toHaveText(['App 29', 'App 290', 'App 291', 'App 292', 'App 293', 'App 294',
+    'App 295', 'App 296', 'App 297', 'App 298', 'App 299']);
+  await expect(widget.locator('.ap-count')).toHaveText('11/300');
+  await expectIcon(page, widget.locator('[title="App 299"]'), '/phoneicons/org.example.app298.png?v=1');
 });
 
 test('an empty list says there are no apps', async ({ page }) => {

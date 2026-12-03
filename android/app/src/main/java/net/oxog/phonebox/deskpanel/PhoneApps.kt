@@ -116,7 +116,9 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
                     snapshotAt = SystemClock.elapsedRealtime()
                     if (changed && !closed.get()) onChange()
                 } catch (_: Exception) {
+                    failed()
                 } catch (_: OutOfMemoryError) {
+                    failed()
                 } finally {
                     running.set(false)
                 }
@@ -124,6 +126,14 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
                 if (stale) refresh()
             }
         } catch (_: RejectedExecutionException) { running.set(false) }
+    }
+
+    /** A first read that failed answers an empty list, so the page does not wait for one; a later failure keeps the last list. */
+    private fun failed() {
+        if (snapshot != null) return
+        snapshot = "[]"
+        snapshotAt = SystemClock.elapsedRealtime()
+        if (!closed.get()) onChange()
     }
 
     /** Exported launcher activities of other apps that PhoneBox may start; queryIntentActivities leaves out disabled ones. */
@@ -220,24 +230,35 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
         }
     }
 
-    /** Serves /phoneicons/<package>.png from the icon folder: a package name only, never a path or another file. */
+    /**
+     * Serves /phoneicons/<package>.png from the icon folder: a package name only, never a path or another file. An icon
+     * that is not there (the system cleared the cache) is an empty 204, not an error status: WebView can report a failed
+     * load as a console error with its address, and the panel writes console errors to the log.
+     */
     class IconHandler(private val dir: File) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
             val pkg = PhoneAppRules.iconPackage(path) ?: return null
-            return try {
+            val png = try {
                 // Copy under the lock so the response does not share a file with the next redraw.
-                val png = synchronized(ICON_LOCK) { AtomicFile(File(dir, "$pkg.png")).readFully() }
-                WebResourceResponse("image/png", null, 200, "OK",
-                    mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff"), ByteArrayInputStream(png))
+                synchronized(ICON_LOCK) { File(dir, "$pkg.png").takeIf { it.isFile }?.let { AtomicFile(it).readFully() } }
             } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
+            return if (png == null) WebResourceResponse("image/png", null, 204, "No Content", HEADERS, ByteArrayInputStream(ByteArray(0)))
+            else WebResourceResponse("image/png", null, 200, "OK", HEADERS, ByteArrayInputStream(png))
+        }
+
+        private companion object {
+            val HEADERS = mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff")
         }
     }
 
     companion object {
         private const val ICON_PX = 96
         private const val INDEX = "versions.json"
-        /** Read the list again after this long even without a package broadcast (a language change renames apps). */
-        private const val MAX_AGE_MS = 10 * 60_000L
+        /**
+         * Read the list again after this long even without a package broadcast (a language change renames apps); shorter
+         * than the page's ten-minute ask, so each ask starts a read.
+         */
+        private const val MAX_AGE_MS = 5 * 60_000L
         // Shared across Activity recreation; icon files are read and written only under it.
         private val ICON_LOCK = Any()
         fun iconDir(context: Context): File = File(context.cacheDir, "phoneicons")
