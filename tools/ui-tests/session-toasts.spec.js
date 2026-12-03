@@ -171,6 +171,11 @@ test('a notification that wakes the night screen stays silent', async ({ page })
   await notify(page, { wake: true, sound: true });
   await expect(page.locator('body')).not.toHaveClass(/night/);
   expect(await tones(page)).toEqual([]);
+  // the chime kept quiet at night starts no window: the next one, right after, plays on the panel that is awake now
+  await notify(page, { title: 'Next', text: 'awake now', sound: true });
+  await page.clock.runFor(200);
+  await expect(page.locator('#toast')).toContainText('awake now');
+  expect((await tones(page)).length).toBe(2);
 });
 
 test('the Sound box shows only on notify rules, and a tick is saved in the rule', async ({ page }) => {
