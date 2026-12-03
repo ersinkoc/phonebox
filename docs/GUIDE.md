@@ -795,7 +795,8 @@ curl -X POST http://127.0.0.1:8765/api/refresh                                  
 Notifications take `title`, `text`, `level`, `vibrate`, `sound`, `seconds`, `wake` (light up the night screen) and `page`.
 `sound` set to `true` plays the chime and `false` keeps it silent; without it, **Settings › General › Display › Sound when
 a notification arrives** (off by default) decides. A rule that sends a notification has a **Sound** box that does the
-same as `true`. The night screen stays silent either way.
+same as `true`. The option covers every notification the panel shows, Slack's included. The night screen stays silent
+either way, a panel that is paused or hidden doesn't chime, and notifications that arrive together chime once.
 `GET /api/push` lists the values and `DELETE /api/push/<key>` removes one; values survive restarts. The messages of an MQTT
 topic can fill a key as well: see [MQTT.md](MQTT.md#subscriptions).
 

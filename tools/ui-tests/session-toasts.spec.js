@@ -151,6 +151,19 @@ for (const [name, display, extra, beeps] of [
   if (beeps) expect(t[0].peak).toBeCloseTo(0.2);
 });
 
+test('notifications that arrive together chime once, and a paused panel does not chime', async ({ page }) => {
+  await load(page, { notifySound: true });
+  await notify(page);
+  await notify(page, { text: 'second' });
+  await notify(page, { text: 'third' });
+  await expect(page.locator('#toast')).toContainText('third');
+  expect((await tones(page)).length).toBe(2); // one chime: two beeps
+  await page.evaluate(() => { window.__tones.length = 0; window.onAppPause(true); });
+  await page.waitForTimeout(1600);
+  await notify(page, { text: 'while paused' });
+  expect(await tones(page)).toEqual([]);
+});
+
 test('a notification that wakes the night screen stays silent', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 0, 1, 12, 0, 0).getTime() });
   await load(page, { notifySound: true }, { enabled: true, start: '11:00', end: '13:00' });

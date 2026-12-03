@@ -1543,10 +1543,16 @@ export const levelOf = (v) => v.level || (typeof v.value === 'string' ? (/^(ok|p
   : /^(fail(ed|ure)?|error|red|down|offline|broken)$/i.test(v.value) ? 'error' : /^(running|pending|building|warn(ing)?|yellow)$/i.test(v.value) ? 'warn' : '') : '');
 
 // ---------------------------------------------------------------- notifications (POST /api/notify)
+let notifyChimeAt = 0;
 export function handleNotify(d) {
   const level = d.level === 'error' ? 'err' : d.level === 'ok' || d.level === 'success' ? 'ok' : d.level === 'warn' ? 'warn' : '';
   // before the night screen wakes: chime() keeps quiet at night. The notification's own sound wins over the option.
-  if (typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound) chime(cfg.display?.finishSoundVolume ?? 70);
+  // Not while the panel is paused or hidden, and one chime for notifications that come together (a backlog handled
+  // when the app comes back), not one on top of the other
+  if ((typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true) && !idle() && Date.now() - notifyChimeAt > 1500) {
+    notifyChimeAt = Date.now();
+    chime(cfg.display?.finishSoundVolume ?? 70);
+  }
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
   undim();
   toast(d.text || '', level, d.title || '', d.seconds || 5);
