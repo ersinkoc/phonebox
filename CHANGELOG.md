@@ -6,6 +6,8 @@
   or extension, in one line over a dark strip at the bottom of the photo; for an Immich album it is the original file
   name. The name reaches the phone only for a widget with the option on, one photo at a time (#1193, request by
   [mheyerda135](https://github.com/mheyerda135)).
+- Stopwatch: the fraction counts smoothly and shows hundredths (0:00.00) instead of tenths that jumped by two or three
+  at a time; an e-ink panel keeps tenths (#1196, report by [Maher-W](https://github.com/Maher-W)).
 
 ## 0.10.10 — 2026-12-03
 
