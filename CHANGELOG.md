@@ -7,6 +7,9 @@
   it on the phone. Their titles reach the phone only while a widget has the option on; without it the phone still gets
   the count only. In a short widget the pull request lists keep their rows and the notifications are left out (#1173,
   #1181, [ibrahimiskandar](https://github.com/ibrahimiskandar)).
+- Live Codex quota works again with Codex CLI 0.150 and later, which refuse parameters on `account/rateLimits/read`:
+  the agent asks once more without them when the CLI answers "invalid request" or "invalid params" (#1154, #1155,
+  [vaibhavsant18](https://github.com/vaibhavsant18), report by [juanma-h](https://github.com/juanma-h)).
 - The tray icon and the macOS menu bar no longer say "waiting for phone" while the phone is connected over Wi-Fi only:
   they count a phone streaming over Wi-Fi or Tailscale as connected, like the settings page, and the tray menu says
   "Phone connected (Wi-Fi)" (#1161, report by [RickdoMasco](https://github.com/RickdoMasco)).
@@ -28,7 +31,8 @@
 
 - **GitHub stars** widget (AI & code): the star counts of up to 8 public repositories you list in its options, with
   the change today and over the last 7 days. The agent asks `api.github.com` only while the widget is on an enabled
-  page, each repository at most every 20 minutes, and waits for GitHub's reset when the hourly limit runs out; a
+  page, each repository every 20 minutes; after a network or server error it tries again after one minute, then
+  backs off (2, 4, 8, 16 minutes) to 20 minutes. It waits for GitHub's reset when the hourly limit runs out; a
   private, mistyped or missing repository shows as not found. One count per day is kept on the computer for the
   changes (#1133).
 - Simplified Chinese: standard hardware terms in the GPU cards and charts (功耗, 显存, 共享内存), the moon phases, and
