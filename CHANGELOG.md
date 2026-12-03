@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- macOS: an account under **Other Claude Code accounts** gets its quota card again. Claude Code keeps that folder's
+  sign-in in a Keychain item of its own (`Claude Code-credentials-` and a hash of the folder path), not in
+  `.credentials.json`, so the card always said there was no sign-in (#1189, report and cause by
+  [ccspart2](https://github.com/ccspart2)).
 - OBS mixer widget: a **Fader layout** option, Horizontal (as before) or Vertical, with the audio mixers' upright
   faders side by side (#1174, request by [Arianshabaani](https://github.com/Arianshabaani)).
 - Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›
