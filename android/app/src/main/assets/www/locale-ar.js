@@ -575,6 +575,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.controlsTop": "النقاط في الصفحة وأزرار السماح / الرفض في أعلى الشاشة",
       "s.display.controlsSide": "نقاط الصفحات وأزرار السماح / الرفض على جانب الشاشة",
       "s.display.controlsSide.none": "لا",
+      "s.display.controlsSideHint": "اليسار أو اليمين له الأولوية على خيار الأعلى. وشريط الصفحات الموضوع في الأسفل ينتقل إلى الجانب نفسه.",
       "s.display.pageBar": "التنقل بين الصفحات",
       "s.display.pageBar.dots": "نقاط",
       "s.display.pageBar.auto": "شريط الصفحات عند لمس النقاط",

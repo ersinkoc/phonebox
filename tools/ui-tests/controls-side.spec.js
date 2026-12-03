@@ -82,14 +82,38 @@ test('sliding down the dots picks a page', async ({ page }) => {
   await expect.poll(() => activeDot(page)).toBe(3);
 });
 
-test('many pages still fit on a short screen', async ({ page }) => {
-  await show(page, { controlsSide: 'right' }, { n: 24, width: 640, height: 340 });
-  const bar = await page.locator('#dots').boundingBox();
-  expect(bar.y).toBeGreaterThanOrEqual(0);
-  expect(bar.y + bar.height).toBeLessThanOrEqual(340);
-  await page.locator('#dots .dot').nth(20).click();
-  await expect.poll(() => activeDot(page)).toBe(20);
+test('a finger sliding down the dots picks a page, and a cancelled touch picks none', async ({ page }) => {
+  await show(page, { controlsSide: 'left' });
+  const [x, y0] = await center(page.locator('#dots .dot').nth(0));
+  const [, y3] = await center(page.locator('#dots .dot').nth(3));
+  const cdp = await page.context().newCDPSession(page);
+  const finger = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y, id: 1 }] });
+  const slide = async () => {
+    await finger('touchStart', y0);
+    for (let i = 1; i <= 8; i++) await finger('touchMove', y0 + (y3 - y0) * i / 8);
+    await expect(page.locator('#dots .dot').nth(3)).toHaveClass(/\baim\b/);
+  };
+  await slide();
+  await finger('touchCancel');
+  await expect(page.locator('#dots .dot.aim')).toHaveCount(0);
+  expect(await activeDot(page)).toBe(0);
+  await slide();
+  await finger('touchEnd');
+  await expect.poll(() => activeDot(page)).toBe(3);
 });
+
+for (const height of [340, 240, 200]) {
+  test(`24 pages and both buttons stay on a ${height} px high screen`, async ({ page }) => {
+    await show(page, { controlsSide: 'right' }, { n: 24, width: 640, height });
+    for (const l of [page.locator('#dots .dot').first(), page.locator('#dots .page-all'), page.locator('#dots .page-pause')]) {
+      const b = await l.boundingBox();
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.y + b.height).toBeLessThanOrEqual(height);
+    }
+    await page.locator('#dots .dot').nth(20).click();
+    await expect.poll(() => activeDot(page)).toBe(20);
+  });
+}
 
 test('a page bar opened by a touch opens on the same side', async ({ page }) => {
   await show(page, { controlsSide: 'right', pageBar: 'auto' });

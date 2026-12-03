@@ -575,6 +575,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.controlsTop": "Titik-titik halaman dan tombol Izinkan / Tolak di bagian atas layar",
       "s.display.controlsSide": "Titik halaman dan tombol Izinkan / Tolak di sisi layar",
       "s.display.controlsSide.none": "Tidak",
+      "s.display.controlsSideHint": "Kiri atau Kanan mengalahkan opsi bagian atas. Bilah halaman di Bawah pindah ke sisi yang sama.",
       "s.display.pageBar": "Navigasi halaman",
       "s.display.pageBar.dots": "Titik",
       "s.display.pageBar.auto": "Bilah halaman saat titik disentuh",

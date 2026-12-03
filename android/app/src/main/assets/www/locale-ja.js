@@ -575,6 +575,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.controlsTop": "スクリーンの上部にあるページドットと許可/拒否ボタン",
       "s.display.controlsSide": "ページドットと許可 / 拒否ボタンを画面の横に置く",
       "s.display.controlsSide.none": "いいえ",
+      "s.display.controlsSideHint": "左または右は、上部に置く設定より優先されます。位置が下のページバーも同じ側に移動します。",
       "s.display.pageBar": "ページの切り替え",
       "s.display.pageBar.dots": "ドット",
       "s.display.pageBar.auto": "ドットに触れたときにページバー",

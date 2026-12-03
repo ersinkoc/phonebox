@@ -2264,7 +2264,9 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
   left: env(safe-area-inset-left); right: auto; max-width: none; max-height: calc(100vh - 8px);
 }
 body.controls-right #dots.dots-vertical { left: auto; right: env(safe-area-inset-right); }
-#dots.dots-vertical .dot { width: 24px; height: clamp(10px, calc((100vh - 72px) / var(--n, 8)), 24px); }
+/* 24 px each while they fit; on a short screen the dots share what the two buttons leave, so nothing is cut off */
+#dots.dots-vertical .dot { width: 24px; height: 24px; flex: 0 1 24px; min-height: 0; }
+#dots.dots-vertical .page-all, #dots.dots-vertical .page-pause { flex: none; }
 #dots.dots-vertical i.on { width: 6px; height: 16px; max-height: 80%; }
 #dots.dots-vertical i { transition: height .25s, background .25s, transform .15s; }
 #dots.dots-vertical .page-all { margin: 4px 0 2px; }

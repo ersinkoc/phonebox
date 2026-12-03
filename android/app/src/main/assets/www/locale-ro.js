@@ -571,6 +571,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.controlsTop": "Punctele paginilor și butoanele Permite / Refuză în partea de sus a ecranului",
       "s.display.controlsSide": "Punctele paginilor și butoanele Permite / Refuză pe o latură a ecranului",
       "s.display.controlsSide.none": "Nu",
+      "s.display.controlsSideHint": "Stânga sau Dreapta are prioritate față de opțiunea de sus. O bară de pagini aflată jos trece pe aceeași parte.",
       "s.display.pageBar": "Navigare între pagini",
       "s.display.pageBar.dots": "Puncte",
       "s.display.pageBar.auto": "Bară de pagini când atingi punctele",

@@ -575,6 +575,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.controlsTop": "จุดบนหน้า และปุ่มอนุญาต/ ปฏิเสธ ที่ด้านบนของจอภาพ",
       "s.display.controlsSide": "จุดหน้าและปุ่มอนุญาต / ปฏิเสธที่ด้านข้างของหน้าจอ",
       "s.display.controlsSide.none": "ไม่",
+      "s.display.controlsSideHint": "ซ้ายหรือขวามีผลเหนือตัวเลือกด้านบน แถบหน้าที่ตั้งไว้ล่างจะย้ายไปด้านเดียวกัน",
       "s.display.pageBar": "การเปลี่ยนหน้า",
       "s.display.pageBar.dots": "จุด",
       "s.display.pageBar.auto": "แถบหน้าเมื่อแตะจุด",
