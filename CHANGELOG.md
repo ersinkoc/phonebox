@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stopwatch: the fraction counts smoothly and shows hundredths (0:00.00) instead of tenths that jumped by two or three
+  at a time; an e-ink panel keeps tenths (#1196, report by [Maher-W](https://github.com/Maher-W)).
 - OBS mixer widget: a **Fader layout** option, Horizontal (as before) or Vertical, with the audio mixers' upright
   faders side by side (#1174, request by [Arianshabaani](https://github.com/Arianshabaani)).
 - Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›
