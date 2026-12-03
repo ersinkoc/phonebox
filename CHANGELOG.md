@@ -5,6 +5,9 @@
 - The night screen's clock fits a phone held upright: it was sized by the screen's height alone, so in portrait its
   first and last digits were cut off. It now also fits the width, 12-hour times with their period included (#1207,
   report and cause by [amitkr-codes](https://github.com/amitkr-codes)).
+- GitHub widget on Windows: accented letters in pull request titles no longer show as mojibake (`relatÃ³rio`); the
+  agent reads `gh`'s output as UTF-8 instead of the legacy code page (#1203, #1205, report and fix by
+  [gabrielalva99](https://github.com/gabrielalva99)).
 - Photo frame widget: a **Show the file name** option (off by default) shows the photo's file name, without its folder
   or extension, in one line over a dark strip at the bottom of the photo; for an Immich album it is the original file
   name. The name reaches the phone only for a widget with the option on, one photo at a time (#1193, request by
