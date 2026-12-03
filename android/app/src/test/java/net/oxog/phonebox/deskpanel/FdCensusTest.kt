@@ -80,6 +80,12 @@ class FdCensusTest {
 
     @Test
     fun wakeCutsASleepingBackoffShortAndRemembersAnEarlyWake() {
+        fun awaitSleeping(target: AgentStream.RetrySleep) {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            while (!target.isSleeping && System.nanoTime() < deadline) Thread.sleep(1)
+            assertTrue("worker did not enter sleep in time", target.isSleeping)
+        }
+
         val sleep = AgentStream.RetrySleep()
         val started = CountDownLatch(1)
         val finished = CountDownLatch(1)
@@ -90,7 +96,7 @@ class FdCensusTest {
         }
         worker.start()
         assertTrue(started.await(2, TimeUnit.SECONDS))
-        Thread.sleep(50)
+        awaitSleeping(sleep)
         sleep.wake()
         assertTrue(finished.await(2, TimeUnit.SECONDS))
 
@@ -113,7 +119,7 @@ class FdCensusTest {
         }
         worker2.start()
         assertTrue(entered.await(2, TimeUnit.SECONDS))
-        Thread.sleep(50)
+        awaitSleeping(sleep)
         assertEquals(1L, exited.count)
         sleep.cancel()
         assertTrue(exited.await(2, TimeUnit.SECONDS))

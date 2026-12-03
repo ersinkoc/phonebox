@@ -497,4 +497,20 @@ public sealed class MacMediaTests
         Assert.Equal(11_000, monitor.ReadMacSystemMedia(track2WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
         Assert.Equal(1_000, monitor.ReadMacSystemMedia(track3WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
     }
+
+    [Fact]
+    public void IsValidMacMediaJsonDistinguishesUsableResponsesFromBrokenHelperOutput()
+    {
+        Assert.True(MediaMonitor.IsValidMacMediaJson("{}"));
+        Assert.True(MediaMonitor.IsValidMacMediaJson("""{"title":"Track"}"""));
+        Assert.True(MediaMonitor.IsValidMacMediaJson("null"));
+        Assert.True(MediaMonitor.IsValidMacMediaJson("null\n"));
+
+        Assert.False(MediaMonitor.IsValidMacMediaJson(null));
+        Assert.False(MediaMonitor.IsValidMacMediaJson(""));
+        Assert.False(MediaMonitor.IsValidMacMediaJson("   \n"));
+        Assert.False(MediaMonitor.IsValidMacMediaJson("dyld: Library not loaded"));
+        Assert.False(MediaMonitor.IsValidMacMediaJson("[]"));
+        Assert.False(MediaMonitor.IsValidMacMediaJson("123"));
+    }
 }

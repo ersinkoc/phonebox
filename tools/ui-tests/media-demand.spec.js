@@ -26,10 +26,12 @@ async function open(page) {
     const inner = window.fetch;
     window.mediaGets = 0;
     window.failMediaGets = 0;
+    window.mediaHandlers = [];
     window.fetch = (input, init = {}) => {
       const url = new URL(typeof input === 'string' ? input : input.url, location.href);
       if (url.pathname.endsWith('/api/media') && (init.method || 'GET').toUpperCase() === 'GET') {
         window.mediaGets++;
+        if (window.mediaHandlers.length > 0) return window.mediaHandlers.shift()();
         if (window.failMediaGets > 0) {
           window.failMediaGets--;
           return Promise.reject(new TypeError('transient agent failure'));
@@ -206,4 +208,47 @@ test('failed forced refresh performs at most one bounded retry', async ({ page }
   await expect.poll(() => gets(page)).toBe(1);
   await page.clock.runFor(2000);
   expect(await gets(page), 'retry must be bounded to one extra attempt instead of looping').toBe(2);
+});
+
+test('a media response started before night mode does not overwrite wake state and triggers a fresh read', async ({ page }) => {
+  await open(page);
+  await go(page, 1);
+  const media = page.locator('.w-media').first();
+  await expect(media).toBeVisible();
+  await expect.poll(() => gets(page)).toBeGreaterThanOrEqual(1);
+  await reset(page);
+
+  await page.evaluate(() => {
+    const jsonResp = (payload) => new Response(JSON.stringify({ media: payload }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+    window.mediaHandlers = [
+      () => new Promise((resolve) => {
+        window.resolveStaleMedia = () => resolve(jsonResp({
+          app: 'Music', title: 'Before Night', artist: 'A', album: 'Al', playing: true, posMs: 5000, durMs: 120000, artId: 0, canSeek: true,
+        }));
+      }),
+      () => Promise.resolve(jsonResp({
+        app: 'Music', title: 'After Wake', artist: 'A', album: 'Al', playing: false, posMs: 15000, durMs: 120000, artId: 0, canSeek: true,
+      })),
+    ];
+  });
+
+  // Advance clock so the 5 s interval starts the pre-night GET /api/media and leaves it in flight.
+  await page.clock.runFor(5000);
+  await expect.poll(() => gets(page)).toBe(1);
+
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.setNight(true);
+    m.setNight(false);
+  });
+  expect(await gets(page), 'wake refresh waits for stale in-flight read rather than duplicating requests').toBe(1);
+
+  await page.evaluate(() => window.resolveStaleMedia());
+  await expect.poll(() => gets(page), { message: 'wake refresh fires a fresh GET after stale read finishes' }).toBe(2);
+  await expect(media).toContainText('After Wake');
+  await expect(media).not.toContainText('Before Night');
+  await expect(media).not.toHaveClass(/playing/);
 });

@@ -188,6 +188,8 @@ class AgentStream(
         @Volatile private var sleeping = false
         private var wakePending = false
 
+        internal val isSleeping: Boolean get() = sleeping
+
         fun clearPending() { synchronized(lock) { wakePending = false } }
 
         fun sleep(waitMs: Long, stillAlive: () -> Boolean) {

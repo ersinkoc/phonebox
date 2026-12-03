@@ -311,22 +311,39 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         return null;
     }
 
+    /// <summary>
+    /// True when a macOS system-media backend produced valid JSON (an object with metadata, or JSON <c>null</c>
+    /// meaning nothing is playing). Blank or malformed output is treated as an unusable helper so the next backend runs,
+    /// while JSON <c>null</c> stops here so idle polls do not fall through to <c>nowplaying-cli get-raw</c> (which opens
+    /// an AppKit <c>NSPanel</c> and polls for 2.5 s when nothing plays, #695).
+    /// </summary>
+    internal static bool IsValidMacMediaJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind is JsonValueKind.Object or JsonValueKind.Null;
+        }
+        catch (JsonException) { return false; }
+    }
+
     private (string? Json, MacSystemBackend Backend) ReadMacSystemMediaRaw()
     {
         if (File.Exists("/usr/bin/perl") && ResolveMacMediaHelper(Sh.Which("nowplaying-cli"), File.Exists) is { } helper)
         {
             var helperJson = Sh.Run("/usr/bin/perl", helper.Script, helper.Dylib, "adapter_get_env");
-            if (helperJson is not null) return (helperJson, MacSystemBackend.NowPlayingCli);
+            if (IsValidMacMediaJson(helperJson)) return (helperJson, MacSystemBackend.NowPlayingCli);
         }
         if (Sh.Which("media-control") is not null)
         {
             var mcJson = Sh.Run("media-control", "get");
-            if (mcJson is not null) return (mcJson, MacSystemBackend.MediaControl);
+            if (IsValidMacMediaJson(mcJson)) return (mcJson, MacSystemBackend.MediaControl);
         }
         if (Sh.Which("nowplaying-cli") is not null)
         {
             var npJson = Sh.Run("nowplaying-cli", "get-raw");
-            if (npJson is not null) return (npJson, MacSystemBackend.NowPlayingCli);
+            if (IsValidMacMediaJson(npJson)) return (npJson, MacSystemBackend.NowPlayingCli);
         }
         return (null, MacSystemBackend.None);
     }
