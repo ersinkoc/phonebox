@@ -202,6 +202,8 @@ public sealed class WorkBuddyUsageTests : IDisposable
     [InlineData("/home/yuanl/models/local.gguf", "local.gguf")]
     [InlineData("~/models/local.gguf", "local.gguf")]
     [InlineData("D:local", "local")]
+    [InlineData("file:///home/yuanl/models/m.gguf", "m.gguf")]
+    [InlineData("Users/yuanl/models/m.gguf", "m.gguf")]
     [InlineData("bad\u0007name\n", "badname")]
     public void AModelNameIsANameNotAPath(string raw, string shown) => Assert.Equal(shown, WorkBuddyUsage.Clip(raw));
 
@@ -222,7 +224,9 @@ public sealed class WorkBuddyUsageTests : IDisposable
         var before = CultureInfo.CurrentCulture;
         try
         {
-            CultureInfo.CurrentCulture = new CultureInfo("th-TH");
+            // a test host running with invariant globalization has no th-TH to switch to, and nothing to prove
+            try { CultureInfo.CurrentCulture = new CultureInfo("th-TH"); }
+            catch (CultureNotFoundException) { return; }
             Assert.Equal(DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), WorkBuddyUsage.LocalDay());
             Assert.StartsWith(DateTime.Now.Year.ToString(CultureInfo.InvariantCulture), WorkBuddyUsage.LocalDay());
         }

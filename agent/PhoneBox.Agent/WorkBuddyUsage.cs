@@ -192,12 +192,14 @@ public static class WorkBuddyUsage
     }
 
     /// <summary>A model's name as the card draws it. The field is free text for a custom model, so a
-    /// name that reads as a local path (a backslash, a drive letter, a leading / or ~) keeps only its
-    /// last segment, as the change summary keeps only a file's own name; control characters are
-    /// dropped; and the result is clipped to one line. A "vendor/model" name is left whole.</summary>
+    /// name that reads as a path or a URL (a backslash, a drive letter, a leading / or ~, a "scheme:/",
+    /// or more than one slash) keeps only its last segment, as the change summary keeps only a file's
+    /// own name; control characters are dropped; and the result is clipped to one line. A
+    /// "vendor/model" name, with its one slash, is left whole.</summary>
     internal static string Clip(string name)
     {
-        if (name.Contains('\\') || name.StartsWith('/') || name.StartsWith('~') || (name.Length >= 2 && name[1] == ':' && char.IsAsciiLetter(name[0])))
+        if (name.Contains('\\') || name.StartsWith('/') || name.StartsWith('~') || name.Contains(":/", StringComparison.Ordinal)
+            || name.Count(c => c == '/') > 1 || (name.Length >= 2 && name[1] == ':' && char.IsAsciiLetter(name[0])))
             name = name[(name.LastIndexOfAny(['/', '\\', ':']) + 1)..];
         if (name.Any(char.IsControl)) name = new string(name.Where(c => !char.IsControl(c)).ToArray());
         if (name.Length <= MaxModelName) return name;

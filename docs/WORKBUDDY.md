@@ -2,7 +2,8 @@
 
 PhoneBox can show, for each [WorkBuddy](https://workbuddy.com) chat that the agent sees, how far its task list has
 got (`3/7`) and what its last turn changed (`3 files · +127 −40`). The agent reads each chat's own files under
-`~/.workbuddy` — task lists, change records and session status — and never asks WorkBuddy for anything, never opens
+`~/.workbuddy` — task lists, change records and session status, and with the usage switch on the usage totals file —
+and never asks WorkBuddy for anything, never opens
 `models.json`, and never sends anything back. The chat on the computer runs exactly as it does without PhoneBox.
 
 It is off by default. Two switches live under **Settings › General › WorkBuddy**: **Show WorkBuddy sessions**
