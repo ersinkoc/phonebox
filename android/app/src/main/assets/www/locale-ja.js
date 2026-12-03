@@ -573,6 +573,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.unreachableNightDelay": "夜間スクリーンが表示されるまでの分数",
       "s.display.proximityWake": "電話の近くで手を動かすと夜間スクリーンが起動します",
       "s.display.controlsTop": "スクリーンの上部にあるページドットと許可/拒否ボタン",
+      "s.display.controlsSide": "ページドットと許可 / 拒否ボタンを画面の横に置く",
+      "s.display.controlsSide.none": "いいえ",
       "s.display.pageBar": "ページの切り替え",
       "s.display.pageBar.dots": "ドット",
       "s.display.pageBar.auto": "ドットに触れたときにページバー",

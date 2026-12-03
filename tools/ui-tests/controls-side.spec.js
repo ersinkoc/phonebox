@@ -1,0 +1,87 @@
+// Settings › Display › controls on a side (#1116): the page dots and the Allow / Deny buttons down the left or right edge.
+const { test, expect } = require('@playwright/test');
+
+const pagesOf = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, title: 'Page ' + (i + 1), icon: '',
+  widgets: [{ id: 'n' + i, type: 'note', x: 0, y: 0, w: 12, h: 6, options: { text: 'Page ' + (i + 1) } }] }));
+
+async function show(page, display, { n = 5, width = 800, height = 400 } = {}) {
+  await page.setViewportSize({ width, height });
+  await page.goto('/panel/style.css');
+  await page.evaluate(({ pages, display }) => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], pages,
+      display: { idleReturnSec: 0, minDwellSec: 0, switchCountdownSec: 0, ...display } }));
+  }, { pages: pagesOf(n), display });
+  await page.goto('/panel/');
+  await expect(page.locator('#dots .dot')).toHaveCount(n);
+  await expect(page.locator('body')).not.toHaveClass(/night/);
+  await expect(page.locator('#dots')).toHaveClass(/dots-vertical/); // laid out from the stored settings, not the defaults
+}
+const activeDot = (page) => page.locator('#dots i').evaluateAll((d) => d.findIndex((x) => x.classList.contains('on')));
+const center = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+
+for (const side of ['left', 'right']) {
+  test(`${side}: the dots go down the edge, clear of the widgets, and beat the top option`, async ({ page }) => {
+    await show(page, { controlsSide: side, controlsTop: true });
+    await expect(page.locator('body')).toHaveClass(new RegExp(`controls-${side}`));
+    await expect(page.locator('body')).not.toHaveClass(/controls-top/);
+    const bar = await page.locator('#dots').boundingBox();
+    const w = await page.locator('.page .w').first().boundingBox();
+    expect(bar.height).toBeGreaterThan(bar.width);
+    if (side === 'left') expect(w.x).toBeGreaterThanOrEqual(bar.x + bar.width - 1);
+    else expect(w.x + w.width).toBeLessThanOrEqual(bar.x + 1);
+    await page.locator('#dots .dot').nth(3).click();
+    await expect.poll(() => activeDot(page)).toBe(3);
+    await page.locator('#dots .page-all').click();
+    await expect(page.locator('#overview')).toBeVisible();
+  });
+
+  for (const [width, height] of [[800, 400], [360, 640]]) {
+    test(`${side}: Allow and Deny are stacked beside the request at ${width}x${height}`, async ({ page }) => {
+      await show(page, { controlsSide: side }, { width, height });
+      await page.evaluate(() => window.PhoneBoxDemo.ask());
+      const prompt = page.locator('#approval');
+      await expect(prompt).toBeVisible();
+      const allow = await prompt.getByRole('button', { name: 'Allow' }).boundingBox();
+      const deny = await prompt.getByRole('button', { name: 'Deny' }).boundingBox();
+      const detail = await page.locator('#apDetail').boundingBox();
+      expect(Math.abs(allow.x - deny.x)).toBeLessThan(1);
+      expect(allow.y).toBeGreaterThan(deny.y + deny.height);
+      expect(allow.y + allow.height).toBeLessThanOrEqual(height);
+      if (side === 'left') expect(detail.x).toBeGreaterThanOrEqual(allow.x + allow.width);
+      else expect(detail.x + detail.width).toBeLessThanOrEqual(allow.x);
+      await prompt.getByRole('button', { name: 'Deny' }).click();
+      await expect(prompt).toBeHidden();
+    });
+  }
+}
+
+test('sliding down the dots picks a page', async ({ page }) => {
+  await show(page, { controlsSide: 'left' });
+  const [x, y0] = await center(page.locator('#dots .dot').nth(0));
+  const [, y3] = await center(page.locator('#dots .dot').nth(3));
+  await page.mouse.move(x, y0);
+  await page.mouse.down();
+  await page.mouse.move(x, y3, { steps: 8 });
+  await expect(page.locator('#ptitle')).toHaveText('Page 4');
+  await page.mouse.up();
+  await expect.poll(() => activeDot(page)).toBe(3);
+});
+
+test('many pages still fit on a short screen', async ({ page }) => {
+  await show(page, { controlsSide: 'right' }, { n: 24, width: 640, height: 340 });
+  const bar = await page.locator('#dots').boundingBox();
+  expect(bar.y).toBeGreaterThanOrEqual(0);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(340);
+  await page.locator('#dots .dot').nth(20).click();
+  await expect.poll(() => activeDot(page)).toBe(20);
+});
+
+test('a page bar opened by a touch opens on the same side', async ({ page }) => {
+  await show(page, { controlsSide: 'right', pageBar: 'auto' });
+  await page.locator('#dots .dot').first().click();
+  await expect(page.locator('#dots')).toHaveClass(/pb-vertical/);
+  await expect(page.locator('#dots')).not.toHaveClass(/dots-vertical/);
+  const bar = await page.locator('#dots').boundingBox();
+  expect(bar.x + bar.width).toBeGreaterThan(780);
+});

@@ -1106,6 +1106,31 @@ public class Hour12ConfigTests
     }
 }
 
+public class ControlsSideConfigTests
+{
+    [Theory]
+    [InlineData("{}", "none")]
+    [InlineData("""{"display":{"controlsSide":"left"}}""", "left")]
+    [InlineData("""{"display":{"controlsTop":true,"controlsSide":"right"}}""", "right")]
+    [InlineData("""{"display":{"controlsSide":"top"}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":null}}""", "none")]
+    public void ASideThePanelDoesNotKnowIsSavedAsNone(string inputJson, string side)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-controls-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            Assert.Equal(side, store.Get().Display.ControlsSide);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}
+
 public class PageBarConfigTests
 {
     [Theory]

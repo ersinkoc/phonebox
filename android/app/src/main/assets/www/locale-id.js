@@ -573,6 +573,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.unreachableNightDelay": "Menit sebelum layar malam muncul",
       "s.display.proximityWake": "Sebuah tangan di dekat telepon bangun layar malam",
       "s.display.controlsTop": "Titik-titik halaman dan tombol Izinkan / Tolak di bagian atas layar",
+      "s.display.controlsSide": "Titik halaman dan tombol Izinkan / Tolak di sisi layar",
+      "s.display.controlsSide.none": "Tidak",
       "s.display.pageBar": "Navigasi halaman",
       "s.display.pageBar.dots": "Titik",
       "s.display.pageBar.auto": "Bilah halaman saat titik disentuh",
