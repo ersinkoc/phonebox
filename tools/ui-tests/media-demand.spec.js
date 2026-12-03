@@ -130,3 +130,21 @@ test('waking from night mode on a page with a media widget asks at once', async 
   await page.evaluate(async () => (await import('/panel/main.js')).setNight(false));
   await expect.poll(() => gets(page), { message: 'waking from night mode asks at once' }).toBeGreaterThanOrEqual(1);
 });
+
+test('reconnecting out of unreachable night mode asks only once', async ({ page }) => {
+  await open(page);
+  await go(page, 1);
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.cfg.night.enabled = false;
+    m.cfg.display.nightWhenUnreachable = true;
+    m.cfg.display.unreachableNightDelayMin = 1;
+    m.setOnline(false);
+    m.setNight(true);
+  });
+  await reset(page);
+  await page.evaluate(async () => (await import('/panel/main.js')).setOnline(true));
+  await expect.poll(() => gets(page), { message: 'reconnecting out of unreachable night mode asks once' }).toBe(1);
+  await page.clock.runFor(500);
+  expect(await gets(page), 'reconnecting out of unreachable night mode must not double-fetch /api/media').toBe(1);
+});

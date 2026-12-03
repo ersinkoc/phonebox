@@ -1153,15 +1153,18 @@ export const setMediaState = (m, fresh = true) => {
 // The state frame carries the agent's last media reading; it reads the players every second only while someone asks.
 // A Now playing or Synced lyrics widget on the page on screen asks every few seconds (#523: on macOS each reading
 // starts a process, so a panel that is merely on screen must not keep it reading).
-let mediaAsked = 0;
+let mediaAsked = 0, mediaInflight = false;
 async function watchMedia(now = false) {
-  if (!online || idle() || nightOn || !pageOf('media')) return;
+  if (!online || idle() || nightOn || !pageOf('media') || mediaInflight) return;
   if (!now && Date.now() - mediaAsked < 4000) return;
   mediaAsked = Date.now();
+  mediaInflight = true;
   try {
     const res = await api('/media');
     if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
-  } catch (_) {}
+  } catch (_) {} finally {
+    mediaInflight = false;
+  }
 }
 // The background glow: the accent colour (Settings › Display), or the album art's colour while music plays.
 export let DEFAULT_AMBIENT = '45, 212, 191';
