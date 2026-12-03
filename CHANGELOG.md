@@ -7,6 +7,8 @@
   **Remember what is copied** option is turned on, copies Windows marks as private are skipped, and only a phone whose
   own pages show the widget gets the list; see PRIVACY.md (#1171, #1179,
   [ibrahimiskandar](https://github.com/ibrahimiskandar)).
+- OBS mixer widget: a **Fader layout** option, Horizontal (as before) or Vertical, with the audio mixers' upright
+  faders side by side (#1174, request by [Arianshabaani](https://github.com/Arianshabaani)).
 - Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›
   **Page dots and the Allow / Deny buttons on a side of the screen**), for a phone on a stand whose bottom edge is hard
   to reach. Off by default; a side wins over "at the top", which settings then grey out (#1116, #1182,
