@@ -968,8 +968,12 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));
 
 // Clipboard history widget: the texts copied while a widget allows recording (memory only); the phone picks one by id
-app.MapGet("/api/clipboard", (ClipboardHistory c) =>
-    Results.Json(new { recording = c.Recording, windows = OperatingSystem.IsWindows(), items = c.Recording ? c.Snapshot() : [] }));
+// (only to a phone whose own pages show a recording Clipboard history widget)
+app.MapGet("/api/clipboard", (HttpRequest req, ConfigStore cfg, ClipboardHistory c) =>
+{
+    var shows = c.Recording && ClipboardHistory.Shows(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString());
+    return Results.Json(new { recording = shows, windows = OperatingSystem.IsWindows(), items = shows ? c.Snapshot() : [] });
+});
 app.MapPost("/api/clipboard/clear", (ClipboardHistory c) => { c.Clear(); return Results.Json(new { ok = true }); });
 // the tapped widget ("pageId/widgetId") decides: only its own options allow putting a copy back and pasting it
 app.MapPost("/api/clipboard/{id:int}", (int id, string? widget, HttpRequest req, ConfigStore cfg, ClipboardHistory c) =>

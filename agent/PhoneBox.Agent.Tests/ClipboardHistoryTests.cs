@@ -3,6 +3,7 @@ using PhoneBox.Agent;
 using Xunit;
 
 // Clipboard history: off until the widget allows it, the last ten texts, no duplicates, and the phone picks by id only.
+[Collection("Macro recorders")] // sets the shared Clipboard.TestBackend
 public sealed class ClipboardHistoryTests
 {
     [Fact]
@@ -79,5 +80,59 @@ public sealed class ClipboardHistoryTests
         Assert.Equal(ClipboardHistory.ShownChars + 1, shown.Text.Length); // the start and an ellipsis
         Assert.Equal(1000, shown.Chars);
         Assert.False(c.Use(99, new WidgetConfig { Id = "c", Type = "clipboard" })); // an id that was never given out
+    }
+
+    private sealed class MemoryClipboard : Clipboard.IBackend
+    {
+        private volatile string _text = "";
+        public string? Get() => _text;
+        public void Set(string text, bool sensitive) => _text = text;
+    }
+
+    [Fact]
+    public async Task TwoTapsAtOnceEachPasteTheirOwnText()
+    {
+        if (!OperatingSystem.IsWindows()) return; // recording is Windows only
+        var clip = new MemoryClipboard();
+        Clipboard.TestBackend = clip;
+        try
+        {
+            var c = With(new() { ["record"] = true, ["paste"] = true });
+            c.Remember("first");
+            c.Remember("second");
+            var ids = c.Snapshot().ToDictionary(i => i.Text, i => i.Id);
+            var pasted = new System.Collections.Concurrent.ConcurrentBag<string>();
+            // the paste waits a moment, as the real one does; a second tap that may put its text back in the meantime
+            // must not change what this one pastes
+            c.Paste = () => { Thread.Sleep(150); pasted.Add(clip.Get()!); };
+            var tapped = new WidgetConfig { Id = "c", Type = "clipboard", Options = new() { ["record"] = JsonSerializer.SerializeToElement(true), ["paste"] = JsonSerializer.SerializeToElement(true) } };
+            var a = Task.Run(() => c.Use(ids["first"], tapped));
+            await Task.Delay(30);
+            var b = Task.Run(() => c.Use(ids["second"], tapped));
+            Assert.True(await a);
+            Assert.True(await b);
+            Assert.Equal(new[] { "first", "second" }, pasted.OrderBy(x => x));
+        }
+        finally { Clipboard.TestBackend = null; }
+    }
+
+    [Fact]
+    public void OnlyAPhoneShowingARecordingWidgetGetsTheList()
+    {
+        var dir = Directory.CreateTempSubdirectory("pb-clip-").FullName;
+        var path = Path.Combine(dir, "config.json");
+        object W(string id, Dictionary<string, object> options) => new { id, type = "clipboard", x = 0, y = 0, w = 4, h = 4, options };
+        var pages = new object[]
+        {
+            new { id = "desk", title = "desk", enabled = true, widgets = new[] { W("c", new() { ["record"] = true }) } },
+            new { id = "other", title = "other", enabled = true, widgets = Array.Empty<object>() },
+            new { id = "off", title = "off", enabled = false, widgets = new[] { W("c", new() { ["record"] = true }) } },
+        };
+        var phones = new object[] { new { id = "a", name = "a", pages = new[] { "desk" } }, new { id = "b", name = "b", pages = new[] { "other", "off" } } };
+        File.WriteAllText(path, JsonSerializer.Serialize(new { pages, phones }));
+        var cfg = new ConfigStore(path).Get();
+        Assert.True(ClipboardHistory.Shows(cfg, "a"));
+        Assert.False(ClipboardHistory.Shows(cfg, "b")); // its pages: none with the widget, and the one with it is off
+        Assert.True(ClipboardHistory.Shows(cfg, null)); // a phone without its own selection shows every page
     }
 }

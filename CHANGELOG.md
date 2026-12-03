@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Clipboard history** widget (Computer, Windows): the last 10 texts copied on the computer, kept in memory only;
+  tap one to copy it again, and optionally paste it into the window in front. Nothing is recorded until the widget's
+  **Remember what is copied** option is turned on, copies Windows marks as private are skipped, and only a phone whose
+  own pages show the widget gets the list; see PRIVACY.md (#1171, #1179,
+  [ibrahimiskandar](https://github.com/ibrahimiskandar)).
 - The tray icon and the macOS menu bar no longer say "waiting for phone" while the phone is connected over Wi-Fi only:
   they count a phone streaming over Wi-Fi or Tailscale as connected, like the settings page, and the tray menu says
   "Phone connected (Wi-Fi)" (#1161, report by [RickdoMasco](https://github.com/RickdoMasco)).

@@ -40,6 +40,15 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
     internal static WidgetConfig? Tapped(AgentConfig c, string? deviceId, string? widget) =>
         PanelWidgets.Find(c, deviceId, widget, "clipboard") is { } w && w.Bool("record") == true ? w : null;
 
+    /// <summary>
+    /// The list goes only to a phone that shows a recording Clipboard history widget itself: another phone paired with
+    /// the same computer, whose pages have no such widget, gets nothing.
+    /// </summary>
+    internal static bool Shows(AgentConfig c, string? deviceId) => c.PagesFor(deviceId).Where(p => p.Enabled)
+        .SelectMany(p => (p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(ch => ch.Enabled)
+            .Select(ch => new WidgetConfig { Id = ch.Id, Type = ch.Type, Options = ch.Options }))))
+        .Any(w => w.Type == "clipboard" && w.Bool("record") == true);
+
     /// <summary>Putting an item back also pastes it only when the tapped widget's own "paste" option is on.</summary>
     internal static bool Pastes(WidgetConfig w) => w.Bool("record") == true && w.Bool("paste") == true;
 
@@ -81,13 +90,28 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
         string? text;
         lock (_gate) text = _items.FirstOrDefault(i => i.Id == id)?.Text;
         if (text is null) return false;
-        try { Clipboard.SetText(text); }
-        catch (Exception ex) { log.LogDebug("clipboard history: {Msg}", ex.Message); return false; } // never the text itself
-#if WINDOWS
-        if (Pastes(tapped)) { Thread.Sleep(80); KeySender.SendKeys("ctrl+v"); }
-#endif
-        return true;
+        // one tap at a time from putting the text back to the Ctrl+V: a second tap in between would otherwise put its
+        // own text on the clipboard first, and the first tap's Ctrl+V would paste that one
+        _using.Wait();
+        try
+        {
+            try { Clipboard.SetText(text); }
+            catch (Exception ex) { log.LogDebug("clipboard history: {Msg}", ex.Message); return false; } // never the text itself
+            if (Pastes(tapped)) Paste?.Invoke();
+            return true;
+        }
+        finally { _using.Release(); }
     }
+
+    private readonly SemaphoreSlim _using = new(1, 1);
+
+    /// <summary>Ctrl+V into the window in front, after a moment for the clipboard to settle; tests watch it instead.</summary>
+    internal Action? Paste =
+#if WINDOWS
+        () => { Thread.Sleep(80); KeySender.SendKeys("ctrl+v"); };
+#else
+        null;
+#endif
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
