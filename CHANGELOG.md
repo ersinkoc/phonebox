@@ -8,6 +8,13 @@
   logged, and the agent runs one pair or connect at a time with a 15-second limit. Both actions are local to the
   settings page, never reachable from the phone or the network. A phone connected this way is an adb device like one on
   USB, so it is chosen under **Phone to use** like any other (#1213, by [RawreeUX](https://github.com/RawreeUX)).
+- macOS: a shortcut to an app bundle without its own picture shows that app's icon, the one `Info.plist` names, instead
+  of whichever `.icns` file in the bundle had the shortest name (Resolume Arena showed its Wire icon); each icon is
+  also converted in a temporary file of its own (#1218, report and cause by
+  [renderman134](https://github.com/renderman134)).
+- Linux: cover art from YouTube Music and other sites in Vivaldi shows on the phone. Vivaldi names its temporary art
+  file `..com.vivaldi.Vivaldi.XXXXXX`, which the agent didn't accept as an image file the way it accepts Chromium's and
+  Chrome's (#1216, report and cause by [MeFurkanC](https://github.com/MeFurkanC)).
 - **Apps (this device)** widget (Personal) and an **Apps** template: the launcher apps of the phone or tablet that runs
   the panel, with search that ignores case and accents; tap one to open it (optionally a second tap to confirm). The
   phone reads the list and draws the icons on a thread of its own, keeps one small icon per app in its cache and
