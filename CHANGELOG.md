@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The "Session finished" message can stay longer: **How long the finished message stays** in Settings › Display,
+  3 seconds (the default), 5, 10, 20 or 30, or **Until tapped**, which keeps it until a tap or the next message. Only
+  the finished message follows it; "needs input" and notifications keep their own timing (#1164, request by
+  [AustrussApps](https://github.com/AustrussApps)).
 - Swiping past the first or last page on an older Android WebView (Android 10 on MIUI 12, for one) no longer stops with
   "Cannot read property 'then' of undefined" and leaves the panel blank: the wrap animation no longer needs
   `Animation.finished`, which WebViews before Chrome 84 don't have (#1151, report by
