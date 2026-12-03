@@ -6,6 +6,14 @@
   sign-in in a Keychain item of its own (`Claude Code-credentials-` and a hash of the folder path), not in
   `.credentials.json`, so the card always said there was no sign-in (#1189, report and cause by
   [ccspart2](https://github.com/ccspart2)).
+
+## 0.10.10 — 2026-12-03
+
+- **Clipboard history** widget (Computer, Windows): the last 10 texts copied on the computer, kept in memory only;
+  tap one to copy it again, and optionally paste it into the window in front. Nothing is recorded until the widget's
+  **Remember what is copied** option is turned on, copies Windows marks as private are skipped, and only a phone whose
+  own pages show the widget gets the list; see PRIVACY.md (#1171, #1179,
+  [ibrahimiskandar](https://github.com/ibrahimiskandar)).
 - OBS mixer widget: a **Fader layout** option, Horizontal (as before) or Vertical, with the audio mixers' upright
   faders side by side (#1174, request by [Arianshabaani](https://github.com/Arianshabaani)).
 - Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›
@@ -40,6 +48,13 @@
 - AI sessions: a WorkBuddy chat's own step checklist on its row (Settings › General › WorkBuddy › step list: Off, the
   default, Compact with a bar of each step's state, or Full with every step listed). Step names go to the phone only
   with **Show step and file names** on; at most 50 steps are sent (#1140, #1144, [elong365](https://github.com/elong365)).
+- Discord voice channels: every server is read, 20 at a time, instead of only the first 60; a server's channel list
+  is read again when it is a minute old, and servers that keep failing take turns with the rest (#1162, #1168,
+  [HighWolf](https://github.com/HighWolf)).
+- Traditional Chinese: 58 strings fixed, with Simplified leftovers, wording and garbled sentences corrected (#1159,
+  #1170, [avery-404](https://github.com/avery-404)).
+- Vietnamese: translation errors corrected and the missing strings added (#1157, #1169,
+  [dung997tb](https://github.com/dung997tb)).
 
 ## 0.10.9 — 2026-12-03
 
