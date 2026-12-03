@@ -586,6 +586,20 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .g-label { font-size: clamp(9px, 6cqh, 13px); letter-spacing: .12em; font-weight: 700; color: var(--q, var(--text)); white-space: nowrap; }
 .g-sub { font-size: clamp(9px, 5.4cqh, 12px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-align: center; }
 @container (max-height: 120px) { .w-gauge .g-sub { display: none; } .w-gauge .g-dial { height: 72cqh; } }
+/* a stat or gauge tile enlarged (hold it, metricDetail): the ring, and the recent samples beside it */
+.w.mz { display: flex; flex-direction: row; align-items: stretch; gap: clamp(12px, 3cqw, 28px); padding: 14px 18px 12px; }
+.mz-ring { flex: 0 0 auto; width: 36cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
+.mz-ring .g-dial { height: min(68cqh, 33cqw); }
+.mz-ring .g-val { font-size: min(13cqh, 8cqw); }
+.mz-ring .g-label { font-size: clamp(11px, 4.6cqh, 16px); margin-top: 4px; }
+.mz-ring .g-sub { font-size: clamp(11px, 4.2cqh, 15px); }
+.mz-side { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mz-chart { flex: 1; min-height: 0; position: relative; margin-top: 8px; }
+.w.mz .mz-chart canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; opacity: 1; }
+.mz-stats { display: flex; justify-content: space-between; gap: 10px; padding-top: 8px; font-size: clamp(12px, 4.6cqh, 16px); }
+.mz-stats span { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.mz-stats small { color: var(--muted); font-size: .75em; }
+.mz-stats b { font-weight: 600; }
 
 .w-water-intake { padding: 9px 12px; display: grid; align-content: start; gap: 4px; }
 .water-total { font-size: clamp(12px, 10cqh, 24px); font-variant-numeric: tabular-nums; }
@@ -670,6 +684,31 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .q-ov-val { font-size: clamp(18px, 8cqh, 26px); font-weight: 600; color: var(--text); white-space: nowrap; }
 @container (max-height: 200px) { .q-reset, .q-pace, .q-foot, .q-details { display: none; } .q-dial { width: min(58cqh, 124px); } }
 @container (max-width: 420px) { .q-grid { flex-direction: column; } }
+/* AI quotas enlarged (hold the widget): every provider, one line per limit */
+.w-quotas.zoomed { background: var(--card); border: 1px solid var(--line); padding: 10px 16px; }
+.qz-list { height: 100%; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; touch-action: pan-y; }
+.qz-list > :first-child { margin-top: auto; }
+.qz-list > :last-child { margin-bottom: auto; }
+.qz-prov { font-size: 12px; display: grid; grid-template-columns: minmax(0, 8.5em) minmax(100px, 1fr) 4em minmax(0, 12em) minmax(0, 11em); align-items: center;
+  gap: clamp(3px, 1.6cqh, 8px) 12px; padding: 7px 12px 8px; border-radius: 12px; background: color-mix(in srgb, var(--q) 6%, transparent); border: 1px solid color-mix(in srgb, var(--q) 18%, transparent); }
+.qz-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 1px; }
+.qz-head .q-name { font-size: 14px; }
+.qz-head .q-logo { font-size: 15px; }
+.qz-extra { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.qz-head .q-err { font-size: 11.5px; color: #fca5a5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.qz-row { display: contents; }
+.qz-label { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qz-bar { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .09); }
+.qz-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--q); box-shadow: 0 0 8px color-mix(in srgb, var(--q) 40%, transparent); }
+.qz-bar.warn > i { background: var(--warn); }
+.qz-bar.crit > i { background: var(--err); }
+/* how much of the window has passed: used ahead of this mark is faster than the window */
+.qz-bar > b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px; border-radius: 1px; background: rgba(255, 255, 255, .85); }
+.qz-pct { font-size: 15px; font-weight: 600; text-align: end; white-space: nowrap; }
+.qz-pct small { font-size: .7em; color: var(--muted); margin-inline-start: 1px; }
+.qz-reset { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qz-prov .q-pace { margin: 0; font-size: 12px; text-align: start; overflow: hidden; text-overflow: ellipsis; }
+.qz-note { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- sessions & GitHub ---------- */
 .w-sessions, .w-github { padding: 10px 12px; display: flex; flex-direction: column; }
@@ -809,6 +848,21 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .p-nums { text-align: right; flex: 0 0 auto; display: flex; flex-direction: column; line-height: 1.15; }
 .p-nums b { font-size: 14px; font-weight: 600; }
 .p-nums small { font-size: 11px; color: var(--muted); }
+
+/* the enlarged widget (hold a widget, main.js openZoom): over the page, under the instance sheet, the toasts and prompts */
+.zoom {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 11;
+  display: flex; align-items: center; justify-content: center; padding: 10px 12px;
+  background: rgba(0, 0, 0, .82); touch-action: none; overscroll-behavior: contain;
+}
+.zoom-frame { display: flex; align-items: center; justify-content: center; max-width: 100%; max-height: 100%; background: var(--bg); }
+.zoom[data-mode="detail"] .zoom-frame, .zoom[data-mode="detail"] .zoomed { width: 100%; height: 100%; }
+.zoomed { flex: none; box-shadow: 0 14px 50px rgba(0, 0, 0, .75); }
+.zoom-close {
+  position: absolute; top: 6px; inset-inline-end: 6px; z-index: 1; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .1); color: var(--muted);
+}
+.zoom-close .ico { width: 16px; height: 16px; }
 
 /* instance sheet: pick one process or all of them */
 .p-sheet {
@@ -1733,6 +1787,46 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .bb-info { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb-temps { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-size: 12px; }
 .bb-temps b { color: var(--text); font-weight: 600; }
+/* the enlarged printer (hold the widget): a ring and the details beside it, one row per printer, sized from the row */
+.w-bambu.zoomed { padding: 12px 16px; }
+.bbz-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.bbz-card { --bbz: var(--accent, var(--ok)); flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: clamp(12px, 4cqw, 34px); container-type: size; overflow: hidden; }
+.bbz-card:is(.idle, .off, .connecting, .error) { --bbz: var(--dim); }
+.bbz-card.paused { --bbz: var(--warn); }
+.bbz-card.failed { --bbz: var(--err); }
+.bbz-card.finished { --bbz: var(--ok); }
+.bbz-ring { position: relative; height: min(90cqh, 36cqw); aspect-ratio: 1; flex: none; }
+.bbz-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.bbz-ring .bg { fill: none; stroke: rgba(255, 255, 255, .08); stroke-width: 7; }
+.bbz-ring .fg { fill: none; stroke: var(--bbz); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .8s ease; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--bbz) 45%, transparent)); }
+.bbz-pct { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(22px, 21cqh, 72px); font-weight: 500; letter-spacing: -0.02em; }
+.bbz-pct small { font-size: .42em; color: var(--muted); margin-inline-start: 2px; }
+.bbz-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: clamp(3px, 2.6cqh, 10px); }
+.bbz-head { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: clamp(14px, 8cqh, 28px); }
+.bbz-head .mq-dot { background: var(--bbz); width: .45em; height: .45em; }
+.bbz-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bbz-status { margin-inline-start: auto; padding: .2em .75em; border-radius: 999px; font-size: .55em; font-weight: 700; letter-spacing: .04em; white-space: nowrap;
+  color: var(--bbz); background: color-mix(in srgb, var(--bbz) 16%, transparent); }
+.bbz-file { font-size: clamp(12px, 6cqh, 20px); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbz-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.bbz-time b { font-size: clamp(16px, 9.5cqh, 32px); font-weight: 600; }
+.bbz-time span { font-size: clamp(12px, 5.6cqh, 19px); color: var(--muted); }
+.bbz-layer { display: flex; align-items: center; gap: 12px; font-size: clamp(11px, 5cqh, 16px); color: var(--muted); white-space: nowrap; }
+.bbz-layer .bb-bar { flex: 1; height: clamp(5px, 2.2cqh, 9px); }
+.bbz-temps { display: flex; gap: clamp(6px, 1.6cqw, 12px); }
+.bbz-temp { flex: 1 1 0; min-width: 0; padding: clamp(4px, 2.4cqh, 9px) clamp(8px, 2cqw, 14px); border-radius: 10px; background: var(--card-hi, rgba(255, 255, 255, .06)); border: 1px solid var(--line); }
+.bbz-temp > span { display: block; font-size: clamp(10px, 4.4cqh, 14px); color: var(--muted); }
+.bbz-temp b { font-size: clamp(15px, 9cqh, 30px); font-weight: 600; }
+.bbz-temp small { font-size: clamp(10px, 4.6cqh, 15px); color: var(--muted); }
+.bbz-heat { height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.bbz-heat > i { display: block; height: 100%; background: #f97316; }
+.bbz-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: clamp(10px, 4.4cqh, 14px); color: var(--muted); }
+.bbz-extra > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bbz-extra .ico { width: 1.1em; height: 1.1em; }
+.bbz-ams { gap: 10px !important; }
+.bbz-tray { display: inline-flex; align-items: center; gap: 4px; }
+.bbz-tray > i { width: .85em; height: .85em; border-radius: 50%; background: var(--dim); box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }
+.bbz-tray.on { color: var(--text); font-weight: 600; }
 .w-slack { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .sl-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
 .sl-kind { color: var(--cpu); font-weight: 700; text-align: center; }

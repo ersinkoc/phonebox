@@ -80,6 +80,11 @@ More templates: **Clock**, **Focus** (pomodoro + note), **Calm** (breathing), **
 **Getting around.** Swipe; press the phone's **volume keys** to flip pages; tap the page dots (or long-press an empty
 spot) for an overview of all pages and jump straight to one. Webhooks and rules can switch pages too; they count down
 first (*"switching to AI in 3…"*, with Stay and Go now) and never pull a page away while you are using the panel.
+**Hold a widget** for half a second to see it enlarged: most widgets are scaled up as they are; a stat or gauge tile
+adds its last minute and a half as a chart (lowest ▼, average Ø, highest ▲), AI quotas lists every provider with one
+line per limit, and the Bambu Lab printer shows its progress, layers and temperatures large. A tap anywhere (except on
+the widget's own buttons), Back, a page change or the idle return closes it. Keys, sliders and other controls keep
+their own press.
 Settings › Display › Page navigation can also show a page bar with each page's name, or hide the dots. The dots and the
 Allow / Deny buttons can go at the top, or down the left or right side, in Settings › Display. The panel
 returns to the home page when idle (each page can stay longer, or for good), can dim to a clock at night and keeps the

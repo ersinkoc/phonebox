@@ -635,7 +635,9 @@ function toastChanges(line, files, total) {
 
 // ---------------------------------------------------------------- charts
 export function sizeCanvas(c) {
-  const dpr = window.devicePixelRatio || 1;
+  // in an enlarged widget (CSS zoom, see openZoom) the canvas is shown bigger than its CSS size: drawn at that size, it
+  // stays sharp, and lines measured in dpr keep their weight
+  const dpr = (window.devicePixelRatio || 1) * (c.currentCSSZoom || 1);
   const w = Math.max(1, Math.round(c.clientWidth * dpr)), hh = Math.max(1, Math.round(c.clientHeight * dpr));
   if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
   return [c.getContext('2d'), w, hh, dpr];
@@ -2042,6 +2044,7 @@ export function buildLayout() {
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
   pages = next;
+  closeZoom(); // before the mounts go: the enlarged copy is one of them
   for (const m of mounted) { try { m.inst.destroy?.(); } catch (_) {} }
   mounted = [];
   closeSheet();
@@ -2400,7 +2403,7 @@ export function buildDots() {
  *  widgets right below it whose columns lie within its own grow up into its rows; with none below, the ones right above
  *  grow down. Shown again, all go back to their own cells (every call starts again from each widget's own place). */
 export function reflowPage(pi) {
-  const items = mounted.filter((m) => m.pi === pi);
+  const items = mounted.filter((m) => m.pi === pi && !m.zoomed); // an enlarged copy (openZoom) has no cell of its own
   const area = new Map(items.map((m) => [m, { ...m.ctx.at }]));
   const shown = items.filter((m) => !m.ctx.box.hidden);
   // A neighbour that grows can reach the next hidden widget (two hidden bars stacked above a widget), so the hidden
@@ -2562,7 +2565,7 @@ function idleDue() {
   const maxHold = (dsp().holdMaxMin ?? 30) * 60_000;
   const held = ruleHold && curPage === ruleHold.page && (!maxHold || Date.now() - ruleHold.at < maxHold);
   return !held && Date.now() - Math.max(lastTouch, lastNav) > idle * 1000
-    && (curPage !== homeIndex() || !!sheet || !$('overview').hidden);
+    && (curPage !== homeIndex() || !!sheet || !!zoom || !$('overview').hidden);
 }
 
 function softGo(i) {
@@ -2593,7 +2596,7 @@ function perform(req) {
     if (h && curPage === h.page && h.from !== h.page) softGo(h.from);
   } else {
     ruleHold = null;
-    closeSheet(); closeOverview();
+    closeSheet(); closeOverview(); closeZoom();
     softGo(homeIndex());
   }
   if (req.kind !== 'home') lastAutoSwitch = Date.now();
@@ -2636,6 +2639,7 @@ function waitReason(req) {
   if (pagePaused) return t('panel.pagePausedWait');
   const grace = (dsp().touchGraceSec ?? 20) * 1000;
   if (Date.now() - lastUserTouch < grace) return 'waits until you are done';
+  // an enlarged widget does not hold a rule back (it may be left open to watch, like a page): the switch closes it
   if (sheet || !$('overview').hidden) return 'waits until you are done';
   const dwell = (dsp().minDwellSec ?? 15) * 1000 - (Date.now() - lastAutoSwitch);
   if (dwell > 0) return `in ${Math.ceil(dwell / 1000)} s`;
@@ -2686,7 +2690,7 @@ export function rotationDue(now = Date.now()) {
   if (ruleHold && curPage === ruleHold.page && (!maxHold || now - ruleHold.at < maxHold)) return null;
   if (navQueue.length) return null;
   if ($('approval') && !$('approval').hidden) return null;
-  if (sheet || !$('overview').hidden) return null;
+  if (sheet || zoom || !$('overview').hidden) return null;
   if (nightOn) return null;
   if (now - lastUserTouch < (d.touchGraceSec ?? 20) * 1000) return null;
   const list = rotationPages();
@@ -2805,6 +2809,7 @@ export function onScroll() {
   flashTitle();
   setActive();
   if (sheet) closeSheet();
+  closeZoom();
   if (pageOf('procs')) loadProcs();
   watchMedia(true);
 }
@@ -2871,6 +2876,151 @@ $('nAodExit').addEventListener('click', (e) => { e.stopPropagation(); setAod(fal
 document.body.classList.toggle('aod', aodOn);
 $('ovBridge').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.openBridge?.(); });
 $('ovConn').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.connectionSettings?.(); });
+
+// ---------------------------------------------------------------- the enlarged widget (hold a widget)
+// Holding a widget for half a second opens it again over the page, as big as the screen allows. A tap is left to the
+// widget (a stat tile's tap opens Processes, AI quotas' tap turns the page of providers), and holding an empty spot still
+// opens the overview. A press on one of the widget's controls (keys, sliders, buttons) is the control's own.
+// By default the widget is made again at its own size and scaled up as a whole (CSS zoom): it looks the same, only
+// bigger, text and lines included, and its canvases draw at the bigger size. A widget with zoom: 'detail' gets the whole
+// screen instead, with ctx.zoomed set, and lays itself out with more in it. zoom: false (or NO_ZOOM) keeps it out.
+// It closes like the other overlays: a tap anywhere but on a control, Back, the idle return, a page change or a new layout.
+const ZOOM_HOLD_MS = 500, ZOOM_SLOP = 12, ZOOM_MAX = 4, ZOOM_MIN = 1.15;
+// widgets that are controls only, or whose own press or hold already means something
+const NO_ZOOM = new Set(['shortcuts', 'button', 'pagebuttons', 'note', 'label', 'dictate', 'html', 'volume', 'pcswitch', 'phoneapps',
+  'app-console', 'discord-bar', 'trackpad', 'counter', 'checklist', 'water-intake', 'camera']);
+// a press that starts on one of these is the control's own, not a hold on the widget; in the enlarged widget a tap on
+// one works as usual, any other tap closes it
+const ZOOM_CONTROLS = 'button, a, input, select, textarea, label, [contenteditable], [role="button"], [role="slider"], .bar, .vb, .key, .ac-dial';
+export let zoom = null;    // { m: the enlarged copy's entry in mounted, el: the overlay }
+let zoomPress = null;      // { id, x, y, m, timer } while a widget is held
+let zoomHeld = null;       // the pointer that opened the enlarged widget, until it is lifted
+let zoomEatUntil = 0;      // that lift ends in a click on the widget under it: swallowed
+
+const zoomMode = (type) => (!W[type] || W[type].zoom === false || NO_ZOOM.has(type) ? null : W[type].zoom === 'detail' ? 'detail' : 'scale');
+/** The room the enlarged widget has: the screen less a margin. */
+const zoomArea = () => ({ w: window.innerWidth - 24, h: window.innerHeight - 20 });
+const zoomScale = (r) => Math.min(ZOOM_MAX, zoomArea().w / r.width, zoomArea().h / r.height);
+
+/** The widget a press at el would enlarge: one of the shown page's own (not a control in it), or null. */
+function zoomTarget(el) {
+  if (PREVIEW || zoom || sheet || !el?.closest || !$('overview').hidden) return null;
+  if (el.closest(ZOOM_CONTROLS)) return null;
+  // a Smart Stack's card is a widget inside a widget: the stack is the one on the page
+  for (let box = el.closest('.w'); box && pager.contains(box); box = box.parentElement?.closest('.w')) {
+    const m = mounted.find((x) => x.ctx.box === box);
+    if (!m) continue;
+    if (m.pi !== curPage || box.hidden) return null;
+    const mode = zoomMode(m.ctx.w.type);
+    // a widget that already fills the page has nothing to gain from scaling: only a detailed view adds to it
+    if (!mode || (mode === 'scale' && zoomScale(box.getBoundingClientRect()) < ZOOM_MIN)) return null;
+    return m;
+  }
+  return null;
+}
+
+/** Opens m's widget enlarged. Returns whether it opened. */
+export function openZoom(m) {
+  closeZoom();
+  const type = m.ctx.w.type, def = W[type], mode = zoomMode(type);
+  if (!mode || !m.ctx.box.isConnected) return false;
+  const from = m.ctx.box.getBoundingClientRect();
+  const el = h('div', 'zoom'), frame = h('div', 'zoom-frame');
+  const box = h('div', `w w-${type}${def.bare ? ' bare' : ' card'} zoomed`);
+  const close = h('button', 'zoom-close', icon('x'));
+  close.setAttribute('aria-label', t('panel.close'));
+  el.dataset.mode = mode;
+  if (mode === 'scale') {
+    // made at its own size and zoomed as a whole, so it keeps its look
+    box.style.width = from.width + 'px';
+    box.style.height = from.height + 'px';
+    box.style.zoom = String(zoomScale(from));
+  }
+  frame.append(box);
+  el.append(frame, close);
+  // a tap on one of the widget's controls is the control's; any other tap closes it (capture: before the widget's own)
+  el.addEventListener('click', (e) => {
+    const ctl = e.target.closest?.(ZOOM_CONTROLS);
+    if (ctl && ctl !== close && box.contains(ctl)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    haptic();
+    closeZoom();
+  }, true);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.body.append(el);
+  // the same widget and options; no reflow: an enlarged copy must not hide itself or move the page's widgets
+  const ctx = { ...m.ctx, box, zoomed: mode === 'detail', reflow: null };
+  let inst;
+  try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${type}: ${e.message}`)); inst = {}; }
+  PhoneBoxAppearance.widget(box, m.ctx.appearance);
+  // the cards are see-through (--card): the frame gives them the page's background, rounded like the card
+  const radius = parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0;
+  frame.style.borderRadius = radius * (mode === 'scale' ? zoomScale(from) : 1) + 'px';
+  // it is fed like a widget of the shown page (emit), and leaves with the overlay
+  const zm = { pi: m.pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: false, zoomed: true };
+  mounted.push(zm);
+  zoom = { m: zm, el };
+  for (const kind of zm.def.needs) runUpdate(zm, kind);
+  haptic();
+  // it grows out of the widget that was held
+  if (scrollBehavior() === 'smooth' && typeof frame.animate === 'function') {
+    const to = frame.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    frame.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 0.5 },
+      { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    el.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, { backgroundColor: getComputedStyle(el).backgroundColor }], { duration: 220 });
+  }
+  return true;
+}
+
+/** Closes the enlarged widget; returns whether one was open. */
+export function closeZoom() {
+  if (!zoom) return false;
+  const { m, el } = zoom;
+  zoom = null;
+  try { m.inst.destroy?.(); } catch (_) {}
+  const i = mounted.indexOf(m);
+  if (i >= 0) mounted.splice(i, 1);
+  el.style.pointerEvents = 'none';
+  if (scrollBehavior() === 'smooth' && typeof el.animate === 'function') {
+    whenDone(el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }), () => el.remove());
+  } else el.remove();
+  return true;
+}
+
+function dropZoomPress() {
+  if (zoomPress) clearTimeout(zoomPress.timer);
+  zoomPress = null;
+}
+pager.addEventListener('pointerdown', (e) => {
+  dropZoomPress();
+  if ((e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary) return;
+  const m = zoomTarget(e.target);
+  if (!m) return;
+  const p = zoomPress = { id: e.pointerId, x: e.clientX, y: e.clientY, m, timer: 0 };
+  p.timer = setTimeout(() => {
+    if (zoomPress !== p) return;
+    zoomPress = null;
+    if (curPage !== m.pi || nightOn || zoomTarget(e.target) !== m) return;
+    if (openZoom(m)) zoomHeld = p.id;
+  }, ZOOM_HOLD_MS);
+});
+pager.addEventListener('pointermove', (e) => {
+  if (zoomPress && e.pointerId === zoomPress.id && Math.hypot(e.clientX - zoomPress.x, e.clientY - zoomPress.y) > ZOOM_SLOP) dropZoomPress();
+});
+pager.addEventListener('scroll', dropZoomPress, { passive: true });
+['pointerup', 'pointercancel'].forEach((ev) => pager.addEventListener(ev, (e) => { if (zoomPress && e.pointerId === zoomPress.id) dropZoomPress(); }));
+window.addEventListener('pointerup', (e) => { if (e.pointerId === zoomHeld) { zoomHeld = null; zoomEatUntil = Date.now() + 400; } }, true);
+window.addEventListener('pointercancel', (e) => { if (e.pointerId === zoomHeld) zoomHeld = null; }, true);
+// the held widget's own tap (Processes, the next provider…) and the overlay's tap-to-close must not run on that lift
+window.addEventListener('click', (e) => {
+  if (zoomHeld == null && Date.now() >= zoomEatUntil) return;
+  zoomEatUntil = 0;
+  e.stopPropagation();
+  e.preventDefault();
+}, true);
+window.addEventListener('contextmenu', (e) => { if (zoomPress || zoomHeld != null) e.preventDefault(); }, true);
 
 let dotsHoldTimer = 0, dotsHoldStart = null, heldDots = false;
 // ---- the page bar: the dots shown as buttons with each page's icon and name (Settings › Display › Page navigation)
@@ -3209,6 +3359,7 @@ document.addEventListener('keydown', (e) => {
     if (noteEdit) { e.preventDefault(); (noteEdit.close || noteEdit.remove).call(noteEdit); return; } // its own close: the editor's listeners go too
     if (closeSessionDetails()) { e.preventDefault(); return; }
     if (sheet) { e.preventDefault(); closeSheet(); return; }
+    if (closeZoom()) { e.preventDefault(); return; }
     $('overview').hidden ? openOverview() : closeOverview();
     return;
   }
@@ -3225,10 +3376,11 @@ window.onAndroidBack = () => {
   if (closeSessionDetails()) return;
   if (!$('overview').hidden) closeOverview();
   else if (sheet) closeSheet();
+  else if (closeZoom()) return;
   else if (curPage !== homeIndex()) goPage(homeIndex(), true);
   else openOverview();
 };
-window.addEventListener('resize', () => { buildLayout(); goPage(curPage, true); fitPageBar(); });
+window.addEventListener('resize', () => { closeZoom(); buildLayout(); goPage(curPage, true); fitPageBar(); });
 
 let lastMoveTouch = 0;
 function noteMove() {
@@ -3577,9 +3729,9 @@ export function tick() {
   reconcileUnreachableNight(now);
   renderTorch();
   if (!PREVIEW && idleDue() && !navQueue.some((r) => r.kind === 'home')) {
-    if (curPage === homeIndex()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // only a sheet to close
+    if (curPage === homeIndex()) { closeSheet(); closeOverview(); closeZoom(); lastNav = Date.now(); } // only a sheet to close
     // rotation keeps its own page; lastNav stays, so the burn-in dim still measures from the last real change
-    else if (rotationArmed()) { closeSheet(); closeOverview(); }
+    else if (rotationArmed()) { closeSheet(); closeOverview(); closeZoom(); }
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
   applyBurnIn();

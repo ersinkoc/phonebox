@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, sizeCanvas, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -382,9 +382,65 @@ W.media = {
   },
 };
 
+// ---------------------------------------------------------------- a metric enlarged (hold a stat or gauge tile)
+// The tile's reading in a ring, and beside it what a tile has no room for: the samples the panel keeps (hist, the last
+// minute and a half) as a chart, with the lowest, the average (also the dashed line) and the highest of them.
+function metricDetail(box, key) {
+  if (!METRICS[key]) key = 'cpu'; // like the tiles: no metric (or an unknown one) is the processor
+  const m = METRICS[key];
+  const c = color(m.color);
+  box.classList.add('mz');
+  box.style.setProperty('--q', c);
+  box.style.setProperty('--c', c);
+  const dial = h('div', 'g-dial'), val = h('div', 'g-val'), sub = h('div', 'g-sub'), title = h('span', 's-name');
+  const canvas = h('canvas'), stats = h('div', 'mz-stats');
+  dial.append(val);
+  box.append(h('div', 'mz-ring', dial, h('div', 'g-label', tp(m.label)), sub),
+    h('div', 'mz-side', h('div', 's-head', h('span', 's-label', tp(m.name)), title), h('div', 'mz-chart', canvas), stats));
+  let svg = null, ring = '';
+  return () => {
+    const s = D.state;
+    if (!s) return;
+    const raw = m.pct ? m.pct(s) : m.val(s);
+    const p = raw == null ? 0 : (raw / (m.pct ? 100 : m.max(s))) * 100;
+    const warn = m.hot ? (raw > m.hot[1] ? 'var(--err)' : raw > m.hot[0] ? 'var(--warn)' : '') : (p >= 95 ? 'var(--err)' : p >= 85 ? 'var(--warn)' : '');
+    dial.style.setProperty('--qc', warn || 'var(--q)');
+    const next = ringSvg(p);
+    if (next !== ring) {
+      if (svg) svg.remove();
+      dial.insertAdjacentHTML('afterbegin', next);
+      svg = dial.firstElementChild;
+      ring = next;
+    }
+    const [v, u] = metricText(m, s);
+    val.replaceChildren(v, h('small', null, u));
+    sub.replaceChildren(h('bdi', null, m.sub?.(s) || ''));
+    title.textContent = m.title?.(s) || '';
+    const data = hist[m.hist || key] || [];
+    const max = m.max(s);
+    chart(canvas, [{ data, color: c, max }], { grid: true });
+    const nums = data.filter(Number.isFinite);
+    if (nums.length < 2) { stats.replaceChildren(); return; }
+    const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+    // the average as a dashed line across the chart, at the height chart() gives that value
+    const [g, w, hh, dpr] = sizeCanvas(canvas);
+    const y = hh - (Math.min(avg, max || 1) / (max || 1)) * (hh - 4 * dpr);
+    g.save();
+    g.setLineDash([6 * dpr, 5 * dpr]);
+    g.strokeStyle = 'rgba(255, 255, 255, .45)';
+    g.lineWidth = dpr;
+    g.beginPath(); g.moveTo(0, Math.round(y) + 0.5); g.lineTo(w, Math.round(y) + 0.5); g.stroke();
+    g.restore();
+    const text = (x) => metricText({ ...m, val: () => x }, s).join(' ').trim();
+    stats.replaceChildren(...[['▼', Math.min(...nums)], ['Ø', avg], ['▲', Math.max(...nums)]].map(([sym, x]) => h('span', null, h('small', null, sym), h('b', null, text(x)))));
+  };
+}
+
 W.stat = {
   needs: ['state'],
-  create(box, { o }) {
+  zoom: 'detail',
+  create(box, { o, zoomed }) {
+    if (zoomed) { const update = metricDetail(box, o.metric); return { update }; }
     const m = METRICS[o.metric] || METRICS.cpu;
     const c = color(m.color);
     box.style.setProperty('--c', c);
@@ -411,7 +467,9 @@ W.stat = {
 
 W.gauge = {
   needs: ['state'],
-  create(box, { o }) {
+  zoom: 'detail',
+  create(box, { o, zoomed }) {
+    if (zoomed) { const update = metricDetail(box, o.metric); return { update }; }
     const m = METRICS[o.metric] || METRICS.cpu;
     box.style.setProperty('--q', color(m.color));
     const dial = h('div', 'g-dial'), pct = h('div', 'g-val'), sub = h('div', 'g-sub');
@@ -545,10 +603,12 @@ W.meters = {
 
 W.quotas = {
   needs: ['quotas', 'tick'],
+  // held, it shows every provider at once, one line per limit (renderDetail)
+  zoom: 'detail',
   /**
    * Creates the AI Quotas widget instance with optional paged provider rotation.
    */
-  create(box, { o }) {
+  create(box, { o, zoomed }) {
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const grid = h('div', 'q-grid', h('div', 'empty', tp('Quota data arrives once the computer is connected.')));
     box.append(grid);
@@ -636,7 +696,46 @@ W.quotas = {
       return card;
     };
 
+    // The enlarged view: no pages and no rings, every provider with one line per limit: how much is used, how much of
+    // its window has passed (the mark on the bar), when it resets and the pace, so all of it can be read at once.
+    const renderDetail = () => {
+      if (!D.quotas) return;
+      const want = getProviders();
+      const list = getItems().filter((p) => !p.isOverview);
+      grid.className = 'qz-list';
+      if (!list.length) { grid.replaceChildren(h('div', 'empty', want.length ? tp('Quota data is unavailable for the selected providers') : tp('No quota providers enabled'))); return; }
+      grid.replaceChildren(...list.map((p) => {
+        const st = Q_STYLE[p.id.split('@')[0]] || { color: '#94a3b8', logo: '●' };
+        const sec = h('div', 'qz-prov');
+        sec.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
+        sec.append(h('div', 'qz-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), p.plan ? h('span', 'q-plan', p.plan) : null,
+          p.extra ? h('span', 'qz-extra' + (p.extra.startsWith('Limit reached') ? ' q-alert' : ''), quotaText(p.extra)) : null,
+          p.error ? h('span', 'q-err', p.error) : null,
+          p.updatedAt ? h('span', 'q-upd', ago(p.updatedAt)) : null));
+        for (const l of p.limits) {
+          const pace = paceInfo(l);
+          const fill = h('i');
+          fill.style.width = Math.max(0, Math.min(100, l.percent)) + '%';
+          const bar = h('div', 'qz-bar', fill);
+          if (l.percent >= 95 || l.severity === 'critical') bar.classList.add('crit');
+          else if (l.percent >= 80 || l.severity === 'warning') bar.classList.add('warn');
+          if (pace) { const mark = h('b'); mark.style.left = (pace.elapsed * 100).toFixed(1) + '%'; bar.append(mark); }
+          sec.append(h('div', 'qz-row', h('span', 'qz-label', quotaText(l.label)), bar, h('span', 'qz-pct', String(Math.round(l.percent)), h('small', null, '%')),
+            h('span', 'qz-reset', fmtReset(l.resetsAt)), pace ? h('span', 'q-pace ' + pace.cls, pace.text) : h('span')));
+        }
+        if (!p.limits.length) sec.append(h('div', 'qz-row', h('span', 'qz-label', tp('No data'))));
+        const c = p.id === 'codex' && p.codex;
+        if (c && (c.model || c.totalTokens != null)) {
+          const parts = [c.model ? `${tp('Latest local session')}: ${c.model}${c.effort ? ` · ${c.effort}` : ''}` : '', c.totalTokens != null ? `${tp('Session tokens')} ${tokens(c.totalTokens)}` : '']
+            .filter(Boolean);
+          sec.append(h('div', 'qz-note', parts.join(' · ')));
+        }
+        return sec;
+      }));
+    };
+
     const render = () => {
+      if (zoomed) { renderDetail(); return; }
       if (!D.quotas) return;
       const want = getProviders();
       const list = getItems();
@@ -739,7 +838,7 @@ W.quotas = {
        */
       update(kind) {
         if (kind === 'tick') {
-          const sec = getRotateInterval();
+          const sec = zoomed ? 0 : getRotateInterval();
           if (isStackPaused()) {
             lastRotate = Date.now();
           } else if (sec > 0 && Date.now() - lastRotate >= sec * 1000) {
