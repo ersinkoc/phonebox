@@ -1163,6 +1163,23 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div class="row" id="appMissing" hidden style="margin-top:8px"><button class="btn primary sm" id="installApp" data-i18n="s.conn.installApp">Install the phone app</button><span class="hint" id="appMissingText"></span></div></div>
           <div class="field"><label data-i18n="s.conn.adbPath">Path to adb.exe (empty = auto-detect)</label><input type="text" data-bind="adbPath" placeholder="auto-detected"><span class="hint" id="adbFound"></span></div>
         </div>
+        <h4>Wi-Fi ADB</h4>
+        <p class="hint" data-i18n="s.conn.wifiAdbHint">On Android 11+, open Wireless debugging. Use the address and code from “Pair device with pairing code”, then connect using the address on the main Wireless debugging screen. Once connected, select the phone above and use Updates.</p>
+        <div class="grid2">
+          <div class="field">
+            <label for="wifiAdbPairAddress" data-i18n="s.conn.wifiPairAddress">Pairing IP address and port</label>
+            <input type="text" id="wifiAdbPairAddress" placeholder="192.168.1.20:12345" autocomplete="off">
+            <label for="wifiAdbCode" data-i18n="s.conn.wifiPairCode">Pairing code</label>
+            <input type="password" id="wifiAdbCode" inputmode="numeric" maxlength="6" autocomplete="off">
+            <div><button class="btn sm" type="button" id="wifiAdbPair" data-i18n="s.conn.wifiPair">Pair</button></div>
+          </div>
+          <div class="field">
+            <label for="wifiAdbAddress" data-i18n="s.conn.wifiAddress">Connection IP address and port</label>
+            <input type="text" id="wifiAdbAddress" placeholder="192.168.1.20:23456" autocomplete="off">
+            <div><button class="btn sm" type="button" id="wifiAdbConnect" data-i18n="s.conn.wifiConnect">Connect</button></div>
+          </div>
+        </div>
+        <p class="hint" id="wifiAdbStatus" role="status"></p>
         <div class="field">
           <label for="ignoredDeviceSerials" data-i18n="s.conn.ignoredDevices">Ignored USB devices</label>
           <div class="row" style="gap:8px">
@@ -3167,6 +3184,29 @@ $('installApp').onclick = async () => {
   $('installApp').disabled = false;
   setTimeout(loadInfo, 4000);
 };
+async function wifiAdb(pair) {
+  const pairButton = $('wifiAdbPair'), connectButton = $('wifiAdbConnect');
+  const status = $('wifiAdbStatus');
+  const address = $(pair ? 'wifiAdbPairAddress' : 'wifiAdbAddress').value.trim();
+  const codeInput = $('wifiAdbCode');
+  const code = pair ? codeInput.value.trim() : undefined;
+  codeInput.value = '';
+  pairButton.disabled = connectButton.disabled = true;
+  status.textContent = t('s.conn.wifiWorking');
+  try {
+    const response = await fetch('/api/adb/wifi/' + (pair ? 'pair' : 'connect'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, code }),
+    });
+    status.textContent = response.ok ? t(pair ? 's.conn.wifiPaired' : 's.conn.wifiConnected') : (await response.json()).error;
+    if (response.ok) setTimeout(loadInfo, 2500);
+  } catch {
+    status.textContent = t('s.conn.wifiError');
+  } finally {
+    pairButton.disabled = connectButton.disabled = false;
+  }
+}
+$('wifiAdbPair').onclick = () => wifiAdb(true);
+$('wifiAdbConnect').onclick = () => wifiAdb(false);
 // Photo frame: show the fields of the chosen source; the Immich album list is only fetched on request
 let immichAlbums = [];   // the last list the agent sent; the chosen album is shown against it, also after Apply JSON or Revert
 let immichFor = '';      // the address and key that list was loaded with (compared in memory, never put in the page)

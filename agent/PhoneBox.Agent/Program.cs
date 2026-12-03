@@ -407,6 +407,10 @@ app.MapGet("/api/update", (UpdateService upd, ConfigStore cfg, HttpRequest req) 
 // Settings › General: install the phone app on a phone that does not have it yet (local only).
 app.MapPost("/api/phone/install", async (UpdateService upd) =>
     await upd.InstallAppAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+app.MapPost("/api/adb/wifi/pair", (ConfigStore cfg, WifiAdb.Request request, CancellationToken ct) =>
+    WifiAdb.RunAsync(cfg, request, pair: true, ct));
+app.MapPost("/api/adb/wifi/connect", (ConfigStore cfg, WifiAdb.Request request, CancellationToken ct) =>
+    WifiAdb.RunAsync(cfg, request, pair: false, ct));
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
 // Settings › Updates › See changelog (local only, like the other update routes: not on the phone's allow-lists)
 app.MapGet("/api/update/changelog", async (UpdateService upd, HttpRequest req, CancellationToken ct) =>

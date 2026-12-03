@@ -190,7 +190,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             {
                 failed = true;
                 _error = "The phone app was not updated. "
-                    + (adb.UsbProblem ?? "Connect the phone over USB with USB debugging on, then try again.");
+                    + (adb.UsbProblem ?? "Connect the phone over USB or Wi-Fi ADB, then try again.");
                 log.LogWarning("{Msg}", _error);
             }
             if (s.AgentUpdate && CanUpdateAgent && !(automatic && RunningInBundle && _bundleFailedVersion is { } failed1 && failed1 == _latest?.Version))

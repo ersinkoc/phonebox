@@ -88,6 +88,10 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   load comes from the GPU usage counters in other processes' `/proc/<pid>/fdinfo` (the counters only, nothing those
   programs draw or compute); processes of other users are read only when Linux allows the agent to read them (normally
   as root or with `CAP_SYS_PTRACE`).
+- **ADB over Wi-Fi** uses the IP address and port you enter in desktop Settings. Pairing passes the one-time code to
+  the local ADB process on standard input. PhoneBox does not save or log the code. ADB keeps its authorized pairing
+  using Android Platform Tools; forget the computer in Android's Wireless debugging settings or turn Wireless
+  debugging off on the phone to stop using the connection.
 - **Claude Code conversation** (off by default): with Settings › Claude Code › "Show the conversation on the phone" on,
   tapping a Claude Code session in the sessions widget asks the agent for its last 30 messages (your prompts and
   Claude's replies, each cut at 4000 characters) and its last 12 steps. The agent reads them from that chat's file in
