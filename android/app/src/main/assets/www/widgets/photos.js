@@ -74,8 +74,11 @@ W.photos = {
       deadline.catch(() => {});
       inflight = ctl;
       // asked next to the photo and shown with it; a caption that can't be had leaves the photo without one
+      // its own controller: dropped with the photo, and on its own when the photo stops waiting for it
+      const nameCtl = new AbortController();
+      ctl.signal.addEventListener('abort', () => nameCtl.abort());
       const name = !named ? Promise.resolve(null)
-        : Promise.race([fetch(`${API}/photos/${encodeURIComponent(id)}/name?${wq}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal })
+        : Promise.race([fetch(`${API}/photos/${encodeURIComponent(id)}/name?${wq}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: nameCtl.signal })
           .then((r) => (r.ok ? r.json() : null)), deadline])
           .then((j) => (j && typeof j.name === 'string' ? j.name : null), () => null);
       try {
@@ -93,8 +96,11 @@ W.photos = {
           next.src = url;
         });
         next.onload = next.onerror = null;
-        // the name is a small answer: once the photo has decoded it gets a moment more, then the photo shows without it
+        // the name is a small answer: once the photo has decoded it gets a moment more, then the photo shows without it.
+        // The photo's own deadline is over by then, so it can't drop a decoded photo while the name is awaited.
+        clearTimeout(timer);
         const text = await Promise.race([name, new Promise((done) => setTimeout(() => done(null), 1500))]);
+        nameCtl.abort();
         // hidden while it loaded (another card, page or the night screen): drop it rather than change a hidden frame
         if (!ok || !alive || ctl.signal.aborted || !visible()) {
           if (next.src === url) next.removeAttribute('src');
