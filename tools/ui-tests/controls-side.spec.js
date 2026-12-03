@@ -58,7 +58,8 @@ for (const side of ['left', 'right']) {
 
 test('on a very short screen the prompt keeps its buttons in a row along the bottom, inside the screen', async ({ page }) => {
   await show(page, { controlsSide: 'right' }, { width: 640, height: 260 });
-  await page.evaluate(() => window.PhoneBoxDemo.ask());
+  // a fixed low-risk prompt: a random sample may be high-risk, whose Allow wants a second tap
+  await page.evaluate(() => window.PhoneBoxDemo.ask({ tool: 'Run a command', detail: 'git status', description: '', project: 'demo' }));
   const prompt = page.locator('#approval');
   await expect(prompt).toBeVisible();
   const allow = await prompt.getByRole('button', { name: 'Allow' }).boundingBox();
