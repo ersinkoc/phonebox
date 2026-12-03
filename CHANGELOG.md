@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Photo frame widget: a **Show the file name** option (off by default) shows the photo's file name, without its folder
+  or extension, in one line over a dark strip at the bottom of the photo; for an Immich album it is the original file
+  name. The name reaches the phone only for a widget with the option on, one photo at a time (#1193, request by
+  [mheyerda135](https://github.com/mheyerda135)).
 - OBS mixer widget: a **Fader layout** option, Horizontal (as before) or Vertical, with the audio mixers' upright
   faders side by side (#1174, request by [Arianshabaani](https://github.com/Arianshabaani)).
 - Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›
