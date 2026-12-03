@@ -115,7 +115,7 @@ W.photos = {
         if (old) setTimeout(() => { if (urls.delete(old)) URL.revokeObjectURL(old); }, 1200);
       } catch (_) {
         nextAt = Date.now() + 5000; // a missing or slow photo: try the next one soon
-      } finally { clearTimeout(timer); clearTimeout(late); inflight = null; }
+      } finally { clearTimeout(timer); clearTimeout(late); nameCtl.abort(); inflight = null; }
     };
 
     return {
