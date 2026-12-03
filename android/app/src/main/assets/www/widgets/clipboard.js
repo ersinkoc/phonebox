@@ -21,8 +21,11 @@ W.clipboard = {
     let ages = []; // [node, copied at]: refreshed on every poll, also when the list itself did not change
     const showAges = () => { for (const [node, at] of ages) node.textContent = shortDur(Date.now() - at); };
     const empty = (text) => list.replaceChildren(h('div', 'empty', text));
+    let asked = 0; // a reply to an older request never replaces a newer one (a poll from before Clear would bring its items back)
     const load = async () => {
+      const mine = ++asked;
       const d = await call('/clipboard');
+      if (mine !== asked) return;
       const key = JSON.stringify(d);
       if (key === sig) return showAges();
       sig = key;

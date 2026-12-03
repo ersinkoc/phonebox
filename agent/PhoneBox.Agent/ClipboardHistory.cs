@@ -86,15 +86,16 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
     /// <summary>Puts an item back on the clipboard (and pastes it when the tapped widget allows); false when it is gone.</summary>
     public bool Use(int id, WidgetConfig tapped)
     {
-        if (!Recording) return false;
-        string? text;
-        lock (_gate) text = _items.FirstOrDefault(i => i.Id == id)?.Text;
-        if (text is null) return false;
         // one tap at a time from putting the text back to the Ctrl+V: a second tap in between would otherwise put its
-        // own text on the clipboard first, and the first tap's Ctrl+V would paste that one
+        // own text on the clipboard first, and the first tap's Ctrl+V would paste that one. The item is looked up after
+        // the wait, so a tap queued behind another never brings back text that Clear or turning Remember off removed.
         _using.Wait();
         try
         {
+            if (!Recording) return false;
+            string? text;
+            lock (_gate) text = _items.FirstOrDefault(i => i.Id == id)?.Text;
+            if (text is null) return false;
             try { Clipboard.SetText(text); }
             catch (Exception ex) { log.LogDebug("clipboard history: {Msg}", ex.Message); return false; } // never the text itself
             if (Pastes(tapped)) Paste?.Invoke();
