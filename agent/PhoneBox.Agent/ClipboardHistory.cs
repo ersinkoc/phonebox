@@ -84,7 +84,13 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
     public void Clear() { lock (_gate) { _items.Clear(); _generation++; } }
 
     /// <summary>Puts an item back on the clipboard (and pastes it when the tapped widget allows); false when it is gone.</summary>
-    public bool Use(int id, WidgetConfig tapped)
+    public bool Use(int id, WidgetConfig tapped) => Use(id, () => tapped);
+
+    /// <summary>
+    /// As above, with the tapped widget looked up again after the wait (<paramref name="tapped"/> answers null once it
+    /// no longer remembers copies), so a tap queued behind another uses the widget's options as they are now.
+    /// </summary>
+    public bool Use(int id, Func<WidgetConfig?> tapped)
     {
         // one tap at a time from putting the text back to the Ctrl+V: a second tap in between would otherwise put its
         // own text on the clipboard first, and the first tap's Ctrl+V would paste that one. The item is looked up after
@@ -92,13 +98,13 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
         _using.Wait();
         try
         {
-            if (!Recording) return false;
+            if (!Recording || tapped() is not { } widget) return false;
             string? text;
             lock (_gate) text = _items.FirstOrDefault(i => i.Id == id)?.Text;
             if (text is null) return false;
             try { Clipboard.SetText(text); }
             catch (Exception ex) { log.LogDebug("clipboard history: {Msg}", ex.Message); return false; } // never the text itself
-            if (Pastes(tapped)) Paste?.Invoke();
+            if (Pastes(widget)) Paste?.Invoke();
             return true;
         }
         finally { _using.Release(); }

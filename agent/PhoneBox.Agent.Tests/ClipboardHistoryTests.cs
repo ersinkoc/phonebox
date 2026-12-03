@@ -117,6 +117,34 @@ public sealed class ClipboardHistoryTests
     }
 
     [Fact]
+    public async Task ATapWaitingBehindAnotherIsDroppedWhenItsWidgetStoppedRemembering()
+    {
+        if (!OperatingSystem.IsWindows()) return; // recording is Windows only
+        var clip = new MemoryClipboard();
+        Clipboard.TestBackend = clip;
+        try
+        {
+            var c = With(new() { ["record"] = true, ["paste"] = true });
+            c.Remember("first");
+            c.Remember("second");
+            var ids = c.Snapshot().ToDictionary(i => i.Text, i => i.Id);
+            var pasted = new System.Collections.Concurrent.ConcurrentBag<string>();
+            c.Paste = () => { Thread.Sleep(150); pasted.Add(clip.Get()!); };
+            var on = new WidgetConfig { Id = "c", Type = "clipboard", Options = new() { ["record"] = JsonSerializer.SerializeToElement(true), ["paste"] = JsonSerializer.SerializeToElement(true) } };
+            WidgetConfig? second = on; // the second tap's widget, as the route would look it up again
+            var a = Task.Run(() => c.Use(ids["first"], on));
+            await Task.Delay(30);
+            var b = Task.Run(() => c.Use(ids["second"], () => second));
+            second = null; // its widget stops remembering while the tap waits
+            Assert.True(await a);
+            Assert.False(await b);
+            Assert.Equal(new[] { "first" }, pasted);
+            Assert.Equal("first", clip.Get());
+        }
+        finally { Clipboard.TestBackend = null; }
+    }
+
+    [Fact]
     public void OnlyAPhoneShowingARecordingWidgetGetsTheList()
     {
         var dir = Directory.CreateTempSubdirectory("pb-clip-").FullName;
