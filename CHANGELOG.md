@@ -9,6 +9,10 @@
   MCP tools and questions always ask, and the agent refuses an Always for them, before the countdown or with the switch
   off. The settings section lists what was remembered, with Forget and Forget all. Claude Code's card keeps two buttons
   (#1220, by [elong365](https://github.com/elong365)).
+- macOS: a shortcut to an app bundle without its own picture shows that app's icon, the one `Info.plist` names, instead
+  of whichever `.icns` file in the bundle had the shortest name (Resolume Arena showed its Wire icon); each icon is
+  also converted in a temporary file of its own (#1218, report and cause by
+  [renderman134](https://github.com/renderman134)).
 - Linux: cover art from YouTube Music and other sites in Vivaldi shows on the phone. Vivaldi names its temporary art
   file `..com.vivaldi.Vivaldi.XXXXXX`, which the agent didn't accept as an image file the way it accepts Chromium's and
   Chrome's (#1216, report and cause by [MeFurkanC](https://github.com/MeFurkanC)).
