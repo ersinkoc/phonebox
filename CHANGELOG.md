@@ -6,6 +6,9 @@
   3 seconds (the default), 5, 10, 20 or 30, or **Until tapped**, which keeps it until a tap or the next message. Only
   the finished message follows it; "needs input" and notifications keep their own timing (#1164, request by
   [AustrussApps](https://github.com/AustrussApps)).
+- The tray icon and the macOS menu bar no longer say "waiting for phone" while the phone is connected over Wi-Fi only:
+  they count a phone streaming over Wi-Fi or Tailscale as connected, like the settings page, and the tray menu says
+  "Phone connected (Wi-Fi)" (#1161, report by [RickdoMasco](https://github.com/RickdoMasco)).
 - Swiping past the first or last page on an older Android WebView (Android 10 on MIUI 12, for one) no longer stops with
   "Cannot read property 'then' of undefined" and leaves the panel blank: the wrap animation no longer needs
   `Animation.finished`, which WebViews before Chrome 84 don't have (#1151, report by
