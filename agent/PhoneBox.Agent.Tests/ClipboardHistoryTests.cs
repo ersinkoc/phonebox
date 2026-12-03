@@ -131,13 +131,17 @@ public sealed class ClipboardHistoryTests
             c.Remember("second");
             var ids = c.Snapshot().ToDictionary(i => i.Text, i => i.Id);
             var pasted = new System.Collections.Concurrent.ConcurrentBag<string>();
-            c.Paste = () => { Thread.Sleep(150); pasted.Add(clip.Get()!); };
+            using var pasting = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            // the first tap holds the clipboard (inside its paste) until the test lets it go
+            c.Paste = () => { pasting.Set(); release.Wait(); pasted.Add(clip.Get()!); };
             var on = new WidgetConfig { Id = "c", Type = "clipboard", Options = new() { ["record"] = JsonSerializer.SerializeToElement(true), ["paste"] = JsonSerializer.SerializeToElement(true) } };
             WidgetConfig? second = on; // the second tap's widget, as the route would look it up again
             var a = Task.Run(() => c.Use(ids["first"], on));
-            await Task.Delay(30);
+            Assert.True(pasting.Wait(5000));
             var b = Task.Run(() => c.Use(ids["second"], () => second));
             second = null; // its widget stops remembering while the tap waits
+            release.Set();
             Assert.Equal(ClipboardHistory.UseResult.Done, await a);
             Assert.Equal(ClipboardHistory.UseResult.Refused, await b);
             Assert.Equal(new[] { "first" }, pasted);
