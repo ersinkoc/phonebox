@@ -56,6 +56,20 @@ for (const side of ['left', 'right']) {
   }
 }
 
+test('on a very short screen the prompt keeps its buttons in a row along the bottom, inside the screen', async ({ page }) => {
+  await show(page, { controlsSide: 'right' }, { width: 640, height: 260 });
+  await page.evaluate(() => window.PhoneBoxDemo.ask());
+  const prompt = page.locator('#approval');
+  await expect(prompt).toBeVisible();
+  const allow = await prompt.getByRole('button', { name: 'Allow' }).boundingBox();
+  const deny = await prompt.getByRole('button', { name: 'Deny' }).boundingBox();
+  expect(Math.abs(allow.y - deny.y)).toBeLessThan(2); // side by side, not stacked
+  expect(allow.x).toBeGreaterThanOrEqual(deny.x + deny.width - 1);
+  expect(allow.y + allow.height).toBeLessThanOrEqual(260);
+  await prompt.getByRole('button', { name: 'Allow' }).click();
+  await expect(prompt).toBeHidden();
+});
+
 test('sliding down the dots picks a page', async ({ page }) => {
   await show(page, { controlsSide: 'left' });
   const [x, y0] = await center(page.locator('#dots .dot').nth(0));

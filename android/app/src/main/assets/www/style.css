@@ -2287,6 +2287,14 @@ body.controls-left .ap-foot .ap-btn, body.controls-right .ap-foot .ap-btn,
 body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.with-always .ap-btn {
   flex: none; min-width: 0; padding: 14px 6px; overflow-wrap: anywhere;
 }
+/* too short for a column of up to three buttons: the prompt keeps its usual row along the bottom */
+@media (max-height: 300px) {
+  body.controls-left .ap-card, body.controls-right .ap-card { padding: 14px 18px; }
+  body.controls-left .ap-foot, body.controls-right .ap-foot { position: static; width: auto; flex-direction: row; align-items: center; }
+  body.controls-left .ap-foot .ap-time, body.controls-right .ap-foot .ap-time { flex: 1; text-align: start; }
+  body.controls-left .ap-foot .ap-btn, body.controls-right .ap-foot .ap-btn,
+  body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.with-always .ap-btn { flex: 1; padding: 14px 8px; }
+}
 
 /* Spectrum bars (widgets/spectrum.js) */
 .w-spectrum { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; position: relative; }
