@@ -10,7 +10,7 @@ namespace PhoneBox.Agent;
 /// Settings › Phone connection › Wi-Fi ADB: pairs this computer with Android 11+ Wireless debugging by its six-digit code,
 /// and connects adb to the phone's debugging port, so the app updater can install over Wi-Fi. Local only: the paths are on
 /// neither the Wi-Fi allow-list (Lan.cs) nor the USB tunnel's, so <see cref="RequestGate"/> keeps them to the settings page.
-/// The address must be an IP literal; the code goes to adb on standard input and is never logged, kept or sent back.
+/// The address must be a local IP address; the code goes to adb on standard input and is never logged, kept or sent back.
 /// </summary>
 internal static partial class WifiAdb
 {
@@ -112,9 +112,10 @@ internal static partial class WifiAdb
     internal static bool IsCode(string? code) => code is { Length: 6 } && code.All(char.IsAsciiDigit);
 
     /// <summary>
-    /// An IPv4 address in its usual four-part form, or an IPv6 address in brackets, and a port from 1 to 65535. No host
-    /// names, no shortened or octal IPv4 forms (1:5555 or 010.1.1.1 would reach another address than the one typed), no
-    /// IPv6 zone, and nothing adb could read as an option. <paramref name="address"/> is the address as adb gets it.
+    /// An IPv4 address in its usual four-part form, or an IPv6 address in brackets, on this network (see
+    /// <see cref="KlipperConfig.IsLocal"/>) or Tailscale, and a port from 1 to 65535. No host names, no shortened or
+    /// octal IPv4 forms (1:5555 or 010.1.1.1 would reach another address than the one typed), no IPv6 zone, and nothing
+    /// adb could read as an option. <paramref name="address"/> is the address as adb gets it.
     /// </summary>
     internal static bool TryEndpoint(string? value, out string address)
     {
@@ -128,12 +129,15 @@ internal static partial class WifiAdb
             return false;
         if (ip.AddressFamily == AddressFamily.InterNetwork ? ip.ToString() != host : ip.AddressFamily != AddressFamily.InterNetworkV6 || ip.ScopeId != 0)
             return false;
-        if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any) || ip.Equals(IPAddress.Broadcast)
-            || ip.IsIPv6Multicast || (ip.AddressFamily == AddressFamily.InterNetwork && ip.GetAddressBytes()[0] is >= 224 and <= 239))
-            return false;
+        // Wireless debugging answers on the phone's own network: an internet address is refused (and with it 0.0.0.0,
+        // broadcast and multicast), Tailscale's 100.64.0.0/10 is not
+        if (!KlipperConfig.IsLocal(ip) && !IsTailscale(ip)) return false;
         address = new IPEndPoint(ip, port).ToString();
         return true;
     }
+
+    private static bool IsTailscale(IPAddress ip) =>
+        ip.AddressFamily == AddressFamily.InterNetwork && ip.GetAddressBytes() is [100, >= 64 and <= 127, _, _];
 
     // [0-9], not \d: \d also matches other scripts' digits
     [GeneratedRegex(@"^(?:(?<v4>[0-9]{1,3}(?:\.[0-9]{1,3}){3})|\[(?<v6>[0-9A-Fa-f:.]+)\]):(?<port>[0-9]{1,5})$", RegexOptions.CultureInvariant)]

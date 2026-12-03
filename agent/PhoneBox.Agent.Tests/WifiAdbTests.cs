@@ -53,6 +53,10 @@ public sealed class WifiAdbTests : IDisposable
     [InlineData("224.0.0.251:5353")]
     [InlineData("[::]:5555")]
     [InlineData("[ff02::fb]:5353")]
+    [InlineData("8.8.8.8:5555")]                 // the internet: Wireless debugging is on the phone's own network
+    [InlineData("100.128.0.1:5555")]             // just past Tailscale's range
+    [InlineData("[2001:db8::7]:37000")]
+    [InlineData("[64:ff9b::c0a8:114]:5555")]     // NAT64 reaches internet addresses
     [InlineData("fe80::1:5555")]                 // IPv6 needs its brackets
     [InlineData("[fe80::1%eth0]:5555")]
     [InlineData("[fe80::1%2]:5555")]
@@ -81,7 +85,9 @@ public sealed class WifiAdbTests : IDisposable
     [InlineData("100.101.102.103:1", "100.101.102.103:1")]
     [InlineData("127.0.0.1:65535", "127.0.0.1:65535")]
     [InlineData("[FE80::1]:41000", "[fe80::1]:41000")]
-    [InlineData("[2001:db8::7]:37000", "[2001:db8::7]:37000")]
+    [InlineData("[fd12:3456::7]:37000", "[fd12:3456::7]:37000")]
+    [InlineData("169.254.10.20:5555", "169.254.10.20:5555")]
+    [InlineData("172.16.0.9:5555", "172.16.0.9:5555")]
     public void AnIpAndPortIsPassedOnInItsPlainForm(string address, string expected)
     {
         Assert.True(WifiAdb.TryEndpoint(address, out var parsed));

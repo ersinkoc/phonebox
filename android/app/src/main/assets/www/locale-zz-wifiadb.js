@@ -27,7 +27,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "tr": {
     "strings": {
       "s.conn.wifiAdb": "Wi-Fi üzerinden ADB",
-      "s.conn.wifiAdbHint": "Android 11 veya üstü, bu bilgisayarla aynı ağda: Geliştirici seçenekleri › Kablosuz hata ayıklama'yı açın ve “Cihazı eşleme koduyla eşle”ye dokunun. Gösterilen IP adresini, bağlantı noktasını ve kodu girin, ardından Kablosuz hata ayıklama ekranının kendisindeki IP adresi ve bağlantı noktasıyla (başka bir bağlantı noktası) bağlanın. Bağlanan telefon, USB'deki gibi bir ADB cihazıdır: onu “Kullanılacak telefon” altında seçin; Güncellemeler uygulamayı Wi-Fi üzerinden yükler.",
+      "s.conn.wifiAdbHint": "Android 11 veya üstü, bu bilgisayarla aynı ağda: Geliştirici seçenekleri › Kablosuz hata ayıklama'yı açın ve “Eşleme kodu ile cihaz eşle” seçeneğine dokunun. Gösterilen IP adresini, bağlantı noktasını ve kodu girin, ardından Kablosuz hata ayıklama ekranının kendisindeki IP adresi ve bağlantı noktasıyla (başka bir bağlantı noktası) bağlanın. Bağlanan telefon, USB'deki gibi bir ADB cihazıdır: onu “Kullanılacak telefon” altında seçin; Güncellemeler uygulamayı Wi-Fi üzerinden yükler.",
       "s.conn.wifiPairAddress": "Eşleme IP adresi ve bağlantı noktası",
       "s.conn.wifiPairCode": "Eşleme kodu",
       "s.conn.wifiPair": "Eşle",
@@ -96,23 +96,23 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "es": {
     "strings": {
       "s.conn.wifiAdb": "ADB por Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 o posterior, en la misma red que este ordenador: abre Opciones para desarrolladores › Depuración inalámbrica y toca «Vincular dispositivo con código de vinculación». Introduce la dirección IP, el puerto y el código que muestra y, después, conéctate con la dirección IP y el puerto de la propia pantalla Depuración inalámbrica (otro puerto). Un teléfono conectado es un dispositivo ADB como uno por USB: elígelo en «Teléfono a usar» y Actualizaciones instalará la app por Wi-Fi.",
-      "s.conn.wifiPairAddress": "Dirección IP y puerto de vinculación",
-      "s.conn.wifiPairCode": "Código de vinculación",
-      "s.conn.wifiPair": "Vincular",
+      "s.conn.wifiAdbHint": "Android 11 o posterior, en la misma red que este ordenador: abre Opciones para desarrolladores › Depuración inalámbrica y toca «Emparejar dispositivo con código de sincronización». Introduce la dirección IP, el puerto y el código que muestra y, después, conéctate con la dirección IP y el puerto de la propia pantalla Depuración inalámbrica (otro puerto). Un teléfono conectado es un dispositivo ADB como uno por USB: elígelo en «Teléfono a usar» y Actualizaciones instalará la app por Wi-Fi.",
+      "s.conn.wifiPairAddress": "Dirección IP y puerto de emparejamiento",
+      "s.conn.wifiPairCode": "Código de emparejamiento",
+      "s.conn.wifiPair": "Emparejar",
       "s.conn.wifiAddress": "Dirección IP y puerto de conexión",
       "s.conn.wifiConnect": "Conectar",
       "s.conn.wifiWorking": "Esperando a ADB…",
-      "s.conn.wifiPaired": "Vinculado. Si el teléfono no aparece en «Teléfono a usar», conéctate con la dirección de la pantalla principal de Depuración inalámbrica.",
+      "s.conn.wifiPaired": "Emparejado. Si el teléfono no aparece en «Teléfono a usar», conéctate con la dirección de la pantalla principal de Depuración inalámbrica.",
       "s.conn.wifiConnected": "Conectado. Si aparecen varios teléfonos, elige este en «Teléfono a usar».",
       "s.conn.wifiErr.address": "Introduce la dirección IP y el puerto que muestra el teléfono, por ejemplo 192.168.1.20:37000.",
-      "s.conn.wifiErr.code": "Introduce el código de vinculación de seis dígitos que muestra el teléfono.",
+      "s.conn.wifiErr.code": "Introduce el código de emparejamiento de seis dígitos que muestra el teléfono.",
       "s.conn.wifiErr.adb": "ADB no está disponible. Revisa la ruta a adb más arriba.",
       "s.conn.wifiErr.busy": "Todavía hay otra solicitud de ADB por Wi-Fi en curso.",
-      "s.conn.wifiErr.wrongCode": "Código incorrecto, o se cerró el diálogo de vinculación. Abre un código nuevo en el teléfono y vuelve a intentarlo.",
+      "s.conn.wifiErr.wrongCode": "Código incorrecto, o se cerró el diálogo de emparejamiento. Abre un código nuevo en el teléfono y vuelve a intentarlo.",
       "s.conn.wifiErr.unreachable": "El teléfono no respondió en esa dirección. Revisa la dirección IP, el puerto y la red.",
-      "s.conn.wifiErr.notPaired": "El teléfono rechazó la conexión. Vincula primero este ordenador.",
-      "s.conn.wifiErr.pairFailed": "La vinculación falló. Abre un código de vinculación nuevo en el teléfono y revisa el puerto de vinculación.",
+      "s.conn.wifiErr.notPaired": "El teléfono rechazó la conexión. Empareja primero este ordenador.",
+      "s.conn.wifiErr.pairFailed": "El emparejamiento falló. Abre un código de emparejamiento nuevo en el teléfono y revisa el puerto de emparejamiento.",
       "s.conn.wifiErr.connectFailed": "La conexión falló. Revisa la dirección y el puerto en la pantalla principal de Depuración inalámbrica."
     }
   },
@@ -142,7 +142,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "pt": {
     "strings": {
       "s.conn.wifiAdb": "ADB por Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 ou posterior, na mesma rede que este computador: abra Opções de programador › Depuração sem fios e toque em «Sincronizar dispositivo com código de sincronização». Introduza o endereço IP, a porta e o código apresentados e, depois, ligue-se com o endereço IP e a porta do próprio ecrã Depuração sem fios (outra porta). Um telefone ligado é um dispositivo ADB como um por USB: escolha-o em «Telefone a usar» e Atualizações instala a aplicação por Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 ou posterior, na mesma rede que este computador: abra Opções de programador › Depuração sem fios e toque em «Sincronize dispositivo com código de sincronização». Introduza o endereço IP, a porta e o código apresentados e, depois, ligue-se com o endereço IP e a porta do próprio ecrã Depuração sem fios (outra porta). Um telefone ligado é um dispositivo ADB como um por USB: escolha-o em «Telefone a usar» e Atualizações instala a aplicação por Wi-Fi.",
       "s.conn.wifiPairAddress": "Endereço IP e porta de sincronização",
       "s.conn.wifiPairCode": "Código de sincronização",
       "s.conn.wifiPair": "Sincronizar",
@@ -165,7 +165,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "pt-BR": {
     "strings": {
       "s.conn.wifiAdb": "ADB por Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 ou mais recente, na mesma rede deste computador: abra Opções do desenvolvedor › Depuração por Wi-Fi e toque em “Parear dispositivo com código de pareamento”. Digite o endereço IP, a porta e o código mostrados e depois conecte com o endereço IP e a porta da própria tela Depuração por Wi-Fi (outra porta). Um telefone conectado é um dispositivo ADB como um por USB: escolha-o em “Telefone para usar”, e Atualizações instala o app por Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 ou mais recente, na mesma rede deste computador: abra Opções do desenvolvedor › Depuração por Wi-Fi e toque em “Parear o dispositivo com um código de pareamento”. Digite o endereço IP, a porta e o código mostrados e depois conecte com o endereço IP e a porta da própria tela Depuração por Wi-Fi (outra porta). Um telefone conectado é um dispositivo ADB como um por USB: escolha-o em “Telefone para usar”, e Atualizações instala o app por Wi-Fi.",
       "s.conn.wifiPairAddress": "Endereço IP e porta de pareamento",
       "s.conn.wifiPairCode": "Código de pareamento",
       "s.conn.wifiPair": "Parear",
@@ -188,7 +188,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "ro": {
     "strings": {
       "s.conn.wifiAdb": "ADB prin Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 sau mai nou, în aceeași rețea cu acest computer: deschide Opțiuni dezvoltator › Remedierea erorilor wireless și atinge „Asociază dispozitivul folosind codul de asociere”. Introdu adresa IP, portul și codul afișate, apoi conectează-te cu adresa IP și portul de pe ecranul Remedierea erorilor wireless propriu-zis (alt port). Un telefon conectat este un dispozitiv ADB ca unul prin USB: alege-l la „Telefonul folosit”, iar Actualizări instalează aplicația prin Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 sau mai nou, în aceeași rețea cu acest computer: deschide Opțiuni pentru dezvoltatori › Remedierea erorilor wireless și atinge „Asociază dispozitivul folosind codul de conectare”. Introdu adresa IP, portul și codul afișate, apoi conectează-te cu adresa IP și portul de pe ecranul Remedierea erorilor wireless propriu-zis (alt port). Un telefon conectat este un dispozitiv ADB ca unul prin USB: alege-l la „Telefonul folosit”, iar Actualizări instalează aplicația prin Wi-Fi.",
       "s.conn.wifiPairAddress": "Adresa IP și portul de asociere",
       "s.conn.wifiPairCode": "Cod de asociere",
       "s.conn.wifiPair": "Asociază",
@@ -234,7 +234,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "pl": {
     "strings": {
       "s.conn.wifiAdb": "ADB przez Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 lub nowszy, w tej samej sieci co ten komputer: otwórz Opcje programistyczne › Debugowanie bezprzewodowe i kliknij „Sparuj urządzenie za pomocą kodu parowania”. Wpisz wyświetlony adres IP, port i kod, a potem połącz się z adresem IP i portem z samego ekranu Debugowanie bezprzewodowe (inny port). Połączony telefon jest urządzeniem ADB jak przez USB: wybierz go w polu „Wybrany telefon”, a Aktualizacje zainstalują aplikację przez Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 lub nowszy, w tej samej sieci co ten komputer: otwórz Opcje programisty › Debugowanie bezprzewodowe i kliknij „Sparuj urządzenie przy pomocy kodu parowania”. Wpisz wyświetlony adres IP, port i kod, a potem połącz się z adresem IP i portem z samego ekranu Debugowanie bezprzewodowe (inny port). Połączony telefon jest urządzeniem ADB jak przez USB: wybierz go w polu „Wybrany telefon”, a Aktualizacje zainstalują aplikację przez Wi-Fi.",
       "s.conn.wifiPairAddress": "Adres IP i port parowania",
       "s.conn.wifiPairCode": "Kod parowania",
       "s.conn.wifiPair": "Sparuj",
@@ -257,14 +257,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "ru": {
     "strings": {
       "s.conn.wifiAdb": "ADB по Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 или новее, в той же сети, что и этот компьютер: откройте «Для разработчиков» › «Беспроводная отладка» и нажмите «Сопряжение устройства с помощью кода». Введите показанные IP-адрес, порт и код, затем подключитесь по IP-адресу и порту с самого экрана беспроводной отладки (другой порт). Подключённый телефон — такое же ADB-устройство, как по USB: выберите его в поле «Какой телефон использовать», и «Обновления» установят приложение по Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 или новее, в той же сети, что и этот компьютер: откройте «Для разработчиков» › «Отладка по Wi-Fi» и нажмите «Подключить устройство с помощью кода подключения». Введите показанные IP-адрес, порт и код, затем подключитесь по IP-адресу и порту с самого экрана «Отладка по Wi-Fi» (другой порт). Подключённый телефон — такое же ADB-устройство, как по USB: выберите его в поле «Какой телефон использовать», и «Обновления» установят приложение по Wi-Fi.",
       "s.conn.wifiPairAddress": "IP-адрес и порт сопряжения",
       "s.conn.wifiPairCode": "Код сопряжения",
       "s.conn.wifiPair": "Сопряжение",
       "s.conn.wifiAddress": "IP-адрес и порт подключения",
       "s.conn.wifiConnect": "Подключить",
       "s.conn.wifiWorking": "Ожидание ответа ADB…",
-      "s.conn.wifiPaired": "Сопряжение выполнено. Если телефон не появился в поле «Какой телефон использовать», подключитесь по адресу с главного экрана беспроводной отладки.",
+      "s.conn.wifiPaired": "Сопряжение выполнено. Если телефон не появился в поле «Какой телефон использовать», подключитесь по адресу с главного экрана «Отладка по Wi-Fi».",
       "s.conn.wifiConnected": "Подключено. Если в списке несколько телефонов, выберите этот в поле «Какой телефон использовать».",
       "s.conn.wifiErr.address": "Введите IP-адрес и порт, показанные на телефоне, например 192.168.1.20:37000.",
       "s.conn.wifiErr.code": "Введите шестизначный код сопряжения, показанный на телефоне.",
@@ -274,7 +274,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.conn.wifiErr.unreachable": "Телефон не ответил по этому адресу. Проверьте IP-адрес, порт и сеть.",
       "s.conn.wifiErr.notPaired": "Телефон отклонил подключение. Сначала выполните сопряжение с этим компьютером.",
       "s.conn.wifiErr.pairFailed": "Сопряжение не удалось. Откройте новый код сопряжения на телефоне и проверьте порт сопряжения.",
-      "s.conn.wifiErr.connectFailed": "Подключение не удалось. Проверьте адрес и порт на главном экране беспроводной отладки."
+      "s.conn.wifiErr.connectFailed": "Подключение не удалось. Проверьте адрес и порт на главном экране «Отладка по Wi-Fi»."
     }
   },
   "el": {
@@ -303,14 +303,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "vi": {
     "strings": {
       "s.conn.wifiAdb": "ADB không dây",
-      "s.conn.wifiAdbHint": "Android 11 trở lên, cùng mạng với máy tính này: mở Tùy chọn cho nhà phát triển › Gỡ lỗi không dây và nhấn “Ghép nối thiết bị bằng mã ghép nối”. Nhập địa chỉ IP, cổng và mã hiển thị, rồi kết nối bằng địa chỉ IP và cổng trên chính màn hình Gỡ lỗi không dây (một cổng khác). Điện thoại đã kết nối là một thiết bị ADB như khi cắm USB: chọn nó ở “Điện thoại sẽ dùng”, và Cập nhật sẽ cài ứng dụng qua Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 trở lên, cùng mạng với máy tính này: mở Tuỳ chọn cho nhà phát triển › Gỡ lỗi qua Wi-Fi và nhấn “Ghép nối thiết bị bằng mã ghép nối”. Nhập địa chỉ IP, cổng và mã hiển thị, rồi kết nối bằng địa chỉ IP và cổng trên chính màn hình Gỡ lỗi qua Wi-Fi (một cổng khác). Điện thoại đã kết nối là một thiết bị ADB như khi cắm USB: chọn nó ở “Điện thoại sẽ dùng”, và Cập nhật sẽ cài ứng dụng qua Wi-Fi.",
       "s.conn.wifiPairAddress": "Địa chỉ IP và cổng ghép nối",
       "s.conn.wifiPairCode": "Mã ghép nối",
       "s.conn.wifiPair": "Ghép nối",
       "s.conn.wifiAddress": "Địa chỉ IP và cổng kết nối",
       "s.conn.wifiConnect": "Kết nối",
       "s.conn.wifiWorking": "Đang chờ ADB…",
-      "s.conn.wifiPaired": "Đã ghép nối. Nếu điện thoại không xuất hiện ở “Điện thoại sẽ dùng”, hãy kết nối bằng địa chỉ trên màn hình chính của Gỡ lỗi không dây.",
+      "s.conn.wifiPaired": "Đã ghép nối. Nếu điện thoại không xuất hiện ở “Điện thoại sẽ dùng”, hãy kết nối bằng địa chỉ trên màn hình chính của Gỡ lỗi qua Wi-Fi.",
       "s.conn.wifiConnected": "Đã kết nối. Nếu có nhiều điện thoại trong danh sách, hãy chọn điện thoại này ở “Điện thoại sẽ dùng”.",
       "s.conn.wifiErr.address": "Nhập địa chỉ IP và cổng hiển thị trên điện thoại, ví dụ 192.168.1.20:37000.",
       "s.conn.wifiErr.code": "Nhập mã ghép nối gồm sáu chữ số hiển thị trên điện thoại.",
@@ -320,7 +320,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.conn.wifiErr.unreachable": "Điện thoại không phản hồi ở địa chỉ đó. Hãy kiểm tra địa chỉ IP, cổng và mạng.",
       "s.conn.wifiErr.notPaired": "Điện thoại đã từ chối kết nối. Hãy ghép nối máy tính này trước.",
       "s.conn.wifiErr.pairFailed": "Ghép nối không thành công. Hãy mở mã ghép nối mới trên điện thoại và kiểm tra cổng ghép nối.",
-      "s.conn.wifiErr.connectFailed": "Kết nối không thành công. Hãy kiểm tra địa chỉ và cổng trên màn hình chính của Gỡ lỗi không dây."
+      "s.conn.wifiErr.connectFailed": "Kết nối không thành công. Hãy kiểm tra địa chỉ và cổng trên màn hình chính của Gỡ lỗi qua Wi-Fi."
     }
   },
   "zh": {
@@ -441,14 +441,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "uk": {
     "strings": {
       "s.conn.wifiAdb": "ADB через Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 або новіший, у тій самій мережі, що й цей комп'ютер: відкрийте «Параметри розробника» › «Бездротове налагодження» і торкніться «Створити пару з пристроєм за допомогою коду». Введіть показані IP-адресу, порт і код, а потім підключіться за IP-адресою й портом із самого екрана «Бездротове налагодження» (інший порт). Підключений телефон — такий самий ADB-пристрій, як через USB: виберіть його в полі «Телефон, яким слід скористатися», і «Оновлення» встановлять застосунок через Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 або новіший, у тій самій мережі, що й цей комп'ютер: відкрийте «Параметри розробника» › «Налагодження через Wi-Fi» і торкніться «Підключати пристрій за допомогою коду підключення». Введіть показані IP-адресу, порт і код, а потім підключіться за IP-адресою й портом із самого екрана «Налагодження через Wi-Fi» (інший порт). Підключений телефон — такий самий ADB-пристрій, як через USB: виберіть його в полі «Телефон, яким слід скористатися», і «Оновлення» встановлять застосунок через Wi-Fi.",
       "s.conn.wifiPairAddress": "IP-адреса й порт для створення пари",
       "s.conn.wifiPairCode": "Код створення пари",
       "s.conn.wifiPair": "Створити пару",
       "s.conn.wifiAddress": "IP-адреса й порт для підключення",
       "s.conn.wifiConnect": "Підключити",
       "s.conn.wifiWorking": "Очікування ADB…",
-      "s.conn.wifiPaired": "Пару створено. Якщо телефон не з'явився в полі «Телефон, яким слід скористатися», підключіться за адресою з головного екрана «Бездротове налагодження».",
+      "s.conn.wifiPaired": "Пару створено. Якщо телефон не з'явився в полі «Телефон, яким слід скористатися», підключіться за адресою з головного екрана «Налагодження через Wi-Fi».",
       "s.conn.wifiConnected": "Підключено. Якщо в списку кілька телефонів, виберіть цей у полі «Телефон, яким слід скористатися».",
       "s.conn.wifiErr.address": "Введіть IP-адресу й порт, показані на телефоні, наприклад 192.168.1.20:37000.",
       "s.conn.wifiErr.code": "Введіть шестизначний код створення пари, показаний на телефоні.",
@@ -458,20 +458,20 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.conn.wifiErr.unreachable": "Телефон не відповів за цією адресою. Перевірте IP-адресу, порт і мережу.",
       "s.conn.wifiErr.notPaired": "Телефон відхилив підключення. Спершу створіть пару з цим комп'ютером.",
       "s.conn.wifiErr.pairFailed": "Не вдалося створити пару. Відкрийте новий код на телефоні й перевірте порт для створення пари.",
-      "s.conn.wifiErr.connectFailed": "Не вдалося підключитися. Перевірте адресу й порт на головному екрані «Бездротове налагодження»."
+      "s.conn.wifiErr.connectFailed": "Не вдалося підключитися. Перевірте адресу й порт на головному екрані «Налагодження через Wi-Fi»."
     }
   },
   "hi": {
     "strings": {
       "s.conn.wifiAdb": "Wi-Fi पर ADB",
-      "s.conn.wifiAdbHint": "Android 11 या उसके बाद का वर्शन, इस कंप्यूटर वाले नेटवर्क पर: डेवलपर के लिए सेटिंग और टूल › वायरलेस डीबगिंग खोलें और “जोड़ने के कोड से डिवाइस जोड़ें” पर टैप करें। दिखाया गया IP पता, पोर्ट और कोड डालें, फिर वायरलेस डीबगिंग स्क्रीन पर ही दिखे IP पते और पोर्ट (दूसरा पोर्ट) से कनेक्ट करें। कनेक्ट किया गया फ़ोन USB की तरह ही एक ADB डिवाइस है: उसे “उपयोग में फोन” में चुनें, और अद्यतन Wi-Fi पर ऐप इंस्टॉल करेगा।",
+      "s.conn.wifiAdbHint": "Android 11 या उसके बाद का वर्शन, इस कंप्यूटर वाले नेटवर्क पर: डेवलपर के लिए सेटिंग और टूल › वॉयरलेस डीबगिंग खोलें और “जोड़ने का कोड इस्तेमाल करके, डिवाइस जोड़ें” पर टैप करें। दिखाया गया IP पता, पोर्ट और कोड डालें, फिर वॉयरलेस डीबगिंग स्क्रीन पर ही दिखे IP पते और पोर्ट (दूसरा पोर्ट) से कनेक्ट करें। कनेक्ट किया गया फ़ोन USB की तरह ही एक ADB डिवाइस है: उसे “उपयोग में फोन” में चुनें, और अद्यतन Wi-Fi पर ऐप इंस्टॉल करेगा।",
       "s.conn.wifiPairAddress": "जोड़ने का IP पता और पोर्ट",
       "s.conn.wifiPairCode": "जोड़ने का कोड",
       "s.conn.wifiPair": "जोड़ें",
       "s.conn.wifiAddress": "कनेक्शन का IP पता और पोर्ट",
       "s.conn.wifiConnect": "कनेक्ट करें",
       "s.conn.wifiWorking": "ADB का इंतज़ार…",
-      "s.conn.wifiPaired": "जोड़ दिया गया। अगर फ़ोन “उपयोग में फोन” में नहीं दिखता, तो वायरलेस डीबगिंग की मुख्य स्क्रीन वाले पते से कनेक्ट करें।",
+      "s.conn.wifiPaired": "जोड़ दिया गया। अगर फ़ोन “उपयोग में फोन” में नहीं दिखता, तो वॉयरलेस डीबगिंग की मुख्य स्क्रीन वाले पते से कनेक्ट करें।",
       "s.conn.wifiConnected": "कनेक्ट हो गया। अगर कई फ़ोन दिख रहे हैं, तो “उपयोग में फोन” में यह फ़ोन चुनें।",
       "s.conn.wifiErr.address": "फ़ोन पर दिखाया गया IP पता और पोर्ट डालें, जैसे 192.168.1.20:37000।",
       "s.conn.wifiErr.code": "फ़ोन पर दिखाया गया छह अंकों का जोड़ने का कोड डालें।",
@@ -481,13 +481,13 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.conn.wifiErr.unreachable": "उस पते पर फ़ोन ने जवाब नहीं दिया। IP पता, पोर्ट और नेटवर्क जाँचें।",
       "s.conn.wifiErr.notPaired": "फ़ोन ने कनेक्शन अस्वीकार कर दिया। पहले इस कंप्यूटर को जोड़ें।",
       "s.conn.wifiErr.pairFailed": "जोड़ना विफल रहा। फ़ोन पर जोड़ने का नया कोड खोलें और जोड़ने वाला पोर्ट जाँचें।",
-      "s.conn.wifiErr.connectFailed": "कनेक्शन विफल रहा। वायरलेस डीबगिंग की मुख्य स्क्रीन पर पता और पोर्ट जाँचें।"
+      "s.conn.wifiErr.connectFailed": "कनेक्शन विफल रहा। वॉयरलेस डीबगिंग की मुख्य स्क्रीन पर पता और पोर्ट जाँचें।"
     }
   },
   "cs": {
     "strings": {
       "s.conn.wifiAdb": "ADB přes Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 nebo novější ve stejné síti jako tento počítač: otevřete Pro vývojáře › Bezdrátové ladění a klepněte na „Spárovat zařízení pomocí párovacího kódu“. Zadejte zobrazenou IP adresu, port a kód a pak se připojte pomocí IP adresy a portu přímo na obrazovce Bezdrátové ladění (jiný port). Připojený telefon je zařízení ADB stejně jako přes USB: vyberte ho v poli „Telefon k použití“ a Aktualizace nainstalují aplikaci přes Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 nebo novější ve stejné síti jako tento počítač: otevřete Pro vývojáře › Bezdrátové ladění a klepněte na „Párovat zařízení pomocí párovacího kódu“. Zadejte zobrazenou IP adresu, port a kód a pak se připojte pomocí IP adresy a portu přímo na obrazovce Bezdrátové ladění (jiný port). Připojený telefon je zařízení ADB stejně jako přes USB: vyberte ho v poli „Telefon k použití“ a Aktualizace nainstalují aplikaci přes Wi-Fi.",
       "s.conn.wifiPairAddress": "IP adresa a port pro párování",
       "s.conn.wifiPairCode": "Párovací kód",
       "s.conn.wifiPair": "Spárovat",
@@ -510,7 +510,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "ar": {
     "strings": {
       "s.conn.wifiAdb": "ADB عبر Wi-Fi",
-      "s.conn.wifiAdbHint": "Android 11 أو أحدث، وعلى الشبكة نفسها التي عليها هذا الكمبيوتر: افتح خيارات المطور › تصحيح الأخطاء اللاسلكي واضغط على «إقران الجهاز باستخدام رمز الإقران». أدخل عنوان IP والمنفذ والرمز المعروضة، ثم اتصل باستخدام عنوان IP والمنفذ الظاهرين في شاشة تصحيح الأخطاء اللاسلكي نفسها (منفذ آخر). الهاتف المتصل جهاز ADB مثل الهاتف المتصل عبر USB: اختره في «الهاتف المستخدم»، وستثبّت التحديثات التطبيق عبر Wi-Fi.",
+      "s.conn.wifiAdbHint": "Android 11 أو أحدث، وعلى الشبكة نفسها التي عليها هذا الكمبيوتر: افتح خيارات المطورين › تصحيح الأخطاء اللاسلكي واضغط على «إقران الجهاز باستخدام رمز الإقران». أدخل عنوان IP والمنفذ والرمز المعروضة، ثم اتصل باستخدام عنوان IP والمنفذ الظاهرين في شاشة تصحيح الأخطاء اللاسلكي نفسها (منفذ آخر). الهاتف المتصل جهاز ADB مثل الهاتف المتصل عبر USB: اختره في «الهاتف المستخدم»، وستثبّت التحديثات التطبيق عبر Wi-Fi.",
       "s.conn.wifiPairAddress": "عنوان IP والمنفذ للإقران",
       "s.conn.wifiPairCode": "رمز الإقران",
       "s.conn.wifiPair": "إقران",

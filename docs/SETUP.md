@@ -374,13 +374,15 @@ This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which 
 3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
    click **Connect**. Pairing often connects by itself; then the phone is listed already.
 
-The phone is then an adb device like one on USB: it is listed under **Phone to use** by its address (or by a name
-adb gives it), the agent sets up the panel on it, and **Updates** installs the app over Wi-Fi. If another phone is on
-USB at the same time, choose this one under **Phone to use** (or add the other under **Ignored USB devices**) so only
-the one you mean is set up and updated. Addresses must be IP addresses, not host names. The phone picks a new port
-each time Wireless debugging is turned on: connect again, and choose the phone again if you had chosen it by its old
-address (until then the agent uses no phone rather than another one). The pairing code is used once and never saved;
-adb keeps the pairing, which you can remove on the phone under *Paired devices*.
+The phone is then an adb device like one on USB: it is listed under **Phone to use** by its address (or by a name adb
+gives it), the agent sets up the panel on it, and **Updates** installs the app over Wi-Fi. If another phone is on USB
+at the same time, choose this one under **Phone to use** (or add the other under **Ignored USB devices**) so only the
+one you mean is set up and updated. After pairing, adb may list the same phone twice, by name and by address; choosing
+one of them under **Phone to use** keeps the other out. Addresses must be IP addresses on your network (or Tailscale),
+not host names. The phone picks a new port each time Wireless debugging is turned on: connect again, and choose the
+phone again if you had chosen it by its old address (until then the agent uses no phone rather than another one). The
+pairing code is used once and never saved; adb keeps the pairing, which you can remove on the phone under *Paired
+devices*.
 
 ## FAQ & troubleshooting
 
