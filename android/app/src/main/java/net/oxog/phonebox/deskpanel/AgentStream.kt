@@ -45,12 +45,22 @@ class AgentStream(
     }
 
     private val gate = Any()
+    private val retrySleep = RetrySleep()
     @Volatile private var running = false
     // each start() / stop() advances generation; a thread from an earlier one (still connecting or closing)
     // sees the change and ends without touching replacement state or firing post-stop callbacks
     @Volatile private var generation = 0
     @Volatile private var current: Closeable? = null
     private var thread: Thread? = null
+
+    /**
+     * Cuts short a backoff sleep when another request just reached the agent, so the live stream
+     * reconnects immediately instead of waiting out up to 30 s of backoff (#1035). No-op when open or stopped.
+     */
+    fun wake() {
+        if (!running || current != null) return
+        retrySleep.wake()
+    }
 
     fun start() {
         val worker: Thread
@@ -76,6 +86,7 @@ class AgentStream(
             thread = null
         }
         try { active?.close() } catch (_: Exception) {}
+        retrySleep.cancel()
         worker?.interrupt()
     }
 
@@ -109,6 +120,7 @@ class AgentStream(
             var failed = false
             var body: Closeable? = null
             try {
+                retrySleep.clearPending()
                 // the link asks for the id of the computer each attempt reaches (USB first, then Wi-Fi): they can differ
                 val reached = link.stream(path, readTimeoutMs) { computer -> eventIds?.get(computer) } ?: run { failed = true; throw java.io.IOException("offline") }
                 val route = reached.route
@@ -166,7 +178,37 @@ class AgentStream(
             else if (failed) synchronized(gate) { if (alive()) onFailure?.invoke(failedWith) }
             val wait = retryWait(opened, failedWith, failures, retryMinMs, retryMaxMs, refusedRetryMs)
             if (!opened) failures++
-            if (alive()) try { Thread.sleep(wait) } catch (_: InterruptedException) {}
+            if (alive()) retrySleep.sleep(wait, alive)
+        }
+    }
+
+    /** Interruptible backoff wait between reconnect attempts: [wake] cuts a sleep short without touching an open stream. */
+    internal class RetrySleep {
+        private val lock = Object()
+        @Volatile private var sleeping = false
+        private var wakePending = false
+
+        fun clearPending() { synchronized(lock) { wakePending = false } }
+
+        fun sleep(waitMs: Long, stillAlive: () -> Boolean) {
+            if (waitMs <= 0L || !stillAlive()) return
+            synchronized(lock) {
+                if (!stillAlive()) return
+                if (wakePending) { wakePending = false; return }
+                sleeping = true
+                try { lock.wait(waitMs) } catch (_: InterruptedException) {}
+                finally { sleeping = false; wakePending = false }
+            }
+        }
+
+        fun wake() {
+            synchronized(lock) {
+                if (sleeping) lock.notifyAll() else wakePending = true
+            }
+        }
+
+        fun cancel() {
+            synchronized(lock) { wakePending = false; lock.notifyAll() }
         }
     }
 

@@ -368,16 +368,22 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             bool? Bool(string key) => data.TryGetProperty(key, out var value)
                 ? value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null }
                 : null;
-            string IdStr(string legacy, string? adapter = null)
+            string IdStr(params string[] keys)
             {
-                foreach (var key in adapter is null ? new[] { prefix + legacy } : new[] { prefix + legacy, adapter })
+                foreach (var key in keys)
                 {
                     if (!data.TryGetProperty(key, out var value)) continue;
-                    if (value.ValueKind == JsonValueKind.String) return value.GetString() ?? "0";
-                    if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var n) && double.IsFinite(n))
+                    if (value.ValueKind == JsonValueKind.String)
+                    {
+                        var s = value.GetString();
+                        if (!string.IsNullOrWhiteSpace(s)) return s;
+                    }
+                    else if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var n) && double.IsFinite(n))
+                    {
                         return n.ToString(CultureInfo.InvariantCulture);
+                    }
                 }
-                return "0";
+                return "";
             }
             var title = Str("Title", "title");
             if (string.IsNullOrWhiteSpace(title)) { _macPositionKey = ""; return ((null, ""), MacSystemBackend.None); }
@@ -414,7 +420,16 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             var playing = explicitPlaying ?? (rawRate > 0);
             var playbackRate = MediaTimeline.NormalizePlaybackRate(playing ? rawRate : 0);
             var rawPosition = (long)(Math.Max(0, Num("ElapsedTime", "elapsedTime")) * 1000);
-            var positionKey = sourceKey + "\n" + IdStr("UniqueIdentifier", "uniqueIdentifier");
+            var uniqueId = IdStr(prefix + "UniqueIdentifier", "uniqueIdentifier");
+            var contentId = IdStr(prefix + "ContentItemIdentifier", "contentItemIdentifier");
+            var itemId = (uniqueId, contentId) switch
+            {
+                ("", "") => "0",
+                ("", _) => contentId,
+                (_, "") => uniqueId,
+                _ => uniqueId + "\n" + contentId,
+            };
+            var positionKey = sourceKey + "\n" + itemId;
             var now = sampledAt ?? DateTimeOffset.UtcNow;
             LastSampleTicks = System.Diagnostics.Stopwatch.GetTimestamp(); // the position is as of now, whatever the artwork below takes
             if (positionKey != _macPositionKey)

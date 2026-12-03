@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** #1035: the descriptor census names kinds and counts, never a path, and logs only as the count climbs. */
 class FdCensusTest {
@@ -74,5 +76,46 @@ class FdCensusTest {
         assertEquals(2000L, AgentStream.retryWait(false, 403, 5, 2000, max, 2000))  // the bridge switch is off
         // the defaults keep a fixed 2 s for the other streams
         assertEquals(2000L, AgentStream.retryWait(false, null, 6, 2000, 2000, 2000))
+    }
+
+    @Test
+    fun wakeCutsASleepingBackoffShortAndRemembersAnEarlyWake() {
+        val sleep = AgentStream.RetrySleep()
+        val started = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val worker = Thread {
+            started.countDown()
+            sleep.sleep(30_000L) { true }
+            finished.countDown()
+        }
+        worker.start()
+        assertTrue(started.await(2, TimeUnit.SECONDS))
+        Thread.sleep(50)
+        sleep.wake()
+        assertTrue(finished.await(2, TimeUnit.SECONDS))
+
+        // Calling wake() right before sleep() must not stall for 30 s.
+        sleep.wake()
+        val t0 = System.nanoTime()
+        sleep.sleep(30_000L) { true }
+        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
+        assertTrue("expected immediate return after early wake, got ${elapsedMs}ms", elapsedMs < 1_000)
+
+        // clearPending() discards an unused early wake so cancel() wakes the next sleep.
+        sleep.wake()
+        sleep.clearPending()
+        val entered = CountDownLatch(1)
+        val exited = CountDownLatch(1)
+        val worker2 = Thread {
+            entered.countDown()
+            sleep.sleep(30_000L) { true }
+            exited.countDown()
+        }
+        worker2.start()
+        assertTrue(entered.await(2, TimeUnit.SECONDS))
+        Thread.sleep(50)
+        assertEquals(1L, exited.count)
+        sleep.cancel()
+        assertTrue(exited.await(2, TimeUnit.SECONDS))
     }
 }

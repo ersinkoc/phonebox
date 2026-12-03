@@ -478,4 +478,23 @@ public sealed class MacMediaTests
         Assert.Equal("S2", pausedFallback.Item1?.Title);
         Assert.Equal("art-s", pausedFallback.Item2);
     }
+
+    [Fact]
+    public void AdapterJsonUsesContentItemIdentifierToResetPositionOnSameTitleTrackChange()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null };
+        var t0 = DateTimeOffset.UtcNow;
+        const string track1 = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"contentItemIdentifier":"item-1"}""";
+        const string track2 = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"contentItemIdentifier":"item-2"}""";
+        const string track2WithUnique = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"uniqueIdentifier":0,"contentItemIdentifier":"item-2"}""";
+        const string track3WithUnique = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"uniqueIdentifier":0,"contentItemIdentifier":"item-3"}""";
+
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track1, t0).Item1!.PosMs);
+        Assert.Equal(11_000, monitor.ReadMacSystemMedia(track1, t0.AddSeconds(10)).Item1!.PosMs);
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track2, t0.AddSeconds(10)).Item1!.PosMs);
+
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track2WithUnique, t0.AddSeconds(20)).Item1!.PosMs);
+        Assert.Equal(11_000, monitor.ReadMacSystemMedia(track2WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track3WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
+    }
 }

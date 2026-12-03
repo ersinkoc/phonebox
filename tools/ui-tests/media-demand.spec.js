@@ -25,9 +25,16 @@ async function open(page) {
   await page.evaluate(() => {
     const inner = window.fetch;
     window.mediaGets = 0;
+    window.failMediaGets = 0;
     window.fetch = (input, init = {}) => {
       const url = new URL(typeof input === 'string' ? input : input.url, location.href);
-      if (url.pathname.endsWith('/api/media') && (init.method || 'GET').toUpperCase() === 'GET') window.mediaGets++;
+      if (url.pathname.endsWith('/api/media') && (init.method || 'GET').toUpperCase() === 'GET') {
+        window.mediaGets++;
+        if (window.failMediaGets > 0) {
+          window.failMediaGets--;
+          return Promise.reject(new TypeError('transient agent failure'));
+        }
+      }
       return inner(input, init);
     };
   });
@@ -147,4 +154,56 @@ test('reconnecting out of unreachable night mode asks only once', async ({ page 
   await expect.poll(() => gets(page), { message: 'reconnecting out of unreachable night mode asks once' }).toBe(1);
   await page.clock.runFor(500);
   expect(await gets(page), 'reconnecting out of unreachable night mode must not double-fetch /api/media').toBe(1);
+});
+
+for (const phase of [100, 2000, 4500]) {
+  test(`failed forced refresh retries promptly across polling phase ${phase}ms`, async ({ page }) => {
+    await open(page);
+    await page.clock.runFor(phase);
+    await go(page, 1);
+    await page.evaluate(async () => {
+      const key = 'pb-demo-config';
+      const saved = JSON.parse(localStorage.getItem(key) || 'null') || {};
+      saved.night = { ...(saved.night || {}), enabled: false };
+      saved.display = { ...(saved.display || {}), nightWhenUnreachable: true, unreachableNightDelayMin: 1 };
+      localStorage.setItem(key, JSON.stringify(saved));
+      const m = await import('/panel/main.js');
+      m.cfg.night.enabled = false;
+      m.cfg.display.nightWhenUnreachable = true;
+      m.cfg.display.unreachableNightDelayMin = 1;
+      m.setOnline(false);
+      m.setNight(true);
+      window.mediaGets = 0;
+      window.failMediaGets = 1;
+    });
+    await page.evaluate(async () => (await import('/panel/main.js')).setOnline(true));
+    await expect.poll(() => gets(page), { message: 'single initial GET is sent on reconnect' }).toBe(1);
+    expect(await gets(page), 'failed initial forced refresh must not double-fetch immediately').toBe(1);
+    await page.clock.runFor(600);
+    await expect.poll(() => gets(page), { message: 'failed forced refresh retries within 600 ms regardless of poll phase' }).toBe(2);
+  });
+}
+
+test('failed forced refresh performs at most one bounded retry', async ({ page }) => {
+  await open(page);
+  await go(page, 1);
+  await page.evaluate(async () => {
+    const key = 'pb-demo-config';
+    const saved = JSON.parse(localStorage.getItem(key) || 'null') || {};
+    saved.night = { ...(saved.night || {}), enabled: false };
+    saved.display = { ...(saved.display || {}), nightWhenUnreachable: true, unreachableNightDelayMin: 1 };
+    localStorage.setItem(key, JSON.stringify(saved));
+    const m = await import('/panel/main.js');
+    m.cfg.night.enabled = false;
+    m.cfg.display.nightWhenUnreachable = true;
+    m.cfg.display.unreachableNightDelayMin = 1;
+    m.setOnline(false);
+    m.setNight(true);
+    window.mediaGets = 0;
+    window.failMediaGets = 10;
+  });
+  await page.evaluate(async () => (await import('/panel/main.js')).setOnline(true));
+  await expect.poll(() => gets(page)).toBe(1);
+  await page.clock.runFor(2000);
+  expect(await gets(page), 'retry must be bounded to one extra attempt instead of looping').toBe(2);
 });

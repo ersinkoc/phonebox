@@ -1153,17 +1153,31 @@ export const setMediaState = (m, fresh = true) => {
 // The state frame carries the agent's last media reading; it reads the players every second only while someone asks.
 // A Now playing or Synced lyrics widget on the page on screen asks every few seconds (#523: on macOS each reading
 // starts a process, so a panel that is merely on screen must not keep it reading).
-let mediaAsked = 0, mediaInflight = false;
-async function watchMedia(now = false) {
-  if (!online || idle() || nightOn || !pageOf('media') || mediaInflight) return;
+let mediaAsked = 0, mediaInflight = false, mediaRetryTimer = 0, mediaForcedInflight = false;
+function clearMediaRetry() { clearTimeout(mediaRetryTimer); mediaRetryTimer = 0; }
+async function watchMedia(now = false, retry = false) {
+  if (!online || idle() || nightOn || !pageOf('media')) { clearMediaRetry(); return; }
+  if (mediaInflight) {
+    if (now) mediaForcedInflight = true;
+    return;
+  }
   if (!now && Date.now() - mediaAsked < 4000) return;
+  clearMediaRetry();
   mediaAsked = Date.now();
   mediaInflight = true;
+  mediaForcedInflight = now;
+  let ok = false;
   try {
     const res = await api('/media');
     if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
-  } catch (_) {} finally {
+    ok = true;
+  } catch (_) {
+    mediaAsked = 0; // a failed read must not hold back the next scheduled tick or retry
+  } finally {
+    const shouldRetry = !ok && mediaForcedInflight && !retry && online && !idle() && !nightOn && pageOf('media');
     mediaInflight = false;
+    mediaForcedInflight = false;
+    if (shouldRetry) mediaRetryTimer = setTimeout(() => { mediaRetryTimer = 0; watchMedia(true, true); }, 500);
   }
 }
 // The background glow: the accent colour (Settings › Display), or the album art's colour while music plays.
@@ -3313,7 +3327,8 @@ export function setNight(on) {
   refreshBatteryReminder?.();
   if (!on) setTorch(false); // the flashlight belongs to the night screen and never outlasts it
   applyBrightness(true);
-  if (!on) watchMedia(true);
+  if (on) clearMediaRetry();
+  else watchMedia(true);
 }
 
 /** Turns AOD on (the night screen now, until turned off) or off (back to the page, like a tap on the night screen). */
@@ -3780,6 +3795,7 @@ export function setOnline(on) {
   if (on && changed) unreachableSince = 0;
   online = on;
   reconcileUnreachableNight();
+  if (!on && changed) clearMediaRetry();
   if (on && changed) watchMedia(true);
   if (changed) emit('state');
 }
