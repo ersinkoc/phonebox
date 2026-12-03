@@ -140,7 +140,7 @@ public static class WorkBuddyTasks
     /// <summary>The chat's task progress, or null when the chat has no task list or it holds no task this can read.
     /// <paramref name="titles"/> decides whether the running step's subject is carried: with it off the counts are
     /// still read and returned, because "3/7" needs the files and names nothing.</summary>
-    public static WorkBuddyProgress? For(string? sessionId, string? homeDir = null, bool titles = false)
+    public static WorkBuddyProgress? For(string? sessionId, string? homeDir = null, bool titles = false, bool steps = false)
     {
         if (string.IsNullOrWhiteSpace(sessionId)) return null;
         var home = homeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -151,12 +151,13 @@ public static class WorkBuddyTasks
         if (!WorkBuddyIds.Usable(sessionId)) return null;
 
         if (ListOf(home, sessionId) is not { } progress) return null;
-        // The steps and subject are kept in the cache beside the counts so that flipping the switch costs no
-        // re-parse; they are dropped here, the one place the value leaves for the phone.
-        if (!titles) return progress with { Current = null, Steps = [] };
-        // When titles are on, the subject is kept; the step names still have the subject clipped to MaxSubject.
-        // The Steps list is returned as-is (already clipped during Read).
-        return progress;
+        // The steps and subject are kept in the cache beside the counts so that flipping a switch costs no
+        // re-parse; they are dropped here, the one place the value leaves for the phone. The step list goes only
+        // when the row draws it (progressDetail compact or full, <paramref name="steps"/>): with it off the phone
+        // gets what it got before, the count and the running step. Without the names switch the list keeps each
+        // step's state and loses its subject, which is the part written in the chat.
+        var list = !steps ? [] : titles ? progress.Steps : progress.Steps.Select(st => st with { Subject = null }).ToList();
+        return progress with { Current = titles ? progress.Current : null, Steps = list };
     }
 
     /// <summary>

@@ -1009,23 +1009,24 @@ W.sessions = {
           // for a chat that has a list, so a row without one draws nothing rather than an empty "0/0" — a chat with
           // no plan is the ordinary case, not a state worth a line.
           const prog = s.tool === 'workbuddy' ? (D.work?.progress?.[s.id] || null) : null;
+          // compact: a per-step segment bar under the meta line, one segment per step in its state (the agent
+          // sends the states without the names when names are not shared); an older agent's frame has no list,
+          // and the bar then draws plain blocks
+          const bar = prog && detail === 'compact' && prog.total > 0 ? h('span', 'sess-steps sess-steps-bar',
+            prog.steps?.length ? prog.steps.map((st) => h('i', 'step-seg ' + st.status)) : Array.from({ length: Math.min(prog.total, 50) }, () => h('i', 'step-seg'))) : null;
+          // full: every step's name and status expanded under the meta line, in the list's own order
+          const list = prog && detail === 'full' && prog.steps?.length ? h('span', 'sess-steps sess-steps-list',
+            prog.steps.map((st) => h('span', 'sess-step ' + st.status,
+              h('span', 'sess-step-mark', st.status === 'completed' ? '✓' : st.status === 'in_progress' ? '◌' : '○'),
+              h('span', 'sess-step-subject', st.subject || '—')))) : null;
           const row = h('button', 'sess ' + s.status + (stale ? ' stale' : ''),
             h('span', 'st'), h('span', 'tl ' + s.tool, toolIcon(s.tool)),
+            // inside the name's column, so the bar and the list sit under the meta line across its width
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
               folderOf(s),
               [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
-              prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total }) + (detail === 'off' && prog.current ? ' · ' + prog.current : '') : '',
-            ].filter(Boolean).join(' · '))),
-            // compact: a per-step segment bar under the meta line. Segments of steps whose
-            // subject is not shared draw as plain blocks — a bar with no words still says "3 of 7".
-            prog && detail === 'compact' && prog.total > 0 ? h('span', 'sess-steps sess-steps-bar',
-              prog.steps?.length ? prog.steps.map((st) => h('i', 'step-seg ' + st.status)) : Array.from({ length: Math.min(prog.total, 50) }, () => h('i', 'step-seg'))) : null,
-            // full: every step's name and status expanded under the row, newest order kept
-            // (the list arrives file-order, which is the list's own order)
-            prog && detail === 'full' && prog.steps?.length ? h('span', 'sess-steps sess-steps-list',
-              prog.steps.map((st) => h('span', 'sess-step ' + st.status,
-                h('span', 'sess-step-mark', st.status === 'completed' ? '✓' : st.status === 'in_progress' ? '◌' : '○'),
-                h('span', 'sess-step-subject', st.subject || '—')))) : null,
+              prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total }) + (detail !== 'full' && prog.current ? ' · ' + prog.current : '') : '',
+            ].filter(Boolean).join(' · ')), bar, list),
             h('span', 'ds', shortDur(Date.now() - s.since)),
             stale ? h('span', 'stale-badge', tp('stale')) : null);
           row.type = 'button';

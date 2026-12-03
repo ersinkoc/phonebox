@@ -675,7 +675,7 @@ public sealed class WorkBuddyTasksTests : IDisposable
             {"subject":"Write the summary","status":"pending","id":"3"}
             """);
 
-        var progress = WorkBuddyTasks.For("steps", _home, titles: true);
+        var progress = WorkBuddyTasks.For("steps", _home, titles: true, steps: true);
         Assert.NotNull(progress);
         Assert.Equal(3, progress!.Value.Steps.Count);
         Assert.Equal("Read the spreadsheet", progress.Value.Steps[0].Subject);
@@ -694,9 +694,43 @@ public sealed class WorkBuddyTasksTests : IDisposable
             {"subject":"Read the spreadsheet","status":"completed","id":"1"}
             """);
 
-        var progress = WorkBuddyTasks.For("steps-off", _home, titles: false);
+        // the row draws no steps (progressDetail off): no list at all, whatever the names switch says
+        Assert.Empty(WorkBuddyTasks.For("steps-off", _home, titles: true)!.Value.Steps);
+        // the row draws them, names not shared: each step's state, never its subject
+        var progress = WorkBuddyTasks.For("steps-off", _home, titles: false, steps: true);
         Assert.NotNull(progress);
-        Assert.Empty(progress!.Value.Steps);
+        var step = Assert.Single(progress!.Value.Steps);
+        Assert.Null(step.Subject);
+        Assert.Equal("completed", step.Status);
+    }
+
+    [Theory]
+    [InlineData("off", false)]
+    [InlineData("compact", true)]
+    [InlineData("full", true)]
+    public void TheWorkDataCarriesTheStepListOnlyWhenTheRowDrawsIt(string detail, bool listed)
+    {
+        var dir = TaskDir("fixture");
+        File.WriteAllText(Path.Combine(dir, "1.json"), """
+            {"subject":"Read the spreadsheet","status":"completed","id":"1"}
+            """);
+        File.WriteAllText(Path.Combine(dir, "2.json"), """
+            {"subject":"Sum the quarter","status":"in_progress","id":"2"}
+            """);
+        var path = Path.Combine(_home, "detail-" + detail + ".json");
+        File.WriteAllText(path, "{\"workbuddy\":{\"sessions\":true,\"showProgress\":true,\"shareSessionTitles\":true,\"progressDetail\":\"" + detail + "\"}}");
+        var cfg = new ConfigStore(path);
+        var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance, cfg) { Sessions = [WorkRow()] };
+
+        var frame = WorkFeed.Build(monitor, GitHub(), cfg.Get().WorkBuddy, homeDir: _home);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(frame, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        // the panel reads the setting from the frame itself
+        Assert.Equal(detail, doc.RootElement.GetProperty("workbuddy").GetProperty("progressDetail").GetString());
+        var entry = doc.RootElement.GetProperty("progress").GetProperty("workbuddy:fixture");
+        Assert.Equal(listed ? 2 : 0, entry.GetProperty("steps").GetArrayLength());
+        // off is what #853 sent: the count and the running step, and "Read the spreadsheet" nowhere
+        Assert.Equal("Sum the quarter", entry.GetProperty("current").GetString());
+        Assert.Equal(listed, doc.RootElement.GetRawText().Contains("Read the spreadsheet"));
     }
 
     /// <summary>Step files are numbered, so "10" must come after "2": compared as text a long
@@ -709,7 +743,7 @@ public sealed class WorkBuddyTasksTests : IDisposable
             File.WriteAllText(Path.Combine(dir, $"{i}.json"),
                 $$"""{"subject":"Step {{i}}","status":"{{(i <= 10 ? "completed" : "pending")}}","id":"{{i}}"}""");
 
-        var progress = WorkBuddyTasks.For("numeric", _home, titles: true);
+        var progress = WorkBuddyTasks.For("numeric", _home, titles: true, steps: true);
         Assert.NotNull(progress);
         // text order would list 1, 10, 11, 12, 2, … and cap the list at the wrong tail
         Assert.Equal("Step 10", progress!.Value.Steps[9].Subject);
