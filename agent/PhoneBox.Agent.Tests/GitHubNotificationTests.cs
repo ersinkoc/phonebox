@@ -54,3 +54,29 @@ public sealed class GitHubNotificationTests
         Assert.Equal(shared, gh.NotesWanted);
     }
 }
+
+// #1181: only a GitHub widget on an enabled page (or an enabled Smart Stack child) with the option set to true asks for
+// the notification titles.
+public sealed class GitHubNotificationOptInTests
+{
+    private static AgentConfig Load(string json)
+    {
+        var dir = Directory.CreateTempSubdirectory("pb-ghnotes-optin-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "config.json");
+            File.WriteAllText(path, json);
+            return new ConfigStore(path).Get();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("""{"pages":[{"id":"h","enabled":true,"widgets":[]},{"id":"a","enabled":false,"widgets":[{"id":"g","type":"github","options":{"notifications":true}}]}]}""", false)]
+    [InlineData("""{"pages":[{"id":"a","enabled":true,"widgets":[{"id":"g","type":"github","options":{"notifications":"yes"}}]}]}""", false)]
+    [InlineData("""{"pages":[{"id":"a","enabled":true,"widgets":[{"id":"g","type":"github-stars","options":{"notifications":true}}]}]}""", false)]
+    [InlineData("""{"pages":[{"id":"a","enabled":true,"widgets":[{"id":"s","type":"stack","options":{"widgets":[{"id":"g","type":"github","enabled":false,"options":{"notifications":true}}]}}]}]}""", false)]
+    [InlineData("""{"pages":[{"id":"a","enabled":true,"widgets":[{"id":"s","type":"stack","options":{"widgets":[{"id":"g","type":"github","enabled":true,"options":{"notifications":true}}]}}]}]}""", true)]
+    public void OnlyAnEnabledGitHubWidgetWithTheOptionAsks(string json, bool wanted) =>
+        Assert.Equal(wanted, GitHubMonitor.NotesWantedBy(Load(json)));
+}

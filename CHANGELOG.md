@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- GitHub widget: a **List the unread notifications** option (off by default) lists the newest unread notifications
+  under the bell, with what they are about, why they came (translated) and how long ago; a tap on a pull request opens
+  it on the phone. Their titles reach the phone only while a widget has the option on; without it the phone still gets
+  the count only. In a short widget the pull request lists keep their rows and the notifications are left out (#1173,
+  #1181, [ibrahimiskandar](https://github.com/ibrahimiskandar)).
 - The tray icon and the macOS menu bar no longer say "waiting for phone" while the phone is connected over Wi-Fi only:
   they count a phone streaming over Wi-Fi or Tailscale as connected, like the settings page, and the tray menu says
   "Phone connected (Wi-Fi)" (#1161, report by [RickdoMasco](https://github.com/RickdoMasco)).

@@ -1168,12 +1168,16 @@ W.github = {
     const user = h('span', 'w-sum'), bell = h('span', 'gh-bell');
     const rc = h('b'), mc = h('b'), rev = h('div', 'gh-list'), mine = h('div', 'gh-list'), err = h('div', 'gh-err', tp('Waiting for GitHub data…'));
     // the unread notifications themselves (the bell only counts them)
-    const nc = h('b'), notes = h('div', 'gh-list'), noteSec = h('div', 'gh-sec', h('span', null, tp('Notifications')), nc);
+    const nc = h('b'), notes = h('div', 'gh-list'), noteSec = h('div', 'gh-sec', h('span', null, t('w.gh.notifications')), nc);
     const noteIcon = { PullRequest: '⤴', Issue: '◉', Release: '🏷', CheckSuite: '⚙', Discussion: '💬', Commit: '•' };
+    // GitHub's reason codes, each with its own label; a reason GitHub adds later shows nothing rather than English
+    const noteReason = { assign: 'assign', author: 'author', comment: 'comment', ci_activity: 'ci', invitation: 'invitation',
+      manual: 'manual', mention: 'mention', team_mention: 'teamMention', review_requested: 'review', approval_requested: 'approval',
+      security_alert: 'security', state_change: 'stateChange', subscribed: 'subscribed' };
     const noteRow = (n) => {
       const row = h('div', 'gh-pr', h('span', 'ci none', noteIcon[n.type] || '•'),
         h('span', 'rp', (n.repo.split('/')[1] || n.repo) + (n.number > 0 ? '#' + n.number : '')), h('span', 'tt', n.title));
-      if (n.reason) row.appendChild(h('span', 'rv', n.reason.replace(/_/g, ' ')));
+      if (noteReason[n.reason]) row.appendChild(h('span', 'rv', t('w.gh.reason.' + noteReason[n.reason])));
       if (n.updated > 0) { // when it last changed; nothing without a valid time
         const at = new Date(n.updated);
         const time = h('time', 'gh-ago', shortDur(Math.max(0, Date.now() - n.updated)));
@@ -1195,7 +1199,7 @@ W.github = {
         const g = D.work?.github;
         if (!g) return;
         // the list is the widget's own option (off by default); the agent sends no titles while no widget asks for them
-        const items = o.notifications ? g.notificationItems || [] : [];
+        const items = o?.notifications === true ? g.notificationItems || [] : [];
         // notifications get up to half the rows, and only rows the two pull request lists (one row each at least) leave
         // over: a short widget shows no notification rows rather than clipping its pull requests
         const withNotes = Math.floor((box.clientHeight - 118) / 25);
