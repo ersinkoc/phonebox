@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- OBS mixer widget: a **Fader layout** option, Horizontal (as before) or Vertical, with the audio mixers' upright
+  faders side by side (#1174, request by [Arianshabaani](https://github.com/Arianshabaani)).
 - The tray icon and the macOS menu bar no longer say "waiting for phone" while the phone is connected over Wi-Fi only:
   they count a phone streaming over Wi-Fi or Tailscale as connected, like the settings page, and the tray menu says
   "Phone connected (Wi-Fi)" (#1161, report by [RickdoMasco](https://github.com/RickdoMasco)).
