@@ -6,9 +6,11 @@ public sealed record ClipItem(int Id, string Text, int Chars, long At);
 /// Clipboard history widget: the last <see cref="MaxItems"/> texts copied on this computer, so the phone can put one back.
 /// Nothing is recorded unless a Clipboard history widget on an enabled page has "Remember what is copied" switched on
 /// (off by default); turning it off, or removing or hiding the widget, forgets the list. The texts are kept in memory
-/// only: never written to disk and never logged. A copy that Windows marks as private (password managers set
-/// ExcludeClipboardContentFromMonitorProcessing or CanIncludeInClipboardHistory = 0) is never taken. Pasting it into the
-/// window in front (Ctrl+V) is a second option of the widget, also off by default: it types on the computer.
+/// only: never written to disk and never logged. A copy that Windows marks as private
+/// (ExcludeClipboardContentFromMonitorProcessing, CanIncludeInClipboardHistory = 0 or Clipboard Viewer Ignore, which
+/// password managers that support them set) is never taken; a program that sets none of them is not recognised.
+/// Pasting into the window in front (Ctrl+V) is a second option of the tapped widget, also off by default: it types on
+/// the computer.
 /// Windows only for now: elsewhere the widget says so.
 /// </summary>
 public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistory> log) : BackgroundService
@@ -20,6 +22,10 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
     private readonly object _gate = new();
     private readonly List<ClipItem> _items = [];
     private int _nextId = 1;
+    /// <summary>Goes up on each <see cref="Clear"/>, so a copy read before the clear is not added after it.</summary>
+    private int _generation;
+
+    internal int Generation { get { lock (_gate) return _generation; } }
 
     private IEnumerable<WidgetConfig> Widgets() =>
         config.Get().Widgets(enabledPagesOnly: true).Where(w => w.Type == "clipboard");
@@ -27,8 +33,15 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
     /// <summary>Recording is on while a widget on an enabled page allows it.</summary>
     public bool Recording => OperatingSystem.IsWindows() && Widgets().Any(w => w.Bool("record") == true);
 
-    /// <summary>Putting an item back also pastes it, while a widget on an enabled page allows that.</summary>
-    internal bool PasteAllowed => Widgets().Any(w => w.Bool("record") == true && w.Bool("paste") == true);
+    /// <summary>
+    /// The tapped widget ("pageId/widgetId", see <see cref="PanelWidgets.Find"/>) on an enabled page this phone shows, when
+    /// its "Remember" option is on. No other clipboard widget counts: each widget's own options decide.
+    /// </summary>
+    internal static WidgetConfig? Tapped(AgentConfig c, string? deviceId, string? widget) =>
+        PanelWidgets.Find(c, deviceId, widget, "clipboard") is { } w && w.Bool("record") == true ? w : null;
+
+    /// <summary>Putting an item back also pastes it only when the tapped widget's own "paste" option is on.</summary>
+    internal static bool Pastes(WidgetConfig w) => w.Bool("record") == true && w.Bool("paste") == true;
 
     public IReadOnlyList<ClipItem> Snapshot()
     {
@@ -45,10 +58,12 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
         return next;
     }
 
-    internal void Remember(string text)
+    /// <summary>Adds a copy, unless the list was cleared since it was seen (<paramref name="generation"/>).</summary>
+    internal void Remember(string text, int? generation = null)
     {
         lock (_gate)
         {
+            if (generation is { } g && g != _generation) return;
             var next = Add(_items, text, _nextId, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (ReferenceEquals(next, _items)) return;
             _nextId++;
@@ -57,10 +72,10 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
         }
     }
 
-    public void Clear() { lock (_gate) _items.Clear(); }
+    public void Clear() { lock (_gate) { _items.Clear(); _generation++; } }
 
-    /// <summary>Puts an item back on the clipboard (and pastes it when the widget allows); false when it is gone.</summary>
-    public bool Use(int id)
+    /// <summary>Puts an item back on the clipboard (and pastes it when the tapped widget allows); false when it is gone.</summary>
+    public bool Use(int id, WidgetConfig tapped)
     {
         if (!Recording) return false;
         string? text;
@@ -69,7 +84,7 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
         try { Clipboard.SetText(text); }
         catch (Exception ex) { log.LogDebug("clipboard history: {Msg}", ex.Message); return false; } // never the text itself
 #if WINDOWS
-        if (PasteAllowed) { Thread.Sleep(80); KeySender.SendKeys("ctrl+v"); }
+        if (Pastes(tapped)) { Thread.Sleep(80); KeySender.SendKeys("ctrl+v"); }
 #endif
         return true;
     }
@@ -87,7 +102,8 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
             var first = seen == 0;
             seen = seq;
             if (first) continue; // only what is copied after recording starts, not what was on the clipboard before
-            if (ReadAllowedText() is { } text) Remember(text);
+            var generation = Generation; // a Clear() during the read below discards this copy
+            if (ReadAllowedText() is { } text) Remember(text, generation);
         }
 #else
         log.LogDebug("clipboard history: Windows only");

@@ -33,13 +33,41 @@ public sealed class ClipboardHistoryTests
     {
         Assert.False(With(null).Recording);                                      // no widget
         Assert.False(With(new() { ["title"] = "Clipboard" }).Recording);         // the default: off
-        Assert.False(With(new() { ["record"] = true }).PasteAllowed);            // recording does not paste
-        Assert.False(With(new() { ["record"] = false, ["paste"] = true }).PasteAllowed);
-        if (OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows()) Assert.True(With(new() { ["record"] = true }).Recording);
+    }
+
+    [Fact]
+    public void OnlyTheTappedWidgetsOwnOptionsAllowPuttingBackAndPasting()
+    {
+        var dir = Directory.CreateTempSubdirectory("pb-clip-").FullName;
+        var path = Path.Combine(dir, "config.json");
+        object W(string id, Dictionary<string, object> options) => new { id, type = "clipboard", x = 0, y = 0, w = 4, h = 4, options };
+        var widgets = new[]
         {
-            Assert.True(With(new() { ["record"] = true }).Recording);
-            Assert.True(With(new() { ["record"] = true, ["paste"] = true }).PasteAllowed);
-        }
+            W("plain", new() { ["record"] = true }),                         // records, never pastes
+            W("paste", new() { ["record"] = true, ["paste"] = true }),       // records and pastes
+            W("off", new() { ["record"] = false, ["paste"] = true }),        // paste without record: nothing
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(new { pages = new[] { new { id = "p", title = "p", enabled = true, widgets } } }));
+        var cfg = new ConfigStore(path).Get();
+        var plain = Assert.IsType<WidgetConfig>(ClipboardHistory.Tapped(cfg, null, "p/plain"));
+        Assert.False(ClipboardHistory.Pastes(plain)); // another widget pasting decides nothing for this one
+        Assert.True(ClipboardHistory.Pastes(Assert.IsType<WidgetConfig>(ClipboardHistory.Tapped(cfg, null, "p/paste"))));
+        Assert.Null(ClipboardHistory.Tapped(cfg, null, "p/off"));
+        Assert.Null(ClipboardHistory.Tapped(cfg, null, "p/missing"));
+        Assert.Null(ClipboardHistory.Tapped(cfg, null, null));
+    }
+
+    [Fact]
+    public void ACopyReadBeforeAClearIsNotAddedAfterIt()
+    {
+        var c = With(new() { ["record"] = true });
+        var before = c.Generation;
+        c.Clear();
+        c.Remember("read while clearing", before);
+        Assert.Empty(c.Snapshot());
+        c.Remember("copied after the clear", c.Generation);
+        Assert.Single(c.Snapshot());
     }
 
     [Fact]
@@ -50,6 +78,6 @@ public sealed class ClipboardHistoryTests
         var shown = Assert.Single(c.Snapshot());
         Assert.Equal(ClipboardHistory.ShownChars + 1, shown.Text.Length); // the start and an ellipsis
         Assert.Equal(1000, shown.Chars);
-        Assert.False(c.Use(99)); // an id that was never given out
+        Assert.False(c.Use(99, new WidgetConfig { Id = "c", Type = "clipboard" })); // an id that was never given out
     }
 }

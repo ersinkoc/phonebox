@@ -971,8 +971,11 @@ app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = 
 app.MapGet("/api/clipboard", (ClipboardHistory c) =>
     Results.Json(new { recording = c.Recording, windows = OperatingSystem.IsWindows(), items = c.Recording ? c.Snapshot() : [] }));
 app.MapPost("/api/clipboard/clear", (ClipboardHistory c) => { c.Clear(); return Results.Json(new { ok = true }); });
-app.MapPost("/api/clipboard/{id:int}", (int id, ClipboardHistory c) =>
-    c.Use(id) ? Results.Json(new { ok = true }) : Results.Json(new { error = "That copy is gone" }, statusCode: 404));
+// the tapped widget ("pageId/widgetId") decides: only its own options allow putting a copy back and pasting it
+app.MapPost("/api/clipboard/{id:int}", (int id, string? widget, HttpRequest req, ConfigStore cfg, ClipboardHistory c) =>
+    ClipboardHistory.Tapped(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget) is not { } tapped
+        ? Results.Json(new { error = "This widget doesn't remember copies" }, statusCode: 403)
+        : c.Use(id, tapped) ? Results.Json(new { ok = true }) : Results.Json(new { error = "That copy is gone" }, statusCode: 404));
 
 // Settings › Rules › Test: runs a rule's action once (the rule may be unsaved).
 app.MapPost("/api/rules/test", (RuleConfig rule, RuleEngine rules) =>

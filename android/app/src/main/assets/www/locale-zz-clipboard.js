@@ -18,7 +18,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "tr": {
     "catalog": {
       "Clipboard history": "Pano geçmişi",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Bilgisayarda kopyalanan son 10 metin (Windows); yalnızca bellekte tutulur, parola yöneticisinden asla alınmaz; yeniden kopyalamak için birine dokun. Sen açana kadar hiçbir şey kaydedilmez.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Bilgisayarda kopyalanan son 10 metin (Windows); yalnızca bellekte tutulur, Windows'un gizli olarak işaretlediği kopyalar atlanır. Yeniden kopyalamak için birine dokun. Sen açana kadar hiçbir şey kaydedilmez.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Bilgisayarda kopyalananları hatırla (yalnızca bellekte, sen kapatana kadar)",
       "Also paste it into the window in front after a tap": "Dokunduktan sonra öndeki pencereye de yapıştır"
     },
@@ -37,7 +37,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "de": {
     "catalog": {
       "Clipboard history": "Zwischenablage-Verlauf",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Die letzten 10 auf dem Computer kopierten Texte (Windows), nur im Speicher und nie aus einem Passwortmanager; tippe einen an, um ihn erneut zu kopieren. Nichts wird aufgezeichnet, bis du es einschaltest.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Die letzten 10 auf dem Computer kopierten Texte (Windows), nur im Arbeitsspeicher; Kopien, die Windows als privat markiert, werden übersprungen. Tippe auf einen, um ihn erneut zu kopieren. Nichts wird aufgezeichnet, bis du es einschaltest.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Merken, was auf dem Computer kopiert wird (nur im Speicher, bis du es ausschaltest)",
       "Also paste it into the window in front after a tap": "Nach dem Tippen auch in das Fenster im Vordergrund einfügen"
     },
@@ -56,7 +56,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "fr": {
     "catalog": {
       "Clipboard history": "Historique du presse-papiers",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Les 10 derniers textes copiés sur l’ordinateur (Windows), gardés en mémoire seulement et jamais depuis un gestionnaire de mots de passe ; touchez-en un pour le copier à nouveau. Rien n’est enregistré tant que vous ne l’activez pas.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Les 10 derniers textes copiés sur l’ordinateur (Windows), gardés en mémoire uniquement ; les copies que Windows marque comme privées sont ignorées. Touchez-en un pour le recopier. Rien n’est enregistré tant que vous ne l’activez pas.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Mémoriser ce qui est copié sur l’ordinateur (en mémoire seulement, jusqu’à ce que vous désactiviez)",
       "Also paste it into the window in front after a tap": "Le coller aussi dans la fenêtre au premier plan après un appui"
     },
@@ -75,7 +75,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "es": {
     "catalog": {
       "Clipboard history": "Historial del portapapeles",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Los 10 últimos textos copiados en el ordenador (Windows), solo en memoria y nunca de un gestor de contraseñas; toca uno para volver a copiarlo. No se guarda nada hasta que lo actives.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Los últimos 10 textos copiados en el ordenador (Windows), guardados solo en memoria; se omiten las copias que Windows marca como privadas. Toca uno para volver a copiarlo. No se registra nada hasta que lo actives.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Recordar lo que se copia en el ordenador (solo en memoria, hasta que lo desactives)",
       "Also paste it into the window in front after a tap": "Pegarlo también en la ventana en primer plano tras tocarlo"
     },
@@ -94,7 +94,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "it": {
     "catalog": {
       "Clipboard history": "Cronologia degli appunti",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Gli ultimi 10 testi copiati sul computer (Windows), tenuti solo in memoria e mai da un gestore di password; toccane uno per copiarlo di nuovo. Non viene registrato nulla finché non lo attivi.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Gli ultimi 10 testi copiati sul computer (Windows), tenuti solo in memoria; le copie che Windows segna come private vengono saltate. Tocca un testo per copiarlo di nuovo. Non viene registrato nulla finché non lo attivi.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Ricorda ciò che viene copiato sul computer (solo in memoria, finché non lo disattivi)",
       "Also paste it into the window in front after a tap": "Incollalo anche nella finestra in primo piano dopo il tocco"
     },
@@ -113,7 +113,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "pt": {
     "catalog": {
       "Clipboard history": "Histórico da área de transferência",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Os últimos 10 textos copiados no computador (Windows), guardados só em memória e nunca de um gestor de palavras-passe; toque num para o copiar de novo. Nada é registado até o ativar.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Os últimos 10 textos copiados no computador (Windows), guardados só em memória; as cópias que o Windows marca como privadas são ignoradas. Toque num para o copiar de novo. Nada é registado até o ativar.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Lembrar o que é copiado no computador (só em memória, até o desligar)",
       "Also paste it into the window in front after a tap": "Também colar na janela em primeiro plano depois de tocar"
     },
@@ -132,7 +132,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "pt-BR": {
     "catalog": {
       "Clipboard history": "Histórico da área de transferência",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Os últimos 10 textos copiados no computador (Windows), guardados só na memória e nunca de um gerenciador de senhas; toque em um para copiá-lo de novo. Nada é gravado até você ligar.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Os últimos 10 textos copiados no computador (Windows), guardados só na memória; cópias que o Windows marca como privadas são ignoradas. Toque em um para copiá-lo de novo. Nada é gravado até você ativar.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Lembrar o que é copiado no computador (só na memória, até você desligar)",
       "Also paste it into the window in front after a tap": "Também colar na janela em primeiro plano depois de tocar"
     },
@@ -151,7 +151,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "ro": {
     "catalog": {
       "Clipboard history": "Istoric clipboard",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Ultimele 10 texte copiate pe calculator (Windows), păstrate doar în memorie și niciodată dintr-un manager de parole; atinge unul ca să-l copiezi din nou. Nu se înregistrează nimic până nu îl pornești.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Ultimele 10 texte copiate pe calculator (Windows), păstrate doar în memorie; copiile pe care Windows le marchează ca private sunt omise. Atinge unul ca să-l copiezi din nou. Nimic nu se înregistrează până nu activezi.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Ține minte ce se copiază pe calculator (doar în memorie, până îl oprești)",
       "Also paste it into the window in front after a tap": "Lipește-l și în fereastra din prim-plan după atingere"
     },
@@ -170,7 +170,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "nl": {
     "catalog": {
       "Clipboard history": "Klembordgeschiedenis",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "De laatste 10 teksten die op de computer zijn gekopieerd (Windows), alleen in het geheugen en nooit uit een wachtwoordbeheerder; tik op een tekst om hem opnieuw te kopiëren. Er wordt niets bijgehouden tot je het aanzet.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "De laatste 10 teksten die op de computer zijn gekopieerd (Windows), alleen in het geheugen; kopieën die Windows als privé markeert, worden overgeslagen. Tik op een tekst om die opnieuw te kopiëren. Er wordt niets vastgelegd tot je het inschakelt.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Onthouden wat er op de computer wordt gekopieerd (alleen in het geheugen, tot je dit uitzet)",
       "Also paste it into the window in front after a tap": "Na een tik ook in het venster op de voorgrond plakken"
     },
@@ -189,7 +189,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "pl": {
     "catalog": {
       "Clipboard history": "Historia schowka",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Ostatnie 10 tekstów skopiowanych na komputerze (Windows), tylko w pamięci i nigdy z menedżera haseł; dotknij jednego, aby skopiować go ponownie. Nic nie jest zapisywane, dopóki tego nie włączysz.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Ostatnie 10 tekstów skopiowanych na komputerze (Windows), trzymanych tylko w pamięci; kopie, które Windows oznacza jako prywatne, są pomijane. Dotknij jednego, aby skopiować go ponownie. Nic nie jest zapisywane, dopóki tego nie włączysz.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Zapamiętuj, co jest kopiowane na komputerze (tylko w pamięci, dopóki tego nie wyłączysz)",
       "Also paste it into the window in front after a tap": "Po dotknięciu wklej też w okno na pierwszym planie"
     },
@@ -208,7 +208,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "ru": {
     "catalog": {
       "Clipboard history": "История буфера обмена",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Последние 10 текстов, скопированных на компьютере (Windows), только в памяти и никогда из менеджера паролей; нажмите на один, чтобы скопировать его снова. Ничего не записывается, пока вы это не включите.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Последние 10 текстов, скопированных на компьютере (Windows), только в памяти; копии, которые Windows помечает как личные, пропускаются. Нажмите на текст, чтобы скопировать его снова. Ничего не записывается, пока вы это не включите.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Запоминать то, что копируется на компьютере (только в памяти, пока вы это не выключите)",
       "Also paste it into the window in front after a tap": "После нажатия также вставлять в окно на переднем плане"
     },
@@ -227,7 +227,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "el": {
     "catalog": {
       "Clipboard history": "Ιστορικό προχείρου",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Τα τελευταία 10 κείμενα που αντιγράφηκαν στον υπολογιστή (Windows), μόνο στη μνήμη και ποτέ από διαχειριστή κωδικών· πάτησε ένα για να το αντιγράψεις ξανά. Τίποτα δεν καταγράφεται μέχρι να το ενεργοποιήσεις.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Τα τελευταία 10 κείμενα που αντιγράφηκαν στον υπολογιστή (Windows), μόνο στη μνήμη· τα αντίγραφα που τα Windows σημειώνουν ως ιδιωτικά παραλείπονται. Πάτησε ένα για να το αντιγράψεις ξανά. Τίποτα δεν καταγράφεται μέχρι να το ενεργοποιήσεις.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Να θυμάται τι αντιγράφεται στον υπολογιστή (μόνο στη μνήμη, μέχρι να το απενεργοποιήσεις)",
       "Also paste it into the window in front after a tap": "Επικόλληση και στο παράθυρο στο προσκήνιο μετά το πάτημα"
     },
@@ -246,7 +246,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "vi": {
     "catalog": {
       "Clipboard history": "Lịch sử khay nhớ tạm",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "10 đoạn văn bản được sao chép gần nhất trên máy tính (Windows), chỉ giữ trong bộ nhớ và không bao giờ lấy từ trình quản lý mật khẩu; chạm vào một đoạn để sao chép lại. Không ghi lại gì cho đến khi bạn bật lên.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "10 đoạn văn bản gần nhất được sao chép trên máy tính (Windows), chỉ giữ trong bộ nhớ; các bản sao Windows đánh dấu là riêng tư sẽ bị bỏ qua. Chạm vào một mục để sao chép lại. Không ghi lại gì cho đến khi bạn bật.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Ghi nhớ những gì được sao chép trên máy tính (chỉ trong bộ nhớ, cho đến khi bạn tắt)",
       "Also paste it into the window in front after a tap": "Cũng dán vào cửa sổ phía trước sau khi chạm"
     },
@@ -265,7 +265,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "zh": {
     "catalog": {
       "Clipboard history": "剪贴板历史",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "电脑上最近复制的 10 段文字（Windows），只保存在内存中，绝不读取密码管理器的内容；点按一段即可再次复制。在你开启之前不会记录任何内容。",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "电脑上最近复制的 10 段文字（Windows），只保存在内存中；Windows 标记为私密的复制内容会被跳过。点按一项即可再次复制。在你开启之前不会记录任何内容。",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "记住在电脑上复制的内容（仅保存在内存中，直到你关闭此项）",
       "Also paste it into the window in front after a tap": "点按后也粘贴到前台窗口"
     },
@@ -284,7 +284,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "ja": {
     "catalog": {
       "Clipboard history": "クリップボード履歴",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "コンピューターでコピーした最新10件のテキスト（Windows）。メモリ内だけに保持し、パスワードマネージャーからのコピーは記録しません。タップすると再びコピーされます。オンにするまで何も記録されません。",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "コンピューターで最近コピーした 10 件のテキスト（Windows）。メモリにのみ保持し、Windows が非公開としてマークしたコピーはスキップします。タップすると再びコピーします。オンにするまで何も記録されません。",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "コンピューターでコピーした内容を記憶する（メモリ内のみ、オフにするまで）",
       "Also paste it into the window in front after a tap": "タップ後に前面のウィンドウにも貼り付ける"
     },
@@ -303,7 +303,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "ko": {
     "catalog": {
       "Clipboard history": "클립보드 기록",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "컴퓨터에서 복사한 최근 텍스트 10개(Windows). 메모리에만 보관하고 비밀번호 관리자에서 복사한 내용은 저장하지 않습니다. 하나를 탭하면 다시 복사됩니다. 켜기 전에는 아무것도 기록하지 않습니다.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "컴퓨터에서 최근 복사한 텍스트 10개(Windows), 메모리에만 보관; Windows가 비공개로 표시한 복사본은 건너뜁니다. 하나를 탭하면 다시 복사합니다. 켜기 전까지는 아무것도 기록하지 않습니다.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "컴퓨터에서 복사한 내용 기억하기(메모리에만, 끌 때까지)",
       "Also paste it into the window in front after a tap": "탭한 뒤 앞에 있는 창에도 붙여넣기"
     },
@@ -322,7 +322,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "id": {
     "catalog": {
       "Clipboard history": "Riwayat papan klip",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "10 teks terakhir yang disalin di komputer (Windows), hanya disimpan di memori dan tidak pernah dari pengelola kata sandi; ketuk salah satu untuk menyalinnya lagi. Tidak ada yang dicatat sampai Anda menyalakannya.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "10 teks terakhir yang disalin di komputer (Windows), hanya disimpan di memori; salinan yang ditandai Windows sebagai pribadi dilewati. Ketuk salah satu untuk menyalinnya lagi. Tidak ada yang direkam sampai kamu menyalakannya.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Ingat apa yang disalin di komputer (hanya di memori, sampai Anda mematikannya)",
       "Also paste it into the window in front after a tap": "Tempel juga ke jendela di depan setelah diketuk"
     },
@@ -341,7 +341,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "th": {
     "catalog": {
       "Clipboard history": "ประวัติคลิปบอร์ด",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "ข้อความ 10 รายการล่าสุดที่คัดลอกบนคอมพิวเตอร์ (Windows) เก็บไว้ในหน่วยความจำเท่านั้นและไม่รับจากโปรแกรมจัดการรหัสผ่าน แตะรายการเพื่อคัดลอกอีกครั้ง จะไม่บันทึกอะไรจนกว่าคุณจะเปิดใช้",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "ข้อความ 10 รายการล่าสุดที่คัดลอกบนคอมพิวเตอร์ (Windows) เก็บไว้ในหน่วยความจำเท่านั้น ข้ามสำเนาที่ Windows ทำเครื่องหมายว่าเป็นส่วนตัว แตะรายการเพื่อคัดลอกอีกครั้ง จะไม่มีการบันทึกจนกว่าคุณจะเปิด",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "จำสิ่งที่คัดลอกบนคอมพิวเตอร์ (ในหน่วยความจำเท่านั้น จนกว่าคุณจะปิด)",
       "Also paste it into the window in front after a tap": "วางลงในหน้าต่างด้านหน้าด้วยหลังจากแตะ"
     },
@@ -360,7 +360,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "uk": {
     "catalog": {
       "Clipboard history": "Історія буфера обміну",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Останні 10 текстів, скопійованих на комп’ютері (Windows), лише в пам’яті й ніколи з менеджера паролів; торкніться одного, щоб скопіювати його знову. Нічого не записується, доки ви це не ввімкнете.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Останні 10 текстів, скопійованих на комп’ютері (Windows), лише в пам’яті; копії, які Windows позначає як приватні, пропускаються. Торкніться тексту, щоб скопіювати його знову. Нічого не записується, доки ви це не ввімкнете.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Запам’ятовувати те, що копіюється на комп’ютері (лише в пам’яті, доки ви це не вимкнете)",
       "Also paste it into the window in front after a tap": "Після дотику також вставляти у вікно на передньому плані"
     },
@@ -379,7 +379,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "hi": {
     "catalog": {
       "Clipboard history": "क्लिपबोर्ड इतिहास",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "कंप्यूटर पर कॉपी किए गए आख़िरी 10 टेक्स्ट (Windows), सिर्फ़ मेमोरी में रखे जाते हैं और पासवर्ड मैनेजर से कभी नहीं; किसी पर टैप करके उसे फिर से कॉपी करें। जब तक आप इसे चालू नहीं करते, कुछ भी रिकॉर्ड नहीं होता।",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "कंप्यूटर पर कॉपी किए गए आख़िरी 10 टेक्स्ट (Windows), सिर्फ़ मेमोरी में; जिन कॉपी को Windows निजी के रूप में चिह्नित करता है, वे छोड़ दी जाती हैं। किसी एक पर टैप करके उसे फिर से कॉपी करें। जब तक आप इसे चालू नहीं करते, कुछ भी रिकॉर्ड नहीं होता।",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "कंप्यूटर पर कॉपी की गई चीज़ें याद रखें (सिर्फ़ मेमोरी में, जब तक आप इसे बंद न करें)",
       "Also paste it into the window in front after a tap": "टैप के बाद सामने वाली विंडो में पेस्ट भी करें"
     },
@@ -398,7 +398,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "cs": {
     "catalog": {
       "Clipboard history": "Historie schránky",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "Posledních 10 textů zkopírovaných na počítači (Windows), jen v paměti a nikdy ze správce hesel; klepnutím na jeden ho zkopírujete znovu. Nic se nezaznamenává, dokud to nezapnete.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Posledních 10 textů zkopírovaných v počítači (Windows), jen v paměti; kopie, které Windows označí jako soukromé, se přeskočí. Klepnutím text znovu zkopírujete. Dokud to nezapnete, nic se nezaznamenává.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "Pamatovat si, co se na počítači kopíruje (jen v paměti, dokud to nevypnete)",
       "Also paste it into the window in front after a tap": "Po klepnutí vložit také do okna v popředí"
     },
@@ -417,7 +417,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "ar": {
     "catalog": {
       "Clipboard history": "سجل الحافظة",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "آخر 10 نصوص نُسخت على الكمبيوتر (Windows)، تُحفظ في الذاكرة فقط ولا تُؤخذ أبدًا من مدير كلمات المرور؛ اضغط على أحدها لنسخه مجددًا. لا يُسجَّل شيء حتى تشغّله.",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "آخر 10 نصوص منسوخة على الكمبيوتر (Windows)، في الذاكرة فقط؛ يتم تخطي النسخ التي يضع عليها Windows علامة خاصة. اضغط على أحدها لنسخه مرة أخرى. لا يُسجَّل شيء حتى تفعّله.",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "تذكُّر ما يُنسخ على الكمبيوتر (في الذاكرة فقط، حتى توقفه)",
       "Also paste it into the window in front after a tap": "اللصق أيضًا في النافذة الأمامية بعد الضغط"
     },
@@ -436,7 +436,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "zh-Hant": {
     "catalog": {
       "Clipboard history": "剪貼簿記錄",
-      "The last 10 texts copied on the computer (Windows), kept in memory only and never from a password manager; tap one to copy it again. Nothing is recorded until you switch it on.": "電腦上最近複製的 10 段文字（Windows），只保存在記憶體中，絕不讀取密碼管理員的內容；點一下即可再次複製。在你開啟之前不會記錄任何內容。",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "電腦上最近複製的 10 段文字（Windows），只保存在記憶體中；Windows 標記為私密的複製內容會被略過。點一下即可再次複製。在你開啟之前不會記錄任何內容。",
       "Remember what is copied on the computer (kept in memory only, until you turn this off)": "記住在電腦上複製的內容（僅保存在記憶體中，直到你關閉此項）",
       "Also paste it into the window in front after a tap": "點按後也貼到前景視窗"
     },
