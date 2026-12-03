@@ -1071,6 +1071,15 @@
     ]);
     if (path === '/api/network/adapters') return json([{ name: 'Ethernet', description: 'Intel(R) Ethernet Controller I225-V', auto: true },
       { name: 'Wi-Fi', description: 'Intel(R) Wi-Fi 6E AX211 160MHz', auto: true }, { name: 'WireGuard', description: 'WireGuard Tunnel', auto: false }]);
+    // ClipboardHistory: the demo plays a widget whose "Remember" option is on, with a few copies
+    if (path === '/api/clipboard' && method === 'GET') {
+      const n = Date.now();
+      return json({ recording: true, windows: true, items: [
+        { id: 3, text: 'git push origin feature/login', chars: 29, at: n - 40e3 },
+        { id: 2, text: 'https://example.com/docs/getting-started', chars: 40, at: n - 6 * 60e3 },
+        { id: 1, text: 'Meeting moved to 15:30, same room.', chars: 34, at: n - 52 * 60e3 }] });
+    }
+    if (path.startsWith('/api/clipboard') && method === 'POST') return json({ ok: true });
     if (path === '/api/batteries') return json({ devices: [
       { name: 'WH-1000XM5', level: 64, kind: 'headphones', charging: null },
       { name: 'MX Master 3S', level: 85, kind: 'mouse', charging: null },

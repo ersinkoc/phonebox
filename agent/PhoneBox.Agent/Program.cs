@@ -142,6 +142,7 @@ builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
 AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
+AddMonitor<ClipboardHistory>(builder.Services);
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -965,6 +966,13 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));
+
+// Clipboard history widget: the texts copied while a widget allows recording (memory only); the phone picks one by id
+app.MapGet("/api/clipboard", (ClipboardHistory c) =>
+    Results.Json(new { recording = c.Recording, windows = OperatingSystem.IsWindows(), items = c.Recording ? c.Snapshot() : [] }));
+app.MapPost("/api/clipboard/clear", (ClipboardHistory c) => { c.Clear(); return Results.Json(new { ok = true }); });
+app.MapPost("/api/clipboard/{id:int}", (int id, ClipboardHistory c) =>
+    c.Use(id) ? Results.Json(new { ok = true }) : Results.Json(new { error = "That copy is gone" }, statusCode: 404));
 
 // Settings › Rules › Test: runs a rule's action once (the rule may be unsaved).
 app.MapPost("/api/rules/test", (RuleConfig rule, RuleEngine rules) =>
