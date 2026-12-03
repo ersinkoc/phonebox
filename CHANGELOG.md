@@ -6,6 +6,10 @@
   or extension, in one line over a dark strip at the bottom of the photo; for an Immich album it is the original file
   name. The name reaches the phone only for a widget with the option on, one photo at a time (#1193, request by
   [mheyerda135](https://github.com/mheyerda135)).
+- macOS: an account under **Other Claude Code accounts** gets its quota card again. Claude Code keeps that folder's
+  sign-in in a Keychain item of its own (`Claude Code-credentials-` and a hash of the folder path), not in
+  `.credentials.json`, so the card always said there was no sign-in (#1189, report and cause by
+  [ccspart2](https://github.com/ccspart2)).
 - Stopwatch: the fraction counts smoothly and shows hundredths (0:00.00) instead of tenths that jumped by two or three
   at a time; an e-ink panel keeps tenths (#1196, report by [Maher-W](https://github.com/Maher-W)).
 
