@@ -1114,6 +1114,11 @@ public class ControlsSideConfigTests
     [InlineData("""{"display":{"controlsTop":true,"controlsSide":"right"}}""", "right")]
     [InlineData("""{"display":{"controlsSide":"top"}}""", "none")]
     [InlineData("""{"display":{"controlsSide":null}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":0}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":true}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":{"side":"left"}}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":["left"]}}""", "none")]
+    [InlineData("""{"display":{"controlsTop":true,"controlsSide":0}}""", "none")]
     public void ASideThePanelDoesNotKnowIsSavedAsNone(string inputJson, string side)
     {
         var path = Path.Combine(Path.GetTempPath(), $"phonebox-controls-{Guid.NewGuid():N}.json");
@@ -1123,6 +1128,8 @@ public class ControlsSideConfigTests
             var store = new ConfigStore(path);
             Assert.Null(store.Save(inputJson));
             Assert.Equal(side, store.Get().Display.ControlsSide);
+            // a value the panel does not know must not stop the rest of the file from loading
+            Assert.Equal(inputJson.Contains("\"controlsTop\":true"), store.Get().Display.ControlsTop);
         }
         finally
         {

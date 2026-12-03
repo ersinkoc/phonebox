@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›
+  **Page dots and the Allow / Deny buttons on a side of the screen**), for a phone on a stand whose bottom edge is hard
+  to reach. Off by default; a side wins over "at the top", which settings then grey out (#1116, #1182,
+  [Varucard](https://github.com/Varucard)).
 - The tray icon and the macOS menu bar no longer say "waiting for phone" while the phone is connected over Wi-Fi only:
   they count a phone streaming over Wi-Fi or Tailscale as connected, like the settings page, and the tray menu says
   "Phone connected (Wi-Fi)" (#1161, report by [RickdoMasco](https://github.com/RickdoMasco)).

@@ -85,3 +85,19 @@ test('a page bar opened by a touch opens on the same side', async ({ page }) => 
   const bar = await page.locator('#dots').boundingBox();
   expect(bar.x + bar.width).toBeGreaterThan(780);
 });
+
+test('settings grey out "at the top" while a side is chosen, since the side wins', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({
+    display: { language: 'en', theme: 'default', controlsTop: true, controlsSide: 'left' }, pages: [] })));
+  await page.goto('/settings/#general');
+  const top = page.locator('[data-bind="display.controlsTop"]');
+  const side = page.locator('[data-bind="display.controlsSide"]');
+  await expect(side).toHaveValue('left');
+  await expect(top).toBeChecked(); // kept as saved: it applies again once the side is set back to none
+  await expect(top).toBeDisabled();
+  await side.selectOption('none');
+  await expect(top).toBeEnabled();
+  await side.selectOption('right');
+  await expect(top).toBeDisabled();
+});
