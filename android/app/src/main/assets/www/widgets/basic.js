@@ -1169,6 +1169,7 @@ W.github = {
     const rc = h('b'), mc = h('b'), rev = h('div', 'gh-list'), mine = h('div', 'gh-list'), err = h('div', 'gh-err', tp('Waiting for GitHub data…'));
     // the unread notifications themselves (the bell only counts them)
     const nc = h('b'), notes = h('div', 'gh-list'), noteSec = h('div', 'gh-sec', h('span', null, t('w.gh.notifications')), nc);
+    noteSec.style.display = notes.style.display = 'none'; // until an update has notification rows to show
     const noteIcon = { PullRequest: '⤴', Issue: '◉', Release: '🏷', CheckSuite: '⚙', Discussion: '💬', Commit: '•' };
     // GitHub's reason codes, each with its own label; a reason GitHub adds later shows nothing rather than English
     const noteReason = { assign: 'assign', author: 'author', comment: 'comment', ci_activity: 'ci', invitation: 'invitation',
