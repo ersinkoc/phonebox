@@ -166,9 +166,6 @@
       'w.lyrics.instrumental': 'Instrumental',
       'w.lyrics.plain': 'These lyrics are not timed',
       'w.lyrics.noPosition': 'This player doesn’t report the position, so the lines can’t follow the song',
-      'w.lyrics.translate': 'Translate lyrics',
-      'w.lyrics.translating': 'Translating lyrics…',
-      'w.lyrics.translateError': 'Translation is unavailable. Try again.',
       'w.dictate.listening': 'Listening…',
       'w.dictate.sent': 'Typed on the computer',
       'w.dictate.noMatch': 'Didn’t catch that. Tap to try again',
@@ -1339,9 +1336,6 @@
       'w.lyrics.instrumental': 'Enstrümantal',
       'w.lyrics.plain': 'Bu sözler zamanlanmamış',
       'w.lyrics.noPosition': 'Bu oynatıcı konumu bildirmiyor, bu yüzden satırlar şarkıyı takip edemiyor',
-      'w.lyrics.translate': 'Şarkı sözlerini çevir',
-      'w.lyrics.translating': 'Şarkı sözleri çevriliyor…',
-      'w.lyrics.translateError': 'Çeviri alınamadı. Tekrar deneyin.',
       'w.dictate.listening': 'Dinleniyor…',
       'w.dictate.sent': 'Bilgisayarda yazıldı',
       'w.dictate.noMatch': 'Anlaşılamadı. Tekrar denemek için dokunun',
@@ -16010,6 +16004,48 @@
   for (const [lang, labels] of Object.entries(batteryReminders)) {
     const strings = STRINGS[lang] || (STRINGS[lang] = {});
     reminderKeys.forEach((key, index) => { strings[key] = labels[index]; });
+  }
+
+  const lyricsTranslation = {
+    en: ['Translate lyrics', 'Translating lyrics…', 'Translation is unavailable. Try again.', 'Translate lyrics (sends lyrics to Google Translate when tapped)', 'Translation language', 'Select a language'],
+    tr: ['Şarkı sözlerini çevir', 'Şarkı sözleri çevriliyor…', 'Çeviri alınamadı. Tekrar deneyin.', 'Şarkı sözlerini çevir (düğmeye basınca sözleri Google Çeviri’ye gönderir)', 'Çeviri dili', 'Dil seçin'],
+    de: ['Liedtext übersetzen', 'Liedtext wird übersetzt …', 'Übersetzung nicht verfügbar. Bitte erneut versuchen.', 'Liedtext übersetzen (sendet den Text beim Tippen an Google Übersetzer)', 'Zielsprache', 'Sprache auswählen'],
+    fr: ['Traduire les paroles', 'Traduction des paroles…', 'Traduction indisponible. Réessayez.', 'Traduire les paroles (envoie les paroles à Google Traduction lors de l’appui)', 'Langue de traduction', 'Choisir une langue'],
+    es: ['Traducir la letra', 'Traduciendo la letra…', 'No se pudo traducir. Inténtalo de nuevo.', 'Traducir la letra (al pulsar, se envía la letra al Traductor de Google)', 'Idioma de traducción', 'Seleccionar un idioma'],
+    it: ['Traduci il testo', 'Traduzione del testo…', 'Traduzione non disponibile. Riprova.', 'Traduci il testo (al tocco invia il testo a Google Traduttore)', 'Lingua di traduzione', 'Seleziona una lingua'],
+    pt: ['Traduzir a letra', 'A traduzir a letra…', 'A tradução não está disponível. Tente novamente.', 'Traduzir a letra (envia a letra para o Google Tradutor ao tocar)', 'Idioma da tradução', 'Selecionar um idioma'],
+    'pt-BR': ['Traduzir a letra', 'Traduzindo a letra…', 'Tradução indisponível. Tente novamente.', 'Traduzir a letra (envia a letra para o Google Tradutor ao tocar)', 'Idioma da tradução', 'Selecione um idioma'],
+    ro: ['Tradu versurile', 'Se traduc versurile…', 'Traducerea nu este disponibilă. Încearcă din nou.', 'Tradu versurile (la apăsare, trimite versurile către Google Traducere)', 'Limba traducerii', 'Alege o limbă'],
+    nl: ['Songtekst vertalen', 'Songtekst vertalen…', 'Vertaling niet beschikbaar. Probeer het opnieuw.', 'Songtekst vertalen (stuurt de tekst bij tikken naar Google Translate)', 'Doeltaal', 'Kies een taal'],
+    pl: ['Przetłumacz tekst piosenki', 'Tłumaczenie tekstu piosenki…', 'Tłumaczenie jest niedostępne. Spróbuj ponownie.', 'Przetłumacz tekst piosenki (dotknięcie wysyła tekst do Tłumacza Google)', 'Język tłumaczenia', 'Wybierz język'],
+    ru: ['Перевести текст песни', 'Перевод текста песни…', 'Перевод недоступен. Попробуйте снова.', 'Перевести текст песни (при нажатии текст отправляется в Google Переводчик)', 'Язык перевода', 'Выберите язык'],
+    el: ['Μετάφραση στίχων', 'Μετάφραση στίχων σε εξέλιξη…', 'Η μετάφραση δεν είναι διαθέσιμη. Δοκιμάστε ξανά.', 'Μετάφραση στίχων (με το πάτημα στέλνει τους στίχους στη Μετάφραση Google)', 'Γλώσσα μετάφρασης', 'Επιλέξτε γλώσσα'],
+    vi: ['Dịch lời bài hát', 'Đang dịch lời bài hát…', 'Không dịch được. Hãy thử lại.', 'Dịch lời bài hát (gửi lời bài hát đến Google Dịch khi chạm)', 'Ngôn ngữ đích', 'Chọn ngôn ngữ'],
+    zh: ['翻译歌词', '正在翻译歌词…', '暂时无法翻译，请重试。', '翻译歌词（点按时将歌词发送给 Google 翻译）', '翻译语言', '选择语言'],
+    ja: ['歌詞を翻訳', '歌詞を翻訳中…', '翻訳できませんでした。もう一度お試しください。', '歌詞を翻訳（タップすると歌詞を Google 翻訳に送信）', '翻訳先の言語', '言語を選択'],
+    ko: ['가사 번역', '가사를 번역하는 중…', '번역할 수 없습니다. 다시 시도하세요.', '가사 번역(누르면 가사를 Google 번역으로 전송)', '번역 언어', '언어 선택'],
+    id: ['Terjemahkan lirik', 'Menerjemahkan lirik…', 'Terjemahan tidak tersedia. Coba lagi.', 'Terjemahkan lirik (mengirim lirik ke Google Terjemahan saat diketuk)', 'Bahasa tujuan', 'Pilih bahasa'],
+    th: ['แปลเนื้อเพลง', 'กำลังแปลเนื้อเพลง…', 'ไม่สามารถแปลได้ โปรดลองอีกครั้ง', 'แปลเนื้อเพลง (ส่งเนื้อเพลงไปยัง Google แปลภาษาเมื่อแตะ)', 'ภาษาที่ต้องการแปล', 'เลือกภาษา'],
+    uk: ['Перекласти текст пісні', 'Перекладаємо текст пісні…', 'Переклад недоступний. Спробуйте ще раз.', 'Перекласти текст пісні (натискання надсилає текст у Google Перекладач)', 'Мова перекладу', 'Виберіть мову'],
+    hi: ['गीत के बोल का अनुवाद करें', 'गीत के बोल का अनुवाद हो रहा है…', 'अनुवाद उपलब्ध नहीं है। फिर से कोशिश करें।', 'गीत के बोल का अनुवाद करें (टैप करने पर बोल Google अनुवाद को भेजे जाते हैं)', 'अनुवाद की भाषा', 'भाषा चुनें'],
+    cs: ['Přeložit text písně', 'Překládání textu písně…', 'Překlad není dostupný. Zkuste to znovu.', 'Přeložit text písně (klepnutím odešlete text do Překladače Google)', 'Jazyk překladu', 'Vyberte jazyk'],
+    ar: ['ترجمة كلمات الأغنية', 'جارٍ ترجمة كلمات الأغنية…', 'الترجمة غير متاحة. حاول مرة أخرى.', 'ترجمة كلمات الأغنية (يؤدي النقر إلى إرسال الكلمات إلى ترجمة Google)', 'لغة الترجمة', 'اختر لغة'],
+    'zh-Hant': ['翻譯歌詞', '正在翻譯歌詞…', '目前無法翻譯，請再試一次。', '翻譯歌詞（輕觸時會將歌詞傳送至 Google 翻譯）', '翻譯語言', '選擇語言'],
+  };
+  for (const [lang, [button, loading, error, toggle, language, select]] of Object.entries(lyricsTranslation)) {
+    Object.assign(STRINGS[lang], {
+      'w.lyrics.translate': button, 'w.lyrics.translating': loading, 'w.lyrics.translateError': error,
+    });
+    const catalog = CATALOG[lang] || (CATALOG[lang] = {});
+    Object.assign(catalog, {
+      'Translate lyrics (sends lyrics to Google Translate when tapped)': toggle,
+      'Translation language': language,
+      'Select a language': select,
+    });
+    // The settings picker uses the language's own name, just like the interface language picker.
+    for (const { nativeName } of LANGUAGES) {
+      if (!(nativeName in catalog)) catalog[nativeName] = nativeName;
+    }
   }
 
   // These widget formats also need translations for locales whose other panel entries were loaded above.
