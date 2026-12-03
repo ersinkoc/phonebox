@@ -16,6 +16,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     public MediaSnapshot? Snapshot() => _snap;
     /// <summary>The same as Snapshot here: Windows hears about changes, it does not poll (see Unix/MediaMonitor).</summary>
     public MediaSnapshot? Peek() => _snap;
+    /// <summary>Same as Snapshot here: Windows pushes changes rather than waking an idle poller (see Unix/MediaMonitor).</summary>
+    public Task<MediaSnapshot?> SnapshotFreshAsync(CancellationToken ct = default) => Task.FromResult(_snap);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

@@ -48,4 +48,13 @@ public sealed class MediaPollingTests
         monitor.Snapshot();
         Assert.True(monitor.ReadingDue);
     }
+
+    [Fact]
+    public async Task SnapshotFreshAsyncWakesIdleMonitorAndReturns()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null };
+        Assert.False(monitor.ReadingDue);
+        await monitor.SnapshotFreshAsync();
+        Assert.True(monitor.ReadingDue);
+    }
 }

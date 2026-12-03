@@ -3310,6 +3310,7 @@ export function setNight(on) {
   refreshBatteryReminder?.();
   if (!on) setTorch(false); // the flashlight belongs to the night screen and never outlasts it
   applyBrightness(true);
+  if (!on) watchMedia(true);
 }
 
 /** Turns AOD on (the night screen now, until turned off) or off (back to the page, like a tap on the night screen). */
@@ -3776,6 +3777,7 @@ export function setOnline(on) {
   if (on && changed) unreachableSince = 0;
   online = on;
   reconcileUnreachableNight();
+  if (on && changed) watchMedia(true);
   if (changed) emit('state');
 }
 

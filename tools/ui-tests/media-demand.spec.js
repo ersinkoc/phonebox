@@ -102,3 +102,31 @@ test('the fresh reading reaches the Now playing widget', async ({ page }) => {
   await page.clock.runFor(6000);
   await expect(media).toContainText(after);
 });
+
+test('coming online on a home page with a media widget asks at once', async ({ page }) => {
+  await page.addInitScript(() => {
+    let inner = window.fetch.bind(window);
+    window.mediaGets = 0;
+    const wrapped = (input, init = {}) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (url.pathname.endsWith('/api/media') && (init.method || 'GET').toUpperCase() === 'GET') window.mediaGets++;
+      return inner(input, init);
+    };
+    Object.defineProperty(window, 'fetch', { configurable: true, get: () => wrapped, set: (f) => { inner = f.bind(window); } });
+  });
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00') });
+  await page.goto('/panel/');
+  await expect(page.locator('.w-media').first()).toBeVisible();
+  await page.clock.runFor(500);
+  expect(await gets(page), 'opening on a media home page asks as soon as it comes online').toBeGreaterThanOrEqual(1);
+});
+
+test('waking from night mode on a page with a media widget asks at once', async ({ page }) => {
+  await open(page);
+  await go(page, 1);
+  await page.evaluate(async () => (await import('/panel/main.js')).setNight(true));
+  await page.clock.runFor(5000);
+  await reset(page);
+  await page.evaluate(async () => (await import('/panel/main.js')).setNight(false));
+  await expect.poll(() => gets(page), { message: 'waking from night mode asks at once' }).toBeGreaterThanOrEqual(1);
+});

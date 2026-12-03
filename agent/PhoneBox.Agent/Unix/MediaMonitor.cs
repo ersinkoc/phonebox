@@ -18,12 +18,15 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     /// <summary>What the phone sees and, on Linux, the player it came from, published together: a control reads both
     /// from one value, so it can't pair one player's snapshot with another player that a poll just switched to.</summary>
     private sealed record Shown(MediaSnapshot Snap, string? Player);
+    private enum MacSystemBackend { None, NowPlayingCli, MediaControl }
+
     private volatile Shown? _shown;
     private MediaSnapshot? _snap => _shown?.Snap;
     private string _artUrl = "";
     private int _artId;
     private bool _warned;
-    private volatile bool _macSystemMedia;
+    private volatile MacSystemBackend _macSystemBackend;
+    private bool _macSystemMedia => _macSystemBackend != MacSystemBackend.None;
     private string _macArtKey = "";
     private string _macArtEncoded = "";
     private string _macPositionKey = "";
@@ -73,6 +76,19 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         return _snap;
     }
 
+    /// <summary>
+    /// Marks the monitor active and refreshes immediately when the last reading is stale, so a panel opening or waking
+    /// on a media page does not receive an outdated idle snapshot.
+    /// </summary>
+    public async Task<MediaSnapshot?> SnapshotFreshAsync(CancellationToken ct = default)
+    {
+        var now = Environment.TickCount64;
+        var wasIdle = IsIdle(Interlocked.Exchange(ref _lastRequest, now), now);
+        if (wasIdle) Wake();
+        if (IsStale(Interlocked.Read(ref _lastReading), now)) await RefreshIfIdle(ct);
+        return _snap;
+    }
+
     internal static bool IsIdle(long lastRequest, long now) => now - lastRequest >= WantedForMs;
     internal static bool IsStale(long lastReading, long now) => now - lastReading > FreshForMs;
     private bool Idle => IsIdle(Interlocked.Read(ref _lastRequest), Environment.TickCount64);
@@ -86,10 +102,11 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     /// While nobody watches, the last reading can be up to IdlePoll old: read again before acting on it. Keyed on the
     /// reading, not the last request, because the phone's /api/media asks for the snapshot just before it acts.
     /// </summary>
-    private async Task RefreshIfIdle()
+    private async Task RefreshIfIdle(CancellationToken ct = default)
     {
         if (!IsStale(Interlocked.Read(ref _lastReading), Environment.TickCount64)) return;
-        try { await Poll(onlyIfStale: true); }
+        try { await Poll(onlyIfStale: true, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { log.LogDebug("media: {Msg}", ex.Message); }
     }
 
@@ -103,9 +120,9 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         }
     }
 
-    private async Task Poll(bool onlyIfStale = false)
+    private async Task Poll(bool onlyIfStale = false, CancellationToken ct = default)
     {
-        await _pollGate.WaitAsync();
+        await _pollGate.WaitAsync(ct);
         // a control that waited here for the loop's own reading uses that one instead of starting the tools again
         if (onlyIfStale && !IsStale(Interlocked.Read(ref _lastReading), Environment.TickCount64)) { _pollGate.Release(); return; }
         var before = _snap;
@@ -230,8 +247,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     // ---------------------------------------------------------------- macOS: system media, then AppleScript fallback
     private (MediaSnapshot?, string) ReadMac()
     {
-        var system = ReadMacSystemMedia();
-        _macSystemMedia = system.Item1 is not null;
+        var (system, backend) = ReadMacSystemMediaCore();
+        _macSystemBackend = system.Item1 is not null ? backend : MacSystemBackend.None;
         if (_macSystemMedia) return system;
         // the fallback only answers while Spotify or Music runs; letting osascript find that out started a process on every
         // reading, and on macOS each start leaves a WindowServer Mach port behind until the user logs out (#695)
@@ -248,23 +265,124 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         return found.Length > 0;
     }
 
-    internal (MediaSnapshot?, string) ReadMacSystemMedia(string? suppliedJson = null, DateTimeOffset? sampledAt = null)
+    /// <summary>
+    /// Locates the mediaremote-mini helper bundled with nowplaying-cli 2.x so PhoneBox can read its full JSON
+    /// (including explicit <c>playing</c> and <c>timestamp</c> fields dropped by <c>nowplaying-cli get-raw</c>).
+    /// </summary>
+    internal static (string Script, string Dylib)? ResolveMacMediaHelper(
+        string? nowPlayingPath,
+        Func<string, bool> fileExists,
+        Func<string, string?>? resolveLink = null)
     {
-        var json = suppliedJson ?? Sh.Run("nowplaying-cli", "get-raw");
-        if (string.IsNullOrWhiteSpace(json)) { _macPositionKey = ""; return (null, ""); }
+        if (string.IsNullOrWhiteSpace(nowPlayingPath)) return null;
+        resolveLink ??= path =>
+        {
+            try { return File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName; }
+            catch { return null; }
+        };
+
+        var bases = new List<string>();
+        void AddPathBases(string? exePath)
+        {
+            if (string.IsNullOrWhiteSpace(exePath)) return;
+            var dir = Path.GetDirectoryName(exePath);
+            if (string.IsNullOrWhiteSpace(dir)) return;
+            if (!bases.Contains(dir, StringComparer.Ordinal)) bases.Add(dir);
+            var parent = Path.GetDirectoryName(dir);
+            if (!string.IsNullOrWhiteSpace(parent) && !bases.Contains(parent, StringComparer.Ordinal)) bases.Add(parent);
+        }
+
+        AddPathBases(nowPlayingPath);
+        AddPathBases(resolveLink(nowPlayingPath));
+
+        foreach (var baseDir in bases)
+        {
+            (string Script, string Dylib)[] layouts =
+            [
+                (Path.Combine(baseDir, "scripts", "mediaremote-mini.pl"),
+                 Path.Combine(baseDir, "build", "mediaremote-mini", "MediaRemoteMini.dylib")),
+                (Path.Combine(baseDir, "share", "nowplaying-cli", "scripts", "mediaremote-mini.pl"),
+                 Path.Combine(baseDir, "lib", "nowplaying-cli", "MediaRemoteMini.dylib")),
+            ];
+            foreach (var candidate in layouts)
+                if (fileExists(candidate.Script) && fileExists(candidate.Dylib)) return candidate;
+        }
+
+        return null;
+    }
+
+    private (string? Json, MacSystemBackend Backend) ReadMacSystemMediaRaw()
+    {
+        if (File.Exists("/usr/bin/perl") && ResolveMacMediaHelper(Sh.Which("nowplaying-cli"), File.Exists) is { } helper)
+        {
+            var helperJson = Sh.Run("/usr/bin/perl", helper.Script, helper.Dylib, "adapter_get_env");
+            if (helperJson is not null) return (helperJson, MacSystemBackend.NowPlayingCli);
+        }
+        if (Sh.Which("media-control") is not null)
+        {
+            var mcJson = Sh.Run("media-control", "get");
+            if (mcJson is not null) return (mcJson, MacSystemBackend.MediaControl);
+        }
+        if (Sh.Which("nowplaying-cli") is not null)
+        {
+            var npJson = Sh.Run("nowplaying-cli", "get-raw");
+            if (npJson is not null) return (npJson, MacSystemBackend.NowPlayingCli);
+        }
+        return (null, MacSystemBackend.None);
+    }
+
+    internal (MediaSnapshot?, string) ReadMacSystemMedia(string? suppliedJson = null, DateTimeOffset? sampledAt = null) =>
+        ReadMacSystemMediaCore(suppliedJson, sampledAt).Result;
+
+    private ((MediaSnapshot? Snap, string Art) Result, MacSystemBackend Backend) ReadMacSystemMediaCore(
+        string? suppliedJson = null, DateTimeOffset? sampledAt = null)
+    {
+        var (json, backend) = suppliedJson is not null
+            ? (suppliedJson, MacSystemBackend.NowPlayingCli)
+            : ReadMacSystemMediaRaw();
+        if (string.IsNullOrWhiteSpace(json)) { _macPositionKey = ""; return ((null, ""), MacSystemBackend.None); }
         try
         {
             using var doc = JsonDocument.Parse(json);
             var data = doc.RootElement;
-            if (data.ValueKind != JsonValueKind.Object) { _macPositionKey = ""; return (null, ""); }
+            if (data.ValueKind != JsonValueKind.Object) { _macPositionKey = ""; return ((null, ""), MacSystemBackend.None); }
             const string prefix = "kMRMediaRemoteNowPlayingInfo";
-            string Str(string key) => data.TryGetProperty(prefix + key, out var value) && value.ValueKind == JsonValueKind.String
-                ? value.GetString() ?? "" : "";
-            double Num(string key) => data.TryGetProperty(prefix + key, out var value) && value.ValueKind == JsonValueKind.Number
-                && value.TryGetDouble(out var number) && double.IsFinite(number) ? number : 0;
-            var title = Str("Title");
-            if (string.IsNullOrWhiteSpace(title)) { _macPositionKey = ""; return (null, ""); }
-            var bundle = Str("ClientBundleIdentifier");
+            string Str(string legacy, string? adapter = null)
+            {
+                if (!string.IsNullOrEmpty(legacy) && data.TryGetProperty(prefix + legacy, out var value) && value.ValueKind == JsonValueKind.String)
+                    return value.GetString() ?? "";
+                if (adapter is not null && data.TryGetProperty(adapter, out value) && value.ValueKind == JsonValueKind.String)
+                    return value.GetString() ?? "";
+                return "";
+            }
+            double Num(string legacy, string? adapter = null)
+            {
+                if (!string.IsNullOrEmpty(legacy) && data.TryGetProperty(prefix + legacy, out var value) && value.ValueKind == JsonValueKind.Number
+                    && value.TryGetDouble(out var number) && double.IsFinite(number))
+                    return number;
+                if (adapter is not null && data.TryGetProperty(adapter, out value) && value.ValueKind == JsonValueKind.Number
+                    && value.TryGetDouble(out number) && double.IsFinite(number))
+                    return number;
+                return 0;
+            }
+            bool? Bool(string key) => data.TryGetProperty(key, out var value)
+                ? value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null }
+                : null;
+            string IdStr(string legacy, string? adapter = null)
+            {
+                foreach (var key in adapter is null ? new[] { prefix + legacy } : new[] { prefix + legacy, adapter })
+                {
+                    if (!data.TryGetProperty(key, out var value)) continue;
+                    if (value.ValueKind == JsonValueKind.String) return value.GetString() ?? "0";
+                    if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var n) && double.IsFinite(n))
+                        return n.ToString(CultureInfo.InvariantCulture);
+                }
+                return "0";
+            }
+            var title = Str("Title", "title");
+            if (string.IsNullOrWhiteSpace(title)) { _macPositionKey = ""; return ((null, ""), MacSystemBackend.None); }
+            var bundle = Str("ClientBundleIdentifier", "bundleIdentifier");
+            if (string.IsNullOrEmpty(bundle)) bundle = Str("", "parentApplicationBundleIdentifier");
             var app = bundle switch
             {
                 "com.apple.WebKit.GPU" or "com.apple.Safari" => "Safari",
@@ -288,13 +406,15 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             }
             if (_macSource.Length > 0) app = _macSource;
 
-            var duration = Math.Max(0, Num("Duration"));
+            var duration = Math.Max(0, Num("Duration", "duration"));
             var durationMs = (long)(duration * 1000);
-            var rawRate = Num("PlaybackRate");
-            var playing = rawRate > 0;
-            var playbackRate = MediaTimeline.NormalizePlaybackRate(rawRate);
-            var rawPosition = (long)(Math.Max(0, Num("ElapsedTime")) * 1000);
-            var positionKey = sourceKey + "\n" + Num("UniqueIdentifier").ToString(CultureInfo.InvariantCulture);
+            var rawRate = Num("PlaybackRate", "playbackRate");
+            // On macOS 15.4+ browsers/Electron players may keep playbackRate at 1 when paused and signal pause via "playing": false.
+            var explicitPlaying = Bool("playing");
+            var playing = explicitPlaying ?? (rawRate > 0);
+            var playbackRate = MediaTimeline.NormalizePlaybackRate(playing ? rawRate : 0);
+            var rawPosition = (long)(Math.Max(0, Num("ElapsedTime", "elapsedTime")) * 1000);
+            var positionKey = sourceKey + "\n" + IdStr("UniqueIdentifier", "uniqueIdentifier");
             var now = sampledAt ?? DateTimeOffset.UtcNow;
             LastSampleTicks = System.Diagnostics.Stopwatch.GetTimestamp(); // the position is as of now, whatever the artwork below takes
             if (positionKey != _macPositionKey)
@@ -312,9 +432,10 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             }
             // ElapsedTime is only valid as of the Timestamp the source published it with (browsers publish it on play,
             // pause and seek, not while playing), so the real position is that plus the time since, at the playback rate
-            if (MacPublishedAt(data, prefix + "Timestamp", now) is { } publishedAt)
+            var publishedAt = MacPublishedAt(data, prefix + "Timestamp", now) ?? MacPublishedAt(data, "timestamp", now);
+            if (publishedAt is { } at)
             {
-                _macPositionMs = MediaTimeline.AdvancePositionMs(rawPosition, (now - publishedAt).TotalMilliseconds, playing, playbackRate, durationMs);
+                _macPositionMs = MediaTimeline.AdvancePositionMs(rawPosition, (now - at).TotalMilliseconds, playing, playbackRate, durationMs);
                 _macLastRawPositionMs = rawPosition;
             }
             else if (bundle is "com.spotify.client" or "com.apple.Music")
@@ -335,8 +456,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
             var artKey = positionKey;
             if (artKey != _macArtKey) { _macArtKey = artKey; _macArtEncoded = ""; Art = null; }
-            var encoded = data.TryGetProperty("kMRMediaRemoteNowPlayingInfoArtworkData", out var artProp) && artProp.ValueKind == JsonValueKind.String
-                ? artProp.GetString() ?? "" : "";
+            var encoded = Str("ArtworkData", "artworkData");
             if (encoded.Length == 0)
             {
                 _macArtEncoded = "";
@@ -356,10 +476,10 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
                     if (Art is null || Art.Mime != nextArt.Mime || !Art.Bytes.AsSpan().SequenceEqual(nextArt.Bytes)) { Art = nextArt; _artId++; }
                 }
             }
-            return (new MediaSnapshot(app, title, Str("Artist"), Str("Album"), playing,
-                _macPositionMs, durationMs, Art is null ? 0 : _artId, duration > 0, playbackRate), "");
+            return ((new MediaSnapshot(app, title, Str("Artist", "artist"), Str("Album", "album"), playing,
+                _macPositionMs, durationMs, Art is null ? 0 : _artId, duration > 0, playbackRate), ""), backend);
         }
-        catch (JsonException) { _macPositionKey = ""; return (null, ""); }
+        catch (JsonException) { _macPositionKey = ""; return ((null, ""), MacSystemBackend.None); }
     }
 
     /// <summary>
@@ -480,25 +600,57 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             && double.IsFinite(s) && s >= 0 ? (long)(s * 1000) : null;
     }
 
-    private static (MediaSnapshot?, string) ReadMacAppleScript()
+    private static (MediaSnapshot?, string) ReadMacAppleScript() =>
+        ReadMacAppleScript(IsRunning, ReadMacAppleScriptApp);
+
+    internal static (MediaSnapshot?, string) ReadMacAppleScript(
+        Func<string, bool> isRunning,
+        Func<string, (MediaSnapshot?, string)> readApp)
     {
-        const string script = """
-            if application "Spotify" is running then
-              tell application "Spotify"
-                if player state is stopped then return ""
-                set t to current track
-                return "Spotify" & tab & (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player position as string) & tab & ((duration of t) / 1000 as string) & tab & (artwork url of t)
-              end tell
-            else if application "Music" is running then
-              tell application "Music"
-                if player state is stopped then return ""
-                set t to current track
-                return "Music" & tab & (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player position as string) & tab & ((duration of t) as string) & tab & ""
-              end tell
-            end if
-            return ""
-            """;
-        return ParseMacAppleScript(Sh.Run("osascript", "-e", script));
+        (MediaSnapshot? Snap, string Art) paused = (null, "");
+        foreach (var app in new[] { "Spotify", "Music" })
+        {
+            if (!isRunning(app)) continue;
+            var res = readApp(app);
+            if (res.Item1 is { Playing: true }) return res;
+            if (paused.Snap is null && res.Item1 is not null) paused = res;
+        }
+        return paused;
+    }
+
+    private static (MediaSnapshot?, string) ReadMacAppleScriptApp(string app)
+    {
+        var script = app switch
+        {
+            "Spotify" => """
+                if application "Spotify" is running then
+                  try
+                    tell application "Spotify"
+                      set playState to (player state as string)
+                      if playState is "stopped" then return ""
+                      set t to current track
+                      return "Spotify" & tab & playState & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player position as string) & tab & ((duration of t) / 1000 as string) & tab & (artwork url of t)
+                    end tell
+                  end try
+                end if
+                return ""
+                """,
+            "Music" => """
+                if application "Music" is running then
+                  try
+                    tell application "Music"
+                      set playState to (player state as string)
+                      if playState is "stopped" then return ""
+                      set t to current track
+                      return "Music" & tab & playState & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player position as string) & tab & ((duration of t) as string) & tab & ""
+                    end tell
+                  end try
+                end if
+                return ""
+                """,
+            _ => null,
+        };
+        return script is null ? (null, "") : ParseMacAppleScript(Sh.Run("osascript", "-e", script));
     }
 
     /// <summary>
@@ -633,7 +785,19 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia)
+            if (_macSystemBackend == MacSystemBackend.MediaControl)
+            {
+                string[]? args = action switch
+                {
+                    "playpause" => ["toggle-play-pause"],
+                    "next" => ["next-track"],
+                    "prev" => ["previous-track"],
+                    "seek" when ms is { } m => ["seek", (m / 1000.0).ToString(CultureInfo.InvariantCulture)],
+                    _ => null,
+                };
+                ok = args is not null && Sh.Run("media-control", args) is not null;
+            }
+            else if (_macSystemBackend == MacSystemBackend.NowPlayingCli)
             {
                 string[]? args = action switch
                 {
@@ -690,7 +854,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia) ok = Sh.Run("nowplaying-cli", "pause") is not null;
+            if (_macSystemBackend == MacSystemBackend.MediaControl) ok = Sh.Run("media-control", "pause") is not null;
+            else if (_macSystemBackend == MacSystemBackend.NowPlayingCli) ok = Sh.Run("nowplaying-cli", "pause") is not null;
             else if (snap.App is "Spotify" or "Music")
                 ok = Sh.Run("osascript", "-e", $"tell application \"{snap.App}\" to pause") is not null;
             else return false;

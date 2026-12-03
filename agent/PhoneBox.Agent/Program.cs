@@ -1321,7 +1321,8 @@ app.MapGet("/api/art", (MediaMonitor media) =>
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
 // only while one does (on macOS each reading starts nowplaying-cli, #523)
-app.MapGet("/api/media", (MediaMonitor media, ControlDeck deck) => Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) }));
+app.MapGet("/api/media", async (MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
+    Results.Json(new { media = deck.EffectiveMedia(await media.SnapshotFreshAsync(ct)) }));
 app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>
