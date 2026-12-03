@@ -387,6 +387,11 @@ public class ConfigTests
     [InlineData("1", 3)]
     [InlineData("-5", 3)]
     [InlineData("300", 30)]
+    [InlineData("7", 10)]
+    [InlineData("4.4", 5)]
+    [InlineData("null", 3)]
+    [InlineData("\"ten\"", 3)]
+    [InlineData("true", 3)]
     public void FinishToastTimeIsClampedAndZeroMeansUntilTapped(string value, int expected)
     {
         Assert.Equal(3, Load("{}").Display.FinishToastSec);
