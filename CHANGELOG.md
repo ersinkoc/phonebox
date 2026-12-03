@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Settings › Phone connection › Wi-Fi ADB** (Android 11 or later): pair with the phone's *Wireless debugging* by its
+  six-digit code and connect adb to it, so the app updater installs over Wi-Fi without the cable. Addresses must be an
+  IP address and port; the code goes to adb on standard input and is never saved or logged, and the agent runs one
+  pair or connect at a time with a 15-second limit. Both actions are local to the settings page, never reachable from
+  the phone or the network. A phone connected this way is an adb device like one on USB, so it is chosen under
+  **Phone to use** like any other (#1213, by [RawreeUX](https://github.com/RawreeUX)).
 - **Apps (this device)** widget (Personal) and an **Apps** template: the launcher apps of the phone or tablet that runs
   the panel, with search that ignores case and accents; tap one to open it (optionally a second tap to confirm). The
   phone reads the list and draws the icons on a thread of its own, keeps one small icon per app in its cache and

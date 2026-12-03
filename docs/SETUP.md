@@ -350,8 +350,9 @@ them over Wi-Fi.
 ## Updates
 
 The agent checks the latest GitHub release every 6 hours (or **Settings › General › Updates › Check now**) and, with
-automatic updates on, installs the new APK on the phone with `adb install -r` while it is plugged in (no prompt on the
-phone; over Wi-Fi the panel shows "plug in USB to update") and replaces its own files, then restarts. Android only
+automatic updates on, installs the new APK on the phone with `adb install -r` while it is plugged in or connected over
+[Wi-Fi ADB](#updating-the-app-over-wi-fi-adb-android-11-or-later) (no prompt on the phone; over PhoneBox's own Wi-Fi
+link the panel shows "plug in USB to update") and replaces its own files, then restarts. Android only
 accepts an update signed with the same key as the installed app; the agent never uninstalls to force one.
 **See changelog**, next to Check now, shows the release notes between the installed version (the older of the agent
 and the phone app) and the latest release, newest first; it asks GitHub for them only when you open it.
@@ -361,6 +362,25 @@ A Mac agent running from `PhoneBox.app` (the `.dmg` of a release) updates the sa
 downloads the release's `PhoneBox-<version>-<rid>.dmg`, checks it against the release checksums and the new app's signature, swaps it
 in and restarts. The app must sit in a folder you can write to, such as `~/Applications`.
 See the [changelog](../CHANGELOG.md).
+
+### Updating the app over Wi-Fi ADB (Android 11 or later)
+
+A phone with Android 11 or later can take app updates without the cable through Android's own *Wireless debugging*.
+This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which needs no developer options):
+
+1. Put the phone on the same network as the computer and turn on *Developer options › Wireless debugging*.
+2. Tap *Pair device with pairing code*. In **Settings › Phone connection › Wi-Fi ADB**, enter the IP address and port
+   the phone shows under the code (for example `192.168.1.20:37000`) and the six-digit code, and click **Pair**.
+3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
+   click **Connect**. Pairing often connects by itself; then the phone is listed already.
+
+The phone is then an adb device like one on USB: it is listed under **Phone to use** by its address (or by a name
+adb gives it), the agent sets up the panel on it, and **Updates** installs the app over Wi-Fi. If another phone is on
+USB at the same time, choose this one under **Phone to use** (or add the other under **Ignored USB devices**) so only
+the one you mean is set up and updated. Addresses must be IP addresses, not host names. The phone picks a new port
+each time Wireless debugging is turned on: connect again, and choose the phone again if you had chosen it by its old
+address (until then the agent uses no phone rather than another one). The pairing code is used once and never saved;
+adb keeps the pairing, which you can remove on the phone under *Paired devices*.
 
 ## FAQ & troubleshooting
 
