@@ -1163,7 +1163,7 @@ W['llama-swap'] = {
 
 W.github = {
   needs: ['work'],
-  create(box) {
+  create(box, { o }) {
     box.style.setProperty('--c', '#c9d1d9');
     const user = h('span', 'w-sum'), bell = h('span', 'gh-bell');
     const rc = h('b'), mc = h('b'), rev = h('div', 'gh-list'), mine = h('div', 'gh-list'), err = h('div', 'gh-err', tp('Waiting for GitHub data…'));
@@ -1174,6 +1174,12 @@ W.github = {
       const row = h('div', 'gh-pr', h('span', 'ci none', noteIcon[n.type] || '•'),
         h('span', 'rp', (n.repo.split('/')[1] || n.repo) + (n.number > 0 ? '#' + n.number : '')), h('span', 'tt', n.title));
       if (n.reason) row.appendChild(h('span', 'rv', n.reason.replace(/_/g, ' ')));
+      if (n.updated > 0) { // when it last changed; nothing without a valid time
+        const at = new Date(n.updated);
+        const time = h('time', 'gh-ago', shortDur(Math.max(0, Date.now() - n.updated)));
+        time.dateTime = at.toISOString();
+        row.appendChild(time);
+      }
       if (n.type === 'PullRequest' && n.number > 0 && bridge?.openGitHubPullRequest && !PREVIEW) {
         row.classList.add('link');
         row.addEventListener('click', () => { haptic(); bridge.openGitHubPullRequest(n.repo, n.number); });
@@ -1188,12 +1194,14 @@ W.github = {
       update() {
         const g = D.work?.github;
         if (!g) return;
-        const items = g.notificationItems || [];
-        noteSec.style.display = notes.style.display = items.length ? '' : 'none';
-        const allRows = Math.max(1, Math.floor((box.clientHeight - (items.length ? 118 : 90)) / 25));
-        // notifications get up to half the rows, the pull request lists share the rest
-        const nNotes = items.length ? Math.min(items.length, Math.max(1, Math.floor(allRows / 2))) : 0;
-        const rows = Math.max(1, allRows - nNotes);
+        // the list is the widget's own option (off by default); the agent sends no titles while no widget asks for them
+        const items = o.notifications ? g.notificationItems || [] : [];
+        // notifications get up to half the rows, and only rows the two pull request lists (one row each at least) leave
+        // over: a short widget shows no notification rows rather than clipping its pull requests
+        const withNotes = Math.floor((box.clientHeight - 118) / 25);
+        const nNotes = items.length ? Math.max(0, Math.min(items.length, Math.floor(withNotes / 2), withNotes - 2)) : 0;
+        noteSec.style.display = notes.style.display = nNotes ? '' : 'none';
+        const rows = nNotes ? withNotes - nNotes : Math.max(1, Math.floor((box.clientHeight - 90) / 25));
         nc.textContent = g.notifications >= 50 ? '50+' : g.notifications;
         notes.replaceChildren(...items.slice(0, nNotes).map(noteRow));
         user.textContent = g.user ? '@' + g.user : '';

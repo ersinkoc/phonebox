@@ -11,12 +11,15 @@ public sealed record GhNote(string Repo, string Title, string Type, string? Reas
 public sealed record GhSnapshot(string? User, int Notifications, IReadOnlyList<GhPr> ReviewRequests, IReadOnlyList<GhPr> MyPrs,
     long? UpdatedAt, string? Error)
 {
-    /// <summary>The newest unread notifications themselves (the bell shows how many there are).</summary>
+    /// <summary>
+    /// The newest unread notifications themselves (the bell shows how many there are). Empty unless a GitHub widget on an
+    /// enabled page has "List the unread notifications" on (off by default): the titles can come from private repositories.
+    /// </summary>
     public IReadOnlyList<GhNote> NotificationItems { get; init; } = [];
 }
 
 /// <summary>Collects a pull request and notification summary through the GitHub CLI (gh) every 3 minutes.</summary>
-public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundService
+public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? config = null) : BackgroundService
 {
     private const string Query = """
         query {
@@ -39,14 +42,21 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundServic
         """;
 
     private volatile GhSnapshot? _snap;
-    public GhSnapshot? Snapshot() => _snap;
+    /// <summary>The last summary; without the notification titles while no widget asks for them.</summary>
+    public GhSnapshot? Snapshot() => _snap is { NotificationItems.Count: > 0 } s && !NotesWanted ? s with { NotificationItems = [] } : _snap;
+
+    /// <summary>Whether a GitHub widget on an enabled page lists the unread notifications (its "notifications" option).</summary>
+    internal bool NotesWanted => NotesWantedBy(config?.Get());
+
+    internal static bool NotesWantedBy(AgentConfig? c) =>
+        c?.Widgets(enabledPagesOnly: true).Any(w => w.Type == "github" && w.Bool("notifications") == true) == true;
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         await Task.Delay(3000, ct);
         while (!ct.IsCancellationRequested)
         {
-            try { _snap = await Fetch(ct); }
+            try { _snap = await Fetch(NotesWanted, ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex)
             {
@@ -57,7 +67,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundServic
         }
     }
 
-    private static async Task<GhSnapshot> Fetch(CancellationToken ct)
+    private static async Task<GhSnapshot> Fetch(bool withNotes, CancellationToken ct)
     {
         using var doc = JsonDocument.Parse(await Gh(["api", "graphql", "-f", "query=" + Query], ct));
         var data = doc.RootElement.GetProperty("data");
@@ -83,7 +93,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundServic
         {
             using var nd = JsonDocument.Parse(await Gh(["api", "notifications?per_page=50"], ct));
             notifications = nd.RootElement.GetArrayLength();
-            notes = ParseNotifications(nd.RootElement, 12);
+            if (withNotes) notes = ParseNotifications(nd.RootElement, 12); // only the count otherwise
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { }

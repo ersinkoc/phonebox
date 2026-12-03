@@ -27,4 +27,30 @@ public sealed class GitHubNotificationTests
         Assert.Equal(("Issue", 7), (rows[2].Type, rows[2].Number));
         Assert.Single(GitHubMonitor.ParseNotifications(doc.RootElement, 1));
     }
+
+    private static ConfigStore Config(bool? notifications)
+    {
+        var dir = Directory.CreateTempSubdirectory("pb-ghnotes-").FullName;
+        var path = Path.Combine(dir, "config.json");
+        var options = notifications is { } on ? new Dictionary<string, object> { ["notifications"] = on } : new Dictionary<string, object>();
+        File.WriteAllText(path, JsonSerializer.Serialize(new { pages = new[] { new { id = "p", title = "p", enabled = true,
+            widgets = new[] { new { id = "g", type = "github", x = 0, y = 0, w = 5, h = 6, options } } } } }));
+        return new ConfigStore(path);
+    }
+
+    [Theory]
+    [InlineData(null, false)]   // the default: off
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void NotificationTitlesReachThePhoneOnlyWhenAWidgetAsksForThem(bool? option, bool shared)
+    {
+        var gh = new GitHubMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<GitHubMonitor>.Instance, Config(option));
+        typeof(GitHubMonitor).GetField("_snap", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(gh, new GhSnapshot("me", 3, [], [], 0, null)
+                { NotificationItems = [new GhNote("me/private", "Secret title", "Issue", "mention", 1, 0)] });
+        var snap = gh.Snapshot()!;
+        Assert.Equal(3, snap.Notifications); // the bell's count stays either way
+        Assert.Equal(shared ? 1 : 0, snap.NotificationItems.Count);
+        Assert.Equal(shared, gh.NotesWanted);
+    }
 }
