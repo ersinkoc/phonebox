@@ -9,6 +9,9 @@
   the launcher list can be started, by its own launcher activity; the list and icons stay on the phone and are never
   sent to the computer. In a browser, or with an older app, the widget says what it needs (#1201, #1202, by
   [Dylan-1107](https://github.com/Dylan-1107)).
+- The night screen's clock fits a phone held upright: it was sized by the screen's height alone, so in portrait its
+  first and last digits were cut off. It now also fits the width, 12-hour times with their period included (#1207,
+  report and cause by [amitkr-codes](https://github.com/amitkr-codes)).
 - GitHub widget on Windows: accented letters in pull request titles no longer show as mojibake (`relatÃ³rio`); the
   agent reads `gh`'s output as UTF-8 instead of the legacy code page (#1203, #1205, report and fix by
   [gabrielalva99](https://github.com/gabrielalva99)).
