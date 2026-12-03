@@ -133,6 +133,9 @@ test('a wrap still turns the page, and the next one too, where animations have n
   await swipeLeft(key);
   await expect.poll(() => active(page)).toBe(0);
   await expect(page.locator('[data-id="home"] .note-t')).toHaveText('Home');
+  // the dot moves when the page does, before the incoming slide ends: wait for the slide and its onfinish
+  await expect.poll(() => page.evaluate(() => document.getElementById('pager').getAnimations().length)).toBe(0);
+  await page.waitForTimeout(50);
   await page.evaluate(() => window.onAndroidKey('prev'));
   await expect.poll(() => active(page)).toBe(2);
   await swipeLeft(key);
