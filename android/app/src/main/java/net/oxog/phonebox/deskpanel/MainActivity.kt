@@ -102,8 +102,13 @@ class MainActivity : Activity(), SensorEventListener {
             // calls are still guarded by the key only the panel receives.
             .setHttpAllowed(true)
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // Keep phone app icons on the panel's existing local HTTP origin.
+            .addPathHandler("/phoneicons/", PhoneApps.IconHandler(PhoneApps.iconDir(this)))
             .build()
     }
+
+    /** The phone's own apps, icons and restricted launcher entry point. */
+    private val phoneApps by lazy { PhoneApps(this) }
 
 
     // --------------------------------------------------------------------------- power standby
@@ -487,6 +492,9 @@ class MainActivity : Activity(), SensorEventListener {
                 val url = request.url
                 if (url.host == ASSET_HOST && url.path?.startsWith("/agent/") == true)
                     return if (fromPanel(request)) proxy(request) else FORBIDDEN()
+                // Require the panel header so sandboxed frames cannot probe installed apps through image loads.
+                if (url.host == ASSET_HOST && url.path?.startsWith("/phoneicons/") == true &&
+                    (request.method != "GET" || !fromPanel(request))) return FORBIDDEN()
                 val r = assetLoader.shouldInterceptRequest(url)
                 // the panel is made of ES modules, which need a JavaScript MIME type
                 if (r != null && url.path?.endsWith(".js") == true) r.mimeType = "text/javascript"
@@ -1321,6 +1329,14 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
+
+        /** Launchable phone apps; same-origin /phoneicons/<package>.png uses iconVersion for cache invalidation. */
+        @JavascriptInterface
+        fun phoneApps(key: String): String = if (ok(key)) phoneApps.list().toString() else "[]"
+
+        /** Accept only a package name and re-query its exported, enabled launcher entry before starting. */
+        @JavascriptInterface
+        fun launchApp(key: String, pkg: String): Boolean = ok(key) && phoneApps.launch(pkg)
     }
 
     companion object {
