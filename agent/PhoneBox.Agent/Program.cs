@@ -986,7 +986,13 @@ app.MapPost("/api/clipboard/clear", (HttpRequest req, ConfigStore cfg, Clipboard
 app.MapPost("/api/clipboard/{id:int}", (int id, string? widget, HttpRequest req, ConfigStore cfg, ClipboardHistory c) =>
     ClipboardHistory.Tapped(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget) is null
         ? Results.Json(new { error = "This widget doesn't remember copies" }, statusCode: 403)
-        : c.Use(id, () => ClipboardHistory.Tapped(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget)) ? Results.Json(new { ok = true }) : Results.Json(new { error = "That copy is gone" }, statusCode: 404));
+        : c.Use(id, () => ClipboardHistory.Tapped(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget)) switch
+        {
+            ClipboardHistory.UseResult.Done => Results.Json(new { ok = true }),
+            ClipboardHistory.UseResult.Refused => Results.Json(new { error = "This widget doesn't remember copies" }, statusCode: 403),
+            ClipboardHistory.UseResult.Busy => Results.Json(new { error = "The clipboard is busy, try again" }, statusCode: 503),
+            _ => Results.Json(new { error = "That copy is gone" }, statusCode: 404),
+        });
 
 // Settings › Rules › Test: runs a rule's action once (the rule may be unsaved).
 app.MapPost("/api/rules/test", (RuleConfig rule, RuleEngine rules) =>

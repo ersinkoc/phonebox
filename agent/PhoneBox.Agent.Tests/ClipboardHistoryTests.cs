@@ -79,7 +79,7 @@ public sealed class ClipboardHistoryTests
         var shown = Assert.Single(c.Snapshot());
         Assert.Equal(ClipboardHistory.ShownChars + 1, shown.Text.Length); // the start and an ellipsis
         Assert.Equal(1000, shown.Chars);
-        Assert.False(c.Use(99, new WidgetConfig { Id = "c", Type = "clipboard" })); // an id that was never given out
+        Assert.Equal(ClipboardHistory.UseResult.Gone, c.Use(99, new WidgetConfig { Id = "c", Type = "clipboard" })); // an id that was never given out
     }
 
     private sealed class MemoryClipboard : Clipboard.IBackend
@@ -109,8 +109,8 @@ public sealed class ClipboardHistoryTests
             var a = Task.Run(() => c.Use(ids["first"], tapped));
             await Task.Delay(30);
             var b = Task.Run(() => c.Use(ids["second"], tapped));
-            Assert.True(await a);
-            Assert.True(await b);
+            Assert.Equal(ClipboardHistory.UseResult.Done, await a);
+            Assert.Equal(ClipboardHistory.UseResult.Done, await b);
             Assert.Equal(new[] { "first", "second" }, pasted.OrderBy(x => x));
         }
         finally { Clipboard.TestBackend = null; }
@@ -136,8 +136,8 @@ public sealed class ClipboardHistoryTests
             await Task.Delay(30);
             var b = Task.Run(() => c.Use(ids["second"], () => second));
             second = null; // its widget stops remembering while the tap waits
-            Assert.True(await a);
-            Assert.False(await b);
+            Assert.Equal(ClipboardHistory.UseResult.Done, await a);
+            Assert.Equal(ClipboardHistory.UseResult.Refused, await b);
             Assert.Equal(new[] { "first" }, pasted);
             Assert.Equal("first", clip.Get());
         }

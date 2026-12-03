@@ -84,13 +84,13 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
     public void Clear() { lock (_gate) { _items.Clear(); _generation++; } }
 
     /// <summary>Puts an item back on the clipboard (and pastes it when the tapped widget allows); false when it is gone.</summary>
-    public bool Use(int id, WidgetConfig tapped) => Use(id, () => tapped);
+    public UseResult Use(int id, WidgetConfig tapped) => Use(id, () => tapped);
 
     /// <summary>
     /// As above, with the tapped widget looked up again after the wait (<paramref name="tapped"/> answers null once it
     /// no longer remembers copies), so a tap queued behind another uses the widget's options as they are now.
     /// </summary>
-    public bool Use(int id, Func<WidgetConfig?> tapped)
+    public UseResult Use(int id, Func<WidgetConfig?> tapped)
     {
         // one tap at a time from putting the text back to the Ctrl+V: a second tap in between would otherwise put its
         // own text on the clipboard first, and the first tap's Ctrl+V would paste that one. The item is looked up after
@@ -98,17 +98,20 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
         _using.Wait();
         try
         {
-            if (!Recording || tapped() is not { } widget) return false;
+            if (!Recording || tapped() is not { } widget) return UseResult.Refused;
             string? text;
             lock (_gate) text = _items.FirstOrDefault(i => i.Id == id)?.Text;
-            if (text is null) return false;
+            if (text is null) return UseResult.Gone;
             try { Clipboard.SetText(text); }
-            catch (Exception ex) { log.LogDebug("clipboard history: {Msg}", ex.Message); return false; } // never the text itself
+            catch (Exception ex) { log.LogDebug("clipboard history: {Msg}", ex.Message); return UseResult.Busy; } // never the text itself
             if (Pastes(widget)) Paste?.Invoke();
-            return true;
+            return UseResult.Done;
         }
         finally { _using.Release(); }
     }
+
+    /// <summary>What a tap did: done, refused (the widget no longer remembers copies), gone (no such item) or busy (the clipboard could not be written).</summary>
+    public enum UseResult { Done, Refused, Gone, Busy }
 
     private readonly SemaphoreSlim _using = new(1, 1);
 
