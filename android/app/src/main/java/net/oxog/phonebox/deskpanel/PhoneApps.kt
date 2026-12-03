@@ -96,7 +96,7 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
         if (receiver != null || closed.get()) return
         val r = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (SystemClock.elapsedRealtime() - askedAt > WATCH_MS) { unwatch(this); return }
+                if (unwatchIfUnasked(this)) return
                 stale = true
                 refresh()
             }
@@ -114,11 +114,16 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
         } catch (_: Exception) { } // the list still refreshes by age
     }
 
+    /**
+     * Unregisters [r] when no widget asked for [WATCH_MS]. The age is read under the same monitor as [watchPackages], so
+     * an ask that renews [askedAt] meanwhile either keeps this receiver or registers a new one after it.
+     */
     @Synchronized
-    private fun unwatch(r: BroadcastReceiver) {
-        if (receiver !== r) return
+    private fun unwatchIfUnasked(r: BroadcastReceiver): Boolean {
+        if (receiver !== r || SystemClock.elapsedRealtime() - askedAt <= WATCH_MS) return false
         runCatching { app.unregisterReceiver(r) }
         receiver = null
+        return true
     }
 
     private fun refresh() {
