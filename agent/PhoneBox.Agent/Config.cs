@@ -148,7 +148,8 @@ public sealed class AgentConfig
         rules = Rules.Select(r => new { r.Id, r.Name, r.Enabled, r.When, r.Then }),
         charge = new { Charge.Enabled, Charge.Min, Charge.Max, Charge.Reminders, Charge.ReminderAutoDismiss },
         // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern)
-        opencode = new { OpenCode.AlwaysCountdownSec },        // the WorkBuddy switches as booleans: the phone's self-check card follows them, and ShowProgress is the
+        opencode = new { OpenCode.AlwaysCountdownSec },
+        // the WorkBuddy switches as booleans: the phone's self-check card follows them, and ShowProgress is the
         // one the settings page needs back to draw its own checkbox from the saved file (the settings file, the
         // timeouts and the paths all stay on this computer). ShareSessionTitles rides along for the same reason:
         // the settings page has a checkbox of its own for it, and a checkbox drawn from a stale value would lie.
@@ -577,6 +578,10 @@ public sealed class WorkBuddyConfig
     public int TimeoutSec { get; set; } = 90;
     /// <summary>Only use the phone when the PC has been idle for a minute.</summary>
     public bool OnlyWhenAway { get; set; }
+    /// <summary>Offer Always allow on the card of a read-only request, and allow a request the phone allowed always
+    /// before without a card (see WorkBuddyAlways). Off by default: while off, nothing remembered is applied and
+    /// nothing new is remembered.</summary>
+    public bool AlwaysAllow { get; set; }
     /// <summary>Seconds the Always allow button waits before it can be pressed (it is remembered for
     /// the workspace); 0 arms it at once.</summary>
     public int AlwaysCountdownSec { get; set; } = 10;

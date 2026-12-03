@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
+  WorkBuddy). With it on, a read-only request (reading or searching files or the web) gets a third button after a
+  countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and the next matching
+  request is allowed without a card, with a line in the agent's log naming the tool and the folder. Commands, writes,
+  MCP tools and questions always ask, and the agent refuses an Always for them, before the countdown or with the switch
+  off. The settings section lists what was remembered, with Forget and Forget all. Claude Code's card keeps two buttons
+  (#1220, by [elong365](https://github.com/elong365)).
 - Linux: cover art from YouTube Music and other sites in Vivaldi shows on the phone. Vivaldi names its temporary art
   file `..com.vivaldi.Vivaldi.XXXXXX`, which the agent didn't accept as an image file the way it accepts Chromium's and
   Chrome's (#1216, report and cause by [MeFurkanC](https://github.com/MeFurkanC)).

@@ -6,8 +6,10 @@ using Xunit;
 
 /// <summary>
 /// Always allow on WorkBuddy's card: the memory (~/.workbuddy/phonebox-always.json, keyed by
-/// workspace + tool), the high-risk and question exclusions, and the end-to-end path (a remembered
-/// request is allowed without a card; the phone's Always answer is remembered and returned as allow).
+/// workspace + tool), the switch it sits behind (Settings › General › WorkBuddy, off by default), the
+/// high-risk, question and countdown exclusions on the agent, the settings page's list and Forget, and
+/// the end-to-end path (a remembered request is allowed without a card; the phone's Always answer is
+/// remembered and returned as allow).
 /// </summary>
 [Collection("Approval request expiry")] // shares the static PhoneLastSeen with ApprovalExpiryTests
 public sealed class WorkBuddyAlwaysTests : IDisposable
@@ -16,6 +18,8 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
     private readonly string _home = Directory.CreateTempSubdirectory("pb-wb-always-").FullName;
     private readonly string _dir = Directory.CreateTempSubdirectory("pb-wb-always-cfg-").FullName;
     private readonly PushStore _events;
+    // a fully qualified workspace on whatever system runs the tests (nothing is created there)
+    private readonly string _app;
 
     public WorkBuddyAlwaysTests()
     {
@@ -24,6 +28,7 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_home, ".workbuddy"));
         Directory.CreateDirectory(Path.Combine(_home, ".claude"));
         File.WriteAllText(Path.Combine(_home, ".workbuddy", "settings.json"), "{}");
+        _app = Path.Combine(_home, "Work", "app");
     }
 
     public void Dispose()
@@ -36,31 +41,27 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
 
     private static JsonElement Json(string s) => JsonDocument.Parse(s).RootElement.Clone();
 
-    private ConfigStore Config()
-    {
-        var path = Path.Combine(_dir, "config.json");
-        File.WriteAllText(path, "{\"claude\":{\"phoneApprovals\":true,\"timeoutSec\":30},"
-            + "\"workBuddy\":{\"phoneApprovals\":true,\"alwaysCountdownSec\":10}}");
-        return new ConfigStore(path);
-    }
-
     private ApprovalStore Store(ILogger<ApprovalStore>? log = null) => new(_events, log ?? NullLogger<ApprovalStore>.Instance);
     private static SessionMonitor Sessions() => new(NullLogger<SessionMonitor>.Instance);
 
-    private const string WidgetOn = """
-        {"workBuddy":{"phoneApprovals":true,"alwaysCountdownSec":10},
-         "pages":[{"enabled":true,"widgets":[{"type":"sessions","options":{"workBuddyApprovals":true}}]}]}
-        """;
-
-    private ConfigStore WidgetConfig()
+    /// <summary>A WorkBuddy setup that reaches the phone: Ask on the phone and an AI sessions widget that allows it,
+    /// with Allow always on or off. Written to the same file each time, so a store made earlier reads it again.</summary>
+    private ConfigStore WidgetConfig(bool alwaysAllow = true, int countdown = 10, int timeout = 90, bool claude = false)
     {
         var path = Path.Combine(_dir, "config.json");
-        File.WriteAllText(path, WidgetOn);
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            claude = new { phoneApprovals = claude, timeoutSec = 30 },
+            workBuddy = new { phoneApprovals = true, alwaysAllow, alwaysCountdownSec = countdown, timeoutSec = timeout },
+            pages = new[] { new { enabled = true, widgets = new[] { new { type = "sessions", options = new { workBuddyApprovals = true } } } } },
+        }));
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(Interlocked.Increment(ref _writes)));
         return new ConfigStore(path);
     }
+    private static int _writes;
 
-    private static JsonElement Request(string tool = "Read", string cwd = @"C:\Work\app") =>
-        Json(JsonSerializer.Serialize(new { tool_name = tool, session_id = "s", cwd, tool_input = new { file_path = "a.txt" } }));
+    private JsonElement Request(string tool = "Read", string? cwd = null, string file = "a.txt") =>
+        Json(JsonSerializer.Serialize(new { tool_name = tool, session_id = "s", cwd = cwd ?? _app, tool_input = new { file_path = file } }));
 
     // the home is passed through, like the hook's own optional homeDir: nothing here
     // ever writes into the real ~/.workbuddy
@@ -80,75 +81,206 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
     private static JsonElement Decision(object? output) =>
         JsonSerializer.SerializeToElement(output).GetProperty("hookSpecificOutput").GetProperty("decision");
 
-    private string FileOf(string home) => Path.Combine(home, ".workbuddy", "phonebox-always.json");
+    private static string FileOf(string home) => Path.Combine(home, ".workbuddy", "phonebox-always.json");
 
     // ---------------------------------------------------------------- the memory itself
 
     [Fact]
     public void RememberThenIsAlways()
     {
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Write", _home));
-        WorkBuddyAlways.Remember(@"C:\Work\app", "Write", _home);
-        Assert.True(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Write", _home));
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Bash", _home));
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\other", "Write", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home));
+        Assert.True(WorkBuddyAlways.Remember(_app, "Read", _home));
+        Assert.True(WorkBuddyAlways.IsAlways(_app, "Read", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Grep", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", "other"), "Read", _home));
     }
 
     [Fact]
-    public void TheSameWorkspaceMatchesWhateverTheSpelling()
+    public void SpellingsOfTheSameFolderMatch()
     {
-        WorkBuddyAlways.Remember(@"C:\Work\app", "Write", _home);
-        Assert.True(WorkBuddyAlways.IsAlways("c:/work/app/", "Write", _home));
-        Assert.True(WorkBuddyAlways.IsAlways(@"C:\WORK\APP", "Write", _home));
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        Assert.True(WorkBuddyAlways.IsAlways(_app + Path.DirectorySeparatorChar, "Read", _home));
+        Assert.True(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", ".", "app"), "Read", _home));
+        Assert.True(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", "x", "..", "app"), "Read", _home));
+        Assert.True(WorkBuddyAlways.IsAlways("  " + _app + "  ", "Read", _home));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(WorkBuddyAlways.IsAlways(_app.Replace('\\', '/'), "Read", _home));
+            Assert.True(WorkBuddyAlways.IsAlways(_app.ToUpperInvariant(), "Read", _home));
+        }
+    }
+
+    [Fact]
+    public void ADifferentFolderNeverMatches()
+    {
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        Assert.False(WorkBuddyAlways.IsAlways(_app + "2", "Read", _home));                       // a sibling with a longer name
+        Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_app, "sub"), "Read", _home));        // a folder inside it
+        Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work"), "Read", _home));      // the folder above it
+        Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Other", "app"), "Read", _home)); // the same name elsewhere
+        Assert.False(WorkBuddyAlways.IsAlways("app", "Read", _home));                            // relative: never matched
+        Assert.False(WorkBuddyAlways.IsAlways(".", "Read", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(_app + "|Read", "Read", _home));
+        // on Linux two names that differ only in case are two folders
+        if (OperatingSystem.IsLinux()) Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", "APP"), "Read", _home));
     }
 
     [Fact]
     public void ARememberedEntrySurvivesAReReadFromTheFile()
     {
-        WorkBuddyAlways.Remember(@"C:\Work\app", "Write", _home);
-        Assert.True(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Write", _home));
+        WorkBuddyAlways.Remember(_app, "Read", _home);
         // the file really holds the entry (a fresh home reads it back)
         var home2 = Directory.CreateTempSubdirectory("pb-wb-always-2-").FullName;
         try
         {
             Directory.CreateDirectory(Path.Combine(home2, ".workbuddy"));
-            File.WriteAllText(Path.Combine(home2, ".workbuddy", "phonebox-always.json"),
-                File.ReadAllText(FileOf(_home)));
-            Assert.True(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Write", home2));
-            Assert.Single(WorkBuddyAlways.All(home2));
+            File.WriteAllText(FileOf(home2), File.ReadAllText(FileOf(_home)));
+            Assert.True(WorkBuddyAlways.IsAlways(_app, "Read", home2));
+            var entry = Assert.Single(WorkBuddyAlways.All(home2));
+            Assert.Equal(_app, entry.Path);
+            Assert.Equal("Read", entry.Tool);
         }
         finally { Directory.Delete(home2, recursive: true); }
+    }
+
+    [Fact]
+    public void TheFileIsReplacedWholeAndNoTemporaryFileIsLeft()
+    {
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        WorkBuddyAlways.Remember(_app, "Grep", _home);
+        Assert.Equal(2, JsonDocument.Parse(File.ReadAllText(FileOf(_home))).RootElement.EnumerateObject().Count());
+        Assert.Equal([FileOf(_home)], Directory.GetFiles(Path.GetDirectoryName(FileOf(_home))!, "phonebox-always*"));
+        if (!OperatingSystem.IsWindows())
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(FileOf(_home)));
     }
 
     [Fact]
     public void ABrokenFileReadsAsEmptyAndDoesNotThrow()
     {
         File.WriteAllText(FileOf(_home), "{ not json");
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Write", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home));
         Assert.Empty(WorkBuddyAlways.All(_home));
         // and the next Remember replaces it with a working file
-        WorkBuddyAlways.Remember(@"C:\Work\app", "Write", _home);
-        Assert.True(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Write", _home));
+        Assert.True(WorkBuddyAlways.Remember(_app, "Read", _home));
+        Assert.True(WorkBuddyAlways.IsAlways(_app, "Read", _home));
     }
 
     [Fact]
-    public void EmptyOrOddInputIsNeverRemembered()
+    public void AnEntryEditedInByHandCountsOnlyWhenTheAgentWouldHaveWrittenIt()
     {
-        WorkBuddyAlways.Remember("", "Write", _home);
-        WorkBuddyAlways.Remember(@"C:\Work\app", "", _home);
-        Assert.False(WorkBuddyAlways.IsAlways("", "Write", _home));
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\app", "", _home));
+        var key = WorkBuddyAlways.Key(_app, "Read")!;
+        var other = WorkBuddyAlways.Key(Path.Combine(_home, "Work", "other"), "Read")!;
+        File.WriteAllText(FileOf(_home), JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            // a high-risk tool is never auto-allowed, whatever the file says
+            [WorkBuddyAlways.Key(_app, "Bash")!] = new { allowedAt = 1, tool = "Bash", path = _app },
+            // a key that does not belong to its own path
+            [other] = new { allowedAt = 2, tool = "Read", path = _app },
+            // a relative workspace
+            [".|Grep"] = new { allowedAt = 3, tool = "Grep", path = "." },
+        }));
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Bash", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "Work", "other"), "Read", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(".", "Grep", _home));
         Assert.Empty(WorkBuddyAlways.All(_home));
+        Assert.DoesNotContain(key, WorkBuddyAlways.All(_home).Select(e => e.Key));
+    }
+
+    [Theory]
+    [InlineData("", "Read")]
+    [InlineData("app", "Read")]       // relative
+    [InlineData(null, "")]            // no tool
+    [InlineData(null, "Write")]       // high risk
+    [InlineData(null, "Bash")]
+    [InlineData(null, "mcp__x__y")]
+    [InlineData(null, "AskUserQuestion")] // a question is answered, never allowed
+    public void WhatMayNotBeRememberedIsNot(string? cwd, string tool)
+    {
+        Assert.False(WorkBuddyAlways.Remember(cwd ?? _app, tool, _home));
+        Assert.False(WorkBuddyAlways.IsAlways(cwd ?? _app, tool, _home));
+        Assert.Empty(WorkBuddyAlways.All(_home));
+        Assert.False(File.Exists(FileOf(_home)));
     }
 
     [Fact]
     public void TheOldestEntryIsDroppedPastTheCap()
     {
-        for (var i = 0; i < 300; i++) WorkBuddyAlways.Remember($@"C:\work\p{i}", "Write", _home);
-        Assert.True(WorkBuddyAlways.IsAlways(@"C:\work\p299", "Write", _home));
+        for (var i = 0; i < 300; i++) WorkBuddyAlways.Remember(Path.Combine(_home, "work", $"p{i}"), "Read", _home);
+        Assert.True(WorkBuddyAlways.IsAlways(Path.Combine(_home, "work", "p299"), "Read", _home));
         // the first workspace written has been dropped: the cap held
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\work\p0", "Write", _home));
-        Assert.Equal(256, WorkBuddyAlways.All(_home).Count);
+        Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "work", "p0"), "Read", _home));
+        Assert.Equal(WorkBuddyAlways.MaxEntries, WorkBuddyAlways.All(_home).Count);
+    }
+
+    [Fact]
+    public void AFileWithMoreThanTheCapKeepsTheNewest()
+    {
+        var entries = new Dictionary<string, object>();
+        for (var i = 0; i < 300; i++)
+        {
+            var path = Path.Combine(_home, "work", $"p{i}");
+            entries[WorkBuddyAlways.Key(path, "Read")!] = new { allowedAt = 1000 + i, tool = "Read", path };
+        }
+        File.WriteAllText(FileOf(_home), JsonSerializer.Serialize(entries));
+        Assert.Equal(WorkBuddyAlways.MaxEntries, WorkBuddyAlways.All(_home).Count);
+        Assert.True(WorkBuddyAlways.IsAlways(Path.Combine(_home, "work", "p299"), "Read", _home));
+        Assert.False(WorkBuddyAlways.IsAlways(Path.Combine(_home, "work", "p0"), "Read", _home));
+    }
+
+    // ---------------------------------------------------------------- the settings page's list and Forget
+
+    [Fact]
+    public void TheSettingsListNamesTheFolderAndForgetRemovesOneOrAll()
+    {
+        var other = Path.Combine(_home, "Work", "other");
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        WorkBuddyAlways.Remember(other, "Grep", _home);
+        var list = JsonSerializer.SerializeToElement(WorkBuddyAlways.ForSettings(_home)).GetProperty("entries");
+        Assert.Equal(2, list.GetArrayLength());
+        var app = list.EnumerateArray().Single(e => e.GetProperty("tool").GetString() == "Read");
+        Assert.Equal("app", app.GetProperty("name").GetString()); // the folder name, as the card shows it
+        Assert.Equal(_app, app.GetProperty("path").GetString());
+
+        // Forget: one row, by its key
+        Assert.True(WorkBuddyAlways.ForgetFromSettings(app.GetProperty("key").GetString(), _home));
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home));
+        Assert.True(WorkBuddyAlways.IsAlways(other, "Grep", _home));
+        Assert.DoesNotContain("Read", File.ReadAllText(FileOf(_home)));
+        Assert.True(WorkBuddyAlways.ForgetFromSettings("no such key", _home)); // already gone is fine
+
+        // Forget all: no key, and the file is deleted
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        Assert.True(WorkBuddyAlways.ForgetFromSettings(null, _home));
+        Assert.False(File.Exists(FileOf(_home)));
+        Assert.Empty(WorkBuddyAlways.All(_home));
+        Assert.False(WorkBuddyAlways.IsAlways(other, "Grep", _home));
+    }
+
+    [Fact]
+    public void TheWorkspaceNameIsWorkBuddysOwnWhenItHasOne()
+    {
+        File.WriteAllText(Path.Combine(_home, ".workbuddy", "workspace-display-names.json"), JsonSerializer.Serialize(new
+        {
+            workspaces = new Dictionary<string, object> { [_app] = new { displayName = "Quarterly report", path = _app } },
+        }));
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        var row = JsonSerializer.SerializeToElement(WorkBuddyAlways.ForSettings(_home)).GetProperty("entries")[0];
+        Assert.Equal("Quarterly report", row.GetProperty("name").GetString());
+    }
+
+    /// <summary>The list carries workspace paths and Forget changes what is auto-allowed: the settings page's own, never
+    /// reachable with the phone's key over Wi-Fi or over USB.</summary>
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("DELETE")]
+    public void TheListAndForgetAreSettingsPageOnly(string method)
+    {
+        Assert.False(Lan.AllowedOverLan("/api/workbuddy/always"));
+        var lan = new LanConfig { Enabled = true, Port = 8766, Token = "phone-tok", WebhookToken = "hook-tok" };
+        Assert.Equal(Lan.LanAccess.Denied, Lan.AuthorizeRequest(lan, method, "/api/workbuddy/always", "", "Bearer phone-tok", null));
+        Assert.Equal(Lan.LanAccess.Denied, Lan.AuthorizeRequest(lan, method, "/api/workbuddy/always", "?key=x", "Bearer phone-tok", null));
+        Assert.Equal(Lan.LanAccess.Denied, Lan.AuthorizeRequest(lan, method, "/api/workbuddy/always", "", "Bearer hook-tok", null));
+        Assert.False(UsbLink.Allowed(method, "/api/workbuddy/always"));
     }
 
     // ---------------------------------------------------------------- the agent-side gate
@@ -169,62 +301,138 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
         Assert.False(ClaudeHook.IsHighRisk("Read"));
     }
 
-    // ---------------------------------------------------------------- end to end through the hook
+    [Fact]
+    public void AllowAlwaysIsOffByDefault()
+    {
+        Assert.False(new WorkBuddyConfig().AlwaysAllow);
+        var path = Path.Combine(_dir, "empty.json");
+        File.WriteAllText(path, "{}");
+        Assert.False(new ConfigStore(path).Get().WorkBuddy.AlwaysAllow);
+    }
+
+    // ---------------------------------------------------------------- the switch off
+
+    [Fact]
+    public async Task WithTheSwitchOffTheCardHasNoAlwaysButtonAndAlwaysIsRefused()
+    {
+        var store = Store();
+        var asking = WorkBuddyAsync(Request("Read"), WidgetConfig(alwaysAllow: false, countdown: 0), store);
+        var card = await CardAsync(store);
+        Assert.False(card.Always);               // no flag for the phone's third button
+        Assert.Equal(0, card.AlwaysNotBefore);
+        Assert.False(store.Decide(card.Id, "always")); // refused on the agent, whatever the phone sends
+        Assert.True(store.Decide(card.Id, "allow"));
+        Assert.Equal("allow", Decision(await asking).GetProperty("behavior").GetString());
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home)); // nothing new is remembered
+        Assert.False(File.Exists(FileOf(_home)));
+    }
+
+    [Fact]
+    public async Task WithTheSwitchOffARememberedRequestStillShowsACard()
+    {
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        var store = Store();
+        var asking = WorkBuddyAsync(Request("Read"), WidgetConfig(alwaysAllow: false), store);
+        var card = await CardAsync(store); // the remembered entry is not applied
+        Assert.False(card.Always);
+        Assert.True(store.Decide(card.Id, "deny"));
+        Assert.Equal("deny", Decision(await asking).GetProperty("behavior").GetString());
+        Assert.True(WorkBuddyAlways.IsAlways(_app, "Read", _home)); // kept, for the settings page to list and forget
+    }
+
+    [Fact]
+    public async Task ASwitchTurnedOffWhileTheCardWaitsRemembersNothing()
+    {
+        var store = Store();
+        var asking = WorkBuddyAsync(Request("Read"), WidgetConfig(alwaysAllow: true, countdown: 0), store);
+        var card = await CardAsync(store);
+        Assert.True(card.Always);
+        WidgetConfig(alwaysAllow: false, countdown: 0); // the same file, which the store reads again
+        Assert.True(store.Decide(card.Id, "always")); // the card offered it, so the store takes it...
+        Assert.Null(await asking);                     // ...but the hook gives no decision: WorkBuddy asks on its own
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home));
+        Assert.False(File.Exists(FileOf(_home)));
+    }
+
+    // ---------------------------------------------------------------- the switch on, end to end through the hook
 
     [Fact]
     public async Task ARememberedRequestIsAllowedWithoutACard()
     {
-        WorkBuddyAlways.Remember(@"C:\Work\app", "Read", _home);
+        WorkBuddyAlways.Remember(_app, "Read", _home);
         var store = Store();
-        var asking = ClaudeHook.HandleWorkBuddyAsync(Request("Read"), WidgetConfig(), store, Sessions(), CancellationToken.None, homeDir: _home);
-        var decision = Decision(await asking);
+        var decision = Decision(await WorkBuddyAsync(Request("Read"), WidgetConfig(), store));
         Assert.Equal("allow", decision.GetProperty("behavior").GetString());
         Assert.Empty(store.Snapshot()); // no card ever went up
     }
 
     [Fact]
-    public async Task ACardOfferOffersAlwaysAndRemembersTheAnswer()
+    public async Task AnAlwaysBeforeTheCountdownIsRefusedAndTheCardStays()
     {
         var store = Store();
-        var asking = ClaudeHook.HandleWorkBuddyAsync(Request("Read"), WidgetConfig(), store, Sessions(), CancellationToken.None, homeDir: _home);
+        var asking = WorkBuddyAsync(Request("Read"), WidgetConfig(countdown: 10), store);
         var card = await CardAsync(store);
-        Assert.True(card.Always);            // the third button is on the card
-        Assert.True(card.AlwaysNotBefore > 0); // behind its countdown
+        Assert.True(card.Always);              // the third button is on the card
+        Assert.True(card.AlwaysNotBefore > card.CreatedAt); // behind its countdown
         Assert.Null(card.AlwaysPattern);       // WorkBuddy has no pattern to show
         Assert.False(card.HighRisk);
-        // the countdown is a guard rail on the phone only; the agent keeps the time too, but a
-        // decision that arrives "now" (the test does not wait) is refused by that gate, as designed
+        // the countdown is a guard rail on the phone; the agent keeps the time too and refuses an early Always
         Assert.False(store.Decide(card.Id, "always"));
-        Assert.Null(await asking); // the answer was refused: Claude asks in the terminal
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Read", _home)); // nothing remembered
+        Assert.Single(store.Snapshot()); // the card is still waiting
+        Assert.True(store.Decide(card.Id, "allow"));
+        Assert.Equal("allow", Decision(await asking).GetProperty("behavior").GetString());
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home)); // nothing remembered
     }
 
     [Fact]
     public async Task AnAlwaysPastTheCountdownIsRememberedAndAllowed()
     {
-        var store = Store();
-        var asking = ClaudeHook.HandleWorkBuddyAsync(Request("Read"), WidgetConfig(), store, Sessions(), CancellationToken.None, homeDir: _home);
+        var log = new ListLogger();
+        var store = Store(log);
+        var asking = WorkBuddyAsync(Request("Read"), WidgetConfig(countdown: 1), store);
         var card = await CardAsync(store);
-        // wait out the 10 s countdown: the phone would do the same
-        await Task.Delay(TimeSpan.FromSeconds(10.5));
+        Assert.False(store.Decide(card.Id, "always"));
+        await Task.Delay(TimeSpan.FromSeconds(1.2)); // the phone waits out the countdown too
         Assert.True(store.Decide(card.Id, "always"));
-        var decision = Decision(await asking);
-        Assert.Equal("allow", decision.GetProperty("behavior").GetString());
-        Assert.True(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Read", _home)); // remembered
+        Assert.Equal("allow", Decision(await asking).GetProperty("behavior").GetString());
+        Assert.True(WorkBuddyAlways.IsAlways(_app, "Read", _home)); // remembered
+        Assert.Contains(log.Lines, l => l.Contains("Allow always remembered: Read in app"));
+    }
+
+    [Fact]
+    public async Task ACountdownAsLongAsTheTimeToAnswerOffersNoButton()
+    {
+        var store = Store();
+        var asking = WorkBuddyAsync(Request("Read"), WidgetConfig(countdown: 10, timeout: 10), store);
+        var card = await CardAsync(store);
+        Assert.False(card.Always); // it could never be taken before the card expires
+        Assert.True(store.Decide(card.Id, "allow"));
+        await asking;
     }
 
     [Fact]
     public async Task AHighRiskCardTakesNoAlwaysButton()
     {
         var store = Store();
-        var asking = ClaudeHook.HandleWorkBuddyAsync(Request("Write"), WidgetConfig(), store, Sessions(), CancellationToken.None, homeDir: _home);
+        var asking = WorkBuddyAsync(Request("Write"), WidgetConfig(countdown: 0), store);
         var card = await CardAsync(store);
         Assert.True(card.HighRisk);
         Assert.False(card.Always);
+        Assert.False(store.Decide(card.Id, "always"));
         Assert.True(store.Decide(card.Id, "allow"));
-        var decision = Decision(await asking);
-        Assert.Equal("allow", decision.GetProperty("behavior").GetString());
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Write", _home)); // never remembered
+        Assert.Equal("allow", Decision(await asking).GetProperty("behavior").GetString());
+        Assert.False(WorkBuddyAlways.IsAlways(_app, "Write", _home)); // never remembered
+    }
+
+    [Fact]
+    public async Task ARelativeWorkspaceTakesNoAlwaysButton()
+    {
+        var store = Store();
+        var asking = WorkBuddyAsync(Request("Read", cwd: "."), WidgetConfig(countdown: 0), store);
+        var card = await CardAsync(store);
+        Assert.False(card.Always);
+        Assert.True(store.Decide(card.Id, "deny"));
+        await asking;
     }
 
     [Fact]
@@ -232,38 +440,45 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
     {
         var store = Store();
         var asking = WorkBuddyAsync(
-            Json("""{"tool_name":"AskUserQuestion","session_id":"s","cwd":"C:\\Work\\app","tool_input":{"question":"Q?"}}"""),
-            WidgetConfig(), store);
+            Json(JsonSerializer.Serialize(new { tool_name = "AskUserQuestion", session_id = "s", cwd = _app, tool_input = new { question = "Q?" } })),
+            WidgetConfig(countdown: 0), store);
         var card = await CardAsync(store);
         Assert.Equal("question", card.Kind);
         Assert.False(card.Always);
+        Assert.False(store.Decide(card.Id, "always"));
         Assert.True(store.Decide(card.Id, "skip"));
         Assert.Null(await asking); // a question has no hook equivalent
+        Assert.False(File.Exists(FileOf(_home)));
     }
 
     [Fact]
-    public async Task ClaudeItselfKeepsNoAlwaysButton()
+    public async Task ClaudeItselfKeepsTwoButtons()
     {
         var store = Store();
-        var asking = ClaudeHook.HandleAsync(Request("Read"), Config(), store, Sessions(), CancellationToken.None);
+        // WorkBuddy's switch on, and a remembered pair for the same workspace and tool: Claude Code uses neither
+        var cfg = WidgetConfig(countdown: 0, claude: true);
+        WorkBuddyAlways.Remember(_app, "Read", _home);
+        var asking = ClaudeHook.HandleAsync(Request("Read"), cfg, store, Sessions(), CancellationToken.None);
         var card = await CardAsync(store);
+        Assert.Equal("Claude Code", card.Source);
         Assert.False(card.Always); // unchanged: only WorkBuddy offers it
         Assert.False(store.Decide(card.Id, "always")); // a card whose Always is false refuses it
         Assert.True(store.Decide(card.Id, "allow"));
-        var decision = Decision(await asking);
-        Assert.Equal("allow", decision.GetProperty("behavior").GetString());
-        Assert.False(WorkBuddyAlways.IsAlways(@"C:\Work\app", "Read", _home));
+        Assert.Equal("allow", Decision(await asking).GetProperty("behavior").GetString());
         Assert.Empty(store.Snapshot());
     }
 
     [Fact]
-    public async Task TheAutoAllowSaysWhyInTheLog()
+    public async Task TheAutoAllowLogLineNamesTheToolAndFolderOnly()
     {
-        WorkBuddyAlways.Remember(@"C:\Work\app", "Read", _home);
+        WorkBuddyAlways.Remember(_app, "Read", _home);
         var log = new ListLogger();
         var store = Store(log);
-        await ClaudeHook.HandleWorkBuddyAsync(Request("Read"), WidgetConfig(), store, Sessions(), CancellationToken.None, homeDir: _home);
-        Assert.Contains(log.Lines, l => l.Contains("allowed without a card") && l.Contains("Read"));
+        await WorkBuddyAsync(Request("Read", file: "secret-plan.txt"), WidgetConfig(), store);
+        var line = Assert.Single(log.Lines, l => l.Contains("allowed without a card"));
+        Assert.Contains("Read in app", line);
+        Assert.DoesNotContain("secret-plan", line); // never the request's own detail
+        Assert.DoesNotContain(_home, line);          // nor the full path
     }
 
     private sealed class ListLogger : ILogger<ApprovalStore>
