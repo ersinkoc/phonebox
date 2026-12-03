@@ -79,7 +79,9 @@ public sealed class ClipboardHistoryTests
         var shown = Assert.Single(c.Snapshot());
         Assert.Equal(ClipboardHistory.ShownChars + 1, shown.Text.Length); // the start and an ellipsis
         Assert.Equal(1000, shown.Chars);
-        Assert.Equal(ClipboardHistory.UseResult.Gone, c.Use(99, new WidgetConfig { Id = "c", Type = "clipboard" })); // an id that was never given out
+        // an id that was never given out (recording, and so putting back, is Windows only)
+        Assert.Equal(OperatingSystem.IsWindows() ? ClipboardHistory.UseResult.Gone : ClipboardHistory.UseResult.Refused,
+            c.Use(99, new WidgetConfig { Id = "c", Type = "clipboard" }));
     }
 
     private sealed class MemoryClipboard : Clipboard.IBackend
