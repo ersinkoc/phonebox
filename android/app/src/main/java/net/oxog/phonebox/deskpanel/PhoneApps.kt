@@ -48,10 +48,12 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
     @Volatile private var snapshot: String? = null
     @Volatile private var snapshotAt = 0L
     @Volatile private var stale = true
+    @Volatile private var askedAt = 0L
     private var receiver: BroadcastReceiver? = null
 
     /** The last list as a JSON array, or "null" until the first one is ready; a stale list starts a refresh. */
     fun list(): String {
+        askedAt = SystemClock.elapsedRealtime()
         watchPackages()
         if (stale || snapshot == null || SystemClock.elapsedRealtime() - snapshotAt > MAX_AGE_MS) refresh()
         return snapshot ?: "null"
@@ -84,12 +86,20 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
         worker.shutdownNow()
     }
 
-    /** Installs, updates and removals mark the list stale, so a new app shows up without waiting for [MAX_AGE_MS]. */
+    /**
+     * Installs, updates and removals mark the list stale, so a new app shows up without waiting for [MAX_AGE_MS]. Only
+     * while a widget asks: a widget asks every ten minutes, so when no ask came for [WATCH_MS] (the widget was removed,
+     * or its page is gone) the next broadcast unregisters the receiver and reads nothing; the next ask registers it again.
+     */
     @Synchronized
     private fun watchPackages() {
         if (receiver != null || closed.get()) return
         val r = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) { stale = true; refresh() }
+            override fun onReceive(context: Context, intent: Intent) {
+                if (SystemClock.elapsedRealtime() - askedAt > WATCH_MS) { unwatch(this); return }
+                stale = true
+                refresh()
+            }
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -102,6 +112,13 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
             else app.registerReceiver(r, filter)
             receiver = r
         } catch (_: Exception) { } // the list still refreshes by age
+    }
+
+    @Synchronized
+    private fun unwatch(r: BroadcastReceiver) {
+        if (receiver !== r) return
+        runCatching { app.unregisterReceiver(r) }
+        receiver = null
     }
 
     private fun refresh() {
@@ -259,6 +276,8 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
          * than the page's ten-minute ask, so each ask starts a read.
          */
         private const val MAX_AGE_MS = 5 * 60_000L
+        /** How long after the last ask the package broadcasts still count: longer than the widget's ten-minute ask. */
+        private const val WATCH_MS = 12 * 60_000L
         // Shared across Activity recreation; icon files are read and written only under it.
         private val ICON_LOCK = Any()
         fun iconDir(context: Context): File = File(context.cacheDir, "phoneicons")

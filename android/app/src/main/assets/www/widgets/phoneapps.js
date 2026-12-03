@@ -31,7 +31,11 @@ W.phoneapps = {
     search.setAttribute('aria-label', tp('Search apps'));
     search.autocomplete = 'off';
     search.spellcheck = false;
-    search.addEventListener('input', () => { q = foldName(search.value.trim()); render(); });
+    search.addEventListener('input', () => {
+      q = foldName(search.value.trim());
+      box.classList.toggle('has-query', !!q); // a short tile keeps the search box while it filters (style.css)
+      render();
+    });
     const grid = h('div', 'ap-grid');
     const empty = h('div', 'empty');
     empty.hidden = true;
@@ -48,7 +52,7 @@ W.phoneapps = {
       const tile = el && el.pbTile;
       if (!tile || tile.icon || destroyed) return;
       tile.icon = true;
-      const letter = () => { if (tile.img.isConnected) tile.img.replaceWith(h('span', 'ap-ico ap-letter', (tile.name || '?').slice(0, 1).toUpperCase())); };
+      const letter = () => { if (tile.img.parentNode) tile.img.replaceWith(h('span', 'ap-ico ap-letter', (tile.name || '?').slice(0, 1).toUpperCase())); };
       if (!tile.version) { letter(); return; } // the phone could not draw this app's icon
       fetch(`${ICON_BASE}${tile.id}.png?v=${encodeURIComponent(tile.version)}`, { headers: PANEL_HEADERS })
         .then((r) => { if (!r.ok || r.status === 204) throw new Error('App icon unavailable'); return r.blob(); }) // 204: not drawn yet
@@ -130,7 +134,7 @@ W.phoneapps = {
 
     // Reuse the tiles whose name and icon did not change; drop the others with their icons.
     const build = () => {
-      const next = new Map();
+      const next = new Map(), added = [];
       for (const a of apps) {
         const old = tiles.get(a.id);
         const key = JSON.stringify([a.name, a.iconVersion ?? '']);
@@ -138,13 +142,15 @@ W.phoneapps = {
         if (old && seen) seen.unobserve(old.el);
         const entry = tile(a);
         next.set(a.id, entry);
-        if (seen) seen.observe(entry.el); else loadIcon(entry.el);
+        added.push(entry.el);
       }
       for (const [id, old] of tiles) if (!next.has(id) && seen) seen.unobserve(old.el);
       tiles.clear();
       next.forEach((v, k) => tiles.set(k, v));
       if (armed && !tiles.has(armed)) { clearTimeout(armTimer); armed = null; }
       grid.replaceChildren(...[...tiles.values()].map((e) => e.el));
+      // after the tiles are in the grid: without an observer an icon (or its letter) goes in at once and needs its tile
+      for (const el of added) if (seen) seen.observe(el); else loadIcon(el);
       shown = '';
       mark();
     };

@@ -151,6 +151,27 @@ test('with 300 apps the tiles are built once and icons are fetched as they scrol
   await expectIcon(page, widget.locator('[title="App 299"]'), '/phoneicons/org.example.app298.png?v=1');
 });
 
+test('without IntersectionObserver every tile gets its icon or its initial', async ({ page }) => {
+  await page.addInitScript(() => { delete window.IntersectionObserver; });
+  const widget = await openWidget(page);
+  await expect(widget.locator('[title="Calendar"] .ap-letter')).toHaveText('C');
+  await expectIcon(page, widget.locator('[title="Firefox"]'), '/phoneicons/org.mozilla.firefox.png?v=1');
+});
+
+test('a short tile hides the search box, but keeps it while it holds a query', async ({ page }) => {
+  const apps = Array.from({ length: 12 }, (_, i) => ({ id: `org.example.app${i}`, name: `App ${i + 1}`, iconVersion: '1' }));
+  const widget = await openWidget(page, { apps, w: 6, h: 2 });
+  const search = widget.locator('.ap-search');
+  await expect(search).toBeHidden();
+  // a query typed while the tile was taller (or before a resize) stays visible so it can be cleared
+  await search.evaluate((input) => { input.value = 'nothing like it'; input.dispatchEvent(new Event('input')); });
+  await expect(search).toBeVisible();
+  await expect(widget.locator('.empty')).toHaveText('No apps match "nothing like it"');
+  await search.fill('');
+  await expect(search).toBeHidden();
+  await expect(widget.locator('.ap-tile:visible')).toHaveCount(12);
+});
+
 test('an empty list says there are no apps', async ({ page }) => {
   const widget = await openWidget(page, { apps: [] });
   await expect(widget.locator('.empty')).toHaveText('No apps found');

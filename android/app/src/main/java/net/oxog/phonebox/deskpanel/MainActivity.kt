@@ -81,7 +81,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
     }
     // Set first in onDestroy: dictation and stream callbacks already queued on the UI thread then skip the destroyed WebView.
-    private var destroyed = false
+    @Volatile private var destroyed = false
     private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
@@ -105,6 +105,17 @@ class MainActivity : Activity(), SensorEventListener {
             // Keep phone app icons on the panel's existing local HTTP origin.
             .addPathHandler("/phoneicons/", PhoneApps.IconHandler(PhoneApps.iconDir(this)))
             .build()
+    }
+
+    /**
+     * The apps of the phone for a bridge call, or null once the activity is destroyed. A call that made the instance
+     * while onDestroy ran (and so found it not yet made) closes it here, so its package receiver never outlives the panel.
+     */
+    private fun livePhoneApps(): PhoneApps? {
+        if (destroyed) return null
+        val apps = phoneApps
+        if (destroyed) { apps.close(); return null }
+        return apps
     }
 
     /** The phone's own apps, icons and restricted launcher entry point; made when a widget first asks for the list. */
@@ -1339,11 +1350,11 @@ class MainActivity : Activity(), SensorEventListener {
          * then gets a "phoneapps" event); icons are at /phoneicons/<id>.png. The list never leaves the phone.
          */
         @JavascriptInterface
-        fun phoneApps(key: String): String = if (ok(key) && !destroyed) phoneApps.list() else "[]"
+        fun phoneApps(key: String): String = if (ok(key)) livePhoneApps()?.list() ?: "[]" else "[]"
 
         /** Start a launcher app by its package name only; [PhoneApps.launch] checks it against a fresh launcher query. */
         @JavascriptInterface
-        fun launchApp(key: String, pkg: String): Boolean = ok(key) && !destroyed && phoneApps.launch(pkg)
+        fun launchApp(key: String, pkg: String): Boolean = ok(key) && livePhoneApps()?.launch(pkg) == true
     }
 
     companion object {
