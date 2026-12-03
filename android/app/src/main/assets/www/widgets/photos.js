@@ -93,7 +93,8 @@ W.photos = {
           next.src = url;
         });
         next.onload = next.onerror = null;
-        const text = await name;
+        // the name is a small answer: once the photo has decoded it gets a moment more, then the photo shows without it
+        const text = await Promise.race([name, new Promise((done) => setTimeout(() => done(null), 1500))]);
         // hidden while it loaded (another card, page or the night screen): drop it rather than change a hidden frame
         if (!ok || !alive || ctl.signal.aborted || !visible()) {
           if (next.src === url) next.removeAttribute('src');
