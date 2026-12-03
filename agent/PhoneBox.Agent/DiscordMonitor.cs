@@ -224,7 +224,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
             _shareRefused = false;
             _guildChannels.Clear();
             _guildReadAt.Clear();
-            _guildTried.Clear();
+            _guildAskedAt.Clear();
             var channelsAt = DateTime.MinValue;
             var channelsEvery = TimeSpan.Zero;
             var rooms = new Dictionary<string, IReadOnlyList<DiscordMember>>(); // favourite voice channels: who is in them
@@ -462,8 +462,8 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     // Voice channels per server, kept between refreshes: a server Discord does not answer for right now keeps its last list.
     private readonly Dictionary<string, List<DiscordChannel>> _guildChannels = [];
     private readonly Dictionary<string, string?> _guildIcons = [];
-    private readonly Dictionary<string, long> _guildReadAt = []; // server id -> when its channels were last read (Environment.TickCount64)
-    private readonly HashSet<string> _guildTried = [];           // servers asked at least once, answered or not: ends the first pass
+    private readonly Dictionary<string, long> _guildReadAt = [];  // server id -> when its channels were last read (Environment.TickCount64)
+    private readonly Dictionary<string, long> _guildAskedAt = []; // server id -> when its channels were last asked for, answered or not
     internal IReadOnlyCollection<string> LoadedGuilds => _guildChannels.Keys; // internal for tests
 
     [System.Text.RegularExpressions.GeneratedRegex(@"/icons/\d+/([A-Za-z0-9_]{1,64})\.")]
@@ -520,23 +520,29 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
 
     /// <summary>How many servers have their channels asked for per pass (a GET_CHANNELS each, and a GET_GUILD the first time).</summary>
     internal const int GuildBatch = 20;
-    /// <summary>The wait between passes once every reported server has been read once.</summary>
+    /// <summary>The wait between passes once every reported server has been asked once.</summary>
     internal static readonly TimeSpan GuildBatchEvery = TimeSpan.FromSeconds(10);
+    /// <summary>How old a server's channel list gets before it is read again: as before batching, about once a minute.</summary>
+    internal static readonly TimeSpan GuildReadEvery = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// The servers to read next: those never read first, in the order Discord listed them, then the ones read longest ago.
-    /// Picked by last read time rather than by position, because Discord may report only some servers, or in another order.
+    /// The servers to read next, out of those not read in the last <see cref="GuildReadEvery"/> (or never): the ones never
+    /// asked first, in the order Discord listed them, then the ones asked longest ago. Picked by time rather than by
+    /// position, because Discord may report only some servers, or in another order; ordered by when a server was last
+    /// asked, answered or not, so servers that keep failing take turns with the rest instead of filling every batch.
     /// </summary>
-    internal static List<string> NextGuildBatch(IEnumerable<string> reported, IReadOnlyDictionary<string, long> readAt, int size) =>
+    internal static List<string> NextGuildBatch(IEnumerable<string> reported, IReadOnlyDictionary<string, long> askedAt,
+        IReadOnlyDictionary<string, long> readAt, long now, int size) =>
         [.. reported.Distinct().Select((id, i) => (id, i))
-            .OrderBy(x => readAt.TryGetValue(x.id, out var at) ? at : long.MinValue).ThenBy(x => x.i)
+            .Where(x => !readAt.TryGetValue(x.id, out var at) || now - at >= (long)GuildReadEvery.TotalMilliseconds)
+            .OrderBy(x => askedAt.TryGetValue(x.id, out var at) ? at : long.MinValue).ThenBy(x => x.i)
             .Take(size).Select(x => x.id)];
 
     /// <summary>
     /// Reads the channels of the next <see cref="GuildBatch"/> servers, so a long server list never holds up the
     /// connection's loop for long. Returns when to run again: right away while some reported server was never asked
-    /// (the first pass after connecting), otherwise <see cref="GuildBatchEvery"/>. A server that does not answer keeps
-    /// its old read time and so comes first in the next batch, without holding the first pass open.
+    /// (the first pass after connecting), otherwise <see cref="GuildBatchEvery"/>. A server that does not answer is
+    /// asked again on a later pass, without holding the first pass open.
     /// </summary>
     internal async Task<TimeSpan> RefreshVoiceChannels(CancellationToken ct) // internal for tests
     {
@@ -548,12 +554,12 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
                 if (g?["id"]?.GetValue<string>() is { } id) names.TryAdd(id, g["name"]?.GetValue<string>());
             // Discord sometimes reports only the servers it has loaded; keep what we saw (cleared on reconnect) instead of dropping them.
             if (names.Count == 0) return GuildBatchEvery;
-            var batch = NextGuildBatch(names.Keys, _guildReadAt, GuildBatch);
+            var batch = NextGuildBatch(names.Keys, _guildAskedAt, _guildReadAt, Environment.TickCount64, GuildBatch);
             log.LogDebug("discord: {N} servers reported, reading {B}", names.Count, batch.Count);
             foreach (var gid in batch)
             {
                 var gname = names[gid];
-                _guildTried.Add(gid);
+                _guildAskedAt[gid] = Environment.TickCount64;
                 try
                 {
                     if (!_guildIcons.ContainsKey(gid))
@@ -575,7 +581,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { log.LogDebug("discord: channels of {Guild} failed: {Msg}", gname, ex.Message); }
             }
-            return names.Keys.Any(id => !_guildTried.Contains(id)) ? TimeSpan.Zero : GuildBatchEvery;
+            return names.Keys.Any(id => !_guildAskedAt.ContainsKey(id)) ? TimeSpan.Zero : GuildBatchEvery;
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { log.LogDebug("discord: listing servers failed: {Msg}", ex.Message); }
         return GuildBatchEvery;

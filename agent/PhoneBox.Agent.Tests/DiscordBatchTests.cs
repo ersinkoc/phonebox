@@ -20,42 +20,67 @@ public sealed class DiscordBatchTests : IDisposable
 
     // ---- picking the batch ----
 
+    private static readonly long Minute = (long)DiscordMonitor.GuildReadEvery.TotalMilliseconds;
+    private const long Now = 10_000_000;
+
+    private static List<string> Next(IEnumerable<string> reported, Dictionary<string, long> askedAt, Dictionary<string, long> readAt, int size) =>
+        DiscordMonitor.NextGuildBatch(reported, askedAt, readAt, Now, size);
+
     [Fact]
-    public void Servers_never_read_come_first_in_the_order_Discord_listed_them()
+    public void Servers_never_asked_come_first_in_the_order_Discord_listed_them()
     {
-        var readAt = new Dictionary<string, long> { ["1"] = 100, ["2"] = 50 };
-        Assert.Equal(["3", "4", "2"], DiscordMonitor.NextGuildBatch(["1", "2", "3", "4"], readAt, 3));
+        var at = new Dictionary<string, long> { ["1"] = Now - 2 * Minute, ["2"] = Now - 3 * Minute };
+        Assert.Equal(["3", "4", "2"], Next(["1", "2", "3", "4"], at, new(at), 3));
     }
 
     [Fact]
-    public void Once_all_are_read_the_ones_read_longest_ago_come_next()
+    public void Once_all_are_asked_the_ones_asked_longest_ago_come_next()
     {
-        var readAt = new Dictionary<string, long> { ["a"] = 30, ["b"] = 10, ["c"] = 20 };
-        Assert.Equal(["b", "c"], DiscordMonitor.NextGuildBatch(["a", "b", "c"], readAt, 2));
+        var at = new Dictionary<string, long> { ["a"] = Now - 3 * Minute, ["b"] = Now - 5 * Minute, ["c"] = Now - 4 * Minute };
+        Assert.Equal(["b", "c"], Next(["a", "b", "c"], at, new(at), 2));
     }
 
     [Fact]
     public void A_server_listed_twice_is_read_once()
     {
-        Assert.Equal(["1", "2"], DiscordMonitor.NextGuildBatch(["1", "1", "2"], new Dictionary<string, long>(), 5));
+        Assert.Equal(["1", "2"], Next(["1", "1", "2"], [], [], 5));
     }
 
     [Fact]
-    public void Batches_cover_every_server_without_repeats_until_all_are_read()
+    public void A_server_read_less_than_a_minute_ago_is_not_read_again()
+    {
+        var at = new Dictionary<string, long> { ["fresh"] = Now - Minute + 1, ["stale"] = Now - Minute };
+        Assert.Equal(["stale"], Next(["fresh", "stale"], at, new(at), 5));
+    }
+
+    [Fact]
+    public void Servers_that_keep_failing_take_turns_with_the_rest()
+    {
+        // 1-20 never answer (asked, never read); 21 was not asked yet: they do not keep it out
+        var ids = Ids(21);
+        var askedAt = ids.Take(20).ToDictionary(id => id, _ => Now - 1000);
+        Assert.Equal("21", Next(ids, askedAt, [], 20)[0]);
+        // once every server was asked, a failing one waits for those asked before it
+        askedAt["21"] = Now - 2000;
+        Assert.Equal(["21", "1"], Next(ids, askedAt, [], 2));
+    }
+
+    [Fact]
+    public void Batches_cover_every_server_once_and_none_again_within_the_minute()
     {
         var ids = Ids(150);
-        var readAt = new Dictionary<string, long>();
+        var at = new Dictionary<string, long>();
         var picked = new List<string>();
-        for (long pass = 1; readAt.Count < ids.Length; pass++)
+        for (var pass = 0; ; pass++)
         {
-            var batch = DiscordMonitor.NextGuildBatch(ids, readAt, DiscordMonitor.GuildBatch);
-            Assert.Equal(DiscordMonitor.GuildBatch, batch.Count);
+            var now = Now + pass * 2000; // a pass every couple of seconds while some server was never asked
+            var batch = DiscordMonitor.NextGuildBatch(ids, at, at, now, DiscordMonitor.GuildBatch);
+            if (batch.Count == 0) break;
+            Assert.True(batch.Count <= DiscordMonitor.GuildBatch);
             picked.AddRange(batch);
-            foreach (var id in batch) readAt[id] = pass;
+            foreach (var id in batch) at[id] = now;
         }
-        Assert.Equal(ids, picked.Take(ids.Length)); // each once, in Discord's order
-        // the last batch is filled up with the servers read longest ago
-        Assert.Equal(ids.Take(picked.Count - ids.Length), picked.Skip(ids.Length));
+        Assert.Equal(ids, picked); // each once, in Discord's order
     }
 
     // ---- over a pipe that stands in for Discord ----
@@ -124,8 +149,7 @@ public sealed class DiscordBatchTests : IDisposable
             var waits = new List<TimeSpan>();
             for (var i = 0; i < 4; i++) waits.Add(await monitor.RefreshVoiceChannels(ct));
             Assert.Equal(75, monitor.LoadedGuilds.Count);
-            Assert.Equal(4 * DiscordMonitor.GuildBatch, asked.Count); // never more than a batch per pass
-            Assert.Equal(Ids(75), asked.Take(75));                     // each server once before any is read again
+            Assert.Equal(Ids(75), asked); // a batch per pass, each server once: none is read again within the minute
             Assert.Equal([TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, DiscordMonitor.GuildBatchEvery], waits);
         });
     }
@@ -143,7 +167,21 @@ public sealed class DiscordBatchTests : IDisposable
             Assert.Equal(24, monitor.LoadedGuilds.Count);
             asked.Clear();
             await monitor.RefreshVoiceChannels(ct);
-            Assert.Equal("3", asked[0]);
+            Assert.Equal(["3"], asked); // only the one not read yet: the rest were read less than a minute ago
+        });
+    }
+
+    [Fact]
+    public Task Servers_that_keep_failing_do_not_keep_the_next_one_out()
+    {
+        var monitor = Monitor();
+        var asked = new List<string>();
+        return WithDiscord(monitor, 21, new HashSet<string>(Ids(20)), asked, async ct =>
+        {
+            Assert.Equal(TimeSpan.Zero, await monitor.RefreshVoiceChannels(ct)); // 1-20, all refused
+            Assert.Equal(DiscordMonitor.GuildBatchEvery, await monitor.RefreshVoiceChannels(ct));
+            Assert.Equal("21", asked[20]);
+            Assert.Equal(["21"], monitor.LoadedGuilds);
         });
     }
 }
