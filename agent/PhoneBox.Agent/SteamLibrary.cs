@@ -182,6 +182,14 @@ public sealed class SteamLibrary(ConfigStore config, ILogger<SteamLibrary> log)
 
     public bool Wanted() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "steam-library");
 
+    /// <summary>The folders the installed Steam games live in (steamapps\common of every library), for the FPS counter.</summary>
+    public IReadOnlyList<string> GameFolders()
+    {
+        if (Root() is not { } root) return [];
+        try { return Folders(root).Select(f => Path.Combine(f, "steamapps", "common")).Where(FolderExists).ToList(); }
+        catch { return []; }
+    }
+
     /// <summary>
     /// Starting games is opt-in per widget: <paramref name="widget"/> ("pageId/widgetId", or "pageId/stackId:cardId" for a
     /// Smart Stack card) must be a Steam library widget on an enabled page this phone shows, with "Let the phone start

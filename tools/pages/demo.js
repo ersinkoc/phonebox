@@ -1071,6 +1071,12 @@
     ]);
     if (path === '/api/network/adapters') return json([{ name: 'Ethernet', description: 'Intel(R) Ethernet Controller I225-V', auto: true },
       { name: 'Wi-Fi', description: 'Intel(R) Wi-Fi 6E AX211 160MHz', auto: true }, { name: 'WireGuard', description: 'WireGuard Tunnel', auto: false }]);
+    // FpsMonitor.Snapshot: a game in front, its last minute and how long it has been running
+    if (path === '/api/fps') {
+      const t = Date.now() / 1000, fps = Math.round(144 + 10 * Math.sin(t / 3));
+      return json({ game: { app: 'Demo Racer', fps, frameMs: +(1000 / fps).toFixed(2), low1Fps: 97 }, error: null, toolFound: true,
+        history: Array.from({ length: 60 }, (_, i) => Math.round(144 + 10 * Math.sin((t - 60 + i) / 3))), playMs: 42 * 60e3, last: null });
+    }
     if (path === '/api/batteries') return json({ devices: [
       { name: 'WH-1000XM5', level: 64, kind: 'headphones', charging: null },
       { name: 'MX Master 3S', level: 85, kind: 'mouse', charging: null },

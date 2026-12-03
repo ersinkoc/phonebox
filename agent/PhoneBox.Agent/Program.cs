@@ -142,6 +142,7 @@ builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
 AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
+AddMonitor<FpsMonitor>(builder.Services);
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -173,6 +174,14 @@ builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHosted
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
+
+// the FPS counter counts only the games of the Game library (Steam and the ones found elsewhere), never a browser or
+// a launcher that also draws frames
+{
+    var fpsSteam = app.Services.GetRequiredService<SteamLibrary>();
+    var fpsOthers = app.Services.GetRequiredService<OtherGames>();
+    app.Services.GetRequiredService<FpsMonitor>().GameFolders = () => [.. fpsSteam.GameFolders(), .. fpsOthers.GameFolders()];
+}
 // #710: a local port another program holds, or one Windows reserves, stopped the agent as it started, silently, and the
 // background services' cancellations buried the reason in the log. Checked before anything starts, so the reason is the only line.
 var portProblem = Lan.PortProblem(Port, IPAddress.Loopback);
@@ -965,6 +974,9 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));
+
+// FPS counter widget: the game's frame rate, measured by PresentMon while the widget is on an enabled page
+app.MapGet("/api/fps", (FpsMonitor f) => Results.Json(f.Snapshot()));
 
 // Settings › Rules › Test: runs a rule's action once (the rule may be unsaved).
 app.MapPost("/api/rules/test", (RuleConfig rule, RuleEngine rules) =>

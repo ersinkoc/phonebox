@@ -91,6 +91,9 @@ public sealed partial class OtherGames(ConfigStore config, ILogger<OtherGames> l
         new("othersoff", "Turn on \"Let the phone start the games found outside Steam\" in this Game library widget's settings");
 
     /// <summary>The games found, by name; empty while no library widget asks for them.</summary>
+    /// <summary>The folders of the games found outside Steam (Epic, EA, GOG, Ubisoft, the drives), for the FPS counter.</summary>
+    public IReadOnlyList<string> GameFolders() => Games().Select(g => g.Dir).Where(d => !string.IsNullOrWhiteSpace(d)).ToList();
+
     public IReadOnlyList<OtherGame> List()
     {
         var games = Games();

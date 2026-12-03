@@ -2557,3 +2557,9 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
   border-color: var(--text);
   box-shadow: none;
 }
+
+/* FPS counter: the card's inner padding, the number and its words centred */
+.w-fps { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.w-fps .w-head { margin-bottom: 2px; }
+.w-fps .w-head .s-label { flex: 1; }
+.w-fps > div:last-child { align-items: center; text-align: center; }
