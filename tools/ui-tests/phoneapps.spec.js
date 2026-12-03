@@ -9,7 +9,9 @@ const APPS = [
   { id: 'org.example.calendar', name: 'Calendar' },
 ];
 
-async function openWidget(page, { app = true, apps = APPS, options = {}, display = {}, w = 6, h = 4 } = {}) {
+// app: true for the PhoneBox app, 'old' for an app from before this widget (a bridge without its calls), false for a
+// browser. ready: false answers "null" (the phone is still reading the list) until window.__ready is set.
+async function openWidget(page, { app = true, apps = APPS, options = {}, display = {}, w = 6, h = 4, ready = true } = {}) {
   await page.clock.install({ time: NOW });
   const requests = [];
   ICON_REQUESTS.set(page, requests);
@@ -27,7 +29,7 @@ async function openWidget(page, { app = true, apps = APPS, options = {}, display
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="purple"/></svg>',
     });
   });
-  await page.addInitScript(({ app, apps, options, display, w, h }) => {
+  await page.addInitScript(({ app, apps, options, display, w, h, ready }) => {
     const config = JSON.stringify({
       display: { language: 'en', ...display }, night: { enabled: false }, rules: [], shortcuts: [],
       pages: [{ id: 'apps', title: 'Apps', widgets: [
@@ -38,13 +40,16 @@ async function openWidget(page, { app = true, apps = APPS, options = {}, display
     localStorage.setItem('pb-demo-config', config);
     window.__phoneApps = apps;
     window.__launched = [];
-    if (!app) return;
+    window.__ready = ready;
+    // a browser: keep the web demo from installing its pretend bridge
+    if (!app) { Object.defineProperty(window, 'Android', { get: () => undefined, set() {} }); return; }
+    if (app === 'old') { window.Android = { haptic() {}, battery: () => 'null' }; return; }
     window.Android = {
-      phoneApps: () => JSON.stringify(window.__phoneApps),
+      phoneApps: () => (window.__ready ? JSON.stringify(window.__phoneApps) : 'null'),
       launchApp: (key, id) => { window.__launched.push(id); return true; },
       haptic() {},
     };
-  }, { app, apps, options, display, w, h });
+  }, { app, apps, options, display, w, h, ready });
   await page.goto('/panel/');
   const widget = page.locator('.w-phoneapps');
   await expect(widget).toBeVisible();
@@ -75,37 +80,112 @@ async function refresh(page) {
   await page.clock.runFor(1_000);
 }
 
-test('without a native bridge it shows an empty state without throwing', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  const widget = await openWidget(page, { app: false });
-  await expect(widget.locator('.empty')).toHaveText('Open this page on the device to see its apps');
-  await expect(widget.locator('.ap-tile')).toHaveCount(0);
-  expect(errors).toEqual([]);
+for (const { app, text } of [
+  { app: false, text: "Open this page in the PhoneBox app to see the device's apps" },
+  { app: 'old', text: 'Update the PhoneBox app on this device to see its apps' },
+]) {
+  test(`without the bridge calls (${app === false ? 'a browser' : 'an older app'}) it shows a message without throwing`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const widget = await openWidget(page, { app });
+    await expect(widget.locator('.empty')).toHaveText(text);
+    await expect(widget.locator('.empty')).toBeVisible();
+    await expect(widget.locator('.ap-tile')).toHaveCount(0);
+    await expect(widget.locator('.ap-count')).toHaveText('');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the message is in the panel language', async ({ page }) => {
+  const widget = await openWidget(page, { app: 'old', display: { language: 'tr' } });
+  await expect(widget.locator('.empty')).toHaveText('Uygulamalarını görmek için bu cihazdaki PhoneBox uygulamasını güncelle');
 });
 
-test('shows launchable apps with shared styling and same-origin icons, including legacy unversioned icons', async ({ page }) => {
+test('shows launchable apps with shared styling and same-origin icons; an app without an icon shows its initial', async ({ page }) => {
   const widget = await openWidget(page);
   await expect(widget).toHaveClass(/\bw-apps\b/);
   await expect(widget.locator('.ap-name')).toHaveText(['Calendar', 'Firefox']);
   await expect(widget.locator('.ap-count')).toHaveText('2');
-  await expectIcon(page, widget.locator('[title="Calendar"]'), '/phoneicons/org.example.calendar.png');
   await expectIcon(page, widget.locator('[title="Firefox"]'), '/phoneicons/org.mozilla.firefox.png?v=1');
+  // the phone sends no iconVersion when it could not draw the icon: no request, the first letter instead
+  await expect(widget.locator('[title="Calendar"] .ap-letter')).toHaveText('C');
+  expect(ICON_REQUESTS.get(page).some((request) => request.url.includes('org.example.calendar'))).toBe(false);
   expect(ICON_REQUESTS.get(page).every((request) =>
     new URL(request.url).origin === new URL(page.url()).origin && request.headers['x-phonebox-panel'] === '1')).toBe(true);
   await saveScreenshot(page, 'phoneapps-list.png');
+});
+
+test('while the phone reads the list it says so, and the list appears on the phone event', async ({ page }) => {
+  const widget = await openWidget(page, { ready: false });
+  await expect(widget.locator('.empty')).toHaveText('Loading…');
+  await expect(widget.locator('.ap-tile')).toHaveCount(0);
+  await page.evaluate(() => { window.__ready = true; window.dispatchEvent(new Event('phoneapps')); });
+  await expect(widget.locator('.ap-name')).toHaveText(['Calendar', 'Firefox']);
+  await expect(widget.locator('.empty')).toBeHidden();
+});
+
+test('an empty list says there are no apps', async ({ page }) => {
+  const widget = await openWidget(page, { apps: [] });
+  await expect(widget.locator('.empty')).toHaveText('No apps found');
+});
+
+test('search ignores case and accents, in any script', async ({ page }) => {
+  const apps = [
+    { id: 'com.example.weather', name: 'Café Météo', iconVersion: '1' },
+    { id: 'com.example.guide', name: 'İstanbul Rehberi', iconVersion: '1' },
+    { id: 'com.example.greek', name: 'Καφές', iconVersion: '1' },
+    { id: 'com.example.maps', name: 'Maps', iconVersion: '1' },
+  ];
+  const widget = await openWidget(page, { apps });
+  await expect(widget.locator('.ap-tile')).toHaveCount(4);
+  const requests = () => ICON_REQUESTS.get(page).length;
+  // the panel may build the page twice while it starts; count from when this widget's icons are in
+  await expect.poll(() => widget.locator('.ap-tile img').evaluateAll((imgs) => imgs.every((img) => img.complete && img.naturalWidth > 0))).toBe(true);
+  const before = requests();
+  const search = widget.getByRole('searchbox', { name: 'Search apps' });
+  const visible = () => widget.locator('.ap-tile:visible .ap-name');
+  for (const [text, names] of [
+    ['cafe meteo', ['Café Météo']], ['MÉTÉO', ['Café Météo']], ['istanbul', ['İstanbul Rehberi']], ['ISTANBUL', ['İstanbul Rehberi']],
+    ['ıstanbul', ['İstanbul Rehberi']], ['καφες', ['Καφές']], ['ΚΑΦΈΣ', ['Καφές']], ['a', ['Café Météo', 'İstanbul Rehberi', 'Maps']],
+  ]) {
+    await search.fill(text);
+    await expect(visible()).toHaveText(names);
+    await expect(widget.locator('.ap-count')).toHaveText(`${names.length}/4`);
+  }
+  // a search hides and shows the tiles it built once: no icon is fetched again
+  await search.fill('');
+  await expect(visible()).toHaveCount(4);
+  expect(requests()).toBe(before);
 });
 
 test('searches by name, reports no matches and restores the list', async ({ page }) => {
   const widget = await openWidget(page);
   const search = widget.getByRole('searchbox', { name: 'Search apps' });
   await search.fill('  FiRe  ');
-  await expect(widget.locator('.ap-name')).toHaveText(['Firefox']);
+  await expect(widget.locator('.ap-tile:visible .ap-name')).toHaveText(['Firefox']);
   await expect(widget.locator('.ap-count')).toHaveText('1/2');
   await search.fill('missing');
   await expect(widget.locator('.empty')).toHaveText('No apps match "missing"');
   await search.fill('');
   await expect(widget.locator('.ap-tile')).toHaveCount(2);
+});
+
+test('with confirmation, Enter twice on the focused app opens it (the tile keeps its focus)', async ({ page }) => {
+  const widget = await openWidget(page, { options: { confirm: true } });
+  const tile = widget.locator('[title="Firefox"]');
+  await tile.focus();
+  await page.keyboard.press('Enter');
+  await expect(tile).toHaveClass(/\barmed\b/);
+  await expect(tile).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => window.__launched)).toEqual(['org.mozilla.firefox']);
+});
+
+test('a refused launch says so', async ({ page }) => {
+  const widget = await openWidget(page);
+  await page.evaluate(() => { window.Android.launchApp = () => false; });
+  await widget.getByRole('button', { name: 'Firefox', exact: true }).click();
+  await expect(page.locator('#toast')).toContainText('Could not open Firefox');
 });
 
 test('one tap launches the selected app by its exact id', async ({ page }) => {
@@ -216,3 +296,38 @@ for (const { language, theme, size, width, height, w, h } of [
     })).toBe(true);
   });
 }
+
+for (const { name, w, h, display } of [
+  { name: 'a narrow 3 x 2 tile', w: 3, h: 2, display: {} },
+  { name: 'e-ink', w: 6, h: 4, display: { theme: 'graphite', eInk: true } },
+]) {
+  test(`${name} keeps the apps inside the widget`, async ({ page }) => {
+    const apps = Array.from({ length: 30 }, (_, i) => ({ id: `org.example.app${i}`, name: `App ${i + 1}`, iconVersion: '1' }));
+    const widget = await openWidget(page, { apps, w, h, display });
+    if (display.eInk) await expect(page.locator('body')).toHaveClass(/\be-ink\b/);
+    await expect(widget.locator('.ap-tile')).toHaveCount(apps.length);
+    const fits = await widget.evaluate((box) => {
+      const grid = box.querySelector('.ap-grid'), b = box.getBoundingClientRect(), g = grid.getBoundingClientRect();
+      return { outer: box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1,
+        grid: g.left >= b.left - 1 && g.right <= b.right + 1 && g.bottom <= b.bottom + 1 && g.height > 0,
+        across: grid.scrollWidth <= grid.clientWidth + 1 };
+    });
+    expect(fits).toEqual({ outer: true, grid: true, across: true });
+    await saveScreenshot(page, `phoneapps-${display.eInk ? 'e-ink' : 'narrow'}.png`);
+  });
+}
+
+test('the web demo lists its made-up apps and opens nothing', async ({ page }) => {
+  await page.goto('/panel/');
+  await page.evaluate(async () => {
+    const demo = JSON.parse(localStorage.getItem('pb-demo-config'));
+    demo.night = { enabled: false };
+    demo.pages = [{ id: 'apps', widgets: [{ id: 'pa', type: 'phoneapps', x: 0, y: 0, w: 6, h: 4, options: {} }] }];
+    localStorage.setItem('pb-demo-config', JSON.stringify(demo));
+    const { loadConfig } = await import('/panel/main.js');
+    await loadConfig();
+  });
+  const widget = page.locator('.w-phoneapps');
+  await expect(widget.locator('.ap-tile')).toHaveCount(16);
+  await expect(widget.locator('[title="Camera"] .ap-letter')).toHaveText('C');
+});

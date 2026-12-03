@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Apps (this device)** widget (Personal) and an **Apps** template: the launcher apps of the phone or tablet that runs
+  the panel, with search that ignores case and accents; tap one to open it (optionally a second tap to confirm). The
+  phone reads the list and draws the icons on a thread of its own, keeps one small icon per app in its cache and
+  deletes the icons of removed apps, and an install or removal shows up without reloading the panel. Only a package on
+  the launcher list can be started, by its own launcher activity; the list and icons stay on the phone and are never
+  sent to the computer. In a browser, or with an older app, the widget says what it needs (#1201, #1202, by
+  [Dylan-1107](https://github.com/Dylan-1107)).
 - Photo frame widget: a **Show the file name** option (off by default) shows the photo's file name, without its folder
   or extension, in one line over a dark strip at the bottom of the photo; for an Immich album it is the original file
   name. The name reaches the phone only for a widget with the option on, one photo at a time (#1193, request by

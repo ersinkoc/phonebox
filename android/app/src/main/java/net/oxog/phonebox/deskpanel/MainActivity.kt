@@ -107,8 +107,11 @@ class MainActivity : Activity(), SensorEventListener {
             .build()
     }
 
-    /** The phone's own apps, icons and restricted launcher entry point. */
-    private val phoneApps by lazy { PhoneApps(this) }
+    /** The phone's own apps, icons and restricted launcher entry point; made when a widget first asks for the list. */
+    private val phoneAppsLazy = lazy {
+        PhoneApps(this) { runOnUiThread { if (!destroyed) web.evaluateJavascript("window.dispatchEvent(new Event('phoneapps'))", null) } }
+    }
+    private val phoneApps by phoneAppsLazy
 
 
     // --------------------------------------------------------------------------- power standby
@@ -873,6 +876,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyProbes.shutdownNow()
         fdChecks.shutdownNow()
         dictation.cancel(0)
+        if (phoneAppsLazy.isInitialized()) phoneApps.close()
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
@@ -1330,13 +1334,16 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
 
-        /** Launchable phone apps; same-origin /phoneicons/<package>.png uses iconVersion for cache invalidation. */
+        /**
+         * The phone's launcher apps as [{id, name, iconVersion}], or "null" while the first list is being read (the page
+         * then gets a "phoneapps" event); icons are at /phoneicons/<id>.png. The list never leaves the phone.
+         */
         @JavascriptInterface
-        fun phoneApps(key: String): String = if (ok(key)) phoneApps.list().toString() else "[]"
+        fun phoneApps(key: String): String = if (ok(key) && !destroyed) phoneApps.list() else "[]"
 
-        /** Accept only a package name and re-query its exported, enabled launcher entry before starting. */
+        /** Start a launcher app by its package name only; [PhoneApps.launch] checks it against a fresh launcher query. */
         @JavascriptInterface
-        fun launchApp(key: String, pkg: String): Boolean = ok(key) && phoneApps.launch(pkg)
+        fun launchApp(key: String, pkg: String): Boolean = ok(key) && !destroyed && phoneApps.launch(pkg)
     }
 
     companion object {
