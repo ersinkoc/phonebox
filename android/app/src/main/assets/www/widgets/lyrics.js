@@ -1,4 +1,4 @@
-import { D, api, h, haptic, icon, media, mediaPosMs, scrollBehavior, t } from '../main.js';
+import { api, h, haptic, icon, media, mediaPosMs, scrollBehavior, t } from '../main.js';
 import { W } from '../registry.js';
 
 // ---------------------------------------------------------------- lyrics (LRCLIB, asked by the agent)
@@ -57,19 +57,49 @@ W.lyrics = {
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     const list = h('div', 'ly-list');
     const note = h('div', 'ly-note');
-    box.append(h('div', 'w-title', o.title || t('w.lyrics.title')), list, note, h('div', 'ly-credit', 'LRCLIB'));
+    const title = h('div', 'w-title', o.title || t('w.lyrics.title'));
+    const credit = h('div', 'ly-credit', 'LRCLIB');
+    const translationStatus = h('div', 'ly-note');
+    translationStatus.setAttribute('role', 'status');
+    translationStatus.hidden = true;
+    const translate = h('button', 'ly-translate', icon('languages'));
+    translate.type = 'button';
+    translate.title = t('w.lyrics.translate');
+    translate.setAttribute('aria-label', translate.title);
+    const language = o.translationLanguage;
+    const canTranslate = o.lookup === true && o.translate === true && typeof language === 'string' && language !== '';
+    if (canTranslate) box.append(h('div', 'ly-head', title, credit, translate), list, note, translationStatus);
+    else box.append(title, list, note, credit);
     const offset = Math.max(-5000, Math.min(5000, Number(o.offset) || 0)); // ms: a positive value shows the lines earlier
     const perPlayer = parsePlayerOffsets(o.playerOffsets); // a lead that depends on the player (Apple Music needs one, others don't)
     const plainToo = o.plain !== false;
     let track = '', result = null, lines = [], rows = [], shown = -2, loading = false, retryAt = 0, timedShown = null, requestGen = 0;
-    const trackKey = (m) => (m?.title && !m.phone ? [m.app, m.title, m.artist, m.album, m.durMs].join('\n') : ''); // the agent only knows the computer's songs
+    let translated = null, translating = false, translationGen = 0;
+    // A timeline appearing or disappearing changes how lyrics are displayed, not which song they belong to.
+    const trackKey = (m) => (m?.title && !m.phone ? [m.app, m.title, m.artist, m.album].join('\n') : '');
     // a player that reports no timeline (no length) gives no position to follow
     const hasPosition = () => Number(media?.durMs) > 0;
     const say = (text) => { note.textContent = text; note.hidden = !text; };
     const asPage = (texts) => texts.map((l) => h('div', 'ly-line' + (l.trim() ? '' : ' gap'), l.trim() || ' '));
+    const showTranslationStatus = (text) => {
+      translationStatus.hidden = !text;
+      translationStatus.textContent = text;
+    };
+    const resetTranslation = () => {
+      translationGen++;
+      translating = false;
+      translated = null;
+      showTranslationStatus('');
+    };
     const paint = () => {
       rows = []; shown = -2; timedShown = null; seekable = null;
       box.classList.remove('timed', 'plain');
+      const words = translated || result;
+      lines = words?.synced ? parseLrc(words.synced) : [];
+      list.lang = translated ? language : '';
+      list.dir = translated ? 'auto' : '';
+      translate.disabled = !result?.translationId || (!lines.length && !(plainToo && result.plain));
+      translate.setAttribute('aria-pressed', String(Boolean(translated)));
       if (!track) { list.replaceChildren(); say(t('w.lyrics.idle')); return; }
       if (loading || !result) { list.replaceChildren(); say(t('w.lyrics.loading')); return; }
       const s = result.status;
@@ -98,11 +128,32 @@ W.lyrics = {
         list.replaceChildren(...asPage(lines.map((l) => l.text)));
         say(t('w.lyrics.noPosition'));
       } else {
-        list.replaceChildren(...asPage(String(result.plain).split(/\r?\n/)));
+        list.replaceChildren(...asPage(String(words.plain).split(/\r?\n/)));
         say(t('w.lyrics.plain'));
       }
       list.scrollTop = 0;
     };
+    translate.addEventListener('click', async () => {
+      if (translated || translating) {
+        resetTranslation();
+        paint();
+        return;
+      }
+      const gen = ++translationGen;
+      translating = true;
+      showTranslationStatus(t('w.lyrics.translating'));
+      let answer;
+      try { answer = await api(`/lyrics?${wq}&song=${encodeURIComponent(result.translationId)}`, 'POST', 25_000); } catch (_) {}
+      if (gen !== translationGen) return;
+      translating = false;
+      if (answer?.status !== 'ok' || (!answer.synced && !answer.plain)) {
+        showTranslationStatus(t('w.lyrics.translateError'));
+        return;
+      }
+      translated = answer;
+      showTranslationStatus('');
+      paint();
+    });
     // a tap on a line plays the song from that line (#744), when the computer's player lets the agent move its position
     const canSeek = () => !!(media && !media.phone && media.canSeek && Number(media.durMs) > 0 && trackKey(media) === track);
     const seekTo = (row) => {
@@ -157,7 +208,6 @@ W.lyrics = {
       loading = false;
       result = answer && typeof answer === 'object' ? answer : { status: 'error' };
       if (result.status === 'error') retryAt = Date.now() + 30_000;
-      lines = result.synced ? parseLrc(result.synced) : [];
       paint();
     };
     paint(); // nothing playing yet: the idle note until the first update brings a track
@@ -165,6 +215,7 @@ W.lyrics = {
       update(kind) {
         const key = trackKey(media);
         if (key !== track) {
+          resetTranslation();
           track = key;
           if (key) fetchFor(key); else { result = null; lines = []; paint(); }
           return;
@@ -174,6 +225,7 @@ W.lyrics = {
         if (timedShown !== null && timedShown !== hasPosition()) { paint(); return; }
         if (kind === 'fast' || kind === 'state') follow();
       },
+      destroy() { requestGen++; translationGen++; },
     };
   },
 };

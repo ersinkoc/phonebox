@@ -995,11 +995,18 @@
     // timed lyrics for the first made-up song, plain ones for the second, none for the third (LRCLIB is not asked)
     if (path === '/api/lyrics') {
       // the asking widget's own lookup option, like the agent (PanelWidgets.Find): another widget's does not count
-      if (panelWidget(await config(), q.get('widget'), 'lyrics')?.options?.lookup !== true) return json({ status: 'off' });
+      const options = panelWidget(await config(), q.get('widget'), 'lyrics')?.options;
+      if (options?.lookup !== true) return json({ status: 'off' });
       const [title, artist] = TRACKS[player.track];
       const stamp = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]`;
-      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false });
-      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
+      const target = options.translate === true && options.translationLanguage;
+      const translationId = target ? `demo-${player.track}-${target}` : undefined;
+      const translating = method === 'POST';
+      if (translating && (!translationId || q.get('song') !== translationId)) return json({ status: 'off' });
+      const language = translating ? target : '';
+      const text = (line) => language ? `[${language}] ${line}` : line; // demo only, no request goes to Google
+      if (player.track === 0) return json({ status: 'ok', title, artist, translationId, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${text(l)}`).join('\n'), plain: DEMO_LYRICS.map((x) => text(x[1])).join('\n'), instrumental: false });
+      if (player.track === 1) return json({ status: 'ok', title, artist, translationId, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => text(x[1])).join('\n'), instrumental: false });
       return json({ status: 'notfound', title, artist });
     }
     if (path === '/api/steam/avatar') {

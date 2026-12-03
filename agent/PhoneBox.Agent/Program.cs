@@ -162,6 +162,7 @@ builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger
     wanted: () => GameCovers.WantedBy(sp.GetRequiredService<ConfigStore>().Get())));
 builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
+builder.Services.AddSingleton(_ => new LyricsTranslation());
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
@@ -956,11 +957,21 @@ app.MapPost("/api/steam/launch", (string? id, string? widget, HttpRequest req, S
 // widget is on an enabled page with "Look up lyrics on LRCLIB" turned on (off by default). The track is the one Now playing
 // shows (the agent's own media snapshot, with PhoneBox's Internet Radio in its place while that plays or is paused, which
 // is never looked up): the phone sends no text that could reach LRCLIB.
-app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor media, ControlDeck deck, LyricsService lyrics, CancellationToken ct) =>
+app.MapMethods("/api/lyrics", ["GET", "POST"], async (string? widget, string? song, HttpRequest req, MediaMonitor media,
+    ControlDeck deck, LyricsService lyrics, LyricsTranslation translation, CancellationToken ct) =>
 {
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    var translating = HttpMethods.IsPost(req.Method);
+    if (translating && (song?.Length != 64 || lyrics.TranslationLanguage(device, widget) is null))
+        return Results.Json(new LyricsResult("off"));
     var shown = deck.EffectiveMedia(media.Snapshot());
     if (shown?.App == "Internet Radio") shown = null;
-    return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
+    var found = await lyrics.ForAsync(shown, device, widget, ct);
+    var language = lyrics.TranslationLanguage(device, widget);
+    if (!translating)
+        return Results.Json(language is null ? found : found with { TranslationId = LyricsTranslation.IdFor(found, language) });
+    // The phone sends an opaque song ID. The target language is configured on the computer.
+    return Results.Json(language is null ? new LyricsResult("off") : await translation.TranslateAsync(found, song, language, ct));
 });
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.

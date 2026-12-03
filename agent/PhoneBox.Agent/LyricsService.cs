@@ -8,7 +8,7 @@ namespace PhoneBox.Agent;
 /// <param name="Status">ok, notfound, idle (nothing playing), off (the asking widget's lookup is turned off) or error.</param>
 /// <param name="Synced">LRC text ("[mm:ss.xx] line") when LRCLIB has timed lyrics; the phone follows the position with it.</param>
 public sealed record LyricsResult(string Status, string? Title = null, string? Artist = null, string? Synced = null,
-    string? Plain = null, bool Instrumental = false);
+    string? Plain = null, bool Instrumental = false, string? TranslationId = null);
 
 /// <summary>
 /// Lyrics from LRCLIB (https://lrclib.net), a free and open lyrics database that needs no account or key. The agent asks
@@ -62,6 +62,11 @@ public sealed partial class LyricsService : IDisposable
     /// </summary>
     public bool Wanted(string? deviceId, string? widget) =>
         PanelWidgets.Find(_config.Get(), deviceId, widget, "lyrics")?.Bool("lookup") == true;
+
+    public string? TranslationLanguage(string? deviceId, string? widget) =>
+        PanelWidgets.Find(_config.Get(), deviceId, widget, "lyrics") is { } options
+        && options.Bool("lookup") == true && options.Bool("translate") == true
+        && options.Str("translationLanguage") is { } language && LyricsTranslation.Supports(language) ? language : null;
 
     /// <summary>The lyrics of the track playing now (or paused), as the asking widget shows them.</summary>
     public async Task<LyricsResult> ForAsync(MediaSnapshot? media, string? deviceId, string? widget, CancellationToken ct)

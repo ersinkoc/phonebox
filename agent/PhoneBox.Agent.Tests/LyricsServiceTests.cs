@@ -17,11 +17,12 @@ public sealed class LyricsServiceTests : IDisposable
     public LyricsServiceTests() => Directory.CreateDirectory(_dir);
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
-    private ConfigStore Config(string widget, bool lookup = true)
+    private ConfigStore Config(string widget, bool lookup = true, bool translate = false, string language = "")
     {
         var path = Path.Combine(_dir, $"{widget}-{lookup}.json");
         var on = lookup ? "true" : "false";
-        File.WriteAllText(path, $$$"""{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"{{{widget}}}","x":0,"y":0,"w":6,"h":4,"options":{"lookup":{{{on}}}}}]}]}""");
+        var translation = translate ? "true" : "false";
+        File.WriteAllText(path, $$$"""{"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"{{{widget}}}","x":0,"y":0,"w":6,"h":4,"options":{"lookup":{{{on}}},"translate":{{{translation}}},"translationLanguage":"{{{language}}}"}}]}]}""");
         return new ConfigStore(path);
     }
 
@@ -68,6 +69,20 @@ public sealed class LyricsServiceTests : IDisposable
         Assert.False(lyrics.Wanted(null, "p/w"));
         Assert.Equal("off", (await Ask(lyrics, Track("Song", "Artist"))).Status);
         Assert.Empty(lrclib.Asked);
+    }
+
+    [Theory]
+    [InlineData(true, false, "tr", null)]
+    [InlineData(false, true, "tr", null)]
+    [InlineData(true, true, "", null)]
+    [InlineData(true, true, "invalid", null)]
+    [InlineData(true, true, "tr", "tr")]
+    public void TranslationRequiresBothOptionsAndASupportedLanguageOnTheAskingWidget(
+        bool lookup, bool translate, string language, string? expected)
+    {
+        using var lyrics = new LyricsService(Config("lyrics", lookup, translate, language), NullLogger<LyricsService>.Instance);
+        Assert.Equal(expected, lyrics.TranslationLanguage(null, "p/w"));
+        Assert.Null(lyrics.TranslationLanguage(null, "p/another"));
     }
 
     [Fact]

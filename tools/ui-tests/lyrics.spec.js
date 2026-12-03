@@ -70,6 +70,60 @@ test('lyrics are looked up only with the lookup option turned on', async ({ page
   await expect(page.locator('.w-lyrics').nth(1).locator('.ly-line')).toHaveCount(0);
 });
 
+test('translation stays in time, uses the saved language and waits for a tap on the next song', async ({ page }) => {
+  const widgetConfig = { id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { lookup: true, translate: true } };
+  await showPage(page, [widgetConfig]);
+  const widget = page.locator('.w-lyrics');
+  const button = widget.getByRole('button', { name: 'Translate lyrics' });
+  await expect(widget.locator('.ly-line.now')).toHaveCount(1);
+  await expect(button).toHaveCount(0);
+  await showPage(page, [{ ...widgetConfig, options: { ...widgetConfig.options, translationLanguage: 'tr' } }]);
+  await expect(button).toBeEnabled();
+  await expect(widget.locator('.ly-line.now')).not.toHaveText(/^\[tr\]/);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  const now = widget.locator('.ly-line.now');
+  await expect(now).toHaveText(/^\[tr\]/);
+  const beforeSeek = await now.textContent();
+  await page.evaluate(() => fetch('/agent/api/media/seek?ms=119000', { method: 'POST' }));
+  await expect(now).not.toHaveText(beforeSeek);
+  await expect(now).toHaveText(/^\[tr\]/);
+  await button.click();
+  await expect(now).not.toHaveText(/^\[tr\]/);
+  await page.evaluate(() => fetch('/agent/api/media/next', { method: 'POST' }));
+  await expect(widget).toHaveClass(/plain/);
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+  await expect(widget.locator('.ly-line').first()).toHaveText(/^\[tr\]/);
+  await showPage(page, [{ ...widgetConfig, options: { ...widgetConfig.options, translationLanguage: 'fr' } }]);
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(widget.locator('.ly-line').first()).toHaveText(/^\[fr\]/);
+});
+
+test('a late translation cannot replace the current song', async ({ page }) => {
+  await showPage(page, [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { lookup: true, translate: true, translationLanguage: 'tr' } }]);
+  const widget = page.locator('.w-lyrics');
+  const button = widget.getByRole('button', { name: 'Translate lyrics' });
+  await expect(button).toBeEnabled();
+  await page.evaluate(() => {
+    const real = window.fetch;
+    const paused = new Promise((resolve) => { window.releaseTranslation = resolve; });
+    window.fetch = async (url, ...args) => {
+      const response = await real(url, ...args);
+      if (String(url).includes('/api/lyrics?') && String(url).includes('song=demo-0-tr')) await paused;
+      return response;
+    };
+  });
+  await button.click();
+  await expect(widget.getByRole('status')).toHaveText('Translating lyrics…');
+  await page.evaluate(() => fetch('/agent/api/media/next', { method: 'POST' }));
+  await expect(widget).toHaveClass(/plain/);
+  await page.evaluate(() => window.releaseTranslation());
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(widget.locator('.ly-line').first()).not.toHaveText(/^\[tr\]/);
+});
+
 test('the agent looks lyrics up for the widget named in the request, not for any widget', async ({ page }) => {
   await showPage(page, [{ id: 'on', type: 'lyrics', x: 0, y: 0, w: 6, h: 6, options: { lookup: true } }, { id: 'off', type: 'lyrics', x: 6, y: 0, w: 6, h: 6, options: { lookup: false } }]);
   const ask = (widget) => page.evaluate((widget) => fetch('/agent/api/lyrics' + (widget ? '?widget=' + encodeURIComponent(widget) : '')).then((r) => r.json()), widget);

@@ -2339,6 +2339,13 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .ly-note[hidden] { display: none; }
 .w-lyrics:not(.timed):not(.plain) .ly-note { margin: auto; }
 .ly-credit { position: absolute; right: 10px; top: 9px; font-size: 9px; letter-spacing: .1em; color: var(--dim); }
+.ly-head { display: flex; align-items: center; gap: 6px; }
+.ly-head .w-title { display: block; flex: 1; min-width: 0; text-overflow: ellipsis; }
+.ly-head .ly-credit { position: static; }
+.ly-translate { display: grid; flex: none; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.ly-translate[aria-pressed="true"] { color: rgb(var(--ambient)); border-color: currentColor; }
+.ly-translate:disabled { opacity: .4; }
 
 /* llama-swap widget: the local LLM router's loaded models, the requests in flight, and usage */
 .w-llama-swap { padding: 10px 12px; display: flex; flex-direction: column; }

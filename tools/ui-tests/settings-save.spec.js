@@ -138,6 +138,31 @@ test('a section introduction is measured again after the language changes', asyn
   await expect(lead).toHaveAttribute('role', 'button');
 });
 
+test('the Synced lyrics inspector saves the translation switch and target language', async ({ page }) => {
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg && cfg.pages);
+  await page.evaluate(() => {
+    const p = curPage();
+    p.widgets.push({ id: 'lyrics-test', type: 'lyrics', x: 0, y: 0, w: 6, h: 6, options: { lookup: true } });
+    selWidget = p.widgets.length - 1;
+    renderInspector();
+  });
+  const inspector = page.locator('#inspector');
+  const translate = inspector.locator('label.check', { hasText: 'Translate lyrics' }).locator('input');
+  const language = inspector.locator('.field', { hasText: 'Translation language' }).locator('select');
+  await expect(translate).not.toBeChecked();
+  await expect(language).toHaveCount(0);
+  await translate.check();
+  await expect(language).toHaveValue('');
+  await language.selectOption('tr');
+  await expect(page.locator('#save')).toBeVisible();
+  await page.locator('#save').click();
+  await expect.poll(() => page.evaluate(async () => {
+    const saved = await fetch('/api/settings').then(r => r.json());
+    return saved.pages.flatMap(p => p.widgets).find(w => w.id === 'lyrics-test')?.options;
+  })).toMatchObject({ lookup: true, translate: true, translationLanguage: 'tr' });
+});
+
 // An option that does nothing while another is off is not offered: the Trackpad's scroll ticks follow its haptic feedback.
 test('a widget option that needs another is shown only while that one is on', async ({ page }) => {
   await page.goto('/settings/#pages');

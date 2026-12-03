@@ -379,6 +379,11 @@ own switch. Then the agent (never the phone) asks LRCLIB once per song, only for
 is on an enabled page, and sends the title, artist, album and length, nothing about you. Answers stay in memory, never on disk; after a failure the agent
 leaves LRCLIB alone for a while (1 minute, doubling up to 30, or as long as LRCLIB asks).
 
+In the Synced lyrics widget's options, turn on **Translate lyrics**, select a **Translation language**, and save.
+Tap the translation icon on the panel. The agent sends only the lyrics and the chosen language to Google Translate.
+The lines keep their original timing. Tap the icon again to show the original words. The widget uses the saved language
+and waits for a new tap before translating another song.
+
 Songs without timed lyrics show their plain lyrics, unless you turn that off. A player that reports no position (no
 timeline in Now playing) gets the words as a page, with a note that the lines can't follow the song. *Timing offset*
 moves the lines earlier (positive) or later when a song's timing is off.
