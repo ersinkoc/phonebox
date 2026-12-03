@@ -101,11 +101,11 @@ test('Now Playing widget renders time scaled by playback rate between agent samp
 });
 
 test('pausing updates the Now Playing widget state and snaps its displayed position before the next fast tick', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-01-01T12:00:00') });
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await page.goto('/panel/');
   await expect(page.locator('.w-media .m-pos').first()).toBeVisible();
   await page.evaluate(() => window.onAppPause(true));
-  await page.clock.pauseAt(new Date('2026-01-01T12:01:00'));
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
 
   await page.evaluate(async (m) => {
     const main = await import('/panel/main.js');

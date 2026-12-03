@@ -381,10 +381,7 @@ class MainActivity : Activity(), SensorEventListener {
             try {
                 val reply = link.request("GET", "/api/state")
                 reply.body.use { }  // an unread, unclosed body strands the HttpURLConnection
-                if (reply.code < 400) {
-                    markHostAnswer()
-                    if (::stream.isInitialized) stream.wake()
-                }
+                if (reply.code < 400) markHostAnswer()
             } catch (e: Exception) {
                 Unit
             }
@@ -656,10 +653,7 @@ class MainActivity : Activity(), SensorEventListener {
         val query = req.url.encodedQuery?.let { "?$it" } ?: ""
         val wait = req.requestHeaders.entries.firstOrNull { it.key.equals(TIMEOUT_HEADER, ignoreCase = true) }?.value
         val r = link.request(req.method, path + query, AgentLink.panelReadTimeout(wait))
-        if (r.code < 400) {
-            markHostAnswer()
-            if (::stream.isInitialized) stream.wake()
-        }
+        if (r.code < 400) markHostAnswer()
         val ct = r.contentType ?: "application/octet-stream"
         val mime = ct.substringBefore(';').trim()
         val charset = if (ct.contains("charset=")) ct.substringAfter("charset=").trim() else null

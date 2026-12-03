@@ -197,6 +197,7 @@ public sealed class MacMediaTests
     }
 
     [Theory]
+    [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{\"kMRMediaRemoteNowPlayingInfoTitle\":42}")]
     [InlineData("not json")]
@@ -411,33 +412,101 @@ public sealed class MacMediaTests
     }
 
     [Fact]
-    public void ResolveMacMediaHelperFindsBundledHelperThroughSymlinkAndBuildLayouts()
+    public void ResolveMacMediaHelperResolvesOnlyCellarSymlinkTargetFromAbsolutePath()
     {
         var brewFiles = new HashSet<string>(StringComparer.Ordinal)
         {
             "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
             "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
         };
+        var probed = new List<string>();
+        bool Exists(string path) { probed.Add(path); return brewFiles.Contains(path); }
+
         var brewHelper = MediaMonitor.ResolveMacMediaHelper(
             "/opt/homebrew/bin/nowplaying-cli",
-            brewFiles.Contains,
+            Exists,
             _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli");
         Assert.NotNull(brewHelper);
         Assert.Equal("/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl", brewHelper!.Value.Script);
         Assert.Equal("/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib", brewHelper.Value.Dylib);
+        Assert.Equal(
+            [
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
+            ],
+            probed);
+
+        // Relative inputs, .. segments, non-symlink binaries, build/ dev layouts, and non-bin targets are rejected.
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper(null, _ => true));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("./nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/../bin/nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/nowplaying-cli", _ => true, _ => "../Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/nowplaying-cli", _ => true, _ => null));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/libexec/nowplaying-cli"));
 
         var buildFiles = new HashSet<string>(StringComparer.Ordinal)
         {
             "/tmp/np/scripts/mediaremote-mini.pl",
             "/tmp/np/build/mediaremote-mini/MediaRemoteMini.dylib",
         };
-        var buildHelper = MediaMonitor.ResolveMacMediaHelper("/tmp/np/nowplaying-cli", buildFiles.Contains, _ => null);
-        Assert.NotNull(buildHelper);
-        Assert.Equal("/tmp/np/scripts/mediaremote-mini.pl", buildHelper!.Value.Script);
-        Assert.Equal("/tmp/np/build/mediaremote-mini/MediaRemoteMini.dylib", buildHelper.Value.Dylib);
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/tmp/np/bin/nowplaying-cli", buildFiles.Contains, _ => "/tmp/np/bin/nowplaying-cli"));
+    }
 
-        Assert.Null(MediaMonitor.ResolveMacMediaHelper(null, _ => true));
-        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/nowplaying-cli", _ => false, _ => null));
+    [Fact]
+    public void MacMediaHelperCachesResolvedAndMissingLookups()
+    {
+        var files = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "/usr/bin/perl",
+            "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+            "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
+        };
+        var resolveCalls = 0;
+        var existsCalls = 0;
+        bool Exists(string p) { existsCalls++; return files.Contains(p); }
+        string? Resolve(string p) { resolveCalls++; return "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"; }
+
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var first = monitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", Exists, Resolve);
+        var second = monitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", Exists, Resolve);
+        Assert.NotNull(first);
+        Assert.Equal(first, second);
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(3, existsCalls);
+
+        var missResolve = 0;
+        var missExists = 0;
+        var missMonitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        Assert.Null(missMonitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", p => { missExists++; return p == "/usr/bin/perl"; }, _ => { missResolve++; return null; }));
+        Assert.Null(missMonitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", p => { missExists++; return p == "/usr/bin/perl"; }, _ => { missResolve++; return null; }));
+        Assert.Equal(1, missResolve);
+        Assert.Equal(1, missExists);
+    }
+
+    [Fact]
+    public void SelectMacSystemCommandChoosesExactlyOneBackend()
+    {
+        Assert.Null(MediaMonitor.SelectMacSystemCommand(null, null));
+
+        var fallback = MediaMonitor.SelectMacSystemCommand("/opt/homebrew/bin/nowplaying-cli", null);
+        Assert.NotNull(fallback);
+        Assert.Equal("nowplaying-cli", fallback!.Value.Tool);
+        Assert.Equal(["get-raw"], fallback.Value.Args);
+
+        var helper = MediaMonitor.SelectMacSystemCommand(
+            "/opt/homebrew/bin/nowplaying-cli",
+            ("/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+             "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib"));
+        Assert.NotNull(helper);
+        Assert.Equal("/usr/bin/perl", helper!.Value.Tool);
+        Assert.Equal(
+            [
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
+                "adapter_get_env",
+            ],
+            helper.Value.Args);
     }
 
     [Fact]
@@ -496,21 +565,5 @@ public sealed class MacMediaTests
         Assert.Equal(1_000, monitor.ReadMacSystemMedia(track2WithUnique, t0.AddSeconds(20)).Item1!.PosMs);
         Assert.Equal(11_000, monitor.ReadMacSystemMedia(track2WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
         Assert.Equal(1_000, monitor.ReadMacSystemMedia(track3WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
-    }
-
-    [Fact]
-    public void IsValidMacMediaJsonDistinguishesUsableResponsesFromBrokenHelperOutput()
-    {
-        Assert.True(MediaMonitor.IsValidMacMediaJson("{}"));
-        Assert.True(MediaMonitor.IsValidMacMediaJson("""{"title":"Track"}"""));
-        Assert.True(MediaMonitor.IsValidMacMediaJson("null"));
-        Assert.True(MediaMonitor.IsValidMacMediaJson("null\n"));
-
-        Assert.False(MediaMonitor.IsValidMacMediaJson(null));
-        Assert.False(MediaMonitor.IsValidMacMediaJson(""));
-        Assert.False(MediaMonitor.IsValidMacMediaJson("   \n"));
-        Assert.False(MediaMonitor.IsValidMacMediaJson("dyld: Library not loaded"));
-        Assert.False(MediaMonitor.IsValidMacMediaJson("[]"));
-        Assert.False(MediaMonitor.IsValidMacMediaJson("123"));
     }
 }

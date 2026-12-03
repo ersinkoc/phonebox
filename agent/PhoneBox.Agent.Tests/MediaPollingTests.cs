@@ -50,11 +50,45 @@ public sealed class MediaPollingTests
     }
 
     [Fact]
-    public async Task SnapshotFreshAsyncWakesIdleMonitorAndReturns()
+    public async Task SnapshotWakesIdleMonitorForExactlyOneReading()
     {
-        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null };
-        Assert.False(monitor.ReadingDue);
-        await monitor.SnapshotFreshAsync();
-        Assert.True(monitor.ReadingDue);
+        var playing = true;
+        var reads = 0;
+        using var polled = new SemaphoreSlim(0);
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance)
+        {
+            ActivePollInterval = TimeSpan.FromSeconds(30),
+            IdlePollInterval = TimeSpan.FromSeconds(30),
+            ReadPlatform = () =>
+            {
+                Interlocked.Increment(ref reads);
+                var snap = new MediaSnapshot("Spotify", "Track", "Artist", "Album", Volatile.Read(ref playing), 10_000, 120_000, 0, true);
+                polled.Release();
+                return (snap, "");
+            },
+        };
+
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await polled.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal(1, Volatile.Read(ref reads));
+
+            Volatile.Write(ref playing, false);
+            monitor.Snapshot(); // wakes from idle for one reading
+            monitor.Snapshot(); // already active: no extra wake or reading
+
+            Assert.True(await polled.WaitAsync(TimeSpan.FromSeconds(5)));
+            var deadline = DateTimeOffset.UtcNow.AddSeconds(2);
+            while (monitor.Peek()?.Playing != false && DateTimeOffset.UtcNow < deadline) await Task.Delay(5);
+            Assert.False(monitor.Peek()?.Playing);
+
+            Assert.False(await polled.WaitAsync(TimeSpan.FromMilliseconds(150)));
+            Assert.Equal(2, Volatile.Read(ref reads));
+        }
+        finally
+        {
+            await monitor.StopAsync(CancellationToken.None);
+        }
     }
 }

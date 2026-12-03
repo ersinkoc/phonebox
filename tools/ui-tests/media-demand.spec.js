@@ -11,7 +11,7 @@ const PAGES = [
 ];
 
 async function open(page) {
-  await page.clock.install();
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await page.goto('/panel/');
   await page.evaluate((pages) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
@@ -20,7 +20,8 @@ async function open(page) {
   }, PAGES);
   await page.reload();
   await expect(page.locator('.w-clock').first()).toBeVisible();
-  await page.clock.fastForward(2000);
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z')); // time moves only with runFor, so the 5 s poll cannot mask immediate refreshes
+  await page.clock.runFor(2000);
   // counts the panel's GET /api/media (the demo answers the agent's API inside window.fetch)
   await page.evaluate(() => {
     const inner = window.fetch;
@@ -123,21 +124,22 @@ test('coming online on a home page with a media widget asks at once', async ({ p
     };
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => wrapped, set: (f) => { inner = f.bind(window); } });
   });
-  await page.clock.install({ time: new Date('2026-01-01T12:00:00') });
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
   await page.goto('/panel/');
   await expect(page.locator('.w-media').first()).toBeVisible();
-  await page.clock.runFor(500);
-  expect(await gets(page), 'opening on a media home page asks as soon as it comes online').toBeGreaterThanOrEqual(1);
+  await expect.poll(() => gets(page), { message: 'opening on a media home page asks as soon as it comes online' }).toBe(1);
 });
 
 test('waking from night mode on a page with a media widget asks at once', async ({ page }) => {
   await open(page);
   await go(page, 1);
   await page.evaluate(async () => (await import('/panel/main.js')).setNight(true));
-  await page.clock.runFor(5000);
+  await expect(page.locator('body')).toHaveClass(/\bnight\b/);
   await reset(page);
   await page.evaluate(async () => (await import('/panel/main.js')).setNight(false));
-  await expect.poll(() => gets(page), { message: 'waking from night mode asks at once' }).toBeGreaterThanOrEqual(1);
+  await expect(page.locator('body')).not.toHaveClass(/\bnight\b/);
+  await expect.poll(() => gets(page), { message: 'waking from night mode asks at once' }).toBe(1);
 });
 
 test('reconnecting out of unreachable night mode asks only once', async ({ page }) => {
@@ -212,10 +214,6 @@ test('failed forced refresh performs at most one bounded retry', async ({ page }
 
 test('a media response started before night mode does not overwrite wake state and triggers a fresh read', async ({ page }) => {
   await open(page);
-  await go(page, 1);
-  const media = page.locator('.w-media').first();
-  await expect(media).toBeVisible();
-  await expect.poll(() => gets(page)).toBeGreaterThanOrEqual(1);
   await reset(page);
 
   await page.evaluate(() => {
@@ -235,8 +233,10 @@ test('a media response started before night mode does not overwrite wake state a
     ];
   });
 
-  // Advance clock so the 5 s interval starts the pre-night GET /api/media and leaves it in flight.
-  await page.clock.runFor(5000);
+  // Switching onto the media page starts the pre-night GET /api/media and leaves it in flight.
+  await go(page, 1);
+  const media = page.locator('.w-media').first();
+  await expect(media).toBeVisible();
   await expect.poll(() => gets(page)).toBe(1);
 
   await page.evaluate(async () => {
