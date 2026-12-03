@@ -1644,12 +1644,12 @@ internal sealed class FinishToastSecJsonConverter : JsonConverter<int>
     public override bool HandleNull => true;
 
     /// <summary>0 stays 0 (until tapped); anything else becomes the smallest choice at or above it, at most 30.</summary>
-    internal static int Snap(int value) => value == 0 ? 0 : Choices.FirstOrDefault(c => c >= value, Choices[^1]);
+    internal static int Snap(double value) => value == 0 ? 0 : Choices.FirstOrDefault(c => c >= value, Choices[^1]);
 
     public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
-            return Snap((int)Math.Clamp(Math.Round(d), -1, 3600));
+            return Snap(d);
         reader.Skip();
         return Default;
     }
