@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Wallpaper: a phone that starts before it can reach the computer (on Wi-Fi, often) shows the wallpaper once it can,
+  instead of a black background until the picture is changed. The panel loads the picture first, draws it once it
+  arrived, and tries again after 5 seconds, then later each time, up to every 5 minutes (#1266, report by
+  [xPach0](https://github.com/xPach0)).
 - **Checklist** widget: the items can be edited on the phone. The ✎ next to the count opens an editor with the list:
   tap an item to rename it, ✕ removes it, and the field at the bottom adds one. Each change is saved on the computer at
   once, through a narrow endpoint that changes only that widget's items, so every phone and Settings show the same
