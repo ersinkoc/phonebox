@@ -37,6 +37,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Spotify browser widget** ([#1283](https://github.com/ersinkoc/phonebox/issues/1283)): first a fix for an idle
+  Spotify reading as disconnected and for \`play-queued\` losing the playlist context on a slow start; then playlists,
+  their tracks and Liked songs in their own widget. The new read scopes are asked only when that widget is used, reads
+  are paged and capped, play takes only URIs the agent handed out, and search comes later.
 - **Terminal theme** ([#1268](https://github.com/ersinkoc/phonebox/issues/1268)): a green-phosphor terminal look
   offered by its author. Status colours (errors, warnings, waiting sessions) keep a distinct hue, the flicker and
   scanlines stay light and stop with reduced motion and e-ink, and the bundled fonts carry their licences, with the
