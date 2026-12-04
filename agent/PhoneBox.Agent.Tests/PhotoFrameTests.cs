@@ -19,7 +19,8 @@ public sealed class PhotoFrameTests : IDisposable
     public PhotoFrameTests() => Directory.CreateDirectory(Photos);
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
-    private PhotoFrame Frame(bool widget = true, bool pageEnabled = true, bool subfolders = true, bool photoBg = false)
+    private PhotoFrame Frame(bool widget = true, bool pageEnabled = true, bool subfolders = true, bool photoBg = false,
+        Func<string, bool, PhotoFrame.Library>? scanner = null, Func<long>? now = null)
     {
         var path = Path.Combine(_dir, "config.json");
         var widgets = widget ? """[{"id":"w","type":"photos","x":0,"y":0,"w":6,"h":4}]""" : "[]";
@@ -29,7 +30,50 @@ public sealed class PhotoFrameTests : IDisposable
              "pages":[{"id":"p","title":"P","enabled":{{(pageEnabled ? "true" : "false")}},"widgets":{{widgets}}{{bg}}},
                       {"id":"q","title":"Q","widgets":[{"id":"c","type":"clock","x":0,"y":0,"w":6,"h":4}]}]}
             """);
-        return new PhotoFrame(new ConfigStore(path), NullLogger<PhotoFrame>.Instance) { CacheDir = Path.Combine(_dir, "cache") };
+        return new PhotoFrame(new ConfigStore(path), NullLogger<PhotoFrame>.Instance)
+        {
+            CacheDir = Path.Combine(_dir, "cache"),
+            Scanner = scanner ?? PhotoFrame.Scan,
+            Now = now ?? (() => Environment.TickCount64),
+        };
+    }
+
+    [Fact]
+    public async Task AFailedScanRetainsCacheButASuccessfulScanClearsIt()
+    {
+        File.WriteAllBytes(Path.Combine(Photos, "a.jpg"), Jpeg);
+        var tick = 0L;
+        var scans = 0;
+        var frame = Frame(
+            scanner: (root, subfolders) =>
+            {
+                scans++;
+                if (scans == 2)
+                    return new PhotoFrame.Library("", [], 0, "temporarily unavailable", true);
+                if (scans >= 3)
+                    return new PhotoFrame.Library("", [], 0, null);
+                return PhotoFrame.Scan(root, subfolders);
+            },
+            now: () => tick);
+
+        frame.ScanNow();
+        var good = Published(frame)!;
+        var cacheKey = (string)typeof(PhotoFrame).GetMethod("CacheKey",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(null, [good.Photos[0]])!;
+        var cached = Path.Combine(frame.CacheDir, cacheKey + ".jpg");
+        Directory.CreateDirectory(frame.CacheDir);
+        File.WriteAllBytes(cached, Jpeg);
+
+        tick = 300_001;
+        frame.List();
+        await ScanTask(frame).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(File.Exists(cached));
+
+        tick = 600_002;
+        frame.List();
+        await ScanTask(frame).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(File.Exists(cached));
     }
 
     [Fact]

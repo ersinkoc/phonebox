@@ -171,7 +171,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
                             // a server that can't be reached right now doesn't empty a slideshow that was showing photos
                             _library = next.Transient && _library is { } good && good.Key == next.Key && good.Photos.Count > 0
                                 ? good with { ScannedAt = Now() } : next with { ScannedAt = Now() };
-                            try { CleanCacheLocked(next); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                            try { CleanCacheLocked(_library); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                         }
                         if (_scan == launched) { _scan = null; _scanKey = null; }
                         if (_scanStop == stop) _scanStop = null;
