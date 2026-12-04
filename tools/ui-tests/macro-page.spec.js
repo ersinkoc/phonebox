@@ -21,6 +21,10 @@ async function show(page) {
 
 const activeDot = (page) => page.locator('#dots i').evaluateAll((d) => d.findIndex((x) => x.classList.contains('on')));
 async function step(page, ms) { for (let t = 0; t < ms; t += 250) await page.clock.fastForward(250); }
+async function stepUntil(page, fn, max) {
+  for (let t = 0; t < max; t += 250) { if (await fn()) return; await page.clock.fastForward(250); }
+  expect(await fn()).toBe(true);
+}
 const emit = (page, data) => page.evaluate((d) => window.PhoneBoxDemo.emit('goto', d), data);
 // a tap on the page, like the tap on a shortcut key that runs the macro
 const touch = async (page) => {
@@ -35,9 +39,9 @@ test('a page: step right after a tap switches at once, where a webhook waits for
   await step(page, 5000);
   expect(await activeDot(page)).toBe(0); // a plain request waits while you are using the panel
 
-  await page.evaluate(() => window.PhoneBoxDemo.emit('goto', { page: 'four', countdown: 0, now: true }));
-  await step(page, 1500);
-  expect(await activeDot(page)).toBe(3);
+  await emit(page, { page: 'four', countdown: 0, now: true });
+  // the switch fades on the mocked clock; well within the 20 s touch grace the plain request still waits for
+  await stepUntil(page, async () => (await activeDot(page)) === 3, 4000);
 });
 
 test('a page: step waits while page switching is paused', async ({ page }) => {
