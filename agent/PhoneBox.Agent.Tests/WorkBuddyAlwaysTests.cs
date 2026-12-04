@@ -180,6 +180,7 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
         Assert.False(WorkBuddyAlways.IsAlways(_app, "Read", _home));         // the cached entry no longer counts
         Assert.False(WorkBuddyAlways.Remember(_app, "Grep", _home));         // nothing is written over it
         Assert.False(WorkBuddyAlways.ForgetFromSettings(WorkBuddyAlways.Key(_app, "Read"), _home)); // Forget says so
+        Assert.Null(WorkBuddyAlways.ForSettings(_home)); // and so does the list: an error, never an empty list
         Assert.True(Directory.Exists(FileOf(_home)));
         Directory.Delete(FileOf(_home));
     }
@@ -211,8 +212,12 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
     [InlineData(null, "")]            // no tool
     [InlineData(null, "Write")]       // high risk
     [InlineData(null, "Bash")]
+    [InlineData(null, "PowerShell")]
     [InlineData(null, "mcp__x__y")]
     [InlineData(null, "AskUserQuestion")] // a question is answered, never allowed
+    [InlineData(null, "WebFetch")]    // read-only on the card, but reaches the network: any later URL would pass
+    [InlineData(null, "WebSearch")]
+    [InlineData(null, "read")]        // the name as sent, not a look-alike
     public void WhatMayNotBeRememberedIsNot(string? cwd, string tool)
     {
         Assert.False(WorkBuddyAlways.Remember(cwd ?? _app, tool, _home));
@@ -374,6 +379,30 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
     }
 
     // ---------------------------------------------------------------- the switch on, end to end through the hook
+
+    /// <summary>WebFetch and WebSearch are read-only on the card (no second tap), but they reach the network: their
+    /// cards never offer Always, the agent refuses it, and an entry for them in the file is never applied.</summary>
+    [Theory]
+    [InlineData("WebFetch")]
+    [InlineData("WebSearch")]
+    public async Task ANetworkToolIsNeverAllowedAlways(string tool)
+    {
+        var key = WorkBuddyAlways.WorkspaceKey(_app) + "|" + tool;
+        File.WriteAllText(FileOf(_home), JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            [key] = new { allowedAt = 1, tool, path = _app },
+        }));
+        var store = Store();
+        var asking = WorkBuddyAsync(Request(tool), WidgetConfig(countdown: 0), store);
+        var card = await CardAsync(store); // the entry in the file is not applied: a card goes up
+        Assert.False(card.HighRisk);       // still read-only for the card itself
+        Assert.False(card.Always);         // but no third button
+        Assert.False(store.Decide(card.Id, "always")); // and the agent refuses it
+        Assert.True(store.Decide(card.Id, "allow"));
+        Assert.Equal("allow", Decision(await asking).GetProperty("behavior").GetString());
+        Assert.False(WorkBuddyAlways.IsAlways(_app, tool, _home));
+        Assert.Empty(WorkBuddyAlways.All(_home));
+    }
 
     [Fact]
     public async Task ARememberedRequestIsAllowedWithoutACard()

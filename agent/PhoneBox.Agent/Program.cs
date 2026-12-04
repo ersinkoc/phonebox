@@ -1228,7 +1228,8 @@ app.MapPost("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(
 app.MapDelete("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(false, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 // What WorkBuddy's Allow always remembered, for the settings page's list, and Forget / Forget all. Settings page only:
 // not in Lan.AllowedOverLan or UsbLink's list, so the phone can neither read the workspace paths nor clear them.
-app.MapGet("/api/workbuddy/always", () => Results.Json(WorkBuddyAlways.ForSettings()));
+app.MapGet("/api/workbuddy/always", () => WorkBuddyAlways.ForSettings() is { } list
+    ? Results.Json(list) : Results.StatusCode(StatusCodes.Status500InternalServerError));
 app.MapDelete("/api/workbuddy/always", (string? key) => WorkBuddyAlways.ForgetFromSettings(key)
     ? Results.Ok() : Results.StatusCode(StatusCodes.Status500InternalServerError));
 

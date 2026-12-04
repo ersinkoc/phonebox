@@ -7,9 +7,9 @@ namespace PhoneBox.Agent;
 /// "Always allow" for WorkBuddy's approval cards: the phone's answer is remembered per workspace and
 /// tool (<c>~/.workbuddy/phonebox-always.json</c>), and the next request that matches is allowed
 /// without a card at all. Decided on the agent, never on the phone; the audit trail is the agent's own
-/// log, which stays on this computer. Only read-only tools (see <see cref="ClaudeHook.IsHighRisk"/>) in a
-/// fully qualified workspace are ever remembered or matched: everything else always asks again, also
-/// when the file was edited by hand. Whether the feature is on at all is the caller's check
+/// log, which stays on this computer. Only tools that read this computer's own files (see
+/// <see cref="IsAlwaysTool"/>) in a fully qualified workspace are ever remembered or matched: everything
+/// else always asks again, also when the file was edited by hand. Whether the feature is on at all is the caller's check
 /// (<see cref="WorkBuddyConfig.AlwaysAllow"/>); the settings page lists and clears the entries.
 /// </summary>
 public static class WorkBuddyAlways
@@ -29,10 +29,18 @@ public static class WorkBuddyAlways
     private static string? _cachedFile;
     private static Dictionary<string, Entry> _entries = [];
 
-    /// <summary>Whether a request may be remembered or matched at all: a read-only tool (the same fail-closed
-    /// whitelist the card's high-risk flag comes from, without the question tool) in a fully qualified workspace.</summary>
-    public static bool Rememberable(string cwd, string tool) =>
-        !string.IsNullOrWhiteSpace(tool) && tool != "AskUserQuestion" && !ClaudeHook.IsHighRisk(tool) && WorkspaceKey(cwd) is not null;
+    /// <summary>Whether a request may be remembered or matched at all: a tool on <see cref="IsAlwaysTool"/> in a fully
+    /// qualified workspace.</summary>
+    public static bool Rememberable(string cwd, string tool) => IsAlwaysTool(tool) && WorkspaceKey(cwd) is not null;
+
+    /// <summary>
+    /// The tools an Always may cover: the ones that only read this computer's own files (and TodoWrite, WorkBuddy's own
+    /// task list). Narrower than the card's read-only whitelist (<see cref="ClaudeHook.IsHighRisk"/>): WebFetch and
+    /// WebSearch reach the network, and a remembered Always for them would let any later URL or query through without a
+    /// card, so a prompt injected into the chat could send data out unseen. Those, the question tool, commands, writes
+    /// and every MCP tool always ask. Fail-closed: a tool not named here is never remembered.
+    /// </summary>
+    internal static bool IsAlwaysTool(string tool) => tool is "Read" or "Glob" or "Grep" or "LS" or "TodoWrite";
 
     /// <summary>Whether this workspace + tool was allowed always before.</summary>
     public static bool IsAlways(string cwd, string tool, string? homeDir = null)
@@ -63,12 +71,16 @@ public static class WorkBuddyAlways
     }
 
     /// <summary>Everything remembered, newest first, for the settings page.</summary>
-    public static IReadOnlyList<Remembered> All(string? homeDir = null)
+    public static IReadOnlyList<Remembered> All(string? homeDir = null) => TryAll(homeDir) ?? [];
+
+    /// <summary>Everything remembered, newest first; null when the file is there but cannot be read, so the settings
+    /// page can say so instead of showing an empty list.</summary>
+    internal static IReadOnlyList<Remembered>? TryAll(string? homeDir = null)
     {
         if (StorePath(homeDir) is not { } file) return [];
         lock (Gate)
         {
-            Load(file);
+            if (!Load(file)) return null;
             return _entries.OrderByDescending(e => e.Value.AllowedAt)
                 .Select(e => new Remembered(e.Key, e.Value.Path, e.Value.Tool, e.Value.AllowedAt)).ToList();
         }
@@ -99,14 +111,15 @@ public static class WorkBuddyAlways
     }
 
     /// <summary>The settings page's list (GET /api/workbuddy/always, local only): each pair with the workspace's name as
-    /// the panel shows it (WorkBuddy's own name for it, otherwise the folder name) and its full path.</summary>
-    public static object ForSettings(string? homeDir = null) => new
+    /// the panel shows it (WorkBuddy's own name for it, otherwise the folder name) and its full path. Null when the file
+    /// cannot be read: the route answers with an error, and the page shows one.</summary>
+    public static object? ForSettings(string? homeDir = null) => TryAll(homeDir) is { } all ? new
     {
-        entries = All(homeDir).Select(e => new
+        entries = all.Select(e => new
         {
             key = e.Key, name = ClaudeHook.ProjectName(e.Path, homeDir), path = e.Path, tool = e.Tool, allowedAt = e.AllowedAt,
         }),
-    };
+    } : null;
 
     /// <summary>The settings page's Forget (one pair, by its key) and Forget all (no key) for DELETE
     /// /api/workbuddy/always, local only. False when the file could not be read or changed; a key that is not there

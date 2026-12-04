@@ -338,6 +338,35 @@ public class ConfigTests
         Assert.Equal(50, Load("""{ "display": { "finishSoundVolume": 50 } }""").Display.FinishSoundVolume);
     }
 
+    /// <summary>WorkBuddy's Allow always is a security switch: only a JSON true turns it on, and any other value reads
+    /// as off instead of failing the file (which would keep a previous true in force).</summary>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("\"no\"", false)]
+    [InlineData("\"true\"", false)]
+    [InlineData("null", false)]
+    [InlineData("[true]", false)]
+    [InlineData("""{"on":true}""", false)]
+    public void WorkBuddyAlwaysAllowIsOnOnlyForTrue(string value, bool expected)
+    {
+        Assert.False(Load("{}").WorkBuddy.AlwaysAllow);
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save("""{ "workBuddy": { "alwaysAllow": true, "timeoutSec": 40 } }"""));
+            Assert.True(store.Get().WorkBuddy.AlwaysAllow);
+            // a later hand edit to any other value turns it off, and the rest of the file still counts
+            Assert.Null(store.Save($$"""{ "workBuddy": { "alwaysAllow": {{value}}, "timeoutSec": 41 } }"""));
+            Assert.Equal(expected, store.Get().WorkBuddy.AlwaysAllow);
+            Assert.Equal(41, store.Get().WorkBuddy.TimeoutSec);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void DisplayApprovalSoundIsOffUntilTurnedOn()
     {

@@ -23,7 +23,7 @@ function pbWorkBuddyMerge(prev, extra) {
 window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
-      "s.workbuddy.alwaysAllow": "Offer Always allow on the phone for read-only requests (reading and searching files, the web). The workspace and tool are remembered on this computer, and later requests that match are allowed without a card.",
+      "s.workbuddy.alwaysAllow": "Offer Always allow on the phone for requests that only read files on this computer (reading, listing and searching them). The workspace and tool are remembered on this computer, and later requests that match are allowed without a card.",
       "s.workbuddy.alwaysList": "Allowed always (workspace and tool)",
       "s.workbuddy.alwaysNone": "Nothing is remembered.",
       "s.workbuddy.alwaysForget": "Forget",
@@ -42,7 +42,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} dosya daha"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Salt okunur istekler için telefonda Her zaman izin ver seçeneğini sun (dosya okuma ve arama, web). Çalışma alanı ve araç bu bilgisayarda hatırlanır; eşleşen sonraki istekler kart gösterilmeden onaylanır.",
+      "s.workbuddy.alwaysAllow": "Yalnızca bu bilgisayardaki dosyaları okuyan istekler için (okuma, listeleme ve arama) telefonda Her zaman izin ver seçeneğini sun. Çalışma alanı ve araç bu bilgisayarda hatırlanır; eşleşen sonraki istekler kart gösterilmeden onaylanır.",
       "s.workbuddy.alwaysList": "Her zaman izin verilenler (çalışma alanı ve araç)",
       "s.workbuddy.alwaysNone": "Hatırlanan bir şey yok.",
       "s.workbuddy.alwaysForget": "Unut",
@@ -61,7 +61,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "noch {n} Dateien"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "„Immer erlauben“ auf dem Telefon für Anfragen anbieten, die nur lesen (Dateien lesen und durchsuchen, das Web). Arbeitsbereich und Werkzeug werden auf diesem Computer gemerkt, und spätere passende Anfragen werden ohne Karte erlaubt.",
+      "s.workbuddy.alwaysAllow": "„Immer erlauben“ auf dem Telefon für Anfragen anbieten, die nur Dateien auf diesem Computer lesen (lesen, auflisten und durchsuchen). Arbeitsbereich und Werkzeug werden auf diesem Computer gemerkt, und spätere passende Anfragen werden ohne Karte erlaubt.",
       "s.workbuddy.alwaysList": "Immer erlaubt (Arbeitsbereich und Werkzeug)",
       "s.workbuddy.alwaysNone": "Nichts gemerkt.",
       "s.workbuddy.alwaysForget": "Vergessen",
@@ -80,7 +80,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} fichiers de plus"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Proposer « Toujours autoriser » sur le téléphone pour les requêtes en lecture seule (lire et chercher des fichiers, le web). L'espace de travail et l'outil sont mémorisés sur cet ordinateur, et les requêtes suivantes qui correspondent sont autorisées sans carte.",
+      "s.workbuddy.alwaysAllow": "Proposer « Toujours autoriser » sur le téléphone pour les requêtes qui ne font que lire des fichiers de cet ordinateur (les lire, les lister, y chercher). L'espace de travail et l'outil sont mémorisés sur cet ordinateur, et les requêtes suivantes qui correspondent sont autorisées sans carte.",
       "s.workbuddy.alwaysList": "Toujours autorisés (espace de travail et outil)",
       "s.workbuddy.alwaysNone": "Rien n'est mémorisé.",
       "s.workbuddy.alwaysForget": "Oublier",
@@ -99,7 +99,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} archivos más"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Ofrecer «Permitir siempre» en el teléfono para las solicitudes de solo lectura (leer y buscar archivos, la web). El espacio de trabajo y la herramienta se recuerdan en este ordenador, y las solicitudes posteriores que coincidan se permiten sin tarjeta.",
+      "s.workbuddy.alwaysAllow": "Ofrecer «Permitir siempre» en el teléfono para las solicitudes que solo leen archivos de este ordenador (leerlos, listarlos y buscar en ellos). El espacio de trabajo y la herramienta se recuerdan en este ordenador, y las solicitudes posteriores que coincidan se permiten sin tarjeta.",
       "s.workbuddy.alwaysList": "Permitidos siempre (espacio de trabajo y herramienta)",
       "s.workbuddy.alwaysNone": "No hay nada recordado.",
       "s.workbuddy.alwaysForget": "Olvidar",
@@ -118,7 +118,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "altri {n} file"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Offri «Consenti sempre» sul telefono per le richieste di sola lettura (leggere e cercare file, il web). Lo spazio di lavoro e lo strumento vengono ricordati su questo computer, e le richieste successive che corrispondono sono consentite senza scheda.",
+      "s.workbuddy.alwaysAllow": "Offri «Consenti sempre» sul telefono per le richieste che leggono solo file di questo computer (leggerli, elencarli e cercarvi). Lo spazio di lavoro e lo strumento vengono ricordati su questo computer, e le richieste successive che corrispondono sono consentite senza scheda.",
       "s.workbuddy.alwaysList": "Consentiti sempre (spazio di lavoro e strumento)",
       "s.workbuddy.alwaysNone": "Nulla è memorizzato.",
       "s.workbuddy.alwaysForget": "Dimentica",
@@ -137,7 +137,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "mais {n} ficheiros"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Oferecer «Permitir sempre» no telemóvel para pedidos só de leitura (ler e procurar ficheiros, a web). A área de trabalho e a ferramenta ficam memorizadas neste computador, e os pedidos seguintes que correspondam são permitidos sem cartão.",
+      "s.workbuddy.alwaysAllow": "Oferecer «Permitir sempre» no telemóvel para pedidos que só leem ficheiros deste computador (ler, listar e procurar). A área de trabalho e a ferramenta ficam memorizadas neste computador, e os pedidos seguintes que correspondam são permitidos sem cartão.",
       "s.workbuddy.alwaysList": "Permitidos sempre (área de trabalho e ferramenta)",
       "s.workbuddy.alwaysNone": "Nada memorizado.",
       "s.workbuddy.alwaysForget": "Esquecer",
@@ -156,7 +156,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "mais {n} arquivos"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Oferecer \"Permitir sempre\" no celular para pedidos somente leitura (ler e pesquisar arquivos, a web). O espaço de trabalho e a ferramenta ficam lembrados neste computador, e os pedidos seguintes que correspondam são permitidos sem cartão.",
+      "s.workbuddy.alwaysAllow": "Oferecer \"Permitir sempre\" no celular para pedidos que só leem arquivos deste computador (ler, listar e pesquisar). O espaço de trabalho e a ferramenta ficam lembrados neste computador, e os pedidos seguintes que correspondam são permitidos sem cartão.",
       "s.workbuddy.alwaysList": "Permitidos sempre (espaço de trabalho e ferramenta)",
       "s.workbuddy.alwaysNone": "Nada lembrado.",
       "s.workbuddy.alwaysForget": "Esquecer",
@@ -175,7 +175,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "încă {n} fișiere"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Oferă „Permite mereu” pe telefon pentru cererile doar de citire (citirea și căutarea fișierelor, web-ul). Spațiul de lucru și instrumentul sunt reținute pe acest computer, iar cererile următoare care se potrivesc sunt permise fără card.",
+      "s.workbuddy.alwaysAllow": "Oferă „Permite mereu” pe telefon pentru cererile care doar citesc fișiere de pe acest computer (citire, listare și căutare). Spațiul de lucru și instrumentul sunt reținute pe acest computer, iar cererile următoare care se potrivesc sunt permise fără card.",
       "s.workbuddy.alwaysList": "Permise mereu (spațiu de lucru și instrument)",
       "s.workbuddy.alwaysNone": "Nu este reținut nimic.",
       "s.workbuddy.alwaysForget": "Uită",
@@ -194,7 +194,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "nog {n} bestanden"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "\"Altijd toestaan\" op de telefoon aanbieden voor verzoeken die alleen lezen (bestanden lezen en doorzoeken, het web). De werkruimte en het hulpmiddel worden op deze computer onthouden, en latere verzoeken die overeenkomen worden zonder kaart toegestaan.",
+      "s.workbuddy.alwaysAllow": "\"Altijd toestaan\" op de telefoon aanbieden voor verzoeken die alleen bestanden op deze computer lezen (lezen, opsommen en doorzoeken). De werkruimte en het hulpmiddel worden op deze computer onthouden, en latere verzoeken die overeenkomen worden zonder kaart toegestaan.",
       "s.workbuddy.alwaysList": "Altijd toegestaan (werkruimte en hulpmiddel)",
       "s.workbuddy.alwaysNone": "Er is niets onthouden.",
       "s.workbuddy.alwaysForget": "Vergeten",
@@ -213,7 +213,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "jeszcze {n} plików"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Oferuj „Zawsze zezwalaj” na telefonie dla żądań tylko do odczytu (czytanie i przeszukiwanie plików, sieć). Obszar roboczy i narzędzie są zapamiętywane na tym komputerze, a kolejne pasujące żądania są dozwolone bez karty.",
+      "s.workbuddy.alwaysAllow": "Oferuj „Zawsze zezwalaj” na telefonie dla żądań, które tylko czytają pliki na tym komputerze (czytanie, wyświetlanie listy i przeszukiwanie). Obszar roboczy i narzędzie są zapamiętywane na tym komputerze, a kolejne pasujące żądania są dozwolone bez karty.",
       "s.workbuddy.alwaysList": "Zawsze dozwolone (obszar roboczy i narzędzie)",
       "s.workbuddy.alwaysNone": "Nic nie jest zapamiętane.",
       "s.workbuddy.alwaysForget": "Zapomnij",
@@ -232,7 +232,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ещё файлов: {n}"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Предлагать «Разрешить всегда» на телефоне для запросов только на чтение (чтение и поиск файлов, веб). Рабочая область и инструмент запоминаются на этом компьютере, и последующие совпадающие запросы разрешаются без карточки.",
+      "s.workbuddy.alwaysAllow": "Предлагать «Разрешить всегда» на телефоне для запросов, которые только читают файлы на этом компьютере (чтение, просмотр списка и поиск). Рабочая область и инструмент запоминаются на этом компьютере, и последующие совпадающие запросы разрешаются без карточки.",
       "s.workbuddy.alwaysList": "Разрешено всегда (рабочая область и инструмент)",
       "s.workbuddy.alwaysNone": "Ничего не запомнено.",
       "s.workbuddy.alwaysForget": "Забыть",
@@ -251,7 +251,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ακόμη {n} αρχεία"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Να προσφέρεται το «Να επιτρέπεται πάντα» στο τηλέφωνο για αιτήματα μόνο ανάγνωσης (ανάγνωση και αναζήτηση αρχείων, ιστός). Ο χώρος εργασίας και το εργαλείο απομνημονεύονται σε αυτόν τον υπολογιστή, και τα επόμενα αιτήματα που ταιριάζουν επιτρέπονται χωρίς κάρτα.",
+      "s.workbuddy.alwaysAllow": "Να προσφέρεται το «Να επιτρέπεται πάντα» στο τηλέφωνο για αιτήματα που μόνο διαβάζουν αρχεία αυτού του υπολογιστή (ανάγνωση, λίστα και αναζήτηση). Ο χώρος εργασίας και το εργαλείο απομνημονεύονται σε αυτόν τον υπολογιστή, και τα επόμενα αιτήματα που ταιριάζουν επιτρέπονται χωρίς κάρτα.",
       "s.workbuddy.alwaysList": "Επιτρέπονται πάντα (χώρος εργασίας και εργαλείο)",
       "s.workbuddy.alwaysNone": "Δεν έχει απομνημονευτεί τίποτα.",
       "s.workbuddy.alwaysForget": "Διαγραφή",
@@ -270,7 +270,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "thêm {n} tệp"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Cho phép chọn \"Luôn cho phép\" trên điện thoại với các yêu cầu chỉ đọc (đọc và tìm tệp, tìm trên web). Không gian làm việc và công cụ được ghi nhớ trên máy tính này, và các yêu cầu khớp về sau được cho phép mà không cần thẻ.",
+      "s.workbuddy.alwaysAllow": "Cho phép chọn \"Luôn cho phép\" trên điện thoại với các yêu cầu chỉ đọc tệp trên máy tính này (đọc, liệt kê và tìm kiếm tệp). Không gian làm việc và công cụ được ghi nhớ trên máy tính này, và các yêu cầu khớp về sau được cho phép mà không cần thẻ.",
       "s.workbuddy.alwaysList": "Luôn cho phép (không gian làm việc và công cụ)",
       "s.workbuddy.alwaysNone": "Chưa ghi nhớ mục nào.",
       "s.workbuddy.alwaysForget": "Quên",
@@ -289,7 +289,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "还有 {n} 个文件"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "对只读请求（读取和搜索文件、网页）在手机上提供“始终允许”。工作区和工具会记在这台电脑上，之后匹配的请求无需卡片直接允许。",
+      "s.workbuddy.alwaysAllow": "对只读取这台电脑上文件的请求（读取、列出和搜索文件）在手机上提供“始终允许”。工作区和工具会记在这台电脑上，之后匹配的请求无需卡片直接允许。",
       "s.workbuddy.alwaysList": "始终允许（工作区和工具）",
       "s.workbuddy.alwaysNone": "没有记住任何内容。",
       "s.workbuddy.alwaysForget": "忘记",
@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "他 {n} ファイル"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "読み取りだけのリクエスト（ファイルの読み取りと検索、Web）に、電話で「常に許可」を表示します。ワークスペースとツールはこのコンピューターに記録され、一致する以降のリクエストはカードなしで許可されます。",
+      "s.workbuddy.alwaysAllow": "このコンピューターのファイルを読み取るだけのリクエスト（読み取り、一覧表示、検索）に、電話で「常に許可」を表示します。ワークスペースとツールはこのコンピューターに記録され、一致する以降のリクエストはカードなしで許可されます。",
       "s.workbuddy.alwaysList": "常に許可（ワークスペースとツール）",
       "s.workbuddy.alwaysNone": "記録されているものはありません。",
       "s.workbuddy.alwaysForget": "削除",
@@ -327,7 +327,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "파일 {n}개 더"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "읽기 전용 요청(파일 읽기와 검색, 웹)에 대해 휴대폰에 \"항상 허용\"을 표시합니다. 작업 공간과 도구는 이 컴퓨터에 기억되며, 이후 일치하는 요청은 카드 없이 허용됩니다.",
+      "s.workbuddy.alwaysAllow": "이 컴퓨터의 파일을 읽기만 하는 요청(읽기, 목록 보기, 검색)에 대해 휴대폰에 \"항상 허용\"을 표시합니다. 작업 공간과 도구는 이 컴퓨터에 기억되며, 이후 일치하는 요청은 카드 없이 허용됩니다.",
       "s.workbuddy.alwaysList": "항상 허용됨(작업 공간과 도구)",
       "s.workbuddy.alwaysNone": "기억된 항목이 없습니다.",
       "s.workbuddy.alwaysForget": "삭제",
@@ -346,7 +346,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} berkas lagi"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Tawarkan \"Selalu izinkan\" di ponsel untuk permintaan baca saja (membaca dan mencari berkas, web). Ruang kerja dan alatnya diingat di komputer ini, dan permintaan berikutnya yang cocok diizinkan tanpa kartu.",
+      "s.workbuddy.alwaysAllow": "Tawarkan \"Selalu izinkan\" di ponsel untuk permintaan yang hanya membaca berkas di komputer ini (membaca, mendaftar, dan mencari berkas). Ruang kerja dan alatnya diingat di komputer ini, dan permintaan berikutnya yang cocok diizinkan tanpa kartu.",
       "s.workbuddy.alwaysList": "Selalu diizinkan (ruang kerja dan alat)",
       "s.workbuddy.alwaysNone": "Belum ada yang diingat.",
       "s.workbuddy.alwaysForget": "Lupakan",
@@ -365,7 +365,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "อีก {n} ไฟล์"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "แสดง \"อนุญาตเสมอ\" บนโทรศัพท์สำหรับคำขอที่อ่านอย่างเดียว (อ่านและค้นหาไฟล์ เว็บ) พื้นที่ทำงานและเครื่องมือจะถูกจดจำไว้ในคอมพิวเตอร์เครื่องนี้ และคำขอที่ตรงกันในภายหลังจะได้รับอนุญาตโดยไม่ต้องแสดงการ์ด",
+      "s.workbuddy.alwaysAllow": "แสดง \"อนุญาตเสมอ\" บนโทรศัพท์สำหรับคำขอที่อ่านไฟล์ในคอมพิวเตอร์เครื่องนี้เท่านั้น (อ่าน แสดงรายการ และค้นหาไฟล์) พื้นที่ทำงานและเครื่องมือจะถูกจดจำไว้ในคอมพิวเตอร์เครื่องนี้ และคำขอที่ตรงกันในภายหลังจะได้รับอนุญาตโดยไม่ต้องแสดงการ์ด",
       "s.workbuddy.alwaysList": "อนุญาตเสมอ (พื้นที่ทำงานและเครื่องมือ)",
       "s.workbuddy.alwaysNone": "ยังไม่มีสิ่งที่จดจำไว้",
       "s.workbuddy.alwaysForget": "ลืม",
@@ -384,7 +384,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ще файлів: {n}"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Пропонувати «Завжди дозволяти» на телефоні для запитів лише на читання (читання й пошук файлів, веб). Робочий простір та інструмент запам'ятовуються на цьому комп'ютері, і подальші збіжні запити дозволяються без картки.",
+      "s.workbuddy.alwaysAllow": "Пропонувати «Завжди дозволяти» на телефоні для запитів, які лише читають файли на цьому комп'ютері (читання, перелік і пошук). Робочий простір та інструмент запам'ятовуються на цьому комп'ютері, і подальші збіжні запити дозволяються без картки.",
       "s.workbuddy.alwaysList": "Завжди дозволено (робочий простір та інструмент)",
       "s.workbuddy.alwaysNone": "Нічого не запам'ятовано.",
       "s.workbuddy.alwaysForget": "Забути",
@@ -403,7 +403,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} और फ़ाइलें"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "केवल पढ़ने वाले अनुरोधों (फ़ाइलें पढ़ना और खोजना, वेब) के लिए फ़ोन पर \"हमेशा अनुमति दें\" दिखाएँ। वर्कस्पेस और टूल इस कंप्यूटर पर याद रखे जाते हैं, और बाद के मेल खाते अनुरोध बिना कार्ड के अनुमत होते हैं।",
+      "s.workbuddy.alwaysAllow": "केवल इस कंप्यूटर की फ़ाइलें पढ़ने वाले अनुरोधों (फ़ाइलें पढ़ना, सूची देखना और खोजना) के लिए फ़ोन पर \"हमेशा अनुमति दें\" दिखाएँ। वर्कस्पेस और टूल इस कंप्यूटर पर याद रखे जाते हैं, और बाद के मेल खाते अनुरोध बिना कार्ड के अनुमत होते हैं।",
       "s.workbuddy.alwaysList": "हमेशा अनुमत (वर्कस्पेस और टूल)",
       "s.workbuddy.alwaysNone": "कुछ भी याद नहीं रखा गया है।",
       "s.workbuddy.alwaysForget": "भूलें",
@@ -422,7 +422,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ještě {n} souborů"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Nabízet na telefonu „Vždy povolit“ u požadavků jen pro čtení (čtení a hledání souborů, web). Pracovní prostor a nástroj se zapamatují na tomto počítači a pozdější shodné požadavky se povolí bez karty.",
+      "s.workbuddy.alwaysAllow": "Nabízet na telefonu „Vždy povolit“ u požadavků, které jen čtou soubory na tomto počítači (čtení, výpis a hledání). Pracovní prostor a nástroj se zapamatují na tomto počítači a pozdější shodné požadavky se povolí bez karty.",
       "s.workbuddy.alwaysList": "Vždy povoleno (pracovní prostor a nástroj)",
       "s.workbuddy.alwaysNone": "Nic není zapamatováno.",
       "s.workbuddy.alwaysForget": "Zapomenout",
@@ -441,7 +441,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} ملفات أخرى"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "عرض \"السماح دائمًا\" على الهاتف للطلبات التي تقرأ فقط (قراءة الملفات والبحث فيها، الويب). تُحفظ مساحة العمل والأداة على هذا الكمبيوتر، ويُسمح بالطلبات المطابقة لاحقًا دون بطاقة.",
+      "s.workbuddy.alwaysAllow": "عرض \"السماح دائمًا\" على الهاتف للطلبات التي تقرأ ملفات هذا الكمبيوتر فقط (قراءتها وسردها والبحث فيها). تُحفظ مساحة العمل والأداة على هذا الكمبيوتر، ويُسمح بالطلبات المطابقة لاحقًا دون بطاقة.",
       "s.workbuddy.alwaysList": "مسموح دائمًا (مساحة العمل والأداة)",
       "s.workbuddy.alwaysNone": "لا شيء محفوظ.",
       "s.workbuddy.alwaysForget": "نسيان",
@@ -460,7 +460,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "還有 {n} 個檔案"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "對唯讀請求（讀取和搜尋檔案、網頁）在手機上提供「始終允許」。工作區和工具會記在這台電腦上，之後相符的請求無需卡片直接允許。",
+      "s.workbuddy.alwaysAllow": "對只讀取這台電腦上檔案的請求（讀取、列出和搜尋檔案）在手機上提供「始終允許」。工作區和工具會記在這台電腦上，之後相符的請求無需卡片直接允許。",
       "s.workbuddy.alwaysList": "始終允許（工作區和工具）",
       "s.workbuddy.alwaysNone": "沒有記住任何內容。",
       "s.workbuddy.alwaysForget": "忘記",

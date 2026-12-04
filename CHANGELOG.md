@@ -3,12 +3,12 @@
 ## Unreleased
 
 - WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
-  WorkBuddy). With it on, a read-only request (reading or searching files or the web) gets a third button after a
-  countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and the next matching
-  request is allowed without a card, with a line in the agent's log naming the tool and the folder. Commands, writes,
-  MCP tools and questions always ask, and the agent refuses an Always for them, before the countdown or with the switch
-  off. The settings section lists what was remembered, with Forget and Forget all. Claude Code's card keeps two buttons
-  (#1220, by [elong365](https://github.com/elong365)).
+  WorkBuddy). With it on, a request that only reads files on this computer (reading, listing or searching them) gets a
+  third button after a countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and
+  the next matching request is allowed without a card, with a line in the agent's log naming the tool and the folder.
+  Web fetches and searches, commands, writes, MCP tools and questions always ask, and the agent refuses an Always for
+  them, before the countdown or with the switch off. The settings section lists what was remembered, with Forget and
+  Forget all. Claude Code's card keeps two buttons (#1220, by [elong365](https://github.com/elong365)).
 - macOS: a shortcut to an app bundle without its own picture shows that app's icon, the one `Info.plist` names, instead
   of whichever `.icns` file in the bundle had the shortest name (Resolume Arena showed its Wire icon); each icon is
   also converted in a temporary file of its own (#1218, report and cause by

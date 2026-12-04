@@ -580,7 +580,9 @@ public sealed class WorkBuddyConfig
     public bool OnlyWhenAway { get; set; }
     /// <summary>Offer Always allow on the card of a read-only request, and allow a request the phone allowed always
     /// before without a card (see WorkBuddyAlways). Off by default: while off, nothing remembered is applied and
-    /// nothing new is remembered.</summary>
+    /// nothing new is remembered. Only a JSON true turns it on: a hand-edited 0, "no", null or object reads as off
+    /// instead of failing the file, which would keep a previous true in force.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool AlwaysAllow { get; set; }
     /// <summary>Seconds the Always allow button waits before it can be pressed (it is remembered for
     /// the workspace); 0 arms it at once.</summary>

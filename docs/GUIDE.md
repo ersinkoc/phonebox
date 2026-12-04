@@ -665,9 +665,10 @@ The event provides the session ID, working directory, tool name and tool input. 
 If the phone does not answer, WorkBuddy keeps its own approval flow.
 [Tencent hook reference](https://cloud.tencent.com/document/product/1831/137030#permissionrequest).
 
-**Offer Always allow on the phone for read-only requests** (off by default) adds a third button to WorkBuddy's card
-when the request only reads: reading or searching files (Read, Glob, Grep, LS), fetching or searching the web
-(WebFetch, WebSearch) and TodoWrite. Commands, file writes, MCP tools and questions never get it. The button arms after
+**Offer Always allow on the phone for requests that only read files on this computer** (off by default) adds a third
+button to WorkBuddy's card when the request only reads this computer's files (Read, Glob, Grep, LS) or updates
+WorkBuddy's task list (TodoWrite). Fetching or searching the web never gets it: a remembered WebFetch or WebSearch would
+let any later address through without a card. Commands, file writes, MCP tools and questions never get it either. The button arms after
 **Seconds before Allow always can be pressed** (10 by default; the agent refuses an earlier tap too). A tap allows the
 request and remembers its workspace and tool in `~/.workbuddy/phonebox-always.json` (up to 256 pairs); the next
 request for the same tool in the same workspace folder is allowed without a card, and the agent's log says so with
