@@ -77,6 +77,17 @@ Android panel assets or the workflow itself, and manually via **workflow_dispatc
 
 The simulator app is unsigned (`CODE_SIGNING_ALLOWED=NO`); it is a build check, not a distributable app.
 
+### Unsigned IPA for a real iPhone (no Mac needed)
+
+[`.github/workflows/ios-ipa.yml`](../../.github/workflows/ios-ipa.yml) builds an unsigned `PhoneBox.ipa` for
+devices. Start it manually under **Actions → ios-ipa → Run workflow**, then download the `phonebox-ios-ipa`
+artifact (a zip containing `PhoneBox.ipa`).
+
+Sign and install it from Windows, Linux or macOS with [Sideloadly](https://sideloadly.io/) or
+[AltStore](https://altstore.io/) and your Apple ID. With a free Apple ID the signature expires after 7 days;
+re-sign to keep using the app. On iOS 16+ enable **Settings → Privacy & Security → Developer Mode** first, and
+trust your Apple ID under **Settings → General → VPN & Device Management**.
+
 ## Pairing
 
 1. On the computer, open PhoneBox settings (tray icon, or <http://127.0.0.1:8765>) and turn on
