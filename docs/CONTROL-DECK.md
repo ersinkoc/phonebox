@@ -160,8 +160,9 @@ APIs are available. Do not interpret cross-platform compilation as native featur
 ticked shows every device. On Windows the id is the Core Audio endpoint id, which stays the same across restarts and
 when a USB device is unplugged and plugged in again, but changes when its driver is upgraded or the device is
 reinstalled. On Linux it is the `pactl` sink or source name, which the sound server builds from the card (its bus path,
-or a USB or Bluetooth device's serial or address), so it also survives restarts; a Bluetooth headset can be listed
-under another name in another profile. A ticked device that is not connected is skipped, and the widget editor keeps it
+or a USB or Bluetooth device's serial or address) and its profile (`alsa_output.pci-0000_00_1f.3.analog-stereo`), so
+it survives restarts but changes when the card is switched to another profile (analog to HDMI, or a Bluetooth headset
+from music to headset mode). A ticked device that is not connected is skipped, and the widget editor keeps it
 ticked and marked unavailable; when none of the ticked devices is connected the widget says so. Tick the device again
 after a driver update.
 
