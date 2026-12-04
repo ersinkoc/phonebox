@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Macros: a `page:` step switches the phone to a page: its id, its number (1 = first), `next` or `prev`. An id or a
+  number switches without the countdown and without the wait after a touch (the tap that ran the macro would otherwise
+  hold it back), and still waits while page switching is paused or a sheet or permission prompt is open; `next` and
+  `prev` step at once, as they do from `POST /api/goto/next`. The macro help in
+  Settings › Shortcuts lists each step on its own line (#1248, by [ferdau](https://github.com/ferdau)).
 - Spotify: a refused request shows Spotify's own reason ("Premium required", for one), and an HTTP 403 says what
   usually causes it: since February 2026 a Spotify app in Development Mode needs an owner with Premium, and
   each account that connects listed under User Management in its dashboard (#1238, report by [Siddh-9595X](https://github.com/Siddh-9595X)).
