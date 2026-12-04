@@ -510,6 +510,57 @@ public sealed class MacMediaTests
     }
 
     [Fact]
+    public void ReadMacSystemMediaRawClearsCachedHelperOnExecutionFailureAndReResolvesNextReading()
+    {
+        var activeVersion = "2.1.0";
+        string ScriptFor(string v) => $"/opt/homebrew/Cellar/nowplaying-cli/{v}/share/nowplaying-cli/scripts/mediaremote-mini.pl";
+        string DylibFor(string v) => $"/opt/homebrew/Cellar/nowplaying-cli/{v}/lib/nowplaying-cli/MediaRemoteMini.dylib";
+        bool Exists(string path) =>
+            path == "/usr/bin/perl" || path == ScriptFor(activeVersion) || path == DylibFor(activeVersion);
+
+        var resolveCalls = 0;
+        string? Resolve(string _)
+        {
+            resolveCalls++;
+            return $"/opt/homebrew/Cellar/nowplaying-cli/{activeVersion}/bin/nowplaying-cli";
+        }
+
+        var runs = 0;
+        string? idleOrTrack = """{"title":"T"}""";
+        string? RunTool(string tool, string[] args)
+        {
+            runs++;
+            Assert.Equal("/usr/bin/perl", tool);
+            return args[0] == ScriptFor(activeVersion) ? idleOrTrack : null;
+        }
+
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        Assert.Equal("""{"title":"T"}""", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(1, runs);
+
+        idleOrTrack = "null\n";
+        Assert.Equal("null\n", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(2, runs);
+
+        // Simulate Homebrew upgrade removing 2.1.0 keg and symlinking 2.2.0 under the unchanged binary path.
+        activeVersion = "2.2.0";
+        idleOrTrack = """{"title":"T"}""";
+        Assert.Null(monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(3, runs);
+
+        Assert.Equal("""{"title":"T"}""", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(2, resolveCalls);
+        Assert.Equal(4, runs);
+
+        Assert.Equal("""{"title":"T"}""", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(2, resolveCalls);
+        Assert.Equal(5, runs);
+    }
+
+    [Fact]
     public void ReadMacAppleScriptPrefersPlayingOverPausedAndSkipsStoppedApps()
     {
         var asked = new List<string>();

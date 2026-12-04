@@ -125,7 +125,7 @@ test('coming online on a home page with a media widget asks at once', async ({ p
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => wrapped, set: (f) => { inner = f.bind(window); } });
   });
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-01-01T12:00:00Z'));
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
   await page.goto('/panel/');
   await expect(page.locator('.w-media').first()).toBeVisible();
   await expect.poll(() => gets(page), { message: 'opening on a media home page asks as soon as it comes online' }).toBe(1);

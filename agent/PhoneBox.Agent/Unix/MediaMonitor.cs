@@ -329,12 +329,24 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
                 ? ("/usr/bin/perl", [h.Script, h.Dylib, "adapter_get_env"])
                 : ("nowplaying-cli", ["get-raw"]);
 
-    private string? ReadMacSystemMediaRaw()
+    private string? ReadMacSystemMediaRaw() =>
+        ReadMacSystemMediaRaw(Sh.Which("nowplaying-cli"), Sh.Run);
+
+    internal string? ReadMacSystemMediaRaw(
+        string? nowPlayingPath,
+        Func<string, string[], string?> runTool,
+        Func<string, bool>? fileExists = null,
+        Func<string, string?>? resolveLink = null)
     {
-        var nowPlaying = Sh.Which("nowplaying-cli");
-        return SelectMacSystemCommand(nowPlaying, MacMediaHelper(nowPlaying)) is { } cmd
-            ? Sh.Run(cmd.Tool, cmd.Args)
-            : null;
+        var helper = MacMediaHelper(nowPlayingPath, fileExists, resolveLink);
+        if (SelectMacSystemCommand(nowPlayingPath, helper) is not { } cmd) return null;
+        var output = runTool(cmd.Tool, cmd.Args);
+        if (helper is not null && output is null)
+        {
+            _macHelperForPath = null;
+            _macHelper = null;
+        }
+        return output;
     }
 
     internal (MediaSnapshot?, string) ReadMacSystemMedia(string? suppliedJson = null, DateTimeOffset? sampledAt = null)
