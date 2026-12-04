@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **OctoPrint printer** widget (Web & data): printers run by OctoPrint, such as OctoPi on a Raspberry Pi, with the
+  state, progress, time left and finish time, the file and the temperatures, on the Klipper printer card. Up to four
+  printers in Settings › General › OctoPrint printers, on the local network only, each with an API key that never
+  reaches the phone. The agent only reads `/api/job` and `/api/printer`, every 5 seconds and only while a widget on an
+  enabled page shows the printer; it sends no command. Off by default, with a PRIVACY row and docs/OCTOPRINT.md
+  (#1264, #1265, by [yasinuruturk](https://github.com/yasinuruturk)).
 - **Checklist** widget: the items can be edited on the phone. The ✎ next to the count opens an editor with the list:
   tap an item to rename it, ✕ removes it, and the field at the bottom adds one. Each change is saved on the computer at
   once, through a narrow endpoint that changes only that widget's items, so every phone and Settings show the same
