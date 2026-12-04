@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Linux: cover art of local files played in Audacious shows on the phone. Audacious writes the art to
+  `~/.cache/audacious/temp-XXXXXX` without an extension; that name is now accepted in that folder only, and the bytes
+  must still be an image (#1230, report by [Chainsawcraft](https://github.com/Chainsawcraft)).
 - WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
   WorkBuddy). With it on, a request that only reads files on this computer (reading, listing or searching them) gets a
   third button after a countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and

@@ -258,6 +258,24 @@ public sealed class MacMediaTests
     [InlineData("com.vivaldi.Vivaldi.FC2g9A", false)]
     public void ChromiumTempArtNames(string name, bool allowed) => Assert.Equal(allowed, MediaMonitor.IsChromiumTempName(name));
 
+    // #1230: Audacious's extensionless art file, only in its own cache folder
+    [Theory]
+    [InlineData("temp-GKGPZ3", "", true)]
+    [InlineData("temp-GKGPZ", "", false)]
+    [InlineData("temp-GKGP-3", "", false)]
+    [InlineData("temp-GKGPZ3", "elsewhere", false)]
+    [InlineData("temp-GKGPZ3", "nested", false)]
+    [InlineData("other-GKGPZ3", "", false)]
+    public void AudaciousTempArtOnlyInItsCacheFolder(string name, string where, bool allowed)
+    {
+        var cache = Path.Combine(Path.GetTempPath(), "pb-cache", "audacious");
+        var dir = where switch { "elsewhere" => Path.Combine(Path.GetTempPath(), "pb-cache", "other"), "nested" => Path.Combine(cache, "sub"), _ => cache };
+        Assert.Equal(allowed, MediaMonitor.IsAudaciousTemp(Path.Combine(dir, name), cache));
+        // a path that walks out of the folder and back in still counts as that folder only when it ends there
+        Assert.False(MediaMonitor.IsAudaciousTemp(Path.Combine(cache, "..", "other", name), cache));
+        Assert.False(MediaMonitor.IsAudaciousTemp(Path.Combine(cache, name), null));
+    }
+
     [Fact]
     public async Task LoadArtRejectsNonImagesAndLoopbackAndSystemMediaHonorsSmallSeeks()
     {
