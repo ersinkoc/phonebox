@@ -936,8 +936,9 @@ public static class WorkFeed
                 // block is null rather than an empty object — an empty object would read
                 // as "you used nothing today", which is a claim, not an absence. The card lives in a
                 // WorkBuddy row's details panel, so with the sessions switch off there is nowhere to
-                // draw it and the file is not read either.
-                usage = workbuddy is { Sessions: true, ShowUsage: true } ? Usage(homeDir) : null },
+                // draw it and the file is not read either; nor while this frame carries no WorkBuddy row,
+                // since then no panel is open on one.
+                usage = workbuddy is { Sessions: true, ShowUsage: true } && rows.Any(r => r.Tool == "workbuddy") ? Usage(homeDir) : null },
             progress = Progress(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir,
                 steps: workbuddy is { ProgressDetail: not WorkBuddyProgressDetail.Off }),
             changes = Changes(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir),

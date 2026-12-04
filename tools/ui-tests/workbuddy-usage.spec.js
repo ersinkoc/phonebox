@@ -15,17 +15,18 @@ async function load(page, language = 'en') {
   await page.reload();
 }
 
+// Through the app's own applyWork, as a live "work" frame arrives: it advances the work epoch, so a loadWork that was
+// already in flight when the frame was injected is dropped instead of overwriting it on its return.
 const setWork = (page, usage) => page.evaluate(async (usage) => {
-  const { D, emit, agentClock } = await import('/panel/main.js');
+  const { applyWork, agentClock } = await import('/panel/main.js');
   window.onAppPause(true);
   const now = agentClock();
-  D.work = {
+  applyWork({
     sessions: [{ id: 'workbuddy:plan', tool: 'workbuddy', name: 'plan', project: 'plan', status: 'busy', waitingFor: null,
       since: now - 60_000, startedAt: now - 120_000, heartbeat: now - 5_000, recent: true, outcome: null, pid: 100 }],
     github: { user: null, notifications: 0, reviewRequests: [], myPrs: [], error: null },
     workbuddy: { installed: true, approvals: false, sessions: true, ...(usage === undefined ? {} : { usage }) },
-  };
-  emit('work');
+  });
 }, usage);
 
 const usage = {

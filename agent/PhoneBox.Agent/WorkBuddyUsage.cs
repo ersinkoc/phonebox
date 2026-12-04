@@ -119,9 +119,13 @@ public static class WorkBuddyUsage
     private static byte[]? ReadCapped(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        if (fs.Length > MaxFileBytes) return null;
-        // one byte more than the reported length: filling it means the file grew mid-read
-        var buffer = new byte[fs.Length + 1];
+        // the length is read once: with shared writes the handle does not cache it, and a second read could
+        // name a file that grew past the cap after this check
+        var length = fs.Length;
+        if (length > MaxFileBytes) return null;
+        // one byte more than the length that passed the cap, so the read never takes more than
+        // MaxFileBytes + 1 bytes: filling it means the file grew mid-read, and a grown file is too big here
+        var buffer = new byte[length + 1];
         var total = 0;
         int n;
         while (total < buffer.Length && (n = fs.Read(buffer, total, buffer.Length - total)) > 0) total += n;

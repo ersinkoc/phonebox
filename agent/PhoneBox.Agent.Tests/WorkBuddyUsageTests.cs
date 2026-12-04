@@ -140,10 +140,10 @@ public sealed class WorkBuddyUsageTests : IDisposable
         return new ConfigStore(path);
     }
 
-    private JsonDocument Frame(ConfigStore cfg)
+    private JsonDocument Frame(ConfigStore cfg, string tool = "workbuddy")
     {
         var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance, cfg)
-        { Sessions = [new("workbuddy:conv-1", "workbuddy", "project", "project", "idle", null, 0, 0)] };
+        { Sessions = [new(tool + ":conv-1", tool, "project", "project", "idle", null, 0, 0)] };
         var work = WorkFeed.Build(monitor, new GitHubMonitor(NullLogger<GitHubMonitor>.Instance), cfg.Get().WorkBuddy, homeDir: _home);
         return JsonDocument.Parse(JsonSerializer.Serialize(work, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     }
@@ -158,6 +158,20 @@ public sealed class WorkBuddyUsageTests : IDisposable
         Assert.True(cfg.Get().WorkBuddy.ShowUsage);
         using var doc = Frame(cfg);
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("workbuddy").GetProperty("usage").ValueKind);
+    }
+
+    /// <summary>Both switches on but no WorkBuddy row in the frame: no details panel can be open on one,
+    /// so the file is not read and no usage is sent.</summary>
+    [Fact]
+    public void AFrameWithoutAWorkBuddyRowCarriesNoUsage()
+    {
+        Write(Doc(Today, "2026-12-01", "glm-5.3-flash", @"C:\Users\me\proj"));
+        var cfg = Store(showUsage: true);
+        using (var doc = Frame(cfg, tool: "claude"))
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("workbuddy").GetProperty("usage").ValueKind);
+        // the same switches with a WorkBuddy row do carry it, so the null above is the row's doing
+        using (var doc = Frame(cfg))
+            Assert.Equal(JsonValueKind.Object, doc.RootElement.GetProperty("workbuddy").GetProperty("usage").ValueKind);
     }
 
     /// <summary>Credits past double's range parse as infinity, and the frame's serializer refuses a
