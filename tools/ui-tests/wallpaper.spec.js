@@ -82,8 +82,12 @@ test('a wallpaper that could not be loaded at first is loaded again later', asyn
   await expect.poll(() => asked).toBeGreaterThan(0);
   expect(await layer.evaluate((el) => el.style.backgroundImage)).toBe('');
   fail = false;
-  await page.clock.fastForward(6000);
-  await expect.poll(() => layer.evaluate((el) => el.style.backgroundImage)).toContain('/agent/api/wallpaper?v=42');
+  // step the clock until the retry has loaded it: the failed load's handler may arm the 5 s retry a moment later
+  for (let t = 0; t < 30_000 && !(await layer.evaluate((el) => el.style.backgroundImage)); t += 1000) {
+    await page.clock.fastForward(1000);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+  }
+  expect(await layer.evaluate((el) => el.style.backgroundImage)).toContain('/agent/api/wallpaper?v=42');
 });
 
 test('going back to the picture on screen drops a load still on its way', async ({ page }) => {
