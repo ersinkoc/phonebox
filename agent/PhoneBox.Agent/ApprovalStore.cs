@@ -73,6 +73,9 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
         log.LogInformation("{Source} permission prompt allowed without a card: {Tool} in {Folder} was allowed always from the phone", source, tool, folder);
 
     /// <summary>The audit line for a new Allow always: the tool and the workspace's folder name only.</summary>
+    public void NotRemembered(string source, string tool, string folder) =>
+        log.LogInformation("{Source} permission prompt allowed once: Allow always for {Tool} in {Folder} could not be saved", source, tool, folder);
+
     public void RememberedAlways(string source, string tool, string folder) =>
         log.LogInformation("{Source} Allow always remembered: {Tool} in {Folder}", source, tool, folder);
 

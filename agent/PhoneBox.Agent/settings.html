@@ -5496,13 +5496,18 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
 // What the phone's Always allow remembered, workspace and tool, with Forget per row and Forget all. Read and cleared
 // through /api/workbuddy/always, which only this page reaches (never the phone). Shown with the switch off too, so what
 // was remembered can still be forgotten.
+// numbered like the wallpaper refresh: an older reload that answers late never puts a forgotten row back
+let workBuddyAlwaysLoad = 0;
 async function loadWorkBuddyAlways() {
+  const mine = ++workBuddyAlwaysLoad;
   let entries = [];
   try {
     const r = await fetch('/api/workbuddy/always', { cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
     entries = (await r.json()).entries || [];
+    if (mine !== workBuddyAlwaysLoad) return;
   } catch (_) {
+    if (mine !== workBuddyAlwaysLoad) return;
     // the last list stays, and "Nothing is remembered" is never claimed on a failed read
     $('workBuddyAlwaysNone').hidden = true;
     toast(t('s.workbuddy.alwaysError'), true);

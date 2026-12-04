@@ -241,7 +241,7 @@ public static class ClaudeHook
                 return null;
             }
             if (WorkBuddyAlways.Remember(cwd, tool, homeDir)) approvals.RememberedAlways(source, tool, FolderName(cwd));
-            else approvals.Skipped(source, $"Allow always for {tool} in {FolderName(cwd)} could not be saved; allowed once");
+            else approvals.NotRemembered(source, tool, FolderName(cwd));
             decision = "allow"; // the Claude hook protocol has no "always": it allows once, the memory holds
         }
         // "skip" and an OpenCode-style typed answer ("answer") have no hook equivalent: no decision here

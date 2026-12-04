@@ -409,6 +409,21 @@ public class ConfigTests
         Assert.Equal([false, on], rules.Select(r => r.Sound));
     }
 
+    // #1220: a hand-edited Always allow countdown that is not a number keeps the rest of the file (and its switches) loading
+    [Theory]
+    [InlineData("null", 10)]
+    [InlineData("\"5\"", 10)]
+    [InlineData("{}", 10)]
+    [InlineData("4.6", 5)]
+    [InlineData("-3", 0)]
+    [InlineData("600", 60)]
+    public void WorkBuddyAlwaysCountdownThatIsNotANumberReadsAsTen(string value, int expected)
+    {
+        var c = Load($$"""{ "workBuddy": { "phoneApprovals": true, "alwaysCountdownSec": {{value}} } }""");
+        Assert.Equal(expected, c.WorkBuddy.AlwaysCountdownSec);
+        Assert.True(c.WorkBuddy.PhoneApprovals);
+    }
+
     // #1164: how long the finished-session message stays; 0 keeps it until it is tapped
     [Theory]
     [InlineData("10", 10)]

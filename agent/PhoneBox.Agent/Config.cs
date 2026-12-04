@@ -595,7 +595,8 @@ public sealed class WorkBuddyConfig
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool AlwaysAllow { get; set; }
     /// <summary>Seconds the Always allow button waits before it can be pressed (it is remembered for
-    /// the workspace); 0 arms it at once.</summary>
+    /// the workspace); 0 arms it at once. A value that is not a number reads as 10 instead of failing the whole file.</summary>
+    [JsonConverter(typeof(AlwaysCountdownSecJsonConverter))]
     public int AlwaysCountdownSec { get; set; } = 10;
 }
 
@@ -1793,6 +1794,23 @@ internal sealed class TorchMinJsonConverter : JsonConverter<int>
         }
         reader.Skip();
         return 5;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
+/// <summary>WorkBuddy's Always allow countdown: a hand-edited null, string or object reads as the default 10, so the rest
+/// of the file (phone approvals turned off, say) still loads; Normalize clamps the number to 0–60.</summary>
+internal sealed class AlwaysCountdownSecJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return (int)Math.Clamp(Math.Round(d), 0, 60);
+        reader.Skip();
+        return 10;
     }
 
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
