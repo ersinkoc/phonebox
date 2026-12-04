@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
@@ -122,6 +123,24 @@ public sealed class GooglePhotosPhotoTests : IDisposable
     public void OtherDomainsAndMalformedLinksAreRejected(string url)
     {
         Assert.Null(GooglePhotosClient.ParseAlbumUrl(url));
+    }
+
+    [Theory]
+    [InlineData("googlephotos", "https://example.com/share/FAKE", true)]
+    [InlineData(" GOOGLEPHOTOS ", "https://example.com/share/FAKE", true)]
+    [InlineData(" GOOGLEPHOTOS ", "https://photos.google.com/share/FAKE", false)]
+    [InlineData("GooglePhotos", "https://photos.app.goo.gl/AbCdEf123", false)]
+    [InlineData(" folder ", "https://example.com/share/FAKE", false)]
+    public void ProposedSettingsUseNormalizedGooglePhotosSource(string source, string url, bool invalid)
+    {
+        var proposed = JsonSerializer.Deserialize<AgentConfig>(
+            JsonSerializer.Serialize(new
+            {
+                photos = new { source, googlePhotosUrl = url },
+            }),
+            ConfigStore.ReadOpts)!;
+
+        Assert.Equal(invalid, Program.InvalidGooglePhotosAlbum(proposed));
     }
 
     [Fact]

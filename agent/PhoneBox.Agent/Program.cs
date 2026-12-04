@@ -485,8 +485,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
     if (LanKeysShared(body))
         return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
-    if (proposed?.Photos is { Source: PhotoFrameConfig.SourceGooglePhotos } photoConfig
-        && GooglePhotosClient.ParseAlbumUrl(photoConfig.GooglePhotosUrl) is null)
+    if (InvalidGooglePhotosAlbum(proposed))
         return Results.BadRequest(new { error = "Enter a public Google Photos album link" });
     // the page never has the MQTT password, the Slack token, the Ollama key or the printers' keys and codes: a save without one keeps it
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
@@ -1575,6 +1574,13 @@ internal sealed record PairClaim(string? Code);
 
 public partial class Program
 {
+    internal static bool InvalidGooglePhotosAlbum(AgentConfig? proposed)
+    {
+        return proposed?.Photos is { } photos
+            && string.Equals(photos.Source?.Trim(), PhotoFrameConfig.SourceGooglePhotos, StringComparison.OrdinalIgnoreCase)
+            && GooglePhotosClient.ParseAlbumUrl(photos.GooglePhotosUrl) is null;
+    }
+
     internal static bool LanPortCollidesWithLocal(string json, int localPort)
     {
         try
