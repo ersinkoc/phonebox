@@ -39,7 +39,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} adım",
       "Steps": "Adımlar",
       "changed {n} files · +{add} −{del}": "{n} dosya değişti · +{add} −{del}",
-      "{n} more files": "{n} dosya daha"
+      "{n} more files": "{n} dosya daha",
+      "WorkBuddy usage": "WorkBuddy kullanımı",
+      "This month": "Bu ay",
+      "Busiest models, all time": "En çok kullanılan modeller, tüm zamanlar",
+      "{n} tokens": "{n} token",
+      "{n} credits": "{n} kredi",
+      "{n} calls": "{n} çağrı"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Yalnızca bu bilgisayardaki dosyaları okuyan istekler için (okuma, listeleme ve arama) telefonda Her zaman izin ver seçeneğini sun. Çalışma alanı ve araç bu bilgisayarda hatırlanır; eşleşen sonraki istekler kart gösterilmeden onaylanır.",
@@ -58,7 +64,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} Schritte",
       "Steps": "Schritte",
       "changed {n} files · +{add} −{del}": "{n} Dateien geändert · +{add} −{del}",
-      "{n} more files": "noch {n} Dateien"
+      "{n} more files": "noch {n} Dateien",
+      "WorkBuddy usage": "WorkBuddy-Nutzung",
+      "This month": "Diesen Monat",
+      "Busiest models, all time": "Meistgenutzte Modelle, gesamt",
+      "{n} tokens": "{n} Tokens",
+      "{n} credits": "{n} Credits",
+      "{n} calls": "{n} Aufrufe"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "„Immer erlauben“ auf dem Telefon für Anfragen anbieten, die nur Dateien auf diesem Computer lesen (lesen, auflisten und durchsuchen). Arbeitsbereich und Werkzeug werden auf diesem Computer gemerkt, und spätere passende Anfragen werden ohne Karte erlaubt.",
@@ -77,7 +89,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} étapes",
       "Steps": "Étapes",
       "changed {n} files · +{add} −{del}": "{n} fichiers modifiés · +{add} −{del}",
-      "{n} more files": "{n} fichiers de plus"
+      "{n} more files": "{n} fichiers de plus",
+      "WorkBuddy usage": "Utilisation de WorkBuddy",
+      "This month": "Ce mois-ci",
+      "Busiest models, all time": "Modèles les plus utilisés, depuis le début",
+      "{n} tokens": "{n} jetons",
+      "{n} credits": "{n} crédits",
+      "{n} calls": "{n} appels"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Proposer « Toujours autoriser » sur le téléphone pour les requêtes qui ne font que lire des fichiers de cet ordinateur (les lire, les lister, y chercher). L'espace de travail et l'outil sont mémorisés sur cet ordinateur, et les requêtes suivantes qui correspondent sont autorisées sans carte.",
@@ -96,7 +114,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} pasos",
       "Steps": "Pasos",
       "changed {n} files · +{add} −{del}": "{n} archivos modificados · +{add} −{del}",
-      "{n} more files": "{n} archivos más"
+      "{n} more files": "{n} archivos más",
+      "WorkBuddy usage": "Uso de WorkBuddy",
+      "This month": "Este mes",
+      "Busiest models, all time": "Modelos más usados, desde siempre",
+      "{n} tokens": "{n} tokens",
+      "{n} credits": "{n} créditos",
+      "{n} calls": "{n} llamadas"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Ofrecer «Permitir siempre» en el teléfono para las solicitudes que solo leen archivos de este ordenador (leerlos, listarlos y buscar en ellos). El espacio de trabajo y la herramienta se recuerdan en este ordenador, y las solicitudes posteriores que coincidan se permiten sin tarjeta.",
@@ -115,7 +139,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} passi",
       "Steps": "Passi",
       "changed {n} files · +{add} −{del}": "{n} file modificati · +{add} −{del}",
-      "{n} more files": "altri {n} file"
+      "{n} more files": "altri {n} file",
+      "WorkBuddy usage": "Utilizzo di WorkBuddy",
+      "This month": "Questo mese",
+      "Busiest models, all time": "Modelli più usati, da sempre",
+      "{n} tokens": "{n} token",
+      "{n} credits": "{n} crediti",
+      "{n} calls": "{n} chiamate"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Offri «Consenti sempre» sul telefono per le richieste che leggono solo file di questo computer (leggerli, elencarli e cercarvi). Lo spazio di lavoro e lo strumento vengono ricordati su questo computer, e le richieste successive che corrispondono sono consentite senza scheda.",
@@ -134,7 +164,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} passos",
       "Steps": "Passos",
       "changed {n} files · +{add} −{del}": "{n} ficheiros alterados · +{add} −{del}",
-      "{n} more files": "mais {n} ficheiros"
+      "{n} more files": "mais {n} ficheiros",
+      "WorkBuddy usage": "Utilização do WorkBuddy",
+      "This month": "Este mês",
+      "Busiest models, all time": "Modelos mais usados, desde sempre",
+      "{n} tokens": "{n} tokens",
+      "{n} credits": "{n} créditos",
+      "{n} calls": "{n} chamadas"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Oferecer «Permitir sempre» no telemóvel para pedidos que só leem ficheiros deste computador (ler, listar e procurar). A área de trabalho e a ferramenta ficam memorizadas neste computador, e os pedidos seguintes que correspondam são permitidos sem cartão.",
@@ -153,7 +189,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} etapas",
       "Steps": "Etapas",
       "changed {n} files · +{add} −{del}": "{n} arquivos alterados · +{add} −{del}",
-      "{n} more files": "mais {n} arquivos"
+      "{n} more files": "mais {n} arquivos",
+      "WorkBuddy usage": "Uso do WorkBuddy",
+      "This month": "Este mês",
+      "Busiest models, all time": "Modelos mais usados, desde sempre",
+      "{n} tokens": "{n} tokens",
+      "{n} credits": "{n} créditos",
+      "{n} calls": "{n} chamadas"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Oferecer \"Permitir sempre\" no celular para pedidos que só leem arquivos deste computador (ler, listar e pesquisar). O espaço de trabalho e a ferramenta ficam lembrados neste computador, e os pedidos seguintes que correspondam são permitidos sem cartão.",
@@ -172,7 +214,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} pași",
       "Steps": "Pași",
       "changed {n} files · +{add} −{del}": "{n} fișiere modificate · +{add} −{del}",
-      "{n} more files": "încă {n} fișiere"
+      "{n} more files": "încă {n} fișiere",
+      "WorkBuddy usage": "Utilizare WorkBuddy",
+      "This month": "Luna aceasta",
+      "Busiest models, all time": "Modelele cele mai folosite, din totdeauna",
+      "{n} tokens": "{n} tokeni",
+      "{n} credits": "{n} credite",
+      "{n} calls": "{n} apeluri"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Oferă „Permite mereu” pe telefon pentru cererile care doar citesc fișiere de pe acest computer (citire, listare și căutare). Spațiul de lucru și instrumentul sunt reținute pe acest computer, iar cererile următoare care se potrivesc sunt permise fără card.",
@@ -191,7 +239,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} stappen",
       "Steps": "Stappen",
       "changed {n} files · +{add} −{del}": "{n} bestanden gewijzigd · +{add} −{del}",
-      "{n} more files": "nog {n} bestanden"
+      "{n} more files": "nog {n} bestanden",
+      "WorkBuddy usage": "WorkBuddy-gebruik",
+      "This month": "Deze maand",
+      "Busiest models, all time": "Meest gebruikte modellen, altijd",
+      "{n} tokens": "{n} tokens",
+      "{n} credits": "{n} credits",
+      "{n} calls": "{n} aanroepen"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "\"Altijd toestaan\" op de telefoon aanbieden voor verzoeken die alleen bestanden op deze computer lezen (lezen, opsommen en doorzoeken). De werkruimte en het hulpmiddel worden op deze computer onthouden, en latere verzoeken die overeenkomen worden zonder kaart toegestaan.",
@@ -210,7 +264,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} kroków",
       "Steps": "Kroki",
       "changed {n} files · +{add} −{del}": "{n} plików zmieniono · +{add} −{del}",
-      "{n} more files": "jeszcze {n} plików"
+      "{n} more files": "jeszcze {n} plików",
+      "WorkBuddy usage": "Użycie WorkBuddy",
+      "This month": "W tym miesiącu",
+      "Busiest models, all time": "Najczęściej używane modele, od początku",
+      "{n} tokens": "tokeny: {n}",
+      "{n} credits": "kredyty: {n}",
+      "{n} calls": "wywołania: {n}"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Oferuj „Zawsze zezwalaj” na telefonie dla żądań, które tylko czytają pliki na tym komputerze (czytanie, wyświetlanie listy i przeszukiwanie). Obszar roboczy i narzędzie są zapamiętywane na tym komputerze, a kolejne pasujące żądania są dozwolone bez karty.",
@@ -229,7 +289,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} шагов",
       "Steps": "Шаги",
       "changed {n} files · +{add} −{del}": "изменено файлов: {n} · +{add} −{del}",
-      "{n} more files": "ещё файлов: {n}"
+      "{n} more files": "ещё файлов: {n}",
+      "WorkBuddy usage": "Использование WorkBuddy",
+      "This month": "В этом месяце",
+      "Busiest models, all time": "Самые используемые модели, за всё время",
+      "{n} tokens": "токенов: {n}",
+      "{n} credits": "кредитов: {n}",
+      "{n} calls": "вызовов: {n}"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Предлагать «Разрешить всегда» на телефоне для запросов, которые только читают файлы на этом компьютере (чтение, просмотр списка и поиск). Рабочая область и инструмент запоминаются на этом компьютере, и последующие совпадающие запросы разрешаются без карточки.",
@@ -248,7 +314,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} βήματα",
       "Steps": "Βήματα",
       "changed {n} files · +{add} −{del}": "{n} αρχεία άλλαξαν · +{add} −{del}",
-      "{n} more files": "ακόμη {n} αρχεία"
+      "{n} more files": "ακόμη {n} αρχεία",
+      "WorkBuddy usage": "Χρήση WorkBuddy",
+      "This month": "Αυτόν τον μήνα",
+      "Busiest models, all time": "Πιο χρησιμοποιούμενα μοντέλα, συνολικά",
+      "{n} tokens": "{n} token",
+      "{n} credits": "{n} πιστώσεις",
+      "{n} calls": "{n} κλήσεις"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Να προσφέρεται το «Να επιτρέπεται πάντα» στο τηλέφωνο για αιτήματα που μόνο διαβάζουν αρχεία αυτού του υπολογιστή (ανάγνωση, λίστα και αναζήτηση). Ο χώρος εργασίας και το εργαλείο απομνημονεύονται σε αυτόν τον υπολογιστή, και τα επόμενα αιτήματα που ταιριάζουν επιτρέπονται χωρίς κάρτα.",
@@ -267,7 +339,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} bước",
       "Steps": "Các bước",
       "changed {n} files · +{add} −{del}": "{n} tệp đã đổi · +{add} −{del}",
-      "{n} more files": "thêm {n} tệp"
+      "{n} more files": "thêm {n} tệp",
+      "WorkBuddy usage": "Mức dùng WorkBuddy",
+      "This month": "Tháng này",
+      "Busiest models, all time": "Mô hình dùng nhiều nhất, từ trước đến nay",
+      "{n} tokens": "{n} token",
+      "{n} credits": "{n} tín dụng",
+      "{n} calls": "{n} lượt gọi"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Cho phép chọn \"Luôn cho phép\" trên điện thoại với các yêu cầu chỉ đọc tệp trên máy tính này (đọc, liệt kê và tìm kiếm tệp). Không gian làm việc và công cụ được ghi nhớ trên máy tính này, và các yêu cầu khớp về sau được cho phép mà không cần thẻ.",
@@ -286,7 +364,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} 步",
       "Steps": "步骤",
       "changed {n} files · +{add} −{del}": "改动 {n} 个文件 · +{add} −{del}",
-      "{n} more files": "还有 {n} 个文件"
+      "{n} more files": "还有 {n} 个文件",
+      "WorkBuddy usage": "WorkBuddy 用量",
+      "This month": "本月",
+      "Busiest models, all time": "最常用的模型（全部时间）",
+      "{n} tokens": "{n} token",
+      "{n} credits": "{n} 额度",
+      "{n} calls": "{n} 次调用"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "对只读取这台电脑上文件的请求（读取、列出和搜索文件）在手机上提供“始终允许”。工作区和工具会记在这台电脑上，之后匹配的请求无需卡片直接允许。",
@@ -305,7 +389,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} ステップ",
       "Steps": "ステップ",
       "changed {n} files · +{add} −{del}": "{n} ファイル変更 · +{add} −{del}",
-      "{n} more files": "他 {n} ファイル"
+      "{n} more files": "他 {n} ファイル",
+      "WorkBuddy usage": "WorkBuddy の使用量",
+      "This month": "今月",
+      "Busiest models, all time": "よく使うモデル（全期間）",
+      "{n} tokens": "{n} トークン",
+      "{n} credits": "{n} クレジット",
+      "{n} calls": "{n} 回の呼び出し"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "このコンピューターのファイルを読み取るだけのリクエスト（読み取り、一覧表示、検索）に、電話で「常に許可」を表示します。ワークスペースとツールはこのコンピューターに記録され、一致する以降のリクエストはカードなしで許可されます。",
@@ -324,7 +414,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} 단계",
       "Steps": "단계",
       "changed {n} files · +{add} −{del}": "파일 {n}개 변경 · +{add} −{del}",
-      "{n} more files": "파일 {n}개 더"
+      "{n} more files": "파일 {n}개 더",
+      "WorkBuddy usage": "WorkBuddy 사용량",
+      "This month": "이번 달",
+      "Busiest models, all time": "가장 많이 쓴 모델 (전체 기간)",
+      "{n} tokens": "토큰 {n}",
+      "{n} credits": "크레딧 {n}",
+      "{n} calls": "호출 {n}회"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "이 컴퓨터의 파일을 읽기만 하는 요청(읽기, 목록 보기, 검색)에 대해 휴대폰에 \"항상 허용\"을 표시합니다. 작업 공간과 도구는 이 컴퓨터에 기억되며, 이후 일치하는 요청은 카드 없이 허용됩니다.",
@@ -343,7 +439,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} langkah",
       "Steps": "Langkah",
       "changed {n} files · +{add} −{del}": "{n} berkas diubah · +{add} −{del}",
-      "{n} more files": "{n} berkas lagi"
+      "{n} more files": "{n} berkas lagi",
+      "WorkBuddy usage": "Penggunaan WorkBuddy",
+      "This month": "Bulan ini",
+      "Busiest models, all time": "Model paling sering dipakai, sepanjang waktu",
+      "{n} tokens": "{n} token",
+      "{n} credits": "{n} kredit",
+      "{n} calls": "{n} panggilan"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Tawarkan \"Selalu izinkan\" di ponsel untuk permintaan yang hanya membaca berkas di komputer ini (membaca, mendaftar, dan mencari berkas). Ruang kerja dan alatnya diingat di komputer ini, dan permintaan berikutnya yang cocok diizinkan tanpa kartu.",
@@ -362,7 +464,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} ขั้นตอน",
       "Steps": "ขั้นตอน",
       "changed {n} files · +{add} −{del}": "เปลี่ยน {n} ไฟล์ · +{add} −{del}",
-      "{n} more files": "อีก {n} ไฟล์"
+      "{n} more files": "อีก {n} ไฟล์",
+      "WorkBuddy usage": "การใช้งาน WorkBuddy",
+      "This month": "เดือนนี้",
+      "Busiest models, all time": "โมเดลที่ใช้มากที่สุด ตลอดเวลา",
+      "{n} tokens": "{n} โทเค็น",
+      "{n} credits": "{n} เครดิต",
+      "{n} calls": "เรียก {n} ครั้ง"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "แสดง \"อนุญาตเสมอ\" บนโทรศัพท์สำหรับคำขอที่อ่านไฟล์ในคอมพิวเตอร์เครื่องนี้เท่านั้น (อ่าน แสดงรายการ และค้นหาไฟล์) พื้นที่ทำงานและเครื่องมือจะถูกจดจำไว้ในคอมพิวเตอร์เครื่องนี้ และคำขอที่ตรงกันในภายหลังจะได้รับอนุญาตโดยไม่ต้องแสดงการ์ด",
@@ -381,7 +489,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} кроків",
       "Steps": "Кроки",
       "changed {n} files · +{add} −{del}": "змінено файлів: {n} · +{add} −{del}",
-      "{n} more files": "ще файлів: {n}"
+      "{n} more files": "ще файлів: {n}",
+      "WorkBuddy usage": "Використання WorkBuddy",
+      "This month": "Цього місяця",
+      "Busiest models, all time": "Найуживаніші моделі, за весь час",
+      "{n} tokens": "токенів: {n}",
+      "{n} credits": "кредитів: {n}",
+      "{n} calls": "викликів: {n}"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Пропонувати «Завжди дозволяти» на телефоні для запитів, які лише читають файли на цьому комп'ютері (читання, перелік і пошук). Робочий простір та інструмент запам'ятовуються на цьому комп'ютері, і подальші збіжні запити дозволяються без картки.",
@@ -400,7 +514,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} चरण",
       "Steps": "चरण",
       "changed {n} files · +{add} −{del}": "{n} फ़ाइलें बदलीं · +{add} −{del}",
-      "{n} more files": "{n} और फ़ाइलें"
+      "{n} more files": "{n} और फ़ाइलें",
+      "WorkBuddy usage": "WorkBuddy उपयोग",
+      "This month": "इस महीने",
+      "Busiest models, all time": "सबसे अधिक उपयोग किए गए मॉडल, अब तक",
+      "{n} tokens": "{n} टोकन",
+      "{n} credits": "{n} क्रेडिट",
+      "{n} calls": "{n} कॉल"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "केवल इस कंप्यूटर की फ़ाइलें पढ़ने वाले अनुरोधों (फ़ाइलें पढ़ना, सूची देखना और खोजना) के लिए फ़ोन पर \"हमेशा अनुमति दें\" दिखाएँ। वर्कस्पेस और टूल इस कंप्यूटर पर याद रखे जाते हैं, और बाद के मेल खाते अनुरोध बिना कार्ड के अनुमत होते हैं।",
@@ -419,7 +539,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} kroků",
       "Steps": "Kroky",
       "changed {n} files · +{add} −{del}": "změněno souborů: {n} · +{add} −{del}",
-      "{n} more files": "ještě {n} souborů"
+      "{n} more files": "ještě {n} souborů",
+      "WorkBuddy usage": "Využití WorkBuddy",
+      "This month": "Tento měsíc",
+      "Busiest models, all time": "Nejpoužívanější modely, celkově",
+      "{n} tokens": "tokeny: {n}",
+      "{n} credits": "kredity: {n}",
+      "{n} calls": "volání: {n}"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "Nabízet na telefonu „Vždy povolit“ u požadavků, které jen čtou soubory na tomto počítači (čtení, výpis a hledání). Pracovní prostor a nástroj se zapamatují na tomto počítači a pozdější shodné požadavky se povolí bez karty.",
@@ -438,7 +564,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} خطوات",
       "Steps": "الخطوات",
       "changed {n} files · +{add} −{del}": "تم تغيير {n} ملفات · +{add} −{del}",
-      "{n} more files": "{n} ملفات أخرى"
+      "{n} more files": "{n} ملفات أخرى",
+      "WorkBuddy usage": "استخدام WorkBuddy",
+      "This month": "هذا الشهر",
+      "Busiest models, all time": "النماذج الأكثر استخدامًا، منذ البداية",
+      "{n} tokens": "{n} رمز",
+      "{n} credits": "{n} رصيد",
+      "{n} calls": "{n} استدعاء"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "عرض \"السماح دائمًا\" على الهاتف للطلبات التي تقرأ ملفات هذا الكمبيوتر فقط (قراءتها وسردها والبحث فيها). تُحفظ مساحة العمل والأداة على هذا الكمبيوتر، ويُسمح بالطلبات المطابقة لاحقًا دون بطاقة.",
@@ -457,7 +589,13 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{done}/{total} steps": "{done}/{total} 步",
       "Steps": "步驟",
       "changed {n} files · +{add} −{del}": "改動 {n} 個檔案 · +{add} −{del}",
-      "{n} more files": "還有 {n} 個檔案"
+      "{n} more files": "還有 {n} 個檔案",
+      "WorkBuddy usage": "WorkBuddy 用量",
+      "This month": "本月",
+      "Busiest models, all time": "最常用的模型（全部時間）",
+      "{n} tokens": "{n} token",
+      "{n} credits": "{n} 額度",
+      "{n} calls": "{n} 次呼叫"
     },
     "strings": {
       "s.workbuddy.alwaysAllow": "對只讀取這台電腦上檔案的請求（讀取、列出和搜尋檔案）在手機上提供「始終允許」。工作區和工具會記在這台電腦上，之後相符的請求無需卡片直接允許。",
