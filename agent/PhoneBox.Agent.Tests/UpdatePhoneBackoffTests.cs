@@ -199,6 +199,31 @@ public class UpdatePhoneBackoffTests
     }
 
     /// <summary>
+    /// With "Phone to use" empty, only USB phones are updated: a phone adb reaches over the network, under its address or
+    /// the name adb found it by through mDNS, is left alone, also when its USB serial is ignored.
+    /// </summary>
+    [Fact]
+    public async Task WithNoPhoneChosenANetworkPhoneIsNotUpdated()
+    {
+        using var rig = new Rig();
+        rig.Plug("SERA", "192.168.1.20:41000", "adb-R58M12345-AbCdEf._adb-tls-connect._tcp");
+        await rig.Svc.CheckAsync();
+        await rig.Svc.ApplyAsync();
+        Assert.Equal(["SERA"], rig.Installs());
+    }
+
+    [Fact]
+    public async Task APhoneFoundByMdnsChosenAsThePhoneToUseIsUpdated()
+    {
+        const string mdns = "adb-R58M12345-AbCdEf._adb-tls-connect._tcp";
+        using var rig = new Rig(deviceSerial: mdns);
+        rig.Plug("SERA", "192.168.1.20:41000", mdns);
+        await rig.Svc.CheckAsync();
+        await rig.Svc.ApplyAsync();
+        Assert.Equal([mdns], rig.Installs());
+    }
+
+    /// <summary>
     /// Wireless debugging picks a new port each time it is turned on, so the phone comes back under another serial. The
     /// choice is an exact match: the updater then installs on no phone rather than on whichever other one adb lists.
     /// </summary>

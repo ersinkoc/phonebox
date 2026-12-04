@@ -298,7 +298,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var targets = PhoneTargets(connected, appCurrent, retry);
         // the phones that "Phone to use" leaves out are not updated: name them, so the log says why
         foreach (var other in adb.AllDevices.Except(connected).Where(d => !cfg.Get().IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)))
-            SkipOnce(other, "Settings › Phone connection › Phone to use names another phone");
+            SkipOnce(other, AgentConfig.IsNetworkSerial(other)
+                ? "it is connected over the network, and Settings › Phone connection › Phone to use does not name it"
+                : "Settings › Phone connection › Phone to use names another phone");
         var attempted = new HashSet<string>();
         var updated = 0;
         var withoutApp = new List<string>();

@@ -374,18 +374,17 @@ This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which 
 3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
    click **Connect**. Pairing often connects by itself (by mDNS); then the phone is listed already.
 
-The phone is then an adb device like one on USB: it is listed under **Phone to use** by its address (or by a name adb
-gives it), the agent sets up the panel on it, and **Updates** installs the app over Wi-Fi. If another phone is on USB
-at the same time, choose this one under **Phone to use** (or add the other under **Ignored USB devices**) so only the
-one you mean is set up and updated. After pairing, adb may list the same phone twice, by name and by address; choosing
-one of them under **Phone to use** keeps the other out. Addresses must be IP addresses on your network (or Tailscale),
-not host names. The phone picks a new port each time Wireless debugging is turned on: connect again, and choose the
-phone again if you had chosen it by its old address (until then the agent uses no phone rather than another one). The
-pairing code is used once and never saved; adb keeps the pairing. While it does, the adb server reconnects to the
-phone by itself (by mDNS, under a name like `adb-<serial>-<id>._adb-tls-connect._tcp`) whenever the phone is on the
-network with Wireless debugging on, without pressing **Pair** or **Connect**, and the agent then sets it up and
-updates it like a phone on USB unless **Phone to use** names another phone or it is under **Ignored USB devices**. To
-end that, remove this computer on the phone under *Paired devices*, or turn Wireless debugging off.
+Then choose the phone under **Phone to use**: a phone that adb reaches over the network is set up and updated only
+when **Phone to use** names exactly its adb serial, never with **Phone to use** empty, and never because its USB
+serial is listed or ignored. USB phones work as before. Once chosen, the agent sets up the panel on it and **Updates**
+installs the app over Wi-Fi. adb lists the phone by its address (`192.168.1.20:41000`) or, when it found it by mDNS,
+by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; only the serial you chose is
+used. Addresses must be IP addresses on your network (or Tailscale), not host names. The phone picks a new port each
+time Wireless debugging is turned on: if you chose it by address, connect again and choose the new serial (until then
+the agent uses no phone over Wi-Fi). The pairing code is used once and never saved; adb keeps the pairing, and while
+mDNS discovery is on in adb (the default in current Platform Tools) it can reconnect to the phone by itself without
+**Pair** or **Connect**. To end that, remove this computer on the phone under *Paired devices*, or turn Wireless
+debugging off.
 
 ## FAQ & troubleshooting
 

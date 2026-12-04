@@ -6,8 +6,9 @@
   six-digit code and connect adb to it, so the app updater installs over Wi-Fi without the cable. Addresses must be an
   IP address on this network (or Tailscale) and a port; the code goes to adb on standard input and is never saved or
   logged, and the agent runs one pair or connect at a time with a 15-second limit. Both actions are local to the
-  settings page, never reachable from the phone or the network. A phone connected this way is an adb device like one on
-  USB, so it is chosen under **Phone to use** like any other (#1213, by [RawreeUX](https://github.com/RawreeUX)).
+  settings page, never reachable from the phone or the network. A phone that adb reaches over the network, by address or
+  by the name adb found it under through mDNS, is set up and updated only when **Phone to use** names exactly that
+  serial; USB phones work as before (#1213, by [RawreeUX](https://github.com/RawreeUX)).
 - macOS: a shortcut to an app bundle without its own picture shows that app's icon, the one `Info.plist` names, instead
   of whichever `.icns` file in the bundle had the shortest name (Resolume Arena showed its Wire icon); each icon is
   also converted in a temporary file of its own (#1218, report and cause by
