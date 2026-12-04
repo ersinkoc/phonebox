@@ -7,6 +7,9 @@
   hold it back), and still waits while page switching is paused or a sheet or permission prompt is open; `next` and
   `prev` step at once, as they do from `POST /api/goto/next`. The macro help in
   Settings › Shortcuts lists each step on its own line (#1248, by [ferdau](https://github.com/ferdau)).
+- **AI quotas** and **CodexBar** widgets: **Show Codex's latest local session** in the widget editor. Turned off, the
+  Codex card shows only its limits, without the model, token and context-window block under them. It is on by default,
+  so a panel saved before keeps the block (#1247, by [gatikash](https://github.com/gatikash)).
 - Spotify: a refused request shows Spotify's own reason ("Premium required", for one), and an HTTP 403 says what
   usually causes it: since February 2026 a Spotify app in Development Mode needs an owner with Premium, and
   each account that connects listed under User Management in its dashboard (#1238, report by [Siddh-9595X](https://github.com/Siddh-9595X)).
