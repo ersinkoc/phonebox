@@ -30,7 +30,17 @@ W.dictate = {
     mic.setAttribute('aria-label', t('w.dictate.tap'));
     const said = h('div', 'dc-text');
     const note = h('div', 'dc-note', t('w.dictate.tap'));
-    box.append(mic, said, note);
+    const compose = h('div', 'dc-compose');
+    const input = h('textarea', 'dc-input');
+    input.setAttribute('aria-label', t('w.dictate.keyboardHint'));
+    input.setAttribute('placeholder', t('w.dictate.keyboardHint'));
+    input.setAttribute('rows', '2');
+    input.setAttribute('enterkeyhint', 'done');
+    const submit = h('button', 'dc-submit', t('w.dictate.sendText'));
+    const close = h('button', 'dc-close', t('w.dictate.cancelText'));
+    compose.hidden = true;
+    compose.append(input, submit, close);
+    box.append(mic, said, note, compose);
 
     let alive = true, session = 0;
     const can = !!(bridge && bridge.listen && bridge.canListen);
@@ -40,6 +50,21 @@ W.dictate = {
     // update() reaches only widgets near the shown page and stops at night, so a session watches by itself
     const guard = () => { if (session && !visible()) { bridge.cancelListening(session); done(); say('w.dictate.tap'); } };
     const say = (key) => { note.textContent = key ? t(key) : ''; };
+    const useKeyboard = () => {
+      mic.hidden = true;
+      said.hidden = true;
+      compose.hidden = false;
+      say('w.dictate.keyboardHint');
+      input.focus();
+    };
+    const closeKeyboard = () => {
+      input.blur();
+      input.value = '';
+      compose.hidden = true;
+      said.hidden = false;
+      mic.hidden = false;
+      say('w.dictate.tap');
+    };
 
     async function send(text) {
       if (o.control !== true) { say('w.dictate.controlOff'); return; }
@@ -74,15 +99,27 @@ W.dictate = {
         if (text.trim()) send(text); else say('w.dictate.noMatch');
       } else if (kind === 'error') {
         done();
+        if (text === 'unavailable') { useKeyboard(); return; }
         say(text === 'cancelled' ? 'w.dictate.tap' : ERRORS[text] || 'w.dictate.noMatch');
       }
     }
+
+    submit.onclick = async () => {
+      const text = input.value.trim();
+      if (!text) { say('w.dictate.noMatch'); return; }
+      closeKeyboard();
+      await send(text);
+    };
+    close.onclick = closeKeyboard;
 
     mic.onclick = () => {
       haptic();
       if (!can) { say('w.dictate.update'); return; }
       if (session) { bridge.stopListening(session); return; }
-      if (!bridge.canListen()) { say('w.dictate.unavailable'); return; }
+      if (!bridge.canListen()) {
+        useKeyboard();
+        return;
+      }
       // a session another widget runs is cancelled by the bridge, and that widget hears so through its own id
       session = bridge.listen(String(o.language || '').trim(), o.offline === true) || 0;
       if (!session) return;

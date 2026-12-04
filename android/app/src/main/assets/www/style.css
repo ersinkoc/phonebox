@@ -573,6 +573,10 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .t-val b { font-size: clamp(16px, 30cqh, 40px); font-weight: 500; letter-spacing: -0.02em; }
 .t-val small { font-size: clamp(10px, 14cqh, 15px); color: var(--muted); margin-left: 2px; }
 .t-sub { position: relative; font-size: clamp(9.5px, 13cqh, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpu-picker { position: absolute; z-index: 2; inset-inline-end: 8px; top: 6px; max-width: 58%; min-width: 0; height: 24px; padding: 1px 20px 1px 6px; border: 1px solid rgba(255,255,255,.16); border-radius: 6px; background: rgba(15,23,42,.9); color: var(--text); font: inherit; font-size: 10px; }
+.gpu-picker[hidden] { display: none; }
+.w-chart .gpu-picker, .w-meters .gpu-picker { position: static; height: 21px; max-width: 46%; margin-inline-start: 6px; padding-inline-end: 16px; }
+.w-chart .s-head .s-name { margin-inline-start: auto; }
 @container (max-height: 60px) { .w-stat .t-sub { display: none; } }
 
 /* ---------- gauge (also pomodoro and pushed gauges) ---------- */
@@ -745,15 +749,23 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .session-panel-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 0; background: #1b1f26; color: var(--muted); font-size: 12px; }
 .session-panel h2 { margin: 6px 0 14px; font-size: 20px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .session-close { border: 0; background: transparent; color: var(--text); font-size: 20px; padding: 2px 8px; cursor: pointer; }
+.session-panel .session-grid { margin-top: 4px; }
 .session-detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .session-detail-row span { color: var(--muted); }
 .session-detail-row strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .session-note { margin: 12px 0 0; color: var(--dim); font-size: 11px; }
 .session-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.session-grid.cpu-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .session-cell { min-width: 0; padding: 6px 9px; box-shadow: 0 0 0 .5px var(--line); }
 .session-cell span { display: block; color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session-cell strong { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .session-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cpu-cores-title { margin: 14px 0 6px; color: var(--muted); font-size: 12px; }
+.cpu-core-list { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.cpu-core-row { display: grid; grid-template-columns: .55fr 1fr 1fr .7fr; gap: 6px; padding: 7px 9px; border-top: 1px solid var(--line); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cpu-core-row:first-child { border-top: 0; }
+.cpu-core-row span:not(:first-child) { text-align: right; }
+.cpu-core-header { color: var(--muted); font-size: 9px; font-weight: 700; text-transform: uppercase; }
 .session-conv { margin-top: 12px; border-top: 1px solid var(--line); }
 .conv-h { margin: 12px 0 6px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .conv-step { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 12px; }
@@ -796,7 +808,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .seg { display: flex; background: rgba(255, 255, 255, .06); border-radius: 10px; padding: 3px; }
 .seg button { font-size: 12px; font-weight: 600; padding: 5px 14px; border-radius: 8px; color: var(--muted); }
 .seg button.on { background: rgba(255, 255, 255, .14); color: var(--text); }
-.p-grid { flex: 1; display: grid; gap: 7px 10px; min-height: 0; }
+.p-grid { flex: 1; display: grid; gap: 7px 10px; min-height: 0; overflow-x: hidden; overflow-y: auto; align-content: start; touch-action: pan-y; scrollbar-width: none; }
+.p-grid::-webkit-scrollbar { display: none; }
 .proc { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); min-width: 0; }
 .proc:active { background: var(--card-hi); }
 .p-ico { width: 24px; height: 24px; flex: 0 0 24px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #0b0d10; position: relative; overflow: hidden; }
@@ -827,7 +840,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .ps-btn.armed { background: var(--err); color: #fff; }
 .ps-btn:disabled { opacity: .35; }
 /* lists scroll up and down; a sideways swipe on them goes on to the pager and turns the page (#445) */
-.ps-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; touch-action: pan-x pan-y; }
+.ps-list { flex: 1; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; touch-action: pan-y; }
 .pi { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 11px; background: rgba(255, 255, 255, .04); min-height: 46px; }
 .pi .pid { font-size: 11px; color: var(--muted); flex: 0 0 64px; }
 .pi .lbl { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -2229,6 +2242,8 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 
 /* ---------- GPU details ---------- */
 .w-gpu { padding: 9px 12px 10px; display: flex; flex-direction: column; }
+.w-gpu .gpu-picker { position: static; height: 21px; max-width: 46%; margin-inline-start: 6px; padding-inline-end: 16px; }
+.w-gpu .s-head .s-name { margin-inline-start: auto; }
 .gd-big { display: flex; align-items: baseline; gap: 3px; margin-top: 1px; min-width: 0; }
 .gd-big b { font-size: clamp(18px, 15cqh, 34px); font-weight: 500; letter-spacing: -0.02em; }
 .gd-big small { font-size: 12.5px; color: var(--muted); }
@@ -2261,6 +2276,10 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 .dc-text { margin-top: 10px; font-size: 16px; max-width: 100%; max-height: 4.2em; overflow-y: auto; touch-action: pan-y; word-break: break-word; }
 .dc-text:empty { display: none; }
 .dc-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.dc-compose { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+.dc-compose[hidden] { display: none; }
+.dc-input { flex: 1 1 100%; min-width: 0; min-height: 54px; max-height: 35vh; resize: vertical; box-sizing: border-box; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 8px; background: rgba(255,255,255,.06); color: var(--text); font: inherit; }
+.dc-submit, .dc-close { min-height: 36px; padding: 4px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: rgba(255,255,255,.08); color: var(--text); }
 /* Settings › Display › controls at the top (#181): the page dots and the Allow / Deny buttons move up, for a panel that
    stands below the screen, where the bottom edge is hard to reach */
 body.controls-top #dots { bottom: auto; top: 0; }

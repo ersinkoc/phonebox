@@ -46,6 +46,79 @@ test('a stack with rotation interval 0 changes only when swiped (#171)', async (
   await expect(page.locator('.stack-item.active .w-weather')).toHaveCount(1);
 });
 
+test('the process list scrolls vertically and still changes pages on a horizontal swipe', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages: [
+      { id: 'procs', title: 'Processes', enabled: true, widgets: [{ id: 'procs', type: 'processes', x: 0, y: 0, w: 12, h: 6, options: {} }] },
+      { id: 'next', title: 'Next', enabled: true, widgets: [{ id: 'note', type: 'note', x: 0, y: 0, w: 12, h: 6, options: { text: 'Next page' } }] },
+    ] }));
+  });
+  await page.goto('/panel/');
+  const list = page.locator('.p-grid');
+  await expect(list).toBeVisible();
+  await expect(page.locator('#dots i')).toHaveCount(2);
+  expect(await list.evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');
+
+  await list.evaluate((el) => {
+    const dispatch = (type, x, y) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const touch = { clientX: x, clientY: y };
+      event.touches = type === 'touchstart' ? [touch] : [];
+      event.changedTouches = [touch];
+      el.dispatchEvent(event);
+    };
+    dispatch('touchstart', 180, 140);
+    dispatch('touchend', 80, 145);
+  });
+  await expect(page.locator('#dots i').nth(1)).toHaveClass(/on/);
+});
+
+test('double-clicking a CPU widget shows available package and per-core readings', async ({ page }) => {
+  await page.addInitScript((fixture) => { window.__demoPcFixture = fixture; }, {
+    cpuName: 'Intel Core i9-10900K', cpu: 27.4, cpuTemp: 69, cpuPower: 97.1,
+    cpuCoresPower: 91.6, cpuCoreVoltage: 1.343, cpuCoreMaxLoad: 56.3,
+    cpuCores: [{ number: 1, temperature: 59, clockMhz: 4894.7, load: 25 }],
+  });
+  await layout(page, [widget('stat', { metric: 'cpu' })]);
+
+  await page.locator('.w-stat').dblclick();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Intel Core i9-10900K');
+  await expect(dialog).toContainText('91.6 W');
+  await expect(dialog).toContainText('1.343 V');
+  await expect(dialog).toContainText('56%');
+  await expect(dialog).toContainText('4.89 GHz');
+  await expect(dialog).not.toContainText('Unavailable');
+});
+
+test('GPU widgets switch the selected card and open details for that card', async ({ page }) => {
+  await page.addInitScript((fixture) => { window.__demoPcFixture = fixture; }, {
+    gpus: [
+      { name: 'NVIDIA GeForce RTX 2060 SUPER', vendor: 'nvidia', util: 35, temp: 62, vramUsed: 4, vramTotal: 8, integrated: false },
+      { name: 'Quadro P2200', vendor: 'nvidia', util: 18, temp: 54, vramUsed: 2, vramTotal: 5, integrated: false },
+      { name: 'Intel(R) UHD Graphics 630', vendor: 'intel', util: 7, temp: 43, vramUsed: 0.1, vramTotal: 0.12, integrated: true },
+    ],
+  });
+  await layout(page, [widget('stat', { metric: 'gpu' })]);
+
+  const box = page.locator('.w-stat');
+  const picker = box.getByRole('combobox', { name: 'GPU' });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('option')).toHaveCount(3);
+  await picker.selectOption({ label: '2. Quadro P2200' });
+  await expect(box.locator('.t-val')).toContainText('18');
+
+  await box.dblclick();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('h2')).toHaveText('Quadro P2200');
+  await expect(dialog).toContainText('54°C');
+});
+
 test('stack rotates with the panel clock and an empty stack stays empty', async ({ page }) => {
   await page.clock.install();
   await layout(page, [widget('stack', { interval: 3, widgets: [{ type: 'clock' }, { type: 'weather' }] })]);

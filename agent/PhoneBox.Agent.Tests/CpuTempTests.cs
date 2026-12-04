@@ -96,6 +96,30 @@ public sealed class CpuTempTests
     }
 
     [Fact]
+    public void CpuDetailsReadPackageAndPerCoreSensorsFromLibreHardwareMonitor()
+    {
+        var json = Root(Hardware("Intel Core i9-10900K", "/intelcpu/0", "images_icon/cpu.png",
+            Group("Voltages", Sensor("CPU Core", "1,343 V", "Voltage")),
+            Group("Powers", Sensor("CPU Package", "104,1 W", "Power"), Sensor("CPU Cores", "98,2 W", "Power")),
+            Group("Clocks", Sensor("CPU Core #1", "4894,7 MHz", "Clock")),
+            Group("Temperatures", Sensor("Core Max", "66,0 °C"), Sensor("CPU Core #1", "61,0 °C")),
+            Group("Load", Sensor("CPU Core Max", "56,3 %", "Load"),
+                Sensor("CPU Core #1 Thread #1", "21,9 %", "Load"), Sensor("CPU Core #1 Thread #2", "28,1 %", "Load"))));
+        using var doc = JsonDocument.Parse(json);
+
+        var details = SystemMonitor.FindCpuDetails(doc.RootElement);
+
+        Assert.Equal(56.3, details.MaxLoad);
+        Assert.Equal(1.343, details.CoreVoltage);
+        Assert.Equal(98.2, details.CoresPower);
+        var core = Assert.Single(details.Cores);
+        Assert.Equal(1, core.Number);
+        Assert.Equal(61, core.Temperature);
+        Assert.Equal(4894.7, core.ClockMhz);
+        Assert.Equal(25.0, core.Load); // average of the two logical-thread readings
+    }
+
+    [Fact]
     public void A_slow_read_now_and_then_keeps_the_temperature()
     {
         // #442: LibreHardwareMonitor answered half of the reads in 600-640 ms; each failure blanked the temperature for 30 s

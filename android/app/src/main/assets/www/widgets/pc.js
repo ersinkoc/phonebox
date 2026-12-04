@@ -1,4 +1,4 @@
-import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, api, bindGpuDetails, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpuPicker, gpuState, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, every } from './helpers.js';
 
@@ -2491,11 +2491,13 @@ const GPU_SOURCE = { 'nvidia-smi': 'nvidia-smi', lhm: 'LibreHardwareMonitor', wi
 W.gpu = {
   needs: ['state'],
   create(box, { o }) {
-    const idx = Math.max(0, Math.min(3, Number(o.adapter) || 0));
+    let idx = Math.max(0, Number(o.adapter) || 0), refresh = () => {};
     box.style.setProperty('--c', cssVar('--gpu'));
     const label = h('span', 's-label', 'GPU'), name = h('span', 's-name');
     const big = h('div', 'gd-big'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
-    box.append(h('div', 's-head', label, name), big, rows, chips);
+    const picker = gpuPicker(box, idx, (i) => { idx = i; refresh(); });
+    bindGpuDetails(box, () => gpuState(D.state, idx)?.pc?.gpu);
+    box.append(h('div', 's-head', label, picker.element, name), big, rows, chips);
     const meter = (title, txt, pct, c) => {
       const e = h('div', 'meter', h('div', 'm-row', h('span', null, title), h('span', null, txt)), h('div', 'track', h('i')));
       e.querySelector('i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
@@ -2503,9 +2505,9 @@ W.gpu = {
       return e;
     };
     const heat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
-    return {
+    const widget = {
       update() {
-        const g = gpusOf(D.state)[idx];
+        const g = picker.update(D.state);
         if (!g) {
           label.textContent = 'GPU';
           name.textContent = '';
@@ -2547,5 +2549,7 @@ W.gpu = {
         ].filter(Boolean).map((t) => h('span', 'chip', t)));
       },
     };
+    refresh = () => widget.update();
+    return widget;
   },
 };

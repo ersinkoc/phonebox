@@ -778,13 +778,40 @@ export function registerDeckWidget(type, title, mode = type) {
         render = data => { player = selectedPlayer(data, o); const timer = data.sleep?.find(t => t.id === player?.id);
           caption.textContent = timer ? tpv('Pausing {player} in {n} min', { player: player?.name || tp('player'), n: Math.max(0, Math.ceil((timer.at - Date.now()) / 60000)) }) : t('w.noSleepTimer'); };
       } else if (mode === 'brightness') {
-        const list = h('div', 'deck-list'); box.append(list); const rows = new Map();
+        const list = h('div', 'deck-list'); box.append(list);
+        const picker = h('select', 'deck-display-select'); picker.setAttribute('aria-label', tp('Display'));
+        const pickerRow = h('div', 'deck-channel', h('div', 'deck-channel-name', tp('Display')), picker);
+        const brightness = slider(tp('Display brightness'), value => deckCommand('brightness', { id: picker.value, value }));
+        const brightnessRow = h('div', 'deck-channel');
+        const monitorName = h('div', 'deck-channel-name');
+        brightnessRow.append(monitorName, brightness.input, brightness.number);
+        list.append(pickerRow, brightnessRow);
+        let selectedId = o.device || '', currentItems = [], itemsKey = '';
+        picker.onchange = () => { selectedId = picker.value; updateBrightness(); };
+        function updateBrightness() {
+          const monitor = currentItems.find(m => m.id === selectedId);
+          if (!monitor) return;
+          monitorName.textContent = monitor.name;
+          brightness.input.disabled = monitor.brightness == null;
+          brightness.input.setAttribute('aria-label', tpv('{name} brightness', { name: monitor.name }));
+          brightness.set(monitor.brightness ?? 0);
+          if (monitor.brightness == null) brightness.number.textContent = tp('DDC/CI unavailable');
+        }
         render = data => {
-          const items = (data.monitors || []).filter(m => !o.device || m.id === o.device);
-          if (!items.length) { empty(list, t('w.noMonitors')); return; }
-          reconcile(list, items.map(m => { if (!rows.has(m.id)) { const s = slider(tpv('{name} brightness', { name: m.name }), value => deckCommand('brightness', { id: m.id, value }));
-            rows.set(m.id, { ...s, el: h('div', 'deck-channel', h('div', 'deck-channel-name', m.name), s.input, s.number) }); }
-            const row = rows.get(m.id); row.input.disabled = m.brightness == null; row.set(m.brightness || 0); if (m.brightness == null) row.number.textContent = tp('DDC/CI unavailable'); return row.el; }));
+          currentItems = data.monitors || [];
+          if (!currentItems.length) { pickerRow.hidden = true; brightnessRow.hidden = true; empty(list, t('w.noMonitors')); return; }
+          pickerRow.hidden = false; brightnessRow.hidden = false;
+          const nextKey = JSON.stringify(currentItems.map(m => [m.id, m.name]));
+          if (nextKey !== itemsKey) {
+            const previousId = selectedId;
+            itemsKey = nextKey;
+            picker.replaceChildren(...currentItems.map(m => { const option = h('option', '', m.name); option.value = m.id; return option; }));
+            selectedId = currentItems.some(m => m.id === previousId) ? previousId
+              : currentItems.some(m => m.id === o.device) ? o.device : currentItems[0].id;
+            picker.value = selectedId;
+          }
+          list.querySelector('.deck-empty')?.remove();
+          updateBrightness();
         };
       } else if (mode === 'radio') render = radioView(box, o);
       else render = actionsView(box, o, type);
