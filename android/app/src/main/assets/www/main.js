@@ -65,6 +65,7 @@ export function quotaText(s) {
   if ((m = /^(\d+)-day$/.exec(s))) return tpv('{n}-day', { n: m[1] });
   if ((m = /^Credits: (.*)$/.exec(s))) return tpv('Credits: {n}', { n: m[1] === 'unlimited' ? tp('unlimited') : m[1] });
   if ((m = /^\$(\d+(?:\.\d+)?) left$/.exec(s))) return tpv('${n} left', { n: m[1] });
+  if ((m = /^Purchased \$(\d+(?:\.\d+)?)$/.exec(s))) return tpv('Purchased ${n}', { n: m[1] });
   return s;
 }
 export let LOCALE = I18n ? I18n.getLocale() : 'en-GB';

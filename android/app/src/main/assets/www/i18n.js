@@ -16212,17 +16212,17 @@
   // The quota card's labels for Ollama's limits: a legacy plan's Session, and a current plan's Monthly credits
   // (Monthly is the label Grok's monthly credit window uses too), and a current plan's subtitle, the dollars left.
   const quotaLabels = {
-    tr: ['Oturum', 'Aylık', '${n} kaldı'], de: ['Sitzung', 'Monatlich', '${n} übrig'], fr: ['Session', 'Mensuel', '${n} restants'],
-    es: ['Sesión', 'Mensual', 'Quedan ${n}'], it: ['Sessione', 'Mensile', '${n} rimanenti'], pt: ['Sessão', 'Mensal', 'Restam ${n}'],
-    'pt-BR': ['Sessão', 'Mensal', 'Restam ${n}'], ro: ['Sesiune', 'Lunar', '${n} rămași'], nl: ['Sessie', 'Maandelijks', '${n} over'],
-    pl: ['Sesja', 'Miesięczny', 'Pozostało ${n}'], ru: ['Сессия', 'Ежемесячно', 'Осталось ${n}'], el: ['Συνεδρία', 'Μηνιαίο', 'Απομένουν ${n}'],
-    vi: ['Phiên', 'Hàng tháng', 'Còn ${n}'], zh: ['会话', '每月', '剩余 ${n}'], ja: ['セッション', '月間', '残り ${n}'],
-    ko: ['세션', '월간', '${n} 남음'], id: ['Sesi', 'Bulanan', 'Sisa ${n}'], th: ['เซสชัน', 'รายเดือน', 'เหลือ ${n}'],
-    uk: ['Сесія', 'Щомісячно', 'Залишилось ${n}'], hi: ['सत्र', 'मासिक', '${n} शेष'], cs: ['Relace', 'Měsíční', 'Zbývá ${n}'],
-    ar: ['الجلسة', 'شهري', 'متبقٍ ${n}'], 'zh-Hant': ['工作階段', '每月', '剩餘 ${n}'],
+    tr: ['Oturum', 'Aylık', '${n} kaldı', 'Satın alınan ${n}'], de: ['Sitzung', 'Monatlich', '${n} übrig', 'Gekauft ${n}'], fr: ['Session', 'Mensuel', '${n} restants', 'Acheté ${n}'],
+    es: ['Sesión', 'Mensual', 'Quedan ${n}', 'Comprado ${n}'], it: ['Sessione', 'Mensile', '${n} rimanenti', 'Acquistato ${n}'], pt: ['Sessão', 'Mensal', 'Restam ${n}', 'Comprado ${n}'],
+    'pt-BR': ['Sessão', 'Mensal', 'Restam ${n}', 'Comprado ${n}'], ro: ['Sesiune', 'Lunar', '${n} rămași', 'Cumpărat ${n}'], nl: ['Sessie', 'Maandelijks', '${n} over', 'Gekocht ${n}'],
+    pl: ['Sesja', 'Miesięczny', 'Pozostało ${n}', 'Zakupione ${n}'], ru: ['Сессия', 'Ежемесячно', 'Осталось ${n}', 'Куплено ${n}'], el: ['Συνεδρία', 'Μηνιαίο', 'Απομένουν ${n}', 'Αγορασμένα ${n}'],
+    vi: ['Phiên', 'Hàng tháng', 'Còn ${n}', 'Đã mua ${n}'], zh: ['会话', '每月', '剩余 ${n}', '已购买 ${n}'], ja: ['セッション', '月間', '残り ${n}', '購入済み ${n}'],
+    ko: ['세션', '월간', '${n} 남음', '구매 ${n}'], id: ['Sesi', 'Bulanan', 'Sisa ${n}', 'Dibeli ${n}'], th: ['เซสชัน', 'รายเดือน', 'เหลือ ${n}', 'ซื้อแล้ว ${n}'],
+    uk: ['Сесія', 'Щомісячно', 'Залишилось ${n}', 'Придбано ${n}'], hi: ['सत्र', 'मासिक', '${n} शेष', 'खरीदा गया ${n}'], cs: ['Relace', 'Měsíční', 'Zbývá ${n}', 'Zakoupeno ${n}'],
+    ar: ['الجلسة', 'شهري', 'متبقٍ ${n}', 'تم الشراء ${n}'], 'zh-Hant': ['工作階段', '每月', '剩餘 ${n}', '已購買 ${n}'],
   };
-  for (const [lang, [session, monthly, left]] of Object.entries(quotaLabels)) {
-    PANEL[lang] = { ...PANEL[lang], Session: session, Monthly: monthly, '${n} left': left };
+  for (const [lang, [session, monthly, left, purchased]] of Object.entries(quotaLabels)) {
+    PANEL[lang] = { ...PANEL[lang], Session: session, Monthly: monthly, '${n} left': left, 'Purchased ${n}': purchased };
   }
 
   delete window.PhoneBoxLocaleData;
