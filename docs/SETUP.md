@@ -372,7 +372,7 @@ This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which 
 2. Tap *Pair device with pairing code*. In **Settings › Phone connection › Wi-Fi ADB**, enter the IP address and port
    the phone shows under the code (for example `192.168.1.20:37000`) and the six-digit code, and click **Pair**.
 3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
-   click **Connect**. Pairing often connects by itself; then the phone is listed already.
+   click **Connect**. Pairing often connects by itself (by mDNS); then the phone is listed already.
 
 The phone is then an adb device like one on USB: it is listed under **Phone to use** by its address (or by a name adb
 gives it), the agent sets up the panel on it, and **Updates** installs the app over Wi-Fi. If another phone is on USB
@@ -381,8 +381,11 @@ one you mean is set up and updated. After pairing, adb may list the same phone t
 one of them under **Phone to use** keeps the other out. Addresses must be IP addresses on your network (or Tailscale),
 not host names. The phone picks a new port each time Wireless debugging is turned on: connect again, and choose the
 phone again if you had chosen it by its old address (until then the agent uses no phone rather than another one). The
-pairing code is used once and never saved; adb keeps the pairing, which you can remove on the phone under *Paired
-devices*.
+pairing code is used once and never saved; adb keeps the pairing. While it does, the adb server reconnects to the
+phone by itself (by mDNS, under a name like `adb-<serial>-<id>._adb-tls-connect._tcp`) whenever the phone is on the
+network with Wireless debugging on, without pressing **Pair** or **Connect**, and the agent then sets it up and
+updates it like a phone on USB unless **Phone to use** names another phone or it is under **Ignored USB devices**. To
+end that, remove this computer on the phone under *Paired devices*, or turn Wireless debugging off.
 
 ## FAQ & troubleshooting
 
