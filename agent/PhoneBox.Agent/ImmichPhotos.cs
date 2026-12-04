@@ -219,7 +219,7 @@ public sealed partial class PhotoFrame
             return new(Key, photos, 0, photos.Count == 0 ? "No photos in the album" : null);
         }
 
-        public async Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, CancellationToken ct)
+        public async Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, int generation, CancellationToken ct)
         {
             var (bytes, error) = await Client.Preview(photo.Path, ct);
             // the messages that name no address or key (a missing permission, a rejected key) help the user fix the settings

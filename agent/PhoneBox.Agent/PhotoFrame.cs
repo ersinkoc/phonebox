@@ -76,7 +76,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         /// </summary>
         Library Scan(CancellationToken ct);
         /// <summary>One photo ready for the phone, or the reason it can't be served.</summary>
-        Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, CancellationToken ct);
+        Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, int generation, CancellationToken ct);
     }
 
     private readonly Lock _gate = new();
@@ -312,11 +312,11 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         }
     }
 
-    internal int PhotoIndex(string key, string id)
+    internal int PhotoIndex(string key, string id, int generation)
     {
         lock (_gate)
         {
-            if (_library is not { } lib || lib.Key != key) return -1;
+            if (_generation != generation || _library is not { } lib || lib.Key != key) return -1;
             for (var i = 0; i < lib.Photos.Count; i++)
                 if (lib.Photos[i].Id == id) return i;
             return -1;
@@ -362,6 +362,16 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         }
     }
 
+    internal void InvalidateLibrary(string key, int generation)
+    {
+        lock (_gate)
+        {
+            if (_generation != generation) return;
+            if (_library is { } lib && lib.Key == key) _library = null;
+            if (_scanKey is { } scan && scan.Key == key) _scanStop?.Cancel();
+        }
+    }
+
     /// <summary>No enabled page shows the widget: a scan in flight has no use, so it stops (the same source keeps running otherwise).</summary>
     private void CancelScan() { lock (_gate) _scanStop?.Cancel(); }
 
@@ -370,9 +380,17 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     {
         if (!Shown()) { CancelScan(); return (null, null, "Add a Photo frame widget to a page to show photos"); }
         if (string.IsNullOrEmpty(id) || Source(config.Get().Photos) is not { } source) return (null, null, "Unknown photo");
-        var lib = Current(source, wait: false);
-        if (lib?.Photos.FirstOrDefault(p => p.Id == id) is not { } photo) return (null, null, "Unknown photo");
-        return await source.Fetch(photo, ct);
+        _ = Current(source, wait: false);
+        Photo? photo;
+        int generation;
+        lock (_gate)
+        {
+            if (_library is not { } lib || lib.Key != source.Key) return (null, null, "Unknown photo");
+            photo = lib.Photos.FirstOrDefault(p => p.Id == id);
+            if (photo is null) return (null, null, "Unknown photo");
+            generation = _generation;
+        }
+        return await source.Fetch(photo, generation, ct);
     }
 
     /// <summary>
@@ -400,7 +418,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
             return owner.Scanner(root, subfolders) with { Key = Key };
         }
 
-        public async Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, CancellationToken ct)
+        public async Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, int generation, CancellationToken ct)
         {
             try
             {
@@ -413,7 +431,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
                     return (null, null, "That photo is no longer available");
                 for (var d = fi.Directory; d is not null && d.FullName.Length > full.Length; d = d.Parent)
                     if (IsLink(d.Attributes, () => d.LinkTarget)) return (null, null, "That photo is no longer available");
-                return await owner.Prepare(photo with { Length = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks }, ct);
+                return await owner.Prepare(photo with { Length = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks }, generation, ct);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException
                                            or OutOfMemoryException or System.Runtime.InteropServices.ExternalException)
@@ -424,10 +442,8 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         }
     }
 
-    internal async Task<(byte[]? Bytes, string? Type, string? Error)> Prepare(Photo photo, CancellationToken ct)
+    internal async Task<(byte[]? Bytes, string? Type, string? Error)> Prepare(Photo photo, int generation, CancellationToken ct)
     {
-        int generation;
-        lock (_gate) generation = _generation;
         var head = new byte[(int)Math.Min(HeadBytes, photo.Length)];
         int got;
         await using (var s = new FileStream(photo.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
