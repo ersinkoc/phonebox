@@ -239,7 +239,7 @@ public sealed class SpotifyControl : IDisposable
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }
         if (reason is not null)
         {
-            reason = new string(reason.Where(c => !char.IsControl(c)).ToArray()).Trim();
+            reason = new string(reason.Where(c => !char.IsControl(c) && c is not '\u2028' and not '\u2029').ToArray()).Trim(); // one line
             if (reason.Length > 120) reason = reason[..120] + "…";
             if (reason.Length == 0) reason = null;
         }

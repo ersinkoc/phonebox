@@ -207,6 +207,8 @@ public sealed class SpotifyControlTests
         // a JSON "\n" in the message: Spotify's text must not reach the screen as two lines
         var message = SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"line\\nbreak " + new string('x', 300) + "\"}}");
         Assert.DoesNotContain('\n', message);
+        // JSON "\u2028" (line separator) is not a control character but would break the line all the same
+        Assert.DoesNotContain('\u2028', SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"Premium\\u2028required\"}}"));
         Assert.Contains("…", message);
     }
 
