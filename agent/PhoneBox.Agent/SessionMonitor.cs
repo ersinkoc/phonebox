@@ -918,10 +918,95 @@ public static class WorkFeed
     // the user's home folder), and the approval and session switches from the config (booleans
     // again; the config file itself never leaves this computer). WorkBuddy rows are only sent
     // while sessions are shared, so the switches ride along every "work" frame for the card to read.
-    public static object Build(SessionMonitor sessions, GitHubMonitor gh, WorkBuddyConfig? workbuddy = null, bool hookInstalled = false) => new
+    public static object Build(SessionMonitor sessions, GitHubMonitor gh, WorkBuddyConfig? workbuddy = null,
+        bool hookInstalled = false, string? homeDir = null)
     {
-        sessions = sessions.Snapshot(),
-        github = gh.Snapshot(),
-        workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions },
-    };
+        // one published read for both the rows and the progress keyed by them: two Snapshot() calls could answer
+        // across a refresh, and a progress entry would then name a row this frame does not carry
+        var rows = sessions.Snapshot();
+        return new
+        {
+            sessions = rows,
+            github = gh.Snapshot(),
+            workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions,
+                // how far the session row itself draws a chat's steps; the panel reads it from this frame
+                progressDetail = workbuddy.ProgressDetail.ToString().ToLowerInvariant(),
+                // WorkBuddy's own token and credit totals, read only while showUsage is on: with it off
+                // ~/.workbuddy/model-usage-transcripts.json is not read at all, and the
+                // block is null rather than an empty object — an empty object would read
+                // as "you used nothing today", which is a claim, not an absence. The card lives in a
+                // WorkBuddy row's details panel, so with the sessions switch off there is nowhere to
+                // draw it and the file is not read either; nor while this frame carries no WorkBuddy row,
+                // since then no panel is open on one.
+                usage = workbuddy is { Sessions: true, ShowUsage: true } && rows.Any(r => r.Tool == "workbuddy") ? Usage(homeDir) : null },
+            progress = Progress(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir,
+                steps: workbuddy is { ProgressDetail: not WorkBuddyProgressDetail.Off }),
+            changes = Changes(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir),
+        };
+    }
+
+    /// <summary>WorkBuddy's usage totals for the frame, or null. A reader that throws here would take down
+    /// /api/work and every live stream for this phone, as a bad row would in <see cref="Changes"/>, so
+    /// anything the reader did not anticipate reads as "nothing to show".</summary>
+    private static WorkBuddyUsageSummary? Usage(string? homeDir)
+    {
+        try { return WorkBuddyUsage.Latest(homeDir); }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>
+    /// What each chat's last turn changed, keyed like <see cref="Progress"/>. A finished turn can then say "changed 3
+    /// files · +127 −40" instead of only that it finished. Read under the same switch: a chat whose steps are not
+    /// shared has no reason to share what it touched either. <paramref name="titles"/> is the second switch and only
+    /// drops the file names: the counts above are numbers and stay.
+    /// </summary>
+    internal static Dictionary<string, WorkChangeSummary> Changes(IReadOnlyList<AgentSession> rows, bool show, bool titles, string? homeDir)
+    {
+        var changes = new Dictionary<string, WorkChangeSummary>(StringComparer.Ordinal);
+        if (!show) return changes;
+        foreach (var row in rows)
+        {
+            if (row.Tool != "workbuddy") continue;
+            if (!row.Id.StartsWith(WorkBuddySessionPrefix, StringComparison.Ordinal)) continue;
+            // one bad row must not fail the frame: a status file can carry an id that becomes an unusable path,
+            // and a reader that throws here would take down /api/work and every live stream for this phone.
+            try
+            {
+                if (WorkBuddyChanges.Latest(row.Id[WorkBuddySessionPrefix.Length..], homeDir, titles) is { } change)
+                    changes[row.Id] = change;
+            }
+            catch (Exception) { /* skip this row; every other chat still gets its summary */ }
+        }
+        return changes;
+    }
+
+    /// <summary>
+    /// Each chat's step count, keyed by the id the phone already holds that chat under, so drawing a row needs no
+    /// second lookup. Kept beside the rows rather than inside AgentSession: that record is shared by every tool, and
+    /// a field only WorkBuddy ever fills would show up as a gap in seven others. <paramref name="titles"/> is the
+    /// second switch: with it off the files are still read — "3/7" needs them — and only the step's subject is
+    /// dropped, because that is the part that was written in the chat.
+    /// </summary>
+    internal static Dictionary<string, WorkBuddyProgress> Progress(IReadOnlyList<AgentSession> rows, bool show, bool titles, string? homeDir, bool steps = false)
+    {
+        var progress = new Dictionary<string, WorkBuddyProgress>(StringComparer.Ordinal);
+        if (!show) return progress;
+        foreach (var row in rows)
+        {
+            if (row.Tool != "workbuddy") continue;
+            // the row's id is the prefix the agent itself put there: stripping it is how the folder is named
+            if (!row.Id.StartsWith(WorkBuddySessionPrefix, StringComparison.Ordinal)) continue;
+            // one bad row must not fail the frame: see Changes above
+            try
+            {
+                if (WorkBuddyTasks.For(row.Id[WorkBuddySessionPrefix.Length..], homeDir, titles, steps) is { } p)
+                    progress[row.Id] = p;
+            }
+            catch (Exception) { /* skip this row; every other chat still gets its progress */ }
+        }
+        return progress;
+    }
+
+    /// <summary>The prefix every WorkBuddy row's id carries (see ReadWorkBuddy).</summary>
+    internal const string WorkBuddySessionPrefix = "workbuddy:";
 }
