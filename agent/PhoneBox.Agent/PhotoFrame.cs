@@ -351,11 +351,12 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         }
     }
 
-    internal void InvalidateLibrary(string key, int generation)
+    internal void InvalidateLibrary(string key, int generation, Library expected)
     {
         lock (_gate)
         {
             if (_generation != generation) return;
+            if (!ReferenceEquals(_library, expected)) return;
             if (_library is { } lib && lib.Key == key) _library = null;
             if (_scanKey is { } scan && scan.Key == key) _scanStop?.Cancel();
         }

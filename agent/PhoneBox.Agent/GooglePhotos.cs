@@ -360,6 +360,13 @@ public sealed partial class PhotoFrame
         public async Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, int generation, CancellationToken ct)
         {
             var cache = System.IO.Path.Combine(owner.CacheDir, CacheKey(photo) + ".jpg");
+            Library? expectedLibrary;
+            lock (owner._gate)
+            {
+                if (owner._generation != generation || owner._library is not { } current || current.Key != Key)
+                    return (null, null, "That photo is no longer available");
+                expectedLibrary = current;
+            }
             try
             {
                 if (File.Exists(cache) && File.GetLastWriteTimeUtc(cache) > DateTime.UtcNow.AddHours(-24))
@@ -403,7 +410,7 @@ public sealed partial class PhotoFrame
                             }
                         }
                         else if (renewalError is not (GooglePhotosClient.Unreachable or GooglePhotosClient.Timeout or GooglePhotosClient.TemporarilyUnavailable))
-                            owner.InvalidateLibrary(Key, generation);
+                            owner.InvalidateLibrary(Key, generation, expectedLibrary);
                     }
                     return (null, null, error == "expired" ? "That photo is no longer available" : "That photo can't be shown");
                 }

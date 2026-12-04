@@ -25,6 +25,7 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         public HttpStatusCode HtmlStatus { get; set; } = htmlStatus;
         public string Html { get; set; } = html;
         public Func<Uri, int, HttpStatusCode>? ImageResponse { get; set; }
+        public Action<int>? AlbumRequestAction { get; set; }
         public Uri? RedirectLocation { get; set; }
         public string? LastUserAgent { get; private set; }
         public TrackingHttpContent? LastRedirectContent { get; private set; }
@@ -65,6 +66,7 @@ public sealed class GooglePhotosPhotoTests : IDisposable
             }
             AlbumRequests++;
             AlbumRequestUris.Add(request.RequestUri!.AbsoluteUri);
+            AlbumRequestAction?.Invoke(AlbumRequests);
             if (RedirectLocation is { } location)
             {
                 var redirect = RedirectLocation;
@@ -269,6 +271,52 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         Assert.Equal("That photo is no longer available", error);
         Assert.Single(frame.List().Ids);
         Assert.Equal(3, fake.AlbumRequests); // initial scan plus a bounded two-attempt renewal
+    }
+
+    [Fact]
+    public async Task PermanentRenewalFailureInvalidatesTheInitiatingLibrary()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\"</script>");
+        var (frame, _) = Frame(fake);
+        frame.ScanNow();
+        var id = frame.List().Ids.Single();
+
+        fake.ImageStatus = HttpStatusCode.Forbidden;
+        fake.HtmlStatus = HttpStatusCode.Forbidden;
+        var (_, _, error) = await frame.Get(id, CancellationToken.None);
+
+        Assert.Equal("That photo is no longer available", error);
+        Assert.Empty(frame.List().Ids);
+    }
+
+    [Fact]
+    public async Task PermanentRenewalFailureDoesNotInvalidateANewerLibrary()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        const string Replacement = "https://lh3.googleusercontent.com/album/c12345678901234567890=s2048-c-no";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\"</script>");
+        var (frame, _) = Frame(fake);
+        frame.ScanNow();
+        var id = frame.List().Ids.Single();
+
+        fake.ImageStatus = HttpStatusCode.Forbidden;
+        fake.HtmlStatus = HttpStatusCode.Forbidden;
+        fake.AlbumRequestAction = requests =>
+        {
+            if (requests != 2) return;
+            const string key = "googlephotos\n" + ShareUrl;
+            frame.ReplaceLibrary(
+                new PhotoFrame.Library(key,
+                    [new PhotoFrame.Photo("newer-photo", Replacement, 0, 0)],
+                    0, null),
+                frame.Generation);
+        };
+
+        var (_, _, error) = await frame.Get(id, CancellationToken.None);
+
+        Assert.Equal("That photo is no longer available", error);
+        Assert.Equal(["newer-photo"], frame.List().Ids);
     }
 
     [Fact]
