@@ -6,6 +6,12 @@
   instead of a black background until the picture is changed. The panel loads the picture first, draws it once it
   arrived, and tries again after 5 seconds, then later each time, up to every 5 minutes (#1266, report by
   [xPach0](https://github.com/xPach0)).
+- **OctoPrint printer** widget (Web & data): printers run by OctoPrint, such as OctoPi on a Raspberry Pi, with the
+  state, progress, time left and finish time, the file and the temperatures, on the Klipper printer card. Up to four
+  printers in Settings › General › OctoPrint printers, on the local network only, each with an API key that never
+  reaches the phone. The agent only reads `/api/job` and `/api/printer`, every 5 seconds and only while a widget on an
+  enabled page shows the printer; it sends no command. Off by default, with a PRIVACY row and docs/OCTOPRINT.md
+  (#1264, #1265, by [yasinuruturk](https://github.com/yasinuruturk)).
 - Settings › Display › Theme: **Instrument**, a theme that makes the panel look like desk equipment: warm graphite
   surfaces and cream text without glow, muted ink colours for the metrics with signal orange for what needs attention,
   key caps with the shortcut's colour along the edge, and gauges that settle like a needle (no motion with reduced
