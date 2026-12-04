@@ -169,4 +169,85 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         Assert.Equal(2, fake.AlbumRequests); // initial scan, then one renewal scan
         Assert.Single(frame.List().Ids); // renewed URLs replace the expired library entry
     }
+
+    [Fact]
+    public async Task TransientRenewalFailureKeepsTheGoodLibraryAndRetries()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\"</script>");
+        var (frame, _) = Frame(fake);
+        frame.ScanNow();
+        var id = frame.List().Ids.Single();
+
+        fake.ImageStatus = HttpStatusCode.Forbidden;
+        fake.HtmlStatus = HttpStatusCode.ServiceUnavailable;
+        var (_, _, error) = await frame.Get(id, CancellationToken.None);
+
+        Assert.Equal("That photo is no longer available", error);
+        Assert.Single(frame.List().Ids);
+        Assert.Equal(3, fake.AlbumRequests); // initial scan plus a bounded two-attempt renewal
+    }
+
+    [Fact]
+    public void AStaleGenerationCannotReplaceTheLibrary()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\"</script>");
+        var (frame, _) = Frame(fake);
+        frame.ScanNow();
+        var before = frame.List();
+
+        var replaced = frame.ReplaceLibrary(
+            new PhotoFrame.Library("googlephotos\nother", [], 0, null),
+            frame.Generation + 1);
+
+        Assert.False(replaced);
+        Assert.Equal(before.Ids, frame.List().Ids);
+    }
+
+    [Fact]
+    public void GooglePhotosHandlerDoesNotUseAutomaticRedirects()
+    {
+        Assert.False(PhotoFrame.NewGooglePhotosHandler().AllowAutoRedirect);
+    }
+
+    [Fact]
+    public void GooglePhotosValidationEndpointIsNotReachableOverWifi()
+    {
+        Assert.False(Lan.AllowedOverLan("/api/googlephotos/validate"));
+        Assert.True(Lan.AllowedOverLan("/api/photos/list"));
+    }
+
+    [Fact]
+    public async Task ShortLinkRedirectIsValidatedBeforeTheSecondAlbumRequest()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\"</script>")
+        {
+            RedirectLocation = new Uri(ShareUrl),
+        };
+        var (frame, _) = Frame(fake);
+
+        var (photos, error) = await frame.GooglePhotosValidate(ShortUrl, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.Single(photos!);
+        Assert.Equal(2, fake.AlbumRequests);
+    }
+
+    [Fact]
+    public async Task AlbumRedirectToAnUnallowedHostIsRejected()
+    {
+        var fake = new FakeGooglePhotos("")
+        {
+            RedirectLocation = new Uri("https://evil.example/album"),
+        };
+        var (frame, _) = Frame(fake);
+
+        var (photos, error) = await frame.GooglePhotosValidate(ShortUrl, CancellationToken.None);
+
+        Assert.Null(photos);
+        Assert.Equal(GooglePhotosClient.Unreachable, error);
+        Assert.Equal(1, fake.AlbumRequests);
+    }
 }

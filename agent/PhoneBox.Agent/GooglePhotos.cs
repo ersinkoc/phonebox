@@ -308,10 +308,30 @@ public sealed partial class PhotoFrame
         {
             var (urls, error) = Client.LoadAlbum(album, ct).GetAwaiter().GetResult();
             if (urls is null)
-                return new(Key, [], 0, error, error is "Google Photos can't be reached" or "Google Photos didn't answer in time" or "Google Photos is temporarily unavailable");
+                return new(Key, [], 0, GooglePhotosClient.AlbumErrorText(error),
+                    error is GooglePhotosClient.Unreachable or GooglePhotosClient.Timeout or GooglePhotosClient.TemporarilyUnavailable);
             var photos = urls.Select((url, index) =>
                 new Photo(IdOf("googlephotos:" + album.AbsoluteUri, index + "\n" + url), url, 0, 0)).ToList();
             return new(Key, photos, 0, photos.Count == 0 ? "No photos in the album" : null);
+        }
+
+        private async Task<(IReadOnlyList<string>? Photos, string? Error, int Generation)> RenewAlbum(CancellationToken ct)
+        {
+            string? lastError = null;
+            var lastGeneration = owner.Generation;
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                int generation;
+                lock (owner._gate) generation = owner._generation;
+                lastGeneration = generation;
+                var (photos, error) = await Client.LoadAlbum(album, ct);
+                if (photos is { Count: > 0 }) return (photos, null, generation);
+                lastError = error;
+                if (error is not (GooglePhotosClient.Unreachable or GooglePhotosClient.Timeout or GooglePhotosClient.TemporarilyUnavailable))
+                    return (null, error, generation);
+                if (attempt == 0) await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
+            }
+            return (null, lastError, lastGeneration);
         }
 
         public async Task<(byte[]? Bytes, string? Type, string? Error)> Fetch(Photo photo, CancellationToken ct)
@@ -325,42 +345,41 @@ public sealed partial class PhotoFrame
                     if (MimeOf(cached) is { } cachedMime) return (cached, cachedMime, null);
                 }
 
+                int generation;
+                lock (owner._gate) generation = owner._generation;
                 var (bytes, error) = await Client.FetchImage(photo.Path, ct);
                 if (bytes is null)
                 {
                     if (error == "expired")
                     {
                         var index = owner.PhotoIndex(Key, photo.Id);
-                        var (renewed, renewalError) = await Client.LoadAlbum(album, ct);
+                        var (renewed, renewalError, renewalGeneration) = await RenewAlbum(ct);
                         if (renewed is { Count: > 0 })
                         {
                             var renewedPhotos = renewed.Select((url, i) =>
                                 new Photo(IdOf("googlephotos:" + album.AbsoluteUri, i + "\n" + url), url, 0, 0)).ToList();
-                            owner.ReplaceLibrary(new Library(Key, renewedPhotos, 0, null));
+                            if (!owner.ReplaceLibrary(new Library(Key, renewedPhotos, 0, null), renewalGeneration))
+                                return (null, null, "That photo is no longer available");
                             if (index >= 0 && index < renewedPhotos.Count)
                             {
+                                int retryGeneration;
+                                lock (owner._gate) retryGeneration = owner._generation;
                                 var (retry, retryError) = await Client.FetchImage(renewedPhotos[index].Path, ct);
                                 if (retry is not null && MimeOf(retry) is { } retryMime)
                                 {
-                                    var retryGeneration = owner.Generation;
                                     var retryCache = System.IO.Path.Combine(owner.CacheDir, CacheKey(renewedPhotos[index]) + ".jpg");
                                     owner.WriteCache(retryCache, retry, retryGeneration);
                                     return (retry, retryMime, null);
                                 }
                             }
                         }
-                        else if (renewalError is not null)
-                        {
-                            owner.ReplaceLibrary(new Library(Key, [], 0, renewalError, true));
-                        }
-                        else owner.InvalidateLibrary(Key);
+                        else if (renewalError is not (GooglePhotosClient.Unreachable or GooglePhotosClient.Timeout or GooglePhotosClient.TemporarilyUnavailable))
+                            owner.InvalidateLibrary(Key);
                     }
                     return (null, null, error == "expired" ? "That photo is no longer available" : "That photo can't be shown");
                 }
                 if (MimeOf(bytes) is not { } mime) return (null, null, "That photo can't be shown");
 
-                int generation;
-                lock (owner._gate) generation = owner._generation;
                 owner.WriteCache(cache, bytes, generation);
                 return (bytes, mime, null);
             }

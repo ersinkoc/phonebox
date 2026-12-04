@@ -333,6 +333,18 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         }
     }
 
+    internal bool ReplaceLibrary(Library library, int generation)
+    {
+        lock (_gate)
+        {
+            if (generation != _generation) return false;
+            _library = library with { ScannedAt = Now() };
+            _scan = null;
+            _scanKey = null;
+            return true;
+        }
+    }
+
     internal int Generation
     {
         get { lock (_gate) return _generation; }
