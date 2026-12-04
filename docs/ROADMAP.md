@@ -40,7 +40,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Antigravity permission prompts on the phone** ([#1244](https://github.com/ersinkoc/phonebox/issues/1244),
   [#215](https://github.com/ersinkoc/phonebox/issues/215)): through Antigravity's `PreToolUse` hook, once its
   documentation is linked: off by default, an Install / Remove hook button with a backup, failing open to
-  Antigravity's own prompt, commands, writes and MCP calls only, and no Always allow at first.
+  Antigravity's own prompt, for commands, writes, MCP calls and tools that fetch URLs (read-only tools pass through), and
+  no Always allow at first.
 - **Ollama Cloud on the AI quotas card** ([#1231](https://github.com/ersinkoc/phonebox/issues/1231)): a fifth local
   provider on the Grok provider's pattern, reading `ollama.com/api/balance` with a key from `OLLAMA_API_KEY` or
   Settings (never sent to the phone), only while a page shows it. Current plans as one Monthly limit with the dollars
