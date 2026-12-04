@@ -601,6 +601,10 @@ Turn on **Sound when a permission prompt appears** in **Settings › General ›
 beeps at the configured sound volume. The phone stays quiet on the night screen. A desktop browser may
 require a tap or click on the panel after opening it to allow audio.
 
+Each of the three sounds there (a session finishes, a permission prompt appears, a notification arrives) has its own
+tone, so they can be told apart by ear: pick one of five next to the sound's switch, and press **Play** to hear it
+before saving. A sound that is left alone keeps the tone it always had.
+
 When Codex asks for permission (run a command, edit a file, use an MCP tool…), the phone shows the project, tool and
 operation with **Allow** and **Deny**. Turn it on in **Settings › General › AI coding agent permission prompts** and
 install the Codex hook. PhoneBox adds a `PermissionRequest` command hook to `~/.codex/hooks.json`, preserving other
@@ -812,6 +816,7 @@ Notifications take `title`, `text`, `level`, `vibrate`, `sound`, `seconds`, `wak
 a notification arrives** (off by default) decides. A rule that sends a notification has a **Sound** box that does the
 same as `true`. The option covers every notification the panel shows, Slack's included. The night screen stays silent
 either way, a panel that is paused or hidden doesn't chime, and notifications that arrive together chime once.
+The tone is the one chosen next to that option.
 `GET /api/push` lists the values and `DELETE /api/push/<key>` removes one; values survive restarts. The messages of an MQTT
 topic can fill a key as well: see [MQTT.md](MQTT.md#subscriptions).
 
