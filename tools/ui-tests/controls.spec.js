@@ -46,6 +46,8 @@ test('output selection shows only the picked devices', async ({ page }) => {
   await show(page, 'audio-outputs', { devices: ['headphones'] });
   await expect(page.getByRole('button', { name: 'Headphones', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Desk speakers', exact: true })).toHaveCount(0);
+  // the hidden Desk speakers stay the default: the shown device is not marked as the current one
+  await expect(page.getByRole('button', { name: 'Headphones', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('an empty device list shows every device of its direction', async ({ page }) => {
