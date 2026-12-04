@@ -2305,7 +2305,7 @@ export function requestPage(d) {
     if (back && ruleHold?.rule === rule && curPage === ruleHold.page) { ruleHold.at = Date.now(); return pump(); }
   }
   navQueue.push({ kind: 'goto', rule, name: d.name || null, detail: d.detail || '', page, hold: !!(d.hold && rule),
-    priority: d.priority ?? 5, countdown: d.countdown, at: Date.now() });
+    priority: d.priority ?? 5, countdown: d.countdown, now: !!d.now, at: Date.now() });
   soon();
 }
 
@@ -2402,6 +2402,7 @@ function nextRequest() {
 function waitReason(req) {
   if (!$('approval').hidden) return 'after the permission prompt';
   if (req.kind === 'home') return '';
+  if (req.now) return ''; // a macro's page: step was asked for on purpose: no touch or dwell wait
   if (pagePaused) return t('panel.pagePausedWait');
   const grace = (dsp().touchGraceSec ?? 20) * 1000;
   if (Date.now() - lastUserTouch < grace) return 'waits until you are done';
