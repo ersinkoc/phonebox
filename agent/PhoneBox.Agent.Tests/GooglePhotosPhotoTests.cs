@@ -20,8 +20,11 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         public int AlbumRequests { get; private set; }
         public List<string> AlbumRequestUris { get; } = [];
         public int ImageRequests { get; private set; }
+        public List<string> ImageRequestUris { get; } = [];
         public HttpStatusCode? ImageStatus { get; set; }
         public HttpStatusCode HtmlStatus { get; set; } = htmlStatus;
+        public string Html { get; set; } = html;
+        public Func<Uri, int, HttpStatusCode>? ImageResponse { get; set; }
         public Uri? RedirectLocation { get; set; }
         public string? LastUserAgent { get; private set; }
         public TrackingHttpContent? LastRedirectContent { get; private set; }
@@ -52,7 +55,10 @@ public sealed class GooglePhotosPhotoTests : IDisposable
             if (request.RequestUri!.Host == "lh3.googleusercontent.com")
             {
                 ImageRequests++;
-                var status = ImageStatus ?? HttpStatusCode.OK;
+                ImageRequestUris.Add(request.RequestUri.AbsoluteUri);
+                var status = ImageResponse?.Invoke(request.RequestUri, ImageRequests)
+                    ?? ImageStatus
+                    ?? HttpStatusCode.OK;
                 return Task.FromResult(status == HttpStatusCode.OK
                     ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Jpeg) }
                     : new HttpResponseMessage(status));
@@ -72,7 +78,7 @@ public sealed class GooglePhotosPhotoTests : IDisposable
             }
             return Task.FromResult(new HttpResponseMessage(HtmlStatus)
             {
-                Content = new StringContent(html, Encoding.UTF8, "text/html"),
+                Content = new StringContent(Html, Encoding.UTF8, "text/html"),
             });
         }
     }
@@ -196,6 +202,55 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         Assert.Equal(2, fake.ImageRequests); // original request, then one retry after immediate HTML renewal
         Assert.Equal(2, fake.AlbumRequests); // initial scan, then one renewal scan
         Assert.Single(frame.List().Ids); // renewed URLs replace the expired library entry
+    }
+
+    [Fact]
+    public async Task ExpiredImageRenewsByStableIdentityInsteadOfAlbumIndex()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        const string Two = "https://lh3.googleusercontent.com/album/b12345678901234567890=s2048-c-no";
+        const string Inserted = "https://lh3.googleusercontent.com/album/c12345678901234567890=s2048-c-no";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\";\"{Two}\"</script>");
+        var (frame, _) = Frame(fake);
+        frame.ScanNow();
+        var id = frame.List().Ids[0];
+
+        fake.Html = $"<script>\"{Inserted}\";\"{One}\";\"{Two}\"</script>";
+        fake.ImageResponse = (uri, requestNumber) =>
+            uri.AbsoluteUri.Contains("/a12345678901234567890")
+                ? requestNumber == 1
+                    ? HttpStatusCode.Forbidden
+                    : HttpStatusCode.OK
+                : HttpStatusCode.OK;
+
+        var (bytes, _, error) = await frame.Get(id, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.Equal(Jpeg, bytes);
+        Assert.Equal(2, fake.ImageRequests);
+        Assert.Contains(fake.ImageRequestUris, uri => uri.Contains("/a12345678901234567890"));
+        Assert.DoesNotContain(fake.ImageRequestUris, uri => uri.Contains("/c12345678901234567890"));
+    }
+
+    [Fact]
+    public async Task ExpiredImageWithoutRenewedIdentityPublishesListAndReturnsUnavailable()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        const string Replacement = "https://lh3.googleusercontent.com/album/c12345678901234567890=s2048-c-no";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\"</script>");
+        var (frame, _) = Frame(fake);
+        frame.ScanNow();
+        var oldId = frame.List().Ids.Single();
+
+        fake.Html = $"<script>\"{Replacement}\"</script>";
+        fake.ImageStatus = HttpStatusCode.Forbidden;
+
+        var (_, _, error) = await frame.Get(oldId, CancellationToken.None);
+
+        Assert.Equal("That photo is no longer available", error);
+        Assert.Equal(1, fake.ImageRequests);
+        Assert.Single(frame.List().Ids);
+        Assert.NotEqual(oldId, frame.List().Ids.Single());
     }
 
     [Fact]

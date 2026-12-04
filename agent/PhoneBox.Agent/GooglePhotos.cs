@@ -320,9 +320,22 @@ public sealed partial class PhotoFrame
             if (urls is null)
                 return new(Key, [], 0, GooglePhotosClient.AlbumErrorText(error),
                     error is GooglePhotosClient.Unreachable or GooglePhotosClient.Timeout or GooglePhotosClient.TemporarilyUnavailable);
-            var photos = urls.Select((url, index) =>
-                new Photo(IdOf("googlephotos:" + album.AbsoluteUri, index + "\n" + url), url, 0, 0)).ToList();
+            var photos = urls.Select(url =>
+                new Photo(IdOf("googlephotos:" + album.AbsoluteUri, StablePhotoIdentity(url)), url, 0, 0)).ToList();
             return new(Key, photos, 0, photos.Count == 0 ? "No photos in the album" : null);
+        }
+
+        private static string StablePhotoIdentity(string url)
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && uri.Host.Equals("lh3.googleusercontent.com", StringComparison.OrdinalIgnoreCase))
+            {
+                var path = uri.AbsolutePath;
+                var suffix = Regex.Match(path, @"=[A-Za-z0-9_-]*(?:-[A-Za-z0-9_-]+)*$", RegexOptions.None);
+                if (suffix.Success) path = path[..suffix.Index];
+                return uri.Host.ToLowerInvariant() + path;
+            }
+            return url;
         }
 
         private async Task<(IReadOnlyList<string>? Photos, string? Error, int Generation)> RenewAlbum(int generation, CancellationToken ct)
@@ -366,24 +379,24 @@ public sealed partial class PhotoFrame
                 {
                     if (error == "expired")
                     {
-                        var index = owner.PhotoIndex(Key, photo.Id, generation);
                         var (renewed, renewalError, renewalGeneration) = await RenewAlbum(generation, ct);
                         if (renewed is { Count: > 0 })
                         {
-                            var renewedPhotos = renewed.Select((url, i) =>
-                                new Photo(IdOf("googlephotos:" + album.AbsoluteUri, i + "\n" + url), url, 0, 0)).ToList();
+                            var renewedPhotos = renewed.Select(url =>
+                                new Photo(IdOf("googlephotos:" + album.AbsoluteUri, StablePhotoIdentity(url)), url, 0, 0)).ToList();
                             if (!owner.ReplaceLibrary(new Library(Key, renewedPhotos, 0, null), renewalGeneration))
                                 return (null, null, "That photo is no longer available");
-                            if (index >= 0 && index < renewedPhotos.Count)
+                            var matches = renewedPhotos.Where(candidate => candidate.Id == photo.Id).Take(2).ToList();
+                            if (matches.Count == 1)
                             {
                                 lock (owner._gate)
                                     if (owner._generation != renewalGeneration) return (null, null, "That photo is no longer available");
-                                var (retry, retryError) = await Client.FetchImage(renewedPhotos[index].Path, ct);
+                                var (retry, retryError) = await Client.FetchImage(matches[0].Path, ct);
                                 lock (owner._gate)
                                     if (owner._generation != renewalGeneration) return (null, null, "That photo is no longer available");
                                 if (retry is not null && MimeOf(retry) is { } retryMime)
                                 {
-                                    var retryCache = System.IO.Path.Combine(owner.CacheDir, CacheKey(renewedPhotos[index]) + ".jpg");
+                                    var retryCache = System.IO.Path.Combine(owner.CacheDir, CacheKey(matches[0]) + ".jpg");
                                     owner.WriteCache(retryCache, retry, renewalGeneration);
                                     return (retry, retryMime, null);
                                 }

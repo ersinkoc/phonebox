@@ -312,17 +312,6 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         }
     }
 
-    internal int PhotoIndex(string key, string id, int generation)
-    {
-        lock (_gate)
-        {
-            if (_generation != generation || _library is not { } lib || lib.Key != key) return -1;
-            for (var i = 0; i < lib.Photos.Count; i++)
-                if (lib.Photos[i].Id == id) return i;
-            return -1;
-        }
-    }
-
     internal void ReplaceLibrary(Library library)
     {
         lock (_gate)
