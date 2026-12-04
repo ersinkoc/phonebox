@@ -6,6 +6,11 @@
   instead of a black background until the picture is changed. The panel loads the picture first, draws it once it
   arrived, and tries again after 5 seconds, then later each time, up to every 5 minutes (#1266, report by
   [xPach0](https://github.com/xPach0)).
+- Settings › Display › Theme: **Instrument**, a theme that makes the panel look like desk equipment: warm graphite
+  surfaces and cream text without glow, muted ink colours for the metrics with signal orange for what needs attention,
+  key caps with the shortcut's colour along the edge, and gauges that settle like a needle (no motion with reduced
+  motion on). With the accent left at the default teal it uses signal orange; a chosen accent is kept. The other themes
+  are unchanged (#1260, by [MarcozVD](https://github.com/MarcozVD)).
 - **Checklist** widget: the items can be edited on the phone. The ✎ next to the count opens an editor with the list:
   tap an item to rename it, ✕ removes it, and the field at the bottom adds one. Each change is saved on the computer at
   once, through a narrow endpoint that changes only that widget's items, so every phone and Settings show the same
