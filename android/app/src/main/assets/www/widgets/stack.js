@@ -243,12 +243,13 @@ W.stack = {
       }, true);
     }
 
-    // Vertical swipes cycle the stack; horizontal swipes remain page navigation.
-    wrap.style.touchAction = 'pan-x';
+    // Let nested lists consume vertical gestures. The stack still handles a vertical
+    // swipe on non-scrollable content, while horizontal page navigation remains native.
+    wrap.style.touchAction = 'pan-x pan-y';
     let startX = 0, startY = 0, startT = 0, swiping = false;
     wrap.addEventListener('touchstart', (e) => {
       // a list that scrolls keeps its vertical swipes (News feeds); one that fits still lets the stack cycle
-      const scroller = e.target.closest('.fd-list');
+      const scroller = e.target.closest('.fd-list, .p-grid, .s-list');
       swiping = e.touches.length === 1 && !e.target.closest('button, input, textarea, select, a, [contenteditable], .s-list')
         && !(scroller && scroller.scrollHeight > scroller.clientHeight + 1);
       if (!swiping) return;

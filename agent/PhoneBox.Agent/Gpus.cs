@@ -84,8 +84,15 @@ internal static partial class Gpus
         _ => null,
     };
 
-    public static string Key(string name) =>
-        NonAlnum().Replace(name.ToLowerInvariant().Replace("(tm)", "").Replace("(r)", ""), "");
+    public static string Key(string name)
+    {
+        var normalized = name.Trim().ToLowerInvariant().Replace("(tm)", "").Replace("(r)", "");
+        // nvidia-smi and Windows may report "Quadro P2200", while LibreHardwareMonitor reports
+        // "NVIDIA Quadro P2200". Ignore this optional vendor prefix so the same adapter merges
+        // across sources; duplicate cards within a source still remain separate.
+        if (normalized.StartsWith("nvidia ", StringComparison.Ordinal)) normalized = normalized[7..];
+        return NonAlnum().Replace(normalized, "");
+    }
 
     public static string? VendorOf(string name) =>
         name.Contains("nvidia", StringComparison.OrdinalIgnoreCase) || name.Contains("geforce", StringComparison.OrdinalIgnoreCase) ? "nvidia"

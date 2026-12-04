@@ -153,6 +153,18 @@ export const D = { state: null, quotas: null, llamaswap: null, work: null, procs
 export const HIST = 90;
 export const hist = { cpu: [], gpu: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
 export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.length > HIST) a.shift(); };
+const gpuHistories = new Map();
+const gpuHistoryKey = (g) => `${g?.vendor || ''}|${g?.name || ''}|${g?.integrated ? 'integrated' : 'discrete'}`;
+export const gpuHistoryFor = (metric, gpu) => gpuHistories.get(gpuHistoryKey(gpu))?.[metric] || [];
+const pushGpuHist = (gpu, metric, value) => {
+  if (!gpu) return;
+  const key = gpuHistoryKey(gpu);
+  let series = gpuHistories.get(key);
+  if (!series) { series = {}; gpuHistories.set(key, series); }
+  const values = series[metric] ||= [];
+  values.push(value ?? 0);
+  if (values.length > HIST) values.shift();
+};
 // the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
 // adds no point, so the charts move once per sample. Agents before seq send none: every state adds a point, as before
 let histSeq = null;
@@ -702,6 +714,89 @@ export const shortCpu = (n) => (n || '').replace(/^(AMD|Intel\(R\))\s*/, '').spl
 export const gpuOf = (s) => s?.pc?.gpu;
 /** All GPUs, main one first (older agents only send pc.gpu). */
 export const gpusOf = (s) => (s?.pc?.gpus?.length ? s.pc.gpus : s?.pc?.gpu ? [s.pc.gpu] : []);
+export function gpuState(s, index = 0) {
+  if (!s?.pc) return s;
+  const gpu = gpusOf(s)[index] || gpusOf(s)[0];
+  return gpu ? { ...s, pc: { ...s.pc, gpu } } : s;
+}
+/** Bind a GPU-backed widget to a detail dialog for the GPU selected in that widget. */
+export function bindGpuDetails(box, getGpu) {
+  box.style.cursor = 'zoom-in';
+  box.title = tp('Double-click for GPU hardware details');
+  box.addEventListener('dblclick', (event) => {
+    if (event.target instanceof Element && event.target.closest('select, button, a, input, textarea')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const gpu = getGpu();
+    if (!gpu) return;
+    haptic();
+    const backdrop = h('div', 'session-backdrop');
+    const panel = h('div', 'session-panel');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    const close = h('button', 'session-close', icon('x'));
+    close.setAttribute('aria-label', tp('Close GPU details'));
+    const dismiss = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
+    close.addEventListener('click', dismiss);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
+    const vendor = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel', apple: 'Apple', qualcomm: 'Qualcomm' }[gpu.vendor] || 'GPU';
+    panel.append(h('div', 'session-panel-head', h('span', null, tp('GPU hardware')), close), h('h2', null, gpu.name || tp('GPU')));
+    const memory = gpuMem(gpu);
+    const format = (value, unit = '') => value == null ? tp('Unavailable') : `${Number.isInteger(value) ? value : value.toFixed(1)}${unit}`;
+    const rows = [
+      [tp('GPU'), vendor + (gpu.integrated ? ' · iGPU' : '')],
+      [tp('GPU load'), format(gpu.util, '%')],
+      [tp('Temperature'), format(gpu.temp, '°C')],
+      [tp('Hot spot'), format(gpu.hotSpot, '°C')],
+      [tp('Memory temperature'), format(gpu.memTemp, '°C')],
+      [tp(memory?.label || 'GPU memory'), memory ? `${memory.used.toFixed(1)} / ${memory.total.toFixed(1)} ${tp('GB')}` : tp('Unavailable')],
+      [tp('Shared memory'), gpu.sharedTotal != null ? `${format(gpu.sharedUsed || 0)} / ${format(gpu.sharedTotal)} ${tp('GB')}` : tp('Unavailable')],
+      [tp('Power'), gpu.power != null ? `${format(gpu.power)} / ${gpu.powerLimit != null ? format(gpu.powerLimit) : '—'} ${tp('W')}` : gpu.powerPct != null ? format(gpu.powerPct, '%') : tp('Unavailable')],
+      [tp('Core clock'), format(gpu.clock, ' MHz')],
+      [tp('Memory clock'), format(gpu.memClock, ' MHz')],
+      [tp('Fan'), gpu.fan != null ? format(gpu.fan, '%') : gpu.fanRpm != null ? format(gpu.fanRpm, ' rpm') : tp('Unavailable')],
+      [tp('Driver'), gpu.driver || tp('Unavailable')],
+      [tp('Data source'), gpu.source || tp('Unavailable')],
+    ];
+    panel.append(h('div', 'session-grid cpu-detail-grid', ...rows.map(([label, value]) => h('div', 'session-cell', h('span', null, label), h('strong', null, value)))));
+    backdrop.append(panel);
+    document.body.append(backdrop);
+    close.focus();
+    document.addEventListener('keydown', onKey);
+  });
+}
+export function gpuPicker(box, initialIndex = 0, onChange = () => {}) {
+  const select = h('select', 'gpu-picker');
+  select.setAttribute('aria-label', tp('GPU'));
+  let index = Math.max(0, Number(initialIndex) || 0);
+  let selectedKey = null, keys = [];
+  const keyOf = (g) => `${g?.vendor || ''}|${g?.name || ''}|${g?.integrated ? 'integrated' : 'discrete'}`;
+  select.addEventListener('change', () => { index = Number(select.value) || 0; selectedKey = keys[index] || null; onChange(index); });
+  return {
+    element: select,
+    index: () => index,
+    update(s) {
+      const gpus = gpusOf(s);
+      keys = gpus.map(keyOf);
+      const matched = selectedKey ? keys.indexOf(selectedKey) : -1;
+      const safeIndex = matched >= 0 ? matched : Math.min(index, Math.max(0, gpus.length - 1));
+      if (safeIndex !== index) { index = safeIndex; onChange(index); }
+      selectedKey = keys[index] || null;
+      const options = gpus.map((g, i) => {
+        const option = h('option', null, `${i + 1}. ${shortGpu(g.name) || tp('GPU')}`);
+        option.value = String(i);
+        return option;
+      });
+      if (gpus.length !== select.options.length || gpus.some((g, i) => select.options[i]?.textContent !== `${i + 1}. ${shortGpu(g.name) || tp('GPU')}`)) {
+        select.replaceChildren(...options);
+      }
+      select.value = String(index);
+      select.hidden = gpus.length < 2;
+      return gpus[index] || null;
+    },
+  };
+}
 export const shortGpu = (n) => (n || 'GPU').replace(/^(NVIDIA|AMD|Intel\(R\))\s+/i, '').replace(/\((TM|R)\)/gi, '').replace(/\s+/g, ' ').trim();
 /**
  * The memory a GPU works with. A graphics card: its own VRAM. An integrated GPU has only a small carve-out and lives
@@ -725,7 +820,7 @@ export const METRICS = {
       const parts = [s.pc?.cpuTemp != null ? `${Math.round(s.pc.cpuTemp)}°C` : null, s.pc?.cpuPower != null ? `${Math.round(s.pc.cpuPower)} ${tp("W")}` : null].filter(Boolean);
       return parts.length ? parts.join(' · ') : shortCpu(s.pc?.cpuName);
     }, title: (s) => s.pc?.cpuName },
-  gpu: { label: 'GPU', name: 'Graphics', color: '--gpu', unit: '%', max: () => 100, val: (s) => gpuOf(s)?.util,
+  gpu: { gpu: true, label: 'GPU', name: 'Graphics', color: '--gpu', unit: '%', max: () => 100, val: (s) => gpuOf(s)?.util,
     sub: (s) => {
       const g = gpuOf(s);
       if (!g) return tp('No GPU data');
@@ -740,7 +835,7 @@ export const METRICS = {
   swap: { label: 'SWAP', name: 'Swap', color: '--swap', unit: 'GB', max: (s) => s.pc?.swapTotalGb || 1, val: (s) => s.pc?.swapUsedGb, fmt: swapGb,
     pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
     sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
-  vram: { label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
+  vram: { gpu: true, label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
     val: (s) => { const m = gpuMem(gpuOf(s)); return m ? (m.used / m.total) * 100 : null; },
     sub: (s) => { const m = gpuMem(gpuOf(s)); return m ? memText(m) : tp('No GPU data'); } },
   net: { label: 'NETWORK', name: 'Network', color: '--net', rate: true, hist: 'down', max: netMax, val: (s) => s.pc?.netDownBps,
@@ -749,7 +844,7 @@ export const METRICS = {
   up: { label: 'UPLOAD', name: 'Upload', color: '--up', rate: true, max: netMax, val: (s) => s.pc?.netUpBps },
   ping: { label: 'PING', name: 'Ping', color: '--ping', unit: 'ms', max: () => Math.max(50, ...hist.ping) * 1.2, val: (s) => s.ping?.ms,
     sub: (s) => (s.ping ? tpv('avg {avg} ms · loss {loss}%', { avg: s.ping.avgMs ?? '—', loss: s.ping.lossPct }) : '') },
-  gputemp: { label: 'GPU TEMP', name: 'GPU temperature', color: '--gputemp', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => gpuOf(s)?.temp,
+  gputemp: { gpu: true, label: 'GPU TEMP', name: 'GPU temperature', color: '--gputemp', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => gpuOf(s)?.temp,
     sub: (s) => {
       const g = gpuOf(s);
       if (!g) return tp('No GPU data');
@@ -758,14 +853,14 @@ export const METRICS = {
         g.clock != null ? `${Math.round(g.clock)} MHz` : null].filter(Boolean);
       return detail.length ? detail.join(' · ') : (g.temp != null ? tp('Temperature') : tp('No GPU data'));
     } },
-  hotspot: { label: 'HOT SPOT', name: 'GPU hot spot', color: '--hotspot', unit: '°C', max: () => 110, hot: [90, 100], val: (s) => gpuOf(s)?.hotSpot,
+  hotspot: { gpu: true, label: 'HOT SPOT', name: 'GPU hot spot', color: '--hotspot', unit: '°C', max: () => 110, hot: [90, 100], val: (s) => gpuOf(s)?.hotSpot,
     sub: (s) => {
       const g = gpuOf(s);
       if (g?.hotSpot == null) return tp('needs LibreHardwareMonitor');
       return [g.temp != null ? tpv('Edge {n}°', { n: Math.round(g.temp) }) : null, g.memTemp != null ? tpv('Memory {n}°', { n: Math.round(g.memTemp) }) : null].filter(Boolean).join(' · ');
     } },
-  gpupower: { label: 'GPU POWER', name: 'GPU power', color: '--gpupower', unit: (s) => (gpuOf(s)?.power != null ? 'W' : '%'),
-    max: (s) => { const g = gpuOf(s); return g?.power != null ? Math.max(g.powerLimit || 0, ...hist.gpupower, 50) : 100; },
+  gpupower: { gpu: true, label: 'GPU POWER', name: 'GPU power', color: '--gpupower', unit: (s) => (gpuOf(s)?.power != null ? 'W' : '%'),
+    max: (s) => { const g = gpuOf(s); return g?.power != null ? Math.max(g.powerLimit || 0, ...gpuHistoryFor('gpupower', g), 50) : 100; },
     val: (s) => { const g = gpuOf(s); return g?.power ?? g?.powerPct; },
     sub: (s) => {
       const g = gpuOf(s);
@@ -773,7 +868,7 @@ export const METRICS = {
       if (g.power != null && g.powerLimit) return tpv('of {n} W limit', { n: Math.round(g.powerLimit) });
       return g.power != null ? shortGpu(g.name) : tp('of the power limit');
     } },
-  gpuclock: { label: 'GPU CLOCK', name: 'GPU clock', color: '--gpuclock', unit: 'MHz', max: () => Math.max(1000, ...hist.gpuclock) * 1.1, val: (s) => gpuOf(s)?.clock,
+  gpuclock: { gpu: true, label: 'GPU CLOCK', name: 'GPU clock', color: '--gpuclock', unit: 'MHz', max: (s) => Math.max(1000, ...gpuHistoryFor('gpuclock', gpuOf(s))) * 1.1, val: (s) => gpuOf(s)?.clock,
     sub: (s) => { const g = gpuOf(s); return g?.memClock != null ? tpv('Memory {n} MHz', { n: Math.round(g.memClock) }) : g?.clock == null ? tp('No clock data') : ''; } },
   cputemp: { label: 'CPU TEMP', name: 'CPU temperature', color: '--cputemp', unit: '°C', max: () => 100, hot: [75, 85], val: (s) => s.pc?.cpuTemp,
     sub: (s) => (s.pc?.cpuTemp == null ? tp('needs LibreHardwareMonitor') : shortCpu(s.pc?.cpuName)) },
@@ -3047,7 +3142,9 @@ let swipeLastX = 0, swipeLastY = 0;
 function swipeTurnsPage(el) {
   for (let n = el; n && n !== pager; n = n.parentElement) {
     const ta = getComputedStyle(n).touchAction;
-    if (ta !== 'auto' && ta !== 'manipulation' && !/pan-(x|left|right)/.test(ta)) return false;
+    // pan-y reserves vertical motion for a scrollable child while leaving horizontal
+    // gestures available to this pager's touch handlers.
+    if (ta !== 'auto' && ta !== 'manipulation' && !/pan-(x|y|left|right)/.test(ta)) return false;
   }
   return true;
 }
@@ -3056,8 +3153,7 @@ pager.addEventListener('touchstart', (e) => {
   swipeTracking = false;
   if (e.touches.length !== 1 || pages.length < 2) return;
   // Dragging a slider, the volume bar, a list or the station carousel must never flip (or wrap) the page.
-  // The position bar and the volume's cover let a quick swipe through (#881); a held drag on them is caught below.
-  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial')
+  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .p-grid, .ps-list, .vb, .bar, .radio-carousel-track, .ac-dial')
     || !swipeTurnsPage(e.target)) return;
   swipeStartX = e.touches[0].clientX;
   swipeStartY = e.touches[0].clientY;
@@ -3141,6 +3237,46 @@ pager.addEventListener('touchcancel', (e) => {
   if (t && Number.isFinite(t.clientX) && Number.isFinite(t.clientY)) finishSwipe(t.clientX, t.clientY);
   else finishSwipe(swipeLastX, swipeLastY);
 }, { passive: true });
+
+// Process lists keep vertical scrolling with touch-action: pan-y, which prevents the pager's native horizontal
+// scroller from seeing sideways movement. Handle a horizontal gesture on either process list explicitly (#445).
+let processListSwipe = null;
+const processSheet = $('pSheet');
+function startProcessListSwipe(e) {
+  processListSwipe = null;
+  if (e.touches.length !== 1 || pages.length < 2 || !e.target.closest?.('.p-grid, .ps-list')) return;
+  const touch = e.touches[0];
+  processListSwipe = { x: touch.clientX, y: touch.clientY, lastX: touch.clientX, lastY: touch.clientY, at: Date.now(), page: curPage };
+}
+function moveProcessListSwipe(e) {
+  if (!processListSwipe || e.touches.length !== 1) return;
+  processListSwipe.lastX = e.touches[0].clientX;
+  processListSwipe.lastY = e.touches[0].clientY;
+}
+function finishProcessListSwipe(x, y) {
+  const start = processListSwipe;
+  processListSwipe = null;
+  if (!start || pages.length < 2) return;
+  const dx = x - start.x, dy = y - start.y;
+  if (Date.now() - start.at >= 700 || Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.3) return;
+  const next = dx < 0
+    ? (start.page === pages.length - 1 ? 0 : start.page + 1)
+    : (start.page === 0 ? pages.length - 1 : start.page - 1);
+  goPage(next, true);
+}
+function endProcessListSwipe(e) {
+  if (!processListSwipe || e.changedTouches?.length !== 1) { processListSwipe = null; return; }
+  finishProcessListSwipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+}
+function cancelProcessListSwipe() {
+  if (processListSwipe) finishProcessListSwipe(processListSwipe.lastX, processListSwipe.lastY);
+}
+for (const root of [pager, processSheet]) {
+  root.addEventListener('touchstart', startProcessListSwipe, { passive: true });
+  root.addEventListener('touchmove', moveProcessListSwipe, { passive: true });
+  root.addEventListener('touchend', endProcessListSwipe, { passive: true });
+  root.addEventListener('touchcancel', cancelProcessListSwipe, { passive: true });
+}
 
 const WAKE_MS = 30_000;
 // Cap a contact without any move or release so a missed WebView up/cancel cannot hold the screen awake indefinitely.
@@ -3847,6 +3983,15 @@ export function applyState(s, replayGen = null) {
       pushHist('gpupower', pc.gpu?.power ?? pc.gpu?.powerPct);
       pushHist('gpuclock', pc.gpu?.clock);
       pushHist('cpupower', pc.cpuPower);
+      for (const gpu of gpusOf(s)) {
+        const mem = gpuMem(gpu);
+        pushGpuHist(gpu, 'gpu', gpu.util);
+        pushGpuHist(gpu, 'vram', mem ? (mem.used / mem.total) * 100 : 0);
+        pushGpuHist(gpu, 'gputemp', gpu.temp);
+        pushGpuHist(gpu, 'hotspot', gpu.hotSpot);
+        pushGpuHist(gpu, 'gpupower', gpu.power ?? gpu.powerPct);
+        pushGpuHist(gpu, 'gpuclock', gpu.clock);
+      }
     }
   }
   emit('state');

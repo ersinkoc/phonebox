@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, bindGpuDetails, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuHistoryFor, gpuMem, gpusOf, gpuPicker, gpuState, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -12,6 +12,52 @@ function bindProcessLink(box, sortTarget) {
     if (!hasProcessesPage()) return;
     haptic();
     gotoProcesses(sortTarget);
+  });
+}
+
+function bindCpuDetails(box) {
+  box.style.cursor = 'zoom-in';
+  box.title = tp('Double-click for CPU hardware details');
+  box.addEventListener('dblclick', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const pc = D.state?.pc;
+    if (!pc) return;
+    haptic();
+    const backdrop = h('div', 'session-backdrop');
+    const panel = h('div', 'session-panel');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    const close = h('button', 'session-close', icon('x'));
+    close.setAttribute('aria-label', tp('Close CPU details'));
+    const dismiss = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
+    close.addEventListener('click', dismiss);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
+    panel.append(h('div', 'session-panel-head', h('span', null, tp('CPU hardware')), close), h('h2', null, pc.cpuName || tp('CPU')));
+    const rows = [
+      [tp('CPU load'), pc.cpu != null ? `${Math.round(pc.cpu)}%` : tp('Not reported')],
+      [tp('CPU temperature'), pc.cpuTemp != null ? `${Math.round(pc.cpuTemp)}°C` : tp('Unavailable')],
+      [tp('CPU package power'), pc.cpuPower != null ? `${Math.round(pc.cpuPower)} W` : tp('Unavailable')],
+      [tp('CPU cores power'), pc.cpuCoresPower != null ? `${pc.cpuCoresPower.toFixed(1)} W` : tp('Unavailable')],
+      [tp('CPU core voltage'), pc.cpuCoreVoltage != null ? `${pc.cpuCoreVoltage.toFixed(3)} V` : tp('Unavailable')],
+      [tp('Highest core load'), pc.cpuCoreMaxLoad != null ? `${Math.round(pc.cpuCoreMaxLoad)}%` : tp('Unavailable')],
+    ];
+    panel.append(h('div', 'session-grid cpu-detail-grid', ...rows.map(([label, value]) => h('div', 'session-cell', h('span', null, label), h('strong', null, value)))));
+    if (Array.isArray(pc.cpuCores) && pc.cpuCores.length) {
+      panel.append(h('h3', 'cpu-cores-title', tp('Per-core readings')));
+      const header = h('div', 'cpu-core-row cpu-core-header', h('span', null, tp('Core')), h('span', null, tp('Temperature')), h('span', null, tp('Clock')), h('span', null, tp('Load')));
+      const cores = pc.cpuCores.map((core) => h('div', 'cpu-core-row',
+        h('span', null, `#${core.number}`),
+        h('span', null, core.temperature != null ? `${Math.round(core.temperature)}°C` : '—'),
+        h('span', null, core.clockMhz != null ? `${(core.clockMhz / 1000).toFixed(2)} GHz` : '—'),
+        h('span', null, core.load != null ? `${Math.round(core.load)}%` : '—')));
+      panel.append(h('div', 'cpu-core-list', header, ...cores));
+    }
+    backdrop.append(panel);
+    document.body.append(backdrop);
+    close.focus();
+    document.addEventListener('keydown', onKey);
   });
 }
 
@@ -391,21 +437,29 @@ W.stat = {
     const canvas = h('canvas');
     const lbl = h('div', 't-label', tp(m.label));
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
-    box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
-    if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
-    return {
+    let gpuIndex = 0, refresh = () => {};
+    const picker = m.gpu ? gpuPicker(box, 0, (i) => { gpuIndex = i; refresh(); }) : null;
+    box.append(canvas, lbl, ...(picker ? [picker.element] : []), h('div', 't-val', val, unit), sub);
+    if (picker) bindGpuDetails(box, () => gpuState(D.state, gpuIndex)?.pc?.gpu);
+    else if (o.metric === 'cpu') bindCpuDetails(box);
+    else if (o.metric === 'ram') bindProcessLink(box, 'mem');
+    const widget = {
       update() {
         const s = D.state;
         if (!s) return;
-        const [v, u] = metricText(m, s);
+        const gpu = picker?.update(s);
+        const view = picker ? gpuState(s, gpuIndex) : s;
+        const [v, u] = metricText(m, view);
         val.textContent = v;
         unit.textContent = u;
-        const pctVal = m.pct?.(s);
-        lbl.textContent = pctVal != null && (m.label === 'RAM' || m.label === 'SWAP') ? `${tp(m.label === 'RAM' ? 'RAM' : 'SWAP')} (${Math.round(pctVal)}%)` : tp(m.label);
-        sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
-        chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: m.max(s) }]);
+        const pctVal = m.pct?.(view);
+        lbl.textContent = pctVal != null && (m.label === 'RAM' || m.label === 'SWAP') ? `${tp(m.label)} (${Math.round(pctVal)}%)` : tp(m.label);
+        sub.replaceChildren(h('bdi', null, m.sub?.(view) || ' '));
+        chart(canvas, [{ data: m.gpu ? gpuHistoryFor(o.metric, gpu) : hist[m.hist || o.metric] || hist.cpu, color: c, max: m.max(view) }]);
       },
     };
+    refresh = () => widget.update();
+    return widget;
   },
 };
 
@@ -415,17 +469,23 @@ W.gauge = {
     const m = METRICS[o.metric] || METRICS.cpu;
     box.style.setProperty('--q', color(m.color));
     const dial = h('div', 'g-dial'), pct = h('div', 'g-val'), sub = h('div', 'g-sub');
-    box.append(dial, h('div', 'g-label', tp(m.label)), sub);
+    let gpuIndex = 0, refresh = () => {};
+    const picker = m.gpu ? gpuPicker(box, 0, (i) => { gpuIndex = i; refresh(); }) : null;
+    box.append(dial, h('div', 'g-label', tp(m.label)), sub, ...(picker ? [picker.element] : []));
     dial.append(pct);
-    if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
+    if (picker) bindGpuDetails(box, () => gpuState(D.state, gpuIndex)?.pc?.gpu);
+    else if (o.metric === 'cpu') bindCpuDetails(box);
+    else if (o.metric === 'ram') bindProcessLink(box, 'mem');
     let svg = null, ring = '';
-    return {
+    const widget = {
       update() {
         const s = D.state;
         if (!s) return;
-        const raw = m.pct ? m.pct(s) : m.val(s);
-        const p = raw == null ? 0 : (raw / (m.pct ? 100 : m.max(s))) * 100;
-        const warn = m.hot ? (raw > m.hot[1] ? 'var(--err)' : raw > m.hot[0] ? 'var(--warn)' : '') : (p >= 95 ? 'var(--err)' : p >= 85 ? 'var(--warn)' : '');
+        picker?.update(s);
+        const view = picker ? gpuState(s, gpuIndex) : s;
+        const raw = m.pct ? m.pct(view) : m.val(view);
+        const p = raw == null ? 0 : (raw / (m.pct ? 100 : m.max(view))) * 100;
+        const warn = m.hot ? (raw > m.hot[1] ? '#ef4444' : raw > m.hot[0] ? '#f59e0b' : '') : (p >= 95 ? '#ef4444' : p >= 85 ? '#f59e0b' : '');
         dial.style.setProperty('--qc', warn || 'var(--q)');
         // the ring is rebuilt only when it changes: a state frame arrives every second, and most leave it as it was
         const next = ringSvg(p);
@@ -435,11 +495,13 @@ W.gauge = {
           svg = dial.firstElementChild;
           ring = next;
         }
-        const [v, u] = metricText(m, s);
+        const [v, u] = metricText(m, view);
         pct.replaceChildren(v, h('small', null, u));
-        sub.replaceChildren(h('bdi', null, m.sub?.(s) || ''));
+        sub.replaceChildren(h('bdi', null, m.sub?.(view) || ''));
       },
     };
+    refresh = () => widget.update();
+    return widget;
   },
 };
 
@@ -452,10 +514,15 @@ W.chart = {
     const missing = [...new Set(requested.filter(k => typeof k === 'string' && !known(k)))].join(', ');
     if (!keys.length) keys.push('cpu');
     const single = keys.length === 1 ? METRICS[keys[0]] : null;
+    const hasGpuMetric = keys.some((k) => METRICS[k].gpu);
     const isNet = keys.every((k) => k === 'down' || k === 'up');
     const label = single ? tp(single.name) : isNet ? tp('Network') : keys.map((k) => tp(METRICS[k].name)).join(' · ');
+    let gpuIndex = 0, refresh = () => {};
+    const picker = hasGpuMetric ? gpuPicker(box, 0, (i) => { gpuIndex = i; refresh(); }) : null;
+    if (picker) bindGpuDetails(box, () => gpuState(D.state, gpuIndex)?.pc?.gpu);
     box.style.setProperty('--c', color((single || METRICS[keys[0]]).color));
-    const head = h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
+    const headName = h('span', 's-name', '');
+    const head = h('div', 's-head', h('span', 's-label', label), ...(picker ? [picker.element] : []), headName);
     const main = h('div', 's-main');
     const canvas = h('canvas');
     box.append(head, main, canvas);
@@ -465,20 +532,23 @@ W.chart = {
       note.title = message;
       box.append(note);
     }
-    if (keys.includes('cpu') || keys.includes('ram')) bindProcessLink(box, keys.includes('cpu') ? 'cpu' : 'mem');
-    return {
+    if (!picker && keys.includes('cpu')) bindCpuDetails(box);
+    else if (keys.includes('ram')) bindProcessLink(box, 'mem');
+    const widget = {
       update() {
         const s = D.state;
         if (!s) return;
+        const selectedGpu = picker?.update(s);
+        const view = picker ? gpuState(s, gpuIndex) : s;
         if (single) {
-          const [v, u] = metricText(single, s);
-          main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', single.sub?.(s) ? h('span', 'chip', h('bdi', null, single.sub(s))) : ''));
-          head.lastChild.textContent = single.title?.(s) || '';
+          const [v, u] = metricText(single, view);
+          main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', single.sub?.(view) ? h('span', 'chip', h('bdi', null, single.sub(view))) : ''));
+          headName.textContent = single.title?.(view) || '';
         } else {
           const white = document.body.dataset.theme === 'white';
           main.replaceChildren(...keys.map((k, i) => {
             const mm = METRICS[k];
-            const [v, u] = metricText(mm, s);
+            const [v, u] = metricText(mm, mm.gpu && picker ? view : s);
             const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : tp(mm.label) + ' '), h('b', null, v + ' ' + u));
             if (white) {
               const dash = whiteChartDash(i);
@@ -499,11 +569,16 @@ W.chart = {
             }
             return e;
           }));
-          head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
+          headName.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
         }
-        chart(canvas, keys.map((k) => ({ data: hist[METRICS[k].hist || k], color: color(METRICS[k].color), max: METRICS[k].max(s) })), { grid: true });
+        chart(canvas, keys.map((k) => {
+          const mm = METRICS[k];
+          return { data: mm.gpu && picker ? gpuHistoryFor(k, selectedGpu) : hist[mm.hist || k], color: color(mm.color), max: mm.max(mm.gpu && picker ? view : s) };
+        }), { grid: true });
       },
     };
+    refresh = () => widget.update();
+    return widget;
   },
 };
 
@@ -513,7 +588,10 @@ W.meters = {
     box.style.setProperty('--c', cssVar('--ram'));
     const up = h('span', 's-name');
     const list = h('div', 'meters');
-    box.append(h('div', 's-head', h('span', 's-label', t('w.memory')), up), list);
+    let gpuIndex = 0, refresh = () => {};
+    const picker = gpuPicker(box, 0, (i) => { gpuIndex = i; refresh(); });
+    bindGpuDetails(box, () => gpuState(D.state, gpuIndex)?.pc?.gpu);
+    box.append(h('div', 's-head', h('span', 's-label', t('w.memory')), up, picker.element), list);
     bindProcessLink(box, 'mem');
     const meter = (name, txt, pct, c) => {
       const e = h('div', 'meter', h('div', 'm-row', h('span', null, name), h('span', null, txt)), h('div', 'track', h('i')));
@@ -521,7 +599,7 @@ W.meters = {
       if (c) e.style.setProperty('--c', c);
       return e;
     };
-    return {
+    const widget = {
       update() {
         const pc = D.state?.pc;
         if (!pc) return;
@@ -529,17 +607,16 @@ W.meters = {
         up.textContent = tp('Up ') + (d ? t('time.dH', { d, h: hr }) : hr ? t('time.hMin', { h: hr, m }) : t('time.min', { m }));
         const rows = [meter(tp('RAM'), `${r1(pc.ramUsedGb)} / ${Math.round(pc.ramTotalGb)} ${tp('GB')}`, (pc.ramUsedGb / pc.ramTotalGb) * 100)];
         if (pc.swapTotalGb) rows.push(meter(tp('SWAP'), `${swapGb(pc.swapUsedGb)} / ${swapGb(pc.swapTotalGb)} ${tp('GB')}`, (pc.swapUsedGb / pc.swapTotalGb) * 100, cssVar('--swap')));
-        // one row per GPU (the integrated one counts its shared memory); named once there is more than one
-        const gpus = gpusOf(D.state);
-        for (const g of gpus) {
-          const m = gpuMem(g);
-          if (m) rows.push(meter(gpus.length > 1 ? `${m.label === 'VRAM' ? 'VRAM' : 'GPU'} · ${shortGpu(g.name)}` : m.label === 'VRAM' ? 'VRAM' : tp('GPU MEMORY'),
-            `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`, (m.used / m.total) * 100, cssVar('--gpu')));
-        }
+        const g = picker.update(D.state);
+        const mem = gpuMem(g);
+        if (mem) rows.push(meter(mem.label === 'VRAM' ? 'VRAM' : tp('GPU MEMORY'),
+          `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100, cssVar('--gpu')));
         const disks = h('div', 'disks', ...(pc.disks || []).map((dk) => meter(dk.name === '/' ? tp('DISK') : dk.name, Math.round((dk.usedGb / dk.totalGb) * 100) + '%', (dk.usedGb / dk.totalGb) * 100, '#94a3b8')));
         list.replaceChildren(...rows, disks);
       },
     };
+    refresh = () => widget.update();
+    return widget;
   },
 };
 
@@ -1251,8 +1328,9 @@ W.processes = {
       const cols = box.clientWidth > 460 ? 2 : 1;
       const rows = Math.max(1, Math.floor((box.clientHeight - 46) / 40));
       grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-      grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-      const list = [...data.groups].sort((a, b) => (sort === 'cpu' ? b.cpu - a.cpu || b.memMb - a.memMb : b.memMb - a.memMb)).slice(0, cols * rows);
+      grid.style.gridTemplateRows = `repeat(${rows}, minmax(40px, 1fr))`;
+      grid.style.gridAutoRows = '40px';
+      const list = [...data.groups].sort((a, b) => (sort === 'cpu' ? b.cpu - a.cpu || b.memMb - a.memMb : b.memMb - a.memMb));
       const max = Math.max(0.1, ...list.map((g) => (sort === 'cpu' ? g.cpu : g.memMb)));
       const pc = D.state?.pc;
       const cpuPct = pc && pc.cpu != null ? Math.round(pc.cpu) : null;
