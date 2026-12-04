@@ -18,6 +18,7 @@ public sealed class GooglePhotosPhotoTests : IDisposable
     private sealed class FakeGooglePhotos(string html, HttpStatusCode htmlStatus = HttpStatusCode.OK) : HttpMessageHandler
     {
         public int AlbumRequests { get; private set; }
+        public List<string> AlbumRequestUris { get; } = [];
         public int ImageRequests { get; private set; }
         public HttpStatusCode? ImageStatus { get; set; }
         public HttpStatusCode HtmlStatus { get; set; } = htmlStatus;
@@ -36,6 +37,7 @@ public sealed class GooglePhotosPhotoTests : IDisposable
                     : new HttpResponseMessage(status));
             }
             AlbumRequests++;
+            AlbumRequestUris.Add(request.RequestUri!.AbsoluteUri);
             if (RedirectLocation is { } location)
             {
                 var redirect = RedirectLocation;
@@ -233,6 +235,7 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         Assert.Null(error);
         Assert.Single(photos!);
         Assert.Equal(2, fake.AlbumRequests);
+        Assert.Equal([ShortUrl, ShareUrl], fake.AlbumRequestUris);
     }
 
     [Fact]
