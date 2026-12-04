@@ -259,6 +259,26 @@ public sealed class MacMediaTests
     public void ChromiumTempArtNames(string name, bool allowed) => Assert.Equal(allowed, MediaMonitor.IsChromiumTempName(name));
 
     // #1230: Audacious's extensionless art file, only in its own cache folder
+    [Fact]
+    public void AudaciousTempArtIsNotFollowedThroughALink()
+    {
+        var cache = Directory.CreateTempSubdirectory("pb-aud-").FullName;
+        try
+        {
+            var outside = Path.Combine(Path.GetTempPath(), "pb-outside-" + Guid.NewGuid().ToString("N"));
+            File.WriteAllBytes(outside, [0x89, 0x50, 0x4e, 0x47]);
+            var link = Path.Combine(cache, "temp-AB12CD");
+            try { File.CreateSymbolicLink(link, outside); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { File.Delete(outside); return; } // no link rights here
+            Assert.False(MediaMonitor.IsAudaciousTemp(link, cache));
+            var plain = Path.Combine(cache, "temp-EF34GH");
+            File.WriteAllBytes(plain, [0x89, 0x50, 0x4e, 0x47]);
+            Assert.True(MediaMonitor.IsAudaciousTemp(plain, cache));
+            File.Delete(outside);
+        }
+        finally { Directory.Delete(cache, recursive: true); }
+    }
+
     [Theory]
     [InlineData("temp-GKGPZ3", "", true)]
     [InlineData("temp-GKGPZ", "", false)]

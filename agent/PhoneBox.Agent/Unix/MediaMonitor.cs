@@ -590,7 +590,10 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         if (name.Length != "temp-".Length + 6 || !name.StartsWith("temp-", StringComparison.Ordinal)
             || name.AsSpan("temp-".Length).IndexOfAnyExcept(TempNameChars) >= 0) return false;
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
-        return string.Equals(dir, Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheDir)), StringComparison.Ordinal);
+        if (!string.Equals(dir, Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheDir)), StringComparison.Ordinal)) return false;
+        // Audacious writes a plain file there: a link of that name could point anywhere, so it is not followed
+        try { return new FileInfo(path).LinkTarget is null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private static string? AudaciousCacheDir()
