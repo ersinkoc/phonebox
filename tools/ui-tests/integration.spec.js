@@ -81,12 +81,22 @@ test('double-clicking a CPU widget shows available package and per-core readings
     cpuCoresPower: 91.6, cpuCoreVoltage: 1.343, cpuCoreMaxLoad: 56.3,
     cpuCores: [{ number: 1, temperature: 59, clockMhz: 4894.7, load: 25 }],
   });
-  await layout(page, [widget('stat', { metric: 'cpu' })]);
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages: [
+      { id: 'dashboard', title: 'Dashboard', enabled: true, widgets: [{ id: 'cpu', type: 'stat', x: 0, y: 0, w: 12, h: 6, options: { metric: 'cpu' } }] },
+      { id: 'procs', title: 'Processes', enabled: true, widgets: [{ id: 'procs', type: 'processes', x: 0, y: 0, w: 12, h: 6, options: {} }] },
+    ] }));
+  });
+  await page.goto('/panel/');
+  await expect(page.locator('#dots i')).toHaveCount(2);
 
   await page.locator('.w-stat').dblclick();
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await expect(page.locator('#dots i').first()).toHaveClass(/on/);
   await expect(dialog).toContainText('Intel Core i9-10900K');
   await expect(dialog).toContainText('91.6 W');
   await expect(dialog).toContainText('1.343 V');
