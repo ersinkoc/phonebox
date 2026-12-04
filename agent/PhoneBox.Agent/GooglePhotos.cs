@@ -91,14 +91,22 @@ internal sealed class GooglePhotosClient(HttpClient http)
                     return res;
                 if (res.Headers.Location is not { } location)
                     return res;
-                var target = location.IsAbsoluteUri ? location : new Uri(current, location);
-                if (target.Scheme is not ("http" or "https")
-                    || target.UserInfo.Length > 0
-                    || !allowedHost(target))
-                    throw new InvalidOperationException("Google Photos returned a redirect to a host that isn't allowed");
-                if (redirect == 5)
-                    throw new InvalidOperationException("Google Photos returned too many redirects");
-                current = target;
+                try
+                {
+                    var target = location.IsAbsoluteUri ? location : new Uri(current, location);
+                    if (target.Scheme is not ("http" or "https")
+                        || target.UserInfo.Length > 0
+                        || !allowedHost(target))
+                        throw new InvalidOperationException("Google Photos returned a redirect to a host that isn't allowed");
+                    if (redirect == 5)
+                        throw new InvalidOperationException("Google Photos returned too many redirects");
+                    current = target;
+                }
+                catch
+                {
+                    res.Dispose();
+                    throw;
+                }
                 res.Dispose();
                 req = null;
             }

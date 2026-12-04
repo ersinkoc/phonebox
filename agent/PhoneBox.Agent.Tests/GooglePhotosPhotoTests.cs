@@ -24,6 +24,27 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         public HttpStatusCode HtmlStatus { get; set; } = htmlStatus;
         public Uri? RedirectLocation { get; set; }
         public string? LastUserAgent { get; private set; }
+        public TrackingHttpContent? LastRedirectContent { get; private set; }
+
+        public sealed class TrackingHttpContent : HttpContent
+        {
+            public bool IsDisposed { get; private set; }
+
+            protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+                Task.CompletedTask;
+
+            protected override bool TryComputeLength(out long length)
+            {
+                length = 0;
+                return true;
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                IsDisposed = true;
+                base.Dispose(disposing);
+            }
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -42,7 +63,12 @@ public sealed class GooglePhotosPhotoTests : IDisposable
             {
                 var redirect = RedirectLocation;
                 RedirectLocation = null;
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = redirect } });
+                LastRedirectContent = new TrackingHttpContent();
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
+                {
+                    Headers = { Location = redirect },
+                    Content = LastRedirectContent,
+                });
             }
             return Task.FromResult(new HttpResponseMessage(HtmlStatus)
             {
@@ -252,5 +278,6 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         Assert.Null(photos);
         Assert.Equal(GooglePhotosClient.Unreachable, error);
         Assert.Equal(1, fake.AlbumRequests);
+        Assert.True(fake.LastRedirectContent!.IsDisposed);
     }
 }
