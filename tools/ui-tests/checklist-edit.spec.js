@@ -206,3 +206,26 @@ test('the add field keeps its focus while an item is saved, and a failed rename 
   await expect(page.locator('.cl-ed-row.editing').getByRole('button', { name: 'Save' })).toBeEnabled();
   expect(await savedItems(page)).toEqual(['Milk', 'Eggs', 'Bread', 'Butter']);
 });
+
+test('after a conflict reload, renaming a ticked item keeps its tick', async ({ page }) => {
+  await setup(page, { ticks: { done: [2], items: ['Milk', 'Eggs', 'Bread'] } });
+  await openEditor(page);
+  // another phone removes Milk while this editor is open
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.pages[0].widgets[0].options.items = ['Eggs', 'Bread'];
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+    localStorage.setItem('pb-demo-version', '7');
+  });
+  await page.getByRole('button', { name: 'Remove' }).nth(0).click(); // refused: the list changed, and it reloads
+  await expect(editorTexts(page)).toHaveText(['Eggs', 'Bread']);
+  await editorTexts(page).nth(1).click();
+  await page.locator('.cl-ed-row.editing .cl-ed-in').fill('Toast');
+  await page.locator('.cl-ed-row.editing .cl-ed-in').press('Enter');
+  await expect(editorTexts(page)).toHaveText(['Eggs', 'Toast']);
+  await page.getByRole('button', { name: 'Done' }).click();
+  const rows = page.locator('.cl-i');
+  await expect(rowTexts(page)).toHaveText(['Eggs', 'Toast']);
+  await expect(rows.nth(0)).not.toHaveClass(/done/);
+  await expect(rows.nth(1)).toHaveClass(/done/);
+});

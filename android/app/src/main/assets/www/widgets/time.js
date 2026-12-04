@@ -508,6 +508,11 @@ W.checklist = {
     const applySaved = (op, index, before, after, mark, v, sentWith) => {
       // read the stored ticks again: the page may have been rebuilt (and ticked) while the editor was open
       const s = store.get(key, null) || st;
+      // the list the editor showed may be newer than the ticks (a conflict reloaded it): first move the ticks onto it
+      if (Array.isArray(s.done) && Array.isArray(s.items) && !sameList(s.items, before)) {
+        s.done = remapTicks(s.items, s.done, before);
+        s.items = [...before];
+      }
       if (Array.isArray(s.done) && sameList(s.items, before)) {
         // this phone's own change, by its index: a removed row's tick goes, the ticks below it move up, and a renamed
         // row keeps its tick. A snapshot of another list is left to the text remap in sync().

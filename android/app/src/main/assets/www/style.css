@@ -2362,7 +2362,9 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
   .cl-ed-list { order: 2; }
   .cl-ed-row.editing { order: -1; }
   .cl-ed-row, .cl-ed-t, .cl-ed-in, .cl-card .btn { min-height: 34px; }
-  .cl-ed-x { width: 34px; height: 34px; }
+  /* the remove button keeps a full finger's target: rows stay 44px apart, so a tap can't land on the next item */
+  .cl-ed-row { min-height: 44px; }
+  .cl-ed-x { width: 44px; height: 44px; }
 }
 
 /* text for screen readers only (an icon-only element keeps its meaning) */
