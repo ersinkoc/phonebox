@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Settings › General › Display: each of the three sounds (a session finishes, a permission prompt appears, a
+  notification arrives) has its own tone, chosen next to its switch from Two beeps, Rising, Falling, Ding-dong and Soft
+  bell, with a **Play** button to hear the choice before saving. A select is enabled only while its sound is on. The
+  tones are made on the phone with Web Audio, with no sound files. A sound left alone keeps the tone it played before
+  (Rising when a session finishes, Two beeps for the other two), and a missing or unknown tone in the config falls back
+  to it. The volume, the quiet night screen and paused panel, and one chime for notifications that arrive together are
+  unchanged; `POST /api/notify` takes no tone (#1210, #1229, by [Varucard](https://github.com/Varucard)).
 - WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
   WorkBuddy). With it on, a request that only reads files on this computer (reading, listing or searching them) gets a
   third button after a countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and

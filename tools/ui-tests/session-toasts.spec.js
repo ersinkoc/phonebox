@@ -275,6 +275,10 @@ test('Settings: a tone can be chosen and played only while its sound is on, and 
   await expect(tone('approval')).toBeDisabled();
   await expect(tone('notify')).toBeEnabled();
   await expect(tone('notify').locator('option')).toHaveText(['Two beeps', 'Rising', 'Falling', 'Ding-dong', 'Soft bell']);
+  // the three selects offer exactly the tones tones.js can play
+  const offered = await page.evaluate(() => ['finish', 'approval', 'notify'].map((s) => [...document.querySelectorAll(`#${s}Tone option`)].map((o) => o.value)));
+  const names = await page.evaluate(() => [...PhoneBoxTones.names]);
+  expect(offered).toEqual([names, names, names]);
 
   await playBtn('notify').click();
   expect((await tones(page)).map((x) => x.freq)).toEqual(TONES.beeps);
@@ -293,6 +297,28 @@ test('Settings: a tone can be chosen and played only while its sound is on, and 
   await expect(tone('notify')).toBeDisabled();
   await expect(playBtn('notify')).toBeDisabled();
   await expect(tone('notify')).toHaveValue('dingdong'); // turning the sound off keeps the choice
+});
+
+test('without Web Audio, each sound and Play stay quiet and the panel and settings page keep working', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; });
+  const config = { night: { enabled: false }, rules: [], shortcuts: [], pages: [{ id: 'p', title: 'P', widgets: [] }],
+    display: { finishSound: true, approvalSound: true, notifySound: true, finishTone: 'bell', approvalTone: 'dingdong', notifyTone: 'falling' } };
+  await page.addInitScript((c) => { localStorage.setItem('cfg', c); localStorage.setItem('pb-demo-config', c); }, JSON.stringify(config));
+  await page.goto('/panel/');
+  await page.evaluate(() => import('/panel/main.js'));
+  expect(await page.evaluate(() => typeof window.AudioContext)).toBe('undefined');
+  expect((await run(page, 'busy', 'idle')).text).toContain('Build finished');
+  await notify(page);
+  await expect(page.locator('#toast')).toContainText('live');
+  await ask(page);
+  await expect(page.locator('#approval')).toBeVisible();
+
+  await page.goto('/settings/#general');
+  for (const sound of ['finish', 'approval', 'notify']) await page.locator(`#${sound}TonePlay`).click();
+  await expect(page.locator('#notifyTone')).toHaveValue('falling');
+  expect(errors).toEqual([]);
 });
 
 test('the Sound box shows only on notify rules, and a tick is saved in the rule', async ({ page }) => {
