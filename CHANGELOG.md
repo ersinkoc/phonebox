@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Spotify: a refused request shows Spotify's own reason ("Premium required", for one), and an HTTP 403 says what
+  usually causes it: since February 2026 a Spotify app in Development Mode works only for Premium accounts listed
+  under User Management in its dashboard (#1238, report by [Siddh-9595X](https://github.com/Siddh-9595X)).
 - Settings › General › Display: each of the three sounds (a session finishes, a permission prompt appears, a
   notification arrives) has its own tone, chosen next to its switch from Two beeps, Rising, Falling, Ding-dong and Soft
   bell, with a **Play** button to hear the choice before saving. A select is enabled only while its sound is on. The

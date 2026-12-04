@@ -187,6 +187,29 @@ public sealed class SpotifyControlTests
         Assert.Equal(1,calls);
     }
 
+    // #1238: a refusal says Spotify's own reason, and for 403 what usually causes it
+    [Theory]
+    [InlineData(403, "{\"error\":{\"status\":403,\"message\":\"Premium required\"}}", "HTTP 403 (Premium required)", "Premium accounts listed under User Management")]
+    [InlineData(403, "User not registered in the Developer Dashboard", "HTTP 403;", "User Management")]
+    [InlineData(404, "{\"error\":{\"status\":404,\"message\":\"Player command failed: No active device found\"}}", "(Player command failed: No active device found)", "active player")]
+    [InlineData(400, "{\"error\":\"invalid_request\"}", "HTTP 400 (invalid_request)", "active player")]
+    [InlineData(500, null, "HTTP 500;", "active player")]
+    public void ARefusalNamesSpotifysReason(int status, string? body, string has, string hint)
+    {
+        var message = SpotifyControl.Refusal(status, body);
+        Assert.Contains(has, message);
+        Assert.Contains(hint, message);
+    }
+
+    [Fact]
+    public void ALongOrMultilineReasonIsCutToOneShortLine()
+    {
+        // a JSON "\n" in the message: Spotify's text must not reach the screen as two lines
+        var message = SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"line\\nbreak " + new string('x', 300) + "\"}}");
+        Assert.DoesNotContain('\n', message);
+        Assert.Contains("…", message);
+    }
+
     [Theory]
     [InlineData("spotify:track:1234567890123456789012",true)]
     [InlineData("https://example.com/",false)]
