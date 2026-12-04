@@ -239,8 +239,9 @@ public sealed class SpotifyControl : IDisposable
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }
         if (reason is not null)
         {
-            reason = new string(reason.Where(c => !char.IsControl(c) && c is not '\u2028' and not '\u2029').ToArray()).Trim(); // one line
-            if (reason.Length > 120) reason = reason[..120] + "…";
+            // one line: a line or paragraph separator becomes a space, other control characters go
+            reason = new string(reason.Select(c => c is '\u2028' or '\u2029' ? ' ' : c).Where(c => !char.IsControl(c)).ToArray()).Trim();
+            if (reason.Length > 120) reason = reason[..(char.IsHighSurrogate(reason[119]) ? 119 : 120)] + "…"; // never half an emoji
             if (reason.Length == 0) reason = null;
         }
         var head = $"Spotify returned HTTP {status}" + (reason is null ? "" : $" ({reason})");
@@ -252,7 +253,8 @@ public sealed class SpotifyControl : IDisposable
     private static async Task<string?> ReadSafely(HttpResponseMessage response, CancellationToken ct)
     {
         try { var text = await response.Content.ReadAsStringAsync(ct); return text.Length > 4096 ? text[..4096] : text; }
-        catch (Exception e) when (e is HttpRequestException or IOException) { return null; }
+        // an unknown charset throws InvalidOperationException: the status alone still says what happened
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException) { return null; }
     }
 
     internal static JsonObject? TrackOf(JsonNode? item)

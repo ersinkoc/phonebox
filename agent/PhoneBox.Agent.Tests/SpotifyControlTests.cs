@@ -208,7 +208,11 @@ public sealed class SpotifyControlTests
         var message = SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"line\\nbreak " + new string('x', 300) + "\"}}");
         Assert.DoesNotContain('\n', message);
         // JSON "\u2028" (line separator) is not a control character but would break the line all the same
-        Assert.DoesNotContain('\u2028', SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"Premium\\u2028required\"}}"));
+        Assert.Contains("(Premium required)", SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"Premium\\u2028required\"}}"));
+        // cut at 120 characters, but never between the two halves of an emoji
+        var emoji = SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"" + new string('x', 119) + "\\ud83c\\udfb5 more\"}}");
+        Assert.DoesNotContain("x\ud83c…", emoji);
+        Assert.Contains(new string('x', 119) + "…", emoji);
         Assert.Contains("…", message);
     }
 
