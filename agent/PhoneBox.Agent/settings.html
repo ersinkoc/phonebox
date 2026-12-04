@@ -3483,11 +3483,15 @@ function renderSlack() {
 $('slackToken').oninput = () => {
   if ($('slackToken').value) cfg.slack.token = $('slackToken').value;
   // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
-  else if (cfg.slack.tokenSet && $('slackTokenRemove').hidden) cfg.slack.token = '';
+  else if (cfg.slack.tokenSet && cfg.slack.removing) cfg.slack.token = '';
   else delete cfg.slack.token;
   changed();
 };
-$('slackTokenRemove').onclick = () => { cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+$('slackTokenRemove').onclick = () => { markRemoving(cfg.slack); cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+// Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
+// it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
+// redrawing the form) must not turn an emptied field back into "keep the stored one".
+function markRemoving(section) { Object.defineProperty(section, 'removing', { value: true, writable: true, configurable: true, enumerable: false }); }
 // Ollama: the API key is write-only like the Slack token ("apiKeySet" instead); "Remove" sends an empty one
 function renderOllamaKey() {
   const saved = !!cfg.ollama.apiKeySet && cfg.ollama.apiKey !== '';
@@ -3497,12 +3501,12 @@ function renderOllamaKey() {
 }
 $('ollamaKey').oninput = () => {
   if ($('ollamaKey').value) cfg.ollama.apiKey = $('ollamaKey').value;
-  // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
-  else if (cfg.ollama.apiKeySet && $('ollamaKeyRemove').hidden) cfg.ollama.apiKey = '';
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.ollama.apiKeySet && cfg.ollama.removing) cfg.ollama.apiKey = '';
   else delete cfg.ollama.apiKey;
   changed();
 };
-$('ollamaKeyRemove').onclick = () => { cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
+$('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;

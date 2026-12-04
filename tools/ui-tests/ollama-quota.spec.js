@@ -91,4 +91,11 @@ test('Settings: the Ollama API key is write-only, as the Slack token', async ({ 
   await remove.evaluate((el) => el.click());
   expect(await page.evaluate(() => cfg.ollama.apiKey)).toBe('');
   await expect(remove).toBeHidden();
+  // a new key typed, the form redrawn by something else (Remove shows again), then emptied: still removed
+  await key.evaluate((el) => { el.value = 'other'; el.dispatchEvent(new Event('input')); });
+  await page.evaluate(() => renderOllamaKey());
+  expect(await remove.evaluate((el) => el.hidden)).toBe(false);
+  await key.evaluate((el) => { el.value = ''; el.dispatchEvent(new Event('input')); });
+  expect(await page.evaluate(() => cfg.ollama.apiKey)).toBe('');
+  expect(await page.evaluate(() => JSON.stringify(cfg.ollama))).not.toContain('removing');
 });
