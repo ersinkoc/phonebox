@@ -14283,6 +14283,37 @@
     Object.assign(CATALOG[lang], { 'Show media sources': showSources });
   }
 
+  // Microphone and Output selection: every device ticked in "Devices to show" is disconnected (#1234)
+  const PICKED_DEVICES_PANEL = {
+    tr: "Seçilen cihazların hiçbiri bağlı değil",
+    de: "Keines der ausgewählten Geräte ist verbunden",
+    fr: "Aucun des appareils choisis n'est connecté",
+    es: "Ninguno de los dispositivos elegidos está conectado",
+    it: "Nessuno dei dispositivi scelti è collegato",
+    pt: "Nenhum dos dispositivos escolhidos está ligado",
+    "pt-BR": "Nenhum dos dispositivos escolhidos está conectado",
+    ro: "Niciunul dintre dispozitivele alese nu este conectat",
+    nl: "Geen van de gekozen apparaten is verbonden",
+    pl: "Żadne z wybranych urządzeń nie jest podłączone",
+    ru: "Ни одно из выбранных устройств не подключено",
+    el: "Καμία από τις επιλεγμένες συσκευές δεν είναι συνδεδεμένη",
+    vi: "Không thiết bị nào đã chọn đang được kết nối",
+    zh: "所选设备均未连接",
+    ja: "選んだデバイスはどれも接続されていません",
+    ko: "선택한 장치가 하나도 연결되어 있지 않음",
+    id: "Tidak ada perangkat pilihan yang terhubung",
+    th: "ไม่มีอุปกรณ์ที่เลือกไว้เชื่อมต่ออยู่",
+    uk: "Жоден із вибраних пристроїв не підключений",
+    hi: "चुने गए उपकरणों में से कोई भी कनेक्ट नहीं है",
+    cs: "Žádné z vybraných zařízení není připojeno",
+    ar: "لا يوجد جهاز متصل من الأجهزة المختارة",
+    "zh-Hant": "所選裝置都未連接",
+  };
+  for (const [lang, text] of Object.entries(PICKED_DEVICES_PANEL)) {
+    if (!PANEL[lang]) PANEL[lang] = {};
+    Object.assign(PANEL[lang], { 'None of the picked devices is connected': text });
+  }
+
   const WATER_CATALOG = {
     "tr": {
       "Water intake": "Su tüketimi",
