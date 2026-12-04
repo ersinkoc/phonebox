@@ -96,7 +96,9 @@ internal sealed class GooglePhotosClient(HttpClient http)
                     var target = location.IsAbsoluteUri ? location : new Uri(current, location);
                     if (target.Scheme is not ("http" or "https")
                         || target.UserInfo.Length > 0
-                        || !allowedHost(target))
+                        || !allowedHost(target)
+                        || (current.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
+                            && target.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)))
                         throw new InvalidOperationException("Google Photos returned a redirect to a host that isn't allowed");
                     if (redirect == 5)
                         throw new InvalidOperationException("Google Photos returned too many redirects");

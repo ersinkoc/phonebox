@@ -280,4 +280,40 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         Assert.Equal(1, fake.AlbumRequests);
         Assert.True(fake.LastRedirectContent!.IsDisposed);
     }
+
+    [Fact]
+    public async Task HttpRedirectDowngradeFromHttpsIsRejected()
+    {
+        var fake = new FakeGooglePhotos("")
+        {
+            RedirectLocation = new Uri("http://photos.google.com/share/FAKE"),
+        };
+        var (frame, _) = Frame(fake);
+
+        var (photos, error) = await frame.GooglePhotosValidate(ShortUrl, CancellationToken.None);
+
+        Assert.Null(photos);
+        Assert.Equal(GooglePhotosClient.Unreachable, error);
+        Assert.Equal(1, fake.AlbumRequests);
+        Assert.True(fake.LastRedirectContent!.IsDisposed);
+    }
+
+    [Fact]
+    public async Task ExplicitHttpAlbumLinkIsSupported()
+    {
+        const string One = "https://lh3.googleusercontent.com/album/a12345678901234567890=s2048-c-no";
+        const string HttpUrl = "http://photos.google.com/share/FAKE";
+        const string HttpRedirectUrl = "http://photos.google.com/share/FAKE?key=album-key";
+        var fake = new FakeGooglePhotos($"<script>\"{One}\"</script>")
+        {
+            RedirectLocation = new Uri(HttpRedirectUrl),
+        };
+        var (frame, _) = Frame(fake);
+
+        var (photos, error) = await frame.GooglePhotosValidate(HttpUrl, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.Single(photos!);
+        Assert.Equal([HttpUrl, HttpRedirectUrl], fake.AlbumRequestUris);
+    }
 }
