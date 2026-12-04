@@ -13,6 +13,14 @@ internal sealed class GooglePhotosClient(HttpClient http)
     internal const int MaxPhotos = 5000;
     private const long MaxHtmlBytes = 8L * 1024 * 1024, MaxImageBytes = 12L * 1024 * 1024;
     private const string BrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    internal const string InvalidUrl = "invalid_url";
+    internal const string PrivateAlbum = "private_album";
+    internal const string EmptyAlbum = "empty_album";
+    internal const string TooLarge = "too_large";
+    internal const string HttpError = "http_error";
+    internal const string TemporarilyUnavailable = "temporarily_unavailable";
+    internal const string Timeout = "timeout";
+    internal const string Unreachable = "unreachable";
 
     internal TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -23,8 +31,83 @@ internal sealed class GooglePhotosClient(HttpClient http)
         if (uri.Host.Equals("photos.app.goo.gl", StringComparison.OrdinalIgnoreCase))
             return uri.AbsolutePath.Length > 1 ? uri : null;
         if (uri.Host.Equals("photos.google.com", StringComparison.OrdinalIgnoreCase) && uri.AbsolutePath.StartsWith("/share/", StringComparison.OrdinalIgnoreCase))
-            return uri;
+            return uri.AbsolutePath.Length > "/share/".Length && uri.AbsolutePath["/share/".Length] != '/' ? uri : null;
         return null;
+    }
+
+    internal static string AlbumErrorText(string? code) => code switch
+    {
+        InvalidUrl => "Enter a public Google Photos album link",
+        PrivateAlbum => "This Google Photos album is private or can't be read",
+        EmptyAlbum => "No photos were found in this Google Photos album",
+        TooLarge => "The Google Photos answer is too large",
+        TemporarilyUnavailable => "Google Photos is temporarily unavailable",
+        Timeout => "Google Photos didn't answer in time",
+        Unreachable => "Google Photos can't be reached",
+        HttpError => "Google Photos answered with an HTTP error",
+        _ => "Google Photos can't be read",
+    };
+
+    private static bool AllowedAlbumRedirectHost(Uri uri) =>
+        uri.Host.Equals("photos.google.com", StringComparison.OrdinalIgnoreCase)
+        || uri.Host.Equals("photos.app.goo.gl", StringComparison.OrdinalIgnoreCase)
+        || uri.Host.Equals("lh3.googleusercontent.com", StringComparison.OrdinalIgnoreCase);
+
+    private static bool AllowedImageRedirectHost(Uri uri) =>
+        uri.Host.Equals("lh3.googleusercontent.com", StringComparison.OrdinalIgnoreCase);
+
+    private async Task<HttpResponseMessage> SendWithValidatedRedirects(
+        HttpRequestMessage initial,
+        Func<Uri, bool> allowedHost,
+        CancellationToken ct)
+    {
+        Uri current = initial.RequestUri ?? throw new InvalidOperationException("A Google Photos request has no URL");
+        HttpRequestMessage? req = null;
+        try
+        {
+            for (var redirect = 0; redirect <= 5; redirect++)
+            {
+                if (redirect == 0)
+                {
+                    req = initial;
+                }
+                else
+                {
+                    req = new HttpRequestMessage(HttpMethod.Get, current);
+                    req.Headers.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
+                    req.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                }
+
+                if (req.RequestUri is not { } requestUri
+                    || requestUri.Scheme is not ("http" or "https")
+                    || requestUri.UserInfo.Length > 0
+                    || !allowedHost(requestUri))
+                    throw new InvalidOperationException("Google Photos redirected to a host that isn't allowed");
+
+                var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                if (res.StatusCode is not (
+                    HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect or HttpStatusCode.SeeOther
+                    or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect))
+                    return res;
+                if (res.Headers.Location is not { } location)
+                    return res;
+                var target = location.IsAbsoluteUri ? location : new Uri(current, location);
+                if (target.Scheme is not ("http" or "https")
+                    || target.UserInfo.Length > 0
+                    || !allowedHost(target))
+                    throw new InvalidOperationException("Google Photos returned a redirect to a host that isn't allowed");
+                if (redirect == 5)
+                    throw new InvalidOperationException("Google Photos returned too many redirects");
+                current = target;
+                res.Dispose();
+                req = null;
+            }
+            throw new InvalidOperationException("Google Photos returned too many redirects");
+        }
+        finally
+        {
+            if (req is not null && req != initial) req.Dispose();
+        }
     }
 
     internal async Task<(IReadOnlyList<string>? Photos, string? Error)> LoadAlbum(Uri album, CancellationToken ct)
@@ -36,33 +119,33 @@ internal sealed class GooglePhotosClient(HttpClient http)
             using var req = new HttpRequestMessage(HttpMethod.Get, album);
             req.Headers.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
             req.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-            using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            using var res = await SendWithValidatedRedirects(req, AllowedAlbumRedirectHost, limit.Token);
             if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
-                return (null, "This Google Photos album is private or can't be read");
+                return (null, PrivateAlbum);
             if (!res.IsSuccessStatusCode)
                 return (null, res.StatusCode >= HttpStatusCode.InternalServerError
-                    ? "Google Photos is temporarily unavailable"
-                    : $"Google Photos answered {(int)res.StatusCode}");
+                    ? TemporarilyUnavailable
+                    : HttpError);
             var final = res.RequestMessage?.RequestUri;
             if (final is not null && final.Host is not null
                 && !final.Host.Equals("photos.google.com", StringComparison.OrdinalIgnoreCase)
                 && !final.Host.Equals("photos.app.goo.gl", StringComparison.OrdinalIgnoreCase)
                 && !final.Host.Equals("lh3.googleusercontent.com", StringComparison.OrdinalIgnoreCase))
-                return (null, "This Google Photos album is private or can't be read");
+                return (null, PrivateAlbum);
             if (res.Content.Headers.ContentLength > MaxHtmlBytes)
-                return (null, "The Google Photos answer is too large");
+                return (null, TooLarge);
             var html = await ReadTextCapped(res.Content, MaxHtmlBytes, limit.Token);
-            if (html is null) return (null, "The Google Photos answer is too large");
+            if (html is null) return (null, TooLarge);
             var photos = ExtractPhotoUrls(html);
             return photos.Count == 0
-                ? (null, "No photos were found in this Google Photos album")
+                ? (null, EmptyAlbum)
                 : (photos, null);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { return (null, "Google Photos didn't answer in time"); }
+        catch (OperationCanceledException) { return (null, Timeout); }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
         {
-            return (null, "Google Photos can't be reached");
+            return (null, Unreachable);
         }
     }
 
@@ -78,7 +161,7 @@ internal sealed class GooglePhotosClient(HttpClient http)
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, image);
             req.Headers.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
-            using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            using var res = await SendWithValidatedRedirects(req, AllowedImageRedirectHost, limit.Token);
             if (res.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
                 return (null, "expired");
             if (!res.IsSuccessStatusCode)
@@ -201,14 +284,14 @@ public sealed partial class PhotoFrame
 
     internal static SocketsHttpHandler NewGooglePhotosHandler() => new()
     {
-        AllowAutoRedirect = true,
+        AllowAutoRedirect = false,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
     };
 
     internal async Task<(IReadOnlyList<string>? Photos, string? Error)> GooglePhotosValidate(string? url, CancellationToken ct)
     {
         if (GooglePhotosClient.ParseAlbumUrl(url) is not { } album)
-            return (null, "Enter a public Google Photos album link");
+            return (null, GooglePhotosClient.InvalidUrl);
         var client = new GooglePhotosClient(GooglePhotosHttp) { RequestTimeout = GooglePhotosTimeout };
         var (photos, error) = await client.LoadAlbum(album, ct);
         return (photos, error);

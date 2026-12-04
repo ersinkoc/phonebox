@@ -484,6 +484,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
     if (LanKeysShared(body))
         return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
+    if (proposed?.Photos is { Source: PhotoFrameConfig.SourceGooglePhotos } photoConfig
+        && GooglePhotosClient.ParseAlbumUrl(photoConfig.GooglePhotosUrl) is null)
+        return Results.BadRequest(new { error = "Enter a public Google Photos album link" });
     // the page never has the MQTT password, the Slack token or the printers' keys and codes: a save without one keeps it
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
     if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))

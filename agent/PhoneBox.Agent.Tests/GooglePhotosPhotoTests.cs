@@ -20,11 +20,13 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         public int AlbumRequests { get; private set; }
         public int ImageRequests { get; private set; }
         public HttpStatusCode? ImageStatus { get; set; }
+        public HttpStatusCode HtmlStatus { get; set; } = htmlStatus;
+        public Uri? RedirectLocation { get; set; }
         public string? LastUserAgent { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            LastUserAgent = request.Headers.TryGetValues("User-Agent", out var values) ? values.Single() : null;
+            LastUserAgent = request.Headers.TryGetValues("User-Agent", out var values) ? values.FirstOrDefault() : null;
             if (request.RequestUri!.Host == "lh3.googleusercontent.com")
             {
                 ImageRequests++;
@@ -34,7 +36,13 @@ public sealed class GooglePhotosPhotoTests : IDisposable
                     : new HttpResponseMessage(status));
             }
             AlbumRequests++;
-            return Task.FromResult(new HttpResponseMessage(htmlStatus)
+            if (RedirectLocation is { } location)
+            {
+                var redirect = RedirectLocation;
+                RedirectLocation = null;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = redirect } });
+            }
+            return Task.FromResult(new HttpResponseMessage(HtmlStatus)
             {
                 Content = new StringContent(html, Encoding.UTF8, "text/html"),
             });
@@ -73,6 +81,8 @@ public sealed class GooglePhotosPhotoTests : IDisposable
     [InlineData("https://photos.google.com/other/FAKE")]
     [InlineData("https://photos.app.goo.gl/")]
     [InlineData("not a url")]
+    [InlineData("https://photos.google.com/share/")]
+    [InlineData("https://photos.google.com/share//")]
     public void OtherDomainsAndMalformedLinksAreRejected(string url)
     {
         Assert.Null(GooglePhotosClient.ParseAlbumUrl(url));
@@ -126,7 +136,7 @@ public sealed class GooglePhotosPhotoTests : IDisposable
         var (photos, error) = await frame.GooglePhotosValidate(url, CancellationToken.None);
 
         Assert.Null(photos);
-        Assert.Equal("Enter a public Google Photos album link", error);
+        Assert.Equal(GooglePhotosClient.InvalidUrl, error);
         Assert.Equal(0, fake.AlbumRequests);
     }
 
@@ -135,11 +145,11 @@ public sealed class GooglePhotosPhotoTests : IDisposable
     {
         var privateAlbum = new FakeGooglePhotos("", HttpStatusCode.Forbidden);
         var (frame, _) = Frame(privateAlbum);
-        Assert.Equal("This Google Photos album is private or can't be read", (await frame.GooglePhotosValidate(ShareUrl, CancellationToken.None)).Error);
+        Assert.Equal(GooglePhotosClient.PrivateAlbum, (await frame.GooglePhotosValidate(ShareUrl, CancellationToken.None)).Error);
 
         var empty = new FakeGooglePhotos("<html>No public photos here</html>");
         var (emptyFrame, _) = Frame(empty);
-        Assert.Equal("No photos were found in this Google Photos album", (await emptyFrame.GooglePhotosValidate(ShareUrl, CancellationToken.None)).Error);
+        Assert.Equal(GooglePhotosClient.EmptyAlbum, (await emptyFrame.GooglePhotosValidate(ShareUrl, CancellationToken.None)).Error);
     }
 
     [Fact]
