@@ -102,6 +102,8 @@ test('going back to the picture on screen drops a load still on its way', async 
   });
   await expect.poll(() => hold !== null).toBe(true);
   await hold.fulfill({ body: PNG, contentType: 'image/png' });
-  await page.waitForTimeout(300);
+  // the dropped picture has arrived (its resource entry is there) and its load handler has had its turn
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('wallpaper?v=2')))).toBe(true);
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
   expect(await layer.evaluate((el) => el.style.backgroundImage)).toContain('v=1');
 });
