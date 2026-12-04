@@ -1638,8 +1638,9 @@ export function buildLayout() {
   document.documentElement.style.setProperty('--pb-rows', String(designed.rows));
   const h12 = hour12();
   // the active language belongs in the key: the widgets render their texts once, when they are created; so does the
-  // Home Assistant address, which the dashboard widget reads once
-  const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  // Home Assistant address, which the dashboard widget reads once; and the theme on <html>, whose metric colours
+  // the widgets resolve once
+  const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang(), document.documentElement.dataset.theme === 'instrument']);
   if (key === layoutKey) return;
   layoutKey = key;
   lastHour12 = h12;
@@ -2096,7 +2097,7 @@ function softGo(i) {
     pager.classList.remove('fade');
     if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
     goPage(i, true);
-  }, 320);
+  }, document.body.dataset.theme === 'instrument' ? 180 : 320); // the length of #pager's fade in the theme's CSS
 }
 
 function perform(req) {
@@ -2913,15 +2914,23 @@ export function applyDisplay() {
   LOCALE = I18n ? I18n.getLocale() : 'en-GB';
   I18n?.applyDom();
   // theme and accent apply in the preview and the browser too
-  document.body.dataset.theme = ['amoled', 'midnight', 'warm', 'graphite'].includes(d.theme) ? d.theme : 'default';
-  const accent = hexToRgb(d.accent);
+  const theme = ['amoled', 'midnight', 'warm', 'graphite', 'instrument'].includes(d.theme) ? d.theme : 'default';
+  // The instrument theme changes the metric colours, which widgets resolve when they are built (color() reads them
+  // from <html>), so switching to or from it rebuilds the pages.
+  const themeChanged = (document.documentElement.dataset.theme || 'default') !== theme
+    && (theme === 'instrument' || document.documentElement.dataset.theme === 'instrument');
+  document.body.dataset.theme = theme;
+  document.documentElement.dataset.theme = theme;
+  // the default teal accent was picked for the default look; the instrument theme keeps its signal orange unless the
+  // user chose a colour of their own
+  const accent = theme === 'instrument' && (!d.accent || d.accent.toLowerCase() === '#2dd4bf') ? null : hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
-  DEFAULT_AMBIENT = accent || '45, 212, 191';
+  DEFAULT_AMBIENT = accent || (theme === 'instrument' ? '255, 106, 43' : '45, 212, 191');
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
   artTint = d.artTint !== false;
   if (before !== DEFAULT_AMBIENT || !artTint) setAmbient(artTint ? currentArtColor : null);
   applyWallpaper(d.wallpaper);
-  if (langChanged) { buildLayout(); renderApproval(); }
+  if (langChanged || themeChanged) { buildLayout(); renderApproval(); }
   renderRulesBtn();
   if (PREVIEW || !bridge) return;
   try { bridge.setLanguage?.(I18n?.getPref() || 'auto'); } catch (_) {}
