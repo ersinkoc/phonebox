@@ -85,3 +85,23 @@ test('a wallpaper that could not be loaded at first is loaded again later', asyn
   await page.clock.fastForward(6000);
   await expect.poll(() => layer.evaluate((el) => el.style.backgroundImage)).toContain('/agent/api/wallpaper?v=42');
 });
+
+test('going back to the picture on screen drops a load still on its way', async ({ page }) => {
+  let hold = null;
+  await page.route('**/agent/api/wallpaper*', (route) => {
+    if (route.request().url().includes('v=2')) { hold = route; return; } // Y never answers until released
+    return route.fulfill({ body: PNG, contentType: 'image/png' });
+  });
+  await show(page, { wallpaperRev: '1' });
+  const layer = page.locator('#wallpaper');
+  await expect.poll(() => layer.evaluate((el) => el.style.backgroundImage)).toContain('v=1');
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.cfg.wallpaperRev = '2'; m.applyDisplay();
+    m.cfg.wallpaperRev = '1'; m.applyDisplay();
+  });
+  await expect.poll(() => hold !== null).toBe(true);
+  await hold.fulfill({ body: PNG, contentType: 'image/png' });
+  await page.waitForTimeout(300);
+  expect(await layer.evaluate((el) => el.style.backgroundImage)).toContain('v=1');
+});

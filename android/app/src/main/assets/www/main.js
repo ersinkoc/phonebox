@@ -3608,6 +3608,7 @@ let wallpaperRetry = 0, wallpaperWait = 0;
 // reached the computer) is tried again, later each time, instead of leaving the panel black until the picture
 // changes: the config the panel starts from is the same one, so nothing else would ask again (#1266).
 function loadWallpaper(rev) {
+  if (rev !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
   wallpaperWant = rev;
   clearTimeout(wallpaperRetry);
   const url = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}`;
@@ -3642,7 +3643,10 @@ function applyWallpaper(w = {}) {
   const num = (v, def, max) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(0, +v)) : def);
   el.style.setProperty('--wp-dim', String(num(w.dim, 45, 90) / 100));
   el.style.setProperty('--wp-blur', `${num(w.blur, 0, 20)}px`);
-  if (rev !== wallpaperRev && rev !== wallpaperWant) loadWallpaper(rev);
+  if (rev === wallpaperRev) {
+    // back to the picture on screen while another was loading: that load is no longer wanted
+    if (wallpaperWant != null) { wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; }
+  } else if (rev !== wallpaperWant) loadWallpaper(rev);
 }
 
 function applyTheme() {
