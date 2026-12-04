@@ -189,7 +189,7 @@ public sealed class SpotifyControlTests
 
     // #1238: a refusal says Spotify's own reason, and for 403 what usually causes it
     [Theory]
-    [InlineData(403, "{\"error\":{\"status\":403,\"message\":\"Premium required\"}}", "HTTP 403 (Premium required)", "Premium accounts listed under User Management")]
+    [InlineData(403, "{\"error\":{\"status\":403,\"message\":\"Premium required\"}}", "HTTP 403 (Premium required)", "owner needs Spotify Premium")]
     [InlineData(403, "User not registered in the Developer Dashboard", "HTTP 403;", "User Management")]
     [InlineData(404, "{\"error\":{\"status\":404,\"message\":\"Player command failed: No active device found\"}}", "(Player command failed: No active device found)", "active player")]
     [InlineData(400, "{\"error\":\"invalid_request\"}", "HTTP 400 (invalid_request)", "active player")]

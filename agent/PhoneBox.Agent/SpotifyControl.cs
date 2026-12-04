@@ -245,7 +245,7 @@ public sealed class SpotifyControl : IDisposable
         }
         var head = $"Spotify returned HTTP {status}" + (reason is null ? "" : $" ({reason})");
         return head + (status == 403
-            ? "; Spotify allows an app in Development Mode only for Premium accounts listed under User Management in the app's Developer Dashboard"
+            ? "; in Development Mode the app's owner needs Spotify Premium, and the account you connect must be listed under User Management in the app's Developer Dashboard"
             : "; check account permissions and the active player");
     }
 
