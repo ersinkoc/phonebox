@@ -203,11 +203,15 @@
       's.photos.source': 'Photos from',
       's.photos.sourceFolder': 'A folder on this computer',
       's.photos.sourceImmich': 'An Immich album',
+      's.photos.sourceGooglePhotos': 'A shared Google Photos album',
       's.photos.immichHint': 'PhoneBox reads the album from your Immich server and shows the preview-size pictures Immich makes. A read-only API key is enough: it needs the album.read, asset.read and asset.view permissions (Immich › Account Settings › API Keys). The address and key stay on this computer; only this server is contacted.',
       's.photos.immichUrl': 'Immich address',
       's.photos.immichKey': 'API key',
       's.photos.immichAlbum': 'Album',
       's.photos.immichLoad': 'Load albums',
+      's.photos.googleHint': 'Paste a public shared album link from Google Photos. PhoneBox reads the album on this computer and refreshes its picture links periodically. The album link stays on this computer.',
+      's.photos.googleUrl': 'Google Photos album link',
+      's.photos.googleValidate': 'Validate album',
       's.js.immichLoadFirst': 'Load the albums first',
       's.js.immichChoose': 'Choose an album…',
       's.js.immichChosen': 'Chosen album',
@@ -216,6 +220,9 @@
       's.js.immichCount': '{n} albums',
       's.js.immichNone': 'No albums on that server',
       's.js.immichFailed': 'Could not check',
+      's.js.googlePhotosLoading': 'Loading…',
+      's.js.googlePhotosCount': '{n} photos loaded from the album',
+      's.js.googlePhotosFailed': 'Could not validate the album',
       'w.upNext': 'Up next',
       'w.nowPlaying': 'Now playing',
       'w.mediaSwitch': 'Switch between computer and phone',
@@ -4532,11 +4539,15 @@
       's.photos.source': 'Origem das fotos',
       's.photos.sourceFolder': 'Uma pasta neste computador',
       's.photos.sourceImmich': 'Um álbum do Immich',
+      's.photos.sourceGooglePhotos': 'Um álbum compartilhado do Google Fotos',
       's.photos.immichHint': 'O PhoneBox lê o álbum do seu servidor Immich e mostra as imagens em tamanho de pré-visualização criadas pelo Immich. Basta uma chave de API só de leitura: precisa das permissões album.read, asset.read e asset.view (Immich › Definições da conta › Chaves de API). O endereço e a chave ficam neste computador; só este servidor é contactado.',
       's.photos.immichUrl': 'Endereço do Immich',
       's.photos.immichKey': 'Chave de API',
       's.photos.immichAlbum': 'Álbum',
       's.photos.immichLoad': 'Carregar álbuns',
+      's.photos.googleHint': 'Cole o link público de um álbum compartilhado do Google Fotos. O PhoneBox lê o álbum neste computador e atualiza os links das fotos periodicamente. O link do álbum fica neste computador.',
+      's.photos.googleUrl': 'Link do álbum do Google Fotos',
+      's.photos.googleValidate': 'Validar álbum',
       's.js.immichLoadFirst': 'Carregue primeiro os álbuns',
       's.js.immichChoose': 'Escolha um álbum…',
       's.js.immichChosen': 'Álbum escolhido',
@@ -4545,6 +4556,9 @@
       's.js.immichCount': '{n} álbuns',
       's.js.immichNone': 'Não há álbuns nesse servidor',
       's.js.immichFailed': 'Não foi possível verificar',
+      's.js.googlePhotosLoading': 'A carregar…',
+      's.js.googlePhotosCount': '{n} fotos carregadas do álbum',
+      's.js.googlePhotosFailed': 'Não foi possível validar o álbum',
       'w.upNext': 'A seguir',
       'w.nowPlaying': 'A tocar agora',
       'w.mediaSwitch': 'Alternar entre o computador e o telemóvel',
@@ -5162,11 +5176,15 @@
       's.photos.source': 'Fotos de',
       's.photos.sourceFolder': 'Uma pasta neste computador',
       's.photos.sourceImmich': 'Um álbum do Immich',
+      's.photos.sourceGooglePhotos': 'Um álbum compartilhado do Google Fotos',
       's.photos.immichHint': 'O PhoneBox lê o álbum do seu servidor Immich e mostra as imagens em tamanho de pré-visualização que o Immich gera. Uma chave de API somente leitura basta: ela precisa das permissões album.read, asset.read e asset.view (Immich › Configurações da conta › Chaves de API). O endereço e a chave ficam neste computador; só esse servidor é contatado.',
       's.photos.immichUrl': 'Endereço do Immich',
       's.photos.immichKey': 'Chave de API',
       's.photos.immichAlbum': 'Álbum',
       's.photos.immichLoad': 'Carregar álbuns',
+      's.photos.googleHint': 'Cole o link público de um álbum compartilhado do Google Fotos. O PhoneBox lê o álbum neste computador e atualiza os links das fotos periodicamente. O link do álbum fica neste computador.',
+      's.photos.googleUrl': 'Link do álbum do Google Fotos',
+      's.photos.googleValidate': 'Validar álbum',
       's.js.immichLoadFirst': 'Carregue os álbuns primeiro',
       's.js.immichChoose': 'Escolha um álbum…',
       's.js.immichChosen': 'Álbum escolhido',
@@ -5175,6 +5193,9 @@
       's.js.immichCount': '{n} álbuns',
       's.js.immichNone': 'Nenhum álbum nesse servidor',
       's.js.immichFailed': 'Não foi possível verificar',
+      's.js.googlePhotosLoading': 'Carregando…',
+      's.js.googlePhotosCount': '{n} fotos carregadas do álbum',
+      's.js.googlePhotosFailed': 'Não foi possível validar o álbum',
       's.photos.folder': 'Pasta de fotos (caminho completo)',
       's.photos.subfolders': 'Incluir subpastas',
       'w.upNext': 'A seguir',
@@ -11641,8 +11662,8 @@
       'Only containers whose name or Compose project contains': 'Μόνο containers που το όνομά τους ή το έργο Compose τους περιέχει',
       'Only the pushed value below': 'Μόνο η τιμή push που ορίζεται παρακάτω',
       'Only these calendars (names, comma-separated; empty = all)': 'Μόνο αυτά τα ημερολόγια (ονόματα, χωρισμένα με κόμμα· κενό = όλα)',
-            'Only this category (its category in Settings; empty = all)': 'Μόνο αυτή η κατηγορία (η κατηγορία της στις Ρυθμίσεις· κενό = όλες)',
-'Only this feed (its name in Settings; empty = all feeds)': 'Μόνο αυτή η ροή (το όνομά της στις Ρυθμίσεις· κενό = όλες οι ροές)',
+      'Only this category (its category in Settings; empty = all)': 'Μόνο αυτή η κατηγορία (η κατηγορία της στις Ρυθμίσεις· κενό = όλες)',
+      'Only this feed (its name in Settings; empty = all feeds)': 'Μόνο αυτή η ροή (το όνομά της στις Ρυθμίσεις· κενό = όλες οι ροές)',
       'Open articles on the PC when tapped (starts the PC\'s browser)': 'Άνοιγμα άρθρων στον υπολογιστή με πάτημα (ανοίγει τον browser του υπολογιστή)',
       'Open configured projects and folders.': 'Ανοίγει τα έργα και τους φακέλους που έχεις ρυθμίσει.',
       'Output selection': 'Επιλογή εξόδου',
@@ -12367,8 +12388,8 @@
       'Only containers whose name or Compose project contains': 'Chỉ container có tên hoặc project Compose chứa',
       'Only the pushed value below': 'Chỉ giá trị đẩy bên dưới',
       'Only these calendars (names, comma-separated; empty = all)': 'Chỉ các lịch này (tên, cách nhau bằng dấu phẩy; trống = tất cả)',
-            'Only this category (its category in Settings; empty = all)': 'Chỉ danh mục này (danh mục trong Cài đặt; trống = tất cả)',
-'Only this feed (its name in Settings; empty = all feeds)': 'Chỉ nguồn tin này (tên trong Cài đặt; trống = mọi nguồn)',
+      'Only this category (its category in Settings; empty = all)': 'Chỉ danh mục này (danh mục trong Cài đặt; trống = tất cả)',
+      'Only this feed (its name in Settings; empty = all feeds)': 'Chỉ nguồn tin này (tên trong Cài đặt; trống = mọi nguồn)',
       'Open articles on the PC when tapped (starts the PC\'s browser)': 'Mở bài viết trên PC khi chạm (khởi động trình duyệt trên PC)',
       'Open configured projects and folders.': 'Mở các dự án và thư mục đã cấu hình.',
       'Output selection': 'Chọn đầu ra',
@@ -13079,8 +13100,8 @@
       'Only containers whose name or Compose project contains': 'Apenas containers cujo nome ou projeto Compose contém',
       'Only the pushed value below': 'Apenas o valor enviado abaixo',
       'Only these calendars (names, comma-separated; empty = all)': 'Apenas estes calendários (nomes, separados por vírgula; vazio = todos)',
-            'Only this category (its category in Settings; empty = all)': 'Apenas esta categoria (sua categoria em Configurações; vazio = todas)',
-'Only this feed (its name in Settings; empty = all feeds)': 'Apenas este feed (seu nome em Configurações; vazio = todos os feeds)',
+      'Only this category (its category in Settings; empty = all)': 'Apenas esta categoria (sua categoria em Configurações; vazio = todas)',
+      'Only this feed (its name in Settings; empty = all feeds)': 'Apenas este feed (seu nome em Configurações; vazio = todos os feeds)',
       'Open articles on the PC when tapped (starts the PC\'s browser)': 'Abrir artigos no PC ao tocar (abre o navegador do PC)',
       'Open configured projects and folders.': 'Abre projetos e pastas configurados.',
       'Output selection': 'Seleção de saída',
@@ -16185,7 +16206,7 @@
   try {
     const saved = localStorage.getItem('pb-lang');
     if (saved) pref = saved;
-  } catch (_) {}
+  } catch (_) { }
 
   function resolveLang(p) {
     const explicit = typeof p === 'string' && BY_CODE_LOWER.get(p.toLowerCase());
@@ -16221,7 +16242,7 @@
     pref = (typeof nextPref === 'string' && BY_CODE_LOWER.get(nextPref.toLowerCase())) || 'auto';
     const prev = active;
     active = resolveLang(pref);
-    try { localStorage.setItem('pb-lang', pref); } catch (_) {}
+    try { localStorage.setItem('pb-lang', pref); } catch (_) { }
     applyLanguageAttributes();
     return active !== prev;
   }

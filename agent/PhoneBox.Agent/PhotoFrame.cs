@@ -15,12 +15,13 @@ public sealed record ImmichAlbumsRequest(string? Url, string? Key);
 /// </summary>
 public sealed class PhotoFrameConfig
 {
-    public const string SourceFolder = "folder", SourceImmich = "immich";
+    public const string SourceFolder = "folder", SourceImmich = "immich", SourceGooglePhotos = "googlephotos";
 
-    /// <summary>"folder" (default) or "immich".</summary>
+    /// <summary>"folder" (default), "immich" or "googlephotos".</summary>
     public string Source { get; set; } = SourceFolder;
     public string Folder { get; set; } = "";
     public bool Subfolders { get; set; } = true;
+    public string GooglePhotosUrl { get; set; } = "";
     public string ImmichUrl { get; set; } = "";
     public string ImmichKey { get; set; } = "";
     /// <summary>The album's id and its name (the name is only for the settings page).</summary>
@@ -65,6 +66,8 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     {
         /// <summary>What was chosen (for a folder: the path and its options). A list or scaled copy kept for another key is dropped.</summary>
         string Key { get; }
+        /// <summary>How soon a network-backed source should recheck for new or renewed URLs.</summary>
+        TimeSpan RefreshInterval { get; }
         /// <summary>What the phone is told when a scan throws; never a path or address.</summary>
         string ScanError { get; }
         /// <summary>
@@ -108,6 +111,9 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         if (cfg.Source == PhotoFrameConfig.SourceImmich)
             return ImmichClient.ParseServer(cfg.ImmichUrl) is { } server && cfg.ImmichKey.Length > 0 && cfg.ImmichAlbum.Length > 0
                 ? new ImmichSource(this, server, cfg.ImmichKey, cfg.ImmichAlbum) : null;
+        if (cfg.Source == PhotoFrameConfig.SourceGooglePhotos)
+            return GooglePhotosClient.ParseAlbumUrl(cfg.GooglePhotosUrl) is { } album
+                ? new GooglePhotosSource(this, album) : null;
         return string.IsNullOrWhiteSpace(cfg.Folder) ? null : new FolderSource(this, log, cfg.Folder.Trim(), cfg.Subfolders);
     }
 
@@ -136,7 +142,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         {
             var lib = _library;
             var fresh = lib is not null && lib.Key == source.Key;
-            if (fresh && Now() - lib!.ScannedAt < ScanEvery.TotalMilliseconds) return lib;
+            if (fresh && Now() - lib!.ScannedAt < source.RefreshInterval.TotalMilliseconds) return lib;
             var gen = _generation;
             var key = (source.Key, gen);
             if (_scan is null || _scanKey != key)
@@ -306,6 +312,44 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         }
     }
 
+    internal int PhotoIndex(string key, string id)
+    {
+        lock (_gate)
+        {
+            if (_library is not { } lib || lib.Key != key) return -1;
+            for (var i = 0; i < lib.Photos.Count; i++)
+                if (lib.Photos[i].Id == id) return i;
+            return -1;
+        }
+    }
+
+    internal void ReplaceLibrary(Library library)
+    {
+        lock (_gate)
+        {
+            _library = library with { ScannedAt = Now() };
+            _scan = null;
+            _scanKey = null;
+        }
+    }
+
+    internal int Generation
+    {
+        get { lock (_gate) return _generation; }
+    }
+
+    internal void LogPhotoDebug(string message, params object[] args) => log.LogDebug(message, args);
+
+    /// <summary>A remote photo says its URL expired: drop this library so the next list request fetches renewed URLs.</summary>
+    internal void InvalidateLibrary(string key)
+    {
+        lock (_gate)
+        {
+            if (_library is { } lib && lib.Key == key) _library = null;
+            if (_scanKey is { } scan && scan.Key == key) _scanStop?.Cancel();
+        }
+    }
+
     /// <summary>No enabled page shows the widget: a scan in flight has no use, so it stops (the same source keeps running otherwise).</summary>
     private void CancelScan() { lock (_gate) _scanStop?.Cancel(); }
 
@@ -337,6 +381,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     {
         public string Key { get; } = FolderKey(root, subfolders);
         public string ScanError => "The photo folder can't be read";
+        public TimeSpan RefreshInterval => ScanEvery;
         public Library Scan(CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested(); // a folder scan is bounded and not interrupted once it runs

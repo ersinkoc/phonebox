@@ -811,6 +811,11 @@ app.MapPost("/api/immich/albums", async (ImmichAlbumsRequest body, PhotoFrame ph
     var (albums, error) = await photos.ImmichAlbums(body.Url, body.Key, ct);
     return albums is null ? Results.Json(new { error }) : Results.Json(new { albums });
 });
+app.MapPost("/api/googlephotos/validate", async (GooglePhotosAlbumRequest body, PhotoFrame photos, CancellationToken ct) =>
+{
+    var (albumPhotos, error) = await photos.GooglePhotosValidate(body.Url, ct);
+    return albumPhotos is null ? Results.Json(new { error }) : Results.Json(new { count = albumPhotos.Count });
+});
 
 // Dictation (widget): text the phone recognized, typed into the app in front (only if that widget allows it).
 // The text is in the query: the phone's WebView sees no request bodies, so its transport (USB and Wi-Fi) sends POSTs

@@ -207,6 +207,7 @@ public sealed partial class PhotoFrame
     {
         public string Key { get; } = "immich\n" + server + "\n" + album + "\n" + ImmichClient.KeyTag(key);
         public string ScanError => "The Immich album can't be read";
+        public TimeSpan RefreshInterval => TimeSpan.FromMinutes(5);
         private ImmichClient Client => new(owner.ImmichHttp, server, key) { RequestTimeout = owner.ImmichTimeout };
 
         public Library Scan(CancellationToken ct)

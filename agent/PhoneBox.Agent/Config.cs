@@ -1391,7 +1391,13 @@ public sealed partial class ConfigStore(string path)
         c.Feeds = (c.Feeds ?? []).Where(x => x is not null).Take(30).ToList();
         c.Photos ??= new();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();
-        c.Photos.Source = string.Equals(c.Photos.Source?.Trim(), PhotoFrameConfig.SourceImmich, StringComparison.OrdinalIgnoreCase) ? PhotoFrameConfig.SourceImmich : PhotoFrameConfig.SourceFolder;
+        c.Photos.Source = (c.Photos.Source?.Trim())?.ToLowerInvariant() switch
+        {
+            PhotoFrameConfig.SourceImmich => PhotoFrameConfig.SourceImmich,
+            PhotoFrameConfig.SourceGooglePhotos => PhotoFrameConfig.SourceGooglePhotos,
+            _ => PhotoFrameConfig.SourceFolder,
+        };
+        c.Photos.GooglePhotosUrl = Cap((c.Photos.GooglePhotosUrl ?? "").Trim(), 2048);
         c.Photos.ImmichUrl = Cap((c.Photos.ImmichUrl ?? "").Trim(), 2048);
         // a control character (a stray newline from a paste) can't be part of a key, and would break the request header
         c.Photos.ImmichKey = Cap(new string((c.Photos.ImmichKey ?? "").Where(ch => !char.IsControl(ch)).ToArray()).Trim(), 256);
