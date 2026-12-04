@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Microphone selection / Output selection widgets › Devices to show (empty = all)**: a new option lets you tick
+  off which audio input or output devices the widget lists on the phone; leave it empty to show every device of its
+  direction. The inspector draws a checklist of the live devices (with a refresh button) and the phone filters its
+  list to the picked ones.
 - WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
   WorkBuddy). With it on, a request that only reads files on this computer (reading, listing or searching them) gets a
   third button after a countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and
