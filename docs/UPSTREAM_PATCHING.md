@@ -8,6 +8,7 @@ differences inspectable and lets a later release replay the fixes instead of rea
 - Upstream repository: `ersinkoc/phonebox`
 - Baseline: `v0.10.10` (`e209c73a74ea16be812259cf8605d1db723b6303`)
 - Local repair branch: `codex/phonebox-upstream-fixes`
+- Upstreamable repair commit: `4902ce9` (`fix: repair PhoneBox GPU CPU and touch behavior`)
 - Keep local Android package identity and signing settings out of upstream fixes. The official package remains
   `net.oxog.phonebox.deskpanel`; this computer's parallel install uses
   `net.oxog.phonebox.deskpanel.scrollfix` and the launcher name `PhoneBox 修复版`.
