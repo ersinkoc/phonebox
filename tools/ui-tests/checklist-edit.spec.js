@@ -229,3 +229,13 @@ test('after a conflict reload, renaming a ticked item keeps its tick', async ({ 
   await expect(rows.nth(0)).not.toHaveClass(/done/);
   await expect(rows.nth(1)).toHaveClass(/done/);
 });
+
+test('entries the agent skips (null, a list) are skipped on the panel too, so a remove finds its row', async ({ page }) => {
+  await setup(page, { widgets: [{ id: 'cl', type: 'checklist', x: 0, y: 0, w: 6, h: 6,
+    options: { title: 'Shopping', items: [null, 'Milk', ['x'], 'Eggs'], daily: false } }] });
+  await expect(rowTexts(page)).toHaveText(['Milk', 'Eggs']);
+  await openEditor(page);
+  await page.getByRole('button', { name: 'Remove' }).nth(1).click();
+  await expect(editorTexts(page)).toHaveText(['Milk']);
+  expect(await savedItems(page)).toEqual(['Milk']);
+});

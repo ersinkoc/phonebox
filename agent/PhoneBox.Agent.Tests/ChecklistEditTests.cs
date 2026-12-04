@@ -308,4 +308,21 @@ public class ChecklistEditTests
         }
         finally { Cleanup(path); }
     }
+
+    [Fact]
+    public void EntriesThePanelSkipsAreSkippedHereToo()
+    {
+        // null, a list and an object are left out on both sides (clItems in widgets/time.js), so an index means one row
+        var (cfg, path) = Make("""
+            {"pages":[{"id":"p","title":"P","widgets":[{"id":"cl","type":"checklist","options":{"items":[null,"Milk",["x"],{"a":1},"Eggs",3]}}]}]}
+            """);
+        try
+        {
+            Assert.Equal(["Milk", "Eggs", "3"], ChecklistEdit.Read(Widget(cfg, "cl")));
+            var r = Apply(cfg, "cl", "remove", index: 1, expect: "Eggs");
+            Assert.Equal(200, r.Status);
+            Assert.Equal(["Milk", "3"], Saved(cfg, "cl"));
+        }
+        finally { Cleanup(path); }
+    }
 }

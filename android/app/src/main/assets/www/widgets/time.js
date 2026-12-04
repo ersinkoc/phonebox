@@ -404,6 +404,9 @@ W.quote = {
 
 // The list of a Checklist without an items option (widgets.json and the agent's ChecklistEdit use the same one).
 const CL_DEFAULT = ['Water the plants', 'Stretch', 'Inbox zero'];
+// The items as the agent reads them (ChecklistEdit.Read): a text, a number or true/false counts, any other entry (null,
+// a list, an object) is left out, so a row's index is the same on both sides and a rename or remove finds its item.
+const clItems = (v) => lines(Array.isArray(v) ? v.filter((x) => ['string', 'number', 'boolean'].includes(typeof x)) : v, CL_DEFAULT);
 const CL_MAX_LENGTH = 120, CL_MAX_ITEMS = 50; // as the agent checks them (ChecklistEdit)
 const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
 // a line break or other control character, which the agent refuses in an item
@@ -433,7 +436,7 @@ export function remapTicks(before, done, after) {
 W.checklist = {
   needs: ['tick'],
   create(box, { o, page, w }) {
-    let items = lines(o.items, CL_DEFAULT);
+    let items = clItems(o.items);
     const key = `cl:${page.id}/${w.id}`;
     const day = () => new Date().toDateString();
     const stored = store.get(key, null);
@@ -508,12 +511,15 @@ W.checklist = {
     const applySaved = (op, index, before, after, mark, v, sentWith) => {
       // read the stored ticks again: the page may have been rebuilt (and ticked) while the editor was open
       const s = store.get(key, null) || st;
+      // ticks already kept against the saved list (the page was rebuilt from it while the answer was on its way, and
+      // perhaps ticked) stay as they are
+      const current = Array.isArray(s.items) && sameList(s.items, after);
       // the list the editor showed may be newer than the ticks (a conflict reloaded it): first move the ticks onto it
-      if (Array.isArray(s.done) && Array.isArray(s.items) && !sameList(s.items, before)) {
+      if (!current && Array.isArray(s.done) && Array.isArray(s.items) && !sameList(s.items, before)) {
         s.done = remapTicks(s.items, s.done, before);
         s.items = [...before];
       }
-      if (Array.isArray(s.done) && sameList(s.items, before)) {
+      if (!current && Array.isArray(s.done) && sameList(s.items, before)) {
         // this phone's own change, by its index: a removed row's tick goes, the ticks below it move up, and a renamed
         // row keeps its tick. A snapshot of another list is left to the text remap in sync().
         if (op === 'remove') s.done = s.done.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
@@ -526,9 +532,10 @@ W.checklist = {
       // The change went over newer settings than the panel holds (a conflict reloaded the list): read them all, rather
       // than stamp the panel's older ones with this version, which would keep the other changes away
       if (String(sentWith) !== String(cfgVersion)) loadConfig();
-      // as the Note does: a config read that started after this save already holds it (or something newer). Otherwise
-      // the panel's config gets the items, then the version, so an older read can't bring the old list back
-      else if (!configReadSince(mark)) {
+      // a config read that started while the save was on its way may or may not hold it: read once more, after it
+      else if (configReadSince(mark)) loadConfig();
+      // no read since: the panel's config gets the items, then the version, so an older read can't bring the old list back
+      else {
         const saved = (cfg.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
         if (saved) { saved.options = { ...(saved.options || {}), items: after }; store.set('cfg', cfg); }
         localWriteStored(v);
@@ -618,7 +625,7 @@ W.checklist = {
         if (!current?.config || current.version == null || !wrap.isConnected) return;
         const saved = (current.config.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
         if (!saved) { close(); return; } // the widget is gone
-        shown = lines(saved.options?.items, CL_DEFAULT);
+        shown = clItems(saved.options?.items);
         version = current.version;
       };
       const send = async (op, index, text, expect) => {

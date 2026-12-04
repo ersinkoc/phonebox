@@ -786,9 +786,9 @@
       if (!w) return json({ error: 'widget not found' }, 404);
       if (w.type !== 'checklist') return json({ error: 'option not allowed' }, 400);
       if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
-      // as the panel reads them (lines() in widgets/helpers.js), so an index means the same row
+      // as the agent and the panel read them (ChecklistEdit.Read, clItems): only texts, numbers and true/false count
       const v = w.options?.items;
-      const items = (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : ['Water the plants', 'Stretch', 'Inbox zero'])
+      const items = (Array.isArray(v) ? v.filter((x) => ['string', 'number', 'boolean'].includes(typeof x)) : typeof v === 'string' ? v.split('\n') : ['Water the plants', 'Stretch', 'Inbox zero'])
         .map((x) => String(x).trim()).filter(Boolean);
       const at = +q.get('index');
       if (op !== 'add' && (at >= items.length || items[at] !== q.get('expect').trim())) return json({ error: 'the list changed' }, 409);
