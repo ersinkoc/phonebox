@@ -7,6 +7,9 @@
   The phone app now also sends the Chromium version from its WebView's user agent, and the check uses that when it is
   there; without it, only Google's, Chrome's and the open-source WebView's versions are read as Chromium versions
   (#1255, report by [SKYL1NE-34](https://github.com/SKYL1NE-34)).
+- The macro help in Settings › Shortcuts mentions the `page:` step in every language, not only in English,
+  Portuguese (Brazil), Greek and Vietnamese (#1248).
+
 ## 0.10.12 — 2026-12-04
 
 - Macros: a `page:` step switches the phone to a page: its id, its number (1 = first), `next` or `prev`. An id or a
