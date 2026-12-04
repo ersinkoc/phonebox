@@ -5,6 +5,8 @@
 - Reply card (Reply from the phone when Claude Code finishes a turn): Claude's message fills the card and opens in
   full, with the text field and Done at the bottom. A card with a text field but no answer buttons no longer keeps the
   message to a quarter of the screen above an empty band (#1254, report by [tarmps](https://github.com/tarmps)).
+- The macro help in Settings › Shortcuts mentions the `page:` step in every language, not only in English,
+  Portuguese (Brazil), Greek and Vietnamese (#1248).
 
 ## 0.10.12 — 2026-12-04
 
