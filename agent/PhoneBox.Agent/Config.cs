@@ -101,6 +101,8 @@ public sealed class AgentConfig
     public KlipperConfig Klipper { get; set; } = new();
     /// <summary>Bambu Lab printers on the local network (off by default). The phone gets their names and reports, never their access codes.</summary>
     public BambuConfig Bambu { get; set; } = new();
+    /// <summary>OctoPrint printers on the local network (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
+    public OctoPrintConfig OctoPrint { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -1015,7 +1017,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Klipper printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
+    /// Klipper and OctoPrint printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -1024,6 +1026,7 @@ public sealed partial class ConfigStore(string path)
         kept |= SlackConfig.KeepToken(proposed, current.Slack);
         kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
+        kept |= OctoPrintConfig.KeepApiKeys(proposed, current.OctoPrint);
         return kept;
     }
 
@@ -1347,6 +1350,7 @@ public sealed partial class ConfigStore(string path)
         c.Mqtt = MqttConfig.Normalized(c.Mqtt);
         c.Klipper = KlipperConfig.Normalized(c.Klipper);
         c.Bambu = BambuConfig.Normalized(c.Bambu);
+        c.OctoPrint = OctoPrintConfig.Normalized(c.OctoPrint);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
         if (!ScrcpyAudio.MicSources.Contains(mic.Source)) mic.Source = "mic-camcorder";
