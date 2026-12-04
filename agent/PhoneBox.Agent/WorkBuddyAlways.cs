@@ -202,9 +202,10 @@ public static class WorkBuddyAlways
                 obj[key] = new JsonObject { ["allowedAt"] = e.AllowedAt, ["tool"] = e.Tool, ["path"] = e.Path };
             AppPaths.WriteAllTextPrivate(tmp, obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             File.Move(tmp, file, overwrite: true);
-            var info = new FileInfo(file);
-            _cachedFile = file;
-            _stamp = info.Exists ? info.LastWriteTimeUtc.Ticks + "|" + info.Length : "-";
+            // the next read loads the file again rather than trusting what was written: an edit that lands between the
+            // move and a stamp taken here would otherwise keep a revoked pair alive under the edited file's stamp
+            _cachedFile = null;
+            _stamp = "";
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
