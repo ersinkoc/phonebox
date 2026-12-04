@@ -30,30 +30,44 @@ function bindCpuDetails(box) {
     panel.setAttribute('aria-modal', 'true');
     const close = h('button', 'session-close', icon('x'));
     close.setAttribute('aria-label', tp('Close CPU details'));
-    const dismiss = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
+    const dismiss = () => {
+      backdrop.remove();
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('phonebox-state', onState);
+    };
     const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
     close.addEventListener('click', dismiss);
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
-    panel.append(h('div', 'session-panel-head', h('span', null, tp('CPU hardware')), close), h('h2', null, pc.cpuName || tp('CPU')));
-    const rows = [
-      [tp('CPU load'), pc.cpu != null ? `${Math.round(pc.cpu)}%` : tp('Not reported')],
-      [tp('CPU temperature'), pc.cpuTemp != null ? `${Math.round(pc.cpuTemp)}°C` : tp('Unavailable')],
-      [tp('CPU package power'), pc.cpuPower != null ? `${Math.round(pc.cpuPower)} W` : tp('Unavailable')],
-      [tp('CPU cores power'), pc.cpuCoresPower != null ? `${pc.cpuCoresPower.toFixed(1)} W` : tp('Unavailable')],
-      [tp('CPU core voltage'), pc.cpuCoreVoltage != null ? `${pc.cpuCoreVoltage.toFixed(3)} V` : tp('Unavailable')],
-      [tp('Highest core load'), pc.cpuCoreMaxLoad != null ? `${Math.round(pc.cpuCoreMaxLoad)}%` : tp('Unavailable')],
-    ];
-    panel.append(h('div', 'session-grid cpu-detail-grid', ...rows.map(([label, value]) => h('div', 'session-cell', h('span', null, label), h('strong', null, value)))));
-    if (Array.isArray(pc.cpuCores) && pc.cpuCores.length) {
-      panel.append(h('h3', 'cpu-cores-title', tp('Per-core readings')));
-      const header = h('div', 'cpu-core-row cpu-core-header', h('span', null, tp('Core')), h('span', null, tp('Temperature')), h('span', null, tp('Clock')), h('span', null, tp('Load')));
-      const cores = pc.cpuCores.map((core) => h('div', 'cpu-core-row',
-        h('span', null, `#${core.number}`),
-        h('span', null, core.temperature != null ? `${Math.round(core.temperature)}°C` : '—'),
-        h('span', null, core.clockMhz != null ? `${(core.clockMhz / 1000).toFixed(2)} GHz` : '—'),
-        h('span', null, core.load != null ? `${Math.round(core.load)}%` : '—')));
-      panel.append(h('div', 'cpu-core-list', header, ...cores));
-    }
+    const heading = h('h2', null);
+    const readings = h('div', 'cpu-detail-content');
+    const render = (current) => {
+      if (!current) return;
+      heading.textContent = current.cpuName || tp('CPU');
+      const rows = [
+        [tp('CPU load'), current.cpu != null ? `${Math.round(current.cpu)}%` : tp('Not reported')],
+        [tp('CPU temperature'), current.cpuTemp != null ? `${Math.round(current.cpuTemp)}°C` : tp('Unavailable')],
+        [tp('CPU package power'), current.cpuPower != null ? `${Math.round(current.cpuPower)} W` : tp('Unavailable')],
+        [tp('CPU cores power'), current.cpuCoresPower != null ? `${current.cpuCoresPower.toFixed(1)} W` : tp('Unavailable')],
+        [tp('CPU core voltage'), current.cpuCoreVoltage != null ? `${current.cpuCoreVoltage.toFixed(3)} V` : tp('Unavailable')],
+        [tp('Highest core load'), current.cpuCoreMaxLoad != null ? `${Math.round(current.cpuCoreMaxLoad)}%` : tp('Unavailable')],
+      ];
+      const content = [h('div', 'session-grid cpu-detail-grid', ...rows.map(([label, value]) => h('div', 'session-cell', h('span', null, label), h('strong', null, value))))];
+      if (Array.isArray(current.cpuCores) && current.cpuCores.length) {
+        content.push(h('h3', 'cpu-cores-title', tp('Per-core readings')));
+        const header = h('div', 'cpu-core-row cpu-core-header', h('span', null, tp('Core')), h('span', null, tp('Temperature')), h('span', null, tp('Clock')), h('span', null, tp('Load')));
+        const cores = current.cpuCores.map((core) => h('div', 'cpu-core-row',
+          h('span', null, `#${core.number}`),
+          h('span', null, core.temperature != null ? `${Math.round(core.temperature)}°C` : '—'),
+          h('span', null, core.clockMhz != null ? `${(core.clockMhz / 1000).toFixed(2)} GHz` : '—'),
+          h('span', null, core.load != null ? `${Math.round(core.load)}%` : '—')));
+        content.push(h('div', 'cpu-core-list', header, ...cores));
+      }
+      readings.replaceChildren(...content);
+    };
+    const onState = (e) => render(e.detail?.pc);
+    panel.append(h('div', 'session-panel-head', h('span', null, tp('CPU hardware')), close), heading, readings);
+    render(pc);
+    window.addEventListener('phonebox-state', onState);
     backdrop.append(panel);
     document.body.append(backdrop);
     close.focus();
