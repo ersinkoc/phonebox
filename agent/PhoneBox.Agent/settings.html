@@ -2715,9 +2715,9 @@
                 style="margin: 0 0 12px"
                 data-i18n="s.photos.googleHint"
               >
-                Paste a public shared album link from Google Photos. PhoneBox
-                reads the album on this computer and refreshes its picture links
-                periodically. The album link stays on this computer.
+                Paste a public shared album link from Google Photos. The agent
+                sends the album link to Google to read the album and does not
+                pass it to the phone. The album link stays on this computer.
               </p>
               <div class="field">
                 <label data-i18n="s.photos.googleUrl"
@@ -10673,9 +10673,51 @@
         }
       };
       let googlePhotosValidateSeq = 0;
+      function parseGooglePhotosAlbumUrl(value) {
+        try {
+          const url = new URL((value || "").trim());
+          if (url.protocol !== "http:" && url.protocol !== "https:")
+            return null;
+          if (url.username || url.password) return null;
+          if (url.hostname === "photos.app.goo.gl")
+            return url.pathname.length > 1 ? url : null;
+          if (
+            url.hostname === "photos.google.com" &&
+            /^\/share\/[^/]/i.test(url.pathname)
+          )
+            return url;
+        } catch (_) {}
+        return null;
+      }
+      function invalidateGooglePhotosValidation() {
+        googlePhotosValidateSeq++;
+        if ($("photosGoogleState"))
+          $("photosGoogleState").textContent = "";
+      }
+      function googlePhotosError(code) {
+        switch (code) {
+          case "invalid_url":
+            return t("s.js.googlePhotosInvalid");
+          case "private_album":
+            return t("s.js.googlePhotosPrivate");
+          case "empty_album":
+            return t("s.js.googlePhotosEmpty");
+          case "timeout":
+            return t("s.js.googlePhotosTimeout");
+          case "temporarily_unavailable":
+            return t("s.js.googlePhotosUnavailable");
+          case "unreachable":
+            return t("s.js.googlePhotosUnreachable");
+          case "too_large":
+            return t("s.js.googlePhotosTooLarge");
+          default:
+            return t("s.js.googlePhotosFailed");
+        }
+      }
       $("photosGoogleValidate").onclick = async () => {
         const state = $("photosGoogleState");
         const url = cfg.photos.googlePhotosUrl || "";
+        const source = cfg.photos.source || "folder";
         const seq = ++googlePhotosValidateSeq;
         state.textContent = t("s.js.googlePhotosLoading");
         const abort = new AbortController();
@@ -10690,22 +10732,30 @@
             })
           ).json();
           if (seq !== googlePhotosValidateSeq) return;
-          if (url !== (cfg.photos.googlePhotosUrl || "")) {
+          if (
+            url !== (cfg.photos.googlePhotosUrl || "") ||
+            source !== (cfg.photos.source || "folder")
+          ) {
             state.textContent = "";
             return;
           }
-          state.textContent =
-            r.error || t("s.js.googlePhotosCount", { n: r.count });
+          state.textContent = r.error
+            ? googlePhotosError(r.error)
+            : t("s.js.googlePhotosCount", { n: r.count });
         } catch (_) {
-          if (seq === googlePhotosValidateSeq)
+          if (
+            seq === googlePhotosValidateSeq &&
+            url === (cfg.photos.googlePhotosUrl || "") &&
+            source === (cfg.photos.source || "folder")
+          )
             state.textContent = t("s.js.googlePhotosFailed");
+          else state.textContent = "";
         } finally {
           clearTimeout(timer);
         }
       };
       $("photosSource").onchange = () => {
-        if (cfg.photos.source === "googlephotos")
-          $("photosGoogleState").textContent = "";
+        invalidateGooglePhotosValidation();
       };
       $("haTest").onclick = async () => {
         $("haState").textContent = "checking…";
@@ -15992,6 +16042,8 @@
             if (p === "display.controlsSide") renderControlsSide();
             if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`))
               renderTones();
+            if (p === "photos.source" || p === "photos.googlePhotosUrl")
+              invalidateGooglePhotosValidation();
             if (
               p === "photos.source" ||
               p === "photos.googlePhotosUrl" ||
@@ -16480,6 +16532,14 @@
       async function doSave() {
         if (!$("lhmHelp").hidden && !$("lhmPort").reportValidity())
           return false;
+        if (
+          cfg.photos?.source === "googlephotos" &&
+          !parseGooglePhotosAlbumUrl(cfg.photos.googlePhotosUrl)
+        ) {
+          $("photosGoogleState").textContent = t("s.js.googlePhotosInvalid");
+          toast(t("s.js.googlePhotosInvalid"), true);
+          return false;
+        }
         // a subscription row the agent would drop is not saved: it is marked, and the page says so instead of reloading without it
         const badRow = $("mqttSubs").querySelector(
           'input[aria-invalid="true"]',
@@ -16523,6 +16583,7 @@
       $("save").onclick = save;
       $("revert").onclick = () => {
         cfg = JSON.parse(saved);
+        invalidateGooglePhotosValidation();
         forgetDeckPics();
         renderPages();
         renderDeck();
@@ -17103,6 +17164,7 @@
           if (typeof c !== "object" || c === null || Array.isArray(c))
             throw new Error(tc("Settings JSON must be an object."));
           cfg = c;
+          invalidateGooglePhotosValidation();
           fillDefaults();
           $("jsonErr").textContent = "";
           forgetDeckPics();
