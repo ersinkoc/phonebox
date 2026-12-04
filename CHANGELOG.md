@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Checklist** widget: the items can be edited on the phone. The ✎ next to the count opens an editor with the list:
+  tap an item to rename it, ✕ removes it, and the field at the bottom adds one. Each change is saved on the computer at
+  once, through a narrow endpoint that changes only that widget's items, so every phone and Settings show the same
+  list; a list changed elsewhere in the meantime is reloaded instead of overwritten. Ticks stay on their items when
+  rows above them are removed or renamed, on this phone or elsewhere (#1252, request by [Maher-W](https://github.com/Maher-W)).
+
 ## 0.10.12 — 2026-12-04
 
 - Macros: a `page:` step switches the phone to a page: its id, its number (1 = first), `next` or `prev`. An id or a
