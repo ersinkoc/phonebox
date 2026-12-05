@@ -130,12 +130,16 @@ test('tapping the microphone next to a draft listens and does not send the draft
 test('a line changed while the one before was on its way stays in the field', async ({ page }) => {
   await layout(page, { control: true, keys: true });
   await page.evaluate(() => {
-    const sent = window.fetch; // the agent answers the text late
-    window.fetch = (url, init) => new Promise((r) => setTimeout(r, 400)).then(() => sent(url, init));
+    const sent = window.fetch; // the agent answers the text only when the test lets it
+    window.__held = 0;
+    window.__answer = new Promise((r) => { window.__release = r; });
+    window.fetch = (url, init) => { window.__held++; return window.__answer.then(() => sent(url, init)); };
   });
   await page.locator('.dt-field').fill('first');
   await page.locator('.dt-field').press('Enter');
+  await expect.poll(() => page.evaluate(() => window.__held)).toBe(1); // "first" is on its way
   await page.locator('.dt-field').fill('second');
+  await page.evaluate(() => window.__release());
   await expect(page.locator('.dc-note')).toHaveText('Typed on the computer');
   await expect(page.locator('.dt-field')).toHaveValue('second');
   expect(await page.evaluate(() => window.__posts.map(([url]) => url))).toEqual(['/dictate?widget=test%2Fdc&text=first']);
