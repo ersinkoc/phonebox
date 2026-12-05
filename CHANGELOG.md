@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **WorkBuddy sessions**: a chat is found even when WorkBuddy writes no status file for it. WorkBuddy 5.12 runs its
+  daemon inside the desktop app instead of starting the CLI that maintains `~/.workbuddy/sessions`, so that folder can
+  be days old while chats are being answered, and the phone showed no WorkBuddy row at all — with the task progress
+  and the change summary having nothing to attach to. The agent now also reads the chat transcripts under
+  `~/.workbuddy/projects`, which keep moving, and shows a chat whose transcript was written in the last three hours.
+  A status file still wins where there is one, so a chat is never listed twice. Only a transcript's last record is
+  read — never the conversation — and such a row says *idle* once the writing stops, because a transcript carries no
+  process to check. Turn off **Show WorkBuddy sessions** to stop it; `PRIVACY.md` names the folder.
 - Sounds: a chime that plays after a quiet spell (a session finished, a permission prompt, a notification, a timer)
   is no longer lost on slower phones. The panel lets its audio output sleep between chimes, and a phone can need
   0.3–0.4 s after waking it before anything is heard; the tones now wait until it has woken and start 0.4 s later.
