@@ -63,11 +63,12 @@ public static class DiscordFavorites
     public static List<DiscordChannel> RoomsToRead(AgentConfig cfg, IReadOnlyCollection<DiscordChannel> known,
         IReadOnlyCollection<string> watched, IReadOnlyDictionary<string, long> asked)
     {
-        var open = ChannelsShown(cfg)
-            ? known.Where(c => c.GuildId is { } g && watched.Contains(g)).Select((c, i) => (c, i))
-                .OrderBy(x => asked.TryGetValue(x.c.Id, out var at) ? at : long.MinValue).ThenBy(x => x.i).Select(x => x.c)
-            : [];
-        return [.. open.Concat(WantedRooms(cfg, known)).DistinctBy(c => c.Id).Take(MaxRooms)];
+        // asked longest ago (or never) first, otherwise in their own order
+        IEnumerable<DiscordChannel> ByAsked(IEnumerable<DiscordChannel> list) => list.Select((c, i) => (c, i))
+            .OrderBy(x => asked.TryGetValue(x.c.Id, out var at) ? at : long.MinValue).ThenBy(x => x.i).Select(x => x.c);
+        var open = ChannelsShown(cfg) ? ByAsked(known.Where(c => c.GuildId is { } g && watched.Contains(g))) : [];
+        // the favourites take turns the same way, or one that never answers would start, and end, every pass
+        return [.. open.Concat(ByAsked(WantedRooms(cfg, known))).DistinctBy(c => c.Id).Take(MaxRooms)];
     }
 
     /// <summary>The channels whose people the phone may see: every channel of a watched server, and the favourites.</summary>

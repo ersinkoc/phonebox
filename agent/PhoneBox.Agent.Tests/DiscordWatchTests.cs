@@ -141,6 +141,16 @@ public sealed class DiscordWatchTests : IDisposable
         Assert.DoesNotContain("10001", once); // 24 others and the cap of 20: it waits a turn
     }
 
+    [Fact]
+    public void A_favourite_that_never_answers_goes_to_the_back_too()
+    {
+        // no server watched: only the favourites are read, and 20001 timed out on the last pass
+        var cfg = Config(options: new { favChannels = new[] { "20001", "20002" } });
+        var known = Server("20", 2);
+        var next = DiscordFavorites.RoomsToRead(cfg.Get(), known, [], new Dictionary<string, long> { ["20001"] = 1000 }).Select(c => c.Id).ToArray();
+        Assert.Equal(["20002", "20001"], next);
+    }
+
     // ---- what the phone may ask for ----
 
     private static DiscordMonitor Monitor(ConfigStore cfg, params DiscordChannel[] listed)
