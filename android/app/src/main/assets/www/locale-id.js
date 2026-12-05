@@ -62,7 +62,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pi.sessions": "Tampilkan sesi Pi",
       "s.pi.shareSessionTitles": "Tampilkan judul sesi Pi di ponsel (Pi menulis judul untuk setiap sesi)",
       "s.vibe.title": "Sesi Vibe",
-      "s.vibe.hint": "Tampilkan sesi Mistral Vibe terbaru di widget sesi AI (mati secara default). Hanya metadata sesi dan penghitung token yang disimpan; prompt, balasan, dan argumen alat tidak pernah ditampilkan, disimpan, atau dikirim.",
+      "s.vibe.hint": "Menampilkan sesi Mistral Vibe terbaru di widget Sesi AI (mati secara bawaan). Hanya metadata sesi dan penghitung token yang disimpan; prompt, balasan, dan argumen alat tidak pernah ditampilkan, disimpan, atau dikirim.",
       "s.vibe.sessions": "Tampilkan sesi Vibe",
       "s.vibe.shareSessionTitles": "Tampilkan judul sesi Vibe di ponsel (Vibe menulis judul untuk setiap sesi)",
       "s.gentleShell.title": "Sesi Gentle Shell",
