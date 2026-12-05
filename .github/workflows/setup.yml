@@ -50,7 +50,8 @@ jobs:
       - name: Check the running agent
         shell: powershell
         run: |
-          $info = Invoke-RestMethod http://127.0.0.1:8765/api/info
+          $headers = @{ Authorization = 'Bearer ' + (Get-Content "$env:APPDATA\PhoneBox\local-key" -Raw).Trim() }
+          $info = Invoke-RestMethod http://127.0.0.1:8765/api/info -Headers $headers
           "version $($info.version), adb $($info.adb)"
           if (-not $info.adb) { throw 'setup did not install adb' }
           if (-not (Test-Path "$env:LOCALAPPDATA\PhoneBox\app\PhoneBoxAgent.exe")) { throw 'agent not in the install folder' }
@@ -59,7 +60,8 @@ jobs:
         shell: powershell
         run: |
           & ([scriptblock]::Create((Get-Content -Raw .\setup.ps1))) -Yes -NoPhone -AllowAdministrator
-          Invoke-RestMethod http://127.0.0.1:8765/api/info | Select-Object version, os
+          $headers = @{ Authorization = 'Bearer ' + (Get-Content "$env:APPDATA\PhoneBox\local-key" -Raw).Trim() }
+          Invoke-RestMethod http://127.0.0.1:8765/api/info -Headers $headers | Select-Object version, os
       - name: Stop the agent
         if: always()
         shell: powershell
@@ -74,6 +76,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      # every local request needs the agent's local key (agent/PhoneBox.Agent/LocalKey.cs)
+      KEY_FILE: ${{ matrix.os == 'macos-latest' && '/Users/runner/Library/Application Support/PhoneBox/local-key' || '/home/runner/.config/PhoneBox/local-key' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,12 +86,12 @@ jobs:
         run: cat setup.sh | bash -s -- --yes --no-phone
       - name: Check the running agent
         run: |
-          curl -fsS http://127.0.0.1:8765/api/info | tee /tmp/info.json; echo
+          curl -fsS -H "Authorization: Bearer $(tr -d '\n\r ' < "$KEY_FILE")" http://127.0.0.1:8765/api/info | tee /tmp/info.json; echo
           python3 -c 'import json; i = json.load(open("/tmp/info.json")); assert i["adb"], "setup did not install adb"'
       - name: Second run replaces a running agent
         run: |
           bash setup.sh --yes --no-phone --no-extras
-          curl -fsS http://127.0.0.1:8765/api/info >/dev/null
+          curl -fsS -H "Authorization: Bearer $(tr -d '\n\r ' < "$KEY_FILE")" http://127.0.0.1:8765/api/info >/dev/null
       - name: Stop the agent
         if: always()
         run: |
