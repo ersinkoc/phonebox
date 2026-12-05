@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **AI sessions**: Mistral Vibe sessions can now be shown on the widget, next to Claude Code, Codex, Grok and the
+  others, behind Settings › General › Vibe sessions (off by default; titles behind their own switch). The agent reads
+  only the named metadata fields of `listing-summary.json`/`meta.json` under `~/.vibe/logs/session` — never the
+  journals or the preview — with a PRIVACY.md row (#1296).
+
 - Sounds: a chime that plays after a quiet spell (a session finished, a permission prompt, a notification, a timer)
   is no longer lost on slower phones. The panel lets its audio output sleep between chimes, and a phone can need
   0.3–0.4 s after waking it before anything is heard; the tones now wait until it has woken and start 0.4 s later.
