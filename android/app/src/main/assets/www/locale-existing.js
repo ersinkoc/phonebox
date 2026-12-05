@@ -1389,6 +1389,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Equalizer",
       "Equalizer on": "Equalizer an",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Equalizer aus",
       "Turn on": "Einschalten",
       "Turn off": "Ausschalten",
@@ -3183,6 +3184,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Égaliseur",
       "Equalizer on": "Égaliseur activé",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Égaliseur désactivé",
       "Turn on": "Activer",
       "Turn off": "Désactiver",
@@ -4977,6 +4979,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Ecualizador",
       "Equalizer on": "Ecualizador activado",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Ecualizador desactivado",
       "Turn on": "Activar",
       "Turn off": "Desactivar",
@@ -6771,6 +6774,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Equalizzatore",
       "Equalizer on": "Equalizzatore attivo",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Equalizzatore disattivato",
       "Turn on": "Attiva",
       "Turn off": "Disattiva",
@@ -8565,6 +8569,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Equalizador",
       "Equalizer on": "Equalizador ligado",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Equalizador desligado",
       "Turn on": "Ligar",
       "Turn off": "Desligar",
@@ -9166,6 +9171,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Equalizador",
       "Equalizer on": "Equalizador ligado",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Equalizador desligado",
       "Turn on": "Ligar",
       "Turn off": "Desligar",
@@ -10642,6 +10648,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Equalizer",
       "Equalizer on": "Equalizer aan",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Equalizer uit",
       "Turn on": "Inschakelen",
       "Turn off": "Uitschakelen",
@@ -12436,6 +12443,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Korektor graficzny",
       "Equalizer on": "Korektor włączony",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Korektor wyłączony",
       "Turn on": "Włącz",
       "Turn off": "Wyłącz",
@@ -14327,6 +14335,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Эквалайзер",
       "Equalizer on": "Эквалайзер включён",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Эквалайзер выключен",
       "Turn on": "Включить",
       "Turn off": "Выключить",
@@ -14944,6 +14953,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Ισοσταθμιστής",
       "Equalizer on": "Ισοσταθμιστής ενεργός",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Ισοσταθμιστής ανενεργός",
       "Turn on": "Ενεργοποίηση",
       "Turn off": "Απενεργοποίηση",
@@ -15538,6 +15548,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "Bộ cân bằng âm thanh",
       "Equalizer on": "Bộ cân bằng đang bật",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "Bộ cân bằng đang tắt",
       "Turn on": "Bật",
       "Turn off": "Tắt",
@@ -17473,6 +17484,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
     "panel": {
       "Equalizer": "均衡器",
       "Equalizer on": "均衡器已开启",
+      "{name} Hz": "{name} Hz",
       "Equalizer off": "均衡器已关闭",
       "Turn on": "开启",
       "Turn off": "关闭",
