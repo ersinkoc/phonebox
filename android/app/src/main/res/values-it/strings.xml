@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">Associare con un computer?</string>
     <string name="pair_message">«%1$s» all’indirizzo %2$s (porta %3$d).\n\nVerifica che la finestra di abbinamento sul computer mostri il codice %4$s.\n\nContinua solo se hai avviato l’abbinamento su quel computer.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">Coppia</string>
     <string name="pair_negative">Annulla</string>
     <string name="pair_progress">Abbinamento con %1$s …</string>

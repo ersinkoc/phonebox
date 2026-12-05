@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">จับคู่กับคอมพิวเตอร์หรือไม่</string>
     <string name="pair_message">“%1$s” ที่ %2$s (พอร์ต %3$d)\n\nตรวจสอบว่าหน้าต่างจับคู่บนคอมพิวเตอร์แสดงรหัส %4$s\n\nดำเนินการต่อเฉพาะเมื่อคุณเริ่มการจับคู่จากคอมพิวเตอร์เครื่องนั้น</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">จับคู่</string>
     <string name="pair_negative">ยกเลิก</string>
     <string name="pair_progress">กำลังจับคู่กับ %1$s…</string>

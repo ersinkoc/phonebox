@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">컴퓨터와 페어링할까요?</string>
     <string name="pair_message">‘%1$s’, 주소 %2$s(포트 %3$d).\n\n컴퓨터의 페어링 창에 코드 %4$s가 표시되는지 확인하세요.\n\n해당 컴퓨터에서 페어링을 시작한 경우에만 계속하세요.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">페어링</string>
     <string name="pair_negative">취소</string>
     <string name="pair_progress">%1$s에 페어링하는 중…</string>

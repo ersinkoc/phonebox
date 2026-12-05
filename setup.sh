@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # PhoneBox setup for Linux and macOS: installs the latest release, everything it needs, and the phone app.
 #
-#   curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash -s -- --no-phone
+#   curl -fsSL https://raw.githubusercontent.com/juandf/PhoneDeck/main/setup.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/juandf/PhoneDeck/main/setup.sh | bash -s -- --no-phone
 #
 # Run it as yourself, not with sudo: it asks for sudo only to install packages, and asks first.
 # Running it again updates PhoneBox or repairs the installation; settings are kept.
@@ -18,7 +18,7 @@
 #   --dry-run           download and check everything, show what would happen, change nothing
 set -euo pipefail
 
-repo="ersinkoc/phonebox"
+repo="juandf/PhoneDeck"
 package="net.oxog.phonebox.deskpanel"
 settings_url="http://127.0.0.1:8765"
 
@@ -79,9 +79,16 @@ download_text() { # download_text url -> stdout
   else wget -q --https-only -U phonebox-setup -O - "$1"; fi
 }
 
+local_key() { # the agent's local key (every local request needs it), from its owner-only settings folder
+  if [ "$(uname -s)" = Darwin ]; then f="$HOME/Library/Application Support/PhoneBox/local-key"
+  else f="${XDG_CONFIG_HOME:-$HOME/.config}/PhoneBox/local-key"; fi
+  [ -r "$f" ] && tr -d '\n\r ' < "$f" || true
+}
+
 local_up() { # is the agent answering on this computer?
-  if have curl; then curl -fsS --max-time 2 "$settings_url/api/info" >/dev/null 2>&1
-  else wget -q -T 2 -O /dev/null "$settings_url/api/info" 2>/dev/null; fi
+  k="$(local_key)"
+  if have curl; then curl -fsS --max-time 2 -H "Authorization: Bearer $k" "$settings_url/api/info" >/dev/null 2>&1
+  else wget -q -T 2 --header="Authorization: Bearer $k" -O /dev/null "$settings_url/api/info" 2>/dev/null; fi
 }
 
 sha256_of() {
@@ -664,8 +671,9 @@ main() {
     done
     if [ "$up" = 1 ]; then
       ok "PhoneBox is running: settings at $settings_url"
-      if [ "$os" = osx ]; then open "$settings_url" >/dev/null 2>&1 || true
-      elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && have xdg-open; then (xdg-open "$settings_url" >/dev/null 2>&1 &) || true; fi
+      open_url="$settings_url/?key=$(local_key)"
+      if [ "$os" = osx ]; then open "$open_url" >/dev/null 2>&1 || true
+      elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && have xdg-open; then (xdg-open "$open_url" >/dev/null 2>&1 &) || true; fi
     else
       caution "The agent did not answer. Its log: $(dirname "$app")/agent.log"
     fi

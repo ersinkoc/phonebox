@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">Asociezi telefonul cu un computer?</string>
     <string name="pair_message">„%1$s” la %2$s (portul %3$d).\n\nVerifică dacă fereastra de asociere a computerului arată codul %4$s.\n\nContinuă doar dacă ai pornit asocierea pe acel computer.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">Asociază</string>
     <string name="pair_negative">Anulează</string>
     <string name="pair_progress">Se asociază cu %1$s…</string>

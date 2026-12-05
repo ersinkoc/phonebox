@@ -30,6 +30,8 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle   # the Gradle distribution and dependencies, so a download hiccup does not fail the build
+      # the wrapper jar runs on every build: it must be one Gradle published, not one changed in a pull request
+      - uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - name: Check Android API compatibility and build debug APK
         working-directory: android
         run: |
@@ -194,15 +196,21 @@ jobs:
         run: |
           chmod +x out/PhoneBoxAgent
           out/PhoneBoxAgent > agent.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/api/state > state.json && break; sleep 1; done
+          # every local request needs the agent's local key, which it writes next to its settings on start
+          if [ "$RUNNER_OS" = macOS ]; then key_file="$HOME/Library/Application Support/PhoneBox/local-key"; else key_file="${XDG_CONFIG_HOME:-$HOME/.config}/PhoneBox/local-key"; fi
+          api() { curl -sf -H "Authorization: Bearer $(tr -d '\n\r ' < "$key_file" 2>/dev/null)" "http://127.0.0.1:8765$1"; }
+          for i in $(seq 1 30); do api /api/state > state.json && break; sleep 1; done
           sleep 4
-          curl -sf http://127.0.0.1:8765/api/state > state.json
-          curl -sf "http://127.0.0.1:8765/api/procs?top=3" > /dev/null; sleep 4
-          curl -sf "http://127.0.0.1:8765/api/procs?top=3" > procs.json
+          api /api/state > state.json
+          api "/api/procs?top=3" > /dev/null; sleep 4
+          api "/api/procs?top=3" > procs.json
           cat agent.log
           head -c 700 state.json; echo
           head -c 500 procs.json; echo
-          curl -sf http://127.0.0.1:8765/api/info; echo
+          api /api/info; echo
+          # and nothing answers on the local port without the key
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/state)
+          echo "local port without a key: $code"; test "$code" = 401
           # the phone's USB port (named in the ready line) answers nothing without the app's key
           usb_port=$(sed -n 's/.*phone USB port \([0-9][0-9]*\).*/\1/p' agent.log | head -n 1)
           test -n "$usb_port"

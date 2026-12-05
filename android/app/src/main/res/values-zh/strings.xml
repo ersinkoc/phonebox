@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">要与电脑配对吗？</string>
     <string name="pair_message">电脑「%1$s」，地址 %2$s（端口 %3$d）。\n\n请确认电脑上的配对码为 %4$s。\n\n请只在由你从这台电脑发起配对时继续。</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">配对</string>
     <string name="pair_negative">取消</string>
     <string name="pair_progress">正在与 %1$s 配对…</string>

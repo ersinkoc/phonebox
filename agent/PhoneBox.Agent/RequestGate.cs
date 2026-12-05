@@ -15,9 +15,31 @@ namespace PhoneBox.Agent;
 /// </summary>
 /// <param name="lanPort">The Wi-Fi listener's port, or null when the agent did not open one.</param>
 /// <param name="spotifyCallback">True for the browser's return from the Spotify sign-in, which a foreign site starts.</param>
+/// <param name="localKey">The local port's key (see <see cref="LocalKey"/>); null only in tests that predate it.</param>
+/// <param name="phoneKeys">The paired phones' own Wi-Fi keys (see <see cref="PhoneKeys"/>); null only in tests that predate them.</param>
 internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink usb, int? lanPort, ConfigStore config,
-    Func<HttpContext, bool> spotifyCallback, ILogger log)
+    Func<HttpContext, bool> spotifyCallback, ILogger log, string? localKey = null, PhoneKeys? phoneKeys = null, bool socket = false)
 {
+    /// <summary>
+    /// Local paths that need no key: the hooks of the coding agents (they only put a card on the phone and wait for its
+    /// answer; the answer itself needs the key), the settings page's static files and the Spotify sign-in's return.
+    /// </summary>
+    internal static bool OpenLocally(string method, PathString path) =>
+        path.StartsWithSegments("/api/hooks")
+        || (HttpMethods.IsGet(method) && (path == "/favicon.ico" || path.StartsWithSegments("/panel")));
+
+    /// <summary>The key a local request carries: the settings page's cookie, or a Bearer header (scripts).</summary>
+    internal static bool HasLocalKey(HttpRequest req, string key) =>
+        LocalKey.Equal(req.Cookies[LocalKey.Cookie], key)
+        || (req.Headers.Authorization.ToString() is { } auth && auth.StartsWith("Bearer ", StringComparison.Ordinal) && LocalKey.Equal(auth[7..], key));
+
+    /// <summary>
+    /// A connection through the owner-only Unix socket (the coding-agent hooks on macOS and Linux): Kestrel gives such a
+    /// connection no IP addresses, which every TCP connection has. Only while the agent listens on the socket.
+    /// </summary>
+    private bool ThroughSocket(HttpContext ctx) =>
+        socket && ctx.Connection.LocalIpAddress is null && ctx.Connection.RemoteIpAddress is null && ctx.Connection.LocalPort == 0;
+
     /// <summary>
     /// True when the request came from the iOS companion app, either by the explicit <c>X-PhoneBox-Platform: ios</c>
     /// header or by an Apple device identifier in <c>X-PhoneBox-Model</c> (for builds before the platform header existed).
@@ -56,7 +78,7 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         if (!isHttps) return false;
         if (port == usb.Port) return usb.Authorize(method, path, origin, authorization) == UsbLink.Access.Allowed;
         if (lanPort is { } wifi && port == wifi)
-            return Lan.AuthorizeRequest(config.Get().Lan, method, path, origin, authorization, null) == Lan.LanAccess.Phone;
+            return Lan.AuthorizeRequest(config.Get().Lan, method, path, origin, authorization, null, phoneKeys is null ? null : phoneKeys.Match, out _) == Lan.LanAccess.Phone;
         return false;
     }
 
@@ -78,13 +100,21 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
             // The phone's key opens the panel API; the separate webhook key opens only the webhook endpoints, in a header
             // or, for senders that cannot set headers, in ?token= (URLs end up in logs, so it must not be the phone's key).
             var lan = config.Get().Lan;
+            if (!Lan.PrivateInterface(ctx.Connection.LocalIpAddress))
+            {
+                ctx.Abort();
+                return;
+            }
             var access = Lan.AuthorizeRequest(lan, ctx.Request.Method, ctx.Request.Path, origin,
-                ctx.Request.Headers.Authorization, ctx.Request.Query["token"]);
+                ctx.Request.Headers.Authorization, ctx.Request.Query["token"], phoneKeys is null ? null : phoneKeys.Match, out var paired);
             if (access == Lan.LanAccess.Denied)
             {
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
+            // the phone is the one its key belongs to, whatever device id its request names: one paired phone cannot
+            // reach the pages and widgets another phone's layout has
+            if (paired is not null) ctx.Request.Headers["X-PhoneBox-Device"] = paired;
             if (access is Lan.LanAccess.PairingClaim or Lan.LanAccess.Webhook)
             {
                 // pairing claims and webhooks must not touch phone registry, app version or "phone connected" updates
@@ -92,6 +122,15 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                     ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 1024;
                 ctx.Response.Headers.CacheControl = "no-store";
                 await next();
+                return;
+            }
+        }
+        else if (ThroughSocket(ctx))
+        {
+            // the owner-only socket: only this user's programs can connect, and only to the local API
+            if (IsBridgePath(ctx.Request.Path) || origin != "")
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
         }
@@ -103,6 +142,32 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                 || (!spotifyCallback(ctx) && BrowserGuard.IsForeign(ctx.Request.Headers["Sec-Fetch-Site"], ctx.Request.Headers["Sec-Fetch-Mode"], ctx.Request.Method, ctx.Request.Path)))
             {
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+            if (localKey is { } key && !spotifyCallback(ctx) && !OpenLocally(ctx.Request.Method, ctx.Request.Path) && !HasLocalKey(ctx.Request, key))
+            {
+                // the settings page opened with its key (tray, menu bar, a second start): keep it as a cookie, then drop it
+                // from the address so it is not left in the history or shown on screen
+                if (HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Path == "/" && LocalKey.Equal(ctx.Request.Query["key"], key))
+                {
+                    ctx.Response.Cookies.Append(LocalKey.Cookie, key, new CookieOptions
+                    {
+                        HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", IsEssential = true,
+                        Expires = DateTimeOffset.UtcNow.AddYears(1),
+                    });
+                    ctx.Response.Headers.CacheControl = "no-store";
+                    ctx.Response.Redirect("/");
+                    return;
+                }
+                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                ctx.Response.Headers.CacheControl = "no-store";
+                if (HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Path == "/")
+                {
+                    ctx.Response.ContentType = "text/html; charset=utf-8";
+                    await ctx.Response.WriteAsync("<!doctype html><meta charset=utf-8><title>PhoneDeck</title>"
+                        + "<p style='font:16px system-ui;margin:2em'>Abre los ajustes de PhoneDeck desde su icono en la barra de men&uacute;s "
+                        + "(o vuelve a abrir la aplicaci&oacute;n). Esta direcci&oacute;n necesita la llave local.</p>");
+                }
                 return;
             }
         }

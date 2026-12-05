@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">Spárovat s počítačem?</string>
     <string name="pair_message">„%1$s“ na adrese %2$s (port %3$d).\n\nOvěřte, že se v párovacím okně na počítači zobrazuje kód %4$s.\n\nPokračujte pouze v případě, že jste párování zahájili na tomto počítači.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">Spárovat</string>
     <string name="pair_negative">Zrušit</string>
     <string name="pair_progress">Párování s %1$s…</string>

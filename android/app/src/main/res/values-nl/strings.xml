@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">Koppelen met een computer?</string>
     <string name="pair_message">‘%1$s’ op %2$s (poort %3$d).\n\nControleer of het koppelvenster op de computer de code %4$s toont.\n\nGa alleen verder als je het koppelen op die computer hebt gestart.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">Paar</string>
     <string name="pair_negative">Annuleren</string>
     <string name="pair_progress">Koppelen met %1$s …</string>

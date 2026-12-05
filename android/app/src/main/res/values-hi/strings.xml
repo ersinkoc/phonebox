@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">कंप्यूटर के साथ पेयर करें?</string>
     <string name="pair_message">“%1$s”, पता %2$s (पोर्ट %3$d)।\n\nपक्का करें कि कंप्यूटर की पेयरिंग विंडो में कोड %4$s दिख रहा है।\n\nकेवल तभी जारी रखें, जब आपने उस कंप्यूटर पर पेयरिंग शुरू की हो।</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">पेयर करें</string>
     <string name="pair_negative">रद्द करें</string>
     <string name="pair_progress">%1$s के साथ पेयर किया जा रहा है…</string>

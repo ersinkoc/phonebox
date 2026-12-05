@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">Створити пару з комп’ютером?</string>
     <string name="pair_message">«%1$s» за адресою %2$s (порт %3$d).\n\nПереконайтеся, що у вікні створення пари на комп’ютері відображається код %4$s.\n\nПродовжуйте, лише якщо ви почали створення пари на цьому комп’ютері.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">Створити пару</string>
     <string name="pair_negative">Скасувати</string>
     <string name="pair_progress">Створення пари з %1$s…</string>

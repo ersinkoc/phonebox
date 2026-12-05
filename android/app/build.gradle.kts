@@ -37,7 +37,11 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Without a release keystore the APK stays unsigned instead of quietly getting the debug key, which anyone can
+            // have: a debug-signed "release" could be replaced by any other debug-signed build. A local test build can
+            // opt in with PHONEBOX_ALLOW_DEBUG_SIGNING=true.
+            signingConfig = signingConfigs.findByName("release")
+                ?: if (signingValue("PHONEBOX_ALLOW_DEBUG_SIGNING") == "true") signingConfigs.getByName("debug") else null
         }
     }
 

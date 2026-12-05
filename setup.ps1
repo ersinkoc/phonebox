@@ -5,11 +5,11 @@
 .DESCRIPTION
   Run it from a normal PowerShell window (not "Run as administrator"):
 
-    irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
+    irm https://raw.githubusercontent.com/juandf/PhoneDeck/main/setup.ps1 | iex
 
   With options:
 
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1))) -NoPhone
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/juandf/PhoneDeck/main/setup.ps1))) -NoPhone
 
   What it does, asking first before anything outside the PhoneBox folders:
     1. Checks this PC (Windows 10/11 x64 or Windows 11 ARM64) and finds the latest PhoneBox release.
@@ -48,7 +48,7 @@ param(
     [switch]$AllowAdministrator
 )
 
-$Repo = 'ersinkoc/phonebox'
+$Repo = 'juandf/PhoneDeck'
 $Package = 'net.oxog.phonebox.deskpanel'
 $SettingsUrl = 'http://127.0.0.1:8765'
 
@@ -533,11 +533,20 @@ function Install-PhoneBox {
             $up = $false
             for ($i = 0; $i -lt 30 -and -not $up -and -not $blocked; $i++) {
                 Start-Sleep -Milliseconds 700
-                try { Invoke-RestMethod -UseBasicParsing "$SettingsUrl/api/info" -TimeoutSec 2 | Out-Null; $up = $true } catch { }
+                try {
+                    $keyFile = Join-Path $env:APPDATA 'PhoneBox\local-key'
+                    $headers = @{}
+                    if (Test-Path $keyFile) { $headers['Authorization'] = 'Bearer ' + (Get-Content $keyFile -Raw).Trim() }
+                    Invoke-RestMethod -UseBasicParsing "$SettingsUrl/api/info" -Headers $headers -TimeoutSec 2 | Out-Null; $up = $true
+                } catch { }
             }
             if ($up) {
                 Write-Ok "PhoneBox is running: settings at $SettingsUrl (also from the tray icon)"
-                try { Start-Process $SettingsUrl } catch { }
+                try {
+                    $keyFile = Join-Path $env:APPDATA 'PhoneBox\local-key'
+                    $open = if (Test-Path $keyFile) { "$SettingsUrl/?key=" + (Get-Content $keyFile -Raw).Trim() } else { $SettingsUrl }
+                    Start-Process $open
+                } catch { }
             } elseif ($blocked) {
                 # explained above
             } elseif (-not (Test-Path $exe)) {

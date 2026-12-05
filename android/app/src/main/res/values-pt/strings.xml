@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">Emparelhar com um computador?</string>
     <string name="pair_message">«%1$s» em %2$s (porta %3$d).\n\nVerifique se a janela de emparelhamento no computador apresenta o código %4$s.\n\nContinue apenas se tiver iniciado o emparelhamento nesse computador.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">Par</string>
     <string name="pair_negative">Cancelar</string>
     <string name="pair_progress">Emparelhamento com %1$s …</string>

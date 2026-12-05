@@ -1251,6 +1251,9 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label data-i18n="s.wifi.addresses">Addresses offered to the phone</label><div id="lanHosts" class="hint">—</div></div>
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
+        <h4 style="margin:16px 0 6px">Teléfonos con acceso por Wi-Fi</h4>
+        <p class="hint" style="margin:0 0 8px">Cada teléfono tiene su propia llave. Quita el acceso a uno si lo pierdes o ya no lo usas; los demás siguen emparejados.</p>
+        <div id="lanPhones"><p class="hint">Ningún teléfono emparejado por Wi-Fi.</p></div>
       </div>
       <div class="card" data-status="updates.auto" data-area="system">
         <h3 data-i18n="s.updates.title">Updates</h3>
@@ -2868,7 +2871,7 @@ function optionField(w, o, onValChange) {
         h('li', {}, link('https://github.com/NemesisRE/kiosk-mode', 'kiosk-mode'), ' — ', t('s.hadash.kioskWhat')),
         h('li', {}, h('pre', { style: { margin: '2px 0', userSelect: 'all' } }, FRAME_SETTING), t('s.hadash.frameWhat')));
       return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))), custom, status, opens,
-        h('div', { class: 'hint' }, t('s.hadash.help'), needs, link('https://github.com/ersinkoc/phonebox/blob/main/docs/HOME-ASSISTANT.md', t('s.hadash.guide'))));
+        h('div', { class: 'hint' }, t('s.hadash.help'), needs, link('https://github.com/juandf/PhoneDeck/blob/main/docs/HOME-ASSISTANT.md', t('s.hadash.guide'))));
     }
     case 'steam-games': return steamGamesEditor(w, o, set);
     case 'plex-playlists': return plexPlaylistsEditor(w, o, set);
@@ -3130,6 +3133,25 @@ async function pairOverWifi() {
   tick();
   onModalClose = () => { pairAttempt++; clearInterval(timer); cancel(); };
   $('modal').hidden = false;
+}
+
+// ---------------------------------------------------------------- phones paired over Wi-Fi (one key each)
+async function loadLanPhones() {
+  let list = [];
+  try { list = (await (await fetch('/api/lan/phones')).json()).phones || []; } catch (_) { return; }
+  if (!list.length) { $('lanPhones').replaceChildren(h('p', { class: 'hint' }, 'Ningún teléfono emparejado por Wi-Fi.')); return; }
+  const when = (ms) => ms ? new Date(ms).toLocaleString() : '—';
+  $('lanPhones').replaceChildren(...list.map((ph) => {
+    const name = cfg.phones?.find((x) => x.id === ph.device)?.name || ph.model || ph.device;
+    return h('div', { class: 'row', style: { marginBottom: '6px' } },
+      h('span', {}, name),
+      h('span', { class: 'hint' }, `emparejado ${when(ph.created)}${ph.lastUsed ? ' · último uso ' + when(ph.lastUsed) : ''}`),
+      h('button', { class: 'btn sm', onclick: async () => {
+        if (!confirm(`¿Quitar el acceso por Wi-Fi de «${name}»? Tendrá que emparejarse de nuevo.`)) return;
+        try { await fetch('/api/lan/phones/' + encodeURIComponent(ph.device), { method: 'DELETE' }); } catch (_) {}
+        loadLanPhones();
+      } }, 'Quitar acceso'));
+  }));
 }
 
 // ---------------------------------------------------------------- phones
@@ -5472,7 +5494,7 @@ function fillDefaults() {
   cfg.libreHardwareMonitorPort ??= 8085;
   cfg.nvidiaSmi ??= true;
   cfg.batteries ??= { corsair: false };
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: false, repo: 'juandf/PhoneDeck' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
@@ -5509,7 +5531,7 @@ async function load({ keepView = false } = {}) {
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
   // get back to a clean state
   saved = JSON.stringify(cfg);
-  changed(); loadInfo(); loadPhones();
+  changed(); loadInfo(); loadPhones(); loadLanPhones();
   // the Appearance and Control Deck cards are drawn by their editors, so the index is rebuilt once they exist
   buildIndex({ keepView }); route({ keepView });
 }
@@ -5575,7 +5597,7 @@ $('openPhone').onclick = async () => {
 $('cityBtn').onclick = searchCity;
 function renderUpdate(u) {
   const s = u.status;
-  $('updRepo').textContent = cfg.updates?.repo || 'ersinkoc/phonebox';
+  $('updRepo').textContent = cfg.updates?.repo || 'juandf/PhoneDeck';
   const line = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
   $('updInfo').replaceChildren(
     ...line(t('s.adv.agent'), s.agentVersion + (s.agentUpdate ? ` → ${s.latest}` : ' ' + t('s.adv.upToDate')) + (u.installed ? '' : ' · ' + t('s.adv.notInstalledCopy'))),
@@ -5700,7 +5722,10 @@ async function openChangelog() {
   if (older) body.append(h('p', { class: 'hint' }, h('a', { href: older, target: '_blank', rel: 'noopener noreferrer' }, t('s.upd.changelogOlder'))));
 }
 $('updChangelog').onclick = openChangelog;
-$('lanRegen').onclick = () => {
+$('lanRegen').onclick = async () => {
+  // every phone's own key stops working now; the old shared key is replaced on save as before
+  try { await fetch('/api/lan/phones', { method: 'DELETE' }); } catch (_) {}
+  loadLanPhones();
   cfg.lan = { ...(cfg.lan || {}), token: '' };
   changed();
   toast(t('s.js.newPairKey'));

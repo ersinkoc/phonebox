@@ -10,6 +10,13 @@ with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
  config.write_text(json.dumps({'deviceSerial':'__smoke_no_device__','updates':{'auto':False},'claude':{'phoneApprovals':False},'pages':[{'template':'home'}],'rules':[],'shortcuts':[{'id':'smoke-art','label':'Art','cmd':'builtin:lock'}],'steam':{'enabled':False,'apiKey':'smoke-steam-key'},'lan':{'enabled':False,'token':'smoke-lan-key','webhookToken':'smoke-webhook-key'},'homeAssistant':{'token':'smoke-ha-token'},'discord':{'enabled':False,'clientSecret':'smoke-discord-secret'},'mqtt':{'enabled':False,'host':'broker.invalid','username':'smoke-mqtt-user','password':'smoke-mqtt-password','subscriptions':[{'topic':'smoke/secret-topic/+','key':'smoke-key'}],'actions':[{'id':'smoke-door','kind':'button','topic':'smoke/secret-action','payload':'smoke-secret-payload'}]}}))
  # A Windows helper may briefly inherit the agent's log handle. Keep capture outside the config directory
  # and let the temporary file's delete-on-close semantics handle it without masking configuration cleanup errors.
+ # every local request needs the agent's local key, which it writes next to its settings on start (LocalKey.cs)
+ class LocalKey(urllib.request.BaseHandler):
+  def http_request(self,req):
+   key=pathlib.Path(work)/'local-key'
+   if req.full_url.startswith(base) and not req.has_header('Authorization') and key.exists():req.add_unredirected_header('Authorization','Bearer '+key.read_text().strip())
+   return req
+ urllib.request.install_opener(urllib.request.build_opener(LocalKey()))
  with tempfile.TemporaryFile(mode='w+b') as log:
   proc=subprocess.Popen([str(exe),'--config',str(config),'--port',str(args.port)],stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
   def get(path):return json.load(urllib.request.urlopen(base+path,timeout=3))

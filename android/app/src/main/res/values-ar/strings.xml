@@ -2,6 +2,8 @@
 <resources>
     <string name="pair_title">هل تريد الاقتران بكمبيوتر؟</string>
     <string name="pair_message">«⁨%1$s⁩» على العنوان ⁦%2$s⁩ (المنفذ ⁦%3$d⁩).\n\nتحقّق من أن نافذة الاقتران على الكمبيوتر تعرض الرمز ⁦%4$s⁩.\n\nتابع فقط إذا بدأت الاقتران على ذلك الكمبيوتر.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_type_check">AB12 CD34</string>
     <string name="pair_positive">اقتران</string>
     <string name="pair_negative">إلغاء</string>
     <string name="pair_progress">جارٍ الاقتران بـ ⁨%1$s⁩…</string>

@@ -3,7 +3,12 @@ namespace PhoneBox.Agent;
 /// <summary>A separate local port allows development checks beside an installed agent.</summary>
 public sealed record AgentEndpoint(int Port = 8765)
 {
-    public string SettingsUrl => $"http://127.0.0.1:{Port}/";
+    /// <summary>The local key (see <see cref="PhoneBox.Agent.LocalKey"/>), once the agent has read it.</summary>
+    public string? LocalKey { get; init; }
+    /// <summary>The settings page's address without the key: for logs and messages.</summary>
+    public string BaseUrl => $"http://127.0.0.1:{Port}/";
+    /// <summary>The address that opens the settings page: carries the key, so it is only handed to the browser.</summary>
+    public string SettingsUrl => LocalKey is { } key ? $"{BaseUrl}?key={key}" : BaseUrl;
     public string MutexName => Port == 8765 ? @"Local\PhoneBox.Agent" : $@"Local\PhoneBox.Agent.{Port}";
 
     public static AgentEndpoint FromArgs(string[] args)
