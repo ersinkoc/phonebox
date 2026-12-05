@@ -195,19 +195,25 @@ test('on the night screen the Wake button wears the night colours and drifts wit
   const night = await button(page).evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]);
   expect(night[0]).not.toBe(day);
   expect(night).toEqual(['rgba(0, 0, 0, 0)', 'rgb(74, 58, 51)']);
-  // pixel shift on: the button moves by the night clock's offset
-  const before = await page.locator('#wake').boundingBox();
+  // pixel shift on: the button moves by the night clock's offset. CSS transitions run on real time, not the test's
+  // clock, so they are turned off to measure where it ends up
+  await page.addStyleTag({ content: '#wake { transition: none !important; }' });
   await page.evaluate(() => {
     document.body.classList.add('shifted');
+    document.documentElement.style.setProperty('--night-x', '0vmin');
+    document.documentElement.style.setProperty('--night-y', '0vmin');
+  });
+  const before = await page.locator('#wake').boundingBox();
+  await page.evaluate(() => {
     document.documentElement.style.setProperty('--night-x', '4vmin');
     document.documentElement.style.setProperty('--night-y', '-3vmin');
   });
-  // CSS transitions run on real time, not the test's clock: measure where it ends up
-  await page.addStyleTag({ content: '#wake { transition: none !important; }' });
   const vmin = await page.evaluate(() => Math.min(innerWidth, innerHeight) / 100);
   const after = await page.locator('#wake').boundingBox();
   expect(after.x - before.x).toBeCloseTo(4 * vmin, 0);
   expect(after.y - before.y).toBeCloseTo(-3 * vmin, 0);
+  // the largest step to the right (4 vmin) still leaves it on the screen
+  expect(after.x + after.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
 });
 
 test('in the White theme the night Wake button is still in the night colours', async ({ page }) => {
