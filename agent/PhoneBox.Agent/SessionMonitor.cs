@@ -356,6 +356,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     // A transcript is one chat's whole history and grows without bound; only its last record and the record that
     // names the cwd are ever parsed. A file above this is not one WorkBuddy wrote in three hours.
     private const long MaxWorkBuddyTranscriptBytes = 512L * 1024 * 1024;
+    // The most of a transcript's end that is read to find its last whole record. A last record bigger than this (a huge
+    // tool result) leaves the chat unlisted until a smaller one follows: this read runs on the two-second frame, so it
+    // must not hold hundreds of megabytes.
+    private const long MaxWorkBuddyTranscriptTailBytes = 8L * 1024 * 1024;
     // ~/.workbuddy/projects holds one folder per workspace ever opened, and only the recent ones can hold a chat that
     // is still running. The listing is capped so one machine's whole history costs a stat rather than a walk; the
     // folders are sorted newest first, which is the order that spends the cap on the chats that could be live.
@@ -521,10 +525,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 doc.Dispose();
             }
             // the whole tail held no record: grow the read, or give up when the file is already all here
-            if (take >= length || take >= MaxWorkBuddyTranscriptBytes) return null;
+            if (take >= length || take >= MaxWorkBuddyTranscriptTailBytes) return null;
             // clamped to what an int address space and the file can carry: a transcript near the cap must not
             // overflow the next read into a negative length
-            take = (int)Math.Min(Math.Min(length, MaxWorkBuddyTranscriptBytes), (long)take * 4);
+            take = (int)Math.Min(Math.Min(length, MaxWorkBuddyTranscriptTailBytes), (long)take * 4);
         }
     }
 

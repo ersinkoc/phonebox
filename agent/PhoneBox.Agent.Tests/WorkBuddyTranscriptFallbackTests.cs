@@ -176,4 +176,26 @@ public sealed class WorkBuddyTranscriptFallbackTests : IDisposable
     {
         try { Directory.Delete(_home, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>A long chat's transcript is bigger than the tail that is read, and it is still listed: only its end is read.</summary>
+    [Fact]
+    public void ALongTranscriptIsListedFromItsEnd()
+    {
+        var id = "11111111-2222-3333-4444-555555555555";
+        var filler = Record("tool_result", @"D:\work\long", ",\"output\":\"" + new string('x', 1024 * 1024) + "\"");
+        var records = Enumerable.Repeat(filler, 10).Append(Record("message", @"D:\work\long")).ToArray();
+        Write("d-work-long", id, _now - 30_000, records);
+        Assert.Equal("workbuddy:" + id, Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now)).Id);
+    }
+
+    /// <summary>A last record bigger than the tail read (a huge tool result) is not chased into hundreds of megabytes on
+    /// the two-second frame: the chat waits until a smaller record follows.</summary>
+    [Fact]
+    public void AHugeLastRecordIsNotReadWhole()
+    {
+        var id = "66666666-7777-8888-9999-000000000000";
+        var huge = Record("tool_result", @"D:\work\huge", ",\"output\":\"" + new string('x', 9 * 1024 * 1024) + "\"");
+        Write("d-work-huge", id, _now - 30_000, huge);
+        Assert.Empty(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+    }
 }
