@@ -1259,6 +1259,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "ПП {n}"
     },
     "catalog": {
+      "Equalizer": "Еквалайзер",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Десятисмуговий еквалайзер для всього, що відтворює цей комп'ютер (Linux з PipeWire).",
       "Swap": "Swap",
       "Swap used": "Використано swap",
       "1": "1",
@@ -2029,6 +2031,12 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ховати, коли немає недавніх сповіщень (сусідні віджети займуть її місце)"
     },
     "panel": {
+      "Equalizer": "Еквалайзер",
+      "Equalizer on": "Еквалайзер увімкнено",
+      "Equalizer off": "Еквалайзер вимкнено",
+      "Turn on": "Увімкнути",
+      "Turn off": "Вимкнути",
+      "The equalizer is available on Linux only": "Еквалайзер доступний лише в Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Немає swap",

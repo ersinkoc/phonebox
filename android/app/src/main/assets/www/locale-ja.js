@@ -1259,6 +1259,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Equalizer": "イコライザー",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "このコンピューターで再生されるすべての音に使える10バンドのイコライザー（PipeWire搭載のLinux）。",
       "Swap": "スワップ",
       "Swap used": "スワップ使用量",
       "1": "1",
@@ -2029,6 +2031,12 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "最近の通知がないときは隠す（隣のウィジェットがその場所を使います）"
     },
     "panel": {
+      "Equalizer": "イコライザー",
+      "Equalizer on": "イコライザー オン",
+      "Equalizer off": "イコライザー オフ",
+      "Turn on": "オンにする",
+      "Turn off": "オフにする",
+      "The equalizer is available on Linux only": "イコライザーはLinuxでのみ利用できます",
       "Swap": "スワップ",
       "SWAP": "スワップ",
       "No swap": "スワップなし",

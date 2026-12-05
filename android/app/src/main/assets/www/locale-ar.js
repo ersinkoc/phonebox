@@ -1259,6 +1259,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "خاص {n}"
     },
     "catalog": {
+      "Equalizer": "المعادل",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "معادل من عشرة نطاقات لكل ما يشغّله هذا الكمبيوتر (Linux مع PipeWire).",
       "Swap": "ذاكرة التبديل",
       "Swap used": "ذاكرة التبديل المستخدمة",
       "1": "1",
@@ -2064,6 +2066,12 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "الإخفاء عند عدم وجود تنبيهات حديثة (تأخذ الأدوات المجاورة مكانه)"
     },
     "panel": {
+      "Equalizer": "المعادل",
+      "Equalizer on": "المعادل قيد التشغيل",
+      "Equalizer off": "المعادل متوقف",
+      "Turn on": "تشغيل",
+      "Turn off": "إيقاف",
+      "The equalizer is available on Linux only": "المعادل متاح على Linux فقط",
       "Swap": "ذاكرة التبديل",
       "SWAP": "ذاكرة التبديل",
       "No swap": "لا توجد ذاكرة تبديل",
