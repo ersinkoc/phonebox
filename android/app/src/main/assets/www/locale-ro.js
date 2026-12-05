@@ -1236,6 +1236,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Marchează ca citit",
       "w.discord.nextPing": "Notificarea următoare",
       "w.discord.unread": "{n} necitite",
+      "w.discord.inVoice": "{n} în canal",
       "w.discord.clear": "Golește",
       "w.discord.dmCount": "MD {n}"
     },
