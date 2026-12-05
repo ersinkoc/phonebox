@@ -117,6 +117,30 @@ test('the text field types what was written and the key row presses its keys, in
   expect(errors).toEqual([]);
 });
 
+test('tapping the microphone next to a draft listens and does not send the draft', async ({ page }) => {
+  await layout(page, { control: true, keys: true });
+  await page.evaluate(() => { window.__hold = true; }); // keeps listening, so nothing is heard and sent
+  await page.locator('.dt-field').fill('draft');
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('.dc-mic')).toHaveClass(/on/);
+  await expect(page.locator('.dt-field')).toHaveValue('draft');
+  expect(await page.evaluate(() => window.__posts)).toEqual([]);
+});
+
+test('a line changed while the one before was on its way stays in the field', async ({ page }) => {
+  await layout(page, { control: true, keys: true });
+  await page.evaluate(() => {
+    const sent = window.fetch; // the agent answers the text late
+    window.fetch = (url, init) => new Promise((r) => setTimeout(r, 400)).then(() => sent(url, init));
+  });
+  await page.locator('.dt-field').fill('first');
+  await page.locator('.dt-field').press('Enter');
+  await page.locator('.dt-field').fill('second');
+  await expect(page.locator('.dc-note')).toHaveText('Typed on the computer');
+  await expect(page.locator('.dt-field')).toHaveValue('second');
+  expect(await page.evaluate(() => window.__posts.map(([url]) => url))).toEqual(['/dictate?widget=test%2Fdc&text=first']);
+});
+
 test('the text field and keys stay on the phone without the switch', async ({ page }) => {
   await layout(page, { keys: true });
   await expect(page.locator('.dc-note')).toContainText('Type the text on the computer');

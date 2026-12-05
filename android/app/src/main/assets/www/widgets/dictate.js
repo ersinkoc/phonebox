@@ -68,9 +68,11 @@ W.dictate = {
         if (sending || !text.trim()) return;
         haptic();
         sending = true;
-        try { if (await send(text)) { field.value = ''; said.textContent = ''; } } finally { sending = false; }
+        // a line changed while this one was on its way stays in the field
+        try { if (await send(text)) { if (field.value === text) field.value = ''; said.textContent = ''; } } finally { sending = false; }
       };
       form.append(field, sendBtn);
+      mic.type = 'button'; // in the form it would otherwise submit: a tap to dictate must not send the draft
       if (can) form.append(mic);
       note.textContent = ''; // the field and the microphone explain themselves; the note is for what happened
 

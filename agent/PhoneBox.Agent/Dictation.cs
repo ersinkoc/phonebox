@@ -66,6 +66,8 @@ public sealed class Dictation(ConfigStore config, ILogger<Dictation> log)
             // the switch can be turned off while this waited for the previous text: decide with the settings of now
             w = PanelWidgets.Find(config.Get(), deviceId, widget, WidgetType);
             if (w?.Bool("control") != true) return (403, "typing was turned off");
+            // and the app in front too: an administrator window may have come to the front meanwhile
+            if (Refused() is { } refusedNow) return refusedNow;
             var enter = w.Bool("enter") == true;
             ct.ThrowIfCancellationRequested();
             // a trailing space keeps the next dictation from running into this one
@@ -98,6 +100,7 @@ public sealed class Dictation(ConfigStore config, ILogger<Dictation> log)
         try
         {
             if (PanelWidgets.Find(config.Get(), deviceId, widget, WidgetType)?.Bool("control") != true) return (403, "typing was turned off");
+            if (Refused() is { } refusedNow) return refusedNow;
             ct.ThrowIfCancellationRequested();
             return SendCombo(combo) ? (200, null) : (500, "the computer refused the key");
         }

@@ -170,6 +170,26 @@ public sealed class DictationTests : IDisposable
     }
 
     [Fact]
+    public async Task AnElevatedAppThatCameToTheFrontDuringTheWaitIsRefused()
+    {
+        var d = Make();
+        var first = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        d.TypeText = (text, _) => { _typed.Add(text); first.TrySetResult(); release.Task.Wait(); return true; };
+        var typing = Task.Run(() => d.TypeAsync(null, "p/d", "one", default));
+        await first.Task;
+        var pressing = d.PressAsync(null, "p/d", "enter", null, default);
+        var waiting = d.TypeAsync(null, "p/d", "two", default);
+        _focused = new("regedit", true); // came to the front while both waited for the first text
+        release.SetResult();
+        await typing;
+        Assert.Equal(409, (await pressing).Status);
+        Assert.Equal(409, (await waiting).Status);
+        Assert.Equal(["one "], _typed);
+        Assert.Empty(_keys);
+    }
+
+    [Fact]
     public async Task ARefusedKeyIsReported()
     {
         var d = Make();
