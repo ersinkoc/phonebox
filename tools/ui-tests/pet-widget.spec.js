@@ -113,3 +113,19 @@ test('with something playing it puts on headphones and listens, and takes them o
   await expect(w).not.toHaveAttribute('data-reason', 'music', { timeout: 8000 });
   await expect.poll(async () => +(await w.locator('.pt-phones').getAttribute('opacity'))).toBe(0);
 });
+
+test('the pet is a button: Enter or Space on it does what a tap does', async ({ page }) => {
+  await layout(page, [{ id: 'p', title: 'P', enabled: true, widgets: [pet('a', QUIET)] }]);
+  const w = page.locator('.w-pet');
+  const svg = w.locator('.pet-svg');
+  await expect(svg).toHaveAttribute('role', 'button');
+  await expect(svg).toHaveAttribute('aria-label', /.+/);
+  await svg.focus();
+  await page.keyboard.press('Enter');
+  await expect(w).toHaveAttribute('data-reason', 'touch');
+  await expect(w).toHaveAttribute('data-reason', 'free', { timeout: 4000 });
+  const scroll = await page.evaluate(() => document.scrollingElement.scrollTop);
+  await page.keyboard.press(' ');
+  await expect(w).toHaveAttribute('data-reason', 'touch');
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(scroll);
+});

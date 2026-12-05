@@ -30,7 +30,7 @@ const FACES = {
 const face = (mood) => ({ ...BASE, ...(FACES[mood] || {}) });
 
 // The drawing has no text from settings, the agent or the network: a fixed template, filled in with setAttribute.
-const TEMPLATE = `<svg class="pet-svg" viewBox="10 46 180 138" preserveAspectRatio="xMidYMid meet" role="img">
+const TEMPLATE = `<svg class="pet-svg" viewBox="10 46 180 138" preserveAspectRatio="xMidYMid meet" role="button" tabindex="0">
 <defs><radialGradient cx="38%" cy="30%" r="75%"><stop offset="0"/><stop offset=".55"/><stop offset="1"/></radialGradient></defs>
 <ellipse class="pt-shadow" cx="100" cy="172" rx="52" ry="7" fill="#000" opacity=".3"/>
 <g class="pt-body"><path class="pt-drip"/><path class="pt-blob"/>
@@ -292,16 +292,21 @@ W.pet = {
       gazeUntil = Date.now() + 1200;
     };
     let down = false;
-    svg.addEventListener('pointerdown', (e) => {
-      down = true;
+    // a tap, or Enter or Space on the focused pet: the same squish and face
+    const poke = () => {
       haptic();
       squishV += 4.5;
-      gazeAt(e);
       const r = Math.random();
       touchMood = mood === 'sleepy' ? 'surprised' : r < 0.5 ? 'happy' : r < 0.8 ? 'love' : 'surprised';
       touchAt = Date.now();
       decide();
       kick(true);
+    };
+    svg.addEventListener('pointerdown', (e) => { down = true; gazeAt(e); poke(); });
+    svg.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault(); // Space would scroll
+      if (!e.repeat) poke();
     });
     svg.addEventListener('pointermove', (e) => { if (down) gazeAt(e); });
     const up = () => { down = false; };

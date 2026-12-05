@@ -2330,7 +2330,8 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
 /* Pet: the slime fills the card; touch-action stays as it is so a swipe still turns the page */
 .w-pet { padding: 4px; display: flex; }
 .w-pet .pet-svg { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; overflow: visible; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  -webkit-tap-highlight-color: transparent; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.w-pet .pet-svg:focus-visible { outline: 2px solid var(--accent, #38bdf8); outline-offset: -2px; border-radius: 12px; }
 .w-pet .pt-zzz { font-family: system-ui, sans-serif; font-weight: 700; }
 
 

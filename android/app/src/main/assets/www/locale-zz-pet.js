@@ -14,7 +14,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI'a tepki ver",
       "React to AI quotas": "Yapay zekâ kotalarına tepki ver",
       "React to sound playing (music, podcasts, videos)": "Çalan sese tepki ver (müzik, podcast, video)",
-      "Fall asleep after (minutes without a tap)": "Şu süreden sonra uyu (dokunulmayan dakika)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Şu süreden sonra uyu (sessiz dakika: dokunuş yok, tepki verecek bir şey yok)"
     }
   },
   "de": {
@@ -29,7 +29,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Auf GitHub CI reagieren",
       "React to AI quotas": "Auf KI-Kontingente reagieren",
       "React to sound playing (music, podcasts, videos)": "Auf laufenden Ton reagieren (Musik, Podcasts, Videos)",
-      "Fall asleep after (minutes without a tap)": "Einschlafen nach (Minuten ohne Berührung)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Einschlafen nach (ruhigen Minuten: keine Berührung und nichts, worauf es reagiert)"
     }
   },
   "fr": {
@@ -44,7 +44,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Réagir à GitHub CI",
       "React to AI quotas": "Réagir aux quotas d'IA",
       "React to sound playing (music, podcasts, videos)": "Réagir au son en cours (musique, podcasts, vidéos)",
-      "Fall asleep after (minutes without a tap)": "S'endormir après (minutes sans toucher)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "S'endormir après (minutes calmes : aucun toucher et rien à quoi réagir)"
     }
   },
   "es": {
@@ -59,7 +59,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reaccionar a GitHub CI",
       "React to AI quotas": "Reaccionar a las cuotas de IA",
       "React to sound playing (music, podcasts, videos)": "Reaccionar al audio que suena (música, pódcasts, vídeos)",
-      "Fall asleep after (minutes without a tap)": "Dormirse tras (minutos sin tocarla)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormirse tras (minutos de calma: sin tocarla y sin nada a lo que reaccionar)"
     }
   },
   "it": {
@@ -74,7 +74,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagisci a GitHub CI",
       "React to AI quotas": "Reagisci alle quote di IA",
       "React to sound playing (music, podcasts, videos)": "Reagisci all'audio in riproduzione (musica, podcast, video)",
-      "Fall asleep after (minutes without a tap)": "Addormentati dopo (minuti senza tocco)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Addormentati dopo (minuti tranquilli: nessun tocco e niente a cui reagire)"
     }
   },
   "pt": {
@@ -89,7 +89,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagir ao GitHub CI",
       "React to AI quotas": "Reagir às quotas de IA",
       "React to sound playing (music, podcasts, videos)": "Reagir ao som a tocar (música, podcasts, vídeos)",
-      "Fall asleep after (minutes without a tap)": "Adormecer após (minutos sem toque)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adormecer após (minutos calmos: sem toque e sem nada a que reagir)"
     }
   },
   "pt-BR": {
@@ -104,7 +104,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagir ao GitHub CI",
       "React to AI quotas": "Reagir às cotas de IA",
       "React to sound playing (music, podcasts, videos)": "Reagir ao som tocando (música, podcasts, vídeos)",
-      "Fall asleep after (minutes without a tap)": "Dormir depois de (minutos sem toque)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormir depois de (minutos tranquilos: sem toque e sem nada a que reagir)"
     }
   },
   "ro": {
@@ -119,7 +119,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reacționează la GitHub CI",
       "React to AI quotas": "Reacționează la cotele AI",
       "React to sound playing (music, podcasts, videos)": "Reacționează la sunetul redat (muzică, podcasturi, videoclipuri)",
-      "Fall asleep after (minutes without a tap)": "Adoarme după (minute fără atingere)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adoarme după (minute liniștite: fără atingere și nimic la care să reacționeze)"
     }
   },
   "nl": {
@@ -134,7 +134,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reageren op GitHub CI",
       "React to AI quotas": "Reageren op AI-quota",
       "React to sound playing (music, podcasts, videos)": "Reageren op geluid dat speelt (muziek, podcasts, video's)",
-      "Fall asleep after (minutes without a tap)": "In slaap vallen na (minuten zonder aanraking)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "In slaap vallen na (rustige minuten: geen aanraking en niets om op te reageren)"
     }
   },
   "pl": {
@@ -149,7 +149,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reaguj na GitHub CI",
       "React to AI quotas": "Reaguj na limity AI",
       "React to sound playing (music, podcasts, videos)": "Reaguj na odtwarzany dźwięk (muzyka, podcasty, filmy)",
-      "Fall asleep after (minutes without a tap)": "Zaśnij po (minutach bez dotyku)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Zaśnij po (spokojnych minutach: bez dotyku i bez niczego, na co reaguje)"
     }
   },
   "ru": {
@@ -164,7 +164,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Реагировать на GitHub CI",
       "React to AI quotas": "Реагировать на квоты ИИ",
       "React to sound playing (music, podcasts, videos)": "Реагировать на звук (музыка, подкасты, видео)",
-      "Fall asleep after (minutes without a tap)": "Засыпать через (минут без касания)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засыпать через (минут покоя: без касаний и без поводов для реакции)"
     }
   },
   "el": {
@@ -179,7 +179,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Αντίδραση στο GitHub CI",
       "React to AI quotas": "Αντίδραση στα όρια ΤΝ",
       "React to sound playing (music, podcasts, videos)": "Αντίδραση στον ήχο που παίζει (μουσική, podcast, βίντεο)",
-      "Fall asleep after (minutes without a tap)": "Ύπνος μετά από (λεπτά χωρίς άγγιγμα)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ύπνος μετά από (ήσυχα λεπτά: χωρίς άγγιγμα και χωρίς κάτι για να αντιδράσει)"
     }
   },
   "vi": {
@@ -194,7 +194,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Phản ứng với GitHub CI",
       "React to AI quotas": "Phản ứng với hạn mức AI",
       "React to sound playing (music, podcasts, videos)": "Phản ứng với âm thanh đang phát (nhạc, podcast, video)",
-      "Fall asleep after (minutes without a tap)": "Ngủ sau (số phút không chạm)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ngủ sau (số phút yên tĩnh: không chạm và không có gì để phản ứng)"
     }
   },
   "zh": {
@@ -209,7 +209,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "对 GitHub CI 做出反应",
       "React to AI quotas": "对 AI 配额做出反应",
       "React to sound playing (music, podcasts, videos)": "对正在播放的声音做出反应（音乐、播客、视频）",
-      "Fall asleep after (minutes without a tap)": "多久后入睡（未触摸的分钟数）"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久后入睡（安静的分钟数：没有触摸，也没有需要反应的事）"
     }
   },
   "ja": {
@@ -224,7 +224,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI に反応する",
       "React to AI quotas": "AI のクォータに反応する",
       "React to sound playing (music, podcasts, videos)": "再生中の音に反応する（音楽、ポッドキャスト、動画）",
-      "Fall asleep after (minutes without a tap)": "眠るまでの時間（タッチのない分数）"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "眠るまでの時間（静かな分数：タッチも反応することもない）"
     }
   },
   "ko": {
@@ -239,7 +239,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI에 반응",
       "React to AI quotas": "AI 할당량에 반응",
       "React to sound playing (music, podcasts, videos)": "재생 중인 소리에 반응 (음악, 팟캐스트, 동영상)",
-      "Fall asleep after (minutes without a tap)": "잠들기까지 (터치 없는 분)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "잠들기까지 (조용한 분: 터치도 반응할 일도 없음)"
     }
   },
   "id": {
@@ -254,7 +254,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Bereaksi terhadap GitHub CI",
       "React to AI quotas": "Bereaksi terhadap kuota AI",
       "React to sound playing (music, podcasts, videos)": "Bereaksi terhadap suara yang diputar (musik, podcast, video)",
-      "Fall asleep after (minutes without a tap)": "Tertidur setelah (menit tanpa sentuhan)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Tertidur setelah (menit tenang: tanpa sentuhan dan tanpa hal untuk ditanggapi)"
     }
   },
   "th": {
@@ -269,7 +269,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "ตอบสนองต่อ GitHub CI",
       "React to AI quotas": "ตอบสนองต่อโควตา AI",
       "React to sound playing (music, podcasts, videos)": "ตอบสนองต่อเสียงที่กำลังเล่น (เพลง พอดแคสต์ วิดีโอ)",
-      "Fall asleep after (minutes without a tap)": "หลับหลังจาก (นาทีที่ไม่มีการแตะ)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "หลับหลังจาก (นาทีที่เงียบ: ไม่มีการแตะและไม่มีอะไรให้ตอบสนอง)"
     }
   },
   "uk": {
@@ -284,7 +284,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Реагувати на GitHub CI",
       "React to AI quotas": "Реагувати на квоти ШІ",
       "React to sound playing (music, podcasts, videos)": "Реагувати на звук (музика, подкасти, відео)",
-      "Fall asleep after (minutes without a tap)": "Засинати через (хвилин без дотику)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засинати через (хвилин спокою: без дотиків і без приводів для реакції)"
     }
   },
   "hi": {
@@ -299,7 +299,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI पर प्रतिक्रिया दें",
       "React to AI quotas": "AI कोटा पर प्रतिक्रिया दें",
       "React to sound playing (music, podcasts, videos)": "चल रही आवाज़ पर प्रतिक्रिया दें (संगीत, पॉडकास्ट, वीडियो)",
-      "Fall asleep after (minutes without a tap)": "इसके बाद सो जाए (बिना स्पर्श के मिनट)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "इसके बाद सो जाए (शांत मिनट: न स्पर्श, न प्रतिक्रिया देने को कुछ)"
     }
   },
   "cs": {
@@ -314,7 +314,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagovat na GitHub CI",
       "React to AI quotas": "Reagovat na kvóty AI",
       "React to sound playing (music, podcasts, videos)": "Reagovat na přehrávaný zvuk (hudba, podcasty, videa)",
-      "Fall asleep after (minutes without a tap)": "Usnout po (minutách bez doteku)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Usnout po (klidných minutách: bez doteku a bez ničeho, na co reagovat)"
     }
   },
   "ar": {
@@ -329,7 +329,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "التفاعل مع GitHub CI",
       "React to AI quotas": "التفاعل مع حصص الذكاء الاصطناعي",
       "React to sound playing (music, podcasts, videos)": "التفاعل مع الصوت المشغَّل (موسيقى، بودكاست، فيديو)",
-      "Fall asleep after (minutes without a tap)": "النوم بعد (دقائق دون لمس)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "النوم بعد (دقائق هادئة: دون لمس ودون ما يتفاعل معه)"
     }
   },
   "zh-Hant": {
@@ -344,7 +344,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "對 GitHub CI 做出反應",
       "React to AI quotas": "對 AI 配額做出反應",
       "React to sound playing (music, podcasts, videos)": "對正在播放的聲音做出反應（音樂、Podcast、影片）",
-      "Fall asleep after (minutes without a tap)": "多久後入睡（未觸碰的分鐘數）"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久後入睡（安靜的分鐘數：沒有觸碰，也沒有需要反應的事）"
     }
   }
 }));

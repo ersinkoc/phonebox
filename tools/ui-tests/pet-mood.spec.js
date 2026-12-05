@@ -118,3 +118,13 @@ test('readSignals notices a finished turn and a CI that turned green, but not on
   expect(out.approval).toBe(true);
   expect(out.worst).toEqual([null, 'PENDING', 'FAILURE', null, null]);
 });
+
+test('the quiet time counts from the last tap or the last reaction, whichever came later', async ({ page }) => {
+  // the widget sets activeAt while a reaction shows; a reaction that clears after the tap restarts the quiet time
+  const out = await run(page, ({ petMood, petOptions }) => {
+    const o = petOptions({ sleepAfter: 5 }), tap = 20_000_000, cleared = tap + 6 * 60_000;
+    const s = { touchAt: tap, activeAt: cleared };
+    return [petMood(s, o, cleared + 60_000).reason, petMood(s, o, cleared + 5 * 60_000 - 1).reason, petMood(s, o, cleared + 5 * 60_000).reason];
+  });
+  expect(out).toEqual(['free', 'free', 'sleep']);
+});
