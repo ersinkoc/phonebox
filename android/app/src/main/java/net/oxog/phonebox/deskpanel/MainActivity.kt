@@ -579,7 +579,7 @@ class MainActivity : Activity(), SensorEventListener {
         val expected = pairing.check.filter { it.isLetterOrDigit() }.uppercase()
         val dialog = AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.pair_title))
-            .setMessage(context.getString(R.string.pair_message, pairing.pc, pairing.hosts.joinToString(), pairing.port, ""))
+            .setMessage(context.getString(R.string.pair_message_typed, pairing.pc, pairing.hosts.joinToString(), pairing.port))
             .setView(body)
             .setPositiveButton(context.getString(R.string.pair_positive)) { _, _ -> pair(pairing, context) }
             .setNegativeButton(context.getString(R.string.pair_negative), null)

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pair_title">¿Se empareja con un ordenador?</string>
-    <string name="pair_message">«%1$s» en %2$s (puerto %3$d).\n\nEscribe el código que muestra la ventana de vinculación del ordenador junto al código QR.\n\nContinúa solo si iniciaste la vinculación en ese ordenador.</string>
+    <string name="pair_message">«%1$s» en %2$s (puerto %3$d).\n\nComprueba que la ventana de vinculación del ordenador muestra el código %4$s.\n\nContinúa solo si iniciaste la vinculación en ese ordenador.</string>
+    <string name="pair_message_typed">«%1$s» en %2$s (puerto %3$d).\n\nEscribe el código que muestra la ventana de vinculación del ordenador junto al código QR.\n\nContinúa solo si iniciaste la vinculación en ese ordenador.</string>
     <string name="pair_type_check">Código que muestra el ordenador (p. ej. AB12 CD34)</string>
     <string name="pair_positive">Par</string>
     <string name="pair_negative">Cancelar</string>

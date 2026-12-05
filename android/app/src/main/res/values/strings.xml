@@ -2,7 +2,8 @@
 <resources>
     <!-- The few strings the native Android shell shows outside the WebView panel. -->
     <string name="pair_title">Pair with a computer?</string>
-    <string name="pair_message">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_message">\"%1$s\" at %2$s (port %3$d).\n\nCheck that the computer\'s pairing window shows the code %4$s.\n\nContinue only if you started pairing on that computer.</string>
+    <string name="pair_message_typed">\"%1$s\" at %2$s (port %3$d).\n\nType the code that the computer\'s pairing window shows next to the QR code.\n\nContinue only if you started pairing on that computer.</string>
     <string name="pair_type_check">Code shown on the computer (e.g. AB12 CD34)</string>
     <string name="pair_positive">Pair</string>
     <string name="pair_negative">Cancel</string>
