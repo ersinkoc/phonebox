@@ -41,9 +41,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   to what the panel already knows (a waiting session, failing CI, a hot computer, music), with no new agent routes;
   then synthesized sounds, off by default and quiet on the night screen. Talking to it through an AI CLI is a separate, later
   decision.
-- **Mistral Vibe sessions in AI sessions** ([#1296](https://github.com/ersinkoc/phonebox/issues/1296)): read from
-  `~/.vibe/logs/session/` behind an off-by-default switch, metadata only (file name, time, title and folder from the
-  tail), with a PRIVACY row and sample-transcript tests. Allow/Deny through Vibe's hooks needs its own proposal.
 - **Phone app updates over the paired Wi-Fi link** ([#1274](https://github.com/ersinkoc/phonebox/issues/1274),
   [#1277](https://github.com/ersinkoc/phonebox/pull/1277)): for phones whose USB port only charges, "tap to update"
   gets the release APK the agent verified (SHA256SUMS) over the paired link and hands it to Android's installer. Waiting
