@@ -46,6 +46,20 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
     /// <summary>The last summary; without the notification titles while no widget asks for them.</summary>
     public GhSnapshot? Snapshot() => _snap is { NotificationItems.Count: > 0 } s && !NotesWanted ? s with { NotificationItems = [] } : _snap;
 
+    internal string? OpenPullRequest(string? repo, int number)
+    {
+        var snapshot = Snapshot();
+        if (number <= 0 || string.IsNullOrEmpty(repo) || snapshot is null ||
+            !System.Text.RegularExpressions.Regex.IsMatch(repo, @"\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z") ||
+            !(snapshot.ReviewRequests.Any(p => p.Repo == repo && p.Number == number) ||
+              snapshot.MyPrs.Any(p => p.Repo == repo && p.Number == number) ||
+              snapshot.NotificationItems.Any(n => n.Type == "PullRequest" && n.Repo == repo && n.Number == number)))
+            return "That pull request is no longer in the list";
+        try { FeedMonitor.OpenInBrowser(new Uri($"https://github.com/{repo}/pull/{number}")); }
+        catch (Exception ex) { log.LogWarning("github: could not open pull request: {Msg}", ex.Message); return "Could not open it on the computer"; }
+        return null;
+    }
+
     /// <summary>Whether a GitHub widget on an enabled page lists the unread notifications (its "notifications" option).</summary>
     internal bool NotesWanted => NotesWantedBy(config?.Get());
 

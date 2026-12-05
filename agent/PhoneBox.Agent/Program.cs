@@ -764,6 +764,8 @@ app.MapGet("/api/camera", (string? widget, string? fresh, HttpRequest req, HttpR
 });
 app.MapPost("/api/feeds/open", (string? id, FeedMonitor feeds) =>
     feeds.Open(id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+app.MapPost("/api/github/open", (string? repo, int number, GitHubMonitor github) =>
+    github.OpenPullRequest(repo, number) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
 // Docker / Podman containers (Docker widget); start / stop / restart only if a widget allows it.
 app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>

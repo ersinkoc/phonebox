@@ -1386,6 +1386,16 @@ export function notifyTransitions(sessions, changes = null) {
   workLoaded = true;
 }
 
+export function githubPrLink(row, repo, number) {
+  if (PREVIEW || !repo || !(number > 0)) return;
+  const open = () => { haptic(); api('/github/open?repo=' + encodeURIComponent(repo) + '&number=' + encodeURIComponent(number), 'POST').catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
+  row.classList.add('link');
+  row.tabIndex = 0;
+  row.setAttribute('role', 'button');
+  row.addEventListener('click', open);
+  row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+}
+
 export function prRow(p, mine) {
   const row = h('div', 'gh-pr' + (p.draft ? ' draft' : ''));
   if (mine) {
@@ -1397,16 +1407,7 @@ export function prRow(p, mine) {
   row.append(h('span', 'rp', `${p.repo.split('/')[1]}#${p.number}`), h('span', 'tt', p.title));
   if (mine && (p.review === 'APPROVED' || p.review === 'CHANGES_REQUESTED'))
     row.appendChild(h('span', 'rv ' + p.review, p.review === 'APPROVED' ? 'approved' : 'changes'));
-  // a tap opens the pull request on the phone; only the app can (a browser panel has no bridge), and the address is
-  // built by the app from the repository and number
-  if (bridge?.openGitHubPullRequest && !PREVIEW && p.repo && p.number > 0) {
-    const open = () => { haptic(); bridge.openGitHubPullRequest(p.repo, p.number); };
-    row.classList.add('link');
-    row.tabIndex = 0;
-    row.setAttribute('role', 'button');
-    row.addEventListener('click', open);
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-  }
+  githubPrLink(row, p.repo, p.number);
   return row;
 }
 

@@ -59,6 +59,13 @@ public sealed class GitHubNotificationTests
 // the notification titles.
 public sealed class GitHubNotificationOptInTests
 {
+    [Fact]
+    public void PairedPhonesCanReachOnlyTheGitHubOpenEndpoint()
+    {
+        Assert.True(Lan.AllowedOverLan("/api/github/open"));
+        Assert.True(UsbLink.Allowed("POST", "/api/github/open"));
+        Assert.False(Lan.AllowedOverLan("/api/github/open/other"));
+    }
     private static AgentConfig Load(string json)
     {
         var dir = Directory.CreateTempSubdirectory("pb-ghnotes-optin-").FullName;
