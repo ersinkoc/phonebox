@@ -39,7 +39,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 - **Pet widget** ([#1292](https://github.com/ersinkoc/phonebox/issues/1292)): an animated companion whose face reacts
   to what the panel already knows (a waiting session, failing CI, a hot computer, music), with no new agent routes;
-  then synthesized sounds, off by default and quiet at night. Talking to it through an AI CLI is a separate, later
+  then synthesized sounds, off by default and quiet on the night screen. Talking to it through an AI CLI is a separate, later
   decision.
 - **Mistral Vibe sessions in AI sessions** ([#1296](https://github.com/ersinkoc/phonebox/issues/1296)): read from
   `~/.vibe/logs/session/` behind an off-by-default switch, metadata only (file name, time, title and folder from the
