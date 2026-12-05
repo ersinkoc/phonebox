@@ -441,28 +441,35 @@ public static class ClaudeHook
     // --noproxy: a proxy in the user's curl settings (or *_proxy variables) must never receive the request, which
     // carries the command and paths the agent asks about
     // Windows runs curl.exe (the hook may run in PowerShell, where curl is Invoke-WebRequest); WSL, Linux and macOS curl
-    private static string HookCommand(int port, string endpoint, bool windows) =>
-        $"{(windows ? "curl.exe" : "curl")} -s --noproxy 127.0.0.1 --max-time 3600 -X POST http://127.0.0.1:{port}{endpoint} -H \"Content-Type: application/json\" --data-binary \"@-\"";
+    // With a socket (macOS and Linux, set at start-up): the agent's owner-only Unix socket in the settings folder, which no
+    // other user can open or create while PhoneBox is closed, so nobody else can read the prompts or answer them.
+    private static string HookCommand(int port, string endpoint, bool windows, string? socket = null) =>
+        socket is not null && !windows
+            ? $"curl -s --unix-socket '{socket.Replace("'", "'\\''")}' --max-time 3600 -X POST http://localhost{endpoint} -H \"Content-Type: application/json\" --data-binary \"@-\""
+            : $"{(windows ? "curl.exe" : "curl")} -s --noproxy 127.0.0.1 --max-time 3600 -X POST http://127.0.0.1:{port}{endpoint} -H \"Content-Type: application/json\" --data-binary \"@-\"";
+
+    /// <summary>The agent's hook socket (see <see cref="LocalKey.SocketPath"/>), or null for the local port.</summary>
+    public static string? SocketPath { get; set; }
 
     // One event that withdraws a card: short (the agent answers at once) and never blocking Claude Code
-    private static void ConfigureContinued(JsonObject hooks, string ev, bool install, int port, bool windows) =>
+    private static void ConfigureContinued(JsonObject hooks, string ev, bool install, int port, bool windows, string? socket) =>
         ConfigureEvent(hooks, ev, ContinuedEndpoint, install, new JsonObject
         {
             ["type"] = "command",
             // "|| exit 0": with PhoneBox closed curl fails (exit 7) after every tool call, and Claude Code would show
             // that as a hook error; a missed withdrawal only leaves the card until the request ends. The same text
             // works in sh, bash and cmd.
-            ["command"] = HookCommand(port, ContinuedEndpoint, windows).Replace("--max-time 3600", "--max-time 3") + " || exit 0",
+            ["command"] = HookCommand(port, ContinuedEndpoint, windows, socket).Replace("--max-time 3600", "--max-time 3") + " || exit 0",
             ["timeout"] = 10,
         });
 
     // The reply hook waits as long as a permission card does. It is installed whatever the switch says: with Reply from
     // the phone off the agent answers at once, so turning the switch on needs no new Install
-    private static void ConfigureStop(JsonObject hooks, bool install, int port, int timeoutSec, bool windows) =>
+    private static void ConfigureStop(JsonObject hooks, bool install, int port, int timeoutSec, bool windows, string? socket) =>
         ConfigureEvent(hooks, "Stop", StopEndpoint, install, new JsonObject
         {
             ["type"] = "command",
-            ["command"] = HookCommand(port, StopEndpoint, windows) + " || exit 0",
+            ["command"] = HookCommand(port, StopEndpoint, windows, socket) + " || exit 0",
             ["timeout"] = Math.Clamp(timeoutSec, 10, 3600) + 15,
         });
 
@@ -503,6 +510,16 @@ public static class ClaudeHook
                 && (i + endpoint.Length == cmd.Length || !IsPathChar(cmd[i + endpoint.Length])))
                 return true;
         }
+        // the socket form (macOS, Linux): curl --unix-socket '…' … http://localhost<endpoint>
+        const string socketHost = "http://localhost";
+        if (cmd.Contains("--unix-socket", StringComparison.Ordinal))
+            for (var pos = 0; (pos = cmd.IndexOf(socketHost, pos, StringComparison.Ordinal)) >= 0; pos += socketHost.Length)
+            {
+                var i = pos + socketHost.Length;
+                if (cmd.AsSpan(i).StartsWith(endpoint.AsSpan(), StringComparison.Ordinal)
+                    && (i + endpoint.Length == cmd.Length || !IsPathChar(cmd[i + endpoint.Length])))
+                    return true;
+            }
         return false;
     }
 
@@ -611,6 +628,8 @@ public static class ClaudeHook
         string? reachable = null, Action<string>? wrote = null)
     {
         var win = windows ?? OperatingSystem.IsWindows();
+        // this computer's own hooks use the socket; a WSL distro's (windows given) reach the agent over the local port
+        var socket = windows is null && !win ? SocketPath : null;
         try
         {
             JsonObject root;
@@ -664,7 +683,7 @@ public static class ClaudeHook
                     ["hooks"] = new JsonArray(new JsonObject
                     {
                         ["type"] = "command",
-                        ["command"] = HookCommand(port, endpoint, win),
+                        ["command"] = HookCommand(port, endpoint, win, socket),
                         ["timeout"] = Math.Clamp(timeoutSec, 10, 3600) + 15,
                     }),
                 });
@@ -676,8 +695,8 @@ public static class ClaudeHook
             // only Claude Code's own hook gets the events that withdraw a card answered on the computer
             if (endpoint == Endpoint)
             {
-                foreach (var ev in ContinuedEvents) ConfigureContinued(hooks, ev, install, port, win);
-                ConfigureStop(hooks, install, port, timeoutSec, win);
+                foreach (var ev in ContinuedEvents) ConfigureContinued(hooks, ev, install, port, win, socket);
+                ConfigureStop(hooks, install, port, timeoutSec, win, socket);
             }
             if (hooks.Count > 0)
             {

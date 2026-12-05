@@ -565,14 +565,36 @@ class MainActivity : Activity(), SensorEventListener {
         val pairing = AgentLink.PairLink.parse(intent?.data) ?: return
         intent?.data = null // not again after a configuration change
         val context = pairingContext()
-        AlertDialog.Builder(this)
+        // Any web page or app can open a phonebox://pair link, with a computer name and certificate of its choosing. The
+        // link's own check code is therefore never shown here: the owner types the one the computer's screen shows, and
+        // Pair stays off until it matches the certificate in the link.
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val input = android.widget.EditText(this).apply {
+            hint = context.getString(R.string.pair_type_check)
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val body = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
+        val expected = pairing.check.filter { it.isLetterOrDigit() }.uppercase()
+        val dialog = AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.pair_title))
-            .setMessage(context.getString(R.string.pair_message, pairing.pc, pairing.hosts.joinToString(), pairing.port, pairing.check))
+            .setMessage(context.getString(R.string.pair_message, pairing.pc, pairing.hosts.joinToString(), pairing.port, ""))
+            .setView(body)
             .setPositiveButton(context.getString(R.string.pair_positive)) { _, _ -> pair(pairing, context) }
             .setNegativeButton(context.getString(R.string.pair_negative), null)
             .setOnDismissListener { hideSystemUi() }
             .show()
             .pairingButtons(context)
+        val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        positive?.isEnabled = false
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                positive?.isEnabled = s.toString().filter { it.isLetterOrDigit() }.uppercase() == expected
+            }
+        })
     }
 
     /** Dialog buttons as written: the default all-caps follows the phone's language ("PAİR" on a Turkish phone). */

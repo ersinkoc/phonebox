@@ -30,7 +30,11 @@ try { firstInstance = single.WaitOne(waitMs); }
 catch (AbandonedMutexException) { firstInstance = true; }
 if (!firstInstance)
 {
-    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"http://127.0.0.1:{Port}/") { UseShellExecute = true }); } catch { }
+    // the running instance's settings page, with the local key it keeps next to the settings (see LocalKey)
+    var otherConfig = args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault();
+    var keyDir = otherConfig is null ? AppPaths.ConfigDir : Path.GetDirectoryName(Path.GetFullPath(otherConfig)) ?? AppPaths.ConfigDir;
+    var url = (endpoint with { LocalKey = LocalKey.Read(keyDir) }).SettingsUrl;
+    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
     return;
 }
 
@@ -44,6 +48,14 @@ if (!args.Contains("--config")) AppPaths.EnsureConfig();
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
 var configDir = Path.GetDirectoryName(configPath) ?? AppPaths.ConfigDir;
 AppPaths.RestrictConfig(configPath);
+// the settings folder holds the keys: owner-only on macOS and Linux, and the local key every local request needs
+LocalKey.RestrictFolder(configDir);
+endpoint = endpoint with { LocalKey = LocalKey.LoadOrCreate(configDir) };
+// the coding-agent hooks' owner-only socket (macOS, Linux); a file left by an earlier run is removed before listening
+var hookSocket = LocalKey.SocketPath(configDir);
+if (hookSocket is not null) { try { File.Delete(hookSocket); } catch (IOException) { hookSocket = null; } catch (UnauthorizedAccessException) { hookSocket = null; } }
+ClaudeHook.SocketPath = hookSocket;
+var phoneKeys = new PhoneKeys(Path.Combine(configDir, "phone-keys.json"));
 var configStore = new ConfigStore(configPath);
 configStore.PersistGenerated(); // keep the Wi-Fi token stable across restarts
 var lanCfg = configStore.Get().Lan;
@@ -71,6 +83,7 @@ builder.WebHost.ConfigureKestrel(k =>
     k.Listen(IPAddress.Loopback, usb.Port, l => l.UseHttps(usbCert));
     // Wi-Fi / Tailscale: HTTPS with a pinned self-signed certificate, token required (see Lan.cs).
     if (lanCert is not null) k.Listen(IPAddress.Any, lanCfg.Port, l => l.UseHttps(lanCert));
+    if (hookSocket is not null) k.ListenUnixSocket(hookSocket);
 });
 builder.Logging.ClearProviders();
 builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
@@ -81,6 +94,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamin
 builder.Services.AddSingleton(configStore);
 builder.Services.AddSingleton(endpoint);
 builder.Services.AddSingleton(usb);
+builder.Services.AddSingleton(phoneKeys);
 builder.Services.AddSingleton<AudioControl>();
 builder.Services.AddSingleton<AppCatalog>();
 builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDir, "icons")));
@@ -326,7 +340,7 @@ app.MapGet("/api/latency", () => Results.Json(timings.Summary()));
 var gate = new RequestGate(Port, SameOrigins, usb, activeLanPort, configStore,
     ctx => ctx.Request.Method == "GET" && ctx.Request.Path == "/api/controls/spotify/callback"
         && app.Services.GetRequiredService<SpotifyControl>().HasPendingState(ctx.Request.Query["state"]),
-    app.Logger);
+    app.Logger, endpoint.LocalKey, phoneKeys, socket: hookSocket is not null);
 app.UseWebSockets();
 app.UseRouting();
 app.Use(gate.InvokeAsync);
@@ -343,12 +357,14 @@ app.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) =>
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     var lan = cfg.Get().Lan;
     if (!lan.Enabled || lanCert is null) return Results.Json(new { enabled = false, pc = Environment.MachineName });
+    // this phone's own Wi-Fi key (the same one each time it asks), never a key shared with other phones
+    var (_, phoneKey) = phoneKeys.KeyFor(req.Headers["X-PhoneBox-Device"].ToString(), req.Headers["X-PhoneBox-Model"].ToString());
     return Results.Json(new
     {
         enabled = true,
         pc = Environment.MachineName,
         port = lanCfg.Port,
-        token = lan.Token,
+        token = phoneKey,
         fingerprint = Lan.Fingerprint(lanCert),
         hosts = Lan.Addresses(),
         macs = WakeOnLan.LocalMacs(),
@@ -367,7 +383,7 @@ app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
     var hosts = Lan.Addresses();
     var fingerprint = Lan.Fingerprint(lanCert);
     var link = PairingCodes.Link(Environment.MachineName, fingerprint, lanCfg.Port, hosts, code);
-    var apk = $"https://github.com/ersinkoc/phonebox/releases/download/v{AppPaths.Version}/PhoneBox-{AppPaths.Version}.apk";
+    var apk = $"https://github.com/{cfg.Get().Updates.Repo}/releases/download/v{AppPaths.Version}/PhoneBox-{AppPaths.Version}.apk";
     return Results.Json(new
     {
         enabled = true,
@@ -387,7 +403,12 @@ app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
 app.MapPost("/api/pair/cancel", (long attempt, PairingCodes codes) => { codes.Cancel(attempt); return Results.Ok(); });
 app.MapGet("/api/pair/status", (PairingCodes codes) => Results.Json(new { claims = codes.Claims }));
 app.MapPost("/api/pair/claim", (HttpRequest req, ConfigStore cfg, PairingCodes codes) =>
-    ClaimPairingAsync(req, cfg, codes, lanCert, lanCfg.Port, app.Logger));
+    ClaimPairingAsync(req, cfg, codes, lanCert, lanCfg.Port, app.Logger, phoneKeys));
+
+// The phones paired over Wi-Fi (Settings › Phones), without their keys, and unpairing one or all of them (local only).
+app.MapGet("/api/lan/phones", (PhoneKeys keys) => Results.Json(new { phones = keys.List() }));
+app.MapDelete("/api/lan/phones/{device}", (string device, PhoneKeys keys) => keys.Revoke(device) ? Results.Ok() : Results.NotFound());
+app.MapDelete("/api/lan/phones", (PhoneKeys keys) => { keys.RevokeAll(); return Results.Ok(); });
 
 app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
 {
@@ -429,10 +450,13 @@ app.MapPost("/api/restart", (IHostApplicationLifetime life) =>
 });
 
 // ---------------------------------------------------------------- settings UI (browser)
-app.MapGet("/", () =>
+app.MapGet("/", (HttpResponse res) =>
 {
     using var s = AppPaths.Resource("settings.html")!;
     using var r = new StreamReader(s);
+    // the page has full control of the agent: no plugins, no <base> rewrites, no forms posting elsewhere, never framed
+    res.Headers["Content-Security-Policy"] = "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    res.Headers.XContentTypeOptions = "nosniff";
     return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
 });
 // The phone's panel (embedded at build time) for the live preview in the layout editor; local port only.
@@ -1681,7 +1705,7 @@ public partial class Program
     /// a claim still waiting for its body when Wi-Fi is turned off is refused and does not use up the code.
     /// </summary>
     internal static async Task<IResult> ClaimPairingAsync(HttpRequest req, ConfigStore cfg, PairingCodes codes,
-        System.Security.Cryptography.X509Certificates.X509Certificate2? lanCert, int lanPort, ILogger log)
+        System.Security.Cryptography.X509Certificates.X509Certificate2? lanCert, int lanPort, ILogger log, PhoneKeys? phoneKeys = null)
     {
         if (!cfg.Get().Lan.Enabled || lanCert is null || req.ContentLength is > 1024) return Results.StatusCode(StatusCodes.Status403Forbidden);
         var code = await PairingCodes.ReadClaimCodeAsync(req);
@@ -1689,12 +1713,15 @@ public partial class Program
         if (!lan.Enabled || code is null || !codes.Claim(code, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         log.LogInformation("phone paired over Wi-Fi ({Model})", req.Headers["X-PhoneBox-Model"].ToString());
+        // a key of the phone's own (see PhoneKeys); the shared lan.Token only where no key store is given (older tests)
+        var token = phoneKeys is null ? lan.Token
+            : phoneKeys.KeyFor(req.Headers["X-PhoneBox-Device"].ToString(), req.Headers["X-PhoneBox-Model"].ToString(), fresh: true).Key;
         return Results.Json(new
         {
             enabled = true,
             pc = Environment.MachineName,
             port = lanPort,
-            token = lan.Token,
+            token,
             fingerprint = Lan.Fingerprint(lanCert),
             hosts = Lan.Addresses(),
             macs = WakeOnLan.LocalMacs(),

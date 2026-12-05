@@ -1182,13 +1182,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private async Task<string> VerifiedDownloadAsync(string url, string localName, CancellationToken ct, bool requireSums = false)
     {
         var release = _latest!;
-        if (release.Sums is null && requireSums)
-            throw new InvalidOperationException($"release {release.Version} has no SHA256SUMS file, so {localName} cannot be checked and the update was not installed");
+        // nothing is installed unchecked: a release without a checksum file is refused (requireSums is kept for callers)
+        _ = requireSums;
         if (release.Sums is null)
-        {
-            log.LogWarning("release {Version} has no SHA256SUMS file; {Name} is installed without a checksum check", release.Version, localName);
-            return await DownloadAsync(url, localName, ct);
-        }
+            throw new InvalidOperationException($"release {release.Version} has no SHA256SUMS file, so {localName} cannot be checked and the update was not installed");
         var asset = AssetName(url);
         var sumsName = AssetName(release.Sums);
         string? expected = null;

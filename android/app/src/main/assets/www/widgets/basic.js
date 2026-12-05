@@ -1283,7 +1283,7 @@ W.github = {
 W.processes = {
   needs: ['procs', 'state'],
   create(box, { o }) {
-    const canKill = o.allowKill !== false;
+    const canKill = o.allowKill === true;
     let sort = currentProcessesSort();
     const sum = h('span', 'p-sum');
     const seg = h('div', 'seg', h('button', sort === 'cpu' ? 'on' : null, 'CPU'), h('button', sort === 'mem' ? 'on' : null, 'RAM'));

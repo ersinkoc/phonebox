@@ -25,7 +25,7 @@ public static class Lan
             catch { /* corrupt: recreate below */ }
         }
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var req = new CertificateRequest($"CN=PhoneBox agent ({Environment.MachineName})", key, HashAlgorithmName.SHA256);
+        var req = new CertificateRequest("CN=PhoneDeck agent", key, HashAlgorithmName.SHA256); // no computer name: the certificate is shown to anyone who connects
         req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, false));
         req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, false));
         req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false)); // server auth
@@ -190,13 +190,30 @@ public static class Lan
 
     internal enum LanAccess { Denied, Phone, Webhook, PairingClaim }
 
-    internal static LanAccess AuthorizeRequest(LanConfig lan, string method, PathString path, string origin, string? authorization, string? queryToken)
+    internal static LanAccess AuthorizeRequest(LanConfig lan, string method, PathString path, string origin, string? authorization, string? queryToken) =>
+        AuthorizeRequest(lan, method, path, origin, authorization, queryToken, null, out _);
+
+    /// <param name="phoneKey">The paired phones' own keys (<see cref="PhoneKeys.Match"/>): the device a key belongs to, or
+    /// null. With it, only those keys open the phone API; the old shared <see cref="LanConfig.Token"/> no longer does.</param>
+    /// <param name="device">The phone the key belongs to, for <see cref="LanAccess.Phone"/> with <paramref name="phoneKey"/>.</param>
+    internal static LanAccess AuthorizeRequest(LanConfig lan, string method, PathString path, string origin, string? authorization,
+        string? queryToken, Func<string?, string?>? phoneKey, out string? device)
     {
+        device = null;
         if (!lan.Enabled || origin != "" || !AllowedOverLan(path)) return LanAccess.Denied;
-        // A hand-edited config can give both keys the same value. Every webhook sender then holds the phone key too,
-        // and the agent cannot tell them apart, so that value is not trusted as a phone key until one of them changes.
-        var sharedKey = string.Equals(lan.Token, lan.WebhookToken, StringComparison.Ordinal);
-        if (!sharedKey && !string.IsNullOrEmpty(lan.Token) && Matches(authorization, lan.Token)) return LanAccess.Phone;
+        // a webhook key sent as a Bearer header is never a phone's, whatever else matches it
+        var webhookKey = !string.IsNullOrEmpty(lan.WebhookToken) && Matches(authorization, lan.WebhookToken);
+        if (phoneKey is not null)
+        {
+            if (!webhookKey && phoneKey(authorization) is { } d) { device = d; return LanAccess.Phone; }
+        }
+        else
+        {
+            // A hand-edited config can give both keys the same value. Every webhook sender then holds the phone key too,
+            // and the agent cannot tell them apart, so that value is not trusted as a phone key until one of them changes.
+            var sharedKey = string.Equals(lan.Token, lan.WebhookToken, StringComparison.Ordinal);
+            if (!sharedKey && !string.IsNullOrEmpty(lan.Token) && Matches(authorization, lan.Token)) return LanAccess.Phone;
+        }
         if (IsWebhook(path) && !string.IsNullOrEmpty(lan.WebhookToken)
             && (Matches(authorization, lan.WebhookToken) || MatchesQuery(queryToken, lan.WebhookToken)))
             return LanAccess.Webhook;
@@ -205,4 +222,20 @@ public static class Lan
     }
 
     public static IPAddress Any => IPAddress.Any;
+
+    /// <summary>
+    /// Whether the Wi-Fi port may answer a connection that arrived on <paramref name="local"/>, this computer's own
+    /// address for it: a private network (10/8, 172.16/12, 192.168/16), Tailscale (100.64/10) or loopback (the iPhone's
+    /// cable relay). An address of a public network (a café's, a hotel's, an open interface) is refused, so the port
+    /// answers nothing there even while it listens on every interface.
+    /// </summary>
+    public static bool PrivateInterface(IPAddress? local)
+    {
+        if (local is null) return false;
+        if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
+        if (IPAddress.IsLoopback(local)) return true;
+        if (local.AddressFamily != AddressFamily.InterNetwork) return false;
+        var b = local.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 100 && b[1] is >= 64 and <= 127);
+    }
 }

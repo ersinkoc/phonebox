@@ -14,6 +14,22 @@ updates:
     groups:
       browser-tests:
         patterns: ['*']
+  # the agent's own packages (NAudio, QRCoder, MQTTnet): they ship in every build
+  - package-ecosystem: nuget
+    directory: /agent/PhoneBox.Agent
+    schedule:
+      interval: weekly
+    groups:
+      agent:
+        patterns: ['*']
+  # the Android app's Gradle plugins and libraries
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    groups:
+      android:
+        patterns: ['*']
   - package-ecosystem: nuget
     directory: /agent/PhoneBox.Agent.Tests
     schedule:

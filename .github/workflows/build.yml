@@ -30,6 +30,8 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle   # the Gradle distribution and dependencies, so a download hiccup does not fail the build
+      # the wrapper jar runs on every build: it must be one Gradle published, not one changed in a pull request
+      - uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - name: Check Android API compatibility and build debug APK
         working-directory: android
         run: |
