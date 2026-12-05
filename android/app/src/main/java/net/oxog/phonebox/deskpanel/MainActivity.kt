@@ -456,8 +456,9 @@ class MainActivity : Activity(), SensorEventListener {
         // once per process, not per activity, on a thread of its own: this activity's executor may be shut down before it runs
         if (lastRunLogged.compareAndSet(false, true)) Thread({ logLastRun() }, "fd-last-run").apply { isDaemon = true }.start()
         fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
-        // #1291: a main thread that stops answering puts where it (and the page's JavaBridge thread) is stuck in the log
-        val watchdog = MainThreadWatchdog(now = { SystemClock.elapsedRealtime() }, post = { standbyHandler.post(it) },
+        // #1291: a main thread that stops answering puts where it (and the page's JavaBridge thread) is stuck in the log.
+        // Its clock is uptime, which stops while the phone sleeps: a nap is not a stall.
+        val watchdog = MainThreadWatchdog(now = { SystemClock.uptimeMillis() }, post = { standbyHandler.post(it) },
             report = { silent -> logStall(silent) })
         fdChecks.scheduleWithFixedDelay({ try { watchdog.tick() } catch (_: Throwable) {} },
             MainThreadWatchdog.TICK_MS, MainThreadWatchdog.TICK_MS, TimeUnit.MILLISECONDS)

@@ -13,18 +13,23 @@ class MainThreadWatchdog(
     private val report: (silentMs: Long) -> Unit,
     private val stallMs: Long = STALL_MS,
 ) {
-    @Volatile private var lastBeat = now()
-    @Volatile private var reported = false
+    // The tick's decision and a beat's reset take the same lock, so a beat that runs while a tick decides can't have
+    // its reset overwritten by that tick. [report] runs outside it: logging stacks must not hold up the next beat.
+    private val lock = Any()
+    private var lastBeat = now()
+    private var reported = false
 
     fun tick() {
-        val silent = now() - lastBeat
-        if (silent >= stallMs && !reported) {
-            reported = true
-            report(silent)
+        val stall = synchronized(lock) {
+            val silent = now() - lastBeat
+            if (silent >= stallMs && !reported) { reported = true; silent } else -1L
         }
+        if (stall >= 0) report(stall)
         post(Runnable {
-            lastBeat = now()
-            reported = false
+            synchronized(lock) {
+                lastBeat = now()
+                reported = false
+            }
         })
     }
 

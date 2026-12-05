@@ -4,7 +4,7 @@
 
 - Phone app, for a freeze after about an hour with the computer away (#1291, report by
   [heysosa18](https://github.com/heysosa18)): while the computer can't be reached the panel no longer asks for
-  permission prompts every 5 seconds (it asks again as soon as the computer answers), which halves the connections the
+  permission prompts every 5 seconds (it asks again once the computer answers, within a few seconds), which halves the connections the
   app opens while it waits. If the app's main thread stops answering for 20 seconds, it now logs that thread's stack, the
   page bridge's and its open file descriptors by kind (`adb logcat -s PhoneBox`), and before Android 10, where the
   descriptor limit is about 1024, the descriptor count is logged from 400 instead of 1000.
