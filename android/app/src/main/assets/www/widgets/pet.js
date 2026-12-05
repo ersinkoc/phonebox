@@ -303,6 +303,9 @@ W.pet = {
       kick(true);
     };
     svg.addEventListener('pointerdown', (e) => { down = true; gazeAt(e); poke(); });
+    // a screen reader's "activate" arrives as a click with no pointer behind it (detail 0); a real tap's click
+    // (detail 1 or more) was already handled on pointerdown
+    svg.addEventListener('click', (e) => { if (e.detail === 0) poke(); });
     svg.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault(); // Space would scroll

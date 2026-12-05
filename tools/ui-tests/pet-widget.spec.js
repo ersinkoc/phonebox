@@ -129,3 +129,13 @@ test('the pet is a button: Enter or Space on it does what a tap does', async ({ 
   await expect(w).toHaveAttribute('data-reason', 'touch');
   expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(scroll);
 });
+
+test('an activation with no pointer behind it (a screen reader) is a tap too', async ({ page }) => {
+  await layout(page, [{ id: 'p', title: 'P', enabled: true, widgets: [pet('a', QUIET)] }]);
+  const w = page.locator('.w-pet');
+  await w.locator('.pet-svg').evaluate((svg) => svg.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
+  await expect(w).toHaveAttribute('data-reason', 'touch');
+  await expect(w).toHaveAttribute('data-reason', 'free', { timeout: 4000 });
+  await w.locator('.pet-svg').click();
+  await expect(w).toHaveAttribute('data-reason', 'touch');
+});
