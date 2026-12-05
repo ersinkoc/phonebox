@@ -1817,9 +1817,9 @@ export function renderApproval() {
   $('apCustom').hidden = !(asking && a.custom);
   if (asking && a.custom) $('apCustomText').placeholder = t('panel.answerCustom');
   const source = a.source || 'AI agent';
-  const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
-  // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk
-  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'workbuddy' ? '❖' : '◆';
+  const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /vibe/i.test(source) ? 'vibe' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
+  // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk, Vibe's star
+  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
   $('apLogo').className = `ap-logo ${sourceKind}`;
   $('apSource').textContent = source;
   $('apProject').textContent = a.project || a.session || '';
@@ -1832,7 +1832,8 @@ export function renderApproval() {
   $('apDesc').textContent = a.description || '';
   // the agent judged this a high-risk write; the card says so before any
   // button is touched, so the second tap is a decision, not a surprise
-  const risk = !a.kind || a.kind === 'permission' ? !!a.highRisk : false;
+  // Vibe questions always show the high-risk badge
+  const risk = !a.kind || a.kind === 'permission' ? !!a.highRisk : (a.kind === 'question' && /vibe/i.test(a.source || ''));
   $('apRisk').textContent = risk ? t('panel.highRisk') : '';
   $('apRisk').hidden = !risk;
   // the detail collapses to its first lines when it is long: the whole text is

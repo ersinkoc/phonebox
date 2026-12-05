@@ -582,6 +582,11 @@ public sealed class VibeConfig
     /// <summary>Show each Vibe session's title on the phone. The title is the session name from Vibe, so it
     /// stays off the phone until you turn it on, like Pi's and Antigravity's.</summary>
     public bool ShareSessionTitles { get; set; }
+    /// <summary>Show Mistral Vibe permission prompts on the phone, answered through Vibe's local app server
+    /// (off by default, Settings › General; no file is written into the Vibe home).</summary>
+    public bool PhoneApprovals { get; set; }
+    /// <summary>How long the phone may answer a Vibe prompt before it is left to Vibe's own terminal prompt.</summary>
+    public int TimeoutSec { get; set; } = 90;
 }
 
 /// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
@@ -1292,12 +1297,14 @@ public sealed partial class ConfigStore(string path)
         c.Pi ??= new();
         c.GentleShell ??= new();
         c.Antigravity ??= new();
+        c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);
         c.OpenCode.TimeoutSec = Math.Clamp(c.OpenCode.TimeoutSec, 10, 3600);
+        c.Vibe.TimeoutSec = Math.Clamp(c.Vibe.TimeoutSec, 10, 3600);
         c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
         c.WorkBuddy.AlwaysCountdownSec = Math.Clamp(c.WorkBuddy.AlwaysCountdownSec, 0, 60);
         if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "ersinkoc/phonebox";
