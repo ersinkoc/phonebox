@@ -124,11 +124,12 @@ W.pet = {
     let memory = null, signals = {}, mood = 'idle', reason = 'free';
     let touchAt = 0, touchMood = 'happy', activeAt = born, freeMood = 'idle', freeUntil = born + 12_000;
     // ---- its voice (the "sound" option, off by default): playSound() keeps quiet on the night screen
-    // heard is the last reason that was not a tap: a tap's face passing does not make what was going on new again
-    let babbledAt = 0, bloopedAt = 0, heard = 'free';
-    // a sound can wait up to 3 s for the output to resume: by then the pet may be gone
+    // heard is what is going on under a tap's face too, so the face passing does not make it new again; due is a
+    // babble for something that started under the tap's face, said once the face has passed
+    let babbledAt = 0, bloopedAt = 0, heard = 'free', due = null;
+    // a sound can wait up to 3 s for the output to resume: by then the pet may be gone or off screen
     const voice = (plan) => {
-      if (opts.sound && box.isConnected) playSound((ctx, lead) => (box.isConnected ? playPlan(ctx, plan, opts.soundVolume, lead) : 0));
+      if (opts.sound && box.isConnected) playSound((ctx, lead) => (box.isConnected && shows() ? playPlan(ctx, plan, opts.soundVolume, lead) : 0));
     };
     const decide = () => {
       const now = Date.now();
@@ -144,13 +145,16 @@ W.pet = {
         if (r.mood === 'surprised') { squishV -= 2.5; hopV -= 2; }
       }
       const changed = r.mood !== mood || r.reason !== reason;
-      if (r.reason !== 'touch') {
-        // not for what was already going on when the panel opened, nor on a page nobody is looking at
-        if (now - born > 3000 && shows() && babbles(heard, r.reason, opts, babbledAt, now)) {
-          babbledAt = now;
-          voice(babblePlan(r.mood, now));
-        }
-        heard = r.reason;
+      const under = r.reason === 'touch' ? petMood({ ...signals, touchAt: 0, activeAt, freeMood }, opts, now).reason : r.reason;
+      if (under !== heard) {
+        // not for what was already going on when the panel opened
+        due = now - born > 3000 && babbles(heard, under, opts, babbledAt, now) ? under : null;
+        heard = under;
+      }
+      if (due && r.reason !== 'touch') {
+        // nor on a page nobody is looking at
+        if (due === r.reason && shows()) { babbledAt = now; voice(babblePlan(r.mood, now)); }
+        due = null;
       }
       mood = r.mood;
       reason = r.reason;

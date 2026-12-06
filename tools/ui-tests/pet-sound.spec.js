@@ -92,7 +92,8 @@ const tap = (page) => page.locator('.w-pet .pet-svg').evaluate((svg) => svg.disp
 const hot = (page) => page.evaluate(async () => {
   const { D } = await import('/panel/main.js');
   let state = D.state;
-  const heat = (v) => { if (v && v.pc) v.pc = { ...v.pc, cpu: 100 }; return v; };
+  window.__hot = true; // a test can cool it down again
+  const heat = (v) => { if (v && v.pc && window.__hot) v.pc = { ...v.pc, cpu: 100 }; return v; };
   heat(state);
   Object.defineProperty(D, 'state', { configurable: true, enumerable: true, get: () => state, set: (v) => { state = heat(v); } });
 });
@@ -152,6 +153,25 @@ test('a tap passing does not make what was already going on new again', async ({
   await expect(w).toHaveAttribute('data-reason', 'pc-hot', { timeout: 4000 });
   await page.waitForTimeout(300);
   expect(await notes(page)).toEqual([]);
+});
+
+test('what stops and starts again under a tap\'s face is new, and it says so once the face has passed', async ({ page }) => {
+  await layout(page, { ...QUIET, reactPc: true, cpuHigh: 100, sound: true });
+  await hot(page);
+  const w = page.locator('.w-pet');
+  await expect(w).toHaveAttribute('data-reason', 'pc-hot', { timeout: 2500 });
+  await page.waitForTimeout(3200);
+  await tap(page);
+  await notes(page); // the bloop
+  // it cools down and heats up again while the tap's face shows
+  await page.evaluate(() => { window.__hot = false; });
+  await page.waitForTimeout(1100);
+  await page.evaluate(() => { window.__hot = true; });
+  await expect(w).toHaveAttribute('data-reason', 'pc-hot', { timeout: 4000 });
+  await expect.poll(async () => (await page.evaluate(() => window.__notes.length)), { timeout: 3000 }).toBeGreaterThan(0);
+  const said = await notes(page);
+  const hotVoice = await page.evaluate(async () => (await import('/panel/widgets/pet-voice.js')).babblePlan('hot', 1));
+  expect(said.length).toBe(hotVoice.length); // a babble in the hot voice, not another bloop
 });
 
 test('the night screen keeps it quiet', async ({ page }) => {
