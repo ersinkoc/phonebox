@@ -143,6 +143,76 @@ public sealed class DiscordSoundboardTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task Another_refusal_is_asked_again_soon()
+    {
+        // a refusal other than an unknown command (one right after joining a channel, say) does not hide the tab for 5 minutes
+        var m = Monitor(Store());
+        m.SoundsRefusedMs = 0;
+        await WithDiscord(m, async discord =>
+        {
+            var first = m.SoundsAsync(discord.Ct);
+            await discord.Refuse(await discord.Request("GET_SOUNDBOARD_SOUNDS"), "Not in a voice channel", code: 4000);
+            Assert.Equal("unavailable", Code(await first));
+            var again = m.SoundsAsync(discord.Ct);
+            await discord.Answer(await discord.Request("GET_SOUNDBOARD_SOUNDS"), List); // asked again
+            Assert.True((bool?)Json(await again)["ready"]);
+        });
+    }
+
+    [Fact]
+    public async Task A_read_cut_short_by_the_connection_ending_is_not_kept_as_no_sounds()
+    {
+        // the connection's end answers pending requests with nothing: that is "not connected", not an empty list
+        var m = Monitor(Store());
+        await WithDiscord(m, async discord =>
+        {
+            var read = m.SoundsAsync(discord.Ct);
+            await discord.Request("GET_SOUNDBOARD_SOUNDS");
+            discord.HangUp();
+            Assert.Equal("notConnected", Code(await read));
+        });
+        // connected again: the list is asked for, not served from a cache of the cut-short read
+        await WithDiscord(m, async discord =>
+        {
+            m.PublishPoll(0, false, false, new(true, null, "me", false, false, "500", "Game night", "voice", [], [], []));
+            var read = m.SoundsAsync(discord.Ct);
+            await discord.Answer(await discord.Request("GET_SOUNDBOARD_SOUNDS"), List);
+            var answer = Json(await read);
+            Assert.True((bool?)answer["ready"]);
+            Assert.Equal(2, answer["sounds"]!.AsArray().Count);
+        });
+    }
+
+    [Fact]
+    public async Task Allowing_control_without_a_Discord_widget_does_not_turn_the_soundboard_on()
+    {
+        // discord.allowControl lets shortcuts mute and join without a widget, but the list is read only for the tab
+        var m = Monitor(Store(allowControl: true, pageEnabled: false));
+        await WithDiscord(m, async discord =>
+        {
+            Assert.Equal("off", Code(await m.SoundsAsync(discord.Ct)));
+            Assert.Equal("off", (await m.PlaySoundAsync("1", null))?.Code);
+            Assert.False(discord.HasRequest());
+        });
+    }
+
+    [Fact]
+    public void Names_are_cut_on_whole_characters_and_the_emoji_is_printable()
+    {
+        var a31 = new string('a', 31);
+        var sounds = DiscordMonitor.ParseSounds(new JsonArray(
+            new JsonObject { ["sound_id"] = "1", ["name"] = a31 + "😀xyz" },
+            new JsonObject { ["sound_id"] = "2", ["name"] = a31 + "👍🏽 more" },
+            new JsonObject { ["sound_id"] = "3", ["name"] = "bell", ["emoji_name"] = "\u0007🔔\n" },
+            new JsonObject { ["sound_id"] = "4", ["name"] = "blank", ["emoji_name"] = "\u0007" }));
+        Assert.Equal(a31 + "😀", sounds[0].Name);   // the surrogate pair kept whole, no U+FFFD
+        Assert.Equal(a31 + "👍🏽", sounds[1].Name); // an emoji with a skin tone is one character to a reader
+        Assert.Equal("🔔", sounds[2].Emoji);
+        Assert.Null(sounds[3].Emoji);               // nothing printable left
+        Assert.DoesNotContain('\uFFFD', string.Concat(sounds.Select(x => x.Name)));
+    }
+
     // ---- playing ----
 
     [Fact]
@@ -332,8 +402,11 @@ public sealed class DiscordSoundboardTests : IDisposable
         public Task Answer(JsonObject request, string data) =>
             Send(new() { ["cmd"] = (string?)request["cmd"], ["nonce"] = (string?)request["nonce"], ["data"] = JsonNode.Parse(data) });
 
-        public Task Refuse(JsonObject request, string message) =>
-            Send(new() { ["cmd"] = (string?)request["cmd"], ["evt"] = "ERROR", ["nonce"] = (string?)request["nonce"], ["data"] = new JsonObject { ["code"] = 4002, ["message"] = message } });
+        public Task Refuse(JsonObject request, string message, int code = 4002) =>
+            Send(new() { ["cmd"] = (string?)request["cmd"], ["evt"] = "ERROR", ["nonce"] = (string?)request["nonce"], ["data"] = new JsonObject { ["code"] = code, ["message"] = message } });
+
+        /// <summary>Discord closes the connection (it quit or restarted).</summary>
+        public void HangUp() => s.Dispose();
 
         private async Task Send(JsonObject o)
         {

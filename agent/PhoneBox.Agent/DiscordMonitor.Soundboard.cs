@@ -23,12 +23,18 @@ public sealed partial class DiscordMonitor
     internal int SoundsCacheMs = 30_000; // internal: tests make it old
     /// <summary>After Discord didn't know the command (an older or changed Discord): how long before it is asked again.</summary>
     internal int SoundsRetryMs = 5 * 60_000;
+    /// <summary>After any other refusal (one right after joining a channel, say): how long before it is asked again.</summary>
+    internal int SoundsRefusedMs = 10_000;
+    /// <summary>Discord's RPC error code for a command it doesn't know.</summary>
+    private const int InvalidCommand = 4002;
+    /// <summary>A read that the connection's end cut short (or that had no connection): the tab says "not connected".</summary>
+    private const string SoundsEnded = "Discord is not connected";
 
     // guarded by _lock; cleared when the connection ends
     private List<DiscordSound> _sounds = [];
     private long _soundsAt;
-    private string? _soundsError; // Discord refused the list: kept for SoundsRetryMs, so a tab on screen doesn't ask every 2 s
-    private long _soundsErrorAt;
+    private string? _soundsError; // Discord refused the list: kept until _soundsErrorUntil, so a tab on screen doesn't ask every 2 s
+    private long _soundsErrorUntil;
     private readonly SemaphoreSlim _soundsRead = new(1, 1); // one read at a time: two widgets on screen share it
 
     /// <summary>The tab answers only while Discord is on and a Discord widget is on an enabled page.</summary>
@@ -37,7 +43,7 @@ public sealed partial class DiscordMonitor
 
     private void ClearSounds()
     {
-        lock (_lock) { _sounds = []; _soundsAt = 0; _soundsError = null; _soundsErrorAt = 0; }
+        lock (_lock) { _sounds = []; _soundsAt = 0; _soundsError = null; _soundsErrorUntil = 0; }
     }
 
     /// <summary>
@@ -52,7 +58,8 @@ public sealed partial class DiscordMonitor
         if (!_snap.Connected) return new { ready = false, code = "notConnected", error = _snap.Error };
         if (_snap.ChannelId is null) return new { ready = false, code = "noCall", control };
         var (sounds, error) = await ReadSounds(ct);
-        return error is not null
+        return error == SoundsEnded ? new { ready = false, code = "notConnected", error = (string?)error }
+            : error is not null
             ? new { ready = false, code = "unavailable", error, control }
             : new { ready = true, sounds, control };
     }
@@ -66,26 +73,41 @@ public sealed partial class DiscordMonitor
             lock (_lock)
             {
                 var now = Environment.TickCount64;
-                if (_soundsError is not null && now - _soundsErrorAt < SoundsRetryMs) return ([], _soundsError);
+                if (_soundsError is not null && now < _soundsErrorUntil) return ([], _soundsError);
                 if (_soundsAt != 0 && now - _soundsAt < SoundsCacheMs) return (_sounds, null);
             }
+            // the connection this read goes over: an answer is kept only while it is still the current one
+            var io = _io;
+            if (io is null) return ([], SoundsEnded);
             try
             {
-                var list = ParseSounds(await Request("GET_SOUNDBOARD_SOUNDS", null, null, ct));
-                lock (_lock) { _sounds = list; _soundsAt = Environment.TickCount64; _soundsError = null; }
-                return (list, null);
+                // a connection that ends answers its pending requests with nothing (ReadLoop): that is not an empty list
+                var answer = await Request("GET_SOUNDBOARD_SOUNDS", null, null, ct);
+                lock (_lock)
+                {
+                    if (answer is null || _closed || !ReferenceEquals(_io, io)) return ([], SoundsEnded);
+                    var list = ParseSounds(answer);
+                    _sounds = list; _soundsAt = Environment.TickCount64; _soundsError = null; _soundsErrorUntil = 0;
+                    return (list, null);
+                }
             }
             catch (TimeoutException) { return ([], "Discord did not answer"); } // asked again on the next look
-            // the connection ended meanwhile: not Discord's answer, so nothing is kept
-            catch (Exception ex) when (ex is not OperationCanceledException && _io is null) { return ([], ex.Message); }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (DiscordRpcException ex)
             {
-                // Discord answered with a refusal (an unknown command after an update, or no permission): nothing else
-                // in the widget depends on it, and it is not asked again for a while
-                log.LogDebug("discord: soundboard: {Msg}", ex.Message);
-                lock (_lock) { _soundsError = ex.Message; _soundsErrorAt = Environment.TickCount64; _sounds = []; _soundsAt = 0; }
+                // Discord refused: a command it doesn't know (an older or changed Discord) is not asked again for 5
+                // minutes; any other refusal (one right after joining a channel) only for a few seconds
+                log.LogDebug("discord: soundboard: {Code} {Msg}", ex.Code, ex.Message);
+                lock (_lock)
+                {
+                    if (_closed || !ReferenceEquals(_io, io)) return ([], SoundsEnded);
+                    _soundsError = ex.Message;
+                    _soundsErrorUntil = Environment.TickCount64 + (ex.Code == InvalidCommand ? SoundsRetryMs : SoundsRefusedMs);
+                    _sounds = []; _soundsAt = 0;
+                }
                 return ([], ex.Message);
             }
+            // the request never reached Discord (the connection ended meanwhile): nothing is kept
+            catch (Exception ex) when (ex is not OperationCanceledException) { return ([], ex.Message); }
         }
         finally { _soundsRead.Release(); }
     }
@@ -110,8 +132,8 @@ public sealed partial class DiscordMonitor
             // Discord's own sounds come without a server, or with 0
             var guild = Snowflake(o["guild_id"]) is { } g && g != "0" ? g : null;
             if (!seen.Add((id, guild))) continue;
-            var emoji = JsonStr(o["emoji_name"]) is { Length: > 0 and <= 16 } e && Snowflake(o["emoji_id"]) is null ? e : null;
-            list.Add(new DiscordSound(id, Printable(name.Length > 32 ? name[..32] : name), emoji, guild));
+            var emoji = JsonStr(o["emoji_name"]) is { Length: > 0 and <= 16 } e && Snowflake(o["emoji_id"]) is null ? Printable(e).Trim() : null;
+            list.Add(new DiscordSound(id, Printable(Cut(name, 32)), emoji is { Length: > 0 } ? emoji : null, guild));
             if (list.Count == SoundsMax) break;
         }
         return list;
@@ -122,6 +144,14 @@ public sealed partial class DiscordMonitor
     {
         var s = JsonStr(n) ?? (n is JsonValue v && v.TryGetValue<ulong>(out var u) ? u.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
         return s is { Length: > 0 and <= 24 } && s.All(char.IsAsciiDigit) ? s : null;
+    }
+
+    /// <summary>At most <paramref name="max"/> characters as a reader counts them: an emoji (a surrogate pair, or one
+    /// joined from several) is kept whole or left out, never split.</summary>
+    internal static string Cut(string s, int max)
+    {
+        var info = new System.Globalization.StringInfo(s);
+        return info.LengthInTextElements <= max ? s : info.SubstringByTextElements(0, max);
     }
 
     private static string Printable(string s) => string.Concat(s.Select(c => char.IsControl(c) ? ' ' : c));

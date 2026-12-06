@@ -79,6 +79,8 @@ with its emoji and name. A tap plays the sound in your voice channel, as Discord
   the sound itself), at most 300 sounds.
 - Playing needs the same **Control** as mute and deafen: the Discord widget's own, or `discord.allowControl`. The
   current-channel bar's Control is not enough. Without it the keys show but don't play.
+- Unlike the other actions, the soundboard always needs a Discord widget on an enabled page, also with
+  `discord.allowControl` on: the list is read only for the tab, and a sound plays only from that list.
 - The phone sends a sound's id and server; the agent plays only a sound from the list it read itself, for the server
   it came from, and refuses anything else.
 - Discord's own limits stay: its cooldown between sounds, Nitro for a sound from another server, a channel where you
@@ -122,7 +124,8 @@ else: joining, the input mode, starting a share, the app list and the chat stay 
 Shortcuts, scripts and custom widgets can use the same actions as the widget's buttons:
 `POST /api/discord/mute`, `/deafen`, `/inputmode`, `/leave` and `/join?channel=<id>` (an id from `GET /api/discord`), and
 `POST /api/discord/sound?id=<id>&guild=<server id>` (a sound from `GET /api/discord/sounds`, read while you are in a voice
-channel; no `guild` for Discord's own sounds). By
+channel, and only while a Discord widget is on an enabled page, even with `discord.allowControl`; no `guild` for
+Discord's own sounds). By
 default they work only while a Discord widget with **Control** on is on an enabled page. A current-channel bar with its
 own **Control** on allows `mute`, `deafen` and `leave` only (not `inputmode` or `join`). To use them all without a
 widget, turn on **Let shortcuts and custom widgets control Discord** in **Settings › General › Discord**

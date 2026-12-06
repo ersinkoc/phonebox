@@ -594,7 +594,7 @@ const dcFocus = {
     const soundsPanel = (servers, sname) => {
       const c = sounds;
       if (!c) return [note(t('w.loading'))];
-      if (!c.ready) return [note(c.code === 'noCall' ? t('w.discord.soundsJoin') : c.code === 'unavailable' ? t('w.discord.soundsUnavailable')
+      if (!c.ready) return [note(c.code === 'noCall' ? t('w.discord.soundsJoin') : c.code === 'unavailable' ? t('w.discord.soundsUnavailable') + (c.error ? ': ' + c.error : '')
         : c.code === 'off' ? t('w.discord.turnOn') : c.error || t('panel.connecting'))];
       if (!c.sounds?.length) return [note(t('w.discord.soundsNone'))];
       // Discord's own sounds first, then each server's, the server you are in before the others
