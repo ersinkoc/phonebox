@@ -163,10 +163,17 @@ test('what stops and starts again under a tap\'s face is new, and it says so onc
   await page.waitForTimeout(3200);
   await tap(page);
   await notes(page); // the bloop
-  // it cools down and heats up again while the tap's face shows
-  await page.evaluate(() => { window.__hot = false; });
-  await page.waitForTimeout(1100);
-  await page.evaluate(() => { window.__hot = true; });
+  // it cools down and heats up again while the tap's face shows: two state updates delivered at once, well inside it
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    window.__hot = false;
+    D.state = { ...D.state, pc: { ...D.state.pc, cpu: 10 } };
+    emit('state');
+    window.__hot = true;
+    D.state = { ...D.state };
+    emit('state');
+  });
+  await expect(w).toHaveAttribute('data-reason', 'touch');
   await expect(w).toHaveAttribute('data-reason', 'pc-hot', { timeout: 4000 });
   await expect.poll(async () => (await page.evaluate(() => window.__notes.length)), { timeout: 3000 }).toBeGreaterThan(0);
   const said = await notes(page);

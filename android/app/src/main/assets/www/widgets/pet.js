@@ -147,8 +147,8 @@ W.pet = {
       const changed = r.mood !== mood || r.reason !== reason;
       const under = r.reason === 'touch' ? petMood({ ...signals, touchAt: 0, activeAt, freeMood }, opts, now).reason : r.reason;
       if (under !== heard) {
-        // not for what was already going on when the panel opened
-        due = now - born > 3000 && babbles(heard, under, opts, babbledAt, now) ? under : null;
+        // not for what was already going on when the panel opened, nor for what started while it was off screen
+        due = now - born > 3000 && shows() && babbles(heard, under, opts, babbledAt, now) ? under : null;
         heard = under;
       }
       if (due && r.reason !== 'touch') {
