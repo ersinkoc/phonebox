@@ -108,7 +108,6 @@ builder.Services.AddSingleton(sp => new IosUsbBridge(
     sp.GetRequiredService<ILogger<IosUsbBridge>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<IosUsbBridge>());
 builder.Services.AddSingleton<SpotifyControl>();
-builder.Services.AddSingleton<PlexControl>();
 builder.Services.AddSingleton<ControlDeck>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ControlDeck>());
 builder.Services.AddSingleton<PushStore>();
@@ -162,7 +161,6 @@ AddMonitor<UpdateService>(builder.Services);
 AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
-AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
@@ -245,22 +243,6 @@ app.MapPost("/api/controls/spotify/action/{action}", async (string action, strin
         : await spotify.Act(action, id, ct);
     return Results.Json(res);
 });
-app.MapGet("/api/controls/plex/state", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Snapshot(ct)));
-app.MapPost("/api/controls/plex/action/{action}", async (string action, string? id, PlexControl plex, ControlDeck deck, CancellationToken ct) =>
-{
-    var res = action is "play-queued" or "playlist"
-        ? await deck.RunWithMediaFocusAsync(async token =>
-        {
-            var result = await plex.Act(action, id, token);
-            if (result.Ok) deck.StopAllRadios();
-            return result;
-        }, ct)
-        : await plex.Act(action, id, ct);
-    return Results.Json(res);
-});
-// settings page only (not in Lan.AllowedOverLan, not gated): Check connection and the playlist picker
-app.MapGet("/api/controls/plex/check", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Check(ct)));
-app.MapGet("/api/controls/plex/playlists", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Playlists(ct)));
 app.MapGet("/api/controls/spotify/connect", (SpotifyControl spotify) =>
 { try { return Results.Json(new { url = spotify.Begin(), redirectUri = spotify.RedirectUri }); } catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); } });
 app.MapPost("/api/controls/spotify/disconnect", async (SpotifyControl spotify, CancellationToken ct) => { await spotify.Disconnect(ct); return Results.Ok(); });
@@ -271,9 +253,6 @@ app.MapGet("/api/controls/spotify/callback", async (string? state, string? code,
         : Results.BadRequest("Spotify sign-in expired or was refused. Start again from desktop settings."); }
     catch { return Results.BadRequest("Spotify sign-in failed. Start again from desktop settings."); }
 });
-app.MapGet("/api/controls/obs", async (ObsMonitor obs, CancellationToken ct) => Results.Json(await obs.DeckSnapshot(ct)));
-app.MapPost("/api/controls/obs/{action}", async (string action, string? id, int? value, bool? enabled, ObsMonitor obs, CancellationToken ct) =>
-    Results.Json(await obs.DeckAct(action, id, value, enabled, ct)));
 app.MapGet("/api/controls/radio-directory/countries", async (CancellationToken ct) =>
 {
     try { return Results.Json(new { countries = await RadioBrowserDirectory.GetCountriesAsync(ct) }); }
@@ -679,7 +658,6 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
         rules = sp.GetRequiredService<RuleEngine>().Active(),
         rulesPaused = sp.GetRequiredService<RuleEngine>().PausedUntil(),
         privacy = sp.GetRequiredService<PrivacyMonitor>().Snapshot(),
-        obs = sp.GetRequiredService<ObsMonitor>().Snapshot() is { Connected: true } o ? new { o.Streaming, o.Recording, o.RecordPaused } : null,
         toggles = Shortcuts.States(sp.GetRequiredService<ConfigStore>().Get(), push, sp.GetRequiredService<AudioControl>()),
         cycles = Shortcuts.CycleStates(sp.GetRequiredService<ConfigStore>().Get()),
         phoneMic = sp.GetRequiredService<PhoneMic>().PhoneState(),
@@ -775,18 +753,6 @@ app.MapPost("/api/console/{profile}/{slot}", async (string profile, string slot,
     var (status, error) = await console.Act(req.Headers["X-PhoneBox-Device"].ToString(), widget, profile, slot, times ?? 1, ct);
     return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
 });
-
-// OBS Studio (widget): state, scenes and the widget's buttons (only if a widget allows control).
-app.MapGet("/api/obs", (ObsMonitor obs, ConfigStore cfg) => Results.Json(new
-{
-    enabled = cfg.Get().Obs.Enabled,
-    snapshot = obs.Snapshot(),
-    control = cfg.Get().Widgets(enabledPagesOnly: true).Any(w => (w.Type == "obs" || w.Type.StartsWith("obs-")) && w.Bool("control") == true),
-}));
-app.MapPost("/api/obs/{action}", async (string action, string? scene, ObsMonitor obs) =>
-    await obs.ActAsync(action, scene) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
-// Settings › General › OBS › Test (local only: deliberately not under /api/obs, which the phone may reach over Wi-Fi)
-app.MapPost("/api/obs-test", async (ObsConfig body) => Results.Json(new { result = await ObsMonitor.TestAsync(body.Url, body.Password) }));
 
 // Slack unread mentions and direct messages: the cached snapshot only (a phone request never calls Slack). The token
 // stays on the computer; the message text goes out only while an enabled Slack widget has "Show message text" on.

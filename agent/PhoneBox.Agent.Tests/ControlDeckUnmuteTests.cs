@@ -4,7 +4,7 @@ using PhoneBox.Agent;
 using Xunit;
 
 /// <summary>
-/// "Unmute microphones" (#645): opens again only the microphones the emergency mute or "Mics off, camera off" closed
+/// "Unmute microphones" (#645): opens again only the microphones the emergency mute closed
 /// while they were open, never one the user keeps muted or one only a push-to-talk hold had opened.
 /// </summary>
 public sealed class ControlDeckUnmuteTests : IDisposable
@@ -20,7 +20,7 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     }
 
     private ControlDeck Deck(MicsNative native) =>
-        new(new ConfigStore(_cfg), native, NullLogger<ControlDeck>.Instance, camera: new StoppedCamera());
+        new(new ConfigStore(_cfg), native, NullLogger<ControlDeck>.Instance);
 
     private static Task<DeckResult> Act(ControlDeck deck, string kind, string? id = null, string? op = null, bool? muted = null, string? lease = null) =>
         deck.Act(kind, id, op, null, muted, lease, default);
@@ -28,17 +28,15 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     private static async Task<int> ToUnmute(ControlDeck deck) =>
         JsonSerializer.SerializeToElement(await deck.Snapshot(default)).GetProperty("micsToUnmute").GetInt32();
 
-    [Theory]
-    [InlineData("panic")]
-    [InlineData("mics-camera-off")]
-    public async Task OpensOnlyTheMicrophonesThatWereOpen(string mute)
+    [Fact]
+    public async Task OpensOnlyTheMicrophonesThatWereOpen()
     {
         // the desk microphone is open, the headset's is muted on purpose
         var native = new MicsNative(("desk", false), ("headset", true));
         using var deck = Deck(native);
         Assert.Equal(0, await ToUnmute(deck));
 
-        await Act(deck, mute);
+        await Act(deck, "panic");
         Assert.True(native.Muted("desk"));
         Assert.True(native.Muted("headset"));
         Assert.Equal(1, await ToUnmute(deck));
@@ -48,7 +46,7 @@ public sealed class ControlDeckUnmuteTests : IDisposable
         Assert.Equal("unmuted", result.Mics);
         Assert.False(native.Muted("desk"));
         Assert.True(native.Muted("headset"));
-        if (mute == "panic") Assert.True(native.Muted("spk")); // the outputs are not this button's business
+        Assert.True(native.Muted("spk")); // the outputs are not this button's business
         Assert.Equal(0, await ToUnmute(deck));
 
         // a second tap has nothing left to do
@@ -200,11 +198,6 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
-    }
-
-    private sealed class StoppedCamera : IVirtualCamera
-    {
-        public Task<VirtualCameraStop> StopVirtualCamAsync(CancellationToken ct) => Task.FromResult(VirtualCameraStop.Stopped);
     }
 
     /// <summary>One speaker and the given microphones (id, muted).</summary>

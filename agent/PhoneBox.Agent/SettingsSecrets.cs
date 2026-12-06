@@ -17,8 +17,7 @@ internal static class SettingsSecrets
     private static readonly (string Section, string Field)[] Fields =
     [
         ("lan", "token"), ("lan", "webhookToken"),
-        ("obs", "password"),
-        ("controls", "spotifyToken"), ("controls", "spotifyRefreshToken"), ("controls", "plexToken"),
+        ("controls", "spotifyToken"), ("controls", "spotifyRefreshToken"),
         ("photos", "immichKey"),
     ];
 
@@ -51,13 +50,10 @@ internal static class SettingsSecrets
         proposed.Lan ??= new();
         proposed.Lan.Token = Or(proposed.Lan.Token, stored.Lan.Token);
         proposed.Lan.WebhookToken = Or(proposed.Lan.WebhookToken, stored.Lan.WebhookToken);
-        if (proposed.Obs is { } obs && stored.Obs is { } oldObs)
-            obs.Password = Or(obs.Password, oldObs.Password, SameAddress(ObsAddress(obs.Url), ObsAddress(oldObs.Url)));
         if (proposed.Controls is { } controls && stored.Controls is { } oldControls)
         {
             controls.SpotifyToken = Or(controls.SpotifyToken, oldControls.SpotifyToken);
             controls.SpotifyRefreshToken = Or(controls.SpotifyRefreshToken, oldControls.SpotifyRefreshToken);
-            controls.PlexToken = Or(controls.PlexToken, oldControls.PlexToken, SameAddress(controls.PlexUrl, oldControls.PlexUrl));
         }
         // the Immich key is never null once read, so whether the body had one decides
         if (proposed.Photos is { } photos && stored.Photos is { } oldPhotos)
@@ -65,9 +61,6 @@ internal static class SettingsSecrets
                 SameAddress(photos.ImmichUrl, oldPhotos.ImmichUrl)) ?? "";
         return kept;
     }
-
-    /// <summary>OBS's address as it will be used: an empty one is the default the settings put back.</summary>
-    private static string ObsAddress(string? url) => string.IsNullOrWhiteSpace(url) ? ObsConfig.DefaultUrl : url;
 
     /// <summary>
     /// Whether two addresses are the same destination: the scheme and the host in any letter case (DNS ignores it), the

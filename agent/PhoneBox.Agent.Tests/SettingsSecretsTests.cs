@@ -10,8 +10,7 @@ public class SettingsSecretsTests
     private const string Full = """
         {
           "lan": { "enabled": true, "token": "secret-1", "webhookToken": "secret-2" },
-          "obs": { "url": "ws://127.0.0.1:4455", "password": "secret-4" },
-          "controls": { "spotifyToken": "secret-7", "spotifyRefreshToken": "secret-8", "plexUrl": "http://plex.local:32400", "plexToken": "secret-9" },
+          "controls": { "spotifyToken": "secret-7", "spotifyRefreshToken": "secret-8" },
           "photos": { "immichUrl": "http://immich.local", "immichKey": "secret-10" }
         }
         """;
@@ -32,7 +31,7 @@ public class SettingsSecretsTests
         Assert.Contains("secret-10", Json(Read(Full)).ToJsonString());
         var redacted = Redacted();
         Assert.DoesNotContain("secret-", redacted);
-        Assert.Contains("plex.local", redacted);
+        Assert.Contains("immich.local", redacted);
     }
 
     [Fact]
@@ -68,8 +67,6 @@ public class SettingsSecretsTests
     // stored secret is dropped, not kept for the new address. Everything else in the body is the redacted copy, so the
     // other secrets show that only the one tied to the changed address goes.
     [Theory]
-    [InlineData("ws://127.0.0.1:4455", "ws://elsewhere.example:4455", "secret-4")]
-    [InlineData("http://plex.local:32400", "http://elsewhere.example:32400", "secret-9")]
     [InlineData("http://immich.local", "http://elsewhere.example", "secret-10")]
     public void ChangingTheAddressWithoutTheSecretClearsIt(string from, string to, string dropped)
     {
@@ -81,7 +78,7 @@ public class SettingsSecretsTests
         var saved = Json(proposed).ToJsonString();
         Assert.Contains(to, saved);
         Assert.DoesNotContain($"\"{dropped}\"", saved);
-        foreach (var other in new[] { "secret-1", "secret-2", "secret-4", "secret-7", "secret-8", "secret-9", "secret-10" }.Where(s => s != dropped))
+        foreach (var other in new[] { "secret-1", "secret-2", "secret-7", "secret-8", "secret-10" }.Where(s => s != dropped))
             Assert.Contains($"\"{other}\"", saved);
     }
 
@@ -92,17 +89,6 @@ public class SettingsSecretsTests
         var proposed = Read(body);
         Assert.True(SettingsSecrets.Keep(proposed, Read(Full), body));
         Assert.Equal("secret-10", proposed.Photos.ImmichKey);
-    }
-
-    [Theory]
-    [InlineData("", "secret-4")] // an empty address is the default one OBS is at already
-    [InlineData("ws://other.local:4455", null)] // another address: the stored password stays behind
-    public void AnEmptyObsAddressIsTheDefaultOne(string url, string? kept)
-    {
-        var body = $$"""{ "obs": { "url": "{{url}}" } }""";
-        var proposed = Read(body);
-        SettingsSecrets.Keep(proposed, Read(Full), body);
-        Assert.Equal(kept, string.IsNullOrEmpty(proposed.Obs.Password) ? null : proposed.Obs.Password);
     }
 
     [Theory]

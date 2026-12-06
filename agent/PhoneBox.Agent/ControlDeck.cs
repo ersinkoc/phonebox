@@ -14,14 +14,13 @@ public sealed partial class ControlDeck : BackgroundService
     private readonly IDeckNative _native;
     private readonly Func<long> _now;
     private readonly SpotifyControl? _spotify;
-    private readonly PlexControl? _plex;
     private readonly ControlTasks _tasks;
     private readonly MicrophoneLeases _ptt;
     // Serializes push-to-talk with panic, so a hold cannot begin between panic dropping the leases and muting.
     private readonly Lock _pttGate = new();
     // Microphones panic could not mute; retried until the mute lands or the user sets the device's mute state.
     private readonly HashSet<string> _panicPending = [];
-    // Microphones panic or "Mics off, camera off" closed while they were open (guarded by _pttGate): "mics-on" (#645)
+    // Microphones panic closed while they were open (guarded by _pttGate): "mics-on" (#645)
     // opens these again, and only these, so a microphone the user keeps muted stays muted.
     private readonly HashSet<string> _micsToReopen = [];
     // Bumped whenever panic or "Mics off" records microphones (under _pttGate), so a prune based on an older device
@@ -60,9 +59,8 @@ public sealed partial class ControlDeck : BackgroundService
 
     private readonly PushStore? _push;
     private readonly AudioControl? _master;
-    private readonly IVirtualCamera? _camera;
-    public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PlexControl plex, PushStore push, ObsMonitor obs)
-        : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify, plex: plex, camera: obs) { }
+    public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PushStore push)
+        : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify) { }
 
     private static IDeckNative CreateNative(AudioControl audio, MediaMonitor media, ILogger log)
     {
@@ -72,9 +70,9 @@ public sealed partial class ControlDeck : BackgroundService
         return new PortableDeckNative(audio, media, pulse: PulseDeckAudio.TryCreate(), brightness: KdeBrightness.TryCreate());
 #endif
     }
-    internal ControlDeck(ConfigStore config, IDeckNative native, ILogger<ControlDeck> log, Func<long>? now = null, PushStore? push = null, AudioControl? master = null, SpotifyControl? spotify = null, RadioLogoCache? logos = null, PlexControl? plex = null, IVirtualCamera? camera = null)
+    internal ControlDeck(ConfigStore config, IDeckNative native, ILogger<ControlDeck> log, Func<long>? now = null, PushStore? push = null, AudioControl? master = null, SpotifyControl? spotify = null, RadioLogoCache? logos = null)
     {
-        _config = config; _log = log; _push = push; _master = master; _spotify = spotify; _plex = plex; _camera = camera;
+        _config = config; _log = log; _push = push; _master = master; _spotify = spotify;
         _now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _tasks = new(config, log);
         _native = native;
@@ -400,7 +398,6 @@ public sealed partial class ControlDeck : BackgroundService
                         }
                     }
                     break;
-                case "mics-camera-off": return await MicsCameraOff(ct);
                 case "mics-on": return MicsOn();
                 case "sound-stop":
                     if (string.IsNullOrEmpty(id)) { StopAllRadios(clearLast: true); _native.StopSound(null); }
@@ -447,64 +444,6 @@ public sealed partial class ControlDeck : BackgroundService
     }
 
     /// <summary>
-    /// "Mics off, camera off" (#387): mutes every controllable microphone the way panic does, but leaves the outputs
-    /// alone, then stops the OBS virtual camera. Never reports a camera as off unless OBS stopped it or it was off.
-    /// </summary>
-    private async Task<DeckResult> MicsCameraOff(CancellationToken ct)
-    {
-        var audio = _native.Audio();
-        var mics = audio.Available ? audio.Devices.Where(d => d.CanControl && d.Direction == "input").ToArray() : [];
-        string micState;
-        if (mics.Length == 0) micState = "unavailable";
-        else
-        {
-            var all = true;
-            // the same gate as panic: no push-to-talk hold can begin, or reopen a microphone, between the mutes
-            lock (_pttGate)
-            {
-                var held = _ptt.AbandonAll();
-                var atRest = MicMutes();
-                _micsRecorded++;
-                foreach (var mic in mics)
-                {
-                    if (OpenAtRest(mic.Id, held, atRest)) _micsToReopen.Add(mic.Id);
-                    var mutedNow = TryMute(mic.Id);
-                    if (mutedNow) _panicPending.Remove(mic.Id);
-                    else _panicPending.Add(mic.Id); // retried, and push-to-talk refused, until the mute lands
-                    all &= mutedNow;
-                }
-            }
-            micState = all ? "muted" : "pending";
-        }
-        // the camera step runs even when no microphone could be muted
-        VirtualCameraStop camera;
-        try { camera = _camera is null ? VirtualCameraStop.NotConnected : await _camera.StopVirtualCamAsync(ct); }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { _log.LogDebug(ex, "Stopping the OBS virtual camera failed"); camera = VirtualCameraStop.Failed; }
-        var cameraState = camera switch
-        {
-            VirtualCameraStop.Stopped => "stopped", VirtualCameraStop.AlreadyOff => "off",
-            VirtualCameraStop.NotConnected => "not-connected", _ => "failed",
-        };
-        var ok = micState == "muted" && camera is VirtualCameraStop.Stopped or VirtualCameraStop.AlreadyOff;
-        var micText = micState switch
-        {
-            "muted" => "Microphones muted",
-            "pending" => "A microphone could not be muted; retrying",
-            _ => "No microphone could be muted",
-        };
-        var cameraText = cameraState switch
-        {
-            "stopped" => "OBS virtual camera stopped",
-            "off" => "OBS virtual camera was already off",
-            "not-connected" => "Camera not turned off: OBS is not connected",
-            _ => "Camera not turned off: OBS did not stop the virtual camera",
-        };
-        _log.LogInformation("Mics off, camera off: {Mics}; {Camera}", micText, cameraText);
-        return new(ok, ok ? null : micText + " · " + cameraText, Mics: micState, Camera: cameraState);
-    }
-
-    /// <summary>
     /// Whether a microphone was open before a hold opened it: a push-to-talk hold's own opening is not the user's state
     /// (<paramref name="held"/> is what <see cref="MicrophoneLeases.AbandonAll"/> returned). <paramref name="atRest"/> is
     /// read after the holds were dropped, under the gate: a hold that expired just before has restored its microphone by
@@ -544,7 +483,7 @@ public sealed partial class ControlDeck : BackgroundService
     }
 
     /// <summary>
-    /// "Unmute microphones" (#645): opens the microphones panic or "Mics off, camera off" closed while they were open,
+    /// "Unmute microphones" (#645): opens the microphones panic closed while they were open,
     /// and no other; a pending mute for them is dropped first so the retry cannot close them again.
     /// </summary>
     private DeckResult MicsOn()
@@ -685,14 +624,6 @@ public sealed partial class ControlDeck : BackgroundService
                 return await RunWithMediaFocusAsync(async token =>
                 {
                     var res = await _spotify.Act("playlist", action.Id, token);
-                    if (res.Ok) StopAllRadios(clearLast: true);
-                    return res;
-                }, ct);
-            case "plex-playlist":
-                if (_plex is null) return new(false, "Plex is unavailable");
-                return await RunWithMediaFocusAsync(async token =>
-                {
-                    var res = await _plex.Act("playlist", action.Id, token);
                     if (res.Ok) StopAllRadios(clearLast: true);
                     return res;
                 }, ct);

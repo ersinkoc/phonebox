@@ -210,7 +210,6 @@ public sealed class CodexBarTests
                 new SystemMonitor(NullLogger<SystemMonitor>.Instance),
                 new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance),
                 new CalendarMonitor(cfg, NullLogger<CalendarMonitor>.Instance),
-                new ObsMonitor(cfg, NullLogger<ObsMonitor>.Instance),
                 quotas,
                 new GitHubMonitor(NullLogger<GitHubMonitor>.Instance),
                 new BatteryMonitor(NullLogger<BatteryMonitor>.Instance),
