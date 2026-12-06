@@ -20,38 +20,24 @@ The AMOLED black theme and the night screen help too.
 
 ## Control Deck
 
-Turn a phone into a touch control deck with application audio faders, microphone controls, device selection,
-push-to-talk, audio profiles, media controls, soundboard, window and system controls, OBS, meeting shortcuts,
-development tasks, MIDI and OSC. Six new templates provide starting layouts; existing layouts are retained.
+Turn a phone into a touch control deck with media controls, soundboard, radio, shortcuts, development tasks and the
+Mac's output volume. Templates provide starting layouts; existing layouts are retained.
 
-Open **Settings → General → Control Deck** to define computer-side bindings and capture audio profiles. Add the
+Open **Settings → General → Control Deck** to define computer-side bindings. Add the
 matching widgets in Pages. Executable shortcuts and macros are configured in Shortcuts first; phone requests contain
-only configured IDs. PC audio listening and hold-to-confirm power buttons require separate desktop opt-ins.
+only configured IDs.
 
-The audio device list, microphone controls, per-application volume, balance and switching the default device use
-Windows Core Audio on Windows and `pactl` on Linux (PulseAudio, or PipeWire through pipewire-pulse); on macOS, and on
-Linux without `pactl`, the deck controls the system output's volume and mute and the media player, and those widgets
-say "only on Windows for now". Level meters work on Windows and, with `parec` (from the same package as `pactl`), on
-Linux for outputs and applications: there they are off until **Show sound levels on Linux** is turned on (Settings ›
-General › Control Deck), and they need PipeWire; under PulseAudio itself the levels stay at 0. The meters read in dB
-(−60 dBFS empty); a widget's *Level meter* option shows them as a bar (the default) or as a vertical column with a peak
-mark that holds the loudest level for 1.5 s.
-
-**Emergency mute** mutes the computer's outputs and microphones. **Mics off, camera off** mutes only the microphones
-and stops the OBS virtual camera; the speakers stay as they are. It needs OBS connected for the camera part, and tells
-you on the phone when the camera could not be turned off. A physical webcam is not turned off. After either one, an
-**Unmute microphones** button appears on the widget: it turns back on only the microphones that were on before the
-mute, so a microphone you keep muted stays muted, and the speakers are left as they are. Changing a microphone's mute
-by hand takes it off that list, and the list is forgotten when the agent restarts.
+On macOS the deck controls the system output's master volume and mute and the media player. Per-application volume and
+output routing, the microphone and device widgets, the spectrum visualizer, "Listen to PC audio", display brightness and
+power plans are not available on macOS; those widgets show as unavailable. See [Control Deck](CONTROL-DECK.md) for the
+full list.
 
 Spotify queue, library and playlist controls need a Spotify Developer Client ID and a connection through the
-settings screen. OBS needs obs-websocket and widget control permission. Application routing uses an installed
-SoundVolumeView executable on Windows and `pactl` on Linux; virtual-mixer controls use the installed Voicemeeter Remote DLL. MIDI requires an
-output port. Missing integrations display their setup state. See the [setup and platform guide](CONTROL-DECK.md).
+settings screen. Missing integrations display their setup state. See the [setup and platform guide](CONTROL-DECK.md).
 
 ## Pages & templates
 
-Every page is a 12 × 6 grid. Start a page from one of the 31 templates (or from scratch) and change anything.
+Every page is a 12 × 6 grid. Start a page from one of the templates (or from scratch) and change anything.
 
 | | |
 |---|---|
@@ -100,10 +86,10 @@ kept on the phone and survives a reload of the panel.
 |---|---|
 | **Time** | Clock (with status line and weather) · Analog clock (any time zone) · **Word clock** · World clocks · Calendar · **Next up** · Time progress (day / week / month / year) · Countdown · Pomodoro · **Focus history** · Quick timer · Stopwatch · **Next alarm** (the phone's next alarm, the one in the status bar, with a countdown; tap to open it in the app that set it; phone app only) |
 | **Weather & sky** | Weather · Forecast (hourly / 7 days) · Sun & moon (daylight left, UV, moon phase) · **Moon** · Air quality (European AQI, PM2.5, PM10, O₃, NO₂) |
-| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
+| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera) · **Dictation** (speak on the phone, typed on the Mac; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key)  · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (zsh output, refreshed every N seconds) · **Trackpad** (control the Mac's cursor, tap to click, hold to drag, scroll) |
 | **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell; side by side, or with its **Layout** option set to List, one per row with room for the whole title) · GitHub · **GitHub stars** (the star counts of public repositories you list, with the change since yesterday and over a week; see [below](#github-stars)) · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
-| **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily; ✎ in its header adds, renames and removes items from the phone, for every phone) · Counter · Breathe · Quote · Title · Phone battery · **Apps (this device)** (the apps installed on the phone or tablet that runs the panel, with search; tap one to open it; phone app only) · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
-| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer and the temperatures of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
+| **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily; ✎ in its header adds, renames and removes items from the phone, for every phone) · Counter · Breathe · Quote · Title · Phone battery · **Apps (this device)** (the apps installed on the phone or tablet that runs the panel, with search; tap one to open it; phone app only) · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the Mac) |
+| **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
 
 Widgets scale to the size you give them. Weather, air quality, rates, crypto and Hacker News come straight from free
 public APIs ([Open-Meteo](https://open-meteo.com), [Frankfurter](https://frankfurter.dev), [CoinGecko](https://www.coingecko.com),
@@ -111,23 +97,16 @@ public APIs ([Open-Meteo](https://open-meteo.com), [Frankfurter](https://frankfu
 If the phone has no internet, these five supported HTTPS feeds can fall back through the agent over USB.
 The feed proxy is not available over Wi-Fi. See [PRIVACY.md](../PRIVACY.md) for the services contacted.
 
-**Now playing on Linux** reads the players through `playerctl` (MPRIS). Firefox's own player gives no length or
-position, so a browser video shows no timeline; on KDE Plasma, install the **Plasma Integration** add-on in the browser
-(the `plasma-browser-integration` package is the other half), and while its player is the one shown, the video shows
-its time and length and seeks. A player that is playing stays shown, though, so a video already shown through Firefox's
-own player keeps showing no timeline; the add-on's player is picked when nothing playing was shown before.
-
 **Camera** shows an IP camera that streams over RTSP. Add it in **Settings › General › Cameras** with a name and its
 RTSP address (`rtsp://user:password@192.168.1.20:554/…`; the camera's manual or app has the exact path), then pick it
-in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `winget install
-Gyan.FFmpeg` on Windows, `brew install ffmpeg` on macOS, your distribution's `ffmpeg` package on Linux. Restart
+in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `brew install ffmpeg`. Restart
 PhoneBox afterwards so it finds ffmpeg in PATH, or enter ffmpeg's full path in the same card. A camera runs only while
 a Camera widget for it is on the phone's screen, at 5 frames a second by default; pick 1 to 10 next to the camera (smoother costs more CPU on the PC and more data to the phone), and expect a short delay. Choose
 **UDP** for a camera that doesn't stream over TCP. At most 4 cameras play at the same time.
 
 **News feeds** displays headlines from your RSS and Atom feeds. Configure feeds in **Settings › General › News feeds** individually or use **Import feeds (OPML / bulk)** to load feeds from an OPML export file (from Feedly, Inoreader, NetNewsWire, etc.) or paste text lines in `Category | Name | URL` (or `Name | URL`) format. Feeds can be organized into categories, and individual News feeds widgets can filter headlines by category using the **Only this category** option, or by feed name using **Only this feed**. With **Open articles on the PC** enabled, tapping a headline opens it in your computer's default browser.
 
-**Trackpad** turns a tile into a laptop-style touchpad for the computer with precision acceleration, tap to click, two fingers to right-click, hold to drag, and two-finger scrolling or an optional edge scrollbar. For safety, mouse control is turned off by default: check **Allow controlling the mouse from the phone** in the widget's settings on an enabled page. Supported on Windows (native input), Linux (with `xdotool` under X11; Wayland sessions block synthetic mouse input) and macOS (Quartz events; the agent needs the Accessibility permission, the same one that sends keys).
+**Trackpad** turns a tile into a laptop-style touchpad for the computer with precision acceleration, tap to click, two fingers to right-click, hold to drag, and two-finger scrolling or an optional edge scrollbar. For safety, mouse control is turned off by default: check **Allow controlling the mouse from the phone** in the widget's settings on an enabled page. It uses Quartz events on macOS; the agent needs the Accessibility permission, the same one that sends keys.
 
 On a Mac the Trackpad also has the trackpad's **multi-finger gestures**, and each Mac decides what they do from its own
 **System Settings › Trackpad › More Gestures**, so a gesture that is off there does nothing here: swipe **up** with three
@@ -144,80 +123,9 @@ do nothing. These gestures need the phone app from the same release, and the Mac
 turn that off if a three-finger swipe down takes a screenshot instead of reaching the Mac.
 
 The pad answers each touch with its own vibration: a tick for a click, two for a right click, a firmer one when a drag
-starts and a longer one when a gesture fires (only for a Mac: another computer ignores gestures, so the phone does not
-vibrate for them). **Tick while scrolling**, off by default, adds a light tick for each notch of a scroll. In the widget's
+starts and a longer one when a gesture fires. **Tick while scrolling**, off by default, adds a light tick for each notch of a scroll. In the widget's
 settings, **Haptic feedback** sets how strong they are (no vibration, light, normal or strong). The vibrations follow the
 display's vibration switch and night mode like the panel's other ones.
-
-**Game library** shows the Steam games installed on this computer: the favorites you tick in the widget's options
-first, in the order you ticked them, then the most recently played, with their covers, the game being played and update progress.
-A game Steam does not know (one from another launcher, a mod, a game started by its own program) can join them:
-make it a shortcut and tick it in **Other games**; it comes after the favorites, with the picture uploaded for the
-shortcut as its cover, and a tap runs the shortcut. On Windows the widget also finds, on its own, the games installed outside Steam: the ones the Epic
-Games Launcher (its manifests), the EA app, GOG Galaxy, Ubisoft Connect and the Rockstar Games Launcher (their registry keys)
-installed, and the games on the drives that no launcher lists (a portable copy, a mod, an old disc install): the folders at
-the top of each drive, and inside folders such as Games or Program Files, that hold a program and something only games carry
-(a game store's or engine's library such as steam_api.dll or UnityPlayer.dll, Bink videos, a game's archives, a mod loader).
-The launchers' records are read again every ten minutes and the drives are looked through in the background at most once
-an hour, skipping links (junctions, symbolic links) and system folders, and a bounded number of folders per game and per
-drive. A game folder a launcher's record names is read only when it is on a local fixed disk (not a network share, a
-disc or a removable drive) and no junction or symbolic link is on its path from the drive's root down. They come after the Steam games, with their program's icon; the program is the one named most like the folder, never
-an installer, uninstaller or crash reporter. A game one of the widget's **Other games** shortcuts starts is shown once, as
-that shortcut. The list and the icons go only to your phone; nothing is sent anywhere else, unless you turn on
-**Covers from the Steam store**: then each found game's name (its program's product name, then its folder's) is
-searched once in the Steam store, and when a result has the same name its portrait art replaces the icon; the store
-sees only the names searched for. On Linux the widget finds the games Heroic Games Launcher (Epic and GOG, from
-its own records, the Flatpak's too) and Lutris (`lutris --list-games --installed --json`, run only when the list is read
-again; the games Lutris runs through Steam are left out) installed; no drive is looked through. **Games shown** sets how many appear (8 by default), and **Show only the favorite games** hides the rest. The agent reads
-Steam's own files, so the widget needs no Steam API key, no sign-in and no internet, and nothing is sent to Steam:
-`libraryfolders.vdf` and the `appmanifest_*.acf` file of each game in every library folder, `localconfig.vdf` for when a
-game was last played, covers from Steam's `appcache/librarycache`, and Steam's `RunningAppID` (the registry on Windows,
-`registry.vdf` on Linux and macOS). It reads them only while the widget is on an enabled page, at most every two seconds
-however many phones ask, and parses a file again only after it changed; each file has a size limit. Steam tools and
-runtimes (Proton, Steamworks Common Redistributables…) are left out.
-
-Starting a game from the phone is off by default: turn on **Let the phone start games** in the widget's options. Each
-Game library widget decides for itself: for a Steam game or a game found outside Steam, the agent checks the option
-of the widget a tap comes from (for your own games, see below). With
-**Ask before starting** (on by default) the first tap marks the game and a second tap within four seconds starts it.
-For a Steam game the phone sends only the game's app id; the agent starts it only if that id is installed right then, by
-handing Steam's own `steam://rungameid/<id>` link to the system (Windows' URL handler, `xdg-open` on Linux, `open` on
-macOS). Steam may still ask on the computer before a game starts, for example to install an update first. Your own games
-(the **Other games** shortcuts) run their shortcut, like its key would: with **Let the phone start games** off the
-widget does not offer to start them, but the agent does not check that option for a shortcut, which is a command you set
-up on the computer yourself and runs from its key as well.
-
-The games found outside Steam need, on top of **Let the phone start games**, an option of their own, also off by default:
-**Let the phone start the games found outside Steam**, because it starts a program the agent picked, not Steam. With
-**Let the phone start games** off, no game starts from the phone. With both on, the phone sends only the game's id
-(`x:` and a hash of its folder); the agent starts the game only if that id is in the list it found, either by the
-launcher's own link (Epic Games Launcher, Ubisoft Connect; on Linux `heroic://launch?…` and `lutris:rungameid/…`,
-handed as one argument to the copy of the launcher that listed the game: `flatpak run` for a Flatpak, otherwise the native
-Lutris or `xdg-open`; no Linux game is started by its program), or by the game's program in its folder, with no arguments
-and only when it is still an existing `.exe` inside that folder. Nothing from the request reaches the command.
-A program started by its path is checked again right before it starts, so that no account outside your own, SYSTEM,
-Administrators and TrustedInstaller can change it. No junction or symbolic link may be on its path, from the drive's root down to the program.
-On Windows the program and every folder above it, up to the drive's root, must be owned by you, SYSTEM, Administrators
-or TrustedInstaller, and only those four may write, create, delete, change the permissions or take the ownership of
-them (inherited permissions count; a permission that only reaches what is created inside a folder, such as CREATOR
-OWNER's, is judged where it reaches the path). One exception: at a drive's root itself, Windows lets Authenticated
-Users create files and folders (and, on a data drive, modify the root), which cannot move or replace a folder already
-there, so it is accepted at the root and nowhere else. Permissions that cannot be read refuse the start. Games under
-Program Files or in your own user folders pass. A folder you made at the top of a drive usually lets Authenticated
-Users change it (Windows hands that down from the drive), so its games are listed but not started from the phone: the
-phone says the game could not be started, and the agent's log says why. Remove that permission from the folder, or move
-the game to a folder only you and administrators can change. To see why, look at the program and each folder above it
-in **Properties > Security > Advanced**, or run `icacls "<path>"` and, for the owner, `(Get-Acl "<path>").Owner` in
-PowerShell. The start is refused when the owner, or an account allowed `(F)`, `(M)`, `(W)`, `(WD)`, `(AD)`, `(D)`,
-`(DC)`, `(WDAC)`, `(WO)`, `(GA)` or `(GW)`, is anyone but you, SYSTEM, Administrators or TrustedInstaller. A bare
-`S-1-5-...` number in such a line is often an account that no longer exists (left by an uninstalled program); one that
-may only read does no harm. A shortcut of your own (**Other games**) runs its command
-without these folder checks: if another account can change the game's folder or any folder above it, it can replace
-the program (or move the folder away and put another in its place), and the phone then starts that one. So start such a
-game from a shortcut only once it and the folders above it can be changed only by you and administrators, or if you
-accept that risk.
-Games started by a launcher's link skip the program checks, as the launcher starts them; the agent hands over the link
-only while the game's folder is still there, on a local disk with no junction or symbolic link on its way.
 
 **Smart Stack** combines up to 12 widgets in one slot. Add it from the Layout category, then drag widgets into it or
 use its picker. Reorder cards, open their settings, or disable individual cards. Tap the dots or swipe vertically to
@@ -252,9 +160,7 @@ balance is shown in dollars only when the reply includes one. The included credi
 **Ollama quotas** are off by default. Create an API key at [ollama.com/settings/keys](https://ollama.com/settings/keys),
 tick **Ollama** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in
 **Ollama API key** below it. The key is write-only: the page never shows it again, and **Remove the saved key** clears
-it. Without a saved key PhoneBox uses the `OLLAMA_API_KEY` environment variable (on Windows, `setx OLLAMA_API_KEY
-"<key>"` is enough: the agent also reads the variable saved for your user, without a restart, unless the agent itself
-started with `OLLAMA_API_KEY` set; then restart it after changing the key). PhoneBox asks
+it. Without a saved key PhoneBox uses the `OLLAMA_API_KEY` environment variable (restart the agent after changing the key). PhoneBox asks
 [`ollama.com/api/balance`](https://docs.ollama.com/api/balance) every 3 minutes, only while an enabled page shows
 Ollama quotas. Current plans show the share of the month's included credits already used, with the reset at the end of
 the billing period, and the dollars left next to the name; legacy plans show their session and weekly limits. A purchased credit balance is shown in dollars
@@ -265,26 +171,22 @@ has no quota and is not asked.
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
 account-wide limits through `codex app-server` even when no Codex session is active. It runs every few minutes while
 Codex is selected in the provider list and fresh CodexBar data is unavailable. A custom widget reading `/api/quotas`
-works without a built-in quota widget. On Windows the agent also looks for the CLI bundled with the Microsoft Store
-Codex app when it cannot find the CLI on PATH. Failed polls back off.
+works without a built-in quota widget. Failed polls back off.
 Because it starts the Codex CLI, Codex may refresh its own sign-in in `~/.codex/auth.json`.
 
 If **Claude Code quotas** stay stale because the CLI sign-in expired, run `claude auth status` under the same
 user account and check whether the next quota poll picks up a fresh sign-in. Some Claude Code versions refresh
 the sign-in during that command. If it reports that you are signed out, run `claude auth login`.
 You can schedule `claude auth status` hourly under your user account if it refreshes the sign-in in your setup.
-On Windows use Task Scheduler with the full path to the Claude CLI and select **Run only when user is logged on**.
 Redirect or discard the command's output if you do not want account details recorded.
 
 **Native Antigravity quotas** use a running app/hub's advertised HTTP port and CSRF token, the HTTPS port of newer IDE
 servers (2.32 picks it at start-up, so the agent tries the loopback ports that server process listens on and accepts
 its self-signed certificate only for loopback addresses), or a signed-in `agy` CLI (1.1.11 or later). The CLI fallback
 runs `agy -p /usage --output-format json`, without a model prompt, and also finds `agy` when its folder is not on
-PATH: in `%USERPROFILE%\.gemini\bin`, where the current Windows installer and its self-update put it, in
-`%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` on macOS and Linux. To sign in, run
-`agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
-or `~/.gemini/bin/agy`). Before running it, the agent checks only whether the system keyring holds agy's sign-in
-(Credential Manager on Windows, an unlocked Secret Service item on Linux, asked over D-Bus; never the secret). With one,
+PATH: in `~/.gemini/bin`. To sign in, run
+`agy` in a terminal, by its full path when its folder is not on PATH (for example `~/.gemini/bin/agy`). Before running it, the agent checks only whether the system keyring holds agy's sign-in
+(the macOS Keychain; never the secret). With one,
 `agy` runs as it is; otherwise it runs marked as a remote session, so an unsigned `agy` prints its sign-in prompt
 instead of opening a browser. The agent reads measured session and weekly buckets, plus the plan when the local server
 provides it; CLI reports without plan metadata keep the neutral Antigravity title. Older IDE servers can supply model
@@ -331,8 +233,7 @@ From a script or another program on the computer, the same run is `POST /api/run
   without one (`37.50` becomes `37.5`, `40.0` becomes `40`), so only digits, a minus sign and a dot reach the command.
 - **Its own argument.** A key with a range that names a program starts it directly, without the shell, with each
   argument passed on its own. The program is found by its path (a relative one from the key's working folder) or on
-  the `PATH`; a bare name is looked up on the `PATH` only, not in the working folder. On Windows it is an `.exe` or
-  `.com`. The number goes in place of each `{value}` in the arguments, or else at the end as one more argument.
+  the `PATH`; a bare name is looked up on the `PATH` only, not in the working folder. The number goes in place of each `{value}` in the arguments, or else at the end as one more argument.
   `{value}` must be an unquoted argument of its own, with a space or a tab between it and the next argument; it may
   start or end the arguments: `--percent {value}` works, while `--percent={value}` and `"at {value}"` are refused.
 - **An address.** An address (`https:`, `shell:`, `ms-settings:`, a custom scheme…) opens through the system, which
@@ -383,7 +284,7 @@ moves the lines earlier (positive) or later when a song's timing is off.
 
 ## Layout editor & settings
 
-Double-click the tray icon on Windows (or open <http://127.0.0.1:8765>):
+Click the menu bar icon when the agent runs as `PhoneBox.app` (or open <http://127.0.0.1:8765>):
 
 <p align="center"><img src="screenshots/settings-editor.png" width="900" alt="The layout editor"></p>
 
@@ -430,8 +331,7 @@ section.
   *Takes a number from a Custom HTML page or a script* and give the lowest and highest number and the step. See
   [Numbers for a shortcut](#numbers-for-a-shortcut).
 - **Webhooks**: the webhook key, copy-paste examples, test buttons and the values pushed so far.
-- **General**: weather location search, the temperature unit (°C or °F) and the forecast model; calendars (ICS links from Google, Outlook or iCloud), Home Assistant, OBS, [MQTT](MQTT.md), [Bambu Lab printers](BAMBU.md), [Klipper printers](KLIPPER.md) and [OctoPrint printers](OCTOPRINT.md)
-  connections; night mode, with an optional flashlight icon on the night screen (the phone's flash, or a white screen when
+- **General**: weather location search, the temperature unit (°C or °F) and the forecast model; calendars (ICS links from Google, Outlook or iCloud); night mode, with an optional flashlight icon on the night screen (the phone's flash, or a white screen when
   it has none; a tap, the chosen 1, 5 or 15 minutes, or leaving the app turns it off); theme and accent colour, orientation (landscape, portrait or follow the phone; how a page looks upright is set in **Pages**), clock seconds,
   vibration, the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), volume-key paging and the phone's sensors (brightness that follows the room, the night screen when the
   room goes dark, wave to wake it); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
@@ -447,14 +347,12 @@ section.
   panel in a browser as a device of its own. It shows up under **Phones** once it has loaded, so it can get its own
   pages and home page there, like a phone; without `?device=` the browser shows every page and follows the global
   home page.
-- **Photo frame** (in General): the Photo frame widget shows a folder on this computer, or one album of an Immich
-  server: enter its address and an API key with the `album.read`, `asset.read` and `asset.view` permissions, press
-  **Load albums** and pick one. The Immich source has been tested with Immich 3.4.2 (and earlier with 3.4.1); other versions may work.
+- **Photo frame** (in General): the Photo frame widget shows a folder on this computer.
   The widget's own **Show the file name** option (off by default) puts each photo's file name, without its folder or
-  extension (Immich: the original file name), in one line at the bottom of the photo.
+  extension, in one line at the bottom of the photo.
 - **Advanced**: the raw JSON.
 
-Settings live in `%APPDATA%\PhoneBox\config.json` (Linux: `~/.config/PhoneBox`, macOS: `~/Library/Application Support/PhoneBox`);
+Settings live in `~/Library/Application Support/PhoneBox/config.json`;
 the phone picks up changes within a few seconds.
 Use UTF-8 when editing this file externally. Saved page and shortcut icons use JSON Unicode escapes to survive
 ANSI-based editors; the settings editor displays the actual symbols. On startup, known double-encoded forms of
@@ -514,14 +412,6 @@ tied to the Wi-Fi network there.
 What it does not do: it cannot reach across the Internet, Tailscale or mobile data (a magic packet is a broadcast on
 the local network), it cannot wake a machine over Wi-Fi in most cases (use a cable), and, like every Wake-on-LAN
 packet, it carries no password, so anyone on the same network who knows a MAC address can wake that machine.
-
-**Setting up the machine to be woken (Windows):**
-1. In the BIOS / UEFI, turn on *Wake on LAN* (sometimes *Power on by PCI-E* or *Resume by LAN*).
-2. Device Manager › Network adapters › your Ethernet adapter › Properties › Advanced: *Wake on Magic Packet* on.
-3. Same dialog › Power Management: *Allow this device to wake the computer* on, and *Only allow a magic packet to wake
-   the computer* on.
-4. Waking from sleep or hibernate works most reliably. Waking from a full shutdown depends on the board, and
-   Windows *Fast startup* can interfere: turn it off if a shut-down machine does not wake.
 
 ## Phone bridge (macOS)
 
@@ -587,7 +477,6 @@ Share what you copy between the Mac and the phone. It starts with the clipboard.
   apps (System Settings › Privacy & Security). If macOS asks about PhoneBox, choose Allow there, or it asks again at each
   copy. If PhoneBox is denied, macOS gives it no text, nothing you copy reaches the phone, and the Phone bridge card says
   so (the log gets one line too, without the text).
-- Needs macOS: on Windows and Linux the card is hidden and the agent answers the phone with 501.
 - **The phone's music in Now playing (Android):** on the Phone bridge screen turn on **Show the phone's music in Now
   playing**. It is off by default and needs the app's **Notification access** (it reads the phone's media sessions, not
   your notifications). The widget then shows what the phone plays while the computer plays nothing, and its buttons
@@ -624,8 +513,7 @@ window removes the card from the phone too: *Install hook* also adds short `Post
 `UserPromptSubmit` hooks that tell PhoneBox Claude Code went on, and *Remove hook* takes them out again. Optionally only when you have been
 away from the keyboard for a minute. Each hook (Claude Code, Codex and Cursor) keeps the seconds to answer it was
 installed with. A shorter time applies to the phone card at once; for a longer one, remove the hook and install it
-again, or the hook gives up before the phone does. To have a reinstalled Cursor hook cover WSL as well, turn on **Also
-watch Cursor in WSL** and start the distro first: with the option off, *Install hook* writes only the Windows hook.
+again, or the hook gives up before the phone does.
 
 **Reply from the phone when Claude Code finishes a turn** (Settings › General, next to the Claude Code options; off by
 default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next
@@ -640,51 +528,6 @@ With other Claude Code accounts set up (the folders under **Other Claude Code ac
 hook* also write the `settings.json` of each of those folders that exists, with the same backup. The settings list
 those files under the button before you press it, and a folder that doesn't exist is skipped, never created. Remove
 the hook before you delete an account: *Remove hook* only reaches the folders still in the list.
-
-Claude Code inside WSL reads its hooks from the distro's own `~/.claude/settings.json`. With **Also watch Claude Code in
-WSL** on, *Install hook* writes the same hooks there too (with `curl` instead of `curl.exe`), in each running distro
-where Claude Code has been used (its home has a `~/.claude` folder); the settings list those files under the button
-before you press it. PhoneBox remembers the distros it installed to, so *Remove hook* still takes the hooks off there
-after WSL watching is turned off (once the distro runs: a stopped distro is never started for it). With WSL watching
-off and no hook installed in a distro, the settings page does not look into WSL at all. The hooks reach the agent on
-`127.0.0.1`, which works when WSL shares the loopback with Windows (`networkingMode=mirrored` in `.wslconfig`);
-otherwise they fail and Claude Code asks in the terminal as usual (the settings say so under the button); `curl`
-must be installed in the distro. Start the distro before you press *Install hook*. If the hook is already installed
-on Windows when you turn WSL watching on, the button shows *Remove hook*: press it, then *Install hook*, so the
-distro gets the hooks too.
-
-Writing into a distro goes through `\\wsl.localhost`, which leaves a replaced file readable by every user in the
-distro, so PhoneBox sets `settings.json` and its `.phonebox.bak` back to `600` right after, with `chmod` run in the
-distro through `wsl.exe`. If that fails, the distro stays listed with the hook and *Remove hook* tries again. A
-`settings.json` that is a symlink (dotfiles managed with stow or home-manager) can't be followed from Windows:
-PhoneBox leaves it, and the file it points to, alone and says so, and the hooks then have to be added inside the
-distro. *Remove hook* rewrites only a file that has PhoneBox's hooks; any other file, an empty one too, stays exactly
-as it is.
-
-WorkBuddy has its own controls under **Settings › General › AI coding agent permission prompts**.
-Turn on **Ask on the phone** in the WorkBuddy section. Enable **Allow WorkBuddy approvals on the phone**
-in an AI sessions widget on an enabled page. Save the settings, then click **Install hook** in the WorkBuddy
-section. The installer uses the saved timeout and writes a `PermissionRequest` hook to `~/.workbuddy/settings.json`
-and keeps the existing settings. Restart WorkBuddy after installation and use its default permission mode to see prompts.
-To avoid duplicate prompts, remove any old PhoneBox entry you copied manually before installing this one.
-The event provides the session ID, working directory, tool name and tool input. The phone returns Allow or Deny.
-If the phone does not answer, WorkBuddy keeps its own approval flow.
-[Tencent hook reference](https://cloud.tencent.com/document/product/1831/137030#permissionrequest).
-
-**Offer Always allow on the phone for requests that only read files on this computer** (off by default) adds a third
-button to WorkBuddy's card when the request only reads this computer's files (Read, Glob, Grep, LS) or updates
-WorkBuddy's task list (TodoWrite). Fetching or searching the web never gets it: a remembered WebFetch or WebSearch would
-let any later address through without a card. Commands, file writes, MCP tools and questions never get it either. The button arms after
-**Seconds before Allow always can be pressed** (10 by default; the agent refuses an earlier tap too). A tap allows the
-request and remembers its workspace and tool in `~/.workbuddy/phonebox-always.json` (up to 256 pairs); the next
-request for the same tool in the same workspace folder is allowed without a card, and the agent's log says so with
-the tool and the folder name. A folder inside it, next to it or above it is a different workspace. **Allowed always**
-under the switch lists what was remembered, with **Forget** for one pair and **Forget all**, which deletes the file.
-While the switch is off nothing remembered is applied, every request shows a card and nothing new is remembered; the
-list stays, so it can still be cleared. Claude Code's card keeps its two buttons.
-
-**Show WorkBuddy sessions** is a separate switch. It reads the live process status files under `~/.workbuddy/sessions`
-and displays the workspace name and activity. No chat titles or conversation text are read from those files.
 
 Pi and Gentle Shell ask through a Pi extension, not another session source: they share one session format and one
 reader, so a machine with both shows one entry each, and the approval options sit in the same permission-prompt card
@@ -713,13 +556,6 @@ do not apply to it, while the seconds to answer are shared. While a phone is con
 **Allow** or **Deny** on it; Allow
 runs it without Cursor's own prompt, Deny blocks it and tells the agent so. Without a phone, without an answer within
 the timeout, or with the agent not running, the hook prints nothing and Cursor goes on as it would without it.
-Projects opened over Remote - WSL run their hooks inside the distro, from its own `~/.cursor/hooks.json`: with **Also
-watch Cursor in WSL** on, *Install hook* writes there too (in each running distro where Cursor's server has been used);
-PhoneBox remembers the distros it installed to, so *Remove hook* still takes it off there after WSL watching is
-turned off (once the distro runs: a stopped distro is never started for it). With WSL watching off and no hook
-installed in a distro, the settings page does not look into WSL at all. That hook reaches the agent on `127.0.0.1`,
-which works when WSL shares the loopback with Windows
-(`networkingMode=mirrored` in `.wslconfig`); otherwise it fails and Cursor goes on as usual.
 
 OpenCode needs no hook: prompts are off until you turn them on — press the **Ask on the phone** switch under
 **Settings › General › AI coding agent permission prompts** (or set `"phoneApprovals": true` in the `opencode` section
@@ -731,11 +567,6 @@ approval") — the card shows which pattern that would be before the countdown e
 within 90 seconds (`"timeoutSec"` in the `opencode` section of `config.json`), or the prompt is answered in OpenCode
 first, the card simply goes away and OpenCode's window keeps the question. Turning the switch off again leaves every
 prompt to OpenCode.
-
-OpenCode inside WSL works the same way, but only for distros that are already running, and only with **Also watch
-OpenCode in WSL** on (off by default). Running distros are found with `wsl.exe --list --running`, re-checked right
-before the distro's files are read, and a stopped distro is never started for a check. Its prompts, questions and
-sessions reach the phone like the native ones, and each answer goes back to the service that asked.
 
 OpenCode sessions (opt-in: **Show OpenCode sessions**, off by default) show OpenCode's own session title with the
 project folder underneath once **Show OpenCode session titles** is also on (off by default: OpenCode draws the titles
@@ -819,14 +650,13 @@ a notification arrives** (off by default) decides. A rule that sends a notificat
 same as `true`. The option covers every notification the panel shows, Slack's included. The night screen stays silent
 either way, a panel that is paused or hidden doesn't chime, and notifications that arrive together chime once.
 The tone is the one chosen next to that option.
-`GET /api/push` lists the values and `DELETE /api/push/<key>` removes one; values survive restarts. The messages of an MQTT
-topic can fill a key as well: see [MQTT.md](MQTT.md#subscriptions).
+`GET /api/push` lists the values and `DELETE /api/push/<key>` removes one; values survive restarts.
 
 From this PC no key is needed. With Wi-Fi on, other machines on the network or Tailscale can use the same endpoints
 on `https://<pc>:8766` with the **webhook key** from the settings (`Authorization: Bearer <key>`, or `?token=<key>`
 for senders that cannot set headers). That key opens only the webhook endpoints, never the phone API.
 
-To show whether a GitHub Copilot CLI session is working or waiting for you (also from WSL2), see the
+To show whether a GitHub Copilot CLI session is working or waiting for you see the
 [Copilot CLI guide](COPILOT-CLI.md).
 
 ## Rules
@@ -837,18 +667,16 @@ To show whether a GitHub Copilot CLI session is working or waiting for you (also
 |---|---|
 | an AI session needs you / is working (optionally for some projects) | show a page |
 | music or video plays (optionally in some apps: `Spotify\|Music`) | show a notification (`{detail}` = what happened) |
-| an app is running (`zoom\|Teams\|obs64`) | push a value (e.g. `onair`, shown by a Pushed value widget) |
-| an app is in front (`Code\|obs64\|Safari` — needs Accessibility on macOS; on Linux `xdotool` under X11, and under Wayland KDE Plasma only (5.27 and 6), through a small KWin script loaded while a rule needs it: there the name is the app's id, such as `org.kde.konsole` or `firefox`) | |
-| the microphone / the camera is in use (Windows, Linux, macOS. On macOS 14.2 and later the microphone is named by its app; before that a rule sees only "microphone", for an input device with no output side (a USB or built-in microphone), so an app filter cannot match. The camera is named by the camera itself, as macOS does not say which app runs it, and **the camera has not been tried on real hardware yet**: macOS may report it as running only while the agent has a run loop, so on a Mac with a built-in camera check once, with Photo Booth or FaceTime on and then off, and tell us if it stays "in use". On a browser call the name is the process macOS lists, so a filter has to match what the list shows: `Google Chrome Helper`, `com.apple.WebKit.GPU` and the like, not just the app's name) | |
+| an app is running (`zoom\|Teams`) | push a value (e.g. `onair`, shown by a Pushed value widget) |
+| an app is in front (`Code\|Safari`; needs Accessibility on macOS) | |
+| the microphone / the camera is in use (on macOS 14.2 and later the microphone is named by its app; before that a rule sees only "microphone", for an input device with no output side (a USB or built-in microphone), so an app filter cannot match. The camera is named by the camera itself, as macOS does not say which app runs it, and **the camera has not been tried on real hardware yet**: macOS may report it as running only while the agent has a run loop, so on a Mac with a built-in camera check once, with Photo Booth or FaceTime on and then off, and tell us if it stays "in use". On a browser call the name is the process macOS lists, so a filter has to match what the list shows: `Google Chrome Helper`, `com.apple.WebKit.GPU` and the like, not just the app's name) | |
 | a calendar event is on (optionally by title) | |
 | a calendar event starts in N minutes (10 by default, 1–120; optionally by title): from N minutes before the start until the start. A `notify` rule fires once per event, also when windows overlap (10:00 and 10:05 with N = 10): when the first one starts, it acts again for the next. Events starting at the same time share one action that names them all. A cooldown still applies: an event whose window ends while the rule cools down gets no action. All-day events don't count | |
-| OBS is recording or streaming | |
 | the CPU stays above a percentage for 15 s | |
-| the CPU temperature stays at or above a limit (85 °C by default) for 15 s, read from the hardware sensors; no reading, no trigger | |
 | the phone's battery temperature is at or above a limit (40 °C by default), from the battery report the Android app sends every 30 s; a report older than 3 minutes no longer counts. The iOS app sends no battery report, so this never fires for an iOS panel | |
 | you have been away from the keyboard for N minutes | |
 | it is between two times (`22:00-07:00`) | |
-| a pushed value is on, or above / at least / below / at most / equal to a value (a webhook from Home Assistant, a doorbell…) | run a shortcut |
+| a pushed value is on, or above / at least / below / at most / equal to a value (a webhook from a script, a doorbell…) | run a shortcut |
 | a pushed value has had no update for N seconds (a sensor or a bridge stopped posting). A missing value (never pushed, deleted, or expired by its `ttl`) counts at once, however recent its last push, but only after the agent has run for N seconds | |
 | an AI quota is above a percentage | |
 | a GitHub review is requested · CI fails on my pull request | |
@@ -886,7 +714,7 @@ normal night schedule applies independently.
 
 **Battery care** (Settings › General) keeps the phone's battery between two levels, 50–80 % by default, so a panel
 that is always plugged in lasts longer. Phones cannot stop charging without root, so PhoneBox switches the power
-where it comes from: a smart plug in Home Assistant, or two shortcuts (for example `uhubctl` for a USB hub with
+where it comes from: two shortcuts (for example `uhubctl` for a USB hub with
 switchable ports). The panel keeps running over Wi-Fi while the USB power is off.
 
 For manual charging, turn on **USB battery reminders** in Battery care. The reminders are off by default and use the
@@ -896,13 +724,6 @@ Tailscale stays quiet. A panel that started on USB can still ask you to reconnec
 to Wi-Fi. **Snooze for 15 minutes** hides the current reminder, and **Mute until next USB connection** silences this
 panel until it is next plugged into the PC over USB. **Dismiss reminders after three seconds** closes each visible
 reminder once for that event.
-
-**Device batteries** (Settings › General, Windows) can also show Corsair wireless headsets, mice and keyboards on
-the Device batteries widget. This is off by default: while it is on, PhoneBox asks their USB receiver, or the device
-on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.
-Only listed receivers and devices are asked. A device on a receiver is first asked which product it is, and only a
-listed one is asked for its battery. A device behind a receiver that does not answer is left alone until it has
-disconnected and come back, or the receiver has been plugged in again.
 
 ## Security & privacy
 
@@ -915,13 +736,12 @@ disconnected and come back, or the receiver has been plugged in again.
   the phone asks for a widget's output and never sees the command.
 - The phone's writes into the settings are narrow ones, each into one widget: a Note's text, a Checklist's items (one
   item at a time, checked against the settings version and the item the phone showed; the list is saved back the way
-  the panel shows it, each item trimmed and empty lines dropped) and a Discord widget's
-  favourites.
-- `config.json` (with the Wi-Fi, webhook and Home Assistant keys), its backup and the pushed data are readable only by
-  your user on macOS and Linux (0600); on Windows they live in your profile folder.
+  the panel shows it, each item trimmed and empty lines dropped).
+- `config.json` (with the Wi-Fi and webhook keys), its backup and the pushed data are readable only by
+  your user (0600).
 - Webhooks from other machines need the separate webhook key, which cannot open the phone API and can be replaced
   on its own.
-- Ending processes is limited to your own session, never touches a list of Windows-critical processes, and can be
+- Ending processes is limited to your own session, never touches a list of protected system processes, and can be
   switched off in the processes widget's options.
 - **AI agent permission prompts** are opt-in. Codex and Claude Code hooks only post the request to the agent on `127.0.0.1`; the
   phone can only answer allow or deny for that one request.
@@ -944,7 +764,7 @@ disconnected and come back, or the receiver has been plugged in again.
   `~/.claude/sessions`. Grok sessions come from local files under `~/.grok/sessions` (or `GROK_HOME`): the project
   folder, status, model, reasoning effort and token counters. The chat, its title and the cost stay on this computer.
   OpenCode sessions (opt-in, off by default) come from its background service's local HTTP API —
-  the native one and each running WSL distro's — with the password OpenCode wrote to `~/.local/state/opencode/service.json`;
+  with the password OpenCode wrote to `~/.local/state/opencode/service.json`;
   only the session's folder, title, model, token counters, times and outcome are read, never prompts, replies or tool
   arguments. Cursor sessions (opt-in in **Settings › General › Cursor sessions**) come from recent agent transcripts
   under `~/.cursor/projects/*/agent-transcripts`. Only the last message's role is kept; chat text is never shown,
@@ -955,15 +775,6 @@ disconnected and come back, or the receiver has been plugged in again.
   never prompts, replies or tool arguments. Gentle Shell sessions (opt-in in **Settings › General › Gentle Shell
   sessions**) come from the same kind of files under `~/.gentle-shell/agent/sessions`, read by the same reader and
   listed separately.
-- **Claude Code and Cursor inside WSL** (Windows, opt-in): **Also watch Claude Code in WSL** (Settings › General, next to the Claude Code options)
-  and **Also watch Cursor in WSL** (Settings › General › Cursor sessions) read the same files in the running distros'
-  default users' homes, through `\\wsl.localhost\<distro>`, like OpenCode in WSL: only distros that are already
-  running (`wsl.exe --list --running` right before each read; a stopped one is never started) and every 5 seconds. A
-  Claude Code session counts as running while its process is alive in the distro's `/proc` with the start time Claude
-  Code wrote. *Show the conversation* reads a WSL session's chat file from the distro too. Without a Claude Code
-  sign-in on Windows (no file, or only Claude Desktop's plan), the Claude quota uses the one in WSL
-  (`~/.claude/.credentials.json`).
-  Cursor chats of projects opened over Remote - WSL are named after their folder.
 - **Native Antigravity quota:** the agent reads the running Antigravity server's port and CSRF token from its
   process arguments and queries its loopback quota/status API, or invokes the signed-in CLI's structured usage
   command. Only measured quota fields reach the panel; CLI conversation identifiers and token counters are omitted.

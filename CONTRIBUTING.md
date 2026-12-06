@@ -49,7 +49,7 @@ page lists what reviews keep asking for; following it gets a pull request merged
 
 ## Settings, widgets and the phone app
 
-- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in all three
+- **A new setting** goes in `Config.cs` (with a default and normalization of bad values), in both
   `config.default*.json` files, and in the settings page. Decide whether the phone needs it; if not, keep it out of
   `ToPublic()`.
 - **A new widget** needs its entry in `agent/PhoneBox.Agent/widgets.json`, the widget in

@@ -12,14 +12,14 @@ flowchart LR
     UI["Panel UI<br/>(WebView, assets/www)"] -->|"/agent/*"| Proxy["Native proxy<br/>(AgentLink)"]
     UI -->|weather, rates, HN| Web(("Public APIs"))
   end
-  subgraph PC["Windows / Linux / macOS"]
+  subgraph PC["macOS"]
     Agent["PhoneBox agent<br/>(.NET 10)"]
     Agent --- Mon["System, GPU, media, volume,<br/>processes, sessions, quotas, GitHub"]
     Agent --- Set["Settings page &<br/>layout editor"]
   end
   Proxy -->|"USB: adb reverse → its own loopback port,<br/>pinned TLS + the app's USB key"| Agent
   Proxy -.->|"Wi-Fi / Tailscale: HTTPS :8766,<br/>pinned certificate + key"| Agent
-  Hooks["Scripts, CI,<br/>Home Assistant"] -->|webhooks| Agent
+  Hooks["Scripts, CI"] -->|webhooks| Agent
 ```
 
 - The WebView never talks to the PC directly: requests to `/agent/*` are intercepted by the app and forwarded over
@@ -62,37 +62,33 @@ npx playwright install chromium
 npx playwright test
 ```
 
-On Linux CI, use `npx playwright install --with-deps chromium`. Playwright starts its own demo on port 8781.
+Playwright starts its own demo on port 8781.
 
 ### Build and run
 
-On Windows, from the repository root:
-
-```powershell
-.\scripts\build.ps1 # release APK + five agent archives in dist/
-```
+To build the agent as ready-to-run files, run `./scripts/build.sh` on a Mac from the repository root. It produces a `.dmg`
+(PhoneBox.app) in `dist/`. Pass a target (`osx-arm64` or `osx-x64`) or `all`.
 
 To build only the Android app with API compatibility lint:
 
-```powershell
+```sh
 cd android
-.\gradlew.bat lintDebug assembleDebug
+./gradlew lintDebug assembleDebug
 ```
 
-Run the Windows agent from the repository root:
+Run the agent from the repository root:
 
-```powershell
-dotnet run --project agent/PhoneBox.Agent -f net10.0-windows10.0.19041.0
+```sh
+dotnet run --project agent/PhoneBox.Agent
 ```
 
+To publish the agent by hand for one architecture:
 
-On macOS or Linux, `./scripts/build.sh` turns a checkout into ready-to-run files in `dist/`: a `.dmg` (PhoneBox.app) on a Mac,
-a `.tar.gz` holding one executable on Linux. Pass a target (`osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`) or `all`.
-The Windows `.exe` is built with `build.ps1` on Windows.
+```sh
+dotnet publish agent/PhoneBox.Agent -c Release -r osx-arm64 --self-contained true -p:PublishSingleFile=true
+```
 
-On Linux or macOS, run the agent with `dotnet run --project agent/PhoneBox.Agent -f net10.0` and build the APK
-with `cd android && ./gradlew assembleDebug`. On Windows, the explicit `-f` selects one of the project's two
-target frameworks. Set `ANDROID_HOME` or `android/local.properties` (`sdk.dir`) to the Android SDK location.
+The project has a single `net10.0` target. Set `ANDROID_HOME` or `android/local.properties` (`sdk.dir`) to the Android SDK location.
 
 ### Demo data and media
 
@@ -111,8 +107,7 @@ node media.js tour
 node media.js hero
 ```
 
-Install the browser tooling above first. The tour also needs FFmpeg. Run `pwsh tools/make-icon.ps1` from the
-repository root to regenerate the application icon.
+Install the browser tooling above first. The tour also needs FFmpeg.
 
 ### Source layout
 
@@ -139,7 +134,7 @@ when possible, falling back to the top-left corner when no spot fits.
 ### Isolated agent runs
 
 To check a development agent beside an installed one, run it with an isolated settings file and port, for example
-`PhoneBoxAgent.exe --config "D:\test folder\config.json" --port 18765`. Settings and browser checks use
+`PhoneBoxAgent --config "/tmp/phonebox test/config.json" --port 18765`. Settings and browser checks use
 `http://127.0.0.1:18765/`; restarts preserve these arguments. The ordinary port remains 8765. Set `deviceSerial`
 explicitly in the test settings (an unmatched serial disables USB attachment) and turn off automatic updates.
 USB clients still use phone port 8765; do not assign the same phone to two agents at once.
@@ -149,8 +144,8 @@ USB clients still use phone port 8765; do not assign the same phone to two agent
 Release APKs are signed with your own key when `PHONEBOX_STORE_FILE`, `PHONEBOX_STORE_PASSWORD`, `PHONEBOX_KEY_ALIAS`
 and `PHONEBOX_KEY_PASSWORD` are set (in `~/.gradle/gradle.properties` or the environment); otherwise the debug key
 is used. Debug builds make the WebView debuggable through `chrome://inspect`. To publish a release: bump the
-version in `PhoneBox.Agent.csproj` and `android/app/build.gradle.kts`, commit, then run `.\scripts\release.ps1`.
-The script dispatches the gated GitHub release workflow; see [the release checklist](RELEASING.md).
+version in `PhoneBox.Agent.csproj` and `android/app/build.gradle.kts`, commit, then run the **release** workflow from GitHub Actions;
+see [the release checklist](RELEASING.md).
 
 ## Translations
 
@@ -160,9 +155,9 @@ template, and editor captions, and `tp()` for panel labels indexed by their
 English text. Preserve placeholders, HTML tags, paths, and protocol identifiers.
 Widget positions are measured from the left in both left-to-right and right-to-left interfaces.
 
-Each locale also has Android pairing strings in `res/values-*/strings.xml`, a
-Windows `TrayStrings.<culture>.resx`, and a localized README. After adding a
-language to `i18n.js`, run `python tools/sync-locales.py` to update the two
-platform lists and the README links. Add the locale's dictionary to the panel
+Each locale also has Android pairing strings in `res/values-*/strings.xml` and a
+localized README. This fork ships English and Spanish. After changing the
+language list in `i18n.js`, run `python tools/sync-locales.py` to update the
+agent and Android language lists and the README links. Add the locale's dictionary to the panel
 and editor script lists. Run `python tools/check-release.py` and the Playwright
 localization tests after changing a locale.
