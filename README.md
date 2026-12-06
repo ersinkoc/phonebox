@@ -4,29 +4,7 @@
 
 <p align="center">
   <b>English</b> ·
-  <a href="docs/README.tr.md">Türkçe</a> ·
-  <a href="docs/README.de.md">Deutsch</a> ·
-  <a href="docs/README.fr.md">Français</a> ·
-  <a href="docs/README.es.md">Español</a> ·
-  <a href="docs/README.it.md">Italiano</a> ·
-  <a href="docs/README.pt.md">Português</a> ·
-  <a href="docs/README.pt-BR.md">Português (Brasil)</a> ·
-  <a href="docs/README.ro.md">Română</a> ·
-  <a href="docs/README.nl.md">Nederlands</a> ·
-  <a href="docs/README.pl.md">Polski</a> ·
-  <a href="docs/README.ru.md">Русский</a> ·
-  <a href="docs/README.el.md">Ελληνικά</a> ·
-  <a href="docs/README.vi.md">Tiếng Việt</a> ·
-  <a href="docs/README.zh.md">中文 (简体)</a> ·
-  <a href="docs/README.ja.md">日本語</a> ·
-  <a href="docs/README.ko.md">한국어</a> ·
-  <a href="docs/README.id.md">Bahasa Indonesia</a> ·
-  <a href="docs/README.th.md">ไทย</a> ·
-  <a href="docs/README.uk.md">Українська</a> ·
-  <a href="docs/README.hi.md">हिन्दी</a> ·
-  <a href="docs/README.cs.md">Čeština</a> ·
-  <a href="docs/README.ar.md">العربية</a> ·
-  <a href="docs/README.zh-Hant.md">中文（繁體）</a>
+  <a href="docs/README.es.md">Español</a>
 </p>
 
 <p align="center"><b>Turn an old Android phone into a desk panel for your computer.</b><br>
@@ -176,14 +154,7 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [User guide](docs/GUIDE.md) | Template gallery, widgets, AI integrations, editor, Claude Code prompts, webhooks and automation rules |
 | [Appearance](docs/APPEARANCE.md) | Fonts, surfaces, presets, inheritance and live preview |
 | [Control Deck](docs/CONTROL-DECK.md) | Audio, media, OBS, shortcuts, tasks, protocols, dependencies and platform limits |
-| [Discord widget](docs/DISCORD.md) | Creating the Discord application, connecting it, controls and troubleshooting |
 | [Slack widget](docs/SLACK.md) | Connecting Slack, what the widget shows and what stays private |
-| [Home Assistant dashboard](docs/HOME-ASSISTANT.md) | Showing a Home Assistant dashboard on the panel, sign-in and addresses |
-| [MQTT](docs/MQTT.md) | The broker connection, subscriptions, actions and the MQTT widget |
-| [Klipper printers](docs/KLIPPER.md) | Snapmaker U1 and other Klipper printers with Moonraker, and the Klipper printer widget |
-| [Bambu Lab printers](docs/BAMBU.md) | Connecting Bambu Lab printers on your network and the Bambu Lab printer widget |
-| [OctoPrint printers](docs/OCTOPRINT.md) | OctoPi and other OctoPrint servers, and the OctoPrint printer widget |
-| [Steam widgets](docs/STEAM.md) | Steam friends and friend activity, and the Steam Web API key |
 | [GitHub Copilot CLI](docs/COPILOT-CLI.md) | A Copilot CLI session's state on the panel, through its hooks and the webhook API |
 | [QNAP NAS](docs/QNAP.md) | Running the agent in Container Station |
 | [Development](docs/DEVELOPMENT.md) | Architecture, local demo, builds, tests, widget sources and isolated agent runs |
