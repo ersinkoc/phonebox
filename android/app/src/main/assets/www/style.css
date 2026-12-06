@@ -2266,6 +2266,8 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 .dc-text { margin-top: 10px; font-size: 16px; max-width: 100%; max-height: 4.2em; overflow-y: auto; touch-action: pan-y; word-break: break-word; }
 .dc-text:empty { display: none; }
 .dc-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.ha-voice-reply { margin-top: 8px; max-width: 100%; max-height: 5.2em; overflow-y: auto; font-size: 16px; font-weight: 600; word-break: break-word; }
+.ha-voice-reply:empty { display: none; }
 /* Settings › Display › controls at the top (#181): the page dots and the Allow / Deny buttons move up, for a panel that
    stands below the screen, where the bottom edge is hard to reach */
 body.controls-top #dots { bottom: auto; top: 0; }

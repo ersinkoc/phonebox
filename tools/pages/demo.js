@@ -1224,6 +1224,82 @@
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
     }
+    if (path === '/api/conversation/process' && method === 'POST') {
+      const w = panelWidget(await config(), q.get('widget'), 'ha-voice');
+      if (!w)
+        return json({ error: 'the Home Assistant voice widget is not enabled' }, 403);
+      const mappings = [];
+      const cleanText = (value) => {
+        if (typeof value !== 'string') return '';
+        return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
+          .split(/\s+/).filter(Boolean).join(' ');
+      };
+      const text = cleanText(q.get('text') || '');
+      if (!text) return json({ error: 'nothing was recognized' }, 400);
+      if (text.length > 1000) return json({ error: 'the text is too long' }, 413);
+      const publicId = (value) => {
+        if (typeof value !== 'string') return null;
+        const id = value.trim();
+        if (!id || id.length > 128 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(id)) return null;
+        return id;
+      };
+      const normalize = (value) => {
+        if (typeof value !== 'string') return null;
+        const clean = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
+          .split(/\s+/).filter(Boolean).join(' ');
+        return clean ? clean.toLowerCase() : null;
+      };
+      for (const key of ['commandIds', 'commands']) {
+        const raw = w.options?.[key];
+        if (typeof raw === 'string') for (const value of raw.split(/[,;\n]/)) {
+          const id = publicId(value);
+          if (id) mappings.push({ id, spoken: id });
+        }
+        else if (Array.isArray(raw)) for (const item of raw) {
+          if (typeof item === 'string') {
+            const id = publicId(item);
+            if (id) mappings.push({ id, spoken: id });
+          }
+          else if (item && typeof item === 'object') {
+            let id = null;
+            for (const name of ['id', 'commandId', 'command_id', 'value', 'key']) {
+              const candidate = publicId(item[name]);
+              if (candidate) { id = candidate; break; }
+            }
+            if (id) {
+              const spoken = typeof item.text === 'string' ? item.text
+                : typeof item.phrase === 'string' ? item.phrase
+                : typeof item.spoken === 'string' ? item.spoken
+                : typeof item.utterance === 'string' ? item.utterance
+                : typeof item.label === 'string' ? item.label
+                : typeof item.name === 'string' ? item.name : id;
+              mappings.push({ id, spoken });
+            }
+          }
+        } else if (raw && typeof raw === 'object') for (const [idValue, spokenValue] of Object.entries(raw)) {
+          const id = publicId(idValue);
+          if (id) mappings.push({ id, spoken: typeof spokenValue === 'string' ? spokenValue : id });
+        }
+      }
+      const distinct = [];
+      const seen = new Set();
+      for (const mapping of mappings) {
+        const id = publicId(mapping.id);
+        if (!id) continue;
+        const key = id.toLowerCase();
+        if (!seen.has(key)) {
+          if (seen.size >= 64) continue;
+          seen.add(key);
+        }
+        if (seen.has(key)) distinct.push({ id, spoken: typeof mapping.spoken === 'string' ? mapping.spoken : id });
+      }
+      const wanted = normalize(text);
+      const idMatch = distinct.find((mapping) => normalize(mapping.id) === wanted);
+      const id = idMatch?.id || distinct.find((mapping) => normalize(mapping.spoken) === wanted)?.id;
+      return id
+        ? json({ ok: true, reply: 'Demo: Home Assistant would answer your command.' })
+        : json({ error: 'the recognized text is not a configured command id' }, 400);
+    }
     if (path === '/api/dictate' && method === 'POST') {
       if (panelWidget(await config(), q.get('widget'), 'dictate')?.options?.control !== true)
         return json({ error: 'typing is off: turn on "Type the text on the computer" in the dictation widget\'s settings' }, 403);
