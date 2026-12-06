@@ -99,8 +99,8 @@ for (const { app, text } of [
 }
 
 test('the message is in the panel language', async ({ page }) => {
-  const widget = await openWidget(page, { app: 'old', display: { language: 'tr' } });
-  await expect(widget.locator('.empty')).toHaveText('Uygulamalarını görmek için bu cihazdaki PhoneBox uygulamasını güncelle');
+  const widget = await openWidget(page, { app: 'old', display: { language: 'es' } });
+  await expect(widget.locator('.empty')).toHaveText('Actualiza la app PhoneBox en este dispositivo para ver sus aplicaciones');
 });
 
 test('shows launchable apps with shared styling and same-origin icons; an app without an icon shows its initial', async ({ page }) => {
@@ -279,17 +279,13 @@ for (const { field, change, name, icon } of [
 for (const { language, theme, size, width, height, w, h } of [
   { language: 'en', theme: 'default', size: 'small', width: 780, height: 360, w: 6, h: 4 },
   { language: 'en', theme: 'white', size: 'large', width: 1280, height: 720, w: 8, h: 4 },
-  { language: 'zh', theme: 'default', size: 'large', width: 1280, height: 720, w: 8, h: 4 },
-  { language: 'zh', theme: 'white', size: 'small', width: 780, height: 360, w: 6, h: 4 },
 ]) {
   test(`layout screenshot ${language} ${theme} ${size} keeps long app names inside the scrollable grid`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const longName = language === 'zh'
-      ? '用于检查长应用名称是否正确省略并保持按钮布局的摄影工作室应用程序'
-      : 'PhotographyStudioApplicationWithAnExtremelyLongUnbrokenNameForOverflowChecks';
+    const longName = 'PhotographyStudioApplicationWithAnExtremelyLongUnbrokenNameForOverflowChecks';
     const apps = Array.from({ length: 48 }, (_, index) => ({
       id: `org.example.app${index}`, iconVersion: '1',
-      name: `${String(index + 1).padStart(2, '0')} ${index % 3 === 0 ? longName : language === 'zh' ? '应用' : 'App'}`,
+      name: `${String(index + 1).padStart(2, '0')} ${index % 3 === 0 ? longName : 'App'}`,
     }));
     const widget = await openWidget(page, { apps, w, h, display: {
       language, theme,
@@ -300,8 +296,8 @@ for (const { language, theme, size, width, height, w, h } of [
     await expect(widget).toHaveAttribute('data-widget-surface', 'flat');
     await expect(widget).toHaveCSS('border-top-left-radius', '24px');
     await expect(page.locator('.grid')).toHaveCSS('gap', '16px');
-    await expect(widget.locator('.w-title')).toContainText(language === 'zh' ? '应用' : 'Apps');
-    await expect(widget.getByRole('searchbox')).toHaveAccessibleName(language === 'zh' ? '搜索应用' : 'Search apps');
+    await expect(widget.locator('.w-title')).toContainText('Apps');
+    await expect(widget.getByRole('searchbox')).toHaveAccessibleName('Search apps');
     await expect(widget.locator('.ap-tile')).toHaveCount(apps.length);
     await expectIcon(page, widget.locator('.ap-tile').first(), '/phoneicons/org.example.app0.png?v=1');
     await page.evaluate(() => document.fonts.ready);

@@ -70,12 +70,12 @@ test('in a small widget the rows that do not fit are left out whole, and a short
 });
 
 test('it speaks the panel language and formats the count for it', async ({ page }) => {
-  await open(page, config(widget(['ersinkoc/phonebox']), { language: 'de' }));
+  await open(page, config(widget(['ersinkoc/phonebox']), { language: 'es' }));
   const row = page.locator('.w-github-stars .gs-row').first();
-  await expect(page.locator('.w-github-stars .w-title')).toContainText('GitHub-Sterne');
+  await expect(page.locator('.w-github-stars .w-title')).toContainText('Estrellas de GitHub');
   await expect(row.locator('.gs-count')).toHaveText('★10.234');
-  await expect(row.locator('.gs-chg').nth(0)).toHaveText(/^\+\d+ heute$/);
-  await expect(row.locator('.gs-chg').nth(1)).toHaveText(/^\+\d+ in 7 Tagen$/);
+  await expect(row.locator('.gs-chg').nth(0)).toHaveText(/^\+\d+ hoy$/);
+  await expect(row.locator('.gs-chg').nth(1)).toHaveText(/^\+\d+ en 7 días$/);
 });
 
 test('a card in a Smart Stack gets its counts, and a "." or ".." name takes no place among the 8', async ({ page }) => {

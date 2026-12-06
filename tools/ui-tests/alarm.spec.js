@@ -46,8 +46,8 @@ test('a 12-hour clock writes AM/PM in English', async ({ page }) => {
 });
 
 test('a 12-hour clock writes AM/PM in the panel language', async ({ page }) => {
-  const widget = await openWidget(page, { alarm: Date.parse('2026-01-01T19:30:30Z'), display: { hour12: true, language: 'ja' } });
-  await expect(widget.locator('.al-time')).toHaveText('7:30 午後');
+  const widget = await openWidget(page, { alarm: Date.parse('2026-01-01T19:30:30Z'), display: { hour12: true, language: 'es' } });
+  await expect(widget.locator('.al-time')).toHaveText('7:30 p. m.');
 });
 
 test('at its smallest size (2×2) nothing is clipped', async ({ page }) => {

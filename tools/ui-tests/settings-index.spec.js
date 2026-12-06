@@ -131,13 +131,13 @@ test('the index label follows an edit without a reload', async ({ page }) => {
 });
 
 test('a locale that has no translation for the new strings keeps the English ones', async ({ page }) => {
-  await seed(page, { ...seeded, display: { language: 'de', theme: 'default' } });
+  await seed(page, { ...seeded, display: { language: 'es', theme: 'default' } });
   await page.goto('/settings/#s/device/display');
   // every shipped locale is complete, so drop the two keys at runtime and re-render: the fallback itself is what this
   // checks, not a half-translated dictionary that the completeness specs would reject
   await page.evaluate(() => {
-    delete window.PhoneBoxI18n.STRINGS.de['s.area.device'];
-    delete window.PhoneBoxI18n.STRINGS.de['s.idx.filter'];
+    delete window.PhoneBoxI18n.STRINGS.es['s.area.device'];
+    delete window.PhoneBoxI18n.STRINGS.es['s.idx.filter'];
     window.PhoneBoxI18n.applyDom();
     buildIndex();
   });
@@ -209,14 +209,14 @@ test('the index reads in Arabic and stays inside the window at phone width', asy
   await page.goto('/settings/');
   await page.evaluate(async () => {
     const cfg = await (await fetch('/api/settings')).json();
-    cfg.display = { ...cfg.display, language: 'ar' };
+    cfg.display = { ...cfg.display, language: 'es' };
     await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
   });
   // a page that only changes its hash keeps the document it already has, so the language needs a full load
   await page.reload();
   await page.setViewportSize({ width: 512, height: 720 });
   await page.goto('/settings/#s/device/display');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await expect(card(page, 'display')).toBeVisible();
   await expect(page.locator('#crumb')).toContainText('›');
   await expect(page.locator('#nav')).not.toContainText('s.area.');

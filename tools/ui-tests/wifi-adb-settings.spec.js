@@ -85,12 +85,12 @@ test('the agent\'s kinds of error read as short messages, and anything else as a
 });
 
 test('the section and its messages are translated', async ({ page }) => {
-  await open(page, 'de');
-  await expect(page.locator('[data-i18n="s.conn.wifiAdb"]')).toHaveText('ADB über WLAN');
-  await expect(page.locator('#wifiAdbPair')).toHaveText('Koppeln');
+  await open(page, 'es');
+  await expect(page.locator('[data-i18n="s.conn.wifiAdb"]')).toHaveText('ADB por Wi-Fi');
+  await expect(page.locator('#wifiAdbPair')).toHaveText('Emparejar');
   await page.evaluate(() => { window.__answer = { status: 400, body: { ok: false, errorKind: 'wrongCode' } }; });
   await page.fill('#wifiAdbPairAddress', '192.168.1.20:37000');
   await page.fill('#wifiAdbCode', '246810');
   await page.click('#wifiAdbPair');
-  await expect(page.locator('#wifiAdbStatus')).toHaveText(/^Falscher Code/);
+  await expect(page.locator('#wifiAdbStatus')).toHaveText(/^Código incorrecto/);
 });

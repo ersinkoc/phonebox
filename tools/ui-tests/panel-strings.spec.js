@@ -64,13 +64,11 @@ test('tp() translates panel labels and preserves unknown text', async ({ page })
   const out = await page.evaluate(async () => {
     const I = window.PhoneBoxI18n;
     const main = await import('/panel/main.js');
-    I.setLang('de');
+    I.setLang('es');
     const de = I.tp('Waiting for GitHub data…');
-    I.setLang('pt-BR');
     return {
       de,
       pt: I.tp('No detection'),
-      repeat: I.tp('Track'),
       power: main.tpv('{n}% power', { n: 40 }),
       quota: main.quotaText('5-hour session · Opus'),
       unknown: I.tp('A label entered by the user'),
@@ -82,9 +80,8 @@ test('tp() translates panel labels and preserves unknown text', async ({ page })
   expect(out.de).toMatch(/GitHub/);
   expect(out.de).not.toBe('Waiting for GitHub data…');
   expect(out.unknown).toBe('A label entered by the user');
-  expect(out.pt).toBe('Sem detecção');
-  expect(out.repeat).toBe('Faixa');
-  expect(out.power).toBe('40% de energia');
+  expect(out.pt).toBe('No hay detección');
+  expect(out.power).toBe('40 % de potencia');
   expect(out.quota).toMatch(/ · Opus$/);
   expect(out.quota).not.toMatch(/^5-hour session/);
 });

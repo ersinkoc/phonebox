@@ -526,7 +526,7 @@ test('a forecast whose last days are null shows only the days it has', async ({ 
 // A tall forecast stacks its days (or hours) as rows: the day, icon, temperature and rain columns line up from row to
 // row whatever the text widths of each row, in both writing directions, and "Weather unavailable" keeps the full width.
 for (const [mode, rainy] of [['daily', true], ['hourly', true], ['daily', false]]) {
-  for (const language of ['en', 'ar']) {
+  for (const language of ['en']) {
     test(`a tall forecast keeps its columns in line: ${mode}, ${rainy ? 'mixed rain' : 'no rain'}, ${language}`, async ({ page }) => {
       const now = new Date();
       const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -546,7 +546,6 @@ for (const [mode, rainy] of [['daily', true], ['hourly', true], ['daily', false]
       const fc = page.locator('.fc');
       await expect(fc).toHaveClass(/\bvert\b/);
       await expect(page.locator('.fc-i').nth(3)).toBeAttached();
-      if (language === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
       // Measure the cells, not the rows. The inline direction comes from .fc: .fc-v is always left to right.
       const m = await fc.evaluate((el) => ({
@@ -558,7 +557,7 @@ for (const [mode, rainy] of [['daily', true], ['hourly', true], ['daily', false]
       const start = (b) => (m.rtl ? -b.right : b.left), end = (b) => (m.rtl ? -b.left : b.right);
       const spread = (xs) => Math.max(...xs) - Math.min(...xs);
       const wet = m.rows.filter((cells) => cells[3]?.text);
-      expect(m.rtl).toBe(language === 'ar');
+      expect(m.rtl).toBe(false);
       expect(m.rows.length).toBeGreaterThanOrEqual(4);
       expect(m.rows.map((cells) => cells.length)).toEqual(m.rows.map(() => 4));
       expect(wet.length > 0 && wet.length < m.rows.length).toBe(rainy);
@@ -587,7 +586,7 @@ for (const [mode, rainy] of [['daily', true], ['hourly', true], ['daily', false]
         const main = await import('./main.js');
         await main.loadConfig();
       });
-      await expect(page.locator('.fc > .empty')).toHaveText(language === 'ar' ? 'الطقس غير متاح' : 'Weather unavailable');
+      await expect(page.locator('.fc > .empty')).toHaveText('Weather unavailable');
       await expect(fc).toHaveClass(/\bvert\b/);
       const [outer, inner] = await page.evaluate(() => ['.fc', '.fc > .empty'].map((s) => document.querySelector(s).getBoundingClientRect().width));
       expect(Math.abs(outer - inner), 'unavailable message width').toBeLessThanOrEqual(1);

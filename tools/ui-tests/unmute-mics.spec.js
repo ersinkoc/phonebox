@@ -57,15 +57,15 @@ test('the button and its answer are translated', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => {
     localStorage.clear();
-    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display: { language: 'de' },
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display: { language: 'es' },
       pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'privacy', type: 'panic-mute', x: 0, y: 0, w: 6, h: 6, options: {} }] }] }));
   });
   await page.goto('/panel/');
   const { id } = await mic(page);
   await command(page, `command/device?id=${id}&muted=false`);
   await command(page, 'command/panic');
-  const unmute = page.getByRole('button', { name: 'Mikrofone wieder einschalten' });
+  const unmute = page.getByRole('button', { name: 'Activar los micrófonos' });
   await expect(unmute).toBeVisible();
   await unmute.click();
-  await expect(page.locator('#toast')).toHaveText('Mikrofone wieder eingeschaltet');
+  await expect(page.locator('#toast')).toHaveText('Micrófonos activados');
 });
