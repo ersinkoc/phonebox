@@ -47,8 +47,8 @@ public sealed class EndpointTests
         Assert.NotEqual(AgentEndpoint.FromArgs([], () => 18765).MutexName, development.MutexName);
     }
 
-    private static string? SaveError(string json, int running = 8765, int saved = 8765, string? problem = null, string? program = null) =>
-        AgentEndpoint.SaveError(json, running, saved, _ => problem, _ => program);
+    private static string? SaveError(string json, int[]? ours = null, string? problem = null, string? program = null) =>
+        AgentEndpoint.SaveError(json, ours ?? [8765], _ => problem, _ => program);
 
     [Theory]
     [InlineData("""{ "port": "18765" }""")]
@@ -80,12 +80,14 @@ public sealed class EndpointTests
     }
 
     [Fact]
-    public void ThePortTheAgentRunsOnOrHasSavedIsNotCheckedAgain()
+    public void ThePortsOfTheAgentItselfAreNotChecked()
     {
-        // the agent itself holds the port it runs on; one already saved was checked when it was saved
+        // the agent holds the port it runs on, and its Wi-Fi and USB ones; one already saved was checked when it was saved
         Assert.Null(SaveError("""{ "port": 8765 }""", problem: "in-use"));
-        Assert.Null(SaveError("""{ "port": 18765 }""", saved: 18765, problem: "in-use"));
-        Assert.Null(SaveError("""{ "port": 18765 }""", running: 18765, problem: "in-use"));
+        Assert.Null(SaveError("""{ "port": 18765 }""", ours: [8765, 18765], problem: "in-use"));
+        Assert.Null(SaveError("""{ "port": 8766 }""", ours: [8765, 8765, 41234, 8766], problem: "in-use", program: "PhoneBox.Agent (PID 4242)"));
+        Assert.Equal("Port 18765 is used by Code (PID 23788): choose another local port",
+            SaveError("""{ "port": 18765 }""", ours: [8765, 8765, 41234, 8766], problem: "in-use", program: "Code (PID 23788)"));
     }
 
     [Fact]

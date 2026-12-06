@@ -54,13 +54,14 @@ public sealed record AgentEndpoint(int Port = AgentEndpoint.DefaultPort, bool Fr
     }
 
     /// <summary>
-    /// Why PUT /api/settings refuses the "port" of <paramref name="json"/>, or null. A new port (neither the one the
-    /// agent runs on nor the one already saved) must be one the agent can open at its restart: one another program
-    /// holds, or the system reserves, is refused while the page can still say so. Afterwards it could not: the page has
-    /// no way to tell another program on that port from PhoneBox (other ports get only page loads from it, see
-    /// BrowserGuard), and the agent stops with the message of #710.
+    /// Why PUT /api/settings refuses the "port" of <paramref name="json"/>, or null. A new port, not one of
+    /// <paramref name="ours"/> (the one the agent runs on, the one already saved, and its Wi-Fi and USB listeners': USB
+    /// takes another one at the restart, and a Wi-Fi port the save keeps is refused by the caller), must be one the agent
+    /// can open at its restart: one another program holds, or the system reserves, is refused while the page can still
+    /// say so. Afterwards it could not: the page has no way to tell another program on that port from PhoneBox (other
+    /// ports get only page loads from it, see BrowserGuard), and the agent stops with the message of #710.
     /// </summary>
-    internal static string? SaveError(string json, int running, int saved, Func<int, string?> problem, Func<int, string?> program)
+    internal static string? SaveError(string json, IReadOnlyCollection<int> ours, Func<int, string?> problem, Func<int, string?> program)
     {
         int port;
         try
@@ -69,7 +70,7 @@ public sealed record AgentEndpoint(int Port = AgentEndpoint.DefaultPort, bool Fr
             if (!TryReadPort(doc.RootElement, out port)) return "The local port must be " + Rule;
         }
         catch (JsonException) { return null; } // the save itself reports that
-        if (port == running || port == saved) return null;
+        if (ours.Contains(port)) return null;
         var why = problem(port);
         if (why is not ("in-use" or "reserved")) return null;
         var holder = program(port);

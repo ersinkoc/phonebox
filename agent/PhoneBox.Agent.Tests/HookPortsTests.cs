@@ -9,6 +9,7 @@ public sealed class HookPortsTests : IDisposable
     private const string Endpoint = "/api/hooks/claude/permission";
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"phonebox-hookports-{Guid.NewGuid():N}");
     private readonly List<int> _installs = [];
+    private readonly List<string> _written = [];
 
     public HookPortsTests() => Directory.CreateDirectory(_dir);
     public void Dispose() => Directory.Delete(_dir, true);
@@ -25,16 +26,21 @@ public sealed class HookPortsTests : IDisposable
 
     private static bool PostsTo(string path, int port) => HookPorts.PostsTo(File.ReadAllText(path), port, [Endpoint]);
 
-    /// <summary>Install points every hook in the kind's files at the port, as the real ones do; with an error, or with
-    /// <paramref name="writes"/> false, it changes nothing.</summary>
-    private HookPorts.Kind Kind(Func<IEnumerable<string>> files, string? error = null, int stopped = 0, bool writes = true) =>
-        new("Test", () => new([.. files()], stopped), [Endpoint], port =>
+    /// <summary>Install points every hook in the kind's files that the filter accepts at the port, as the real ones do.
+    /// With an error it changes nothing, unless <paramref name="writesAnyway"/> (it wrote, then failed, as when a WSL file
+    /// could not be made owner-only again); with <paramref name="writes"/> false it never does.</summary>
+    private HookPorts.Kind Kind(Func<IEnumerable<string>> files, string? error = null, int stopped = 0, bool writes = true,
+        bool writesAnyway = false, string name = "Test") =>
+        new(name, () => new([.. files()], stopped), [Endpoint], (port, only) =>
         {
             _installs.Add(port);
-            if (error is null && writes)
+            if ((error is null || writesAnyway) && writes)
             {
-                foreach (var f in files().Where(File.Exists))
+                foreach (var f in files().Where(File.Exists).Where(only))
+                {
+                    _written.Add(f);
                     File.WriteAllText(f, Regex.Replace(File.ReadAllText(f), @"127\.0\.0\.1:\d+/", $"127.0.0.1:{port}/"));
+                }
             }
             return error;
         });
@@ -173,13 +179,14 @@ public sealed class HookPortsTests : IDisposable
         File.WriteAllText(LastPort, "8765");
         var moved = HookFile(8765);
         var stuck = HookFile(8765);
-        Move(18765, Kind(() => [moved]), Kind(() => [stuck], error: "locked"));
+        Move(18765, Kind(() => [moved], name: "First"), Kind(() => [stuck], error: "locked", name: "Second"));
         Assert.True(PostsTo(moved, 18765));
         Assert.True(PostsTo(stuck, 8765));
 
-        // back to 8765 before the second kind moved: the first one's hooks post to 18765 now, and move back
-        Move(8765, Kind(() => [moved]), Kind(() => [stuck]));
-        Assert.Equal(new[] { 18765, 18765, 8765 }, _installs);
+        // back to 8765 before the second kind moved: the first one's hooks post to 18765 now, and move back; the second
+        // one, whose install failed, is installed again where it posts to 8765
+        Move(8765, Kind(() => [moved], name: "First"), Kind(() => [stuck], name: "Second"));
+        Assert.Equal(new[] { 18765, 18765, 8765, 8765 }, _installs);
         Assert.True(PostsTo(moved, 8765));
         Assert.True(PostsTo(stuck, 8765));
         Assert.Equal(8765, HookPorts.ReadPort(LastPort));
@@ -216,13 +223,106 @@ public sealed class HookPortsTests : IDisposable
     [Theory]
     [InlineData("8765\n18765\n", new[] { 8765, 18765 })]
     [InlineData("8765\n\n", new[] { 8765 })]
-    [InlineData("8765\nport\n", new int[0])]
+    [InlineData("8765\nClaude Code\nport\n80\n", new[] { 8765 })]
     [InlineData("", new int[0])]
     public void ReadPortsTakesAPortALine(string text, int[] expected)
     {
         File.WriteAllText(OldPorts, text);
         Assert.Equal(expected, HookPorts.ReadPorts(OldPorts));
-        Assert.Empty(HookPorts.ReadPorts(Path.Combine(_dir, "missing")));
+        Assert.Empty(HookPorts.ReadPorts(Path.Combine(_dir, "missing"))!);
+        // there, but not readable as a file
+        Assert.Null(HookPorts.ReadPorts(_dir));
+    }
+
+    [Fact]
+    public void AFileWhoseHooksPostToAnotherPortIsLeftAsItIs()
+    {
+        File.WriteAllText(LastPort, "8765");
+        // one kind's files: one on the old port, one a development agent's (--port 18766), in a WSL distro say
+        var file = HookFile(8765);
+        var development = HookFile(18766);
+        Move(18765, Kind(() => [file, development]));
+        Assert.Equal(new[] { file }, _written);
+        Assert.True(PostsTo(file, 18765));
+        Assert.True(PostsTo(development, 18766));
+        Assert.False(File.Exists(OldPorts));
+    }
+
+    [Fact]
+    public void AKindWhoseInstallFailedAfterWritingIsInstalledAgainOnThisPortToo()
+    {
+        File.WriteAllText(LastPort, "8765");
+        var file = HookFile(8765);
+        var development = HookFile(18766);
+        // the hooks moved, then a WSL file could not be made owner-only again
+        Move(18765, Kind(() => [file, development], error: "its mode could not be set to 600", writesAnyway: true));
+        Assert.True(PostsTo(file, 18765));
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
+
+        // the next start installs it again, though it posts to this port now, and leaves the other agent's file alone
+        Move(18765, Kind(() => [file, development]));
+        Assert.Equal(new[] { 18765, 18765 }, _installs);
+        Assert.Equal(new[] { file, file }, _written);
+        Assert.True(PostsTo(development, 18766));
+        Assert.False(File.Exists(OldPorts));
+
+        // done: the start after that installs nothing
+        Move(18765, Kind(() => [file, development]));
+        Assert.Equal(new[] { 18765, 18765 }, _installs);
+    }
+
+    [Theory]
+    [InlineData(HookPorts.LastPortFile)]
+    [InlineData(HookPorts.OldPortsFile)]
+    public void PortsThatCannotBeReadAreLeftForTheNextStart(string unreadable)
+    {
+        File.WriteAllText(LastPort, "18765");
+        File.WriteAllText(OldPorts, "8765\n");
+        var file = HookFile(8765);
+        var path = Path.Combine(_dir, unreadable);
+        File.Delete(path);
+        Directory.CreateDirectory(path); // there, but not readable as a file
+        Move(18766, Kind(() => [file]));
+        Assert.Empty(_installs);
+        Assert.True(Directory.Exists(path));
+        if (unreadable == HookPorts.LastPortFile) Assert.Equal("8765\n", File.ReadAllText(OldPorts));
+        else Assert.Equal("18765", File.ReadAllText(LastPort));
+    }
+
+    [Fact]
+    public void AWriteThatFailsLeavesTheEarlierPortsWhole()
+    {
+        File.WriteAllText(LastPort, "18765");
+        File.WriteAllText(OldPorts, "8765\n");
+        // the new list cannot be written beside it (a folder in the way): the one there stays as it was
+        Directory.CreateDirectory(OldPorts + ".tmp");
+        var file = HookFile(8765);
+        Move(18766, Kind(() => [file]));
+        Assert.Empty(_installs);
+        Assert.Equal("8765\n", File.ReadAllText(OldPorts));
+        Assert.Equal("18765", File.ReadAllText(LastPort));
+    }
+
+    [Fact]
+    public void ARecordOfWslInstallsThatCannotBeReadKeepsTheMoveToDo()
+    {
+        var record = Path.Combine(_dir, "claude-hook-wsl.json");
+        HookPorts.CheckRecord(record); // none: installed in no distro
+        File.WriteAllText(record, """["\\\\wsl.localhost\\Ubuntu\\home\\me\\.claude\\settings.json"]""");
+        HookPorts.CheckRecord(record);
+        File.WriteAllText(record, "{");
+        Assert.Throws<IOException>(() => HookPorts.CheckRecord(record));
+
+        // taken as empty, the distros it names would be missed and the move counted as done
+        File.WriteAllText(LastPort, "8765");
+        var file = HookFile(8765);
+        Move(18765, Kind(() =>
+        {
+            HookPorts.CheckRecord(record);
+            return [file];
+        }));
+        Assert.Empty(_installs);
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
     }
 
     [Fact]

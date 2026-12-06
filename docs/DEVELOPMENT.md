@@ -143,8 +143,9 @@ To check a development agent beside an installed one, run it with an isolated se
 `http://127.0.0.1:18765/`; restarts preserve these arguments. `--port` wins over the port saved in the settings
 (`"port"`, 8765 by default), gives the agent an instance lock of its own (`--port 8765` too: with the installed agent
 on 8765 it then stops, port taken, so use a free port), and never moves the AI agents' hooks: only the installed agent
-moves them, when it starts on another port than before. Pressing Install for a hook kind in either agent's settings
-points that kind's hooks at that agent's port. Set `deviceSerial`
+moves them, when it starts on another port than before, in the files whose hooks post to one of its earlier ports (a
+file whose hooks post only to the development agent's port stays as it is). Pressing Install for a hook kind in either
+agent's settings points that kind's hooks at that agent's port. Set `deviceSerial`
 explicitly in the test settings (an unmatched serial disables USB attachment) and turn off automatic updates.
 USB clients still use phone port 8765; do not assign the same phone to two agents at once.
 

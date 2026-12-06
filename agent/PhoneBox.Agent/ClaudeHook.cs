@@ -584,20 +584,22 @@ public static class ClaudeHook
     /// Adds (or, with install = false, removes) the PhoneBox hooks in ~/.claude, in each extra config folder and, with
     /// WSL watching on, in the running distros where Claude Code has been used. Removing also takes them from every
     /// distro they were installed in, with WSL watching off now too. Keeps everything else and a backup; returns the
-    /// first error, or null. <paramref name="rememberedToo"/>: see <see cref="WslHookInstalls.ConfigureAll"/>.
+    /// first error, or null. With <paramref name="only"/> an install writes only the files it accepts (see
+    /// <see cref="WslHookInstalls.ConfigureAll"/>).
     /// </summary>
-    public static string? ConfigureAll(bool install, int port, ClaudeConfig c, bool rememberedToo = false) =>
+    public static string? ConfigureAll(bool install, int port, ClaudeConfig c, Func<string, bool>? only = null) =>
         ConfigureAll(install, port, c.TimeoutSec, c.ExtraCredentialDirs, c.WatchWsl, SettingsPath, () => WslHomes.Running(), WslInstallsPath,
-            rememberedToo: rememberedToo);
+            only: only);
 
     internal static string? ConfigureAll(bool install, int port, int timeoutSec, IEnumerable<ClaudeCredentialDir>? extra, bool wsl,
         string main, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath, Func<IReadOnlyList<string>, string?>? restrict = null,
-        bool rememberedToo = false) =>
+        Func<string, bool>? only = null) =>
         WslHookInstalls.ConfigureAll(install, wsl, running, installsPath, ".claude", "settings.json",
             // every file is tried, so one broken settings.json doesn't leave the others without the hook
-            native: () => SettingsPaths(extra, main).Select(p => Configure(install, port, timeoutSec, p)).ToList().FirstOrDefault(e => e is not null),
+            native: () => SettingsPaths(extra, main).Where(p => !install || only is null || only(p))
+                .Select(p => Configure(install, port, timeoutSec, p)).ToList().FirstOrDefault(e => e is not null),
             inDistro: (path, home, wrote) => Configure(install, port, timeoutSec, path, Endpoint, windows: false, reachable: home, wrote: wrote),
-            restrict: restrict, rememberedToo: rememberedToo);
+            restrict: restrict, only: only);
 
     internal static string? Configure(bool install, int port, int timeoutSec, string path)
         => Configure(install, port, timeoutSec, path, Endpoint);

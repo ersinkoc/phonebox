@@ -492,8 +492,11 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
     // a bad port would otherwise turn into 8765 without a word, a taken one would stop the agent at its restart, and one
-    // equal to the Wi-Fi port would leave Wi-Fi off
-    if (AgentEndpoint.SaveError(body, Port, cfg.Get().Port, p => Lan.PortProblem(p, IPAddress.Loopback),
+    // equal to the Wi-Fi port would leave Wi-Fi off. The agent's own listeners are not checked: the Wi-Fi port, which the
+    // same save may move, is checked against the new local port below
+    List<int> ours = [Port, cfg.Get().Port, usb.Port];
+    if (activeLanPort is { } lanPort) ours.Add(lanPort);
+    if (AgentEndpoint.SaveError(body, ours, p => Lan.PortProblem(p, IPAddress.Loopback),
             p => ListeningPorts.ProgramOn(IPAddress.Loopback, p)) is { } portError)
         return Results.BadRequest(new { error = portError });
     if (proposed is not null && proposed.Port != Port && LanPortCollidesWithLocal(body, proposed.Port))
