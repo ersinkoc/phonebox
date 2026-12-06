@@ -167,7 +167,7 @@ W.media = {
       'YouTube Music': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ff0033"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="m10 8.5 5.5 3.5-5.5 3.5z" fill="#fff"/></svg>',
       'Internet Radio': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 6.8 18.5 2a1 1 0 0 1 .7 1.9L10.8 7H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2.2zm1.8 5.2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm6 1.5v1.8h4v-1.8h-4zm0 3.2v1.8h4v-1.8h-4z" fill="#38bdf8"/></svg>',
     };
-    let artId = -1, volTimer = 0, volumeRelease = 0;
+    let artId = -1, volTimer = 0, volumeRelease = 0, stateGen = 0;
     img.addEventListener('load', () => { img.classList.add('on'); setArtColor(averageColor(img)); });
     img.addEventListener('error', () => img.classList.remove('on'));
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -310,7 +310,9 @@ W.media = {
       const cur = D.state?.mediaAudio || D.state?.audio;
       if (!cur || cur.canControl === false) return;
       try {
+        const gen = stateGen;
         const a = await api(perApp ? '/media/volume?op=mute' : '/volume?op=mute', 'POST');
+        if (stateGen !== gen) return; // a newer state replaced the player this mute was for: its reply is not this widget's
         if (!perApp) D.state.audio = a; // a master mute says nothing about the app's own volume
         else if (a.perApp) D.state.mediaAudio = a;
         else { D.state.mediaAudio = null; D.state.audio = a; } // the app had no session: the endpoint used master
@@ -335,6 +337,7 @@ W.media = {
           }
           return;
         }
+        if (kind === 'state') stateGen++;
         const m = media, a = m?.phone ? phoneAudio() : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
         vol.disabled = (!a || a.canControl === false);
         box.classList.toggle('volume-unavailable', (!a || a.canControl === false));
