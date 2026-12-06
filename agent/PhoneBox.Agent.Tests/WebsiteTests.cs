@@ -50,8 +50,8 @@ public sealed class WebsiteTests : IDisposable
             ],
         });
         Assert.Equal(WebsiteConfig.MinEverySec, c.EverySec);
-        Assert.Equal(["Home", "Home 2", "nas.example", "Jellyfin Server!", "4", "5", "6", "7"], c.Sites.Select(s => s.Name));
-        Assert.Equal(["home", "home-2", "nas-example", "jellyfin-server", "4", "5", "6", "7"], c.Sites.Select(s => s.Id));
+        Assert.Equal(["Home", "Home 2", "Website", "Jellyfin Server!", "4", "5", "6", "7"], c.Sites.Select(s => s.Name));
+        Assert.Equal(["home", "home-2", "website", "jellyfin-server", "4", "5", "6", "7"], c.Sites.Select(s => s.Id));
         Assert.Equal("https://home.example/health?token=abc", c.Sites[0].Url);
         Assert.Null(c.Sites[1].ExpectStatus); // not a status code
         Assert.Equal("ab" + new string('c', 62), c.Sites[1].Fingerprint);
@@ -59,6 +59,26 @@ public sealed class WebsiteTests : IDisposable
         Assert.Equal("Jellyfin", c.Sites[3].Contains);
         Assert.Equal(WebsiteConfig.DefaultEverySec, WebsiteConfig.Normalized(new WebsiteConfig()).EverySec);
         Assert.Equal(WebsiteConfig.MaxEverySec, WebsiteConfig.Normalized(new WebsiteConfig { EverySec = 99999 }).EverySec);
+    }
+
+    [Fact(DisplayName = "A blank draft is discarded, but a populated site with a bad address or pin is rejected")]
+    public void InvalidSites()
+    {
+        Assert.Null(WebsiteConfig.Invalid(new WebsiteConfig { Sites = [new WebsiteSite()] }));
+        Assert.Null(WebsiteConfig.Invalid(new WebsiteConfig { Sites = [Site("https://ok.example")] }));
+        Assert.Equal("A site has no http or https address", WebsiteConfig.Invalid(new WebsiteConfig { Sites = [new WebsiteSite { Name = "FTP", Url = "ftp://files.example" }] }));
+        Assert.Equal("A site's pinned certificate is not a SHA-256 fingerprint",
+            WebsiteConfig.Invalid(new WebsiteConfig { Sites = [Site("https://ok.example", pin: new string('c', 63))] }));
+    }
+
+    [Fact(DisplayName = "A signature keeps fields apart when an address or word contains a separator")]
+    public void SignatureKeepsFieldsApart()
+    {
+        var cfg = new WebsiteConfig { EverySec = 60 };
+        var a = Site("http://a.example/|200", contains: "foo");
+        var b = Site("http://a.example/", expect: 200, contains: "|foo");
+        Assert.NotEqual(WebsiteMonitor.Signature(a, cfg), WebsiteMonitor.Signature(b, cfg));
+        Assert.Equal(WebsiteMonitor.Signature(a, cfg), WebsiteMonitor.Signature(Site(a.Url!, contains: a.Contains), cfg));
     }
 
     [Fact(DisplayName = "The settings file's section is \"websites\", off unless it says true, and the address stays out of the phone's config")]

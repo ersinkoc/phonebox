@@ -585,3 +585,21 @@ test('undoing a website name edit keeps the saved id', async ({ page }) => {
   expect(saved?.id).toBe('status-2');
   expect(saved?.name).toBe('Status');
 });
+
+test('undoing a name edit keeps the saved id after rows are rebuilt', async ({ page }) => {
+  const cfg = { display: { language: 'en' }, websites: { enabled: true, everySec: 60, sites: [
+    { id: 'home-server', name: 'Home-Server', url: 'https://a.example' },
+    { id: 'home-server-2', name: 'Home Server', url: 'https://b.example' },
+  ] }, pages: [], night: { enabled: false }, rules: [], shortcuts: [] };
+  await seed(page, cfg);
+  await page.goto('/settings/#s/connections/websites');
+  const name = (n) => page.locator('.website-site').nth(n).locator('input[aria-label="Name"]');
+  await name(1).fill('Temporary'); // the second site's saved id must survive this edit
+  await page.locator('.website-site').first().locator('button').first().click(); // removing the first rebuilds both rows
+  await page.locator('.website-site input[aria-label="Name"]').fill('Home Server'); // undo the edit before saving
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config') || '{}').websites?.sites);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].id).toBe('home-server-2');
+});

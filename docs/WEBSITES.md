@@ -10,10 +10,12 @@ without its cookies. The phone gets each site's name and result, never its addre
 
 1. In **Settings › General › Website status**, press **Add a site** and enter a **Name** (what the phone shows) and the
    **Address**, `http://` or `https://`. The address can be anything this computer reaches: a public site, a service on
-   your network (`http://192.168.1.20:8096`) or one behind Tailscale.
+   your network (`http://192.168.1.20:8096`) or one behind Tailscale. An address with a user name and password inside it
+   (`http://user:pass@host`) is not supported.
 2. Optionally:
-   - **Expected status**: the status code that means "up", for a page that answers something other than 2xx on purpose
-     (a login page that answers `401`, say). Empty, any 2xx or 3xx answer is up.
+   - **Expected status**: the status code of the final answer, after redirects, that means "up", for a page that answers
+     something other than 2xx on purpose (a login page that answers `401`, say). A `301` that redirects to a `200` is
+     judged by the `200`. Empty, any 2xx or 3xx final answer is up.
    - **Must contain**: a word the page must hold, in any letter case, for a site that answers 200 with an error page. Only
      the first 64 KB of the page are read for it.
    - **Pinned certificate**: for a site with a self-signed certificate (see below).
@@ -63,7 +65,7 @@ Anything else is down, with a reason:
 
 - A `GET` with no cookies (any the site sets are never sent back), following at most 3 redirects. An `https` site that
   redirects to `http` is not followed. The agent's version is in the `User-Agent`.
-- The certificate is always checked, as a browser does. There is no switch to skip the check.
+- The certificate is always checked. With no pin, the normal system/browser validation applies. With a pin, that pin replaces the normal check: the exact certificate is accepted even if its name, dates or chain would fail validation. There is no switch to skip the check.
 - The body is read only for **Must contain**, up to 64 KB, and is never sent to the phone or kept.
 - A site is checked only while a **Website status** widget on an enabled page (or in an enabled Smart Stack) shows it or
   an enabled **a website is down** rule names it (a rule or widget that names no site uses them all). Remove the widget,

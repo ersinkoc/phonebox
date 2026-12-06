@@ -3679,13 +3679,16 @@ setInterval(renderOctoPrintState, 3000);
 const WEBSITES_MAX = 8;
 const websiteResult = (r) => r.ok ? t('s.websites.testOk', { code: r.code ?? '?', ms: r.ms ?? '?' })
   : (r.code != null ? r.code + ' · ' : '') + t('w.websites.err.' + (['status', 'word', 'tls', 'dns', 'refused', 'timeout', 'config'].includes(r.errorKind) ? r.errorKind : 'other'));
-const websitesTested = new WeakMap(); // row → when its test answered (Infinity while it runs), so the live state does not overwrite the answer at once
+const websitesTested = new WeakMap(); // site → when its test answered (Infinity while it runs), so the live state does not overwrite the answer at once
+const websiteBaselines = new WeakMap(); // site → its saved name and id, kept across row rebuilds
+const websiteEdits = new WeakMap(); // site → whether it has unsaved edits, kept across row rebuilds
 function renderWebsites() {
   const rows = cfg.websites.sites ??= [];
   $('websitesSites').replaceChildren(...rows.map((p, i) => {
     let testRun = 0;
-    const savedName = p.name, savedId = p.id; // keep the id if a name edit is undone before saving
-    const edited = () => { row.websiteEdited = true; testRun++; websitesTested.delete(p); state.textContent = ''; pin.hidden = true; };
+    if (!websiteBaselines.has(p)) websiteBaselines.set(p, { name: p.name, id: p.id });
+    const { name: savedName, id: savedId } = websiteBaselines.get(p);
+    const edited = () => { websiteEdits.set(p, true); testRun++; websitesTested.delete(p); state.textContent = ''; pin.hidden = true; };
     const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
       oninput: (e) => { const v = e.target.value.trim() ? e.target.value : null; p[key] = v; if (key === 'name') { if (savedId && v === savedName) p.id = savedId; else delete p.id; } edited(); changed(); } }); // a renamed site gets a new id, but undoing the edit keeps the saved one
     const expect = h('input', { type: 'number', min: 100, max: 599, value: p.expectStatus ?? '', placeholder: t('s.websites.expect'), 'aria-label': t('s.websites.expect'), title: t('s.websites.expect'), style: { flex: '0 0 110px', minWidth: '0' },
@@ -3734,7 +3737,7 @@ async function renderWebsitesState() {
     const r = await (await fetch('/api/websites', { cache: 'no-store' })).json();
     for (const row of $('websitesSites').children) {
       const p = row.websiteSite, s = (r.sites || []).find((x) => x.name === String(p?.name || '').trim());
-      if (!p || !s || row.websiteEdited || Date.now() - (websitesTested.get(p) || 0) < 15000) continue;
+      if (!p || !s || websiteEdits.get(p) || Date.now() - (websitesTested.get(p) || 0) < 15000) continue;
       row.querySelector('.website-state').textContent = s.state === 'up' || s.state === 'down' ? websiteResult({ ok: s.state === 'up', ...s })
         : s.state === 'checking' ? t('panel.connecting') : t('w.websites.notUsed');
     }

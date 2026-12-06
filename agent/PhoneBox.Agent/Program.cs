@@ -487,6 +487,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
     if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    // a typed site that cannot be used must not be dropped on save: report it while the user can still fix it
+    if (WebsiteConfig.Invalid(proposed?.Websites) is { } siteError)
+        return Results.BadRequest(new { error = siteError });
     if (proposed?.Steam is { } steam)
     {
         steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();

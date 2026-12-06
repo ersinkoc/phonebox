@@ -49,6 +49,24 @@ public sealed partial class WebsiteConfig
 
     [JsonIgnore] public bool Configured => Enabled && Sites.Count > 0;
 
+    /// <summary>An error in a populated site that would otherwise be dropped or silently weakened on save; null when the sites are usable. Blank draft rows are left for normalization to discard.</summary>
+    internal static string? Invalid(WebsiteConfig? c)
+    {
+        foreach (var s in c?.Sites ?? [])
+        {
+            if (s is null || Blank(s)) continue;
+            // the page sends an empty name when the user has not typed one; a real site without a name is still usable
+            if (CleanUrl(s.Url) is null) return "A site has no http or https address";
+            if (!string.IsNullOrWhiteSpace(s.Fingerprint) && MqttConfig.CleanFingerprint(s.Fingerprint) is null)
+                return "A site's pinned certificate is not a SHA-256 fingerprint";
+        }
+        return null;
+    }
+
+    private static bool Blank(WebsiteSite s) => string.IsNullOrWhiteSpace(s.Name)
+        && string.IsNullOrWhiteSpace(s.Url) && s.ExpectStatus is null
+        && string.IsNullOrWhiteSpace(s.Contains) && string.IsNullOrWhiteSpace(s.Fingerprint);
+
     internal static WebsiteConfig Normalized(WebsiteConfig? c)
     {
         c ??= new();
@@ -99,7 +117,7 @@ public sealed partial class WebsiteConfig
         return new WebsiteSite
         {
             Id = s.Id,
-            Name = Clean(s.Name, MaxName) ?? new Uri(url).Host,
+            Name = Clean(s.Name, MaxName) ?? "Website", // never derive the phone-visible name from an address that can carry a token
             Url = url,
             ExpectStatus = s.ExpectStatus is >= 100 and <= 599 ? s.ExpectStatus : null,
             Contains = Clean(s.Contains, MaxWord),

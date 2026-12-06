@@ -78,3 +78,14 @@ test('it speaks the panel language', async ({ page }) => {
   await expect(page.locator('.w-websites .ws-down .ws-detail')).toHaveText('502 · stato inatteso');
   await expect(page.locator('.w-websites .w-sub')).toHaveText('1 giù');
 });
+
+test('a short widget scrolls the rows and keeps a down site readable without colour', async ({ page }) => {
+  await open(page, config(widget({}, { w: 6, h: 1 })));
+  await expect(page.locator('.w-websites .ws-list')).toHaveCSS('overflow-y', 'auto');
+  await expect(page.locator('.w-websites .ws-down .ws-detail')).toBeVisible();
+});
+
+test('the demo gives colliding fallback ids distinct numbers, as the agent does', async ({ page }) => {
+  await open(page, config(widget({ sites: 'home-server-2' }), { enabled: true, sites: [site('Home Server'), site('home-server')] }));
+  await expect(page.locator('.w-websites .ws-name')).toHaveText('home-server');
+});

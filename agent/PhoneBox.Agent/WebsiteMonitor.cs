@@ -7,6 +7,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
@@ -43,6 +44,7 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
         public void Cancel() { lock (_gate) if (!_ended) Stop.Cancel(); }
         public void End() { lock (_gate) { _ended = true; Stop.Dispose(); } }
         public volatile WebsiteStatus? Last;
+        public Task? Work; // the running check, so a replacement can wait for the old one to stop
     }
 
     private readonly ConcurrentDictionary<string, Link> _links = new(StringComparer.Ordinal);
@@ -118,8 +120,9 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
     internal static string[] Split(string? text, char by) =>
         (text ?? "").Split(by, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static string Signature(WebsiteSite s, WebsiteConfig cfg) =>
-        $"{s.Url}|{s.ExpectStatus}|{s.Contains}|{s.Fingerprint}|{cfg.EverySec}";
+    // JSON keeps the field boundaries: a '|' in an address or word cannot make two different sites look unchanged.
+    internal static string Signature(WebsiteSite s, WebsiteConfig cfg) =>
+        JsonSerializer.Serialize(new[] { s.Url, s.ExpectStatus?.ToString(), s.Contains, s.Fingerprint, cfg.EverySec.ToString() });
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -130,12 +133,16 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
                 var all = config.Get();
                 var cfg = all.Websites;
                 var wanted = cfg.Enabled ? InUse(all).ToDictionary(s => s.Id!, StringComparer.Ordinal) : [];
+                var finished = new List<Task>();
                 foreach (var (id, link) in _links)
                     if (!wanted.TryGetValue(id, out var s) || Signature(s, cfg) != link.Signature)
                     {
                         link.Cancel();
                         _links.TryRemove(id, out _);
+                        if (link.Work is { } work) finished.Add(work);
                     }
+                // a settings edit replaces a check only once the old one has stopped: never two for the same site
+                if (finished.Count > 0) await Task.WhenAll(finished);
                 foreach (var (id, s) in wanted)
                 {
                     if (_links.ContainsKey(id)) continue;
@@ -143,7 +150,7 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
                     _links[id] = link;
                     var token = link.Stop.Token;
                     var every = CheckEvery ?? TimeSpan.FromSeconds(cfg.EverySec);
-                    _ = Task.Run(async () =>
+                    link.Work = Task.Run(async () =>
                     {
                         try { await RunAsync(s, every, link, token); }
                         finally { link.End(); }
@@ -289,7 +296,8 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
     /// <summary>Settings › Test: one check of the site typed on the page, with the certificate it presented.</summary>
     internal static async Task<WebsiteTestResult> TestAsync(WebsiteSite? sent, CancellationToken ct)
     {
-        if (sent is null || WebsiteConfig.Normalized(sent) is not { } s) return new(false, null, null, "config", null);
+        if (sent is null || (!string.IsNullOrWhiteSpace(sent.Fingerprint) && MqttConfig.CleanFingerprint(sent.Fingerprint) is null)
+            || WebsiteConfig.Normalized(sent) is not { } s) return new(false, null, null, "config", null);
         s.Id = "test";
         string? fingerprint = null;
         using var http = NewClient(s.Fingerprint, f => fingerprint ??= f);
