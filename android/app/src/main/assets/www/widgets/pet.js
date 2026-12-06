@@ -124,8 +124,12 @@ W.pet = {
     let memory = null, signals = {}, mood = 'idle', reason = 'free';
     let touchAt = 0, touchMood = 'happy', activeAt = born, freeMood = 'idle', freeUntil = born + 12_000;
     // ---- its voice (the "sound" option, off by default): playSound() keeps quiet on the night screen
-    let babbledAt = 0, bloopedAt = 0;
-    const voice = (plan) => { if (opts.sound && box.isConnected) playSound((ctx, lead) => playPlan(ctx, plan, opts.soundVolume, lead)); };
+    // heard is the last reason that was not a tap: a tap's face passing does not make what was going on new again
+    let babbledAt = 0, bloopedAt = 0, heard = 'free';
+    // a sound can wait up to 3 s for the output to resume: by then the pet may be gone
+    const voice = (plan) => {
+      if (opts.sound && box.isConnected) playSound((ctx, lead) => (box.isConnected ? playPlan(ctx, plan, opts.soundVolume, lead) : 0));
+    };
     const decide = () => {
       const now = Date.now();
       if (now >= freeUntil) {
@@ -140,10 +144,13 @@ W.pet = {
         if (r.mood === 'surprised') { squishV -= 2.5; hopV -= 2; }
       }
       const changed = r.mood !== mood || r.reason !== reason;
-      // not for what was already going on when the panel opened, nor on a page nobody is looking at
-      if (now - born > 3000 && shows() && babbles(reason, r.reason, opts, babbledAt, now)) {
-        babbledAt = now;
-        voice(babblePlan(r.mood, now));
+      if (r.reason !== 'touch') {
+        // not for what was already going on when the panel opened, nor on a page nobody is looking at
+        if (now - born > 3000 && shows() && babbles(heard, r.reason, opts, babbledAt, now)) {
+          babbledAt = now;
+          voice(babblePlan(r.mood, now));
+        }
+        heard = r.reason;
       }
       mood = r.mood;
       reason = r.reason;

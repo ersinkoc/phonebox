@@ -241,7 +241,8 @@ export const playSound = (schedule) => {
     clearTimeout(chimeIdle);
     const asked = performance.now();
     const resumed = () => {
-      if (performance.now() - asked < 3000) { play(CHIME_RESUME_LEAD); return; }
+      // the night screen may have come on while it waited: it stays quiet then too
+      if (!nightOn && performance.now() - asked < 3000) { play(CHIME_RESUME_LEAD); return; }
       // dropped: let the output sleep again, as it would have after the sound
       clearTimeout(chimeIdle);
       chimeIdle = setTimeout(() => {

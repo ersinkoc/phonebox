@@ -82,6 +82,8 @@ async function layout(page, options, night = { enabled: false }) {
   }, { options, night });
   await page.reload();
   await expect(page.locator('.w-pet')).toBeAttached();
+  // until the config loads the panel follows the default night hours, so a run at night starts on the night screen
+  if (!night.enabled) await expect(page.locator('body')).not.toHaveClass(/night/);
 }
 const notes = (page) => page.evaluate(() => window.__notes.splice(0));
 // a screen reader's activation: a tap that needs no pointer, so it works under the night screen too
@@ -133,6 +135,23 @@ test('with the sound on it babbles in its mood when the computer turns hot, but 
   const hotVoice = await page.evaluate(async () => (await import('/panel/widgets/pet-voice.js')).babblePlan('hot', 1));
   expect(said.length).toBe(hotVoice.length);
   expect(said.every((x) => x.wave === hotVoice[0].wave)).toBe(true);
+});
+
+test('a tap passing does not make what was already going on new again', async ({ page }) => {
+  await layout(page, { ...QUIET, reactPc: true, cpuHigh: 100, sound: true });
+  await hot(page);
+  const w = page.locator('.w-pet');
+  await expect(w).toHaveAttribute('data-reason', 'pc-hot', { timeout: 2500 });
+  await page.waitForTimeout(3200);
+  await tap(page);
+  await expect(w).toHaveAttribute('data-reason', 'touch');
+  const bloop = await notes(page);
+  expect(bloop.length).toBeGreaterThan(0);
+  expect(bloop.length).toBeLessThan(3);
+  // the tap's face passes and it is hot again, as it was all along: no babble
+  await expect(w).toHaveAttribute('data-reason', 'pc-hot', { timeout: 4000 });
+  await page.waitForTimeout(300);
+  expect(await notes(page)).toEqual([]);
 });
 
 test('the night screen keeps it quiet', async ({ page }) => {
