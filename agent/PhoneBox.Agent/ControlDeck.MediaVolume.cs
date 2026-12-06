@@ -1,5 +1,19 @@
 namespace PhoneBox.Agent;
 
+/// <summary>What a per-app volume write did.</summary>
+public enum MediaVolumeOutcome
+{
+    /// <summary>The playing app has no mixer session of its own (the caller may fall back to the master volume).</summary>
+    NoSession,
+    /// <summary>Its session exists but the mixer refused the change (do not touch the master volume).</summary>
+    Failed,
+    /// <summary>The change reached the app's session(s).</summary>
+    Applied,
+}
+
+/// <summary>The result of <see cref="ControlDeck.SetMediaAppVolume"/>; <see cref="Audio"/> is set when applied.</summary>
+public readonly record struct MediaVolumeResult(MediaVolumeOutcome Outcome, AudioSnapshot? Audio);
+
 /// <summary>
 /// Now Playing's volume row: the volume of the app that plays (Chrome for a YouTube video, Spotify for Spotify) in the
 /// volume mixer, instead of the whole computer's. When the player has no audio session of its own the caller falls back
@@ -62,30 +76,36 @@ public sealed partial class ControlDeck
     private static AudioSnapshot? Summarize(IReadOnlyList<DeckSession> found) =>
         found.Count == 0 ? null : new AudioSnapshot(found.Max(s => s.Volume), found.All(s => s.Muted));
 
-    /// <summary>Sets the playing app's volume (level, or op = up / down / mute). Null when the app has no session.</summary>
-    public AudioSnapshot? SetMediaAppVolume(MediaSnapshot? media, int? level, string? op)
+    /// <summary>Whether an enabled Now Playing widget allows the volume row to control the playing app.</summary>
+    internal static bool MediaVolumeAllowed(AgentConfig cfg) =>
+        cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "media" && w.Bool("volume") != false);
+
+    /// <summary>Sets the playing app's volume (level, or op = up / down / mute). NoSession when it has no session of its
+    /// own; Failed when its session exists but the mixer refused the change (the caller must not fall back to master).</summary>
+    public MediaVolumeResult SetMediaAppVolume(MediaSnapshot? media, int? level, string? op)
     {
-        if (media?.SourceId is null) return null;
-        try
+        if (media?.SourceId is null) return new(MediaVolumeOutcome.NoSession, null);
+        DeckAudio audio;
+        try { audio = _native.Audio(); } catch { return new(MediaVolumeOutcome.NoSession, null); }
+        var found = MediaSessions(media.SourceId, media.App, audio.Sessions);
+        if (Summarize(found) is not { } now) return new(MediaVolumeOutcome.NoSession, null);
+        int? volume = op switch
         {
-            var audio = _native.Audio(); // fresh: a session may have started since the cached reading
-            var found = MediaSessions(media.SourceId, media.App, audio.Sessions);
-            if (Summarize(found) is not { } now) return null;
-            int? volume = op switch
-            {
-                "up" => Math.Min(100, now.Volume + 5),
-                "down" => Math.Max(0, now.Volume - 5),
-                "mute" => null,
-                _ => level is { } l ? Math.Clamp(l, 0, 100) : null,
-            };
-            bool? muted = op == "mute" ? !now.Muted : volume > 0 ? false : null;
-            if (volume is null && muted is null) return null;
-            var ok = false;
-            foreach (var s in found) ok |= _native.Session(s.Id, volume, muted);
-            Invalidate();
-            if (!ok) return null;
-            return Summarize(MediaSessions(media.SourceId, media.App, _native.Audio().Sessions)) ?? now;
-        }
-        catch { return null; }
+            "up" => Math.Min(100, now.Volume + 5),
+            "down" => Math.Max(0, now.Volume - 5),
+            "mute" => null,
+            _ => level is { } l ? Math.Clamp(l, 0, 100) : null,
+        };
+        bool? muted = op == "mute" ? !now.Muted : volume > 0 ? false : null;
+        if (volume is null && muted is null) return new(MediaVolumeOutcome.NoSession, null);
+        var ok = false;
+        try { foreach (var s in found) ok |= _native.Session(s.Id, volume, muted); }
+        catch { return new(MediaVolumeOutcome.Failed, null); }
+        Invalidate();
+        if (!ok) return new(MediaVolumeOutcome.Failed, null);
+        // a readback can fail after a write that did land: keep the applied value instead of reporting failure
+        var intended = new AudioSnapshot(volume ?? now.Volume, muted ?? now.Muted);
+        try { return new(MediaVolumeOutcome.Applied, Summarize(MediaSessions(media.SourceId, media.App, _native.Audio().Sessions)) ?? intended); }
+        catch { return new(MediaVolumeOutcome.Applied, intended); }
     }
 }

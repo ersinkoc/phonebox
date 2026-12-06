@@ -1437,13 +1437,20 @@ app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor 
 
 // Now Playing's volume row: the playing app's own volume in the mixer (Chrome for a YouTube video, Spotify for
 // Spotify), not the whole computer's. A player without its own mixer session falls back to the master volume.
-app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, ControlDeck deck, AudioControl audio) =>
+app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, ControlDeck deck, AudioControl audio, ConfigStore cfg) =>
 {
-    if (deck.SetMediaAppVolume(media.Peek(), level, op) is { } app)
+    // only while an enabled Now Playing widget allows the volume row to control the playing app
+    if (!ControlDeck.MediaVolumeAllowed(cfg.Get())) return Results.NotFound();
+    var result = deck.SetMediaAppVolume(media.Peek(), level, op);
+    if (result.Outcome == MediaVolumeOutcome.Applied && result.Audio is { } app)
     {
         StateSignal.Poke();
         return Results.Json(new { volume = app.Volume, muted = app.Muted, canControl = true, perApp = true });
     }
+    // it has a mixer session but the write failed: do not change the master volume instead
+    if (result.Outcome == MediaVolumeOutcome.Failed)
+        return Results.Json(new { error = "The playing app's volume could not be changed." }, statusCode: 500);
+    // no session of its own: the master volume, as before
     var ok = op switch
     {
         "mute" => audio.ToggleMute(),
