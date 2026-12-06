@@ -15,16 +15,32 @@ public class MediaVolumeGateTests
     }
 
     [Fact]
-    public void AnEnabledNowPlayingWidgetAllowsTheRow() =>
-        Assert.True(ControlDeck.MediaVolumeAllowed(ConfigWith(true, null)));
+    public void AppVolumeIsOffUntilTheWidgetOptsIn() =>
+        Assert.False(ControlDeck.MediaVolumeAllowed(ConfigWith(true, null)));
 
     [Fact]
-    public void TheOptionCanTurnItOff() =>
+    public void TheOptionTurnsItOn() =>
+        Assert.True(ControlDeck.MediaVolumeAllowed(ConfigWith(true, true)));
+
+    [Fact]
+    public void FalseKeepsItOff() =>
         Assert.False(ControlDeck.MediaVolumeAllowed(ConfigWith(true, false)));
 
     [Fact]
     public void ADisabledPageDoesNot() =>
-        Assert.False(ControlDeck.MediaVolumeAllowed(ConfigWith(false, null)));
+        Assert.False(ControlDeck.MediaVolumeAllowed(ConfigWith(false, true)));
+
+    [Fact]
+    public void PublisherWordsDoNotSelectAnotherApp()
+    {
+        var words = ControlDeck.IdWords("Contoso.Music_123!App");
+        Assert.DoesNotContain("contoso", words);
+        Assert.Contains("contoso.music", words);
+        Assert.Contains("music", words);
+    }
+
+    [Fact]
+    public void VlcStillMatches() => Assert.Contains("vlc", ControlDeck.IdWords("VideoLAN.VLC"));
 }
 
 public class MediaVolumeWriteTests : IDisposable

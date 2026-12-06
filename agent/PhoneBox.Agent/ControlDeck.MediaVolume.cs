@@ -47,10 +47,12 @@ public sealed partial class ControlDeck
         if (l.Contains("zunemusic") || l.Contains("zunevideo")) return ["microsoft.media.player", "video.ui"];
         var stem = l.Split('!')[0].Replace('/', '\\').Split('\\')[^1].Split('_')[0];
         if (stem.EndsWith(".exe")) stem = stem[..^4];
-        var parts = stem.Split('.', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 3
-            && w is not ("com" or "org" or "net" or "app" or "desktop" or "microsoft" or "exe")).ToList();
-        parts.Insert(0, stem);
-        return parts.Distinct().ToList();
+        // A stem like "Contoso.Music" or "VideoLAN.VLC" names the app after its publisher: matching "contoso" would
+        // accept Contoso.Chat when Music has no session. Only the whole stem and its app-specific segment are names.
+        var generic = new HashSet<string> { "com", "org", "net", "app", "desktop", "microsoft", "exe" };
+        var specific = stem.Split('.', StringSplitOptions.RemoveEmptyEntries)
+            .LastOrDefault(w => w.Length >= 3 && !generic.Contains(w)) ?? stem;
+        return new[] { stem, specific }.Distinct().ToList();
     }
 
     private static bool NameMatches(string word, string process)
@@ -78,7 +80,7 @@ public sealed partial class ControlDeck
 
     /// <summary>Whether an enabled Now Playing widget allows the volume row to control the playing app.</summary>
     internal static bool MediaVolumeAllowed(AgentConfig cfg) =>
-        cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "media" && w.Bool("volume") != false);
+        cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "media" && w.Bool("volume") == true);
 
     /// <summary>Sets the playing app's volume (level, or op = up / down / mute). NoSession when it has no session of its
     /// own; Failed when its session exists but the mixer refused the change (the caller must not fall back to master).</summary>

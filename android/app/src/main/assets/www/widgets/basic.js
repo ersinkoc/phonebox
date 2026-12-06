@@ -159,6 +159,7 @@ W.media = {
     box.innerHTML = mediaHtml();
     box.classList.toggle('media-centered', o.align === 'center');
     const q = (s) => box.querySelector(s);
+    const perApp = o.volume === true; // the app's own volume only when this widget opts in (off by default: master volume)
     const img = q('.art'), vol = q('.volr');
     const sourceIcon = q('.m-source-icon');
     const sourceIcons = {
@@ -270,7 +271,7 @@ W.media = {
         // the computer player changed meanwhile (Chrome -> Spotify): this level was meant for the one shown, not the new one
         if (!toPhone && (media?.app ?? '') !== player) return;
         prevVolSend = null;
-        if (toPhone) phoneVolume(Number(level)); else api('/media/volume?level=' + level, 'POST').catch(() => {});
+        if (toPhone) phoneVolume(Number(level)); else api((perApp ? '/media/volume' : '/volume') + '?level=' + level, 'POST').catch(() => {});
       };
       volTimer = setTimeout(volSend, 120);
     });
@@ -308,7 +309,7 @@ W.media = {
       if (media?.phone) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
       const cur = D.state?.mediaAudio || D.state?.audio;
       if (!cur || cur.canControl === false) return;
-      try { const a = await api('/media/volume?op=mute', 'POST'); if (a.perApp) D.state.mediaAudio = a; else { D.state.mediaAudio = null; D.state.audio = a; } emit('state'); } catch (_) {}
+      try { const a = await api(perApp ? '/media/volume?op=mute' : '/volume?op=mute', 'POST'); if (perApp && a.perApp) D.state.mediaAudio = a; else { D.state.mediaAudio = null; D.state.audio = a; } emit('state'); } catch (_) {}
     });
 
     return {
@@ -328,7 +329,7 @@ W.media = {
           }
           return;
         }
-        const m = media, a = m?.phone ? phoneAudio() : (D.state?.mediaAudio || D.state?.audio); // the volume row follows the song shown: the playing app's own volume when the mixer has it
+        const m = media, a = m?.phone ? phoneAudio() : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
         vol.disabled = (!a || a.canControl === false);
         box.classList.toggle('volume-unavailable', (!a || a.canControl === false));
         q('.mute').disabled = (!a || a.canControl === false);
