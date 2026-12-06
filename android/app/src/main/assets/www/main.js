@@ -1833,8 +1833,8 @@ export function renderApproval() {
   $('apDesc').textContent = a.description || '';
   // the agent judged this a high-risk write; the card says so before any
   // button is touched, so the second tap is a decision, not a surprise
-  // Vibe questions always show the high-risk badge
-  const risk = !a.kind || a.kind === 'permission' ? !!a.highRisk : (a.kind === 'question' && /vibe/i.test(a.source || ''));
+  // The badge follows the same flag the answer gate uses: a Vibe question that is not an approval is not high-risk.
+  const risk = !!a.highRisk;
   $('apRisk').textContent = risk ? t('panel.highRisk') : '';
   $('apRisk').hidden = !risk;
   // the detail collapses to its first lines when it is long: the whole text is
