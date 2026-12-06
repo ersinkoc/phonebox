@@ -3848,8 +3848,14 @@ function applyWallpaper(w = {}) {
   } else if (rev !== wallpaperWant) loadWallpaper(rev);
 }
 
+// "Follow system" picks the light White palette when the system is in light mode and the default dark one otherwise,
+// and switches live when the system changes.
+const lightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+if (lightQuery?.addEventListener) lightQuery.addEventListener('change', () => { if (cfg.display?.theme === 'system') applyDisplay(); });
+
 function applyTheme() {
-  const theme = cfg.display?.theme;
+  const chosen = cfg.display?.theme;
+  const theme = chosen === 'system' ? (lightQuery?.matches ? 'white' : 'default') : chosen;
   const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal'].includes(theme) ? theme : 'default';
   document.body.dataset.theme = name;
   // on <html> too: theme-instrument.css sets its colours there, for everything under it (#1260)

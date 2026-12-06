@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Light and dark mode**: the settings page on the computer has a Follow system / Light / Dark choice in its header (kept in the browser, not in the saved settings), and the phone panel has a new **Follow system** Theme: the White palette when the system is in light mode, the default dark one otherwise, switching live when the system does.
+
 - **WebView recovery (#1335)**: the panel no longer dies with its WebView renderer. When Android loses that process
   (a crash, or the low-memory killer), the app replaces the view and loads the panel again instead of being killed with
   it; the page restores its own night screen, and immersive mode and the standby screen hold are re-applied.

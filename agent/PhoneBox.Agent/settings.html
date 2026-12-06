@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhoneBox Settings</title>
 <link rel="icon" href="/favicon.ico">
+<script>
+// Apply the saved color scheme before the first paint so the page doesn't flash the wrong one.
+try { const t = localStorage.getItem('pb-color-scheme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
+</script>
 <style>
 :root {
   --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --line: #e3e6eb; --text: #14171c; --muted: #6b7280;
@@ -12,10 +16,13 @@
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
   color-scheme: light;
 }
+/* No saved choice (data-theme unset) follows the system; "light" and "dark" override it. */
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0c0e12; --panel: #14171d; --panel-2: #1a1e25; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3;
+  :root:not([data-theme="light"]) { --bg: #0c0e12; --panel: #14171d; --panel-2: #1a1e25; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3;
     --accent: #2dd4bf; --accent-ink: #062b26; --shadow: none; color-scheme: dark; }
 }
+:root[data-theme="dark"] { --bg: #0c0e12; --panel: #14171d; --panel-2: #1a1e25; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3;
+  --accent: #2dd4bf; --accent-ink: #062b26; --shadow: none; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -555,6 +562,11 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
   <button class="btn sm upd-top" id="updTop" hidden></button>
   <div class="spacer"></div>
+  <select id="themeSel" data-i18n-title="s.display.theme" title="Theme" aria-label="Theme" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px">
+    <option value="auto" data-i18n="lang.auto">Follow system</option>
+    <option value="light" data-i18n="s.colorScheme.light">Light</option>
+    <option value="dark" data-i18n="s.colorScheme.dark">Dark</option>
+  </select>
   <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
   <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
   <button class="btn primary" id="restartBtn" hidden title="Wi-Fi settings change after a restart" data-i18n="s.restartApply" data-i18n-title="s.restartApplyTitle">Restart to apply</button>
@@ -918,7 +930,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>
             <select data-bind="display.language" id="displayLangSel"></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
-            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option><option value="white" data-i18n="s.display.theme.white">White</option><option value="instrument" data-i18n="s.display.theme.instrument">Instrument</option><option value="terminal" data-i18n="s.display.theme.terminal">Terminal</option></select></div>
+            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="system" data-i18n="lang.auto">Follow system</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option><option value="white" data-i18n="s.display.theme.white">White</option><option value="instrument" data-i18n="s.display.theme.instrument">Instrument</option><option value="terminal" data-i18n="s.display.theme.terminal">Terminal</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
           <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="display.artTint"> <span data-i18n="s.display.artTint">Tint the background with the album art</span></label>
         </div>
@@ -1347,6 +1359,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
+<script src="../panel/locale-zz-colorscheme.js"></script>
 <script src="../panel/locale-zz-klipper.js"></script>
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
@@ -5378,7 +5391,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
     if (!widget) numeric('pagePadding', t('s.ap.pagePadding'), 32, 14);
     // The PR's widget appearance controls: colours and fills, plus the per-widget fill override.
     const own = owner.appearance || {};
-    const themeColor = cfg.display?.theme === 'white' ? '#000000' : '#ffffff';
+    const themeColor = (cfg.display?.theme === 'white' || (cfg.display?.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) ? '#000000' : '#ffffff';
     const reset = (key, title) => h('button', { type: 'button', class: 'btn sm',
       'aria-label': t('s.ap.inherit') + ' · ' + title, onclick: () => { set(key, null); render(); } }, t('s.ap.inherit'));
     const range = (key, title, value, options = {}) => {
@@ -5517,6 +5530,22 @@ function applyLanguageUi(langPref) {
   measureHeader(); // and the header's buttons are words too
 }
 
+// Color scheme of this settings page: follow the system, or force light or dark. It is a per-browser
+// preference (localStorage), not part of the saved settings, and doesn't touch the phone's panel theme.
+function bindColorScheme() {
+  const sel = $('themeSel');
+  if (!sel) return;
+  let saved = 'auto';
+  try { const v = localStorage.getItem('pb-color-scheme'); if (v === 'light' || v === 'dark') saved = v; } catch (_) {}
+  sel.value = saved;
+  sel.onchange = () => {
+    const v = sel.value;
+    if (v === 'light' || v === 'dark') document.documentElement.dataset.theme = v;
+    else delete document.documentElement.dataset.theme;
+    try { if (v === 'auto') localStorage.removeItem('pb-color-scheme'); else localStorage.setItem('pb-color-scheme', v); } catch (_) {}
+  };
+}
+
 function bindLanguage() {
   const I18n = window.PhoneBoxI18n;
   if (!I18n) return;
@@ -5549,6 +5578,7 @@ function bindForm() {
   renderAppearanceSettings();
   renderControlSettings();
   bindLanguage();
+  bindColorScheme();
   document.querySelectorAll('[data-bind]').forEach((el) => {
     const p = el.dataset.bind, type = el.dataset.type;
     if (p === 'display.language') return;
