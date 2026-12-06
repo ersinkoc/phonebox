@@ -71,7 +71,9 @@ internal static class HookPorts
         if (WslHookInstalls.ReadRecord(installsPath, out _) is { } error) throw new IOException(error);
     }
 
-    /// <summary>Notes the port the installed agent runs on in <see cref="RunningPortFile"/>.</summary>
+    /// <summary>Notes the port the installed agent runs on in <see cref="RunningPortFile"/>. When that fails, the port
+    /// of an earlier start is taken off: a second launch then opens the saved port, which is this one unless another
+    /// was saved since.</summary>
     internal static void NoteRunningPort(string configDir, int port, ILogger log)
     {
         var path = Path.Combine(configDir, RunningPortFile);
@@ -82,6 +84,11 @@ internal static class HookPorts
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             log.LogWarning("Could not note the agent's port in {Path}: {Error}", path, ex.Message);
+            try { File.Delete(path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                log.LogWarning("Could not delete {Path}: {Error}", path, e.Message);
+            }
         }
     }
 

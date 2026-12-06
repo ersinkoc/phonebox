@@ -306,6 +306,18 @@ public sealed class HookPortsTests : IDisposable
     }
 
     [Fact]
+    public void ARunningPortThatCannotBeWrittenTakesTheEarlierOneOff()
+    {
+        var running = Path.Combine(_dir, HookPorts.RunningPortFile);
+        File.WriteAllText(running, "8765");
+        // the new one cannot be written beside it (a folder in the way): 8765 would send a second launch to the
+        // previous address, so it goes, and a second launch opens the saved port
+        Directory.CreateDirectory(running + ".tmp");
+        HookPorts.NoteRunningPort(_dir, 18765, NullLogger.Instance);
+        Assert.False(File.Exists(running));
+    }
+
+    [Fact]
     public void AWriteThatFailsLeavesTheEarlierPortsWhole()
     {
         File.WriteAllText(LastPort, "18765");
