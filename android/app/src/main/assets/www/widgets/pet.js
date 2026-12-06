@@ -128,7 +128,7 @@ W.pet = {
     // babble for something that started under the tap's face, said once the face has passed
     // seenAt is the last update it had on screen: one on screen gets one every second (the tick), so a longer gap means
     // it was away (a page further than the next one gets no updates) and heard may be stale
-    let babbledAt = 0, bloopedAt = 0, heard = 'free', due = null, seenAt = 0;
+    let babbledAt = 0, bloopedAt = 0, heard = 'free', due = null, seenAt = 0, wasOnScreen = null;
     // a sound can wait up to 3 s for the output to resume: by then the pet may be gone or off screen
     const voice = (plan) => {
       if (opts.sound && box.isConnected) playSound((ctx, lead) => (box.isConnected && shows() ? playPlan(ctx, plan, opts.soundVolume, lead) : 0));
@@ -149,6 +149,11 @@ W.pet = {
       const changed = r.mood !== mood || r.reason !== reason;
       const under = r.reason === 'touch' ? petMood({ ...signals, touchAt: 0, activeAt, freeMood }, opts, now).reason : r.reason;
       const onScreen = shows();
+      // Back from another page (or a stack card) is a fresh start: seenAt went stale while it was away, so a change
+      // that starts just after the return must not look like one that was missed. Hidden updates keep heard current;
+      // this only makes the first update after the return count as seen now, not as catch-up.
+      if (onScreen && wasOnScreen === false) seenAt = now;
+      wasOnScreen = onScreen;
       const followed = onScreen && now - seenAt < 2500;
       if (onScreen) seenAt = now;
       if (under !== heard) {
