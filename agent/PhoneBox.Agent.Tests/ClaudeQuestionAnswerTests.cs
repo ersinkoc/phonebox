@@ -9,7 +9,7 @@ using Xunit;
 /// Answer Claude Code's questions on the phone (claude.answerQuestions, off by default): a single-choice
 /// AskUserQuestion of the expected shape gets its choices as buttons, and the pick goes back to Claude Code as
 /// decision.updatedInput.answers. A typed answer needs claude.typedAnswers as well and is never read as allow or deny.
-/// Anything else keeps today's text card, and only Claude Code's hook answers questions (WorkBuddy and Codex share
+/// Anything else keeps today's text card, and only Claude Code's hook answers questions (other agents and Codex share
 /// this code).
 /// </summary>
 [Collection("Approval request expiry")] // shares the static PhoneLastSeen with ApprovalExpiryTests
@@ -245,14 +245,14 @@ public sealed class ClaudeQuestionAnswerTests : IDisposable
     {
         var store = Store();
         var cfg = Config(answerQuestions: true, typedAnswers: true);
-        // WorkBuddy's path: the same shared method, without answerQuestions
-        var workBuddy = ClaudeHook.HandlePermissionAsync(Request(OneQuestion), cfg, store, Sessions(), CancellationToken.None,
-            "WorkBuddy", "workbuddy:", allowQuestions: true);
+        // another agent's path: the same shared method, without answerQuestions
+        var other = ClaudeHook.HandlePermissionAsync(Request(OneQuestion), cfg, store, Sessions(), CancellationToken.None,
+            "Other agent", "other:", allowQuestions: true);
         var card = await CardAsync(store);
         Assert.Null(card.Options);
         Assert.False(card.Custom);
         Assert.True(store.Decide(card.Id, "skip"));
-        Assert.Null(await workBuddy);
+        Assert.Null(await other);
 
         // Codex: a question there is a permission card, as before
         var codex = CodexHook.HandleAsync(Request(OneQuestion), cfg, store, Sessions(), CancellationToken.None);

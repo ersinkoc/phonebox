@@ -7,10 +7,10 @@ namespace PhoneBox.Agent;
 
 /// <param name="Status">busy | waiting | shell | idle</param>
 /// <param name="Title">The chat's title: carried only while the user shares session titles — Claude Code's own setting, "Show OpenCode session titles" for OpenCode, or "Show Antigravity chat titles on the phone" for Antigravity.</param>
-/// <param name="Heartbeat">The timestamp the tool's own freshness is judged on (WorkBuddy's lastHeartbeat).
+/// <param name="Heartbeat">The timestamp the tool's own freshness is judged on (its own heartbeat, when it reports one).
 /// Distinct from <see cref="AgentSession.Since"/>: a status-change time is not a heartbeat. Null for
 /// tools that report no heartbeat, so a stale badge keyed on this never fires for them.</param>
-/// <param name="Recent">Whether the tool's own feed (WorkBuddy's heartbeat) is fresh, judged on this
+/// <param name="Recent">Whether the tool's own feed (its heartbeat) is fresh, judged on this
 /// computer's clock — not the phone's. Null for tools that report no feed freshness.</param>
 public sealed record AgentSession(string Id, string Tool, string Name, string Project, string Status,
     string? WaitingFor, long Since, long StartedAt, int? Pid = null,
@@ -73,8 +73,6 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
 
     private IReadOnlyList<AgentSession> Shown(IReadOnlyList<AgentSession> all)
     {
-        if (all.Any(s => s.Tool == "workbuddy") && config?.Get().WorkBuddy.Sessions != true)
-            all = all.Where(s => s.Tool != "workbuddy").ToList();
         if (!all.Any(s => s.Title is not null)) return all;
         var claude = ShareTitles;
         var opencode = config?.Get().OpenCode.ShareSessionTitles ?? false;
@@ -110,11 +108,6 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             list.AddRange(extraRows);
             try { list.AddRange(ReadCodex()); } catch (Exception ex) { log.LogDebug("codex sessions: {Msg}", ex.Message); }
             try { list.AddRange(ReadGrok()); } catch (Exception ex) { log.LogDebug("grok sessions: {Msg}", ex.Message); }
-            if (config?.Get().WorkBuddy.Sessions == true)
-            {
-                try { list.AddRange(ReadWorkBuddy()); }
-                catch (Exception ex) { log.LogDebug("workbuddy sessions: {Kind}", ex.GetType().Name); }
-            }
             // OpenCode sessions are off until Settings › General › "Show OpenCode sessions" is enabled; while off,
             // the service is not read at all — not even the every-2-seconds GET.
             if (config?.Get().OpenCode.Sessions == true)
@@ -262,76 +255,6 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         }
         _wslHomes = homes;
         return _wslSessions = list;
-    }
-
-    /// <summary>
-    /// Reads WorkBuddy's live status files. No transcript or database is opened.
-    /// The status files (as of WorkBuddy 2.176) carry: pid, lastHeartbeat, sessionId, cwd,
-    /// startedAt, kind, processIdentity, updatedAt — and nothing about what the chat
-    /// is doing: no waitingFor, no outcome, no approval flag (checked against real
-    /// files). So a file whose heartbeat is under 90 s old reads busy; one over 90 s
-    /// whose process still runs reads "unknown" — fail-loud, a lost feed never shows
-    /// as a healthy one. A dead process's file is dropped, as before. When a future
-    /// WorkBuddy writes a "status" (or "outcome") string there, a known state
-    /// (working/completed/stopped/failed) is used as it is and any other word is
-    /// judged by the heartbeat — nothing is taken at its word.
-    /// </summary>
-    internal static IEnumerable<AgentSession> ReadWorkBuddy(string? homeDir = null, Func<int, bool>? isAlive = null, long? nowMs = null)
-    {
-        var home = homeDir ?? Home;
-        var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var alive = isAlive ?? Alive;
-        var folder = Path.Combine(home, ".workbuddy", "sessions");
-        if (!Directory.Exists(folder)) yield break;
-        foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
-        {
-            AgentSession? session = null;
-            try
-            {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                var root = doc.RootElement;
-                if (!root.TryGetProperty("pid", out var id) || !id.TryGetInt32(out var pid) || pid <= 0)
-                    continue;
-                if (Str(root, "kind") == "prewarm") continue;
-                var sessionId = Str(root, "sessionId");
-                var cwd = Str(root, "cwd") ?? "";
-                var project = WorkBuddyNames.For(cwd, home) ?? Path.GetFileName(cwd.TrimEnd('\\', '/'));
-                var started = Long(root, "startedAt") ?? 0;
-                var heartbeat = Long(root, "lastHeartbeat") ?? Long(root, "updatedAt") ?? started;
-                var recent = heartbeat > 0 && now >= heartbeat && now - heartbeat < 90_000;
-                // No live file today carries a status/outcome field (checked against real
-                // files, WorkBuddy 2.176): when a future version writes one there, a known
-                // state (working/completed/stopped/failed) becomes the row's state as it
-                // is — "working" means a turn still runs, and any word outside the known
-                // set is judged by the heartbeat's freshness, never taken at its word.
-                // Nothing is invented while no field is there: a heartbeat over 90 s with
-                // no outcome reads "unknown".
-                var outcome = Str(root, "status") ?? Str(root, "outcome");
-                // a future version may name states we have never seen ("waiting"…): a word
-                // outside the known set says nothing on its own, so it is judged by the
-                // heartbeat's freshness instead of being taken at its word
-                outcome = outcome switch
-                {
-                    "completed" or "stopped" or "failed" => outcome,
-                    _ => null,
-                };
-                var status = outcome ?? (recent ? "busy" : "unknown");
-                if (!alive(pid)) continue; // a dead process's file is dropped, as before
-                session = new AgentSession(
-                    Id: "workbuddy:" + (string.IsNullOrWhiteSpace(sessionId) ? pid.ToString() : sessionId),
-                    Tool: "workbuddy", Name: project, Project: project, Status: status,
-                    WaitingFor: null, Since: Long(root, "updatedAt") ?? heartbeat, StartedAt: started, Pid: pid,
-                    Model: Str(root, "model"), Outcome: outcome,
-                    // the heartbeat the row's own freshness is judged on, not the status-change time
-                    Heartbeat: heartbeat,
-                    // the feed's freshness as this computer judges it, so the phone never compares
-                    // its own clock against the computer's timestamps
-                    Recent: recent);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
-            { /* The status file can be replaced between poll ticks. */ }
-            if (session is not null) yield return session;
-        }
     }
 
     // CodexBar runs `claude` in <Application Support or temp>/CodexBar/ClaudeProbe to read usage.
@@ -927,100 +850,5 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
 /// <summary>The "work" data the phone gets, on the live stream and on the polling path alike: sessions and GitHub.</summary>
 public static class WorkFeed
 {
-    // The WorkBuddy facts the phone's self-check card shows: whether the hook is installed in
-    // ~/.workbuddy/settings.json (a plain flag — the path itself stays on this computer, it names
-    // the user's home folder), and the approval and session switches from the config (booleans
-    // again; the config file itself never leaves this computer). WorkBuddy rows are only sent
-    // while sessions are shared, so the switches ride along every "work" frame for the card to read.
-    public static object Build(SessionMonitor sessions, GitHubMonitor gh, WorkBuddyConfig? workbuddy = null,
-        bool hookInstalled = false, string? homeDir = null)
-    {
-        // one published read for both the rows and the progress keyed by them: two Snapshot() calls could answer
-        // across a refresh, and a progress entry would then name a row this frame does not carry
-        var rows = sessions.Snapshot();
-        return new
-        {
-            sessions = rows,
-            github = gh.Snapshot(),
-            workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions,
-                // how far the session row itself draws a chat's steps; the panel reads it from this frame
-                progressDetail = workbuddy.ProgressDetail.ToString().ToLowerInvariant(),
-                // WorkBuddy's own token and credit totals, read only while showUsage is on: with it off
-                // ~/.workbuddy/model-usage-transcripts.json is not read at all, and the
-                // block is null rather than an empty object — an empty object would read
-                // as "you used nothing today", which is a claim, not an absence. The card lives in a
-                // WorkBuddy row's details panel, so with the sessions switch off there is nowhere to
-                // draw it and the file is not read either; nor while this frame carries no WorkBuddy row,
-                // since then no panel is open on one.
-                usage = workbuddy is { Sessions: true, ShowUsage: true } && rows.Any(r => r.Tool == "workbuddy") ? Usage(homeDir) : null },
-            progress = Progress(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir,
-                steps: workbuddy is { ProgressDetail: not WorkBuddyProgressDetail.Off }),
-            changes = Changes(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir),
-        };
-    }
-
-    /// <summary>WorkBuddy's usage totals for the frame, or null. A reader that throws here would take down
-    /// /api/work and every live stream for this phone, as a bad row would in <see cref="Changes"/>, so
-    /// anything the reader did not anticipate reads as "nothing to show".</summary>
-    private static WorkBuddyUsageSummary? Usage(string? homeDir)
-    {
-        try { return WorkBuddyUsage.Latest(homeDir); }
-        catch (Exception) { return null; }
-    }
-
-    /// <summary>
-    /// What each chat's last turn changed, keyed like <see cref="Progress"/>. A finished turn can then say "changed 3
-    /// files · +127 −40" instead of only that it finished. Read under the same switch: a chat whose steps are not
-    /// shared has no reason to share what it touched either. <paramref name="titles"/> is the second switch and only
-    /// drops the file names: the counts above are numbers and stay.
-    /// </summary>
-    internal static Dictionary<string, WorkChangeSummary> Changes(IReadOnlyList<AgentSession> rows, bool show, bool titles, string? homeDir)
-    {
-        var changes = new Dictionary<string, WorkChangeSummary>(StringComparer.Ordinal);
-        if (!show) return changes;
-        foreach (var row in rows)
-        {
-            if (row.Tool != "workbuddy") continue;
-            if (!row.Id.StartsWith(WorkBuddySessionPrefix, StringComparison.Ordinal)) continue;
-            // one bad row must not fail the frame: a status file can carry an id that becomes an unusable path,
-            // and a reader that throws here would take down /api/work and every live stream for this phone.
-            try
-            {
-                if (WorkBuddyChanges.Latest(row.Id[WorkBuddySessionPrefix.Length..], homeDir, titles) is { } change)
-                    changes[row.Id] = change;
-            }
-            catch (Exception) { /* skip this row; every other chat still gets its summary */ }
-        }
-        return changes;
-    }
-
-    /// <summary>
-    /// Each chat's step count, keyed by the id the phone already holds that chat under, so drawing a row needs no
-    /// second lookup. Kept beside the rows rather than inside AgentSession: that record is shared by every tool, and
-    /// a field only WorkBuddy ever fills would show up as a gap in seven others. <paramref name="titles"/> is the
-    /// second switch: with it off the files are still read — "3/7" needs them — and only the step's subject is
-    /// dropped, because that is the part that was written in the chat.
-    /// </summary>
-    internal static Dictionary<string, WorkBuddyProgress> Progress(IReadOnlyList<AgentSession> rows, bool show, bool titles, string? homeDir, bool steps = false)
-    {
-        var progress = new Dictionary<string, WorkBuddyProgress>(StringComparer.Ordinal);
-        if (!show) return progress;
-        foreach (var row in rows)
-        {
-            if (row.Tool != "workbuddy") continue;
-            // the row's id is the prefix the agent itself put there: stripping it is how the folder is named
-            if (!row.Id.StartsWith(WorkBuddySessionPrefix, StringComparison.Ordinal)) continue;
-            // one bad row must not fail the frame: see Changes above
-            try
-            {
-                if (WorkBuddyTasks.For(row.Id[WorkBuddySessionPrefix.Length..], homeDir, titles, steps) is { } p)
-                    progress[row.Id] = p;
-            }
-            catch (Exception) { /* skip this row; every other chat still gets its progress */ }
-        }
-        return progress;
-    }
-
-    /// <summary>The prefix every WorkBuddy row's id carries (see ReadWorkBuddy).</summary>
-    internal const string WorkBuddySessionPrefix = "workbuddy:";
+    public static object Build(SessionMonitor sessions, GitHubMonitor gh) => new { sessions = sessions.Snapshot(), github = gh.Snapshot() };
 }

@@ -47,8 +47,6 @@ public sealed class AgentConfig
     public ClaudeConfig Claude { get; set; } = new();
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
     public List<string> Stocks { get; set; } = [];
-    /// <summary>WorkBuddy sessions and phone approvals (off by default).</summary>
-    public WorkBuddyConfig WorkBuddy { get; set; } = new();
     /// <summary>Cursor agent-transcript sessions on the AI sessions widget (off by default).</summary>
     public CursorConfig Cursor { get; set; } = new();
     /// <summary>Clipboard sharing with the paired phone (macOS only; off by default).</summary>
@@ -153,13 +151,6 @@ public sealed class AgentConfig
         charge = new { Charge.Enabled, Charge.Min, Charge.Max, Charge.Reminders, Charge.ReminderAutoDismiss },
         // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern)
         opencode = new { OpenCode.AlwaysCountdownSec },
-        // the WorkBuddy switches as booleans: the phone's self-check card follows them, and ShowProgress is the
-        // one the settings page needs back to draw its own checkbox from the saved file (the settings file, the
-        // timeouts and the paths all stay on this computer). ShareSessionTitles rides along for the same reason:
-        // the settings page has a checkbox of its own for it, and a checkbox drawn from a stale value would lie.
-        // ProgressDetail rides too: the row's own step rendering is the phone's choice to draw, but the phone can
-        // only draw what it is told (an older agent that sends no field reads as off on the phone).
-        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShareSessionTitles, WorkBuddy.AlwaysCountdownSec, ProgressDetail = WorkBuddy.ProgressDetail.ToString().ToLowerInvariant() },
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
@@ -562,74 +553,6 @@ public sealed class VibeConfig
     /// <summary>Show each Vibe session's title on the phone. The title is the session name from Vibe, so it
     /// stays off the phone until you turn it on, like Pi's and Antigravity's.</summary>
     public bool ShareSessionTitles { get; set; }
-}
-
-/// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
-/// sessions come from ~/.workbuddy/sessions. Like Claude's, the hook is installed from Settings.</summary>
-public sealed class WorkBuddyConfig
-{
-    /// <summary>Show WorkBuddy permission prompts on the phone (uses the Claude hook protocol).</summary>
-    public bool PhoneApprovals { get; set; }
-    /// <summary>Show WorkBuddy's live sessions on the AI sessions widget (off by default: sharing
-    /// what you chat about is opt-in, like OpenCode's and Cursor's).</summary>
-    public bool Sessions { get; set; }
-    /// <summary>Show each WorkBuddy chat's own task progress on the phone: how many of its tasks are done, the total,
-    /// and the step running now. Off by default — a chat's task list is its plan, which says what you are working on,
-    /// so it stays here until you ask for it (like the sessions themselves).</summary>
-    // a hand-edited "showProgress": 0 must read as off rather than fail the whole file, which would leave the previous
-    // config (and so the previous value of this switch) in force
-    [JsonConverter(typeof(OptInBoolJsonConverter))]
-    public bool ShowProgress { get; set; }
-    /// <summary>Show what WorkBuddy's model calls cost on the phone: today's and this month's
-    /// tokens and credit, plus the busiest models. Read from
-    /// ~/.workbuddy/model-usage-transcripts.json (aggregates only; the per-request
-    /// archive is never touched). Off by default — spending is yours alone, like
-    /// the sessions and the progress above. It needs <see cref="Sessions"/> too: the totals are
-    /// drawn in a WorkBuddy row's details panel, and without rows the file is not read.</summary>
-    // a hand-edited "showUsage": 0 must read as off rather than fail the whole file, which would leave the
-    // previous config (and so the previous value of this switch) in force
-    [JsonConverter(typeof(OptInBoolJsonConverter))]
-    public bool ShowUsage { get; set; }
-    /// <summary>Show the text of those two things on the phone: the step running now ("Sum the quarter · 3/7") and
-    /// the names of the files the last turn touched. Both are sentences from the chat, so they stay here unless this
-    /// is turned on, like Claude's shareSessionTitles. With it off the counts are still shared — "3/7" and
-    /// "3 files · +127 −40" are numbers, and a number names nothing.</summary>
-    // same reason as ShowProgress: a hand-edited 0 is off, not a document the whole config fails on
-    [JsonConverter(typeof(OptInBoolJsonConverter))]
-    public bool ShareSessionTitles { get; set; }
-    /// <summary>How much of a chat's step list the session row itself carries: "off" keeps the
-    /// steps to the details panel (the row shows only the count and the running step), "compact"
-    /// adds a per-step segment bar to the row, "full" expands every step's name and status under
-    /// the row. It rides on showProgress and shareSessionTitles: the row draws nothing the two
-    /// switches do not already share, so this only shapes where it lands. Off by default, like
-    /// everything here.</summary>
-    // a hand-edited "progressDetail": 3 or "" reads as off rather than fail the whole file,
-    // the same way a hand-edited 0 above does
-    [JsonConverter(typeof(OptInEnumJsonConverter<WorkBuddyProgressDetail>))]
-    public WorkBuddyProgressDetail ProgressDetail { get; set; } = WorkBuddyProgressDetail.Off;
-    /// <summary>How long the phone may answer before WorkBuddy asks in its own UI.</summary>
-    public int TimeoutSec { get; set; } = 90;
-    /// <summary>Only use the phone when the PC has been idle for a minute.</summary>
-    public bool OnlyWhenAway { get; set; }
-    /// <summary>Offer Always allow on the card of a read-only request, and allow a request the phone allowed always
-    /// before without a card (see WorkBuddyAlways). Off by default: while off, nothing remembered is applied and
-    /// nothing new is remembered. Only a JSON true turns it on: a hand-edited 0, "no", null or object reads as off
-    /// instead of failing the file, which would keep a previous true in force.</summary>
-    [JsonConverter(typeof(OptInBoolJsonConverter))]
-    public bool AlwaysAllow { get; set; }
-    /// <summary>Seconds the Always allow button waits before it can be pressed (it is remembered for
-    /// the workspace); 0 arms it at once. A value that is not a number reads as 10 instead of failing the whole file.</summary>
-    [JsonConverter(typeof(AlwaysCountdownSecJsonConverter))]
-    public int AlwaysCountdownSec { get; set; } = 10;
-}
-
-/// <summary>How far a session row itself draws a chat's step list: not at all (the details panel
-/// keeps it), a segment bar with the running step, or every step expanded under the row.</summary>
-public enum WorkBuddyProgressDetail
-{
-    Off = 0,
-    Compact = 1,
-    Full = 2,
 }
 
 public sealed class OpenCodeConfig
@@ -1164,8 +1087,6 @@ public sealed partial class ConfigStore(string path)
             .OfType<string>().Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
         c.Stocks = (c.Stocks ?? []).Select(StockService.NormalizeCode).OfType<string>()
             .Distinct(StringComparer.Ordinal).Take(20).ToList();
-        c.WorkBuddy ??= new();
-        c.WorkBuddy.TimeoutSec = Math.Clamp(c.WorkBuddy.TimeoutSec, 10, 3600);
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
         c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" ? c.Display.Theme : "default";
@@ -1223,7 +1144,6 @@ public sealed partial class ConfigStore(string path)
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);
         c.OpenCode.TimeoutSec = Math.Clamp(c.OpenCode.TimeoutSec, 10, 3600);
         c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
-        c.WorkBuddy.AlwaysCountdownSec = Math.Clamp(c.WorkBuddy.AlwaysCountdownSec, 0, 60);
         // a config written by the project this was forked from still names that project: its releases are never installed here
         if (string.IsNullOrWhiteSpace(c.Updates.Repo) || c.Updates.Repo.Trim().Equals("ersinkoc/phonebox", StringComparison.OrdinalIgnoreCase))
             c.Updates.Repo = UpdateConfig.DefaultRepo;
@@ -1794,23 +1714,6 @@ internal sealed class TorchMinJsonConverter : JsonConverter<int>
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
-/// <summary>WorkBuddy's Always allow countdown: a hand-edited null, string or object reads as the default 10, so the rest
-/// of the file (phone approvals turned off, say) still loads; Normalize clamps the number to 0–60.</summary>
-internal sealed class AlwaysCountdownSecJsonConverter : JsonConverter<int>
-{
-    public override bool HandleNull => true;
-
-    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-    {
-        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
-            return (int)Math.Clamp(Math.Round(d), 0, 60);
-        reader.Skip();
-        return 10;
-    }
-
-    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
-}
-
 public sealed class CodexBarConfig
 {
     // Ollama is left out: it needs an API key and asks an online service, so it is ticked by hand.
@@ -1903,34 +1806,6 @@ internal sealed class OptInBoolJsonConverter : JsonConverter<bool>
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>
         writer.WriteBooleanValue(value);
-}
-
-/// <summary>Reads an enum from a string ("compact") or a number, and falls back to the default
-/// (Off) for anything else — a hand-edited value must not fail the whole file, the same way a
-/// hand-edited 0 cannot turn OptInBool on. Writes the lower-case string name.</summary>
-internal sealed class OptInEnumJsonConverter<T> : JsonConverter<T> where T : struct, Enum
-{
-    private readonly T _default = default;
-
-    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-    {
-        if (reader.TokenType == JsonTokenType.String)
-        {
-            var name = reader.GetString();
-            // TryParse also answers "3" with the raw value 3 (Parse accepts undefined numeric
-            // strings), so a successful parse is only final when the value is defined at all
-            if (name is not null && Enum.TryParse<T>(name, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)) return parsed;
-            reader.Skip();
-            return _default;
-        }
-        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var n) && Enum.IsDefined(typeof(T), n))
-            return (T)Enum.ToObject(typeof(T), n);
-        reader.Skip();
-        return _default;
-    }
-
-    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.ToString().ToLowerInvariant());
 }
 
 /// <summary>Keep optional layout flags out of legacy layouts unless they are explicitly enabled.</summary>
