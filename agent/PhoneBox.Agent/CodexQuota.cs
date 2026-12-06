@@ -39,21 +39,7 @@ internal static class CodexQuota
 
     private static string? FindStoreCli()
     {
-#if WINDOWS
-        const string family = "OpenAI.Codex_2p2nqsd0c76g0";
-        try
-        {
-            return new Windows.Management.Deployment.PackageManager().FindPackagesForUser(string.Empty, family)
-                .Select(p => Path.Combine(p.InstalledLocation.Path, "app", "resources", "codex.exe"))
-                .FirstOrDefault(File.Exists);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or COMException or IOException)
-        {
-            return null;
-        }
-#else
         return null;
-#endif
     }
 
     public static Task<QuotaProvider> ReadAsync(string path, CancellationToken ct) => ReadAsync(StartInfo(path), Timeout, ct);

@@ -170,52 +170,12 @@ public sealed class AppConsole(ConfigStore config, ILogger<AppConsole> log)
 
     private static nint ForegroundNow()
     {
-#if WINDOWS
-        return GetForegroundWindow();
-#else
         return 0;
-#endif
     }
 
     internal static FocusedApp? FocusedNow()
     {
-#if WINDOWS
-        var hwnd = GetForegroundWindow();
-        if (hwnd == 0) return null;
-        GetWindowThreadProcessId(hwnd, out var pid);
-        if (pid == 0) return null;
-        try
-        {
-            using var p = Process.GetProcessById((int)pid);
-            return new FocusedApp(p.ProcessName, Elevated(pid), hwnd);
-        }
-        catch (ArgumentException) { return null; } // gone
-        catch (InvalidOperationException) { return null; }
-#else
         return null;
-#endif
     }
 
-#if WINDOWS
-    /// <summary>True when the process runs elevated, or when its token can't even be read (which is how an elevated one looks from here).</summary>
-    private static bool Elevated(uint pid)
-    {
-        var process = OpenProcess(0x1000 /* QUERY_LIMITED_INFORMATION */, false, pid);
-        if (process == 0) return true;
-        try
-        {
-            if (!OpenProcessToken(process, 0x0008 /* TOKEN_QUERY */, out var token)) return true;
-            try { return !GetTokenInformation(token, 20 /* TokenElevation */, out var elevated, sizeof(int), out _) || elevated != 0; }
-            finally { CloseHandle(token); }
-        }
-        finally { CloseHandle(process); }
-    }
-
-    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
-    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
-    [DllImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool OpenProcessToken(nint process, uint access, out nint token);
-    [DllImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetTokenInformation(nint token, int infoClass, out int info, int length, out int returned);
-    [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool CloseHandle(nint handle);
-#endif
 }

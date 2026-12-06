@@ -146,11 +146,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         {
             if (!File.Exists(app.Path)) return $"{app.Name} is no longer installed";
             // the launcher's own file as a single argument: gio runs its Exec line, no shell and nothing from the request
-#if WINDOWS
-            string[]? command = null;
-#else
             var command = LinuxOpenCommand(app.Path, Sh.Which);
-#endif
             if (command is null) return "Opening apps needs gio (GLib) or kioclient (KDE)";
             var started = Launch(command, 10_000, ct);
             log.LogInformation("app {Name} opened from the phone: {Result}", app.Name, started ? "ok" : "failed");

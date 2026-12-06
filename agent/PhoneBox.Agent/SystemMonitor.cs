@@ -44,12 +44,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private long _seq;
     private readonly string _runId = Guid.NewGuid().ToString("N");
 
-#if WINDOWS
-    private volatile string _lhmStatus = "checking";
-    public string? LhmStatus => _lhmStatus;
-#else
     public string? LhmStatus => null;
-#endif
 
     public PcSnapshot? Snapshot() => _snap;
 
@@ -164,19 +159,12 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     // Every vendor's GPU through the OS: Windows' graphics kernel and GPU counters, Linux sysfs (amdgpu, i915/xe).
     private async Task OsGpuLoop(CancellationToken ct)
     {
-#if WINDOWS
-        using var win = new WindowsGpu();
-#endif
         var failures = 0;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-#if WINDOWS
-                _osGpus = win.Sample();
-#else
                 _osGpus = Gpus.ReadSysfs();
-#endif
                 failures = 0;
             }
             catch (Exception ex)
@@ -227,7 +215,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         }
     }
 
-#if !WINDOWS
     /// <summary>
     /// macOS: CPU and GPU temperature from the SMC every 2 s. Without an SMC or its temperature keys (Intel, macOS 13
     /// and older) it stops and both stay null; a failed read clears them and opens the SMC again 30 s later.
@@ -260,7 +247,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         catch (OperationCanceledException) { }
         finally { smc?.Dispose(); }
     }
-#endif
 
     /// <summary>
     /// Runs ioreg with fixed arguments. A run that takes over 5 s is killed and gives ""; one the caller cancels is
@@ -432,7 +418,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     // too (hot spot, board power, fan, clocks).
     private async Task CpuTempLoop(CancellationToken ct)
     {
-#if !WINDOWS
         _lhmGpus = null; // LibreHardwareMonitor is Windows only
         if (OperatingSystem.IsMacOS()) { await AppleTempLoop(ct); return; }
         var rapl = new RaplPower();
@@ -443,59 +428,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             await Task.Delay(_cpuTemp is null && _cpuPower is null ? 30_000 : 2000, ct);
         }
         return;
-#else
-#pragma warning disable CS0162
-        var failures = 0;
-        int? previousPort = null;
-        while (!ct.IsCancellationRequested)
-        {
-            var port = config?.Get().LibreHardwareMonitorPort ?? AgentConfig.DefaultLibreHardwareMonitorPort;
-            if (previousPort is { } oldPort && oldPort != port)
-            {
-                failures = 0;
-                ClearLhmReadings("checking");
-            }
-            previousPort = port;
-            var delay = TimeSpan.FromSeconds(2);
-            try
-            {
-                using var doc = JsonDocument.Parse(await _http.GetStringAsync(LhmDataUrl(port), ct));
-                if (doc.RootElement.ValueKind != JsonValueKind.Object
-                    || !doc.RootElement.TryGetProperty("Children", out var children) || children.ValueKind != JsonValueKind.Array)
-                    throw new JsonException("LibreHardwareMonitor sensor tree is missing.");
-                _cpuTemp = FindCpuTemp(doc.RootElement);
-                _cpuPower = FindCpuPower(doc.RootElement);
-                failures = 0;
-                _lhmStatus = "connected";
-                try { _lhmGpus = Gpus.ParseLhm(doc.RootElement); }
-                catch (Exception ex)
-                {
-                    log.LogDebug("lhm gpu: {Msg}", ex.Message);
-                    _lhmGpus = null;
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch
-            {
-                (var clear, delay) = LhmFailed(ref failures);
-                if (clear) ClearLhmReadings("unavailable");
-            }
-            await Task.Delay(delay, ct);
-        }
-#endif
     }
 
     internal static string LhmDataUrl(int port) => $"http://127.0.0.1:{port}/data.json";
 
-#if WINDOWS
-    private void ClearLhmReadings(string status)
-    {
-        _cpuTemp = null;
-        _cpuPower = null;
-        _lhmGpus = null;
-        _lhmStatus = status;
-    }
-#endif
 
     /// <summary>
     /// After a failed LibreHardwareMonitor read: a slow answer now and then keeps the last values and asks again soon;
@@ -751,16 +687,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     private static string ReadCpuName()
     {
-#if !WINDOWS
         return UnixSystem.CpuName();
-#else
-        try
-        {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
-            return (key?.GetValue("ProcessorNameString") as string)?.Trim() ?? "CPU";
-        }
-        catch { return "CPU"; }
-#endif
     }
 
     private static async Task<string> RunAsync(string file, string args, CancellationToken ct)
@@ -772,38 +699,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         return output;
     }
 
-#if WINDOWS
-    private static (long Idle, long Total) CpuTimes()
-    {
-        GetSystemTimes(out var idle, out var kernel, out var user);
-        return (idle, kernel + user); // kernel time includes idle time
-    }
-
-    private static (double Used, double Total) Memory()
-    {
-        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        GlobalMemoryStatusEx(ref mem);
-        return (mem.ullTotalPhys - mem.ullAvailPhys, mem.ullTotalPhys);
-    }
-
-    // Windows' page file is commit charge, not swap in use: no honest figure from this call, so the panel shows none
-    private static (double Used, double Total) Swap() => (0, 0);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MEMORYSTATUSEX
-    {
-        public uint dwLength, dwMemoryLoad;
-        public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
-#else
     private static (long Idle, long Total) CpuTimes() => UnixSystem.CpuTimes();
     private static (double Used, double Total) Memory() => UnixSystem.Memory();
     private static (double Used, double Total) Swap() => UnixSystem.Swap();
-#endif
 }

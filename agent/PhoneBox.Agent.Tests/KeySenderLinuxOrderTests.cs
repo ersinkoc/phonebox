@@ -1,4 +1,3 @@
-#if !WINDOWS
 using PhoneBox.Agent;
 using Xunit;
 using static PhoneBox.Agent.KeySender;
@@ -132,4 +131,3 @@ public sealed class KeySenderLinuxOrderTests : IDisposable
         Assert.Equal(["ydotool", "ydotool"], Tools());
     }
 }
-#endif

@@ -1,8 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-#if WINDOWS
-using System.Drawing.Imaging;
-#endif
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -26,19 +23,7 @@ public sealed record KillResult(int Killed, int Failed, string? Error);
 public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor sessions) : BackgroundService
 {
     // Processes Windows needs, or whose termination would break the user session.
-#if !WINDOWS
     private static readonly HashSet<string> Protected = UnixProc.Protected;
-#else
-    private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "lsaiso",
-        "svchost", "dwm", "fontdrvhost", "sihost", "ctfmon", "explorer", "taskhostw", "audiodg", "spoolsv",
-        "Memory Compression", "Secure System", "LsaIso", "conhost", "dllhost", "WUDFHost", "SearchHost",
-        "StartMenuExperienceHost", "ShellExperienceHost", "TextInputHost", "LockApp", "SecurityHealthService",
-        "MsMpEng", "NisSrv", "smartscreen", "RuntimeBroker", "ApplicationFrameHost", "SystemSettingsBroker",
-        "PhoneBoxAgent", "adb", "dotnet",
-    };
-#endif
 
     private readonly int _session = Process.GetCurrentProcess().SessionId;
     private readonly int _selfPid = Environment.ProcessId;
@@ -111,11 +96,7 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
                 {
                     // Windows Idle / Unix schedulers use PID 0 with a real name; only macOS needs PID 0 listed (kernel_task).
                     if (p.Id == 0 && !OperatingSystem.IsMacOS()) continue;
-#if !WINDOWS
                     var name = MacDisplayName(p);
-#else
-                    var name = p.ProcessName;
-#endif
                     if (string.IsNullOrEmpty(name)) continue;
 
                     double cpu = 0;
@@ -129,12 +110,7 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
                     catch { /* protected process: CPU time is not readable */ }
                     pidCpu[p.Id] = cpu;
 
-#if !WINDOWS
                     var mem = MacMemoryBytes(p);
-#else
-                    long mem = 0;
-                    try { mem = p.WorkingSet64; } catch { }
-#endif
 
                     // PID 0 (macOS kernel_task) and Protected names stay listed but cannot be ended from the phone.
                     var locked = p.Id == 0 || p.Id == _selfPid || Protected.Contains(name) || !Mine(p);
@@ -176,7 +152,6 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
             seen.Add(p.Id);
             yield return p;
         }
-#if !WINDOWS
         if (!OperatingSystem.IsMacOS()) yield break;
         foreach (var p in Process.GetProcesses())
         {
@@ -189,10 +164,8 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
             else
                 p.Dispose();
         }
-#endif
     }
 
-#if !WINDOWS
     /// <summary>
     /// macOS display name: <see cref="Process.ProcessName"/>, else <c>ps</c> comm, else
     /// <c>kernel_task</c> for PID 0.
@@ -216,7 +189,6 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
         if (rss > 0) return rss;
         return p.Id == 0 ? UnixProc.KernelWiredBytes() : 0;
     }
-#endif
 
     /// <summary>Every instance of a process name, with what identifies each one.</summary>
     public ProcDetail Detail(string name)
@@ -234,11 +206,7 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
                 try
                 {
                     long mem = 0;
-#if !WINDOWS
                     mem = MacMemoryBytes(p);
-#else
-                    try { mem = p.WorkingSet64; } catch { }
-#endif
                     long? started = null;
                     try { started = new DateTimeOffset(p.StartTime).ToUnixTimeMilliseconds(); } catch { }
                     string? window = null;
@@ -273,11 +241,7 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
         {
             using (p)
             {
-#if !WINDOWS
                 var resolved = MacDisplayName(p) ?? "";
-#else
-                var resolved = p.ProcessName;
-#endif
                 // Check the resolved process name (not the request spelling) so case variants cannot bypass Protected.
                 if (p.Id == 0 || p.Id == _selfPid || Protected.Contains(resolved) || !Mine(p)) { failed++; continue; }
                 try { p.Kill(); killed++; }
@@ -303,11 +267,7 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
         catch { return new(0, 0, "process not found"); }
         using (p)
         {
-#if !WINDOWS
             var name = MacDisplayName(p) ?? "";
-#else
-            var name = p.ProcessName;
-#endif
             if (Protected.Contains(name)) return new(0, 0, $"{name} is protected and cannot be terminated");
             if (!Mine(p)) return new(0, 0, "process belongs to another session or user");
             var descendants = Descendants(pid);
@@ -319,11 +279,7 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
                 try
                 {
                     using var c = Process.GetProcessById(d);
-#if !WINDOWS
                     var childName = MacDisplayName(c) ?? "";
-#else
-                    var childName = c.ProcessName;
-#endif
                     if (d == _selfPid || Protected.Contains(childName) || !Mine(c)) { skipped++; continue; }
                     c.Kill();
                     killed++;
@@ -369,11 +325,7 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
     /// <summary>Windows: same logon session as the agent. Linux / macOS: same user.</summary>
     private bool Mine(Process p)
     {
-#if WINDOWS
-        return p.SessionId == _session;
-#else
         return UnixProc.IsOwn(p.Id);
-#endif
     }
 
     public byte[]? Icon(string name)
@@ -394,49 +346,16 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
             }
         }
         byte[]? png = null;
-#if !WINDOWS
         png = UnixProc.Icon(name, meta.Path);
-#else
-        if (meta.Path is not null)
-        {
-            try
-            {
-                using var ico = System.Drawing.Icon.ExtractAssociatedIcon(meta.Path);
-                if (ico is not null)
-                {
-                    using var bmp = ico.ToBitmap();
-                    using var ms = new MemoryStream();
-                    bmp.Save(ms, ImageFormat.Png);
-                    png = ms.ToArray();
-                }
-            }
-            catch { }
-        }
-#endif
         if (png is not null) _icons[name] = png;
         return png;
     }
 
     private static (string Title, string? Path) ReadMeta(int pid, string name)
     {
-#if !WINDOWS
         string? upath = null;
         try { using var up = Process.GetProcessById(pid); upath = UnixProc.ImagePath(up); } catch { }
         return (UnixProc.Title(name, upath), upath);
-#else
-        var path = ImagePath(pid);
-        var title = name;
-        if (path is not null)
-        {
-            try
-            {
-                var desc = FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim();
-                if (!string.IsNullOrEmpty(desc) && desc.Length <= 40) title = desc;
-            }
-            catch { }
-        }
-        return (title, path);
-#endif
     }
 
     internal static string? ShortenArgs(string? cmd)
@@ -451,67 +370,6 @@ public sealed class ProcessMonitor(ILogger<ProcessMonitor> log, SessionMonitor s
         return rest.Length > 140 ? rest[..137] + "…" : rest;
     }
 
-#if WINDOWS
-    /// <summary>The parent's PID (PROCESS_BASIC_INFORMATION.InheritedFromUniqueProcessId), or null.</summary>
-    private static int? ParentPid(int pid)
-    {
-        var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
-        if (h == 0) return null;
-        var size = 6 * IntPtr.Size;
-        var buf = Marshal.AllocHGlobal(size);
-        try { return NtQueryInformationProcess(h, 0 /* ProcessBasicInformation */, buf, size, out _) == 0 ? (int)Marshal.ReadIntPtr(buf, 5 * IntPtr.Size) : null; }
-        finally { Marshal.FreeHGlobal(buf); CloseHandle(h); }
-    }
-
-    private static string? ImagePath(int pid)
-    {
-        var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
-        if (h == 0) return null;
-        try
-        {
-            var sb = new StringBuilder(1024);
-            var size = sb.Capacity;
-            return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : null;
-        }
-        finally { CloseHandle(h); }
-    }
-
-    /// <summary>Reads a process's command line (ProcessCommandLineInformation) and returns the arguments only.</summary>
-    private static string? ReadArgs(int pid)
-    {
-        var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
-        if (h == 0) return null;
-        try
-        {
-            NtQueryInformationProcess(h, 60 /* ProcessCommandLineInformation */, 0, 0, out var len);
-            if (len <= 0 || len > 1 << 20) return null;
-            var buf = Marshal.AllocHGlobal(len);
-            try
-            {
-                if (NtQueryInformationProcess(h, 60, buf, len, out _) != 0) return null;
-                var chars = (ushort)Marshal.ReadInt16(buf) / 2; // UNICODE_STRING.Length is an unsigned USHORT in bytes
-                var cmd = Marshal.PtrToStringUni(Marshal.ReadIntPtr(buf, IntPtr.Size), chars);
-                return ShortenArgs(cmd);
-            }
-            finally { Marshal.FreeHGlobal(buf); }
-        }
-        catch { return null; }
-        finally { CloseHandle(h); }
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern nint OpenProcess(uint access, bool inherit, int pid);
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool QueryFullProcessImageName(nint h, int flags, StringBuilder name, ref int size);
-
-    [DllImport("ntdll.dll")]
-    private static extern int NtQueryInformationProcess(nint h, int infoClass, nint info, int length, out int returnLength);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool CloseHandle(nint h);
-#else
     private static string? ReadArgs(int pid) => UnixProc.Args(pid);
     private static int? ParentPid(int pid) => UnixProc.ParentPid(pid);
-#endif
 }

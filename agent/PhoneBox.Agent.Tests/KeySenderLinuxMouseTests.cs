@@ -1,4 +1,3 @@
-#if !WINDOWS
 using PhoneBox.Agent;
 using Xunit;
 using static PhoneBox.Agent.KeySender;
@@ -110,4 +109,3 @@ public sealed class KeySenderLinuxMouseTests : IDisposable
         Assert.Contains("ydotool failed: failed to connect socket", ex.Message);
     }
 }
-#endif

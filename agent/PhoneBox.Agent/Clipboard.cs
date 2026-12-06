@@ -1,8 +1,5 @@
 using System.Diagnostics;
 using System.Text;
-#if WINDOWS
-using System.Windows.Forms;
-#endif
 
 namespace PhoneBox.Agent;
 
@@ -39,52 +36,6 @@ public static class Clipboard
         else Write(text, sensitive);
     }
 
-#if WINDOWS
-    // Formats that Windows' clipboard history (Win+V), the cloud clipboard and clipboard managers look for before they keep a copy
-    private static readonly string[] SensitiveFormats =
-        ["ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"];
-
-    private static string? Read() => OnStaThread(() =>
-        System.Windows.Forms.Clipboard.ContainsText(TextDataFormat.UnicodeText) ? System.Windows.Forms.Clipboard.GetText(TextDataFormat.UnicodeText) : "");
-
-    private static void Write(string text, bool sensitive) => OnStaThread<object?>(() =>
-    {
-        // empty text empties the clipboard: DataObject.SetText refuses an empty string. This is how a paste: step whose
-        // clipboard held a picture or files (no text to put back) removes its own text afterwards.
-        if (text.Length == 0) { System.Windows.Forms.Clipboard.Clear(); return null; }
-        var data = new DataObject();
-        data.SetText(text, TextDataFormat.UnicodeText);
-        if (sensitive)
-        {
-            // best effort: a Windows that ignores a format only keeps the text in its history, which is no worse than before
-            foreach (var format in SensitiveFormats)
-            {
-                try { data.SetData(format, new MemoryStream(BitConverter.GetBytes(0))); }
-                catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException) { }
-            }
-        }
-        // copy: true keeps the text after this process exits; another program may hold the clipboard for a moment
-        System.Windows.Forms.Clipboard.SetDataObject(data, copy: true, retryTimes: 10, retryDelay: 50);
-        return null;
-    });
-
-    /// <summary>The Windows Forms clipboard needs a single-threaded apartment, which the agent's own threads are not.</summary>
-    private static T OnStaThread<T>(Func<T> work)
-    {
-        T result = default!;
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try { result = work(); }
-            catch (Exception ex) { failure = ex; }
-        }) { IsBackground = true, Name = "clipboard" };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        if (!thread.Join(TimeSpan.FromSeconds(5))) throw new TimeoutException("the clipboard did not answer");
-        if (failure is not null) throw new InvalidOperationException("the clipboard is not available: " + failure.GetType().Name, failure);
-        return result;
-    }
-#else
     private static bool Wayland => Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 };
 
     private const string Missing = "the clipboard needs pbcopy / pbpaste (macOS), wl-clipboard (Wayland) or xclip / xsel (X11)";
@@ -144,5 +95,4 @@ public static class Clipboard
         }
         if (process.ExitCode != 0) throw new InvalidOperationException(tool + " failed");
     }
-#endif
 }

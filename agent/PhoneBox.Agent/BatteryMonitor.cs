@@ -23,14 +23,6 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     internal const long MacRefreshIntervalMs = 60_000;
     internal static long RefreshIntervalMs(bool macOS) => macOS ? MacRefreshIntervalMs : ActiveRefreshIntervalMs;
     private volatile IReadOnlyList<DeviceBattery> _devices = [];
-#if WINDOWS
-    private readonly object _publishLock = new();
-    private IReadOnlyList<DeviceBattery> _btDevices = [];
-    private IReadOnlyList<DeviceBattery> _razerDevices = [];
-    private IReadOnlyList<DeviceBattery> _corsairDevices = [];
-    private Task? _razerTask;
-    private Task? _corsairTask;
-#endif
     private long _lastRequest = NoRequest;
     private long? _readAt;
 
@@ -53,58 +45,8 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
             if (wanted && (_readAt is null || now - _readAt.Value > RefreshIntervalMs(OperatingSystem.IsMacOS())))
             {
                 _readAt = now;
-#if WINDOWS
-                try
-                {
-                    var bt = await Task.Run(Windows, ct);
-                    lock (_publishLock)
-                    {
-                        _btDevices = bt;
-                        PublishWindowsDevices();
-                    }
-                }
-                catch (Exception ex) { log.LogDebug("batteries: {Msg}", ex.Message); }
-
-                if (_razerTask is null || _razerTask.IsCompleted)
-                {
-                    _razerTask = Task.Run(() =>
-                    {
-                        var (razer, error) = WindowsRazer();
-                        if (error is not null) log.LogDebug("batteries (razer): {Msg}", error);
-                        lock (_publishLock)
-                        {
-                            _razerDevices = razer;
-                            PublishWindowsDevices();
-                        }
-                    }, ct);
-                }
-
-                if (!CorsairEnabled)
-                {
-                    lock (_publishLock)
-                    {
-                        _corsairDevices = [];
-                        PublishWindowsDevices();
-                    }
-                }
-                else if (_corsairTask is null || _corsairTask.IsCompleted)
-                {
-                    _corsairTask = Task.Run(() =>
-                    {
-                        var (corsair, error) = WindowsCorsair();
-                        if (error is not null) log.LogDebug("batteries (corsair): {Msg}", error);
-                        lock (_publishLock)
-                        {
-                            // turned off while the devices were read: nothing of it is shown
-                            _corsairDevices = CorsairEnabled ? corsair : [];
-                            PublishWindowsDevices();
-                        }
-                    }, ct);
-                }
-#else
                 try { _devices = await Task.Run(Read, ct); }
                 catch (Exception ex) { log.LogDebug("batteries: {Msg}", ex.Message); }
-#endif
             }
             await Task.Delay(1000, ct);
         }
@@ -113,16 +55,9 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private static List<DeviceBattery> SortDevices(IEnumerable<DeviceBattery> list)
         => list.OrderBy(d => d.Kind == "laptop" ? 1 : 0).ThenBy(d => d.Name).ToList();
 
-#if WINDOWS
-    // Called under _publishLock. The merge matches by name, so it serves every USB source.
-    private void PublishWindowsDevices()
-        => _devices = SortDevices(MergeRazerIntoBluetooth(_btDevices, _razerDevices.Concat(_corsairDevices)));
-#endif
 
-#if !WINDOWS
     private static IReadOnlyList<DeviceBattery> Read()
         => SortDevices(OperatingSystem.IsMacOS() ? MacOs() : Linux());
-#endif
 
     /// <summary>Guesses the kind of device from its name.</summary>
     public static string KindOf(string name)
@@ -175,53 +110,6 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         }).ToList();
     }
 
-#if WINDOWS
-    // ---------------------------------------------------------------- Windows
-    private static List<DeviceBattery> Windows()
-    {
-        var found = new List<BluetoothBatteryNode>();
-        var battery = new DEVPROPKEY { fmtid = new Guid("104EA319-6EE2-4701-BD47-8DDBF425BBE5"), pid = 2 };
-        var friendly = new DEVPROPKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
-        var connected = new DEVPROPKEY { fmtid = new Guid("83DA6326-97A6-4088-9453-A1923F573B29"), pid = 15 };
-        var set = SetupDiGetClassDevsW(IntPtr.Zero, null, IntPtr.Zero, 0x2 | 0x4); // DIGCF_PRESENT | DIGCF_ALLCLASSES
-        if (set == IntPtr.Zero || set == new IntPtr(-1)) return [];
-        try
-        {
-            var data = new SP_DEVINFO_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVINFO_DATA>() };
-            var buf = new byte[1024];
-            var idBuf = new char[512];
-            for (uint i = 0; SetupDiEnumDeviceInfo(set, i, ref data); i++)
-            {
-                if (!SetupDiGetDeviceInstanceIdW(set, ref data, idBuf, idBuf.Length, out _)) continue;
-                var id = WindowsInstanceId(idBuf);
-                if (!id.StartsWith("BTH", StringComparison.OrdinalIgnoreCase)) continue;
-                var hasConnected = SetupDiGetDevicePropertyW(set, ref data, ref connected, out _, buf, (uint)buf.Length, out var connectedSize, 0);
-                bool? isConnected = hasConnected && connectedSize > 0 ? IncludeWindowsBatteryDevice(true, buf.AsSpan(0, 1)) : null;
-                if (!SetupDiGetDevicePropertyW(set, ref data, ref battery, out _, buf, (uint)buf.Length, out var size, 0) || size < 1)
-                {
-                    if (isConnected == true) found.Add(new BluetoothBatteryNode(id, true));
-                    continue;
-                }
-                int level = buf[0];
-                var name = SetupDiGetDevicePropertyW(set, ref data, ref friendly, out _, buf, (uint)buf.Length, out size, 0)
-                    ? System.Text.Encoding.Unicode.GetString(buf, 0, (int)size).TrimEnd('\0') : null;
-                found.Add(new BluetoothBatteryNode(id, isConnected, name, level));
-            }
-        }
-        finally { SetupDiDestroyDeviceInfoList(set); }
-
-        return WindowsBluetoothBatteries(found);
-    }
-
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SetupDiGetClassDevsW(IntPtr guid, string? enumerator, IntPtr parent, uint flags);
-    [DllImport("setupapi.dll")] private static extern bool SetupDiEnumDeviceInfo(IntPtr set, uint index, ref SP_DEVINFO_DATA data);
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] private static extern bool SetupDiGetDeviceInstanceIdW(IntPtr set, ref SP_DEVINFO_DATA data, char[] id, int size, out int required);
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] private static extern bool SetupDiGetDevicePropertyW(IntPtr set, ref SP_DEVINFO_DATA data, ref DEVPROPKEY key, out uint type, byte[] buffer, uint size, out uint required, uint flags);
-    [DllImport("setupapi.dll")] private static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
-    [StructLayout(LayoutKind.Sequential)] private struct SP_DEVINFO_DATA { public uint cbSize; public Guid ClassGuid; public uint DevInst; public IntPtr Reserved; }
-    [StructLayout(LayoutKind.Sequential)] private struct DEVPROPKEY { public Guid fmtid; public uint pid; }
-
-#else
     // ---------------------------------------------------------------- Linux
     private static List<DeviceBattery> Linux()
     {
@@ -339,5 +227,4 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
             }
         }
     }
-#endif
 }

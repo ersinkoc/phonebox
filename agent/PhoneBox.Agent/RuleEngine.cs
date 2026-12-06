@@ -1,7 +1,4 @@
 using System.Diagnostics;
-#if WINDOWS
-using System.Runtime.InteropServices;
-#endif
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -479,17 +476,6 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         return _front;
     }
 
-#if WINDOWS
-    private static string? FrontAppOs()
-    {
-        var hwnd = GetForegroundWindow();
-        if (hwnd == 0 || GetWindowThreadProcessId(hwnd, out var pid) == 0) return null;
-        try { using var p = Process.GetProcessById((int)pid); return p.ProcessName; } catch { return null; }
-    }
-
-    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
-#else
     /// <summary>KDE Plasma under Wayland: KWin reports the window in front. Made on an ask; while this isn't (yet) such a
     /// session it is looked for again every 30 s, since an agent started at login can see the session only later.</summary>
     private KWinFrontWindow? _kwin;
@@ -522,5 +508,4 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         _kwin?.Dispose(); // unloads the KWin script when the agent stops
         base.Dispose();
     }
-#endif
 }

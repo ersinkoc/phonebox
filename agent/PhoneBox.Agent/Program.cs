@@ -114,7 +114,6 @@ builder.Services.AddSingleton<PushStore>();
 builder.Services.AddSingleton<StockService>();
 // Phone bridge (macOS only): clipboard sharing with the paired phone. Every switch is off until Settings turns it on.
 builder.Services.AddSingleton<BridgeStream>();
-#if !WINDOWS
 if (OperatingSystem.IsMacOS())
 {
     // created on first use: a Mac whose pasteboard cannot be reached (no window server) must still start the agent, and a
@@ -132,11 +131,8 @@ if (OperatingSystem.IsMacOS())
         sp.GetService<ClipboardBridge>(), () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sp.GetRequiredService<ILogger<NotificationBridge>>()));
     builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationBridge>());
 }
-#endif
-#if !WINDOWS
 // Linux: the session's display variables, for an agent the user manager started before the desktop session was up
 if (OperatingSystem.IsLinux()) builder.Services.AddHostedService<SessionEnvironment>();
-#endif
 builder.Services.AddSingleton<CommandRunner>();
 builder.Services.AddSingleton<ApprovalStore>();
 builder.Services.AddSingleton<AppConsole>();

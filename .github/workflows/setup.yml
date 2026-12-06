@@ -1,15 +1,15 @@
 name: setup
 
-# Runs the one-step installers (setup.ps1, setup.sh) for real against the published release:
+# Runs the one-step installer (setup.sh) for real against the published release:
 # download, checksum, dependencies, install, start, and a second run that updates a running agent.
 on:
   pull_request:
-    paths: [setup.ps1, setup.sh, tools/test-unix-setup-phone.py, .github/workflows/setup.yml]
+    paths: [setup.sh, tools/test-unix-setup-phone.py, .github/workflows/setup.yml]
   push:
     branches: [main]
-    paths: [setup.ps1, setup.sh, tools/test-unix-setup-phone.py, .github/workflows/setup.yml]
+    paths: [setup.sh, tools/test-unix-setup-phone.py, .github/workflows/setup.yml]
   schedule:
-    - cron: '17 6 * * 1'   # weekly: the latest release against current winget, Homebrew and distribution packages
+    - cron: '17 6 * * 1'   # weekly: the latest release against current Homebrew
   workflow_dispatch:
 
 permissions:
@@ -29,55 +29,17 @@ jobs:
           shellcheck setup.sh
       - name: Unix setup phone-download regression
         run: python3 tools/test-unix-setup-phone.py
-      - name: PSScriptAnalyzer
-        shell: pwsh
-        run: |
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
-          $issues = Invoke-ScriptAnalyzer -Path setup.ps1 -Severity Error, ParseError
-          $issues | Format-Table -AutoSize | Out-String -Width 200
-          if ($issues) { throw "PSScriptAnalyzer: $($issues.Count) error(s)" }
-
-  windows:
-    name: setup.ps1 (Windows PowerShell 5.1)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false   # the jobs run downloaded programs and need no Git access
-      - name: First install
-        shell: powershell
-        run: '& ([scriptblock]::Create((Get-Content -Raw .\setup.ps1))) -Yes -NoPhone -AllowAdministrator'
-      - name: Check the running agent
-        shell: powershell
-        run: |
-          $headers = @{ Authorization = 'Bearer ' + (Get-Content "$env:APPDATA\PhoneBox\local-key" -Raw).Trim() }
-          $info = Invoke-RestMethod http://127.0.0.1:8765/api/info -Headers $headers
-          "version $($info.version), adb $($info.adb)"
-          if (-not $info.adb) { throw 'setup did not install adb' }
-          if (-not (Test-Path "$env:LOCALAPPDATA\PhoneBox\app\PhoneBoxAgent.exe")) { throw 'agent not in the install folder' }
-          if (-not (Test-Path ([Environment]::GetFolderPath('Startup') + '\PhoneBox.lnk'))) { throw 'no Startup shortcut' }
-      - name: Second run replaces a running agent
-        shell: powershell
-        run: |
-          & ([scriptblock]::Create((Get-Content -Raw .\setup.ps1))) -Yes -NoPhone -AllowAdministrator
-          $headers = @{ Authorization = 'Bearer ' + (Get-Content "$env:APPDATA\PhoneBox\local-key" -Raw).Trim() }
-          Invoke-RestMethod http://127.0.0.1:8765/api/info -Headers $headers | Select-Object version, os
-      - name: Stop the agent
-        if: always()
-        shell: powershell
-        run: Get-Process PhoneBoxAgent -ErrorAction SilentlyContinue | Stop-Process -Force
-
   unix:
     name: setup.sh (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       # every local request needs the agent's local key (agent/PhoneBox.Agent/LocalKey.cs)
-      KEY_FILE: ${{ matrix.os == 'macos-latest' && '/Users/runner/Library/Application Support/PhoneBox/local-key' || '/home/runner/.config/PhoneBox/local-key' }}
+      KEY_FILE: /Users/runner/Library/Application Support/PhoneBox/local-key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,5 +58,4 @@ jobs:
         if: always()
         run: |
           launchctl unload "$HOME/Library/LaunchAgents/net.oxog.phonebox.agent.plist" 2>/dev/null || true
-          systemctl --user stop phonebox.service 2>/dev/null || true
           pkill -x PhoneBoxAgent || true

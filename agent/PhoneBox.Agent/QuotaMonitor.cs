@@ -116,11 +116,9 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private Func<string?>? KeychainReader()
     {
         if (ReadKeychain is not null) return ReadKeychain;
-#if !WINDOWS
         var service = KeychainService ?? (CredentialsPath == DefaultCredentialsPath ? "Claude Code-credentials" : null);
         if (OperatingSystem.IsMacOS() && service is not null)
             return () => Sh.Run("security", "find-generic-password", "-s", service, "-w")?.Trim();
-#endif
         return null;
     }
 

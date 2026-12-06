@@ -184,18 +184,10 @@ public sealed partial class AppCatalog
 
     /// <summary>The launcher folders, the user's first (see UnixProc.DesktopDirs).</summary>
     private static IEnumerable<string> LinuxRoots() =>
-#if WINDOWS
-        [];
-#else
         UnixProc.DesktopDirs();
-#endif
 
     private static byte[]? LinuxIcon(string? icon) =>
-#if WINDOWS
-        null;
-#else
         icon is null ? null : UnixProc.IconNamed(icon);
-#endif
 
     /// <summary>How a launcher is opened: <c>gio launch</c> with its file, or <c>kioclient exec</c> (KDE) without gio.</summary>
     internal static string[]? LinuxOpenCommand(string launcher, Func<string, string?> which) =>

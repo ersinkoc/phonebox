@@ -1,10 +1,6 @@
 // WasapiLoopbackCapture is marked obsolete in NAudio 3 in favour of a builder, but system-wide loopback of the
 // default output device is exactly what it does, with the simplest lifecycle.
 #pragma warning disable CS0618
-#if WINDOWS
-using NAudio.CoreAudioApi;
-using NAudio.Wave;
-#endif
 
 namespace PhoneBox.Agent;
 
@@ -169,171 +165,6 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
         return pos;
     }
 
-#if WINDOWS
-    private readonly Lock _gate = new();
-    private readonly float[] _ring = new float[FftSize * 2];
-    private readonly float[] _last = new float[FftSize];
-    private int _ringPos;
-    private long _lastAudio;
-    private int _ticking, _tickCount;
-    private WasapiLoopbackCapture? _capture;
-    // disposes the capture and the endpoint it was opened on (WasapiCapture.Dispose() does not release that), together
-    // and once: from RecordingStopped, or from Stop when StopRecording throws
-    private Action? _release;
-    private string? _deviceId; // the output device being captured, to follow a change of the default output
-    private System.Threading.Timer? _timer;
-    private int _sampleRate = 48000;
-    private bool _failing; // the last Start failed (warned once); under _gate
-
-    /// <summary>A capture's <see cref="LoopbackGain"/>, updated by its endpoint's volume notifications.</summary>
-    private sealed class GainBox { public volatile float Value = 1; }
-
-    private bool Running { get { lock (_gate) return _capture is not null; } }
-
-    /// <summary>The id of the default output device (the one loopback captures), or null when there is none.</summary>
-    private static string? DefaultOutputId()
-    {
-        try
-        {
-            using var devices = new MMDeviceEnumerator();
-            // each lookup returns its own wrapper with a COM reference, and this runs once a second
-            using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            return device.ID;
-        }
-        catch { return null; }
-    }
-
-    private void Start()
-    {
-        lock (_gate)
-        {
-            if (_capture is not null) return;
-            MMDevice? device = null;
-            WasapiLoopbackCapture? capture = null;
-            try
-            {
-                using (var devices = new MMDeviceEnumerator())
-                    device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-                capture = new WasapiLoopbackCapture(device);
-                // read before StartRecording: once the capture thread runs, a throw here would dispose it under _gate,
-                // and its RecordingStopped handler waits for _gate
-                var deviceId = device.ID;
-                var fmt = capture.WaveFormat;
-                _sampleRate = fmt.SampleRate;
-                var volume = device.AudioEndpointVolume;
-                var hardwareVolume = volume.HardwareSupport.HasFlag(EEndpointHardwareSupport.Volume);
-                // this capture's own gain, applied as its samples arrive (OnData), so a volume change never rescales audio
-                // already in the ring, and a late notification from an earlier capture cannot touch it
-                var gain = new GainBox();
-                if (!hardwareVolume)
-                    // subscribed before the first read, so a change in between is not lost; unsubscribed when the endpoint
-                    // is disposed (Release), and a late one finds it disposed
-                    volume.OnVolumeNotification += _ => { try { gain.Value = LoopbackGain(false, volume.MasterVolumeLevel); } catch { } };
-                var masterDb = volume.MasterVolumeLevel;
-                gain.Value = LoopbackGain(hardwareVolume, masterDb);
-                var (started, startedOn) = (capture, device);
-                var released = 0;
-                void Release()
-                {
-                    if (Interlocked.Exchange(ref released, 1) == 1) return;
-                    started.Dispose();
-                    startedOn.Dispose(); // after the capture: its thread uses the endpoint until it has stopped
-                }
-                capture.DataAvailable += (_, e) => OnData(e.Buffer, e.BytesRecorded, fmt, gain.Value);
-                capture.RecordingStopped += (_, e) =>
-                {
-                    if (e.Exception is not null) log.LogInformation("spectrum: capture stopped: {Msg}", e.Exception.Message);
-                    lock (_gate)
-                    {
-                        if (_capture == started) { _capture = null; _release = null; _timer?.Dispose(); _timer = null; }
-                    }
-                    Release();
-                };
-                capture.StartRecording();
-                _capture = capture;
-                _release = Release;
-                _deviceId = deviceId;
-                _timer = new System.Threading.Timer(_ => Tick(), null, 0, 1000 / Fps);
-                _failing = false;
-                // masterDb was read before StartRecording: reading the endpoint again here could throw into the catch below,
-                // which disposes the running capture under _gate while its RecordingStopped handler waits for _gate
-                log.LogInformation("spectrum: capture started ({Rate} Hz, {Bits}-bit, {Ch} ch, {Volume} volume)", fmt.SampleRate, fmt.BitsPerSample, fmt.Channels,
-                    hardwareVolume ? "hardware" : $"software {masterDb:0.#} dB");
-            }
-            catch (Exception ex)
-            {
-                // a capture that failed to start raises no RecordingStopped, so nothing else would dispose it or the endpoint
-                capture?.Dispose();
-                device?.Dispose();
-                // a panel asks every second while the widget shows, and with no output device (Bluetooth headphones gone,
-                // nothing else set as default) every ask fails the same way: warn once, then quietly until capture works
-                if (!_failing) log.LogWarning("spectrum: cannot capture the output device: {Msg}", ex.Message);
-                else log.LogDebug("spectrum: cannot capture the output device: {Msg}", ex.Message);
-                _failing = true;
-            }
-        }
-    }
-
-    private void Stop(string why = "no visualizer on screen")
-    {
-        WasapiLoopbackCapture? capture;
-        Action? release;
-        lock (_gate)
-        {
-            capture = _capture;
-            release = _release;
-            _capture = null;
-            _release = null;
-            _timer?.Dispose();
-            _timer = null;
-        }
-        if (capture is null) return;
-        // StopRecording only asks the capture thread to stop; its RecordingStopped disposes the capture and the endpoint
-        // once the thread no longer uses them. If it throws, no RecordingStopped may follow, so release them here.
-        try { capture.StopRecording(); } catch { release?.Invoke(); }
-        _frame = null;
-        log.LogInformation("spectrum: capture stopped ({Why})", why);
-    }
-
-    /// <summary>Downmixes 32-bit float or 16/32-bit PCM samples to mono in the ring buffer, with this capture's gain.</summary>
-    private void OnData(byte[] buf, int bytes, WaveFormat fmt, float gain)
-    {
-        var encoding = (fmt is WaveFormatExtensible extended ? extended.ToStandardWaveFormat() : fmt).Encoding;
-        var isFloat = encoding == WaveFormatEncoding.IeeeFloat;
-        var bits = fmt.BitsPerSample;
-        if (fmt.BlockAlign <= 0 || (isFloat ? bits != 32 : encoding != WaveFormatEncoding.Pcm || bits is not (16 or 32))) return;
-        lock (_ring) _ringPos = Downmix(buf.AsSpan(0, bytes), fmt.Channels, bits, isFloat, fmt.BlockAlign, gain, _ring, _ringPos);
-        if (bytes > 0) Interlocked.Exchange(ref _lastAudio, Now);
-    }
-
-    private void Tick()
-    {
-        // timer callbacks can overlap when one runs long; they would share _last, so a late tick is skipped
-        if (Interlocked.Exchange(ref _ticking, 1) == 1) return;
-        try
-        {
-            // stop when no panel asked for a while, or the widget was removed or its page turned off since (the config
-            // walk once a second is enough for that)
-            var everySecond = ++_tickCount % Fps == 0;
-            if (Now >= Interlocked.Read(ref _wantedUntil) || (everySecond && !Shown())) { Stop(); return; }
-            // loopback stays on the device it was opened on: follow the user to a new default output (speakers to
-            // headphones), or the bars would sit flat while the new device plays
-            if (everySecond && DefaultOutputId() is { } id && id != _deviceId) { Stop("default output changed"); Start(); return; }
-            // WASAPI loopback delivers nothing while the computer is silent: show silence instead of the last sound
-            if (Now - Interlocked.Read(ref _lastAudio) > 250) { _frame = new int[Bands]; return; }
-            lock (_ring)
-            {
-                var start = (_ringPos - FftSize + _ring.Length) % _ring.Length;
-                for (var i = 0; i < FftSize; i++) _last[i] = _ring[(start + i) % _ring.Length];
-            }
-            _frame = Analyze(_last, _sampleRate);
-        }
-        catch (Exception ex) { log.LogDebug("spectrum: {Msg}", ex.Message); }
-        finally { Interlocked.Exchange(ref _ticking, 0); }
-    }
-
-    public void Dispose() => Stop();
-#else
     // Linux: the default output's monitor through parec, with "Show sound levels on Linux" on and on PipeWire only, under
     // the same rules as the level meters (#792): the monitor is the source listed as "Monitor of Sink" of the default
     // output (never guessed from a name), and the capture carries node.dont-reconnect and node.dont-fallback, so it is
@@ -565,5 +396,4 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
         lock (_gate) _disposed = true;
         Stop("the agent is stopping");
     }
-#endif
 }

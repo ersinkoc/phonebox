@@ -1,4 +1,3 @@
-#if !WINDOWS
 using System.Diagnostics;
 using System.Globalization;
 
@@ -317,4 +316,3 @@ internal sealed class PortableDeckNative(
         pulse?.Dispose();
     }
 }
-#endif

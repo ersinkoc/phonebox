@@ -89,11 +89,7 @@ public static class PhoneDeviceSetup
 
     /// <summary>The names of the active playback devices.</summary>
     public static IReadOnlyList<string> PlaybackDevices() =>
-#if WINDOWS
-        WasapiPcmOutput.PlaybackDeviceNames();
-#else
         [];
-#endif
 
     private static string Sha256Of(string path)
     {

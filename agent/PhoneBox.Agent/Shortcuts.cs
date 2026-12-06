@@ -23,12 +23,8 @@ public static class Shortcuts
 
     private static void PlatformLock()
     {
-#if WINDOWS
-        LockWorkStation();
-#else
         if (OperatingSystem.IsMacOS()) Unix("pmset", "displaysleepnow");
         else if (Sh.Run("loginctl", "lock-session") is null) Unix("xdg-screensaver", "lock");
-#endif
     }
 
     /// <returns>An error message, or null on success.</returns>
@@ -340,14 +336,6 @@ public static class Shortcuts
                     LockComputer();
                     if (cfg is not null) OnLocked?.Invoke(cfg);
                     break;
-#if WINDOWS
-                case "builtin:monitor-off":
-                    MonitorOff();
-                    break;
-                case "builtin:mute":
-                    Keys.Tap(Keys.VK_VOLUME_MUTE);
-                    break;
-#else
                 case "builtin:monitor-off":
                     if (OperatingSystem.IsMacOS()) Unix("pmset", "displaysleepnow");
                     else MonitorOffLinux();
@@ -356,7 +344,6 @@ public static class Shortcuts
                     // false: the output cannot be muted (macOS) or wpctl / pactl failed; a caller must not count it as done
                     if (!(audio ?? new AudioControl()).ToggleMute()) throw new InvalidOperationException("could not toggle mute on the current output");
                     break;
-#endif
                 default:
                     Start(sc, number);
                     break;
@@ -407,20 +394,6 @@ public static class Shortcuts
     {
         var psi = StartInfo(sc, value);
         if (TestStart.Value is { } test) { test(psi); return; }
-#if WINDOWS
-        LetTheNewWindowComeForward();
-        try
-        {
-            Process.Start(psi);
-        }
-        // a stand-in starts without arguments, so a key run with a number fails instead of dropping it
-        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 2 /* not found */ && value is null && TerminalStandIns(sc.Cmd)
-            .Select(t => Path.Combine(Environment.SystemDirectory, t == "powershell.exe" ? @"WindowsPowerShell\v1.0\powershell.exe" : t))
-            .FirstOrDefault(File.Exists) is { } alt)
-        {
-            StartStandIn(alt, sc);
-        }
-#else
         // a missing program does not throw here: .NET hands the name to xdg-open, which fails on its own
         if (value is null && TerminalStandIns(sc.Cmd, Environment.GetEnvironmentVariable("TERMINAL")) is { Length: > 0 } alts && Sh.Which(sc.Cmd) is null
             && alts.Select(Sh.Which).FirstOrDefault(p => p is not null) is { } alt)
@@ -429,7 +402,6 @@ public static class Shortcuts
             return;
         }
         Process.Start(psi);
-#endif
     }
 
     // A stand-in is a fixed program at a full path on disk: start it directly, without the shell and without arguments.
@@ -488,39 +460,6 @@ public static class Shortcuts
         return commands;
     }
 
-#if WINDOWS
-    /// <summary>
-    /// Windows keeps a program started by a background process (the agent answering the phone) behind the window in use,
-    /// flashing in the taskbar (#322). A zero-pixel mouse move makes the agent the process that received the last input,
-    /// which lets it pass the right to come forward to any process; the app, or the launcher it starts through, then
-    /// takes it when its window opens. The right ends with the user's next input.
-    /// </summary>
-    private static void LetTheNewWindowComeForward()
-    {
-        try { if (KeySender.NudgeInput()) AllowSetForegroundWindow(-1 /* ASFW_ANY */); } catch { }
-    }
-    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
-    [DllImport("user32.dll")] private static extern bool LockWorkStation();
-
-    /// <summary>
-    /// Turns the display off with one WM_SYSCOMMAND / SC_MONITORPOWER, sent to a hidden window of the agent's own.
-    /// Broadcasting it (HWND_BROADCAST) put a copy in every top-level window's queue: on a Modern Standby PC the first
-    /// copy sent the PC to standby while the others were still queued, and after the wake each window handled its copy
-    /// and turned the display off again, on and off for about a minute (#335).
-    /// </summary>
-    private static void MonitorOff()
-    {
-        var window = CreateWindowEx(0, "STATIC", "", 0x80000000 /* WS_POPUP, never shown */, 0, 0, 0, 0, 0, 0, 0, 0);
-        if (window == 0) throw new InvalidOperationException($"could not turn the display off (error {Marshal.GetLastPInvokeError()})");
-        try { SendMessage(window, 0x0112 /* WM_SYSCOMMAND */, 0xF170 /* SC_MONITORPOWER */, 2 /* off */); }
-        finally { DestroyWindow(window); }
-    }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern nint CreateWindowEx(uint exStyle, string className, string windowName, uint style,
-        int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint SendMessage(nint hWnd, uint msg, nint wParam, nint lParam);
-    [DllImport("user32.dll")] private static extern bool DestroyWindow(nint hWnd);
-#else
     private static void MonitorOffLinux()
     {
         var commands = LinuxMonitorOff(Environment.GetEnvironmentVariable);
@@ -535,21 +474,5 @@ public static class Shortcuts
     {
         if (Sh.Run(tool, args) is null && Sh.Which(tool) is null) throw new InvalidOperationException($"{tool} is not installed");
     }
-#endif
 }
 
-#if WINDOWS
-public static class Keys
-{
-    public const byte VK_VOLUME_MUTE = 0xAD;
-    public const byte VK_MEDIA_PLAY_PAUSE = 0xB3;
-
-    public static void Tap(byte vk)
-    {
-        keybd_event(vk, 0, 0, 0);
-        keybd_event(vk, 0, 2 /* KEYEVENTF_KEYUP */, 0);
-    }
-
-    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, nuint extra);
-}
-#endif

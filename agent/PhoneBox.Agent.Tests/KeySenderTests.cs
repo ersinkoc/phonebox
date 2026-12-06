@@ -81,7 +81,6 @@ public class KeySenderTests
         Assert.Equal(extended, KeySender.WinExtended(key));
     }
 
-#if !WINDOWS
     // names from ydotool 0.1.x's tables: it reads an unknown name as its first letter, so "leftctrl" would press L
     [Theory]
     [InlineData("ctrl+shift+m", "ctrl+shift+m")]
@@ -106,5 +105,4 @@ public class KeySenderTests
     [InlineData("café", false)]
     [InlineData("🦊", false)]
     public void YdotoolTypesOnlyWhatItCanTypeInFull(string text, bool ok) => Assert.Equal(ok, KeySender.YdotoolCanType(text));
-#endif
 }

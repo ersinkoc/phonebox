@@ -37,9 +37,6 @@ def main():
     csharp_codes = ', '.join(f'"{code}"' for code in ['auto', *languages])
     replace(AGENT / 'Config.cs', r'Languages = \[[^\]]+\];', f'Languages = [{csharp_codes}];')
     cultures = ['zh-Hans' if code == 'zh' else code for code in languages]
-    replace(AGENT / 'PhoneBox.Agent.csproj',
-            r'(<UseWindowsForms>true</UseWindowsForms>\n    )<SatelliteResourceLanguages>.*?</SatelliteResourceLanguages>',
-            lambda match: match[1] + f'<SatelliteResourceLanguages>{";".join(cultures)}</SatelliteResourceLanguages>')
 
     xml = ET.Element('locale-config', {'xmlns:android': 'http://schemas.android.com/apk/res/android'})
     for code in cultures:

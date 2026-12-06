@@ -46,11 +46,7 @@ public sealed class PhoneMic : BackgroundService
 
     private static Func<string, int, PcmJitterBuffer, IPcmOutput>? DefaultOutput()
     {
-#if WINDOWS
-        return (name, latency, buffer) => new WasapiPcmOutput(name, latency, buffer);
-#else
         return null;
-#endif
     }
 
     // ------------------------------------------------------------ state for the phone and the settings page
