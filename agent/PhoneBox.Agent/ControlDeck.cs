@@ -330,10 +330,13 @@ public sealed partial class ControlDeck : BackgroundService
                         ok = true;
                         foreach (var session in sessions)
                             ok = _native.Session(session.Id, value, muted) && ok;
+                        if (!ok && _native.SessionError is { } why) return new(false, why);
                         break;
                     }
                     if (!Audio().Sessions.Any(s => s.Id == id)) return new(false, "Application audio session ended");
-                    ok = _native.Session(id, value, muted); break;
+                    ok = _native.Session(id, value, muted);
+                    if (!ok && _native.SessionError is { } reason) return new(false, reason);
+                    break;
                 case "default":
                     if (op is not ("" or "all" or "media" or "communications" or "console")) return new(false, "Unknown audio role");
                     ok = _native.DefaultDevice(id, op switch { "media" => 1, "communications" => 2, "console" => 0, _ => null }); break;

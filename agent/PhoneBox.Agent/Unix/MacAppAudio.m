@@ -12,28 +12,42 @@
 #include <libproc.h>
 #include <stdatomic.h>
 
+// A running tap: one application captured and played back on one output.
 typedef struct {
-    pid_t pid;
     AudioObjectID tap;
     AudioObjectID aggregate;
     AudioDeviceIOProcID proc;
     _Atomic float gain;
     _Atomic float peak; // loudest input sample since the last listing, before the gain
-    float level;   // 0-1 as the user set it
-    int muted;
-    char output[256]; // the output UID the aggregate plays on
+    char output[256];   // the output UID the aggregate plays on
 } PBTap;
 
+// What the user asked for, per process id: @[level 0-1, muted]. It outlives the tap, so an application that briefly
+// lets go of its audio, or an output change whose new tap cannot be made at once, keeps its level and gets a tap again.
+static NSMutableDictionary<NSNumber *, NSArray<NSNumber *> *> *gWanted;
 static NSMutableDictionary<NSNumber *, NSValue *> *gTaps;
 static dispatch_queue_t gQueue;
 static NSLock *gLock;
 
+static void SyncAllLocked(void);
+
 static void Init(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        gWanted = [NSMutableDictionary new];
         gTaps = [NSMutableDictionary new];
         gLock = [NSLock new];
         gQueue = dispatch_queue_create("phonebox.app-audio", DISPATCH_QUEUE_SERIAL);
+        // a new output, or an application gaining or losing its audio client: move or remake the taps at once, not only
+        // when the phone next asks (with no panel open nobody asks, and a tapped application would stay silent)
+        AudioObjectPropertyListenerBlock sync = ^(UInt32 count, const AudioObjectPropertyAddress *addresses) {
+            (void)count; (void)addresses;
+            @autoreleasepool { [gLock lock]; SyncAllLocked(); [gLock unlock]; }
+        };
+        AudioObjectPropertyAddress output = {kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+        AudioObjectPropertyAddress processes = {kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+        AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &output, gQueue, sync);
+        AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &processes, gQueue, sync);
     });
 }
 
@@ -109,6 +123,7 @@ static NSString *AppName(pid_t pid, NSString *bundle) {
 static void Destroy(PBTap *t) {
     if (t->aggregate) {
         if (t->proc) {
+            // stopping from outside the IOProc waits for a running cycle to finish, so freeing t below is safe
             AudioDeviceStop(t->aggregate, t->proc);
             AudioDeviceDestroyIOProcID(t->aggregate, t->proc);
         }
@@ -120,15 +135,12 @@ static void Destroy(PBTap *t) {
 
 static float Gain(float level, int muted) { return muted ? 0.f : level * level; } // a squared fader feels even across its travel
 
-static PBTap *Create(pid_t pid, NSString *output, OSStatus *error) {
-    AudioObjectID process = ProcessObjectFor(pid);
-    if (process == 0) { *error = 'npro'; return NULL; }
+static PBTap *Create(AudioObjectID process, pid_t pid, NSString *output, OSStatus *error) {
     CATapDescription *desc = [[CATapDescription alloc] initStereoMixdownOfProcesses:@[@(process)]];
     desc.muteBehavior = CATapMutedWhenTapped;
     desc.privateTap = YES;
     desc.name = @"PhoneDeck app volume";
     PBTap *t = calloc(1, sizeof(PBTap));
-    t->pid = pid;
     strlcpy(t->output, output.UTF8String, sizeof t->output);
     if ((*error = AudioHardwareCreateProcessTap(desc, &t->tap)) != noErr) { t->tap = 0; Destroy(t); return NULL; }
     NSDictionary *agg = @{
@@ -143,7 +155,9 @@ static PBTap *Create(pid_t pid, NSString *output, OSStatus *error) {
     };
     if ((*error = AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)agg, &t->aggregate)) != noErr) { t->aggregate = 0; Destroy(t); return NULL; }
     PBTap *self = t;
-    *error = AudioDeviceCreateIOProcIDWithBlock(&t->proc, t->aggregate, gQueue,
+    // no dispatch queue: the block runs on the device's own real-time IO thread, one per tap, so several tapped
+    // applications never wait on each other
+    *error = AudioDeviceCreateIOProcIDWithBlock(&t->proc, t->aggregate, NULL,
         ^(const AudioTimeStamp *now, const AudioBufferList *in, const AudioTimeStamp *inTime, AudioBufferList *out, const AudioTimeStamp *outTime) {
             float gain = atomic_load_explicit(&self->gain, memory_order_relaxed);
             // the tap delivers interleaved float stereo; the output may have any channel count, interleaved or not
@@ -172,68 +186,92 @@ static PBTap *Create(pid_t pid, NSString *output, OSStatus *error) {
     return t;
 }
 
+static void DropTapLocked(NSNumber *pid) {
+    NSValue *v = gTaps[pid];
+    if (!v) return;
+    [gTaps removeObjectForKey:pid];
+    Destroy(v.pointerValue);
+}
+
+static BOOL ProcessGone(pid_t pid) { return kill(pid, 0) == -1 && errno == ESRCH; }
+
+// Brings one process's tap in line with what was asked: a tap on the current output with the wanted gain, or none.
+// A process with no audio object right now keeps its wish and gets a tap when it plays again.
+static OSStatus SyncLocked(NSNumber *pid, NSString *output) {
+    NSArray<NSNumber *> *want = gWanted[pid];
+    if (!want || ProcessGone(pid.intValue)) { [gWanted removeObjectForKey:pid]; DropTapLocked(pid); return want ? 'npro' : noErr; }
+    float level = want[0].floatValue; int muted = want[1].intValue;
+    PBTap *t = [gTaps[pid] pointerValue];
+    if (t && (!output || strcmp(t->output, output.UTF8String) == 0)) { atomic_store(&t->gain, Gain(level, muted)); return noErr; }
+    if (!output) return 'nout';
+    AudioObjectID process = ProcessObjectFor(pid.intValue);
+    if (process == 0) { DropTapLocked(pid); return 'npro'; }
+    DropTapLocked(pid); // made on an output that is no longer the current one
+    OSStatus error = noErr;
+    if (!(t = Create(process, pid.intValue, output, &error))) return error;
+    atomic_store(&t->gain, Gain(level, muted));
+    gTaps[pid] = [NSValue valueWithPointer:t];
+    return noErr;
+}
+
+static void SyncAllLocked(void) {
+    NSString *output = DefaultOutputUID();
+    for (NSNumber *pid in gWanted.allKeys) SyncLocked(pid, output);
+}
+
 // Recording what an application plays needs the "System Audio Recording" permission. Without it a tap delivers silence
 // while still muting the application, so no tap is made until it is granted. TCC has no public call for this service;
-// these are the ones Apple's own tools use, looked up at run time so a missing symbol only reports "unknown".
+// these are the ones Apple's own tools use, looked up at run time.
 static CFStringRef const AudioCapture = CFSTR("kTCCServiceAudioCapture");
 
-/// 0 granted, 1 denied, 2 not asked yet (or unknown).
-int32_t pb_app_audio_permission(void) {
-    static int (*preflight)(CFStringRef, CFDictionaryRef);
+static void *Tcc(const char *symbol) {
+    static void *tcc;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        void *tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW);
-        if (tcc) preflight = dlsym(tcc, "TCCAccessPreflight");
-    });
-    if (!preflight) return 2;
+    dispatch_once(&once, ^{ tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW); });
+    return tcc ? dlsym(tcc, symbol) : NULL;
+}
+
+/// 0 granted, 1 denied, 2 not asked yet, 3 cannot be checked (the private call is gone: taps are allowed, and macOS
+/// decides).
+int32_t pb_app_audio_permission(void) {
+    int (*preflight)(CFStringRef, CFDictionaryRef) = Tcc("TCCAccessPreflight");
+    if (!preflight) return 3;
     int r = preflight(AudioCapture, NULL);
     return r == 0 ? 0 : r == 1 ? 1 : 2;
 }
 
 /// Asks for the permission (macOS shows its prompt once); the answer arrives later, so this does not wait for it.
 void pb_app_audio_request_permission(void) {
-    static void (*request)(CFStringRef, CFDictionaryRef, void (^)(BOOL));
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        void *tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW);
-        if (tcc) request = dlsym(tcc, "TCCAccessRequest");
-    });
+    void (*request)(CFStringRef, CFDictionaryRef, void (^)(BOOL)) = Tcc("TCCAccessRequest");
     if (request) request(AudioCapture, NULL, ^(BOOL granted) { (void)granted; });
 }
 
 /// Sets an application's level: volume 0-100 and mute. 0 on success, otherwise a Core Audio status (or 'npro' when the
-/// process has no audio object, 'nout' with no output, 'perm' without the recording permission).
+/// process has no audio object, 'nout' with no output, 'perm' without the recording permission: the caller asks for it).
 int32_t pb_app_audio_set(int32_t pid, int32_t volume, int32_t muted) {
     @autoreleasepool {
         Init();
         float level = (float)MAX(0, MIN(100, volume)) / 100.f;
+        NSNumber *key = @(pid);
         [gLock lock];
         @try {
-            NSValue *existing = gTaps[@(pid)];
-            PBTap *t = existing ? existing.pointerValue : NULL;
-            if (level >= 1.f && !muted) {
-                if (t) { [gTaps removeObjectForKey:@(pid)]; Destroy(t); }
-                return 0;
-            }
-            if (!t && pb_app_audio_permission() != 0) { pb_app_audio_request_permission(); return 'perm'; }
-            NSString *output = DefaultOutputUID();
-            if (!output) return 'nout';
-            if (t && strcmp(t->output, output.UTF8String) != 0) { [gTaps removeObjectForKey:@(pid)]; Destroy(t); t = NULL; }
-            if (!t) {
-                OSStatus error = noErr;
-                t = Create(pid, output, &error);
-                if (!t) return error;
-                gTaps[@(pid)] = [NSValue valueWithPointer:t];
-            }
-            t->level = level;
-            t->muted = muted != 0;
-            atomic_store(&t->gain, Gain(level, t->muted));
-            return 0;
+            if (level >= 1.f && !muted) { [gWanted removeObjectForKey:key]; DropTapLocked(key); return 0; }
+            int permission = gTaps[key] ? 0 : pb_app_audio_permission();
+            if (permission == 1 || permission == 2) return 'perm';
+            NSArray *before = gWanted[key];
+            gWanted[key] = @[@(level), @(muted ? 1 : 0)];
+            OSStatus error = SyncLocked(key, DefaultOutputUID());
+            if (error != noErr) { if (before) gWanted[key] = before; else [gWanted removeObjectForKey:key]; }
+            return error;
         } @finally { [gLock unlock]; }
     }
 }
 
-/// Writes the processes playing audio (and every tapped one) as tab-separated lines
+static NSString *Field(NSString *s) {
+    return [[s stringByReplacingOccurrencesOfString:@"\t" withString:@" "] stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+}
+
+/// Writes the processes playing audio (and every one with a level set) as tab-separated lines
 /// "pid\tvolume\tmuted\tactive\tpeak\tname\tbundle" (peak 0-1, of a tapped app only)
 /// into buf. Returns the bytes needed (call again with a larger buffer when it exceeds size), or -1.
 int32_t pb_app_audio_list(char *buf, int32_t size) {
@@ -242,35 +280,23 @@ int32_t pb_app_audio_list(char *buf, int32_t size) {
         NSMutableString *s = [NSMutableString string];
         [gLock lock];
         @try {
+            SyncAllLocked();
             NSMutableSet *seen = [NSMutableSet set];
-            NSString *output = DefaultOutputUID();
             for (NSNumber *n in ProcessObjects()) {
                 AudioObjectID obj = n.unsignedIntValue;
                 pid_t pid = ProcessPid(obj);
                 if (pid <= 0 || pid == getpid() || [seen containsObject:@(pid)]) continue;
-                PBTap *t = [gTaps[@(pid)] pointerValue];
+                NSArray<NSNumber *> *want = gWanted[@(pid)];
                 BOOL running = RunningOutput(obj);
-                if (!running && !t) continue;
-                // the output changed since the tap was made: move it, or the app would go silent
-                if (t && output && strcmp(t->output, output.UTF8String) != 0) {
-                    float level = t->level; int muted = t->muted;
-                    [gTaps removeObjectForKey:@(pid)]; Destroy(t); t = NULL;
-                    OSStatus error = noErr;
-                    if ((t = Create(pid, output, &error))) {
-                        t->level = level; t->muted = muted; atomic_store(&t->gain, Gain(level, muted));
-                        gTaps[@(pid)] = [NSValue valueWithPointer:t];
-                    }
-                }
+                if (!running && !want) continue;
                 [seen addObject:@(pid)];
-                NSString *bundle = BundleID(obj) ?: @"";
-                NSString *name = AppName(pid, bundle) ?: bundle;
-                name = [[name stringByReplacingOccurrencesOfString:@"\t" withString:@" "] stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
-                float peak = t ? atomic_exchange(&t->peak, 0.f) * Gain(t->level, t->muted) : 0.f;
-                [s appendFormat:@"%d\t%d\t%d\t%d\t%.4f\t%@\t%@\n", pid, t ? (int)lroundf(t->level * 100) : 100, t ? t->muted : 0, running ? 1 : 0, MIN(peak, 1.f), name, bundle];
+                PBTap *t = [gTaps[@(pid)] pointerValue];
+                float level = want ? want[0].floatValue : 1.f; int muted = want ? want[1].intValue : 0;
+                NSString *bundle = Field(BundleID(obj) ?: @"");
+                NSString *name = Field(AppName(pid, bundle) ?: bundle);
+                float peak = t ? atomic_exchange(&t->peak, 0.f) * Gain(level, muted) : 0.f;
+                [s appendFormat:@"%d\t%d\t%d\t%d\t%.4f\t%@\t%@\n", pid, (int)lroundf(level * 100), muted, running ? 1 : 0, MIN(peak, 1.f), name, bundle];
             }
-            // a tapped process that ended: drop its tap
-            for (NSNumber *pid in gTaps.allKeys)
-                if (![seen containsObject:pid]) { Destroy([gTaps[pid] pointerValue]); [gTaps removeObjectForKey:pid]; }
         } @finally { [gLock unlock]; }
         const char *utf8 = s.UTF8String;
         int32_t need = (int32_t)strlen(utf8);
@@ -279,13 +305,13 @@ int32_t pb_app_audio_list(char *buf, int32_t size) {
     }
 }
 
-/// Removes every tap, so every application plays on its normal path again.
+/// Removes every tap and every level set, so every application plays on its normal path again.
 void pb_app_audio_reset(void) {
     @autoreleasepool {
         Init();
         [gLock lock];
-        for (NSValue *v in gTaps.allValues) Destroy(v.pointerValue);
-        [gTaps removeAllObjects];
+        for (NSNumber *pid in gTaps.allKeys) DropTapLocked(pid);
+        [gWanted removeAllObjects];
         [gLock unlock];
     }
 }

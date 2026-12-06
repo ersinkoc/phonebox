@@ -82,6 +82,9 @@ internal interface IDeckNative : IDisposable
     bool? MicrophoneMuted(string id) => Audio().Devices.FirstOrDefault(d => d.Id == id && d.Direction == "input")?.Muted;
     bool Device(string id, int? volume, bool? muted, int? channel = null);
     bool Session(string id, int? volume, bool? muted);
+    /// <summary>Why the last <see cref="Session"/> change was refused, when the backend can say (a missing macOS
+    /// permission), so the phone shows that instead of a generic failure; null after a change that worked.</summary>
+    string? SessionError => null;
     bool DefaultDevice(string id, int? role = null);
     /// <summary>Whether this backend moves applications between outputs itself (pactl on Linux); on Windows routing goes
     /// through SoundVolumeView instead.</summary>

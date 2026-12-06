@@ -6,11 +6,12 @@ public sealed class PortableAppVolumeTests
 {
     private sealed class FakeAppAudio(params AppAudioEntry[] entries) : IAppAudio
     {
+        public Exception? ListFailure { get; set; }
         public List<AppAudioEntry> Entries { get; } = [.. entries];
         public List<(int Pid, int Volume, bool Muted)> Sets { get; } = [];
         public string? Failure { get; set; }
         public int Resets { get; private set; }
-        public IReadOnlyList<AppAudioEntry> List() => Entries;
+        public IReadOnlyList<AppAudioEntry> List() => ListFailure is { } e ? throw e : Entries;
         public string? Set(int pid, int volume, bool muted) { Sets.Add((pid, volume, muted)); return Failure; }
         public void Reset() => Resets++;
     }
@@ -104,8 +105,59 @@ public sealed class PortableAppVolumeTests
     {
         if (!OperatingSystem.IsMacOS() || !MacAppAudio.Supported) return;
         var apps = new MacAppAudio();
+        // only the listing: a level change could ask macOS for the recording permission and show its prompt mid-test
         Assert.All(apps.List(), e => Assert.True(e.Pid > 0 && e.Pid != Environment.ProcessId));
-        // no such process: refused (for want of the permission, or of the process), and no tap is made
-        Assert.NotNull(apps.Set(int.MaxValue, 50, false));
+    }
+
+    [Fact]
+    public void ARefusedChangeKeepsWhyItFailedUntilTheNextChange()
+    {
+        using var media = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var apps = new FakeAppAudio(new AppAudioEntry(412, 100, false, true, 0, "Spotify", "com.spotify.client")) { Failure = "Allow it" };
+        using var native = Native(apps, media);
+
+        Assert.False(native.Session("pid:412", 50, null));
+        Assert.Equal("Allow it", ((IDeckNative)native).SessionError);
+
+        apps.Failure = null;
+        Assert.True(native.Session("pid:412", 50, null));
+        Assert.Null(((IDeckNative)native).SessionError);
+    }
+
+    [Fact]
+    public void AFailingApplicationListingLeavesTheMasterVolume()
+    {
+        using var media = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var apps = new FakeAppAudio { ListFailure = new DllNotFoundException("PhoneBoxPasteboard") };
+        using var native = Native(apps, media);
+
+        var audio = native.Audio();
+
+        Assert.True(audio.Available);
+        Assert.Single(audio.Devices);
+        Assert.Empty(audio.Sessions);
+        Assert.False(native.Session("pid:412", 50, null));
+    }
+
+    [Fact]
+    public async Task TheDeckShowsWhyAnApplicationChangeWasRefused()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pb-appvol-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            using var media = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+            var apps = new FakeAppAudio(new AppAudioEntry(412, 100, false, true, 0, "Spotify", "com.spotify.client")) { Failure = "Allow System Audio Recording" };
+            var path = Path.Combine(dir, "config.json");
+            File.WriteAllText(path, "{}");
+            var deck = new ControlDeck(new ConfigStore(path), Native(apps, media), NullLogger<ControlDeck>.Instance);
+
+            var app = await deck.Act("session", "application:spotify", null, 40, null, null, CancellationToken.None);
+            var one = await deck.Act("session", "pid:412", null, 40, null, null, CancellationToken.None);
+
+            Assert.Equal((false, "Allow System Audio Recording"), (app.Ok, app.Error));
+            Assert.Equal((false, "Allow System Audio Recording"), (one.Ok, one.Error));
+        }
+        finally { Directory.Delete(dir, true); }
     }
 }

@@ -23,9 +23,21 @@ internal sealed class PortableDeckNative(
 
     private const string SessionPrefix = "pid:";
 
-    private IReadOnlyList<DeckSession> Sessions() => apps is null ? [] : [.. apps.List().Select(e =>
+    private IReadOnlyList<DeckSession> Sessions() => [.. ListApplications().Select(e =>
         new DeckSession(SessionPrefix + e.Pid.ToString(CultureInfo.InvariantCulture), e.Name, e.Pid, "default", e.Volume, e.Muted, e.Peak,
             e.BundleId, e.Active))];
+
+    /// <summary>The applications playing, or none when the native listing fails (a missing or stale native library):
+    /// the master volume must still work.</summary>
+    private IReadOnlyList<AppAudioEntry> ListApplications()
+    {
+        if (apps is null) return [];
+        try { return apps.List(); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or InvalidOperationException)
+        { return []; }
+    }
+
+    public string? SessionError { get; private set; }
     public bool? MicrophoneMuted(string id) =>
         Audio().Devices.FirstOrDefault(d => d.Id == id && d.Direction == "input")?.Muted;
     public bool Device(string id, int? volume, bool? muted, int? channel = null)
@@ -37,10 +49,12 @@ internal sealed class PortableDeckNative(
     /// <summary>One application's volume and mute; what is not given stays as it is.</summary>
     public bool Session(string id, int? volume, bool? muted)
     {
+        SessionError = null;
         if (apps is null || !id.StartsWith(SessionPrefix, StringComparison.Ordinal)
             || !int.TryParse(id.AsSpan(SessionPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var pid)) return false;
-        if (apps.List().FirstOrDefault(e => e.Pid == pid) is not { } current) return false;
-        return apps.Set(pid, volume ?? current.Volume, muted ?? current.Muted) is null;
+        if (ListApplications().FirstOrDefault(e => e.Pid == pid) is not { } current) return false;
+        SessionError = apps.Set(pid, volume ?? current.Volume, muted ?? current.Muted);
+        return SessionError is null;
     }
     public bool DefaultDevice(string id, int? role = null) => false;
     public bool CanRouteApplications => false;

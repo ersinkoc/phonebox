@@ -31,6 +31,7 @@ internal sealed class MacAppAudio : IAppAudio
     [DllImport(Native, EntryPoint = "pb_app_audio_list")] private static extern int NativeList(byte[]? buffer, int size);
     [DllImport(Native, EntryPoint = "pb_app_audio_set")] private static extern int NativeSet(int pid, int volume, int muted);
     [DllImport(Native, EntryPoint = "pb_app_audio_reset")] private static extern void NativeReset();
+    [DllImport(Native, EntryPoint = "pb_app_audio_request_permission")] private static extern void NativeRequestPermission();
 
     /// <summary>Process taps exist from macOS 14.2.</summary>
     public static bool Supported => OperatingSystem.IsMacOSVersionAtLeast(14, 2);
@@ -52,13 +53,20 @@ internal sealed class MacAppAudio : IAppAudio
     public string? Set(int pid, int volume, bool muted) => NativeSet(pid, Math.Clamp(volume, 0, 100), muted ? 1 : 0) switch
     {
         0 => null,
-        Permission => "Allow PhoneDeck under System Settings > Privacy & Security > Screen & System Audio Recording (System Audio Recording Only)",
+        // macOS shows its prompt once; after a "Don't Allow" only System Settings can grant it
+        Permission => RequestPermission("Allow PhoneDeck under System Settings > Privacy & Security > Screen & System Audio Recording (System Audio Recording Only)"),
         NoProcess => "Application audio session ended",
         NoOutput => "No audio output",
         var status => $"Core Audio error {status}",
     };
 
     public void Reset() => NativeReset();
+
+    private static string RequestPermission(string message)
+    {
+        NativeRequestPermission();
+        return message;
+    }
 
     /// <summary>The native listing: one "pid, volume, muted, active, peak, name, bundle id" line per application, tab-separated.</summary>
     internal static IReadOnlyList<AppAudioEntry> Parse(string text)
