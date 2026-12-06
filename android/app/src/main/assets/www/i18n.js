@@ -9404,7 +9404,6 @@
       's.opencode.shareSessionTitles': 'Εμφάνιση των τίτλων συνεδριών OpenCode στο τηλέφωνο (το OpenCode τους βγάζει από τη συνομιλία)',
     },
     vi: {
-      's.idx.more': 'Tất cả các mục',
       's.idx.nav': 'Cài đặt',
       's.idx.filter': 'Lọc cài đặt',
       's.idx.empty': 'Không có cài đặt nào khớp',
@@ -9899,7 +9898,6 @@
       's.mqtt.hint': 'Agent giữ kết nối. Điện thoại không bao giờ nhận được địa chỉ, tên người dùng, mật khẩu hay các topic của broker. Broker có thể nằm trên internet, khi đó nó sẽ thấy địa chỉ của máy tính này cùng các topic bạn đăng ký và xuất bản tới. Agent chỉ xuất bản các hành động bên dưới, khi một widget MQTT được phép điều khiển chúng yêu cầu; last will, nếu bạn đặt, sẽ do broker xuất bản khi kết nối bị mất.',
       's.mqtt.subs': 'Các đăng ký',
       's.mqtt.subsHint': 'Mỗi hàng đưa các tin nhắn của một topic vào một giá trị đã đẩy, giá trị này hiện trong widget Giá trị đã đẩy và các quy tắc có thể dùng. Một topic có thể chứa + (một cấp) và # (mọi thứ bên dưới, ở cấp cuối cùng); mọi tin nhắn khớp với nó đều cập nhật cùng một khóa, tối đa một lần mỗi giây (tin nhắn cuối cùng thắng). Một trường JSON như sensor.temp chọn một giá trị từ một tin nhắn JSON; để trống = toàn bộ tin nhắn. Tối đa 32 hàng.',
-      's.mqtt.subBad': 'Hàng này không được lưu: nó cần một topic và một khóa. Topic chỉ có thể dùng + và # dưới dạng cấp nguyên vẹn (không dùng ), và khóa gồm 1 đến 64 chữ cái, chữ số, . _ hoặc - mà không hàng nào khác sử dụng.',
       's.mqtt.actions': 'Hành động',
       's.mqtt.actionsHint': 'Các nút, công tắc và thanh trượt mà một widget MQTT có thể hiển thị. Topic và tin nhắn của chúng ở lại trên máy tính này: điện thoại chỉ gửi ID của một hành động (thanh trượt gửi kèm số của nó, giữ trong phạm vi), và chỉ từ một widget MQTT có liệt kê hành động đó và đã bật “Allow MQTT actions from the phone”. Một công tắc gửi tin nhắn tắt khi giá trị của khóa trạng thái của nó đang bật, và gửi tin nhắn bật trong trường hợp còn lại; một thanh trượt đặt số của nó vào vị trí của {value}. Hỏi trước được bật cho các hành động mới: khi đó điện thoại cần chạm thêm một lần nữa. Tối đa 32.',
       's.mqtt.actionId': 'ID',
@@ -10381,7 +10379,6 @@
       's.r.onlyWhileGoto': 'Chỉ trong lúc điều kiện đúng (rồi quay lại trang trước)',
       's.r.onlyWhileShortcut': 'Chỉ trong lúc điều kiện đúng (phím tắt bật/tắt sẽ tắt lại)',
       's.r.onlyWhileValue': 'Chỉ trong lúc điều kiện đúng (rồi xóa giá trị)',
-      's.r.onlyWhileNight': 'Chỉ trong lúc điều kiện đúng (rồi màn hình ban đêm tắt)',
       's.r.pickPage': '— chọn một trang —',
       's.r.pickShortcut': '— chọn một phím tắt —',
       's.r.namePlaceholder': 'Tên (hiện trong thông báo)',
