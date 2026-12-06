@@ -22,6 +22,13 @@ if (args.Contains("--print-install-dir"))
         Environment.ExitCode = 1;
         return;
     }
+    // the local port for setup (#682): --write-port and --save-port (see InstallerPort.cs)
+    if (InstallerPort.Run(args, configPath, defaultConfig: !args.Contains("--config")) is { } portError)
+    {
+        Console.Error.WriteLine(portError);
+        Environment.ExitCode = 1;
+        return;
+    }
     Console.WriteLine(AppPaths.InstallDir);
     return;
 }
