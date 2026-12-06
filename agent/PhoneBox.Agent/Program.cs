@@ -37,7 +37,7 @@ if (!firstInstance)
 {
     // the installed agent listens on the port it started on: a port saved since then waits for its restart (#682)
     var running = endpoint.FromArgument ? endpoint
-        : endpoint with { Port = HookPorts.ReadPort(Path.Combine(configDir, HookPorts.LastPortFile)) ?? endpoint.Port };
+        : endpoint with { Port = HookPorts.ReadPort(Path.Combine(configDir, HookPorts.RunningPortFile)) ?? endpoint.Port };
     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(running.SettingsUrl) { UseShellExecute = true }); } catch { }
     return;
 }
@@ -1612,10 +1612,14 @@ app.MapDelete("/api/settings/shortcut-icon", (string id, HttpRequest req, Config
 app.Lifetime.ApplicationStarted.Register(() =>
     app.Logger.LogInformation("PhoneBox agent {Version} ready on http://127.0.0.1:{Port}, phone USB port {UsbPort} (config: {Path})",
         AppPaths.Version, Port, usb.Port, configPath));
-// after a port change the AI agents' hooks still post to the old port: move them (#682). A development agent never does.
+// a second launch opens the installed agent's port; after a port change the AI agents' hooks still post to the old one:
+// move them (#682). A development agent does neither.
 if (!endpoint.FromArgument)
+{
+    app.Lifetime.ApplicationStarted.Register(() => HookPorts.NoteRunningPort(configDir, Port, app.Logger));
     app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() =>
         HookPorts.Move(configDir, Port, HookPorts.Kinds(configStore.Get()), app.Logger)));
+}
 if (lanPortProblem is not null)
     app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogWarning(
         "Wi-Fi is off: port {LanPort} could not be opened ({Problem}). Choose another port in Settings › Wi-Fi{Hint}",

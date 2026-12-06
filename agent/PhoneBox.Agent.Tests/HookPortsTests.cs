@@ -290,6 +290,22 @@ public sealed class HookPortsTests : IDisposable
     }
 
     [Fact]
+    public void TheRunningPortIsNotedAlsoWhenTheMoveCannotGoOn()
+    {
+        var running = Path.Combine(_dir, HookPorts.RunningPortFile);
+        File.WriteAllText(LastPort, "8765");
+        Directory.CreateDirectory(OldPorts); // there, but not readable as a file
+        HookPorts.NoteRunningPort(_dir, 18765, NullLogger.Instance);
+        Move(18765, Kind(() => []));
+        // a second launch opens the port the agent runs on; the move keeps its records for a later start
+        Assert.Equal(18765, HookPorts.ReadPort(running));
+        Assert.Equal(8765, HookPorts.ReadPort(LastPort));
+
+        HookPorts.NoteRunningPort(_dir, 18766, NullLogger.Instance);
+        Assert.Equal(18766, HookPorts.ReadPort(running));
+    }
+
+    [Fact]
     public void AWriteThatFailsLeavesTheEarlierPortsWhole()
     {
         File.WriteAllText(LastPort, "18765");

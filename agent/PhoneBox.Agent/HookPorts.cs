@@ -11,7 +11,13 @@ namespace PhoneBox.Agent;
 /// </summary>
 internal static class HookPorts
 {
-    /// <summary>Next to the settings file: the port the installed agent last started on. A second launch opens it.</summary>
+    /// <summary>Next to the settings file: the port the installed agent runs on. A second launch opens it (a port saved
+    /// since waits for the restart). Written at each start whatever becomes of the hooks' move, which leaves its own
+    /// records as they are when it cannot go on.</summary>
+    internal const string RunningPortFile = "running-port";
+
+    /// <summary>Next to the settings file: the port the hooks were last moved from, the one the installed agent last
+    /// started on.</summary>
     internal const string LastPortFile = "last-port";
 
     /// <summary>Next to the settings file, while hooks may still post to them: the ports the agent started on before, one
@@ -63,6 +69,20 @@ internal static class HookPorts
     internal static void CheckRecord(string installsPath)
     {
         if (WslHookInstalls.ReadRecord(installsPath, out _) is { } error) throw new IOException(error);
+    }
+
+    /// <summary>Notes the port the installed agent runs on in <see cref="RunningPortFile"/>.</summary>
+    internal static void NoteRunningPort(string configDir, int port, ILogger log)
+    {
+        var path = Path.Combine(configDir, RunningPortFile);
+        try
+        {
+            if (ReadPort(path) != port) WriteWhole(path, port.ToString(CultureInfo.InvariantCulture));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning("Could not note the agent's port in {Path}: {Error}", path, ex.Message);
+        }
     }
 
     internal static void Move(string configDir, int port, IReadOnlyList<Kind> kinds, ILogger log)
