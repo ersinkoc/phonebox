@@ -569,3 +569,19 @@ test('the index prints a value only for the paths it allows', async ({ page }) =
     expect(allowed, row.slug + ' prints "' + row.text + '" and its path is not in the list').toContain(row.path);
   }
 });
+
+test('undoing a website name edit keeps the saved id', async ({ page }) => {
+  const site = { id: 'status-2', name: 'Status', url: 'https://status.example' };
+  await seed(page, { display: { language: 'en' }, websites: { enabled: true, everySec: 60, sites: [site] }, pages: [], night: { enabled: false }, rules: [], shortcuts: [] });
+  await page.goto('/settings/#s/connections/websites');
+  const name = page.locator('.website-site input[aria-label="Name"]');
+  await expect(name).toHaveValue('Status');
+  await name.fill('Other');
+  await name.fill('Status');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.reload();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config') || '{}').websites?.sites?.[0]);
+  expect(saved?.id).toBe('status-2');
+  expect(saved?.name).toBe('Status');
+});
