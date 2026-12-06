@@ -738,6 +738,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.wifi.port": "埠",
       "s.wifi.pair": "透過 Wi-Fi 配對手機",
       "s.wifi.newKey": "重新生成金鑰（取消配對）",
+      "s.localPort.title": "本機埠",
+      "s.localPort.lead": "此頁面與本機 API 的位址：127.0.0.1 的這個埠，預設為 8765。只有在其他程式需要 8765 時才變更。新的埠會在重新啟動後生效：此頁面之後會在新位址開啟，已安裝的 AI 代理程式掛鉤也會跟著更新。Spotify 的重新導向位址包含埠號：也請在你的 Spotify 應用程式中變更。手機不受影響。",
       "s.updates.title": "更新",
       "s.updates.auto": "自動安裝新版本",
       "s.updates.check": "立即檢查",

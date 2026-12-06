@@ -32,6 +32,11 @@ public sealed class AgentConfig
     internal static bool IsNetworkSerial(string serial) =>
         serial.Contains(':') || serial.EndsWith("._tcp", StringComparison.OrdinalIgnoreCase);
     public string? AdbPath { get; set; }
+    /// <summary>
+    /// The local port of the settings page and the local API (#682), read once at start (AgentEndpoint.SavedPort), so a
+    /// change applies after a restart. Not for the phone: USB maps the phone's 8765 to the agent, Wi-Fi has its own port.
+    /// </summary>
+    public int Port { get; set; } = AgentEndpoint.DefaultPort;
     public int LibreHardwareMonitorPort { get; set; } = DefaultLibreHardwareMonitorPort;
     /// <summary>
     /// Read NVIDIA cards through nvidia-smi (on by default). Off, nvidia-smi is never started, and LibreHardwareMonitor
@@ -1259,6 +1264,7 @@ public sealed partial class ConfigStore(string path)
     /// <summary>Fills in defaults: builds pages from templates, migrates old pages, generates unique ids.</summary>
     private static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
     {
+        if (!AgentEndpoint.Valid(c.Port)) c.Port = AgentEndpoint.DefaultPort;
         if (c.LibreHardwareMonitorPort is < 1 or > 65535)
             c.LibreHardwareMonitorPort = AgentConfig.DefaultLibreHardwareMonitorPort;
         c.Weather ??= new();

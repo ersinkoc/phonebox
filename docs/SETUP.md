@@ -177,6 +177,14 @@ Update a portable copy manually. Wi-Fi pairing below works without Android USB d
 
 The settings are at <http://127.0.0.1:8765>, on Windows also from the tray icon.
 
+**Another port than 8765.** If another program needs port 8765, choose another one under
+*Settings › System › Local port*, click **Save**, then **Restart to apply**: the settings page then opens at the new
+address, and the AI agent hooks you installed (Claude Code, Codex, Cursor, WorkBuddy, Pi) are moved to it when the
+agent starts. Spotify's redirect address contains the port, so change it in your Spotify app too. The phones are not
+affected: over USB the phone keeps its own port 8765, and Wi-Fi has its own port. When 8765 is already taken and the
+agent can't start to show its settings, set `"port"` in `config.json` in the settings folder (see the table above)
+and start it again.
+
 ### Other ways to install
 
 - **Manual download**: the [release](https://github.com/ersinkoc/phonebox/releases/latest) has the signed Android

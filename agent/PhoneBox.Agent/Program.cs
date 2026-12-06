@@ -4,7 +4,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 
-var endpoint = AgentEndpoint.FromArgs(args);
+// absolute from here on: a bare file name ("--config profile.json") has no folder, and the files kept next to the
+// config (the Spotify login, backups) need one
+var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
+// the saved port (#682) is read before the lock below: a second launch opens the running agent's page with it
+var endpoint = AgentEndpoint.FromArgs(args, () => AgentEndpoint.SavedPort(configPath));
 var Port = endpoint.Port;
 string[] SameOrigins = [$"http://127.0.0.1:{Port}", $"http://localhost:{Port}"];
 
@@ -30,7 +34,7 @@ try { firstInstance = single.WaitOne(waitMs); }
 catch (AbandonedMutexException) { firstInstance = true; }
 if (!firstInstance)
 {
-    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"http://127.0.0.1:{Port}/") { UseShellExecute = true }); } catch { }
+    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(endpoint.SettingsUrl) { UseShellExecute = true }); } catch { }
     return;
 }
 
@@ -39,9 +43,6 @@ if (!firstInstance)
 using var hangupGuard = OperatingSystem.IsWindows() ? null : HangupGuard.Install(HangupGuard.HasTerminal());
 
 if (!args.Contains("--config")) AppPaths.EnsureConfig();
-// absolute from here on: a bare file name ("--config profile.json") has no folder, and the files kept next to the
-// config (the Spotify login, backups) need one
-var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
 var configDir = Path.GetDirectoryName(configPath) ?? AppPaths.ConfigDir;
 AppPaths.RestrictConfig(configPath);
 var configStore = new ConfigStore(configPath);
@@ -54,7 +55,10 @@ var lanCert = lanCfg.Enabled && lanCfg.Port != Port && lanPortProblem is null ? 
 var activeLanPort = lanCert is not null ? lanCfg.Port : (int?)null;
 // USB uses the same certificate as Wi-Fi; the agent hands its fingerprint to the app over adb (see UsbLink.cs)
 var usbCert = lanCert ?? Lan.Certificate(configDir);
-var usb = new UsbLink(UsbLink.FreeLoopbackPort(), Lan.Fingerprint(usbCert));
+var usbPort = UsbLink.FreeLoopbackPort();
+// a saved port in the system's ephemeral range could come back here once in a long while (it is not bound yet)
+while (usbPort == Port) usbPort = UsbLink.FreeLoopbackPort();
+var usb = new UsbLink(usbPort, Lan.Fingerprint(usbCert));
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -407,6 +411,9 @@ app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
     portProblem = lanPortProblem,
     hosts = Lan.Addresses(),
     fingerprint = lanCert is null ? null : Lan.Fingerprint(lanCert),
+    // a new saved local port applies at the next start too (the page then waits for it there); a development agent
+    // keeps its --port
+    localPortRestart = endpoint.FromArgument || cfg.Get().Port == Port ? (int?)null : cfg.Get().Port,
 }));
 
 app.MapGet("/api/update", (UpdateService upd, ConfigStore cfg, HttpRequest req) =>
@@ -481,6 +488,11 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
+    // a bad port would otherwise turn into 8765 without a word; one equal to the Wi-Fi port would leave Wi-Fi off
+    if (proposed is not null && !AgentEndpoint.Valid(proposed.Port))
+        return Results.BadRequest(new { error = "The local port must be between 1024 and 65535" });
+    if (proposed is not null && proposed.Port != Port && LanPortCollidesWithLocal(body, proposed.Port))
+        return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({proposed.Port})" });
     // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
     // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
     if (SettingsSecrets.Keep(proposed, cfg.Get(), body))
@@ -1592,6 +1604,10 @@ app.MapDelete("/api/settings/shortcut-icon", (string id, HttpRequest req, Config
 app.Lifetime.ApplicationStarted.Register(() =>
     app.Logger.LogInformation("PhoneBox agent {Version} ready on http://127.0.0.1:{Port}, phone USB port {UsbPort} (config: {Path})",
         AppPaths.Version, Port, usb.Port, configPath));
+// after a port change the AI agents' hooks still post to the old port: move them (#682). A development agent never does.
+if (!endpoint.FromArgument)
+    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() =>
+        HookPorts.Move(Path.Combine(configDir, HookPorts.LastPortFile), Port, HookPorts.Kinds(configStore.Get()), app.Logger)));
 if (lanPortProblem is not null)
     app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogWarning(
         "Wi-Fi is off: port {LanPort} could not be opened ({Problem}). Choose another port in Settings › Wi-Fi{Hint}",

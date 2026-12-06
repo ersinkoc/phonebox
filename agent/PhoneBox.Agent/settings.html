@@ -1273,6 +1273,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
       </div>
+      <div class="card" data-area="system">
+        <h3 data-i18n="s.localPort.title">Local port</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.localPort.lead">The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. Spotify's redirect address contains the port: change it in your Spotify app too. Phones are not affected.</p>
+        <div class="grid2">
+          <div class="field"><label for="localPort" data-i18n="s.wifi.port">Port</label><input type="number" id="localPort" min="1024" max="65535" data-bind="port" data-type="int"></div>
+        </div>
+      </div>
       <div class="card" data-status="updates.auto" data-area="system">
         <h3 data-i18n="s.updates.title">Updates</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
@@ -5709,7 +5716,7 @@ async function loadInfo() {
       : tc('No LAN or Tailscale address found');
     lanInfo = lan;
     renderLanStatus();
-    $('restartBtn').hidden = !lan.restartNeeded;
+    $('restartBtn').hidden = !lan.restartNeeded && !lan.localPortRestart;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
     const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
@@ -5987,8 +5994,14 @@ $('restartBtn').onclick = async () => {
   toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
   const started = Date.now();
+  // a new local port: the agent comes back at another address, another origin, so only whether it answers is asked
+  const moved = lanInfo?.localPortRestart;
+  const next = moved ? `${location.protocol}//${location.hostname}:${moved}/` : null;
   const wait = async () => {
-    try { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    try {
+      if (next) { await fetch(next + 'api/info', { mode: 'no-cors', cache: 'no-store' }); location.href = next; }
+      else { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    }
     catch (_) { if (Date.now() - started < 30000) setTimeout(wait, 1000); else toast(t('s.js.agentGone'), true); }
   };
   setTimeout(wait, 1500);

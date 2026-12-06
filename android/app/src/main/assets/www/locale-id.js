@@ -738,6 +738,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.wifi.port": "Port",
       "s.wifi.pair": "Pair telepon melalui Wi-Fi",
       "s.wifi.newKey": "Kunci baru (unpair phones)",
+      "s.localPort.title": "Port lokal",
+      "s.localPort.lead": "Alamat halaman ini dan API lokal: 127.0.0.1 di port ini, bawaan 8765. Ubah hanya jika program lain membutuhkan 8765. Port baru berlaku setelah dimulai ulang: halaman ini lalu terbuka di alamat baru dan hook agen AI yang terpasang ikut pindah. Alamat pengalihan Spotify memuat port: ubah juga di aplikasi Spotify Anda. Ponsel tidak terpengaruh.",
       "s.updates.title": "Update",
       "s.updates.auto": "Pasang rilis baru secara otomatis",
       "s.updates.check": "Periksa sekarang",
