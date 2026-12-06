@@ -126,7 +126,9 @@ W.pet = {
     // ---- its voice (the "sound" option, off by default): playSound() keeps quiet on the night screen
     // heard is what is going on under a tap's face too, so the face passing does not make it new again; due is a
     // babble for something that started under the tap's face, said once the face has passed
-    let babbledAt = 0, bloopedAt = 0, heard = 'free', due = null;
+    // seenAt is the last update it had on screen: one on screen gets one every second (the tick), so a longer gap means
+    // it was away (a page further than the next one gets no updates) and heard may be stale
+    let babbledAt = 0, bloopedAt = 0, heard = 'free', due = null, seenAt = 0;
     // a sound can wait up to 3 s for the output to resume: by then the pet may be gone or off screen
     const voice = (plan) => {
       if (opts.sound && box.isConnected) playSound((ctx, lead) => (box.isConnected && shows() ? playPlan(ctx, plan, opts.soundVolume, lead) : 0));
@@ -146,9 +148,12 @@ W.pet = {
       }
       const changed = r.mood !== mood || r.reason !== reason;
       const under = r.reason === 'touch' ? petMood({ ...signals, touchAt: 0, activeAt, freeMood }, opts, now).reason : r.reason;
+      const onScreen = shows();
+      const followed = onScreen && now - seenAt < 2500;
+      if (onScreen) seenAt = now;
       if (under !== heard) {
         // not for what was already going on when the panel opened, nor for what started while it was off screen
-        due = now - born > 3000 && shows() && babbles(heard, under, opts, babbledAt, now) ? under : null;
+        due = now - born > 3000 && followed && babbles(heard, under, opts, babbledAt, now) ? under : null;
         heard = under;
       }
       if (due && r.reason !== 'touch') {

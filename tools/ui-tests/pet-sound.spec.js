@@ -181,6 +181,41 @@ test('what stops and starts again under a tap\'s face is new, and it says so onc
   expect(said.length).toBe(hotVoice.length); // a babble in the hot voice, not another bloop
 });
 
+test('what started while it was on a far page is not said when it comes back', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__notes = [];
+    class Param { setValueAtTime(v) { this.v = v; } linearRampToValueAtTime() {} exponentialRampToValueAtTime(v) { this.end = v; } }
+    class Node { connect() {} }
+    window.AudioContext = class {
+      constructor() { this.state = 'running'; this.currentTime = 0; this.destination = new Node(); }
+      resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); }
+      createBiquadFilter() { const f = new Node(); f.frequency = {}; return f; }
+      createGain() { const g = new Node(); g.gain = new Param(); return g; }
+      createOscillator() { const o = new Node(); o.frequency = new Param(); o.start = () => window.__notes.push(1); o.stop = () => {}; return o; }
+    };
+  });
+  await page.goto('/panel/');
+  const empty = (id) => ({ id, title: id, enabled: true, widgets: [] });
+  await page.evaluate((pages) => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages }));
+  }, [{ id: 'p', title: 'P', enabled: true, widgets: [{ id: 'pet', type: 'pet', x: 0, y: 0, w: 6, h: 6,
+    options: { ...QUIET, reactPc: true, cpuHigh: 100, sound: true } }] }, empty('two'), empty('three')]);
+  await page.reload();
+  const w = page.locator('.w-pet');
+  await expect(w).toBeAttached();
+  await expect(page.locator('body')).not.toHaveClass(/night/);
+  await page.waitForTimeout(3200);
+  // two pages away it gets no updates; the computer turns hot meanwhile
+  await page.evaluate(async () => (await import('/panel/main.js')).goPage(2, true));
+  await hot(page);
+  await page.waitForTimeout(3000);
+  await page.evaluate(async () => (await import('/panel/main.js')).goPage(0, true));
+  await expect(w).toHaveAttribute('data-reason', 'pc-hot', { timeout: 4000 });
+  await page.waitForTimeout(500);
+  expect(await notes(page)).toEqual([]);
+});
+
 test('the night screen keeps it quiet', async ({ page }) => {
   const NOON = new Date(2026, 0, 1, 12, 0, 0).getTime();
   await page.clock.install({ time: NOON });
