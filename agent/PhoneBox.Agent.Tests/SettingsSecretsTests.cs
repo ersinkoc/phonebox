@@ -10,7 +10,6 @@ public class SettingsSecretsTests
     private const string Full = """
         {
           "lan": { "enabled": true, "token": "secret-1", "webhookToken": "secret-2" },
-          "homeAssistant": { "url": "http://ha.local:8123", "token": "secret-3" },
           "obs": { "url": "ws://127.0.0.1:4455", "password": "secret-4" },
           "discord": { "clientId": "1", "clientSecret": "secret-5" },
           "steam": { "apiKey": "secret-6" },
@@ -35,7 +34,6 @@ public class SettingsSecretsTests
         Assert.Contains("secret-10", Json(Read(Full)).ToJsonString());
         var redacted = Redacted();
         Assert.DoesNotContain("secret-", redacted);
-        Assert.Contains("ha.local", redacted);
         Assert.Contains("plex.local", redacted);
     }
 
@@ -72,7 +70,6 @@ public class SettingsSecretsTests
     // stored secret is dropped, not kept for the new address. Everything else in the body is the redacted copy, so the
     // other secrets show that only the one tied to the changed address goes.
     [Theory]
-    [InlineData("http://ha.local:8123", "http://elsewhere.example:8123", "secret-3")]
     [InlineData("ws://127.0.0.1:4455", "ws://elsewhere.example:4455", "secret-4")]
     [InlineData("http://plex.local:32400", "http://elsewhere.example:32400", "secret-9")]
     [InlineData("http://immich.local", "http://elsewhere.example", "secret-10")]
@@ -86,27 +83,16 @@ public class SettingsSecretsTests
         var saved = Json(proposed).ToJsonString();
         Assert.Contains(to, saved);
         Assert.DoesNotContain($"\"{dropped}\"", saved);
-        foreach (var other in new[] { "secret-1", "secret-2", "secret-3", "secret-4", "secret-5", "secret-6", "secret-7", "secret-8", "secret-9", "secret-10" }.Where(s => s != dropped))
+        foreach (var other in new[] { "secret-1", "secret-2", "secret-4", "secret-5", "secret-6", "secret-7", "secret-8", "secret-9", "secret-10" }.Where(s => s != dropped))
             Assert.Contains($"\"{other}\"", saved);
-    }
-
-    [Fact]
-    public void ChangingTheAddressAndSendingTheSecretKeepsTheNewOne()
-    {
-        var body = Redacted().Replace("http://ha.local:8123", "http://elsewhere.example:8123")
-            .Replace("\"homeAssistant\": {", "\"homeAssistant\": { \"token\": \"typed-again\",");
-        var proposed = Read(body);
-        SettingsSecrets.Keep(proposed, Read(Full), body);
-        Assert.Equal("typed-again", proposed.HomeAssistant.Token);
     }
 
     [Fact]
     public void ATrailingSlashAndLetterCaseAreTheSameAddress()
     {
-        const string body = """{"HomeAssistant":{"url":"http://HA.local:8123/"},"Photos":{"immichUrl":"http://immich.local/","ImmichKey":null}}""";
+        const string body = """{"Photos":{"immichUrl":"http://immich.local/","ImmichKey":null}}""";
         var proposed = Read(body);
         Assert.True(SettingsSecrets.Keep(proposed, Read(Full), body));
-        Assert.Equal("secret-3", proposed.HomeAssistant.Token);
         Assert.Equal("secret-10", proposed.Photos.ImmichKey);
     }
 

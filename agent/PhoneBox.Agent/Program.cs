@@ -140,7 +140,6 @@ if (OperatingSystem.IsLinux()) builder.Services.AddHostedService<SessionEnvironm
 #endif
 builder.Services.AddSingleton<CommandRunner>();
 builder.Services.AddSingleton<ApprovalStore>();
-builder.Services.AddSingleton<HomeAssistant>();
 builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Dictation>();
 builder.Services.AddSingleton<SpectrumAnalyzer>();
@@ -167,7 +166,6 @@ AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
-AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
@@ -474,8 +472,6 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
     // Only a same-origin browser fetch from the desktop settings page gets the keys and tokens (see SettingsSecrets).
     if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
-    // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
-    MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
     OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
@@ -500,7 +496,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
     if (LanKeysShared(body))
         return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
-    // the page never has the MQTT password, the Slack token, the Ollama key or the printers' keys and codes: a save without one keeps it
+    // the page never has the Slack token, the Ollama key or the printers' keys and codes: a save without one keeps it
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
     if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
@@ -780,37 +776,13 @@ app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>
 app.MapPost("/api/docker/{id}/{action}", async (string id, string action, DockerMonitor docker) =>
     await docker.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
-// Home Assistant (widget): states of the entities the widgets list, and switching those a widget allows.
-app.MapGet("/api/ha/states", async (string? ids, HomeAssistant ha) =>
-    Results.Json(await ha.StatesAsync((ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))));
-app.MapPost("/api/ha/toggle/{id}", async (string id, HomeAssistant ha) =>
-    await ha.ToggleAsync(id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 // Settings › General › Ping & network: the connected adapters to pick from (local only, not on the Wi-Fi list)
 app.MapGet("/api/network/adapters", (ConfigStore cfg) => Results.Json(SystemMonitor.Adapters(cfg.Get().Ping.Adapters)));
 
-// Settings › widget › Home Assistant entities: the picker's list (local only, not on the Wi-Fi allow-list)
-app.MapGet("/api/ha/entities", async (HomeAssistant ha) => Results.Json(await ha.ListEntitiesAsync()));
-// Settings › widget › Home Assistant dashboard: the dashboards and views to pick from (local only, like the entities)
-app.MapGet("/api/ha/dashboards", async (HomeAssistant ha) => Results.Json(await ha.ListDashboardsAsync()));
-// Settings › General › Home Assistant › Test (local only)
-app.MapPost("/api/ha/test", async (HomeAssistantConfig body) =>
-    Results.Json(new { result = await HomeAssistant.TestAsync(body.Url ?? "", body.Token ?? "") }));
-
-// MQTT (Settings › General › MQTT): the connection's state, and a one-off test with the settings on the page. Both are
-// local only (not on the Wi-Fi allow-list in Lan.cs): no phone widget reads the state yet. Neither answers with the broker's
-// address, the user name, the password or an error's text, only a fixed kind of error.
-app.MapGet("/api/mqtt/status", (MqttConnection mqtt) => Results.Json(mqtt.Status));
-// An MQTT widget's action: the id, and for a slider a number; the message itself is set in the settings (MqttActions)
-app.MapPost("/api/mqtt/action/{id}", async (string id, string? widget, string? value, HttpRequest req, ConfigStore cfg, PushStore push, MqttConnection mqtt, CancellationToken ct) =>
-    await MqttActions.RunAsync(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget, id, value, push, mqtt.PublishAsync, ValueRateGate.Shared, ct) is { } refused
-        ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
-        : Results.Json(new { ok = true }));
 // GitHub stars widget: each listed repository's star count and its changes, read from api.github.com only while a widget
 // on an enabled page lists it
 app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
     Results.Json(new { repos = stars.Snapshot(cfg.Get()), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
-app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
-    Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 
 // Settings › General › Photo frame › Immich › Load albums (local only: not on the Wi-Fi allow-list). The key in the body
 // is used for this request only; the saved one stands in when the address is unchanged and the field was left empty.

@@ -85,8 +85,6 @@ public sealed class AgentConfig
     public PhotoFrameConfig Photos { get; set; } = new();
     /// <summary>IP cameras for the Camera widget; their addresses (with the passwords in them) never go to the phone.</summary>
     public CameraConfig Cameras { get; set; } = new();
-    /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
-    public HomeAssistantConfig HomeAssistant { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -99,8 +97,6 @@ public sealed class AgentConfig
     public SlackConfig Slack { get; set; } = new();
     /// <summary>Ollama Cloud quotas: the API key is write-only and stays on this computer (OLLAMA_API_KEY is used without one).</summary>
     public OllamaConfig Ollama { get; set; } = new();
-    /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
-    public MqttConfig Mqtt { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -173,14 +169,6 @@ public sealed class AgentConfig
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
-        // Home Assistant dashboard widget: the server's address, which the phone opens itself; the token stays here.
-        // Sent only while a page this phone shows has such a widget; with a .local name, its IP addresses to try too (HaAddress).
-        homeAssistant = PagesFor(deviceId).SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w)
-            .Select(c => new WidgetConfig { Type = c.Type }))).Any(w => w.Type == "hadash") ? new { url = HaAddress.ForPhone(HomeAssistant.Url), alternatives = HaAddress.Alternatives(HaAddress.ForPhone(HomeAssistant.Url)) } : null,
-        // MQTT widget actions: the name, the kind and a slider's range of those an MQTT widget on an enabled page this phone
-        // shows lists with its control option on. The topics, payloads, QoS and retain flags stay on this computer
-        mqttActions = MqttActions.ForPhone(Mqtt, PagesFor(deviceId).Where(p => p.Enabled).SelectMany(p => p.Widgets ?? [])
-            .SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled).Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })))),
     };
 
 
@@ -835,9 +823,8 @@ public sealed class ChargeConfig
     public bool ReminderAutoDismiss { get; set; }
     public int Min { get; set; } = 50;
     public int Max { get; set; } = 80;
-    /// <summary>"ha" (a Home Assistant switch entity) or "shortcuts" (one shortcut for power on, one for off).</summary>
-    public string Method { get; set; } = "ha";
-    public string? Entity { get; set; }
+    /// <summary>Always "shortcuts" (one shortcut for power on, one for off); kept so older settings files still load.</summary>
+    public string Method { get; set; } = "shortcuts";
     public string? OnShortcut { get; set; }
     public string? OffShortcut { get; set; }
 }
@@ -910,7 +897,7 @@ public sealed class SlackConfig
     /// <summary>A user token (xoxp-) from the user's own Slack app. Settings may write it but never read it.</summary>
     public string? Token { get; set; }
 
-    /// <summary>The settings page's copy: "tokenSet" instead of the token, as for the MQTT password.</summary>
+    /// <summary>The settings page's copy: "tokenSet" instead of the token.</summary>
     internal static void Redact(System.Text.Json.Nodes.JsonObject config)
     {
         if (config["slack"] is not System.Text.Json.Nodes.JsonObject slack) return;
@@ -952,12 +939,6 @@ public sealed class OllamaConfig
         ollama.ApiKey = stored.ApiKey;
         return true;
     }
-}
-
-public sealed class HomeAssistantConfig
-{
-    public string? Url { get; set; }
-    public string? Token { get; set; }
 }
 
 public sealed class PhoneConfig
@@ -1060,14 +1041,13 @@ public sealed partial class ConfigStore(string path)
     };
 
     /// <summary>
-    /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
+    /// Puts back each write-only secret the settings page leaves out of a save: the Slack token, the
     /// Ollama API key. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
     {
-        var kept = MqttConfig.KeepPassword(proposed, current.Mqtt);
-        kept |= SlackConfig.KeepToken(proposed, current.Slack);
+        var kept = SlackConfig.KeepToken(proposed, current.Slack);
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
         return kept;
     }
@@ -1392,7 +1372,6 @@ public sealed partial class ConfigStore(string path)
         c.Ping ??= new();
         c.Ping.Adapters = (c.Ping.Adapters ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToList();
         c.Obs ??= new();
-        c.Mqtt = MqttConfig.Normalized(c.Mqtt);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
         if (!ScrcpyAudio.MicSources.Contains(mic.Source)) mic.Source = "mic-camcorder";
@@ -1412,9 +1391,6 @@ public sealed partial class ConfigStore(string path)
         c.Ollama ??= new();
         c.Ollama.ApiKey = string.IsNullOrWhiteSpace(c.Ollama.ApiKey) ? null : c.Ollama.ApiKey.Trim();
         if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = ObsConfig.DefaultUrl;
-        c.HomeAssistant ??= new();
-        c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
-        c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
         c.Console ??= new();
         c.Console.Profiles = (c.Console.Profiles ?? []).Where(p => p is not null).Take(200).ToList(); // more than 30 is refused on save
         var consoleIds = new HashSet<string>();
@@ -1473,8 +1449,7 @@ public sealed partial class ConfigStore(string path)
         c.Charge ??= new();
         c.Charge.Min = Math.Clamp(c.Charge.Min, 5, 95);
         c.Charge.Max = Math.Clamp(c.Charge.Max, c.Charge.Min + 5, 100);
-        c.Charge.Method = c.Charge.Method == "shortcuts" ? "shortcuts" : "ha";
-        c.Charge.Entity = string.IsNullOrWhiteSpace(c.Charge.Entity) ? null : c.Charge.Entity.Trim();
+        c.Charge.Method = "shortcuts";
 
         var ruleIds = new HashSet<string>();
         c.Rules = (c.Rules ?? []).Where(r => r is not null && RuleConfig.Triggers.Contains(r.When) && RuleConfig.Actions.Contains(r.Then)).Take(50).ToList();

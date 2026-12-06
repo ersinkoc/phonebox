@@ -9,7 +9,7 @@ namespace PhoneBox.Agent;
 /// <para>
 /// This keeps secrets out of plain reads (scripts, add-ons, tools that fetch local addresses). It is not a login: a
 /// program on this computer can send the page's headers itself, and can save settings. The local port has no password
-/// (SECURITY.md). The MQTT password and the Slack token are write-only for the page too and are handled on their own.
+/// (SECURITY.md). The Slack token is write-only for the page too and are handled on their own.
 /// </para>
 /// </summary>
 internal static class SettingsSecrets
@@ -17,7 +17,6 @@ internal static class SettingsSecrets
     private static readonly (string Section, string Field)[] Fields =
     [
         ("lan", "token"), ("lan", "webhookToken"),
-        ("homeAssistant", "token"),
         ("obs", "password"),
         ("discord", "clientSecret"),
         ("steam", "apiKey"),
@@ -54,8 +53,6 @@ internal static class SettingsSecrets
         proposed.Lan ??= new();
         proposed.Lan.Token = Or(proposed.Lan.Token, stored.Lan.Token);
         proposed.Lan.WebhookToken = Or(proposed.Lan.WebhookToken, stored.Lan.WebhookToken);
-        if (proposed.HomeAssistant is { } ha && stored.HomeAssistant is { } oldHa)
-            ha.Token = Or(ha.Token, oldHa.Token, SameAddress(ha.Url, oldHa.Url));
         if (proposed.Obs is { } obs && stored.Obs is { } oldObs)
             obs.Password = Or(obs.Password, oldObs.Password, SameAddress(ObsAddress(obs.Url), ObsAddress(oldObs.Url)));
         if (proposed.Discord is { } discord && stored.Discord is { } oldDiscord)

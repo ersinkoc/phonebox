@@ -1,37 +1,53 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
 
-/// <summary>The charge guard's desktop test switch and its recovery of a supply it still tracks as off.</summary>
-public sealed class ChargeGuardSwitchTests
+/// <summary>The charge guard switches the phone's power only through the configured shortcuts.</summary>
+public sealed class ChargeGuardSwitchTests : IDisposable
 {
-    [Fact]
-    public async Task AQueuedTestDoesNotSwitchASupplyTheSettingsReplaced()
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "pb-charge-switch-" + Guid.NewGuid().ToString("N"));
+    private readonly ConfigStore _store;
+    private readonly ChargeGuard _guard;
+
+    public ChargeGuardSwitchTests()
     {
-        await using var f = new ChargeRecoveryFixture();
-        f.Configure("switch.a", enabled: true);
-        var first = f.Guard.Switch(f.Settings, "off");
-        await f.OffEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        var queued = f.Guard.Switch(f.Settings, "off"); // asked for switch.a, waits behind the first switch
-        f.Configure("switch.b", enabled: true);
-        f.ReleaseOff.TrySetResult();
-        Assert.Null(await first.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.NotNull(await queued.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.Equal(["off:switch.a"], f.Calls);
-        Assert.True(f.Power("switch.b"));
+        Directory.CreateDirectory(_dir);
+        _store = new ConfigStore(Path.Combine(_dir, "config.json"));
+        _guard = new ChargeGuard(_store, new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_dir, "data.json")),
+            new AudioControl(), NullLogger<ChargeGuard>.Instance);
+    }
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private void Configure(string? on, string? off)
+    {
+        var error = _store.Save(JsonSerializer.Serialize(new { charge = new { enabled = true, onShortcut = on, offShortcut = off } }));
+        if (error is not null) throw new Exception(error);
     }
 
     [Fact]
-    public async Task ATestOnForAnotherSupplyDoesNotHideTheTrackedOffSupply()
+    public async Task ASwitchWithoutAShortcutReportsIt()
     {
-        // No battery report reaches the guard in this test, so only the "lost the phone" rule can switch power back on.
-        await using var f = new ChargeRecoveryFixture(gateOff: false);
-        f.Configure("switch.a", enabled: true);
-        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
-        f.Configure("switch.b", enabled: true);
-        Assert.Null(await f.Guard.Switch(f.Settings, "on"));
-        f.Configure("switch.a", enabled: true);
-        await f.Check();
-        Assert.True(f.Power("switch.a"));
-        Assert.Equal(["off:switch.a", "on:switch.b", "on:switch.a"], f.Calls);
+        Configure(on: null, off: null);
+        Assert.Equal("no shortcut set for power off", await _guard.Switch(_store.Get().Charge, "off"));
+        var status = JsonSerializer.SerializeToElement(_guard.Status());
+        Assert.Equal("no shortcut set for power off", status.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task ATestForReplacedShortcutsIsRefused()
+    {
+        Configure(on: "a-on", off: "a-off");
+        var asked = _store.Get().Charge;
+        Configure(on: "b-on", off: "b-off");
+        Assert.Equal("the power settings changed; test the new supply again", await _guard.Switch(asked, "off"));
+    }
+
+    [Fact]
+    public void OlderSettingsLoadAsShortcuts()
+    {
+        File.WriteAllText(Path.Combine(_dir, "config.json"), """{ "charge": { "enabled": true, "method": "ha", "entity": "switch.plug" } }""");
+        Assert.Equal("shortcuts", new ConfigStore(Path.Combine(_dir, "config.json")).Get().Charge.Method);
     }
 }

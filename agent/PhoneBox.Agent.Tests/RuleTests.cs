@@ -390,7 +390,7 @@ public class ChargeGuardTests
             var c = new ConfigStore(path).Get().Charge;
             Assert.Equal(70, c.Min);
             Assert.Equal(75, c.Max);
-            Assert.Equal("ha", c.Method);
+            Assert.Equal("shortcuts", c.Method);
         }
         finally { File.Delete(path); }
     }

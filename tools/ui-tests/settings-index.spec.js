@@ -80,7 +80,7 @@ test('the old section links still show every card of the section', async ({ page
     await expect(page.locator('#general .card:visible')).toHaveCount(0);
   }
   await page.goto('/settings/#general');
-  await expect(page.locator('#mqttCard')).toBeVisible();
+  await expect(card(page, 'slack')).toBeVisible();
   await expect(card(page, 'display')).toBeVisible();
   await expect(card(page, 'night')).toBeVisible();
   // focus mode must not leak into the section route: every card of the section is there, not one. The exact count is
@@ -354,8 +354,8 @@ test('stacked at a narrow width, the setting that opens is on screen', async ({ 
     expect(gaps.below, `at ${width}px the open row must not sit below the column`).toBeGreaterThanOrEqual(-1);
     // a second setting, opened while the column is already scrolled: the row that opens is the one brought into view
     await page.evaluate(() => { location.hash = '#s/system/updates'; });
-    await page.evaluate(() => { location.hash = '#s/connections/mqtt'; });
-    await expect(page.locator('#nav a[data-slug="mqtt"]')).toHaveClass(/on/);
+    await page.evaluate(() => { location.hash = '#s/connections/slack'; });
+    await expect(page.locator('#nav a[data-slug="slack"]')).toHaveClass(/on/);
     const second = await page.evaluate(() => {
       const nav = document.getElementById('nav');
       const nb = nav.getBoundingClientRect(), rb = nav.querySelector('a.on').getBoundingClientRect();
@@ -393,18 +393,18 @@ test('filtering temporarily reveals a collapsed area and clearing restores it', 
   await page.goto('/settings/#s/device/display');
   await settled(page);
   const toggle = page.locator('#idx-toggle-connections');
-  const mqtt = page.locator('#nav a[data-slug="mqtt"]');
+  const slack = page.locator('#nav a[data-slug="slack"]');
   await toggle.click();
-  await expect(mqtt).toBeHidden();
+  await expect(slack).toBeHidden();
   const filter = page.locator('#idxFilter');
-  await filter.fill('mqtt');
-  await expect(mqtt).toBeVisible();
+  await filter.fill('slack');
+  await expect(slack).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(toggle).toBeDisabled();
   await filter.press('Escape');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(toggle).toBeEnabled();
-  await expect(mqtt).toBeHidden();
+  await expect(slack).toBeHidden();
   await expect(card(page, 'display')).toBeVisible();
   await page.reload();
   await settled(page);
@@ -415,7 +415,7 @@ test('filtering by an area shows its available settings', async ({ page }) => {
   await page.goto('/settings/#s/device/display');
   await settled(page);
   await page.locator('#idxFilter').fill('Connections');
-  await expect(page.locator('#nav a[data-slug="mqtt"]')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug="slack"]')).toBeVisible();
   await expect(page.locator('#nav a[data-slug="discord"]')).toBeVisible();
   await expect(page.locator('#nav a[data-slug="night"]')).toBeHidden();
   await expect(card(page, 'display')).toBeVisible();
@@ -427,10 +427,10 @@ test('opening a deep link expands its collapsed area', async ({ page }) => {
   const toggle = page.locator('#idx-toggle-connections');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await page.goto('/settings/#s/connections/mqtt');
+  await page.goto('/settings/#s/connections/slack');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('#nav a[data-slug="mqtt"]')).toHaveAttribute('aria-current', 'page');
-  await expect(card(page, 'mqtt')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug="slack"]')).toHaveAttribute('aria-current', 'page');
+  await expect(card(page, 'slack')).toBeVisible();
 });
 
 test('opening a setting in a closed area shows it open for that visit only', async ({ page }) => {
@@ -457,7 +457,7 @@ test('an area shown for the open setting can still be closed and opened', async 
   await settled(page);
   const connections = page.locator('#idx-toggle-connections');
   await connections.click();
-  await page.goto('/settings/#s/connections/mqtt');
+  await page.goto('/settings/#s/connections/slack');
   await expect(connections).toHaveAttribute('aria-expanded', 'true');
   await connections.click();
   await expect(connections).toHaveAttribute('aria-expanded', 'false');
@@ -474,7 +474,7 @@ test('a setting opened while filtering moves the visit-only area to its own', as
   const connections = page.locator('#idx-toggle-connections');
   await layout.click();
   await connections.click();
-  await page.goto('/settings/#s/connections/mqtt');
+  await page.goto('/settings/#s/connections/slack');
   await expect(connections).toHaveAttribute('aria-expanded', 'true');
   await page.locator('#idxFilter').fill('pages');
   await page.locator('#nav a[href="#pages"]').click();
@@ -490,17 +490,17 @@ test('an area name matches only from the start of a word, so a value filter keep
   const filter = page.locator('#idxFilter');
   // "Connections" contains "on", but that must not list every Connections row
   await filter.fill('on');
-  await expect(page.locator('#nav a[data-slug="mqtt"]')).toBeHidden();
+  await expect(page.locator('#nav a[data-slug="slack"]')).toBeHidden();
   await filter.fill('conn');
-  await expect(page.locator('#nav a[data-slug="mqtt"]')).toBeVisible();
+  await expect(page.locator('#nav a[data-slug="slack"]')).toBeVisible();
 });
 
 test('a language change keeps the scroll and the field', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/settings/#s/connections/mqtt');
+  await page.goto('/settings/#s/data/ping');
   await settled(page);
   // the field first, then the window: focusing scrolls the field into view, and this test scrolls on purpose
-  await page.evaluate(() => { document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus(); window.scrollTo(0, 400); });
+  await page.evaluate(() => { document.querySelector('#general .card[data-slug="ping"] input[data-bind="ping.host"]').focus(); window.scrollTo(0, 400); });
   const before = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
   expect(before.y).toBeGreaterThan(0);
   await page.locator('#langSel').selectOption('es');
@@ -509,19 +509,19 @@ test('a language change keeps the scroll and the field', async ({ page }) => {
   // translated text is a different length, so the browser's scroll anchoring may adjust the number a little: what
   // this test rules out is the jump to the top
   expect(after.y, 'a language change must not send the reader back to the top').toBeGreaterThan(before.y - 60);
-  expect(after.field, 'nor take the pointer out of the field being edited').toBe('mqtt.host');
+  expect(after.field, 'nor take the pointer out of the field being edited').toBe('ping.host');
 });
 
 test('a save keeps the scroll and the field in one-setting mode', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/settings/#s/connections/mqtt');
+  await page.goto('/settings/#s/data/ping');
   await settled(page);
-  const field = page.locator('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]');
+  const field = page.locator('#general .card[data-slug="ping"] input[data-bind="ping.host"]');
   await field.fill('broker.local'); // a change, so Save is not disabled
-  await page.evaluate(() => { window.scrollTo(0, 400); document.querySelector('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').focus(); });
+  await page.evaluate(() => { window.scrollTo(0, 400); document.querySelector('#general .card[data-slug="ping"] input[data-bind="ping.host"]').focus(); });
   const before = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
   expect(before.y, 'the test says nothing if the page did not scroll').toBeGreaterThan(0);
-  expect(before.field).toBe('mqtt.host');
+  expect(before.field).toBe('ping.host');
   await expect(page.locator('#save')).toBeEnabled();
   await page.keyboard.press('Control+s');
   // the demo answers the save from localStorage, so there is no request to wait for: the button is disabled again once
@@ -530,14 +530,14 @@ test('a save keeps the scroll and the field in one-setting mode', async ({ page 
   await page.waitForTimeout(300);
   const after = await page.evaluate(() => ({ y: window.scrollY, field: document.activeElement?.dataset?.bind }));
   expect(after.y, 'a save must not send the reader back to the top').toBe(before.y);
-  expect(after.field, 'a save must not take the pointer out of the field being edited').toBe('mqtt.host');
+  expect(after.field, 'a save must not take the pointer out of the field being edited').toBe('ping.host');
 });
 
 test('a save keeps the focused index link and the index scroll', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
-  await page.goto('/settings/#s/connections/mqtt');
+  await page.goto('/settings/#s/data/ping');
   await settled(page);
-  await page.locator('#general .card[data-slug="mqtt"] input[data-bind="mqtt.host"]').fill('broker.local');
+  await page.locator('#general .card[data-slug="ping"] input[data-bind="ping.host"]').fill('broker.local');
   // a link far from the open one, focused, with the list scrolled to it
   const link = page.locator('#nav a[data-slug]').last();
   const href = await link.getAttribute('href');

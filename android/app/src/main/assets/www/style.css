@@ -1034,38 +1034,6 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 /* ---------- pushed value, notifications ---------- */
 .w-push { padding: 9px 12px; display: flex; flex-direction: column; gap: 3px; }
 .w-push .w-title { color: var(--c, var(--muted)); }
-.w-mqtt { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
-.mq-state { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 4px; min-width: 0; flex-shrink: 0; }
-.mq-text { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.mq-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; }
-.mq-state.connected .mq-dot { background: var(--ok); }
-.mq-state.connecting .mq-dot { background: var(--net); }
-.mq-state.error .mq-dot { background: var(--err); }
-.mq-state.connected { color: var(--text); }
-.mq-last { white-space: nowrap; }
-.mq-acts[hidden], .mq-go[hidden] { display: none; }
-.mq-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.mq-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; flex-shrink: 0; }
-.mq-btn { flex: 1 1 110px; min-width: 0; min-height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 13px; text-align: start; }
-.mq-btn .mq-an { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-weight: 600; }
-.mq-as { font-size: 11px; color: var(--muted); min-height: 1em; }
-.mq-btn.toggle.on { border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
-.mq-btn.toggle.on .mq-as { color: var(--ok); }
-.mq-btn.armed, .mq-slider.armed { border-color: var(--net); box-shadow: 0 0 0 1px var(--net) inset; }
-.mq-btn.armed .mq-as { color: var(--net); }
-.mq-btn.busy, .mq-slider.busy { opacity: .55; }
-.mq-slider { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, auto) minmax(60px, 1fr) auto auto; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; }
-.mq-slider .mq-an { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.mq-range { width: 100%; min-width: 0; accent-color: var(--cpu); touch-action: none; }
-.mq-sv { font-variant-numeric: tabular-nums; min-width: 2.5em; text-align: end; }
-.mq-go { border: 0; border-radius: 8px; padding: 6px 10px; background: var(--net); color: #111; font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.mq-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; touch-action: pan-x pan-y; }
-.mq-row { display: grid; grid-template-columns: minmax(3em, 1fr) minmax(0, max-content) auto; align-items: baseline; gap: 8px; font-size: 14px; flex-shrink: 0; }
-.mq-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.mq-v { font-variant-numeric: tabular-nums; color: var(--c, var(--text)); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.mq-v small { margin-left: 2px; font-weight: 400; color: var(--muted); }
-.mq-row.none .mq-v { font-weight: 400; font-size: 12px; color: var(--dim); }
-.mq-age { font-size: 11px; color: var(--dim); white-space: nowrap; }
 .push-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; color: var(--muted); font-size: 12px; }
 .push-empty code { font: 10.5px "Roboto Mono", monospace; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .push-big { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
@@ -1179,8 +1147,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cl-i.done .cl-t { color: var(--muted); text-decoration: line-through; }
 
 /* ---------- battery, quota ring (dial widgets) ---------- */
-.w-html, .w-hadash { padding: 0; }
-.w-html.bare-html, .w-hadash.bare-html { background: transparent; border-color: transparent; box-shadow: none; }
+.w-html { padding: 0; }
+.w-html.bare-html { background: transparent; border-color: transparent; box-shadow: none; }
 .w.url-html { overflow: visible; border-radius: 0; }
 .w.pf { padding: 0; overflow: hidden; background: #000; }
 .pf-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1s ease; }
@@ -1686,20 +1654,6 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .sl-refresh.busy > span { animation: sl-spin 1s linear infinite; }
 .sl-refresh.dim { opacity: .35; }
 @keyframes sl-spin { to { transform: rotate(360deg); } }
-.w-ha { padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
-.w-ha .w-title { color: #41bdf5; }
-.ha-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: minmax(64px, 1fr); gap: 6px; overflow: hidden; }
-.ha-tile { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 9px; border-radius: 12px; background: rgba(255, 255, 255, .05);
-  border: 1px solid rgba(255, 255, 255, .06); min-width: 0; transition: background .2s, border-color .2s; }
-.ha-tile.on { background: rgba(250, 204, 21, .14); border-color: rgba(250, 204, 21, .35); }
-.ha-tile.can:active { transform: scale(.97); }
-.ha-tile.busy { opacity: .6; }
-.ha-tile.gone { opacity: .45; }
-.ha-ico { font-size: 20px; line-height: 1; }
-.ha-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ha-state { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ha-tile.on .ha-state { color: #fde68a; }
-.ha-err { grid-column: 1 / -1; font-size: 12px; color: #f59e0b; }
 .w-apps { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
 .w-apps .w-title { color: #a78bfa; }
 .ap-count { color: var(--muted); font-weight: 600; }
@@ -2452,12 +2406,11 @@ body[data-theme="white"] :is(.status .smini, .status .upd, .sess .tl, .w-onair.o
 
 /* Dark-theme accents and translucent white fills need their own palette on a white surface. */
 body[data-theme="white"] :is(.t-label, .s-label, .m-row span:last-child, .ct-n, .aq-v,
-  .fh-line, .fh-days .today, .mq-v, .ag-when, .ag-big-s, .nu-when) {
+  .fh-line, .fh-days .today, .ag-when, .ag-big-s, .nu-when) {
   color: var(--text);
 }
 .chart-swatch { display: inline-block; width: 28px; height: 8px; margin-inline-end: 4px; vertical-align: middle; }
 body[data-theme="white"] .scrub-tip { background: var(--bg); border-color: var(--line); }
-body[data-theme="white"] .mq-go { color: var(--bg); }
 body[data-theme="white"] :is(.chip, .deck-channel, .deck-button, .deck-hold, .radio-card) {
   background: var(--card-hi);
   border-color: var(--line);
@@ -2481,7 +2434,7 @@ body[data-theme="white"] .radio-card.is-playing::after { background: var(--text)
 body[data-theme="white"] .radio-card .radio-name { color: var(--text); }
 body[data-theme="white"] .deck-offline::after { color: var(--muted); }
 body[data-theme="white"] :is(.page-all, .page-pause, .stack-pause, .cal .we, .q-foot .q-err,
-  .gh-err, .dc-warn, .ha-tile.on .ha-state,
+  .gh-err, .dc-warn,
   .ru-note, .gd-temp, .sl-status) { color: var(--muted); }
 /* today on a weekend: the day's dark pill above wins over the weekend's muted colour, which is as heavy and comes later */
 body[data-theme="white"] .cal .cal-d.today.we { color: var(--bg); }
@@ -2491,7 +2444,7 @@ body[data-theme="white"] #offline,
 body[data-theme="white"] :is(.q-alert, .ps-btn.danger, .dk-btn.danger, .ap-btn.deny, .ap-risk, .chg.down,
   .g-sub.hot, .w-command.bad .cmd-o, .bt-row.low .bt-pct, .toast.err) { color: var(--err); }
 body[data-theme="white"] :is(.chg.up, .toast.ok) { color: var(--ok); }
-body[data-theme="white"] :is(.wb-check-row strong.wb-unknown, .st-error, .ha-err, .ag-err,
+body[data-theme="white"] :is(.wb-check-row strong.wb-unknown, .st-error, .ag-err,
   .pi .lbl b.sess, .toast.warn) { color: var(--net); }
 body[data-theme="white"] :is(.obs-pill, #wake button, .key:not(.k-cover)) {
   background-color: var(--card-hi);
