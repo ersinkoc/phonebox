@@ -84,6 +84,12 @@ class MainActivity : Activity(), SensorEventListener {
     // Set first in onDestroy: dictation and stream callbacks already queued on the UI thread then skip the destroyed WebView.
     @Volatile private var destroyed = false
     private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
+    private val haVoiceTtsLazy = lazy {
+        HaVoiceTts(this) { active ->
+            if (!destroyed) web.evaluateJavascript("window.onHaVoiceSpeechChanged && window.onHaVoiceSpeechChanged($active)", null)
+        }
+    }
+    private val haVoiceTts by haVoiceTtsLazy
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
     @Volatile private var resumed = false
@@ -895,6 +901,7 @@ class MainActivity : Activity(), SensorEventListener {
         link.searchesAutomatically = false
         PhoneMediaMonitor.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
+        if (haVoiceTtsLazy.isInitialized()) haVoiceTts.stop()
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
@@ -918,6 +925,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyProbes.shutdownNow()
         fdChecks.shutdownNow()
         dictation.cancel(0)
+        if (haVoiceTtsLazy.isInitialized()) haVoiceTts.destroy()
         if (phoneAppsLazy.isInitialized()) phoneApps.close()
         if (appUpdateLazy.isInitialized()) { AppUpdate.onState = null; appUpdateLazy.value.close() }
         sensors?.unregisterListener(this)
@@ -1376,6 +1384,24 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
+
+        /** Optional TTS for the Home Assistant voice widget. No text is stored or logged. */
+        @JavascriptInterface
+        fun speakHaVoice(key: String, text: String, lang: String): Boolean {
+            if (!ok(key) || destroyed || !resumed) return false
+            runOnUiThread {
+                if (ok(key) && !destroyed && resumed)
+                    haVoiceTts.speak(text, lang.take(20).filter { it.isLetterOrDigit() || it == '-' })
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun stopHaVoice(key: String) {
+            runOnUiThread {
+                if (ok(key) && haVoiceTtsLazy.isInitialized()) haVoiceTts.stop()
+            }
+        }
 
         /**
          * The phone's launcher apps as [{id, name, iconVersion}], or "null" while the first list is being read (the page

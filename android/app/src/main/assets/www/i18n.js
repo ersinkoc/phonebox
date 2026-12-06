@@ -186,6 +186,12 @@
       'w.dictate.up': 'Up arrow',
       'w.dictate.down': 'Down arrow',
       'w.dictate.right': 'Right arrow',
+      'w.haVoice.tap': 'Tap to talk to Home Assistant',
+      'w.haVoice.processing': 'Sending to Home Assistant…',
+      'w.haVoice.done': 'Home Assistant answered',
+      'w.haVoice.noReply': 'Home Assistant did not provide a spoken reply',
+      'w.haVoice.tooLong': 'That was too long. Speak it in shorter parts',
+      'w.haVoice.update': 'Update the PhoneBox app to use Home Assistant voice',
       'w.console.windowsOnly': 'The app console needs a Windows PC',
       'w.console.noProfile': 'No keys for the app in front.\nAdd it in Settings › General › App console',
       'w.console.controlOff': 'Turn on “Send keys to the computer” in this widget’s settings',
@@ -15330,6 +15336,70 @@
     if (data.catalog) CATALOG[lang] = { ...CATALOG[lang], ...data.catalog };
     if (data.panel) PANEL[lang] = { ...PANEL[lang], ...data.panel };
   }
+
+  // Home Assistant voice, Tap to talk: only these new keys and catalog texts are added.
+  const HA_VOICE_STRINGS = {
+    en: ['Tap to talk to Home Assistant', 'Sending to Home Assistant…', 'Home Assistant answered', 'Home Assistant did not provide a spoken reply', 'That was too long. Speak it in shorter parts', 'Update the PhoneBox app to use Home Assistant voice'],
+    tr: ['Home Assistant ile konuşmak için dokunun', 'Home Assistant\'a gönderiliyor…', 'Home Assistant yanıt verdi', 'Home Assistant konuşulan bir yanıt vermedi', 'Bu çok uzun oldu. Daha kısa bölümler halinde konuşun', 'Home Assistant sesli komutunu kullanmak için PhoneBox uygulamasını güncelleyin'],
+    de: ['Tippen, um mit Home Assistant zu sprechen', 'An Home Assistant senden…', 'Home Assistant hat geantwortet', 'Home Assistant hat keine gesprochene Antwort gegeben', 'Das war zu lang. Sprich in kürzeren Abschnitten', 'Aktualisieren Sie PhoneBox, um die Home Assistant-Sprachsteuerung zu verwenden'],
+    fr: ['Touchez pour parler à Home Assistant', 'Envoi à Home Assistant…', 'Home Assistant a répondu', 'Home Assistant n’a fourni aucune réponse parlée', 'C’était trop long. Parlez en plusieurs parties plus courtes', 'Mettez à jour PhoneBox pour utiliser la voix de Home Assistant'],
+    es: ['Toca para hablar con Home Assistant', 'Enviando a Home Assistant…', 'Home Assistant ha respondido', 'Home Assistant no proporcionó una respuesta hablada', 'Eso fue demasiado largo. Habla en partes más cortas', 'Actualiza PhoneBox para usar la voz de Home Assistant'],
+    it: ['Tocca per parlare con Home Assistant', 'Invio a Home Assistant…', 'Home Assistant ha risposto', 'Home Assistant non ha fornito una risposta parlata', 'Era troppo lungo. Parla in parti più brevi', 'Aggiorna PhoneBox per usare la voce di Home Assistant'],
+    pt: ['Toque para falar com o Home Assistant', 'A enviar para o Home Assistant…', 'O Home Assistant respondeu', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi demasiado longo. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant'],
+    'pt-BR': ['Toque para falar com o Home Assistant', 'Enviando para o Home Assistant…', 'O Home Assistant respondeu', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi longo demais. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant'],
+    ro: ['Atinge pentru a vorbi cu Home Assistant', 'Se trimite către Home Assistant…', 'Home Assistant a răspuns', 'Home Assistant nu a furnizat un răspuns vorbit', 'A fost prea lung. Vorbește în părți mai scurte', 'Actualizează PhoneBox pentru a folosi vocea Home Assistant'],
+    nl: ['Tik om met Home Assistant te spreken', 'Naar Home Assistant verzenden…', 'Home Assistant heeft geantwoord', 'Home Assistant gaf geen gesproken antwoord', 'Dat was te lang. Spreek in kortere gedeelten', 'Werk PhoneBox bij om Home Assistant-spraak te gebruiken'],
+    pl: ['Dotknij, aby mówić do Home Assistant', 'Wysyłanie do Home Assistant…', 'Home Assistant odpowiedział', 'Home Assistant nie przekazał odpowiedzi głosowej', 'To było za długie. Mów krótszymi fragmentami', 'Zaktualizuj PhoneBox, aby używać głosu Home Assistant'],
+    ru: ['Нажмите, чтобы говорить с Home Assistant', 'Отправка в Home Assistant…', 'Home Assistant ответил', 'Home Assistant не предоставил голосовой ответ', 'Это было слишком длинно. Говорите более короткими фрагментами', 'Обновите PhoneBox, чтобы использовать голосовой ввод Home Assistant'],
+    el: ['Πάτα για να μιλήσεις στο Home Assistant', 'Αποστολή στο Home Assistant…', 'Το Home Assistant απάντησε', 'Το Home Assistant δεν έδωσε προφορική απάντηση', 'Ήταν πολύ μεγάλο. Μίλησε σε πιο σύντομα μέρη', 'Ενημέρωσε το PhoneBox για να χρησιμοποιήσεις τη φωνή του Home Assistant'],
+    vi: ['Chạm để nói với Home Assistant', 'Đang gửi tới Home Assistant…', 'Home Assistant đã trả lời', 'Home Assistant không cung cấp phản hồi bằng giọng nói', 'Nội dung quá dài. Hãy nói theo từng phần ngắn hơn', 'Cập nhật PhoneBox để dùng giọng nói của Home Assistant'],
+    zh: ['轻点以与 Home Assistant 对话', '正在发送到 Home Assistant…', 'Home Assistant 已回复', 'Home Assistant 没有提供语音回复', '内容太长，请分成较短的几段说', '更新 PhoneBox 以使用 Home Assistant 语音'],
+    ja: ['タップして Home Assistant に話しかける', 'Home Assistant に送信中…', 'Home Assistant が回答しました', 'Home Assistant は音声の返信を提供しませんでした', '長すぎます。短い部分に分けて話してください', 'Home Assistant の音声を使うには PhoneBox を更新してください'],
+    ko: ['탭하여 Home Assistant에 말하기', 'Home Assistant로 전송 중…', 'Home Assistant가 답변했습니다', 'Home Assistant가 음성 응답을 제공하지 않았습니다', '너무 깁니다. 더 짧은 부분으로 나누어 말하세요', 'Home Assistant 음성을 사용하려면 PhoneBox를 업데이트하세요'],
+    id: ['Ketuk untuk berbicara dengan Home Assistant', 'Mengirim ke Home Assistant…', 'Home Assistant menjawab', 'Home Assistant tidak memberikan jawaban suara', 'Terlalu panjang. Ucapkan dalam bagian yang lebih pendek', 'Perbarui PhoneBox untuk menggunakan suara Home Assistant'],
+    th: ['แตะเพื่อพูดกับ Home Assistant', 'กำลังส่งไปยัง Home Assistant…', 'Home Assistant ตอบแล้ว', 'Home Assistant ไม่ได้ให้คำตอบด้วยเสียง', 'ข้อความยาวเกินไป กรุณาพูดเป็นตอนสั้น ๆ', 'อัปเดต PhoneBox เพื่อใช้เสียงของ Home Assistant'],
+    uk: ['Торкніться, щоб говорити з Home Assistant', 'Надсилання до Home Assistant…', 'Home Assistant відповів', 'Home Assistant не надав голосової відповіді', 'Це занадто довго. Говоріть коротшими фрагментами', 'Оновіть PhoneBox, щоб використовувати голос Home Assistant'],
+    hi: ['Home Assistant से बात करने के लिए टैप करें', 'Home Assistant को भेजा जा रहा है…', 'Home Assistant ने जवाब दिया', 'Home Assistant ने बोली गई प्रतिक्रिया नहीं दी', 'यह बहुत लंबा था। छोटे हिस्सों में बोलें', 'Home Assistant आवाज़ उपयोग करने के लिए PhoneBox अपडेट करें'],
+    cs: ['Klepněte a mluvte do Home Assistant', 'Odesílání do Home Assistant…', 'Home Assistant odpověděl', 'Home Assistant neposkytl hlasovou odpověď', 'To bylo příliš dlouhé. Mluvte v kratších částech', 'Aktualizujte PhoneBox a použijte hlas Home Assistant'],
+    ar: ['اضغط للتحدث مع Home Assistant', 'جارٍ الإرسال إلى Home Assistant…', 'ردّ Home Assistant', 'لم يقدّم Home Assistant ردًا منطوقًا', 'كان ذلك مطولًا جدًا. تحدث بأجزاء أقصر', 'حدّث PhoneBox لاستخدام صوت Home Assistant'],
+    'zh-Hant': ['輕觸以與 Home Assistant 對話', '正在傳送到 Home Assistant…', 'Home Assistant 已回覆', 'Home Assistant 沒有提供語音回覆', '內容太長，請分成較短的幾段說', '更新 PhoneBox 以使用 Home Assistant 語音'],
+  };
+  const HA_VOICE_KEYS = ['w.haVoice.tap', 'w.haVoice.processing', 'w.haVoice.done', 'w.haVoice.noReply', 'w.haVoice.tooLong', 'w.haVoice.update'];
+  for (const [lang, values] of Object.entries(HA_VOICE_STRINGS)) {
+    STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_VOICE_KEYS.map((key, index) => [key, values[index]])) };
+  }
+
+  const HA_VOICE_CATALOG = {
+    en: ['Home Assistant voice', 'Tap to speak a command to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'],
+    tr: ['Home Assistant sesi', 'Bu kullanıcının Home Assistant\'ına komut vermek için konuşup yanıtını ekranda gösterin.', 'Başlık', 'Dil (ör. en-US; boş = telefonun dili)', 'Yalnızca telefonda tanı (Android 12+, çevrimdışı dil ile)', 'Home Assistant yanıtını telefonda söyle'],
+    de: ['Home Assistant-Stimme', 'Tippen Sie, um einen Befehl zu Home Assistant zu sprechen und die Antwort anzuzeigen.', 'Titel', 'Sprache (z. B. en-US; leer = Sprache des Telefons)', 'Nur auf dem Telefon erkennen (Android 12+, mit Offline-Sprache)', 'Antwort von Home Assistant auf dem Telefon sprechen'],
+    fr: ['Voix Home Assistant', 'Touchez pour prononcer une commande à Home Assistant et afficher sa réponse parlée.', 'Titre', 'Langue (ex. en-US; vide = langue du téléphone)', 'Reconnaître uniquement sur le téléphone (Android 12+, avec langue hors ligne)', 'Lire la réponse de Home Assistant sur le téléphone'],
+    es: ['Voz de Home Assistant', 'Toca para decir una orden a Home Assistant y mostrar su respuesta hablada.', 'Título', 'Idioma (p. ej. en-US; vacío = idioma del teléfono)', 'Reconocer solo en el teléfono (Android 12+, con idioma sin conexión)', 'Hablar la respuesta de Home Assistant en el teléfono'],
+    it: ['Voce di Home Assistant', 'Tocca per pronunciare un comando a Home Assistant e mostrare la risposta parlata.', 'Titolo', 'Lingua (es. en-US; vuoto = lingua del telefono)', 'Riconosci solo sul telefono (Android 12+, con lingua offline)', 'Pronuncia sul telefono la risposta di Home Assistant'],
+    pt: ['Voz do Home Assistant', 'Toque para dizer um comando ao Home Assistant deste utilizador e mostrar a resposta falada.', 'Título', 'Idioma (p. ex. en-US; vazio = idioma do telefone)', 'Reconhecer apenas no telefone (Android 12+, com idioma offline)', 'Falar a resposta do Home Assistant no telefone'],
+    'pt-BR': ['Voz do Home Assistant', 'Toque para dizer um comando ao Home Assistant deste usuário e mostrar a resposta falada.', 'Título', 'Idioma (p. ex. en-US; vazio = idioma do telefone)', 'Reconhecer apenas no telefone (Android 12+, com idioma offline)', 'Falar a resposta do Home Assistant no telefone'],
+    ro: ['Voce Home Assistant', 'Atinge pentru a spune o comandă Home Assistant și afișează răspunsul vorbit.', 'Titlu', 'Limbă (ex. en-US; gol = limba telefonului)', 'Recunoaște numai pe telefon (Android 12+, cu limbă offline)', 'Rostește răspunsul Home Assistant pe telefon'],
+    nl: ['Home Assistant-spraak', 'Tik om een opdracht tegen Home Assistant te spreken en het antwoord te tonen.', 'Titel', 'Taal (bijv. en-US; leeg = taal van de telefoon)', 'Alleen op de telefoon herkennen (Android 12+, met offline taal)', 'Het antwoord van Home Assistant op de telefoon uitspreken'],
+    pl: ['Głos Home Assistant', 'Dotknij, aby wypowiedzieć polecenie do Home Assistant i wyświetlić odpowiedź.', 'Tytuł', 'Język (np. en-US; pusty = język telefonu)', 'Rozpoznawaj tylko na telefonie (Android 12+, z językiem offline)', 'Wymawiaj odpowiedź Home Assistant na telefonie'],
+    ru: ['Голос Home Assistant', 'Нажмите, чтобы произнести команду для Home Assistant и показать голосовой ответ.', 'Заголовок', 'Язык (например en-US; пусто = язык телефона)', 'Распознавать только на телефоне (Android 12+, с офлайн-языком)', 'Произносить ответ Home Assistant на телефоне'],
+    el: ['Φωνή Home Assistant', 'Πάτα για να πεις εντολή στο Home Assistant και δείξε την φωνητική απάντηση.', 'Τίτλος', 'Γλώσσα (π.χ. en-US; κενό = γλώσσα τηλεφώνου)', 'Αναγνώριση μόνο στο τηλέφωνο (Android 12+, με offline γλώσσα)', 'Εκφώνηση της απάντησης Home Assistant στο τηλέφωνο'],
+    vi: ['Giọng Home Assistant', 'Chạm để nói lệnh đến Home Assistant và hiển thị phản hồi bằng giọng nói.', 'Tiêu đề', 'Ngôn ngữ (vd. en-US; để trống = ngôn ngữ điện thoại)', 'Nhận dạng chỉ trên điện thoại (Android 12+, có ngôn ngữ ngoại tuyến)', 'Đọc phản hồi của Home Assistant trên điện thoại'],
+    zh: ['Home Assistant 语音', '轻点以向此用户的 Home Assistant 发出语音命令并显示语音回复。', '标题', '语言（例如 en-US；留空表示手机语言）', '仅在手机上识别（Android 12+，需离线语言）', '在手机上朗读 Home Assistant 的回复'],
+    ja: ['Home Assistant 音声', 'タップしてこのユーザーの Home Assistant にコマンドを話し、応答を表示します。', 'タイトル', '言語（例: en-US。空欄はスマートフォンの言語）', '端末のみで認識（Android 12以降、オフライン言語が必要）', 'スマートフォンで Home Assistant の応答を読み上げる'],
+    ko: ['Home Assistant 음성', '탭하여 이 사용자의 Home Assistant에 명령을 말하고 음성 응답을 표시합니다.', '제목', '언어(예: en-US; 비우면 휴대폰 언어)', '휴대폰에서만 인식(Android 12 이상, 오프라인 언어 필요)', '휴대폰에서 Home Assistant 응답 읽기'],
+    id: ['Suara Home Assistant', 'Ketuk untuk mengucapkan perintah kepada Home Assistant pengguna ini dan tampilkan jawabannya.', 'Judul', 'Bahasa (mis. en-US; kosong = bahasa ponsel)', 'Kenali hanya di ponsel (Android 12+, dengan bahasa luring)', 'Ucapkan jawaban Home Assistant di ponsel'],
+    th: ['เสียง Home Assistant', 'แตะเพื่อพูดคำสั่งให้ Home Assistant ของผู้ใช้นี้และแสดงคำตอบด้วยเสียง', 'ชื่อเรื่อง', 'ภาษา (เช่น en-US; เว้นว่างใช้ภาษาของโทรศัพท์)', 'รู้จำเฉพาะในโทรศัพท์ (Android 12+ พร้อมภาษาที่ดาวน์โหลดไว้)', 'พูดคำตอบของ Home Assistant บนโทรศัพท์'],
+    uk: ['Голос Home Assistant', 'Торкніться, щоб вимовити команду для цього користувача Home Assistant і показати голосову відповідь.', 'Назва', 'Мова (наприклад en-US; порожньо = мова телефону)', 'Розпізнавати лише на телефоні (Android 12+, з офлайн-мовою)', 'Озвучувати відповідь Home Assistant на телефоні'],
+    hi: ['Home Assistant आवाज़', 'इस उपयोगकर्ता के Home Assistant को कमांड बोलने और जवाब दिखाने के लिए टैप करें.', 'शीर्षक', 'भाषा (जैसे en-US; खाली = फ़ोन की भाषा)', 'केवल फ़ोन पर पहचानें (Android 12+, ऑफ़लाइन भाषा के साथ)', 'फ़ोन पर Home Assistant का जवाब बोलें'],
+    cs: ['Hlas Home Assistant', 'Klepněte a vyslovte příkaz pro Home Assistant tohoto uživatele a zobrazte hlasovou odpověď.', 'Název', 'Jazyk (např. en-US; prázdné = jazyk telefonu)', 'Rozpoznávat pouze na telefonu (Android 12+, s offline jazykem)', 'Přečíst odpověď Home Assistant na telefonu'],
+    ar: ['صوت Home Assistant', 'اضغط لنطق أمر إلى Home Assistant لهذا المستخدم وعرض الرد المنطوق.', 'العنوان', 'اللغة (مثل en-US؛ فارغ = لغة الهاتف)', 'التعرف على الهاتف فقط (Android 12+، مع لغة بلا اتصال)', 'نطق رد Home Assistant على الهاتف'],
+    'zh-Hant': ['Home Assistant 語音', '輕觸以向此使用者的 Home Assistant 說出指令並顯示語音回覆。', '標題', '語言（例如 en-US；留空表示手機語言）', '僅在手機上辨識（Android 12+，需離線語言）', '在手機上朗讀 Home Assistant 的回覆'],
+  };
+  const HA_VOICE_CATALOG_KEYS = ['Home Assistant voice', 'Tap to speak a command to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'];
+  for (const [lang, values] of Object.entries(HA_VOICE_CATALOG)) {
+    CATALOG[lang] = { ...(CATALOG[lang] || {}), ...Object.fromEntries(HA_VOICE_CATALOG_KEYS.map((key, index) => [key, values[index]])) };
+  }
+
   const STOCK_CATALOG = {
     "en": {
       "Some data may be stale": "Some data may be stale",

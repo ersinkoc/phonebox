@@ -8,6 +8,8 @@ public sealed record HaListing(string Id, string Name, bool Switchable);
 
 public sealed record HaEntity(string Id, string State, string Name, string? Unit, string? DeviceClass, string? Icon, long Changed);
 
+public sealed record HaConversationResult(int Status, string? Error = null, string? Reply = null);
+
 /// <summary>
 /// Other addresses the phone may try for Home Assistant (Home Assistant dashboard widget). A ".local" name
 /// (homeassistant.local, which Home Assistant suggests) is found by mDNS, which some Android versions cannot do in a
@@ -81,7 +83,16 @@ public static class HaAddress
 /// </summary>
 public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log)
 {
+    public const string VoiceWidgetType = "ha-voice";
+    public const int VoiceMaxTextChars = 1000;
+    public const int VoiceMaxReplyChars = 4000;
+    public const int VoiceMaxResponseBytes = 64 * 1024;
+
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private static readonly HttpClient VoiceHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(10) };
+    internal Func<HttpRequestMessage, HttpCompletionOption, CancellationToken, Task<HttpResponseMessage>> SendAsync { get; set; } =
+        (request, completion, ct) => VoiceHttp.SendAsync(request, completion, ct);
     private Dictionary<string, HaEntity> _states = [];
     private DateTime _statesAt = DateTime.MinValue;
     private string _cacheKey = "";
@@ -125,6 +136,225 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
     }
 
     public static IEnumerable<string> EntitiesOf(WidgetConfig w) => ItemsOf(w).Select(i => i.Id);
+
+    /// <summary>
+    /// Sends recognized text to this user's Home Assistant and returns only the spoken reply text.
+    /// The HA URL and token come from the Agent configuration and never leave this method.
+    /// </summary>
+    public async Task<HaConversationResult> ProcessVoiceAsync(string? deviceId, string? widget, string? text, CancellationToken ct)
+    {
+        var cfg = config.Get();
+        var w = PanelWidgets.Find(cfg, deviceId, widget, VoiceWidgetType);
+        if (w is null) return new(403, "the Home Assistant voice widget is not enabled");
+
+        var normalized = NormalizeVoiceText(text);
+        if (normalized.Length == 0) return new(400, "nothing was recognized");
+        if (normalized.Length > VoiceMaxTextChars)
+            return new(413, "the text is too long");
+
+        var clean = normalized;
+
+        var mappings = VoiceCommandMappings(w);
+        var comparisonKey = NormalizeVoiceComparisonKey(clean);
+        var conversationText = mappings
+            .FirstOrDefault(mapping => mapping.IdKey is not null
+                && string.Equals(mapping.IdKey, comparisonKey, StringComparison.Ordinal))
+            ?.Id;
+        if (conversationText is null)
+        {
+            conversationText = mappings
+                .FirstOrDefault(mapping => mapping.SpokenKey is not null
+                    && string.Equals(mapping.SpokenKey, comparisonKey, StringComparison.Ordinal))
+                ?.Id;
+        }
+        if (conversationText is null)
+            return new(400, "the recognized text is not a configured command id");
+
+        var ha = cfg.HomeAssistant;
+        if (string.IsNullOrWhiteSpace(ha.Url) || string.IsNullOrWhiteSpace(ha.Token)
+            || !Uri.TryCreate(ha.Url, UriKind.Absolute, out var address)
+            || address.Scheme != "https")
+            return new(400, "Set up Home Assistant in Settings › General");
+
+        var language = w.Str("language")?.Trim();
+        if (language is { Length: > 20 }) language = null;
+
+        try
+        {
+            using var req = Request(HttpMethod.Post, "/api/conversation/process", ha, requireHttps: true);
+            var payload = new Dictionary<string, string?> { ["text"] = conversationText };
+            if (language is { Length: > 0 }) payload["language"] = language;
+            req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            using var res = await SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if (!res.IsSuccessStatusCode)
+                return new((int)res.StatusCode, $"Home Assistant answered {(int)res.StatusCode}");
+
+            if (res.Content.Headers.ContentLength is > VoiceMaxResponseBytes)
+                return new(502, "Home Assistant returned too much text");
+
+            var body = await ReadVoiceResponseBytesAsync(res.Content, timeout.Token);
+            if (body is null)
+                return new(502, "Home Assistant returned too much text");
+
+            using var doc = JsonDocument.Parse(body);
+            if (!doc.RootElement.TryGetProperty("response", out var response)
+                || !response.TryGetProperty("speech", out var speech)
+                || !speech.TryGetProperty("plain", out var plain)
+                || !plain.TryGetProperty("speech", out var replyEl)
+                || replyEl.ValueKind != JsonValueKind.String)
+                return new(502, "Home Assistant returned no spoken reply");
+
+            var reply = CleanVoiceText(replyEl.GetString(), VoiceMaxReplyChars);
+            if (reply.Length == 0) return new(502, "Home Assistant returned no spoken reply");
+            if (reply.Length > VoiceMaxReplyChars) reply = reply[..VoiceMaxReplyChars];
+            return new(200, Reply: reply);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return new(504, "Home Assistant did not answer");
+        }
+        catch (JsonException)
+        {
+            return new(502, "Home Assistant returned an unreadable answer");
+        }
+        catch
+        {
+            return new(502, "Home Assistant did not answer");
+        }
+    }
+
+    private static string CleanVoiceText(string? text, int charLimit)
+    {
+        var clean = NormalizeVoiceText(text);
+        return clean.Length > charLimit ? clean[..charLimit] : clean;
+    }
+
+    private static string NormalizeVoiceText(string? text)
+    {
+        var clean = new StringBuilder();
+        foreach (var ch in text ?? "")
+        {
+            if (char.IsControl(ch) || char.IsWhiteSpace(ch) || ch is '\u2028' or '\u2029')
+            {
+                if (clean.Length > 0 && clean[^1] != ' ') clean.Append(' ');
+            }
+            else
+            {
+                clean.Append(ch);
+            }
+        }
+        return clean.ToString().Trim();
+    }
+
+    private sealed record VoiceCommandMapping(string Id, string IdKey, string? Spoken, string? SpokenKey);
+
+    private static IReadOnlyList<VoiceCommandMapping> VoiceCommandMappings(WidgetConfig w)
+    {
+        var mappings = new List<VoiceCommandMapping>();
+        var distinctIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in new[] { "commandIds", "commands" })
+        {
+            var opt = w.Opt(key);
+            if (opt is { ValueKind: JsonValueKind.Array } array)
+            {
+                foreach (var item in array.EnumerateArray())
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        var id = StackWidgets.PublicId(item.GetString());
+                        if (id is not null && AddVoiceCommandMapping(mappings, distinctIds, id, id))
+                            continue;
+                    }
+                    else if (item.ValueKind == JsonValueKind.Object)
+                    {
+                        var id = StackWidgets.ExtractCommandId(item);
+                        var spoken = FirstString(item, "text", "phrase", "spoken", "utterance", "label", "name");
+                        id = StackWidgets.PublicId(id);
+                        spoken = CleanOptionalVoiceText(spoken);
+                        if (id is not null) AddVoiceCommandMapping(mappings, distinctIds, id, spoken ?? id);
+                    }
+            }
+            else if (opt is { ValueKind: JsonValueKind.String } text)
+            {
+                foreach (var id in (text.GetString() ?? "").Split([',', '\n', ';'],
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var cleanId = StackWidgets.PublicId(id);
+                    if (cleanId is not null) AddVoiceCommandMapping(mappings, distinctIds, cleanId, cleanId);
+                }
+            }
+            else if (opt is { ValueKind: JsonValueKind.Object } obj)
+            {
+                foreach (var property in obj.EnumerateObject())
+                {
+                    var spoken = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null;
+                    var id = StackWidgets.PublicId(property.Name);
+                    var cleanSpoken = CleanOptionalVoiceText(spoken);
+                    if (id is not null) AddVoiceCommandMapping(mappings, distinctIds, id, cleanSpoken ?? id);
+                }
+            }
+        }
+        return mappings.Distinct().ToArray();
+    }
+
+    private static bool AddVoiceCommandMapping(List<VoiceCommandMapping> mappings,
+        HashSet<string> distinctIds, string id, string spoken)
+    {
+        if (!distinctIds.Contains(id))
+        {
+            if (distinctIds.Count >= 64) return false;
+            distinctIds.Add(id);
+        }
+        mappings.Add(new(id, NormalizeVoiceComparisonKey(id)!,
+            spoken, NormalizeVoiceComparisonKey(spoken)));
+        return true;
+    }
+
+    private static string? NormalizeVoiceComparisonKey(string? text)
+    {
+        var clean = NormalizeVoiceText(text);
+        return clean.Length == 0 ? null : clean.ToLowerInvariant();
+    }
+
+    private static string? FirstString(JsonElement obj, params string[] names)
+    {
+        foreach (var name in names)
+            if (obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String)
+                return value.GetString();
+        return null;
+    }
+
+    private static string? CleanOptionalVoiceText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var clean = NormalizeVoiceText(text);
+        return clean.Length == 0 ? null : clean;
+    }
+
+    private async Task<byte[]?> ReadVoiceResponseBytesAsync(HttpContent content, CancellationToken ct)
+    {
+        using var stream = await content.ReadAsStreamAsync(ct);
+        using var read = new MemoryStream(VoiceMaxResponseBytes);
+        var chunk = new byte[4096];
+        var total = 0;
+        while (true)
+        {
+            var room = VoiceMaxResponseBytes + 1 - total;
+            if (room <= 0) return null;
+            var count = await stream.ReadAsync(chunk.AsMemory(0, Math.Min(chunk.Length, room)), ct);
+            if (count == 0) break;
+            total += count;
+            if (total > VoiceMaxResponseBytes) return null;
+            await read.WriteAsync(chunk.AsMemory(0, count), ct);
+        }
+        return read.ToArray();
+    }
 
     /// <summary>States of the requested entities (only those used by a widget), refreshed at most every 3 seconds.</summary>
     public async Task<object> StatesAsync(IEnumerable<string> ids)
@@ -440,9 +670,13 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
         catch (Exception ex) { return ex is TaskCanceledException ? "No answer (check the address)" : ex.Message; }
     }
 
-    private HttpRequestMessage Request(HttpMethod method, string path, HomeAssistantConfig? settings = null)
+    private HttpRequestMessage Request(HttpMethod method, string path, HomeAssistantConfig? settings = null, bool requireHttps = false)
     {
         var ha = settings ?? config.Get().HomeAssistant;
+        if (!Uri.TryCreate(ha.Url, UriKind.Absolute, out var address)
+            || address.Scheme is not ("http" or "https")
+            || (requireHttps && address.Scheme != "https"))
+            throw new InvalidOperationException("Home Assistant address must use HTTPS");
         var req = new HttpRequestMessage(method, ha.Url!.TrimEnd('/') + path);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ha.Token);
         return req;

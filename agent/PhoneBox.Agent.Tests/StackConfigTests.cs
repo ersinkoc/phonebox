@@ -19,6 +19,50 @@ public sealed class StackConfigTests
     }
 
     [Fact]
+    public void HaVoiceConfiguredIdsRemainVisibleButSpokenObjectTextStaysOffThePhone()
+    {
+        var config = Config("""
+            [
+              {"type":"ha-voice","options":{"commandIds":["kitchen-light-on","Turn on the kitchen light"],"commands":"room-fan-on\nTurn on the fan"}},
+              {"type":"ha-voice","options":{"commandIds":["nested-scene-id","Turn off every light"],"commands":"Turn on the nested fan"}}
+            ]
+            """);
+
+        var json = JsonSerializer.Serialize(config.ToPublic());
+        Assert.Contains("kitchen-light-on", json);
+        Assert.Contains("Turn on the kitchen light", json);
+        Assert.Contains("room-fan-on", json);
+        Assert.Contains("Turn on the fan", json);
+        Assert.Contains("nested-scene-id", json);
+        Assert.Contains("Turn off every light", json);
+        Assert.Contains("Turn on the nested fan", json);
+    }
+
+    [Fact]
+    public void HaVoiceValueIsAnIdAndExplicitIdsWinOverSpokenCommandText()
+    {
+        var config = Config("""
+            [
+              {"type":"ha-voice","options":{"commandIds":[{"command":"PRIVATE LEGACY ONLY"}],"secret":"PRIVATE-SECRET"}},
+              {"type":"ha-voice","options":{"commandIds":[{"value":"living-room-on","command":"Turn on the living room"}],"token":"PRIVATE-TOKEN"}},
+              {"type":"ha-voice","options":{"commandIds":[{"id":"explicit-id","command":"PRIVATE SPOKEN COMMAND"}],"secret":"PRIVATE-SECRET"}},
+              {"type":"ha-voice","options":{"commandIds":[{"id":7,"commandId":"hello","command":"PRIVATE SPOKEN COMMAND"}]}},
+              {"type":"ha-voice","options":{"commandIds":[{"command":"LEGACY COMMAND ONLY"}]}}
+            ]
+            """);
+
+        var json = JsonSerializer.Serialize(config.ToPublic());
+        Assert.Contains("living-room-on", json);
+        Assert.Contains("explicit-id", json);
+        Assert.Contains("hello", json);
+        Assert.DoesNotContain("Turn on the living room", json);
+        Assert.DoesNotContain("PRIVATE SPOKEN COMMAND", json);
+        Assert.DoesNotContain("LEGACY COMMAND ONLY", json);
+        Assert.DoesNotContain("PRIVATE-TOKEN", json);
+        Assert.DoesNotContain("PRIVATE-SECRET", json);
+    }
+
+    [Fact]
     public void ChildPermissionsFollowEnabledStateAndPageVisibility()
     {
         var config = Config("""[{"type":"processes","enabled":false,"options":{"allowKill":true}}]""");

@@ -2309,6 +2309,8 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 .dt-key.wide { grid-column: span 2; }
 .dt-key.mod { color: var(--muted); }
 .dt-key.mod.on { color: var(--text); background: rgba(167, 139, 250, .25); border-color: rgba(167, 139, 250, .6); }
+.ha-voice-reply { margin-top: 8px; max-width: 100%; max-height: 5.2em; overflow-y: auto; font-size: 16px; font-weight: 600; word-break: break-word; }
+.ha-voice-reply:empty { display: none; }
 /* Settings › Display › controls at the top (#181): the page dots and the Allow / Deny buttons move up, for a panel that
    stands below the screen, where the bottom edge is hard to reach */
 body.controls-top #dots { bottom: auto; top: 0; }
