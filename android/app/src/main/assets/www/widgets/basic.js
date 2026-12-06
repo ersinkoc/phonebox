@@ -269,7 +269,7 @@ W.media = {
         volSend = null;
         if (!!media?.phone !== toPhone) return; // the source changed meanwhile: this level was not meant for the other device
         // the computer player changed meanwhile (Chrome -> Spotify): this level was meant for the one shown, not the new one
-        if (!toPhone && (media?.app ?? '') !== player) return;
+        if (perApp && !toPhone && (media?.app ?? '') !== player) return; // only an app-volume write is tied to the player; a master write is not
         prevVolSend = null;
         if (toPhone) phoneVolume(Number(level)); else api((perApp ? '/media/volume' : '/volume') + '?level=' + level, 'POST').catch(() => {});
       };
@@ -309,7 +309,13 @@ W.media = {
       if (media?.phone) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
       const cur = D.state?.mediaAudio || D.state?.audio;
       if (!cur || cur.canControl === false) return;
-      try { const a = await api(perApp ? '/media/volume?op=mute' : '/volume?op=mute', 'POST'); if (perApp && a.perApp) D.state.mediaAudio = a; else { D.state.mediaAudio = null; D.state.audio = a; } emit('state'); } catch (_) {}
+      try {
+        const a = await api(perApp ? '/media/volume?op=mute' : '/volume?op=mute', 'POST');
+        if (!perApp) D.state.audio = a; // a master mute says nothing about the app's own volume
+        else if (a.perApp) D.state.mediaAudio = a;
+        else { D.state.mediaAudio = null; D.state.audio = a; } // the app had no session: the endpoint used master
+        emit('state');
+      } catch (_) {}
     });
 
     return {
