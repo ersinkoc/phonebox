@@ -55,11 +55,6 @@ test('every widget in the catalogue builds and runs without errors', async ({ pa
   // the panel, so they show their own "unavailable" state, which is what this test checks they survive.
   await page.route((url) => !['127.0.0.1', 'localhost'].includes(url.hostname), (route) => route.fulfill({
     status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }));
-  await page.route('**/agent/api/steam/avatar?id=*', (route) => route.fulfill({
-    status: 200,
-    contentType: 'image/svg+xml',
-    body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><circle cx=".5" cy=".5" r=".5"/></svg>',
-  }));
   await page.goto('/panel/');
   // one page per widget type, at its default size, through the demo's stored settings
   const count = await page.evaluate(async () => {

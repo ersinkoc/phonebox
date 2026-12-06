@@ -416,7 +416,6 @@ test('filtering by an area shows its available settings', async ({ page }) => {
   await settled(page);
   await page.locator('#idxFilter').fill('Connections');
   await expect(page.locator('#nav a[data-slug="slack"]')).toBeVisible();
-  await expect(page.locator('#nav a[data-slug="discord"]')).toBeVisible();
   await expect(page.locator('#nav a[data-slug="night"]')).toBeHidden();
   await expect(card(page, 'display')).toBeVisible();
 });

@@ -18,8 +18,6 @@ internal static class SettingsSecrets
     [
         ("lan", "token"), ("lan", "webhookToken"),
         ("obs", "password"),
-        ("discord", "clientSecret"),
-        ("steam", "apiKey"),
         ("controls", "spotifyToken"), ("controls", "spotifyRefreshToken"), ("controls", "plexToken"),
         ("photos", "immichKey"),
     ];
@@ -55,10 +53,6 @@ internal static class SettingsSecrets
         proposed.Lan.WebhookToken = Or(proposed.Lan.WebhookToken, stored.Lan.WebhookToken);
         if (proposed.Obs is { } obs && stored.Obs is { } oldObs)
             obs.Password = Or(obs.Password, oldObs.Password, SameAddress(ObsAddress(obs.Url), ObsAddress(oldObs.Url)));
-        if (proposed.Discord is { } discord && stored.Discord is { } oldDiscord)
-            discord.ClientSecret = Or(discord.ClientSecret, oldDiscord.ClientSecret);
-        if (proposed.Steam is { } steam && stored.Steam is { } oldSteam)
-            steam.ApiKey = Or(steam.ApiKey, oldSteam.ApiKey);
         if (proposed.Controls is { } controls && stored.Controls is { } oldControls)
         {
             controls.SpotifyToken = Or(controls.SpotifyToken, oldControls.SpotifyToken);

@@ -1428,8 +1428,8 @@ class MainActivity : Activity(), SensorEventListener {
         /** The panel stream's longest wait between failed attempts (#1035); [AgentStream] starts at 2 s and doubles. */
         const val PANEL_STREAM_RETRY_MAX_MS = 30_000L
         private const val FD_CENSUS_KEY = "fd-census"
-        private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
-            "/agent/api/steam/cover", "/agent/api/wallpaper")
+        private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/shortcuts/icon",
+            "/agent/api/wallpaper")
         private val PASSED_HEADERS = setOf("content-security-policy", "x-content-type-options")
         private val DOCUMENT_TYPES = setOf("text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml")
         private fun FORBIDDEN() = WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", NO_STORE, java.io.ByteArrayInputStream(ByteArray(0)))

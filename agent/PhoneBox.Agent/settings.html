@@ -748,32 +748,6 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="consoleAdd" data-i18n="s.console.add">＋ Add an app</button>
       </div>
 
-      <div class="card" data-status="discord.enabled" data-area="connections">
-        <h3 data-i18n="s.discord.title">Discord</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="discord.enabled"><span></span></label> <span data-i18n="s.discord.enable">Connect to the Discord app on this PC (for the Discord widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.discord.hint">Create an application at discord.com/developers/applications, add the redirect http://127.0.0.1 under OAuth2, and copy its client ID and secret here. Discord asks you to approve PhoneBox once. If it refuses the login, add your account under the application's App Testers. Step by step: docs/DISCORD.md.</p>
-        <div class="grid2">
-          <div class="field"><label data-i18n="s.discord.clientId">Client ID</label><input type="text" data-bind="discord.clientId" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label data-i18n="s.discord.clientSecret">Client secret</label><input type="password" data-bind="discord.clientSecret" autocomplete="off"></div>
-        </div>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.allowControl" aria-labelledby="discordAllowControlLabel"><span></span></label> <span id="discordAllowControlLabel" data-i18n="s.discord.allowControl">Let shortcuts and custom widgets control Discord, without a Discord widget</span></div>
-        <p class="hint" style="margin:0" data-i18n="s.discord.allowControlHint">For the agent's /api/discord actions: mute, deafen, input mode, leave and join. Off: they work only while a Discord widget with Control on is on an enabled page. On: they work without one. Either way, anything that can call the agent can use them, not only the widget: the paired phone (USB or Wi-Fi) and programs on this computer.</p>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.screenShare" aria-labelledby="discordScreenShareLabel"><span></span></label> <span id="discordScreenShareLabel" data-i18n="s.discord.screenShare">Start and stop Discord screen shares from the phone</span></div>
-        <p class="hint" style="margin:0" data-i18n="s.discord.screenShareHint">Asks Discord for permission to start screen shares, so Discord asks you to approve PhoneBox once more. While the share view is open on the phone, PhoneBox lists the apps with a window on this computer (names only). Discord decides what it can share directly; for anything else use its picker on the computer. Also needs a Discord widget with Control on.</p>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.chat" aria-labelledby="discordChatLabel"><span></span></label> <span id="discordChatLabel" data-i18n="s.discord.chat">Show Discord chat and new-message dots on the phone (read-only)</span></div>
-        <p class="hint" style="margin:0" data-i18n="s.discord.chatHint">Sends the text of the channels you open in the Discord widget — and, while a Discord quick view widget is on screen, the chosen chat or your active voice channel or call — to the phone. Asks Discord for permission to read messages, so Discord asks you to approve PhoneBox once more. The text stays in memory only (never in a file or the log) and is gone when Discord disconnects or this is turned off. If you decline, only the chat stays off.</p>
-      </div>
-
-      <div class="card" data-status="steam.enabled" data-area="connections">
-        <h3 data-i18n="s.steam.title">Steam</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="steam.enabled" aria-labelledby="steamEnabledLabel"><span></span></label> <span id="steamEnabledLabel" data-i18n="s.steam.enable">Connect Steam (for the Steam friends widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.steam.hint">Create a user Web API key at steamcommunity.com/dev/apikey and enter your SteamID64 or profile URL. Custom profile names are resolved when saved; only the SteamID64 is stored. Your profile's friend list must be visible to this API key for GetFriendList; make Game details public to show games. The key stays on this computer. Step by step: docs/STEAM.md.</p>
-        <div class="grid2">
-          <div class="field"><label for="steamProfileInput" data-i18n="s.steam.id">SteamID64 or profile URL</label><input id="steamProfileInput" type="text" data-bind="steam.steamId" autocomplete="off" spellcheck="false" placeholder="76561198000000000"></div>
-          <div class="field"><label for="steamApiKeyInput" data-i18n="s.steam.key">User Web API key</label><input id="steamApiKeyInput" type="password" data-bind="steam.apiKey" autocomplete="off"></div>
-        </div>
-      </div>
-
       <div class="card" data-status="slack.enabled" data-area="connections">
         <h3 data-i18n="s.slack.title">Slack</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="slack.enabled" aria-labelledby="slackEnabledLabel"><span></span></label> <span id="slackEnabledLabel" data-i18n="s.slack.enable">Connect Slack (for the Slack widget)</span></div>
@@ -2717,7 +2691,6 @@ function optionField(w, o, onValChange) {
         set(o.key, cfg.pages.map((x) => x.id).filter((id) => id && (id === p.id ? e.target.checked : cur().includes(id))));
       } }), rich(`${p.icon || ''} ${p.title || p.id}`.trim())))));
     }
-    case 'steam-games': return steamGamesEditor(w, o, set);
     case 'plex-playlists': return plexPlaylistsEditor(w, o, set);
     case 'shortcuts': {
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
@@ -2729,27 +2702,6 @@ function optionField(w, o, onValChange) {
       return field(h('input', { type: 'text', value: v ?? '', oninput: (e) => set(o.key, e.target.value) }),
         w.type === 'push' && o.key === 'key' ? h('span', { class: 'hint' }, t('s.js.pushHint')) : null);
   }
-}
-
-// Steam library: tick the favorite games, read from Steam's files on this computer when the editor opens. They come
-// first on the phone in the order they were ticked; a favorite that is no longer installed stays until it is unticked.
-function steamGamesEditor(w, o, set) {
-  const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x.map(String) : []; };
-  const box = h('div', { class: 'opts' }, h('span', { class: 'hint' }, t('w.loading')));
-  const draw = (games) => {
-    const names = new Map(games.map((g) => [g.id, g.name]));
-    const ids = [...games.map((g) => g.id), ...cur().filter((id) => !names.has(id))];
-    if (!ids.length) { box.replaceChildren(h('span', { class: 'hint' }, t('w.steamlib.empty'))); return; }
-    box.replaceChildren(...ids.map((id) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(id), onchange: (e) => {
-      const rest = cur().filter((x) => x !== id);
-      set(o.key, e.target.checked ? [...rest, id] : rest);
-    } }), names.get(id) ?? `${t('s.js.unavailable')} ${id}`)));
-  };
-  const load = () => fetch('/api/steam/games').then((r) => (r.ok ? r.json() : Promise.reject()))
-    .then((games) => draw(Array.isArray(games) ? games : []))
-    .catch(() => box.replaceChildren(h('span', { class: 'hint' }, t('w.steamlib.notFound'))));
-  load();
-  return h('div', { class: 'field' }, h('label', {}, o.label), box, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh')));
 }
 
 // Plex playlists widget: tick playlists loaded from the Plex server. A tick creates (or reuses) a plex-playlist control in the
@@ -3567,7 +3519,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -4275,7 +4227,7 @@ function renderControlSettings() {
   const plexRefresh=()=>{plexPickers.forEach(f=>f()); plexListChanged();};
   const plex=h('details',{},h('summary',{},t('s.cd.plexConn')),h('p',{class:'hint'},t('s.cd.plexHint')),
     ...[['plexUrl','s.cd.plexUrl'],['plexToken','s.cd.plexToken','password'],['plexPlayerUrl','s.cd.plexPlayer']].map(([key,label,type])=>{
-      // autocomplete off, like the Immich and Discord fields: a browser's password autofill otherwise treats the address
+      // autocomplete off, like the Immich fields: a browser's password autofill otherwise treats the address
       // before the token field as a user name and blanks or replaces it
       const f=field(t(label),c,key,type); const input=f.querySelector('input'); input.autocomplete='off'; input.spellcheck=false;
       // a Check result belongs to the values it was checked with: an edit clears it and drops an answer still on its way,
@@ -4284,7 +4236,7 @@ function renderControlSettings() {
     btn(t('s.cd.plexCheck'),()=>{if(!plexSaved()){plexCheckSeq.n++;plexStatus.textContent=t('s.js.saveFirst');return;}plexGet('plex/check',plexCheckSeq,plexStatus,t('s.cd.plexChecking'),j=>{plexStatus.textContent=j.connected?(j.error||t('s.cd.connected')):j.error||t('s.cd.notConnected');});}),plexStatus);
   root.append(plex);
   const integration=h('details',{},h('summary',{},t('s.cd.audioInt')),field(t('s.cd.mixerExe'),c,'mixerExecutable'),field(t('s.cd.mixerDll'),c,'mixerLibrary'));root.append(integration);
-  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
+  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
   const hints = Object.fromEntries(Object.entries(hintsRaw).map(([k, v]) => [k, tl(v)]));
   hints['plex-playlist'] = t('s.cd.plexPlaylistHint');
   const stationFilter = h('input', { type: 'search', placeholder: t('s.cd.filterStations'), style: { marginBottom: '6px' } });
@@ -4904,7 +4856,6 @@ function fillDefaults() {
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'shortcuts' };
-  cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
   cfg.ollama ??= {};
   cfg.stocks ??= [];

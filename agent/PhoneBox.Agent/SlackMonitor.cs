@@ -534,14 +534,14 @@ public sealed class SlackMonitor : BackgroundService
                 : $"Slack returned an error ({code}). The agent will try again.", code);
     }
 
-    /// <summary>Slack's Retry-After as given (a delay or a date), without the 15-minute cap of Steam's helper.</summary>
+    /// <summary>Slack's Retry-After as given (a delay or a date).</summary>
     private static TimeSpan? RetryAfter(RetryConditionHeaderValue? value, DateTimeOffset now) =>
         value?.Delta ?? (value?.Date is { } date ? date - now : null);
 
     /// <summary>After a failure: the longer of the back-off (1, 2, 4, 8, 15 minutes) and Slack's Retry-After, at most an hour.</summary>
     internal static TimeSpan RateLimitWait(int failures, TimeSpan? retryAfter)
     {
-        var backoff = SteamMonitor.RateLimitDelay(failures, null);
+        var backoff = TimeSpan.FromMinutes(Math.Min(1 << Math.Clamp(failures - 1, 0, 4), 15));
         return retryAfter is { } asked && asked > backoff ? (asked < MaxRetryAfter ? asked : MaxRetryAfter) : backoff;
     }
 

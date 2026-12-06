@@ -320,7 +320,7 @@ test('settings Display Time format select saves false, true and auto', async ({ 
   await expect(sel).toHaveValue('auto');
 });
 
-// The feeds, cameras, console, Discord and ping editors (and each control action's "enabled") fill in their defaults
+// The feeds, cameras, console and ping editors (and each control action's "enabled") fill in their defaults
 // while they render. The unsaved-changes baseline used to be taken before that, so a page that had just loaded already
 // offered Save, and Revert could never get back to a clean state.
 test('a freshly loaded settings page has nothing to save, and Revert gets back to that', async ({ page }) => {

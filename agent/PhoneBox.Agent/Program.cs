@@ -163,15 +163,8 @@ AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
-AddMonitor<DiscordMonitor>(builder.Services);
-AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
-builder.Services.AddSingleton<SteamLibrary>();
-// covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
-builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
-    wanted: () => GameCovers.WantedBy(sp.GetRequiredService<ConfigStore>().Get())));
-builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
@@ -500,24 +493,6 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
     if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    if (proposed?.Steam is { } steam)
-    {
-        steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
-        if (steam.SteamId is { } profile && (profile.Length != 17 || !profile.All(char.IsAsciiDigit)))
-        {
-            if (!steam.Enabled || !SteamMonitor.WidgetWanted(proposed))
-                return Results.BadRequest(new { error = "Add a Steam widget to an enabled page and enable Steam before saving a profile URL" });
-            if (string.IsNullOrWhiteSpace(steam.ApiKey))
-                return Results.BadRequest(new { error = "Enter your Steam Web API key before saving a profile URL" });
-            try
-            {
-                steam.SteamId = await SteamMonitor.ResolveAccountId(profile, steam.ApiKey, ct);
-                body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (Exception ex) { return Results.BadRequest(new { error = SteamMonitor.Redact(SteamMonitor.UserError(ex), steam.ApiKey) }); }
-        }
-    }
     string? err;
     long savedVersion;
     lock (IconCommit) err = cfg.Save(body, expected, out savedVersion);
@@ -533,8 +508,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
-// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the two below change
-// only a Discord widget's favourites and a Checklist widget's items.
+// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the one below changes
+// only a Checklist widget's items.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>
 {
@@ -552,22 +527,6 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widge
     };
 });
 
-// Another narrow write: a Discord widget's favourite servers and voice channels. Only an id the agent itself
-// reported, only into that widget's two lists (DiscordFavorites). Query string only, like the note above.
-app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, string widgetId, string? kind, string? id, bool? on, string? version, ConfigStore cfg, DiscordMonitor dc) =>
-{
-    // always over the settings the phone has loaded, never over whatever is current
-    if (!long.TryParse(version, out var expected)) return Results.BadRequest(new { error = "version is missing" });
-    DiscordFavorites.Result r;
-    lock (IconCommit) r = DiscordFavorites.Apply(cfg, pageId, widgetId, kind, id, on ?? true, dc.Knows, expected);
-    return r.Status switch
-    {
-        200 => Results.Ok(new { version = r.Version }),
-        404 => Results.NotFound(new { error = r.Error }),
-        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
-        _ => Results.BadRequest(new { error = r.Error }),
-    };
-});
 
 // The last narrow write: one item of a Checklist widget added, renamed or removed (ChecklistEdit), only into that
 // widget's items. Query string only, like the note above; a rename or remove names the item by its index and its text.
@@ -829,67 +788,6 @@ app.MapPost("/api/obs/{action}", async (string action, string? scene, ObsMonitor
 // Settings › General › OBS › Test (local only: deliberately not under /api/obs, which the phone may reach over Wi-Fi)
 app.MapPost("/api/obs-test", async (ObsConfig body) => Results.Json(new { result = await ObsMonitor.TestAsync(body.Url, body.Password) }));
 
-// Discord (widget): voice channel, mute / deafen, joinable voice channels, notifications; buttons only if a widget allows control.
-app.MapGet("/api/discord", (DiscordMonitor dc, ConfigStore cfg) => Results.Json(new
-{
-    enabled = cfg.Get().Discord.Enabled,
-    snapshot = dc.Snapshot(),
-    control = DiscordMonitor.ControlAllowed(cfg.Get()),
-    share = DiscordMonitor.ShareWanted(cfg.Get()),
-    // the current-channel bar: whether you share (its Live badge and Stop), and whether join and the input mode are
-    // allowed beyond its own Control option (mute, deafen and leave only)
-    shareState = DiscordMonitor.ShareStateWanted(cfg.Get()),
-    joinControl = DiscordMonitor.ControlAllowed(cfg.Get(), "join"),
-    widgetControl = DiscordMonitor.WidgetControl(cfg.Get()),
-    chatControl = DiscordMonitor.ChatOpenControl(cfg.Get()),
-    chat = DiscordMonitor.ChatWanted(cfg.Get()),
-    chatTab = DiscordMonitor.ChatTabWanted(cfg.Get()),
-    chatUnread = dc.ChatUnread(),
-}));
-// Screen share (its own switch, off by default): the state, and the running apps (names only) while
-// the phone's share view is open. It needs a widget's control (the global switch is not enough). code: what went wrong, for the panel to say in its language.
-app.MapGet("/api/discord/share", (bool? apps, DiscordMonitor dc) => Results.Json(dc.Share(apps == true)));
-app.MapPost("/api/discord/share/{action}", async (string action, int? pid, DiscordMonitor dc) =>
-    await dc.ShareActAsync(action, pid) is { } e ? Results.BadRequest(new { error = e.Error, code = e.Code }) : Results.Ok(new { ok = true }));
-// Chat (read-only, Settings › General › Discord › chat, off by default): the chosen channel's last messages, the servers
-// or, for the phone's channel picker (?picker=true), no messages but the text channels of ?guild=. Only while the setting
-// is on and a Discord widget is on an enabled page; message text comes from memory only.
-app.MapGet("/api/discord/chat", async (string? guild, bool? picker, bool? peek, DiscordMonitor dc, CancellationToken ct) =>
-    Results.Json(await dc.ChatAsync(guild, picker == true, ct, peek == true)));
-app.MapPost("/api/discord/chat/choose", (string? channel, DiscordMonitor dc) =>
-    dc.ChatChoose(channel) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
-app.MapPost("/api/discord/chat/open", async (DiscordMonitor dc) =>
-    await dc.ChatOpenAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
-// Ids go in the query string: the Android app lets image requests through by exact path (READ_ONLY_IMAGES).
-app.MapGet("/api/discord/img", async (string kind, string id, string hash, DiscordMonitor dc, CancellationToken ct) =>
-    await dc.ImageAsync(kind, id, hash, ct) is { } img
-        ? Results.File(img.Data, img.Type, lastModified: null, entityTag: null, enableRangeProcessing: false) : Results.NotFound());
-// The servers a phone has open in a Discord widget (comma-separated ids the agent listed), renewed while they stay open:
-// how many are in their voice channels is read too. Ids only, checked and capped before anything else; read-only and
-// bounded, so no Control option; ignored unless a widget on an enabled page shows channels.
-app.MapPost("/api/discord/watch", (string? guilds, DiscordMonitor dc) =>
-    Results.Json(new { watched = dc.Watch(DiscordFavorites.WatchIds(guilds, DiscordMonitor.MaxWatched)) }));
-app.MapPost("/api/discord/{action}", async (string action, string? channel, DiscordMonitor dc) =>
-    await dc.ActAsync(action, channel) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
-
-// Steam friends presence; the API key stays on the computer and only the public presence snapshot reaches the phone.
-app.MapGet("/api/steam", (SteamMonitor steam, ConfigStore cfg) =>
-{
-    var current = cfg.Get();
-    var widgets = current.Widgets(enabledPagesOnly: true).ToArray();
-    var includeFriends = widgets.Any(w => w.Type == "steam");
-    var includeOffline = widgets.Any(w => w.Type == "steam" && w.Bool("offline") == true);
-    var includeActivity = widgets.Any(w => w.Type == "steam-activity");
-    return Results.Json(new
-    {
-        enabled = current.Steam.Enabled,
-        snapshot = steam.Snapshot(includeFriends, includeOffline, includeActivity),
-    });
-});
-app.MapGet("/api/steam/avatar", async (string id, SteamMonitor steam, CancellationToken ct) =>
-    await steam.AvatarAsync(id, ct) is { } img
-        ? Results.File(img.Data, img.Type, lastModified: null, entityTag: null, enableRangeProcessing: false) : Results.NotFound());
-
 // Slack unread mentions and direct messages: the cached snapshot only (a phone request never calls Slack). The token
 // stays on the computer; the message text goes out only while an enabled Slack widget has "Show message text" on.
 app.MapGet("/api/slack", (SlackMonitor slack, ConfigStore cfg, HttpResponse res) =>
@@ -912,46 +810,6 @@ app.MapPost("/api/slack/refresh", (SlackMonitor slack, HttpResponse res) =>
     return Results.Json(new { accepted, retryIn, @checked });
 });
 
-// Steam library from Steam's own files on this computer (no API key, no account): installed games, covers, the game
-// being played. Nothing is read while no Steam library widget is on an enabled page.
-// "others": the games found on this computer outside Steam (OtherGames).
-app.MapGet("/api/steam/library", (SteamLibrary library, OtherGames others) =>
-{
-    var v = library.View();
-    return Results.Json(new { v.Enabled, v.Found, v.Error, v.Running, v.Games, Others = others.List() });
-});
-// The installed games (id and name) for the widget's favorites picker in settings. Not in Lan.cs: the computer only.
-app.MapGet("/api/steam/games", (SteamLibrary library, OtherGames others) =>
-    Results.Json(library.Installed().Concat(others.List().Select(g => new SteamPick(g.Id, g.Name)))));
-// A cover from Steam's appcache/librarycache, for an installed app id only (SteamLibrary.FindCover checks the path).
-// The id goes in the query string: the Android app lets image requests through by exact path (READ_ONLY_IMAGES).
-app.MapGet("/api/steam/cover", (string? id, SteamLibrary library, OtherGames others, HttpResponse res) =>
-{
-    // a game found outside Steam ("x:…"): its store art, or its program's own icon
-    if (id?.StartsWith("x:", StringComparison.Ordinal) == true)
-    {
-        if (others.Cover(id) is not { } pic) return Results.NotFound();
-        // short: the store art replaces the icon once it is fetched
-        res.Headers.CacheControl = pic.Type == "image/png" ? "private, max-age=300" : "private, max-age=86400";
-        return Results.File(pic.Bytes, pic.Type);
-    }
-    if (library.CoverPath(id) is not { } path) return Results.NotFound();
-    byte[] bytes;
-    try { bytes = File.ReadAllBytes(path); } catch { return Results.NotFound(); }
-    if (bytes.Length > SteamLibrary.MaxCoverBytes) return Results.NotFound();
-    res.Headers.CacheControl = "private, max-age=86400";
-    return Results.File(bytes, path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg");
-});
-// Starts an installed game through Steam (steam://rungameid/<id>) for the asking widget ("widget=pageId/widgetId"),
-// only with that widget's "Let the phone start games" on (off by default), like the App console and Dictation.
-// A game found outside Steam ("x:…") starts by its launcher or its program, only with that widget's own "Let the phone
-// start the games found outside Steam" on as well (off by default, on top of the Steam option); OtherGames.Launch checks both.
-app.MapPost("/api/steam/launch", (string? id, string? widget, HttpRequest req, SteamLibrary library, OtherGames others) =>
-    (id?.StartsWith("x:", StringComparison.Ordinal) == true
-        ? others.Launch(req.Headers["X-PhoneBox-Device"].ToString(), widget, id)
-        : library.Launch(req.Headers["X-PhoneBox-Device"].ToString(), widget, id)) is { } refused
-        ? Results.BadRequest(new { error = refused.Error, code = refused.Code })
-        : Results.Ok(new { ok = true }));
 // Synced lyrics of the track playing now, from LRCLIB, for the asking widget ("widget=pageId/widgetId"): only when that
 // widget is on an enabled page with "Look up lyrics on LRCLIB" turned on (off by default). The track is the one Now playing
 // shows (the agent's own media snapshot, with PhoneBox's Internet Radio in its place while that plays or is paused, which

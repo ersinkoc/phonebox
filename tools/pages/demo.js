@@ -8,13 +8,6 @@
   const realFetch = window.fetch.bind(window);
   const bc = new BroadcastChannel('phonebox-demo');
   const START = Date.now();
-  // made-up Steam games for the Steam library widget: [app id, name, played hours ago (null = never), state, progress, hue]
-  const DEMO_GAMES = [['900010', 'Harbor Lights', 0, 'ready', null, 12], ['900020', 'Starfall Tactics', 26, 'ready', null, 42],
-    ['900030', 'Moss Garden', 74, 'updating', 0.42, 120], ['900040', 'Deep Circuit', 300, 'ready', null, 210], ['900050', 'Paper Comet', 900, 'update', null, 190],
-    ['900060', 'Lantern Keep', 1200, 'ready', null, 280], ['900070', 'Glass Orchard', 1500, 'paused', 0.7, 330], ['900080', 'Tidal Forge', 2000, 'ready', null, 160],
-    ['900090', 'Quiet Summit', 2600, 'ready', null, 60], ['900100', 'Iron Meadow', null, 'ready', null, 95]];
-  // made-up games found outside Steam (OtherGames): id, name, where they were found
-  const DEMO_OTHERS = [['x:0a1b2c3d4e5f6071', 'Ember Road', 'epic'], ['x:1b2c3d4e5f607182', 'Old Fort', 'drive']];
   const now = () => Date.now();
   const rnd = (a, b) => a + Math.random() * (b - a);
   const wave = (period, lo, hi, phase = 0, noise = 0) =>
@@ -116,19 +109,6 @@
   const shownWidgets = (c) => widgets({ ...c, pages: (c.pages || []).filter((p) => p.enabled !== false) });
   // like PhotoFrame.Shown: a photos widget on an enabled page, or a page with a photo background turned on
   const photosOn = (c) => shownWidgets(c).some((w) => w.type === 'photos') || (c.pages || []).some((p) => p.enabled !== false && p.photoBg?.enabled);
-  // a saved config without a Discord section keeps the simulated connection; an explicit enabled: false turns it off
-  const dcOn = (c) => c.discord?.enabled !== false;
-  const dcControl = (c) => shownWidgets(c).some((w) => w.type === 'discord' && w.options?.control === true); // DiscordMonitor.WidgetControl
-  const dcBar = (c) => shownWidgets(c).some((w) => w.type === 'discord-bar' && w.options?.control === true); // DiscordMonitor.BarControl
-  const dcChatOpen = (c) => dcControl(c) || shownWidgets(c).some((w) => w.type === 'discord-chat' && w.options?.control === true); // DiscordMonitor.ChatOpenControl
-  const dcNotes = (c) => shownWidgets(c).some((w) => (w.type === 'discord' && w.options?.notifications !== false) || w.type === 'discord-pings'); // DiscordMonitor.NotificationsWanted
-  const dcNoteText = (c) => shownWidgets(c).some((w) => (w.type === 'discord' && w.options?.notifications !== false) || (w.type === 'discord-pings' && w.options?.text === true)); // DiscordMonitor.NotificationTextWanted
-  // DiscordMonitor.ControlAllowed: the bar's own option allows only the actions it shows
-  const dcVoice = (c, a) => c.discord?.allowControl === true || dcControl(c) || ((a == null || ['mute', 'deafen', 'leave'].includes(a)) && dcBar(c));
-  const dcShare = (c) => dcOn(c) && c.discord?.screenShare === true && dcControl(c); // DiscordMonitor.ShareWanted
-  const dcShareState = (c) => dcOn(c) && c.discord?.screenShare === true && (dcControl(c) || dcBar(c)); // DiscordMonitor.ShareStateWanted
-  const dcChat = (c) => dcOn(c) && c.discord?.chat === true && shownWidgets(c).some((w) => w.type === 'discord' || w.type === 'discord-chat'); // DiscordMonitor.ChatWanted
-  const dcChatTab = (c) => dcChat(c) && shownWidgets(c).some((w) => w.type === 'discord'); // DiscordMonitor.ChatTabWanted
   const feedsCanOpen = (c) => shownWidgets(c).some((w) => w.type === 'feeds' && w.options?.open === true);
 
   // What the agent sends to a phone (AgentConfig.ToPublic): no commands, keys, tokens or what a rule matches on.
@@ -344,10 +324,6 @@
   let muteKeys = ['mute']; // ids of the shortcuts whose command is builtin:mute; their state is the computer's
 
   // made-up OBS: streaming for a while, buttons and scenes work
-  const dc = { muted: false, deaf: false, in: 'c1', sharing: null, chatIn: null, chatSeen: false, noteAt: now() - 60000, watched: {} }; // a fixed time, as the agent's notifications have
-  // servers a widget shows the channels of, until when (DiscordMonitor.Watch): their channels are "read" too, and
-  // the phone gets only how many are in one unless it is a favourite (DiscordFavorites.Shown)
-  const dcWatched = (c, gid) => (dc.watched[gid] || 0) > now() && shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false);
   const obs = { streamingSince: now() - 754e3, recordingSince: 0, paused: false, scene: 'Desk', mic: false };
   function obsState() {
     return { enabled: true, control: true, snapshot: {
@@ -763,23 +739,6 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion(), items });
     }
-    if (path.startsWith('/api/widget/') && path.endsWith('/discord-favorite') && method === 'POST') {
-      const parts = path.split('/');
-      const c = await config();
-      const pg = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]));
-      const w = pg && (pg.widgets || []).find((x) => x.id === decodeURIComponent(parts[4]));
-      if (!w || w.type !== 'discord') return json({ error: 'option not allowed' }, 400);
-      if (!/^\d+$/.test(q.get('version') || '')) return json({ error: 'version is missing' }, 400);
-      if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
-      const key = q.get('kind') === 'guild' ? 'favGuilds' : q.get('kind') === 'channel' ? 'favChannels' : null;
-      if (!key) return json({ error: 'kind must be guild or channel' }, 400);
-      const id = q.get('id') || '';
-      const list = (w.options?.[key] || []).filter((x) => x !== id);
-      w.options = { ...(w.options || {}), [key]: q.get('on') === 'false' ? list : [...list, id] };
-      store.set('pb-demo-config', c);
-      store.set('pb-demo-version', cfgVersion() + 1);
-      return json({ version: cfgVersion() });
-    }
     if (path === '/api/volume' && method === 'POST') {
       // the agent answers with the new volume state (AudioSnapshot)
       const op = q.get('op'), level = q.has('level') ? +q.get('level') : null;
@@ -845,32 +804,6 @@
     if (path === '/api/calendar') return json(calendar());
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
-    if (path === '/api/discord') {
-      const c = await config();
-      // who is in Lounge: only when a widget that shows channels wants it, as the agent does (DiscordFavorites.WantedRooms);
-      // with its server only open on the phone, just how many
-      const lounge = shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false
-        && ((w.options?.favChannels || []).includes('c3') || ((w.options?.favGuilds || []).includes('g1') && !(w.options?.favChannels || []).includes('c1'))));
-      const loungeCount = !lounge && dcWatched(c, 'g1') ? 2 : null;
-      const standupCount = dcWatched(c, 'g2') ? 1 : null;
-      if (!dcOn(c)) return json({ enabled: false, share: false, shareState: false, chat: false, chatTab: false, chatUnread: false, control: false, joinControl: false, widgetControl: false, chatControl: false, snapshot: null });
-      return json({ enabled: true, share: dcShare(c), shareState: dcShareState(c), chat: dcChat(c), chatTab: dcChatTab(c), chatUnread: dcChat(c) && !dc.chatSeen, control: dcVoice(c), joinControl: dcVoice(c, 'join'), widgetControl: dcControl(c), chatControl: dcChatOpen(c), snapshot: {
-        connected: true, error: null, user: 'demo', muted: dc.muted, deafened: dc.deaf, channelId: dc.in, channelName: dc.in ? 'Game night' : null, channelKind: dc.in ? 'voice' : null,
-        inputMode: dc.ptt ? 'PUSH_TO_TALK' : 'VOICE_ACTIVITY', pttKey: true,
-        members: dc.in ? [{ id: '1', name: 'demo', muted: dc.muted, deafened: dc.deaf }, { id: '2', name: 'Ada', muted: false, deafened: false, speaking: Math.floor(now() / 1500) % 2 === 0 }, { id: '3', name: 'Linus', muted: true, deafened: false }] : [],
-        channels: [{ id: 'c1', name: 'Game night', guild: 'Friends', guildId: 'g1' }, { id: 'c3', name: 'Lounge', guild: 'Friends', guildId: 'g1',
-          people: lounge ? [{ id: '4', name: 'Grace', muted: false, deafened: false }, { id: '5', name: 'Alan', muted: true, deafened: false }] : null, count: loungeCount },
-          { id: 'c2', name: 'Stand-up', guild: 'Work', guildId: 'g2', count: standupCount }],
-        notifications: dcNotes(c) ? [{ ts: dc.noteAt, title: 'Ada', body: dcNoteText(c) ? 'are you joining?' : '' }, { ts: dc.noteAt - 45e3, title: 'Linus (#general, Friends)', body: dcNoteText(c) ? '@demo ready for the review?' : '' }] : [] } });
-    }
-    if (path === '/api/steam') return json({ enabled: true, snapshot: {
-      connected: true, error: null, totalFriends: 2, onlineCount: 1, updated: now(),
-      friends: [
-        { id: '76561198000000001', name: 'Ada', state: 1, game: 'Hades II', hasAvatar: true, lastLogoff: null },
-        { id: '76561198000000002', name: 'Linus', state: 0, game: null, hasAvatar: true, lastLogoff: Math.floor(now() / 1000) - 7200 },
-      ],
-      activity: [{ id: '76561198000000001', name: 'Ada', hasAvatar: true, kind: 'playing', game: 'Hades II', at: now() - 180000 }],
-    } });
     // Slack: the agent's last list of unread mentions and direct messages (made up; the agent never sends ids or links),
     // with the text only while a Slack widget on an enabled page has "Show message text" on, like the agent.
     // ↻ is always accepted, and every read is newer than its baseline
@@ -912,36 +845,6 @@
         return { repo, stars, today: fresh ? null : 3 + h % 60, week: fresh ? null : 20 + h % 400, weekDays: fresh ? null : 7, error: null, updated: now() - 120000 };
       }) });
     }
-    // the Steam library as the agent reads it from Steam's files: made-up games, covers drawn below
-    if (path === '/api/steam/library') {
-      const c = await config();
-      const mine = shownWidgets(c).filter((w) => w.type === 'steam-library');
-      return json({ enabled: mine.length > 0, found: true, error: null, running: '900010',
-        games: DEMO_GAMES.map(([id, name, hoursAgo, state, progress]) => ({ id, name, lastPlayed: hoursAgo == null ? 0 : Math.floor(now() / 1000) - hoursAgo * 3600,
-          sizeGb: 12.5, state, progress, cover: true })),
-        // games found on this computer outside Steam (OtherGames)
-        // (shortcuts: the ids of your shortcuts that start a program in the game's folder; none here)
-        others: mine.length ? DEMO_OTHERS.map(([id, name, source]) => ({ id, name, source, cover: false, shortcuts: [] })) : [] });
-    }
-    // the favorites picker lists the games found outside Steam too, by name, like the agent
-    if (path === '/api/steam/games') {
-      return json([...DEMO_GAMES, ...DEMO_OTHERS].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)));
-    }
-    if (path === '/api/steam/launch' && method === 'POST') {
-      // the asking widget's own option, like the agent (PanelWidgets.Find): another widget's does not count; a game
-      // found outside Steam needs an option of its own on top of the Steam one
-      const options = panelWidget(await config(), q.get('widget'), 'steam-library')?.options;
-      if (String(q.get('id')).startsWith('x:') && options?.allowLaunch === true) {
-        if (options?.allowLaunchOthers !== true) {
-          return json({ error: 'Turn on "Let the phone start the games found outside Steam" in this Game library widget\'s settings', code: 'othersoff' }, 400);
-        }
-        return DEMO_OTHERS.some((g) => g[0] === q.get('id')) ? json({ ok: true }) : json({ error: 'That game is not installed', code: 'notinstalled' }, 400);
-      }
-      if (options?.allowLaunch !== true) {
-        return json({ error: 'Turn on "Let the phone start games" in this Steam library widget\'s settings', code: 'off' }, 400);
-      }
-      return DEMO_GAMES.some((g) => g[0] === q.get('id')) ? json({ ok: true }) : json({ error: 'That game is not installed', code: 'notinstalled' }, 400);
-    }
     // timed lyrics for the first made-up song, plain ones for the second, none for the third (LRCLIB is not asked)
     if (path === '/api/lyrics') {
       // the asking widget's own lookup option, like the agent (PanelWidgets.Find): another widget's does not count
@@ -951,77 +854,6 @@
       if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false });
       if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
       return json({ status: 'notfound', title, artist });
-    }
-    if (path === '/api/steam/avatar') {
-      const ada = q.get('id') === '76561198000000001';
-      const letter = ada ? 'A' : 'L', fill = ada ? '#7c3aed' : '#2563eb';
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="${fill}"/><text x="48" y="64" font-family="system-ui,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text></svg>`;
-      return new Response(svg, { headers: { 'Content-Type': 'image/svg+xml' } });
-    }
-    if (path === '/api/discord/watch' && method === 'POST') {
-      // like DiscordMonitor.Watch: only listed servers, only while a widget shows channels, for 30 s
-      const c = await config();
-      const ids = (q.get('guilds') || '').split(',').filter((g) => ['g1', 'g2'].includes(g));
-      if (!dcOn(c) || !shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false)) return json({ watched: [] });
-      for (const g of ids) dc.watched[g] = now() + 30000;
-      return json({ watched: ids });
-    }
-    if (path === '/api/discord/share') {
-      // screen share (off unless discord.screenShare is on): a few running apps; only the game shares directly
-      const sc = await config();
-      if (!dcShareState(sc)) return json({ enabled: false });
-      // the agent reads it as a bool: anything but true or false is refused, as ASP.NET does
-      if (q.has('apps') && !/^(true|false)$/i.test(q.get('apps'))) return json({}, 400);
-      // the app list and the name of what is shared only for the Discord widget's share view, as the agent does
-      const withApps = /^true$/i.test(q.get('apps') || '') && dcShare(sc);
-      return json({ enabled: true, ready: true, inCall: !!dc.in, active: !!dc.sharing, name: withApps ? dc.sharing : null,
-        apps: withApps ? [{ pid: 4242, name: 'Space Racers' }, { pid: 77, name: 'Firefox' }, { pid: 91, name: 'Visual Studio Code' }] : null });
-    }
-    if (path.startsWith('/api/discord/share/') && method === 'POST') {
-      const c = await config();
-      const no = (code, error) => json({ error, code }, 400); // DiscordShareError
-      const a = path.slice(19);
-      // the current-channel bar may only stop a share
-      if (!dcControl(c) && !(a === 'stop' && dcBar(c))) return no('control', "controlling Discord is turned off in the widget's settings");
-      if (c.discord?.screenShare !== true) return no('off', 'screen share is turned off');
-      if (a === 'stop') dc.sharing = null;
-      else if (!dc.in) return no('noCall', 'join a voice channel first');
-      else if (dc.sharing) return no('sharing', 'you are already sharing');
-      else if (a === 'pick') dc.sharing = 'Screen 1';
-      else if (a === 'app' && q.get('pid') === '4242') dc.sharing = 'Space Racers';
-      else if (a === 'app') return no('notDirect', 'Discord can\'t share this app directly: use "Choose on PC"');
-      else return no('failed', 'unknown action');
-      return json({ ok: true });
-    }
-    if (path === '/api/discord/chat') {
-      // read-only chat (off unless discord.chat is on): one server with two text channels, a few messages
-      if (!dcChat(await config())) return json({ enabled: false });
-      // the agent reads them as bools: anything but true or false is refused, as ASP.NET does
-      if (q.has('picker') && !/^(true|false)$/i.test(q.get('picker'))) return json({}, 400);
-      if (q.has('peek') && !/^(true|false)$/i.test(q.get('peek'))) return json({}, 400);
-      const picker = /^true$/i.test(q.get('picker') || '');
-      const peek = /^true$/i.test(q.get('peek') || '');
-      if (!picker && !peek) dc.chatSeen = true;
-      const text = { t1: ['general', [['Ada', 'are you joining?'], ['Linus', 'in 5 min']]], t2: ['memes', [['Ada', 'look at this']]] };
-      const id = dc.chatIn ?? (dc.in ? 'c1' : null);
-      const msgs = id === null || picker ? [] : (text[id]?.[1] ?? [['Ada', 'hi from the call']]).map(([author, body], i) => ({ id: id + i, author, authorId: author, avatar: null, color: null, bot: false, text: body, ts: START - (5 - i) * 60e3, attachments: 0, embed: null, self: author === 'demo', mention: /\B@demo\b/i.test(body) }));
-      return json({ enabled: true, ready: true, picker, voice: !dc.chatIn, callName: dc.in ? 'Game night' : null,
-        channel: id === null ? null : { id, name: text[id]?.[0] ?? 'Game night', guild: 'Friends', voice: !dc.chatIn }, messages: msgs,
-        servers: [{ id: 'g1', name: 'Friends', icon: null, unread: !dc.chatSeen }],
-        channels: picker && q.get('guild') === 'g1' ? [{ id: 't1', name: 'general', unread: !dc.chatSeen }, { id: 't2', name: 'memes', unread: false }] : null });
-    }
-    if (path === '/api/discord/chat/choose' && method === 'POST') { const ch = q.get('channel'); dc.chatIn = ch === 'voice' ? null : ch; return json({ ok: true }); }
-    if (path === '/api/discord/chat/open' && method === 'POST') {
-      const c = await config();
-      if (!dcChatOpen(c)) return json({ error: "controlling Discord is turned off in the widget's settings" }, 400);
-      return dcChat(c) ? json({ ok: true }) : json({ error: 'the chat is turned off' }, 400);
-    }
-    if (path.startsWith('/api/discord/') && method === 'POST') {
-      const dcCfg = await config();
-      const a = path.slice(13);
-      if (!dcVoice(dcCfg, a)) return json({ error: "controlling Discord is turned off in the widget's settings and in Settings › General › Discord" }, 400);
-      if (a === 'mute') dc.muted = !dc.muted; else if (a === 'deafen') dc.deaf = !dc.deaf; else if (a === 'inputmode') dc.ptt = !dc.ptt; else if (a === 'leave') dc.in = null; else if (a === 'join') dc.in = q.get('channel'); else return json({ error: 'unknown action' }, 400);
-      return json({ ok: true });
     }
     if (path === '/api/phones') return json([
       { id: '3f9a1c0d7b2e', model: 'UMIDIGI BISON', lastSeen: now() - 2000, via: 'USB', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null },
@@ -1306,19 +1138,11 @@
     return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="6" y="6" width="84" height="84" rx="20" fill="hsl(${a.hue} 65% 52%)"/>`
       + `<text x="48" y="62" font-family="system-ui,sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#fff">${a.name.slice(0, 1)}</text></svg>`);
   };
-  // a portrait capsule for a made-up game: its colour and its name
-  const gameCover = (id) => {
-    const [, name = '?', , , , hue = 210] = DEMO_GAMES.find((g) => g[0] === id) || [];
-    const words = name.split(' ').map((w, i) => `<text x="100" y="${190 + i * 34}" font-family="system-ui,sans-serif" font-size="30" font-weight="800" text-anchor="middle" fill="#fff">${w}</text>`).join('');
-    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">`
-      + `<stop offset="0" stop-color="hsl(${hue} 70% 45%)"/><stop offset="1" stop-color="hsl(${hue + 40} 60% 14%)"/></linearGradient></defs><rect width="200" height="300" fill="url(#g)"/>${words}</svg>`);
-  };
   const swapDemoImg = (img) => {
     if (img.tagName !== 'IMG') return;
     const src = img.getAttribute('src') || '';
     if (/\/api\/(art|controls\/radio-logo)|^https:\/\/i\.scdn\.co\/image\/demo\d+$/.test(src)) img.src = ART;
     else if (/\/api\/apps\/icon/.test(src)) img.src = appIcon(new URL(src, location.href).searchParams.get('id'));
-    else if (/\/api\/steam\/cover/.test(src)) img.src = gameCover(new URL(src, location.href).searchParams.get('id'));
   };
   new MutationObserver((list) => {
     for (const m of list) {

@@ -87,12 +87,8 @@ public sealed class AgentConfig
     public CameraConfig Cameras { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
-    /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
-    public DiscordConfig Discord { get; set; } = new();
     /// <summary>App console widget: key and dial bindings per app (the phone gets labels and ids, not the keys to press).</summary>
     public ConsoleConfig Console { get; set; } = new();
-    /// <summary>Steam friends presence (the Web API key stays on this computer and is never sent to the phone).</summary>
-    public SteamConfig Steam { get; set; } = new();
     /// <summary>Slack unread mentions and direct messages (the user token is write-only and stays on this computer).</summary>
     public SlackConfig Slack { get; set; } = new();
     /// <summary>Ollama Cloud quotas: the API key is write-only and stays on this computer (OLLAMA_API_KEY is used without one).</summary>
@@ -860,37 +856,6 @@ public sealed class ObsConfig
     public string? Password { get; set; }
 }
 
-public sealed class DiscordConfig
-{
-    public bool Enabled { get; set; }
-    public string? ClientId { get; set; }
-    public string? ClientSecret { get; set; }
-    /// <summary>
-    /// Allow mute, deafen, leave and join through <c>/api/discord/{action}</c> without a Discord widget: for shortcuts,
-    /// scripts and custom widgets. Off by default; then only a Discord widget with its <c>control</c> option on, on an
-    /// enabled page, allows them.
-    /// </summary>
-    public bool AllowControl { get; set; }
-    /// <summary>
-    /// Screen share from the phone (off by default). Asks Discord for rpc.screenshare.read / .write, so Discord asks to
-    /// approve PhoneBox again; lists the apps with a window (names only) while the share view is open on the phone.
-    /// </summary>
-    public bool ScreenShare { get; set; }
-    /// <summary>
-    /// The Discord widget's chat (read-only) and new-message dots: asks Discord for the <c>messages.read</c> scope (one
-    /// more approval in Discord) and sends message text to the phone. Off by default. Message text stays in the agent's
-    /// memory only, for as long as the connection to Discord lasts.
-    /// </summary>
-    public bool Chat { get; set; }
-}
-
-public sealed class SteamConfig
-{
-    public bool Enabled { get; set; }
-    public string? SteamId { get; set; }
-    public string? ApiKey { get; set; }
-}
-
 public sealed class SlackConfig
 {
     public bool Enabled { get; set; }
@@ -1380,12 +1345,6 @@ public sealed partial class ConfigStore(string path)
         mic.MaxBufferMs = Math.Clamp(mic.MaxBufferMs, mic.LatencyMs + 20, 900);
         mic.Gain = double.IsFinite(mic.Gain) ? Math.Clamp(mic.Gain, 0, 8) : 1;
         mic.ServerPath = string.IsNullOrWhiteSpace(mic.ServerPath) ? null : mic.ServerPath.Trim();
-        c.Discord ??= new();
-        c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
-        c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();
-        c.Steam ??= new();
-        c.Steam.SteamId = string.IsNullOrWhiteSpace(c.Steam.SteamId) ? null : c.Steam.SteamId.Trim();
-        c.Steam.ApiKey = string.IsNullOrWhiteSpace(c.Steam.ApiKey) ? null : c.Steam.ApiKey.Trim();
         c.Slack ??= new();
         c.Slack.Token = string.IsNullOrWhiteSpace(c.Slack.Token) ? null : c.Slack.Token.Trim();
         c.Ollama ??= new();

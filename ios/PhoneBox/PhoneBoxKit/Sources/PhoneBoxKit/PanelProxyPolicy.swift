@@ -17,9 +17,7 @@ public enum PanelProxyPolicy {
         "/api/art",
         "/api/controls/radio-logo",
         "/api/apps/icon",
-        "/api/discord/img",
         "/api/shortcuts/icon",
-        "/api/steam/cover",
         "/api/wallpaper",
     ]
 

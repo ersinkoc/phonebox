@@ -11,8 +11,6 @@ public class SettingsSecretsTests
         {
           "lan": { "enabled": true, "token": "secret-1", "webhookToken": "secret-2" },
           "obs": { "url": "ws://127.0.0.1:4455", "password": "secret-4" },
-          "discord": { "clientId": "1", "clientSecret": "secret-5" },
-          "steam": { "apiKey": "secret-6" },
           "controls": { "spotifyToken": "secret-7", "spotifyRefreshToken": "secret-8", "plexUrl": "http://plex.local:32400", "plexToken": "secret-9" },
           "photos": { "immichUrl": "http://immich.local", "immichKey": "secret-10" }
         }
@@ -83,7 +81,7 @@ public class SettingsSecretsTests
         var saved = Json(proposed).ToJsonString();
         Assert.Contains(to, saved);
         Assert.DoesNotContain($"\"{dropped}\"", saved);
-        foreach (var other in new[] { "secret-1", "secret-2", "secret-4", "secret-5", "secret-6", "secret-7", "secret-8", "secret-9", "secret-10" }.Where(s => s != dropped))
+        foreach (var other in new[] { "secret-1", "secret-2", "secret-4", "secret-7", "secret-8", "secret-9", "secret-10" }.Where(s => s != dropped))
             Assert.Contains($"\"{other}\"", saved);
     }
 
@@ -123,14 +121,13 @@ public class SettingsSecretsTests
 
     [Theory]
     [InlineData("{}")]
-    [InlineData("""{"lan":null,"steam":{"apiKey":null}}""")]
-    public void MissingSectionsKeepTheWiFiKeysAndTheSteamKey(string body)
+    [InlineData("""{"lan":null}""")]
+    public void MissingSectionsKeepTheWiFiKeys(string body)
     {
         var proposed = Read(body);
         Assert.True(SettingsSecrets.Keep(proposed, Read(Full), body));
         Assert.Equal("secret-1", proposed.Lan.Token);
         Assert.Equal("secret-2", proposed.Lan.WebhookToken);
-        Assert.Equal("secret-6", proposed.Steam.ApiKey);
     }
 
     // Why Program checks for a shared Wi-Fi and webhook key after Keep, not on the raw body: a redacted copy has no Wi-Fi key,
