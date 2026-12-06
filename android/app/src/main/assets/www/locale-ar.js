@@ -2213,7 +2213,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "{n} idle": "{n} خاملة",
       "{n} finished": "{n} منتهية",
       "{n} unknown": "{n} غير معروفة",
-      "WorkBuddy check": "فحص WorkBuddy",
       "Hook": "الخطاف",
       "Agent setting": "إعداد الوكيل",
       "Last heartbeat": "آخر نبضة",

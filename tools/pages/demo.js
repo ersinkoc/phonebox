@@ -136,12 +136,6 @@
       // bridge: the agent says whether this computer has a phone bridge (macOS) and whether its switch is on; the demo has
       // none, so only a config that sets it carries it (see bridge-overview.spec.js)
       ...(c.bridge ? { bridge: { clipboard: !!c.bridge.clipboard, supported: c.bridge.supported === true } } : {}),
-      // like AgentConfig.ToPublic: the WorkBuddy switches as booleans, so the phone can follow them (the paths and
-      // timeouts stay with the agent). showProgress is the switch the sessions widget's light sits behind.
-      ...(c.workBuddy ? { workBuddy: { phoneApprovals: !!c.workBuddy.phoneApprovals, sessions: !!c.workBuddy.sessions,
-        onlyWhenAway: !!c.workBuddy.onlyWhenAway, showProgress: !!c.workBuddy.showProgress,
-        alwaysCountdownSec: c.workBuddy.alwaysCountdownSec ?? 10 } } : {}),
-      // like the agent: the Home Assistant address (never the token), only while a page has a Home Assistant dashboard widget
     };
   }
 
@@ -179,18 +173,10 @@
     { tool: 'Fetch a web page', detail: 'https://docs.github.com/en/rest/pulls', description: '', project: 'blog-engine' },
     { tool: 'Write a file', detail: 'src/config/quota.json\n\n{ "weeklyCap": 10_000 }', description: 'Rewrite the quota config', project: 'docs-site', highRisk: true },
     { tool: 'Use context7 › resolve-library-id', detail: 'library: react-router', description: 'Look up the library id', project: 'blog-engine', highRisk: true },
-    // WorkBuddy's card for a read-only tool: Always allow (remembered for the workspace + tool on the agent) only while
-    // Settings › General › WorkBuddy › Allow always is on, see wbAlways below
-    { tool: 'Read a file', detail: 'src/config/quota.json', description: '', project: 'phonebox-dev', cwd: '/Users/me/work/phonebox-dev', source: 'WorkBuddy', always: true },
   ];
-  // like ClaudeHook.DecideAsync: a WorkBuddy card offers Always allow only with the switch on, and never for a question
-  // or a high-risk request; every other source keeps what the sample says (OpenCode's own cards)
-  const wbAlways = (s) => /workbuddy/i.test(s.source || '')
-    ? { always: s.always === true && store.get('pb-demo-config', null)?.workBuddy?.alwaysAllow === true && !s.highRisk && s.kind !== 'question' }
-    : {};
   function ask(sample, broadcast = true) {
     const pick = sample || SAMPLE_PROMPTS[Math.floor(Math.random() * SAMPLE_PROMPTS.length)];
-    const s = { ...pick, ...wbAlways(pick) };
+    const s = { ...pick };
     const a = { id: Math.random().toString(16).slice(2, 10), source: 'Claude Code', session: 'demo', createdAt: now(), expiresAt: now() + 90e3, ...s };
     approvals.push(a);
     if (broadcast) bc.postMessage({ type: 'ask', sample: s, id: a.id });
@@ -374,16 +360,10 @@
       lastInputTokens: null, contextWindow: null, lastTool: null, turnStartedAt: null,
       ...(tool === 'codex' || tool === 'grok' ? { model: tool === 'grok' ? 'grok-demo' : 'Demo coding model', effort: 'high', totalTokens: 187000, inputTokens: 150000, outputTokens: 37000, cachedInputTokens: 90000, reasoningTokens: 12000, lastInputTokens: 42000, contextWindow: 256000, lastTool: 'read', turnStartedAt: n - 45000 } : {}) });
     const pr = (repo, number, title, ci = null, review = null, draft = false, author = null) => ({ repo, number, title, ci, review, draft, author, updated: n - (number % 9 + 1) * 3600e3 });
-    // workbuddy rows carry the agent's own freshness (heartbeat and recent, judged on the
-    // computer's clock): the lost-feed row shows the stale badge
-    const wb = (i, name, status, mins, outcome = null, stale = false) => ({ ...s(i, 'workbuddy', name, status, mins),
-      outcome, heartbeat: n - (stale ? 120e3 : 15e3), recent: !stale });
     return {
       sessions: [s(1, 'claude', 'api-gateway', 'busy', 4), s(2, 'claude', 'docs-site', 'waiting', 2, 'approve a file edit'), s(3, 'codex', 'mobile-app', 'busy', 11),
         s(4, 'claude', 'infra', 'shell', 1), s(5, 'claude', 'blog-engine', 'idle', 38), s(6, 'codex', 'data-pipeline', 'idle', 74), s(7, 'claude', 'design-system', 'idle', 125),
-        s(8, 'cursor', 'phonebox', 'busy', 3), s(9, 'cursor', 'fueltrack', 'idle', 1), s(10, 'antigravity', 'phonebox', 'busy', 2), s(11, 'grok', 'desk-widget', 'busy', 6),
-        wb(12, 'workbuddy-host', 'completed', 5, 'completed'), wb(13, 'night-build', 'failed', 22, 'failed'),
-        wb(14, 'lost-feed', 'unknown', 4, null, true)],
+        s(8, 'cursor', 'phonebox', 'busy', 3), s(9, 'cursor', 'fueltrack', 'idle', 1), s(10, 'antigravity', 'phonebox', 'busy', 2), s(11, 'grok', 'desk-widget', 'busy', 6)],
       github: { user: 'octocat', notifications: 7, error: null, updatedAt: n - 90e3,
         reviewRequests: [pr('acme/api', 412, 'Rate limiter for public endpoints', null, null, false, 'hubot'), pr('acme/web', 1288, 'Dark mode for the dashboard', null, null, false, 'monalisa'),
           pr('acme/infra', 77, 'Move staging to a new region', null, null, false, 'hubot')],
@@ -394,15 +374,6 @@
           { repo: 'acme/web', title: 'Dark mode for the dashboard', type: 'PullRequest', reason: 'review_requested', number: 1288, updated: n - 4 * 60e3 },
           { repo: 'acme/api', title: 'Deploy failed on main', type: 'CheckSuite', reason: 'ci_activity', number: 0, updated: n - 20 * 60e3 },
           { repo: 'acme/cli', title: 'Crash when the config file is empty', type: 'Issue', reason: 'mention', number: 61, updated: n - 3 * 3600e3 }] },
-      // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults),
-      // plus the usage aggregates the details panel draws (showUsage on: today, this month, the busiest models)
-      workbuddy: { installed: false, approvals: false, sessions: true, usage: {
-        today: { calls: 876, tokens: 100371128, credit: 2.5 },
-        month: { calls: 12854, tokens: 1204823119, credit: 28.4 },
-        models: [
-          { name: 'glm-5.3-flash', calls: 22793, tokens: 3555574468, credit: 1.67 },
-          { name: 'claude-sonnet-4-5', calls: 6102, tokens: 402118773, credit: 12.4 },
-          { name: 'gpt-5.2-codex', calls: 3811, tokens: 187330412, credit: 9.9 }] } },
     };
   }
 
@@ -1008,20 +979,6 @@
         prevClose: 412, updated: now(),
       });
       return json({ error: 'code not in watchlist' }, 404);
-    }
-    if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json' });
-    // what WorkBuddy's Allow always remembered (WorkBuddyAlways.ForSettings), with Forget (?key=) and Forget all
-    if (path === '/api/workbuddy/always') {
-      let list = store.get('pb-demo-wb-always', null) ?? [
-        { key: '/users/me/work/phonebox-dev|Read', name: 'phonebox-dev', path: '/Users/me/work/phonebox-dev', tool: 'Read', allowedAt: now() - 3600e3 },
-        { key: '/users/me/work/blog-engine|Grep', name: 'blog-engine', path: '/Users/me/work/blog-engine', tool: 'Grep', allowedAt: now() - 86400e3 },
-      ];
-      if (method === 'DELETE') {
-        list = q.has('key') ? list.filter((e) => e.key !== q.get('key')) : [];
-        store.set('pb-demo-wb-always', list);
-        return json({});
-      }
-      return json({ entries: list });
     }
     if (path === '/api/claude/hook') {
       // the extra accounts' settings.json files too, and with WSL watching on a running distro's, so the settings show

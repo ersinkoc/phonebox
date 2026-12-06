@@ -2178,7 +2178,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "{n} idle": "{n} निष्क्रिय",
       "{n} finished": "{n} समाप्त",
       "{n} unknown": "{n} अज्ञात",
-      "WorkBuddy check": "WorkBuddy जाँच",
       "Hook": "हुक",
       "Agent setting": "एजेंट सेटिंग",
       "Last heartbeat": "अंतिम हार्टबीट",

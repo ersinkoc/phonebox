@@ -1619,7 +1619,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "{n} idle": "{n} boşta",
       "{n} finished": "{n} bitti",
       "{n} unknown": "{n} bilinmiyor",
-      "WorkBuddy check": "WorkBuddy kontrolü",
       "Hook": "Hook",
       "Agent setting": "Ajan ayarı",
       "Last heartbeat": "Son sinyal",
