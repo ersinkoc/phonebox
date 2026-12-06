@@ -1408,10 +1408,6 @@
       }
       return json({ entries: list });
     }
-    if (path === '/api/guba') return json({
-      posts: [{ id: 'demo-1', title: 'Morning market notes', author: 'Demo user', time: '2026-01-01 09:20', reads: 36, comments: 2 }],
-      updated: now(),
-    });
     if (path === '/api/claude/hook') {
       // the extra accounts' settings.json files too, and with WSL watching on a running distro's, so the settings show
       // where Install would write
