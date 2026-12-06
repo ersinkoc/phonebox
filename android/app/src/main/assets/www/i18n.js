@@ -10054,7 +10054,7 @@
       's.vibe.hint': 'Hiện các phiên Mistral Vibe gần đây trong widget phiên AI (tắt theo mặc định). Chỉ giữ siêu dữ liệu phiên và bộ đếm token; không bao giờ hiển thị, lưu trữ hay gửi lời nhắc, câu trả lời và đối số công cụ.',
       's.vibe.sessions': 'Hiện phiên Vibe',
       's.vibe.shareSessionTitles': 'Hiện tiêu đề phiên Vibe trên điện thoại (Vibe tạo tiêu đề cho từng phiên)',
-      's.vibe.approvalsHint': 'Lời nhắc phê duyệt Mistral Vibe sẽ đến điện thoại thông qua kết nối vòng lặp của tác nhân đến máy chủ ứng dụng Vibe cục bộ.',
+      's.vibe.approvalsHint': 'Lời nhắc phê duyệt Mistral Vibe sẽ đến điện thoại thông qua kết nối vòng lặp của tác nhân đến máy chủ ứng dụng Vibe cục bộ. Tắt cho đến khi bạn bật tại đây. Cơ chế giới hạn theo từng widget giống các phê duyệt khác cũng được áp dụng.',
       's.vibe.askOnPhone': 'Yêu cầu trên điện thoại cho Vibe',
       's.vibe.timeout': 'Giây trước khi terminal tiếp quản',
       's.vibe.timeoutReinstall': 'Thay đổi này sẽ có hiệu lực đối với các lời nhắc mới; các lời nhắc hiện có sử dụng giá trị khi chúng xuất hiện.',

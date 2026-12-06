@@ -65,7 +65,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.vibe.hint": "AI 세션 위젯에 최근 Mistral Vibe 세션을 표시합니다(기본값은 꺼짐). 세션 메타데이터와 토큰 수만 보관하며 프롬프트, 답변, 도구 인수는 절대 표시·저장·전송하지 않습니다.",
       "s.vibe.sessions": "Vibe 세션 표시",
       "s.vibe.shareSessionTitles": "휴대폰에 Vibe 세션 제목 표시 (Vibe가 각 세션마다 제목을 만듦)",
-      "s.vibe.approvalsHint": "Mistral Vibe 승인 프롬프트는 에이전트의 루프백 연결을 통해 로컬 Vibe 앱 서버로 전송됩니다.",
+      "s.vibe.approvalsHint": "Mistral Vibe 승인 프롬프트는 에이전트의 루프백 연결을 통해 로컬 Vibe 앱 서버에서 휴대폰으로 전달됩니다. 여기에서 켤 때까지 꺼져 있습니다. 다른 승인과 동일한 위젯별 게이트도 적용됩니다.",
       "s.vibe.askOnPhone": "전화로 Vibe에 문의",
       "s.vibe.timeout": "터미널이 인계받기 전까지 초",
       "s.vibe.timeoutReinstall": "이것은 새로운 프롬프트에 적용됩니다. 기존 프롬프트는 표시될 때 사용한 값을 사용합니다.",

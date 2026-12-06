@@ -65,7 +65,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.vibe.hint": "Menampilkan sesi Mistral Vibe terbaru di widget Sesi AI (mati secara bawaan). Hanya metadata sesi dan penghitung token yang disimpan; prompt, balasan, dan argumen alat tidak pernah ditampilkan, disimpan, atau dikirim.",
       "s.vibe.sessions": "Tampilkan sesi Vibe",
       "s.vibe.shareSessionTitles": "Tampilkan judul sesi Vibe di ponsel (Vibe menulis judul untuk setiap sesi)",
-      "s.vibe.approvalsHint": "Permintaan persetujuan Mistral Vibe mencapai ponsel melalui koneksi loopback agen ke server aplikasi Vibe lokal.",
+      "s.vibe.approvalsHint": "Permintaan persetujuan Mistral Vibe mencapai ponsel melalui koneksi loopback agen ke server aplikasi Vibe lokal. Nonaktif sampai Anda mengaktifkannya di sini. Gerbang per-widget yang sama seperti persetujuan lainnya juga berlaku.",
       "s.vibe.askOnPhone": "Minta di ponsel untuk Vibe",
       "s.vibe.timeout": "Detik sebelum terminal mengambil alih",
       "s.vibe.timeoutReinstall": "Perubahan ini akan berlaku untuk permintaan baru; permintaan yang ada menggunakan nilai saat muncul.",

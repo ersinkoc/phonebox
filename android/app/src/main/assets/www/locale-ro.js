@@ -65,7 +65,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.vibe.hint": "Arată sesiunile recente Mistral Vibe în widgetul de sesiuni AI (oprit implicit). Se păstrează doar metadatele sesiunilor și contoarele de tokenuri; prompturile, răspunsurile și argumentele instrumentelor nu sunt niciodată afișate, stocate sau trimise.",
       "s.vibe.sessions": "Arată sesiunile Vibe",
       "s.vibe.shareSessionTitles": "Arată pe telefon titlurile sesiunilor Vibe (Vibe scrie un titlu pentru fiecare sesiune)",
-      "s.vibe.approvalsHint": "Solicitările de aprobare Mistral Vibe ajung pe telefon prin conexiunea de loopback a agentului la serverul local.",
+      "s.vibe.approvalsHint": "Solicitările de aprobare Mistral Vibe ajung pe telefon prin conexiunea de loopback a agentului la serverul local. Este dezactivat până îl activezi aici. Aceeași restricție per widget ca la celelalte aprobări se aplică și aici.",
       "s.vibe.askOnPhone": "Cere pe telefon pentru Vibe",
       "s.vibe.timeout": "Secunde înainte ca terminalul să preia controlul",
       "s.vibe.timeoutReinstall": "Această modificare va avea efect pentru noile cereri; cererile existente utilizează valoarea de la momentul apariției.",

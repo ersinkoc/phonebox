@@ -65,7 +65,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.vibe.hint": "Zobrazí nedávné relace Mistral Vibe ve widgetu Relace AI (ve výchozím stavu vypnuto). Uchovávají se jen metadata relací a počítadla tokenů; prompty, odpovědi a argumenty nástrojů se nikdy nezobrazují, neukládají ani neodesílají.",
       "s.vibe.sessions": "Zobrazovat relace Vibe",
       "s.vibe.shareSessionTitles": "Zobrazovat názvy relací Vibe v telefonu (Vibe vytvoří název pro každou relaci)",
-      "s.vibe.approvalsHint": "Vyžádání povolení Mistral Vibe se dostávají na telefon prostřednictvím smyčkového připojení agentury k místnímu serveru aplikace Vibe.",
+      "s.vibe.approvalsHint": "Vyžádání povolení Mistral Vibe se dostávají na telefon prostřednictvím smyčkového připojení agentury k místnímu serveru aplikace Vibe. Platí stejné omezení podle widgetu jako u ostatních schválení.",
       "s.vibe.askOnPhone": "Vyžádat na telefonu pro Vibe",
       "s.vibe.timeout": "Vteřiny před převzetím terminálu",
       "s.vibe.timeoutReinstall": "Tato změna se projeví u nových výzev; stávající výzvy používají hodnotu v době svého zobrazení.",

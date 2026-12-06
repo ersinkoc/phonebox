@@ -65,7 +65,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.vibe.hint": "AI सत्र विजेट में हाल के Mistral Vibe सत्र दिखाता है (डिफ़ॉल्ट रूप से बंद)। केवल सत्रों का मेटाडेटा और टोकन गिनती रखी जाती है; प्रॉम्प्ट, जवाब और टूल के आर्गुमेंट कभी दिखाए, सहेजे या भेजे नहीं जाते।",
       "s.vibe.sessions": "Vibe सत्र दिखाएँ",
       "s.vibe.shareSessionTitles": "फ़ोन पर Vibe सत्र के शीर्षक दिखाएँ (Vibe हर सत्र के लिए एक शीर्षक लिखता है)",
-      "s.vibe.approvalsHint": "Mistral Vibe अनुमोदन प्रॉम्ट फोन पर एजेंट के लूपबैक कनेक्शन के माध्यम से स्थानीय Vibe ऐप सर्वर तक पहुंचते हैं।",
+      "s.vibe.approvalsHint": "Mistral Vibe के approval प्रॉम्ट agent के loopback कनेक्शन (स्थानीय Vibe ऐप सर्वर) के ज़रिए फोन पर आते हैं। डिफ़ॉल्ट रूप से OFF — यहाँ ON करें। अन्य approvals की طرح per-widget gate भी लागू होता है।",
       "s.vibe.askOnPhone": "फोन पर Vibe के लिए पूछें",
       "s.vibe.timeout": "टर्मिनल लेने से पहले सेकंड",
       "s.vibe.timeoutReinstall": "यह बदलाव नए प्रॉम्ट्स के लिए प्रभावी होगा; मौजूदा प्रॉम्ट उनके दिखाई देने के समय की वैल्यू का उपयोग करेंगे।",

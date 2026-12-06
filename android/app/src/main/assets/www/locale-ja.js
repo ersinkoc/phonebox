@@ -65,7 +65,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.vibe.hint": "最近の Mistral Vibe のセッションを AI セッション ウィジェットに表示します（既定はオフ）。保持するのはセッションのメタデータとトークン数だけで、プロンプト、返答、ツールの引数は表示も保存も送信もしません。",
       "s.vibe.sessions": "Vibe のセッションを表示",
       "s.vibe.shareSessionTitles": "Vibe のセッションのタイトルをスマホに表示（Vibe が各セッションにタイトルを付ける）",
-      "s.vibe.approvalsHint": "Mistral Vibeの許可プロンプトは、エージェントのループバック接続を通じてローカルVibeアプリサーバーに届きます。",
+      "s.vibe.approvalsHint": "Mistral Vibeの許可プロンプトは、エージェントのループバック接続を通じてローカルVibeアプリサーバー経由でスマホに届きます。ここで有効にするまでオフです。他の承認と同じウィジェット単位のゲートも適用されます。",
       "s.vibe.askOnPhone": "電話でVibeを依頼",
       "s.vibe.timeout": "ターミナルが引き継ぐ前の秒数",
       "s.vibe.timeoutReinstall": "これは新しいプロンプトに有効になります。既存のプロンプトは表示されたときの値を使用します。",
