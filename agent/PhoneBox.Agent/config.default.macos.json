@@ -88,9 +88,8 @@
   // None of these go to the phone; the token is sent only to the server, never to the player.
   "controls": { "plexUrl": null, "plexToken": null, "plexPlayerUrl": "http://127.0.0.1:32500", "linuxLevels": false, "linuxListening": false, "listenDevice": "" },
 
-  // Photo frame widget: "source" is "folder" or "immich". A folder source shows "folder" (empty = off) and whether subfolders count;
-  // an Immich source shows one album ("immichAlbum" is its id) of the server at "immichUrl", read with the API key "immichKey". None of these go to the phone.
-  "photos": { "source": "folder", "folder": "", "subfolders": true, "immichUrl": "", "immichKey": "", "immichAlbum": "", "immichAlbumName": "" },
+  // Photo frame widget: shows "folder" (empty = off) and whether subfolders count. The folder never goes to the phone.
+  "photos": { "folder": "", "subfolders": true },
   // IP cameras for the Camera widget: { "id", "name", "url": "rtsp://user:password@host:554/…", "transport": "tcp" | "udp", "fps": 1 to 10 (5) }.
   // "ffmpeg": its full path, or empty to find it in PATH. The addresses never go to the phone.
   "cameras": { "ffmpeg": "", "sources": [] },

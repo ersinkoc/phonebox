@@ -18,7 +18,6 @@ internal static class SettingsSecrets
     [
         ("lan", "token"), ("lan", "webhookToken"),
         ("controls", "spotifyToken"), ("controls", "spotifyRefreshToken"),
-        ("photos", "immichKey"),
     ];
 
     /// <summary>A same-origin fetch by the settings page, as browsers mark it. The phone's proxy and scripts send no such headers.</summary>
@@ -33,16 +32,15 @@ internal static class SettingsSecrets
 
     /// <summary>
     /// Puts back the stored secrets that <paramref name="proposed"/> (read from <paramref name="body"/>) leaves out; "" clears
-    /// one. A secret that is sent to an address the user enters is kept only for that address, so a save that changes the
-    /// address without knowing the secret cannot have it sent somewhere else.
+    /// one.
     /// </summary>
     internal static bool Keep(AgentConfig? proposed, AgentConfig stored, string body)
     {
         if (proposed is null) return false;
         var kept = false;
-        string? Or(string? value, string? old, bool allowed = true)
+        string? Or(string? value, string? old)
         {
-            if (value is not null || string.IsNullOrEmpty(old) || !allowed) return value;
+            if (value is not null || string.IsNullOrEmpty(old)) return value;
             kept = true;
             return old;
         }
@@ -55,49 +53,6 @@ internal static class SettingsSecrets
             controls.SpotifyToken = Or(controls.SpotifyToken, oldControls.SpotifyToken);
             controls.SpotifyRefreshToken = Or(controls.SpotifyRefreshToken, oldControls.SpotifyRefreshToken);
         }
-        // the Immich key is never null once read, so whether the body had one decides
-        if (proposed.Photos is { } photos && stored.Photos is { } oldPhotos)
-            photos.ImmichKey = Or(HasValue(body, "photos", "immichKey") ? photos.ImmichKey ?? "" : null, oldPhotos.ImmichKey,
-                SameAddress(photos.ImmichUrl, oldPhotos.ImmichUrl)) ?? "";
         return kept;
-    }
-
-    /// <summary>
-    /// Whether two addresses are the same destination: the scheme and the host in any letter case (DNS ignores it), the
-    /// port, and the user part, path and query exactly, since a server can tell those apart. Spaces around it and a
-    /// trailing / at the end of the path don't count; one in the query does.
-    /// </summary>
-    internal static bool SameAddress(string? a, string? b)
-    {
-        string x = (a ?? "").Trim(), y = (b ?? "").Trim();
-        if (!Uri.TryCreate(x, UriKind.Absolute, out var ux) || !Uri.TryCreate(y, UriKind.Absolute, out var uy))
-            return string.Equals(x.TrimEnd('/'), y.TrimEnd('/'), StringComparison.Ordinal);
-        return string.Equals(ux.Scheme, uy.Scheme, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(ux.IdnHost, uy.IdnHost, StringComparison.OrdinalIgnoreCase)
-            && ux.Port == uy.Port
-            && string.Equals(ux.UserInfo, uy.UserInfo, StringComparison.Ordinal)
-            && string.Equals(ux.AbsolutePath.TrimEnd('/'), uy.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal)
-            && string.Equals(ux.Query, uy.Query, StringComparison.Ordinal);
-    }
-
-    /// <summary>Whether the JSON gives section.field a value other than null, with names in any letter case, as the settings are read.</summary>
-    private static bool HasValue(string body, string section, string field)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(body, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
-            var has = false;
-            foreach (var s in doc.RootElement.EnumerateObject())
-            {
-                if (!s.Name.Equals(section, StringComparison.OrdinalIgnoreCase)) continue;
-                has = false; // a repeated member is read last-wins
-                if (s.Value.ValueKind != JsonValueKind.Object) continue;
-                foreach (var f in s.Value.EnumerateObject())
-                    if (f.Name.Equals(field, StringComparison.OrdinalIgnoreCase)) has = f.Value.ValueKind != JsonValueKind.Null;
-            }
-            return has;
-        }
-        catch (JsonException) { return false; }
     }
 }

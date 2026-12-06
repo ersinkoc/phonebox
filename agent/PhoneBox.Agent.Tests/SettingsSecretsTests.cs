@@ -11,7 +11,7 @@ public class SettingsSecretsTests
         {
           "lan": { "enabled": true, "token": "secret-1", "webhookToken": "secret-2" },
           "controls": { "spotifyToken": "secret-7", "spotifyRefreshToken": "secret-8" },
-          "photos": { "immichUrl": "http://immich.local", "immichKey": "secret-10" }
+          "photos": { "folder": "/Users/me/Pictures" }
         }
         """;
 
@@ -28,10 +28,10 @@ public class SettingsSecretsTests
     [Fact]
     public void RedactLeavesNoSecretAndKeepsTheRest()
     {
-        Assert.Contains("secret-10", Json(Read(Full)).ToJsonString());
+        Assert.Contains("secret-8", Json(Read(Full)).ToJsonString());
         var redacted = Redacted();
         Assert.DoesNotContain("secret-", redacted);
-        Assert.Contains("immich.local", redacted);
+        Assert.Contains("/Users/me/Pictures", redacted);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class SettingsSecretsTests
     public void AnEmptySecretClearsIt()
     {
         var body = Full;
-        for (var i = 10; i >= 1; i--) body = body.Replace($"\"secret-{i}\"", "\"\"");
+        for (var i = 8; i >= 1; i--) body = body.Replace($"\"secret-{i}\"", "\"\"");
         var proposed = Read(body);
         Assert.False(SettingsSecrets.Keep(proposed, Read(Full), body));
         Assert.DoesNotContain("secret-", Json(proposed).ToJsonString());
@@ -60,50 +60,8 @@ public class SettingsSecretsTests
         var proposed = Read(body);
         Assert.False(SettingsSecrets.Keep(proposed, Read(Full), body));
         Assert.DoesNotContain("secret-", Json(proposed).ToJsonString());
-        Assert.Equal("other-10", proposed.Photos.ImmichKey);
+        Assert.Equal("other-8", proposed.Controls.SpotifyRefreshToken);
     }
-
-    // A save from a client that never had the secret (a script, an add-on) changes the address the secret is sent to: the
-    // stored secret is dropped, not kept for the new address. Everything else in the body is the redacted copy, so the
-    // other secrets show that only the one tied to the changed address goes.
-    [Theory]
-    [InlineData("http://immich.local", "http://elsewhere.example", "secret-10")]
-    public void ChangingTheAddressWithoutTheSecretClearsIt(string from, string to, string dropped)
-    {
-        var body = Redacted();
-        Assert.Contains(from, body);
-        body = body.Replace(from, to);
-        var proposed = Read(body);
-        SettingsSecrets.Keep(proposed, Read(Full), body);
-        var saved = Json(proposed).ToJsonString();
-        Assert.Contains(to, saved);
-        Assert.DoesNotContain($"\"{dropped}\"", saved);
-        foreach (var other in new[] { "secret-1", "secret-2", "secret-7", "secret-8", "secret-10" }.Where(s => s != dropped))
-            Assert.Contains($"\"{other}\"", saved);
-    }
-
-    [Fact]
-    public void ATrailingSlashAndLetterCaseAreTheSameAddress()
-    {
-        const string body = """{"Photos":{"immichUrl":"http://immich.local/","ImmichKey":null}}""";
-        var proposed = Read(body);
-        Assert.True(SettingsSecrets.Keep(proposed, Read(Full), body));
-        Assert.Equal("secret-10", proposed.Photos.ImmichKey);
-    }
-
-    [Theory]
-    [InlineData("http://ha.local:8123", "http://HA.LOCAL:8123/", true)]
-    [InlineData(" HTTP://ha.local:8123 ", "http://ha.local:8123", true)]
-    [InlineData("http://ha.local:8123/api", "http://ha.local:8123/API", false)]
-    [InlineData("http://ha.local:8123/?a=1", "http://ha.local:8123/?A=1", false)]
-    [InlineData("http://ha.local:8123", "http://ha.local:8124", false)]
-    [InlineData("http://user@ha.local", "http://USER@ha.local", false)]
-    [InlineData("not a url", "NOT A URL", false)]
-    [InlineData("http://ha.local/?tenant=a", "http://ha.local/?tenant=a/", false)] // a / in the query is part of it
-    [InlineData("http://ha.local/api/?x=1", "http://ha.local/api?x=1", true)] // a / at the end of the path is not
-    public void OnlyTheSchemeAndHostIgnoreLetterCase(string a, string b, bool same) =>
-        Assert.Equal(same, SettingsSecrets.SameAddress(a, b));
-
 
     [Theory]
     [InlineData("{}")]
