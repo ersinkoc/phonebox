@@ -113,7 +113,7 @@ internal static partial class WifiAdb
 
     /// <summary>
     /// An IPv4 address in its usual four-part form, or an IPv6 address in brackets, on this network (see
-    /// <see cref="KlipperConfig.IsLocal"/>) or Tailscale, and a port from 1 to 65535. No host names, no shortened or
+    /// <see cref="Lan.IsLocal"/>) or Tailscale, and a port from 1 to 65535. No host names, no shortened or
     /// octal IPv4 forms (1:5555 or 010.1.1.1 would reach another address than the one typed), no IPv6 zone, and nothing
     /// adb could read as an option. <paramref name="address"/> is the address as adb gets it.
     /// </summary>
@@ -131,7 +131,7 @@ internal static partial class WifiAdb
             return false;
         // Wireless debugging answers on the phone's own network: an internet address is refused (and with it 0.0.0.0,
         // broadcast and multicast), Tailscale's 100.64.0.0/10 is not
-        if (!KlipperConfig.IsLocal(ip) && !IsTailscale(ip)) return false;
+        if (!Lan.IsLocal(ip) && !IsTailscale(ip)) return false;
         address = new IPEndPoint(ip, port).ToString();
         return true;
     }

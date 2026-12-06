@@ -13,6 +13,23 @@ namespace PhoneBox.Agent;
 /// </summary>
 public static class Lan
 {
+    /// <summary>
+    /// A local-network address: loopback, the private IPv4 ranges (10/8, 172.16/12, 192.168/16), link-local
+    /// (169.254/16, fe80::/10) or an IPv6 unique local address (fc00::/7). Everything else is refused, including what is
+    /// neither public nor local, such as NAT64 (64:ff9b::/96, which reaches internet addresses) or carrier-grade NAT.
+    /// </summary>
+    internal static bool IsLocal(System.Net.IPAddress ip)
+    {
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (System.Net.IPAddress.IsLoopback(ip)) return true;
+        var b = ip.GetAddressBytes();
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+            return ip.IsIPv6LinkLocal || (b[0] & 0xFE) == 0xFC;
+        return false;
+    }
+
     /// <summary>Loads the agent's TLS certificate, creating it on first use.</summary>
     public static X509Certificate2 Certificate(string? configDir = null)
     {
@@ -158,14 +175,8 @@ public static class Lan
         // the agent runs an action only for a widget that lists it with its control option on). The values come through the
         // push store; /api/mqtt/test stays local
         || path == "/api/mqtt/status" || path.StartsWithSegments("/api/mqtt/action")
-        // the Klipper printer widget: the printers' names, connection states and print states (read-only; /api/klipper/test stays local)
-        || path == "/api/klipper"
         // the GitHub stars widget: repository names, star counts and their changes (read-only)
         || path == "/api/github-stars"
-        // the Bambu printer widget: the printers' names, connection states and reports (read-only; /api/bambu/test stays local)
-        || path == "/api/bambu"
-        // the OctoPrint printer widget: the printers' names, connection states and print states (read-only; /api/octoprint/test stays local)
-        || path == "/api/octoprint"
         // the phone app's own update for a phone without a USB data connection (#1274): the APK of the latest release, as
         // checked against its SHA256SUMS, only for an Android app older than it. No parameters, so nothing else is served
         || path == "/api/app/apk"

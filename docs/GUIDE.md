@@ -354,30 +354,6 @@ From a script or another program on the computer, the same run is `POST /api/run
 A negative range gives arguments such as `-5`, which some programs read as an option: use a range from 0 when the
 program would.
 
-### Klipper printers
-
-The **Klipper printer** widget reads printers that run Klipper with Moonraker (the API behind Mainsail and Fluidd), such
-as the Snapmaker U1. Enter each printer's IP address in **Settings › General › Klipper printers** (port 7125 unless you
-changed it), press **Test**, then add the widget: the agent asks a printer only while a widget shows it, and only reads.
-An API key is needed only when Moonraker asks for one. At 3 × 2 or smaller the widget switches to a compact view. More
-in [KLIPPER.md](KLIPPER.md).
-
-### OctoPrint printers
-
-The **OctoPrint printer** widget reads printers run by OctoPrint, such as OctoPi on a Raspberry Pi. Enter each server's
-IP address and an API key from OctoPrint › Settings › Application Keys in **Settings › General › OctoPrint printers**
-(port 80 on OctoPi, 5000 for a hand install), press **Test**, then add the widget: the agent asks a printer only while
-a widget shows it, and only reads. It draws the same card as the Klipper printer widget. More in
-[OCTOPRINT.md](OCTOPRINT.md).
-
-### Bambu Lab printers
-
-The **Bambu Lab printer** widget needs each printer's IP address, serial number and **LAN access code**, entered in
-**Settings › General › Bambu Lab printers**. The access code is an eight-character code on the printer's own screen, not
-your Bambu account password: on the X1, P1, H2 series and X2D under **Settings › Network** (or **WLAN**), on the A1 and
-A1 mini under **Settings › LAN Only Mode**, next to the IP address. Bambu Studio's **Device** tab shows it too for a
-printer in LAN mode. Press **Test** to pin the printer's certificate and again to check the code, then add the widget: the
-agent connects to a printer only while a widget shows it. More in [BAMBU.md](BAMBU.md).
 
 ### GitHub stars
 

@@ -97,8 +97,6 @@
       phones: [], calendars: [],
       homeAssistant: { url: null, token: null },
       obs: { enabled: true, url: 'ws://127.0.0.1:4455', password: null },
-      klipper: { enabled: true, printers: [{ name: 'Snapmaker U1', host: '192.168.1.50', port: 7125 }, { name: 'Voron', host: '192.168.1.51', port: 7125 }] },
-      octoPrint: { enabled: true, printers: [{ name: 'Ender 3', host: '192.168.1.60', port: 80 }, { name: 'Prusa MK3S', host: '192.168.1.61', port: 80 }] },
     };
     c = JSON.parse(JSON.stringify(c, (_, v) => v === null ? undefined : v)); // the agent leaves unset (null) settings out
     store.set('pb-demo-config', c);
@@ -993,52 +991,6 @@
         const stars = repo.toLowerCase() === 'ersinkoc/phonebox' ? 10234 : 50 + h % 40000;
         return { repo, stars, today: fresh ? null : 3 + h % 60, week: fresh ? null : 20 + h % 400, weekDays: fresh ? null : 7, error: null, updated: now() - 120000 };
       }) });
-    }
-    // Settings › Klipper printers › Test: Moonraker's answer as a printer that is ready would give it (the demo asks nothing)
-    if (path === '/api/klipper/test' && method === 'POST') return json({ ok: true, errorKind: null, klippyState: 'ready', version: 'v0.9.3' });
-    // Klipper printers: the agent's last read of each printer in Settings › General › Klipper printers, made up (never an
-    // address or a key). The first printer is printing on four heads, the second has finished, any others are idle. A
-    // layout saved without the section (an older demo, the UI tests) gets the two printers of the defaults.
-    if (path === '/api/klipper') {
-      const k = (await config()).klipper || { enabled: true, printers: [{ name: 'Snapmaker U1' }, { name: 'Voron' }] };
-      const tool = (index, temp, target, color, material, active = false) => ({ index, temp, target, color, material, active });
-      const jobs = [
-        { status: 'printing', percent: 37, remainingSec: 9840, remainingAt: now() - 3000, elapsedSec: 5520, layer: 77, layers: 208,
-          file: 'Christmas Tree Keychain', message: null, bed: 35, bedTarget: 35, chamber: 33,
-          tools: [tool(0, 33, 0, '#39FF14', 'PLA'), tool(1, 221, 220, '#6F4C2F', 'PLA', true), tool(2, 150, 170, '#E72F1D', 'PLA'), tool(3, 33, 0, '#FFFFFF', 'PLA')] },
-        { status: 'complete', percent: 100, remainingSec: null, remainingAt: null, elapsedSec: 7260, layer: 140, layers: 140,
-          file: 'Cable clips', message: null, bed: 41, bedTarget: 0, chamber: null, tools: [tool(0, 48, 0, null, null, true)] },
-      ];
-      const idle = { status: 'standby', percent: null, remainingSec: null, remainingAt: null, elapsedSec: null, layer: null, layers: null,
-        file: null, message: null, bed: 24, bedTarget: 0, chamber: null, tools: [tool(0, 25, 0, null, null, true)] };
-      return json({ enabled: k.enabled === true, printers: (k.printers || []).slice(0, 4).map((p, i) => ({
-        name: String(p.name || '').trim() || 'Printer', state: k.enabled === true ? 'connected' : 'off', errorKind: null,
-        updated: k.enabled === true ? now() - 2000 - i * 2000 : null, job: k.enabled === true ? jobs[i] || idle : null })) });
-    }
-    // Settings › OctoPrint printers › Test: OctoPrint's answer as a server with a connected printer would give it
-    if (path === '/api/octoprint/test' && method === 'POST') return json({ ok: true, errorKind: null, version: '1.10.3', state: 'Operational' });
-    // OctoPrint printers: the agent's last read of each printer, in the Klipper widget's shape (made up; never an address
-    // or a key). The first printer is printing, the second runs OctoPrint without a connection to the printer
-    if (path === '/api/octoprint') {
-      const k = (await config()).octoPrint || { enabled: true, printers: [{ name: 'Ender 3' }, { name: 'Prusa MK3S' }] };
-      const jobs = [
-        { status: 'printing', percent: 42, remainingSec: 4890, remainingAt: now() - 3000, elapsedSec: 3640, layer: null, layers: null,
-          file: 'Benchy_0.2mm_PLA', message: null, bed: 59.8, bedTarget: 60, chamber: null, tools: [{ index: 0, temp: 215, target: 215, color: null, material: null, active: false }] },
-        { status: 'offline', percent: null, remainingSec: null, remainingAt: null, elapsedSec: null, layer: null, layers: null,
-          file: null, message: null, bed: null, bedTarget: null, chamber: null, tools: [] },
-      ];
-      return json({ enabled: k.enabled === true, printers: (k.printers || []).slice(0, 4).map((p, i) => ({
-        name: String(p.name || '').trim() || 'Printer', state: k.enabled === true ? 'connected' : 'off', errorKind: null,
-        updated: k.enabled === true ? now() - 2000 : null, job: k.enabled === true ? jobs[i % 2] : null })) });
-    }
-    // Bambu Lab printers: the agent's last report of each printer (made up; never an address, a serial number or a code)
-    if (path === '/api/bambu') {
-      const job = (status, percent, remainingMin, layer, layers, file, temps) => ({ status, percent, remainingMin, remainingAt: now() - 30000, layer, layers, file,
-        nozzle: temps[0], nozzleTarget: temps[1], bed: temps[2], bedTarget: temps[3], chamber: temps[4] ?? null, errorCode: null });
-      return json({ enabled: true, printers: [
-        { name: 'X2D', state: 'connected', errorKind: null, updated: now() - 2000, job: job('RUNNING', 42, 97, 118, 284, 'Planetary gearbox v3', [219.5, 220, 59.8, 60, 38]) },
-        { name: 'A1', state: 'connected', errorKind: null, updated: now() - 5000, job: job('FINISH', 100, 0, 96, 96, 'Cable clips', [32, 0, 30, 0]) },
-      ] });
     }
     // the Steam library as the agent reads it from Steam's files: made-up games, covers drawn below
     if (path === '/api/steam/library') {

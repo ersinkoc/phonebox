@@ -168,10 +168,7 @@ AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
-AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
-AddMonitor<BambuMonitor>(builder.Services);
-AddMonitor<OctoPrintMonitor>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
 builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
@@ -481,9 +478,6 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
     OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
-    KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
-    BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
-    OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -811,34 +805,10 @@ app.MapPost("/api/mqtt/action/{id}", async (string id, string? widget, string? v
     await MqttActions.RunAsync(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget, id, value, push, mqtt.PublishAsync, ValueRateGate.Shared, ct) is { } refused
         ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
         : Results.Json(new { ok = true }));
-// Klipper printers: each printer's name, the connection's state and its last state, for the Klipper printer widget (never
-// the address or the API key). The test, which asks the address typed in Settings, stays local.
-app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
-{
-    var k = cfg.Get().Klipper; // one read: the switch and the printers come from the same save
-    return Results.Json(new { enabled = k.Enabled, printers = klipper.Snapshot(k) });
-});
 // GitHub stars widget: each listed repository's star count and its changes, read from api.github.com only while a widget
 // on an enabled page lists it
 app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
     Results.Json(new { repos = stars.Snapshot(cfg.Get()), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
-app.MapPost("/api/klipper/test", async (KlipperPrinter body, ConfigStore cfg, CancellationToken ct) =>
-    Results.Json(await KlipperMonitor.TestTypedAsync(body, cfg.Get().Klipper, ct)));
-// Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never
-// the address, the serial number or the access code). The test, which reads the printer's certificate to pin it, stays local.
-app.MapGet("/api/bambu", (BambuMonitor bambu, ConfigStore cfg) =>
-    Results.Json(new { enabled = cfg.Get().Bambu.Enabled, printers = bambu.Snapshot() }));
-app.MapPost("/api/bambu/test", async (BambuPrinter body, ConfigStore cfg, CancellationToken ct) =>
-    Results.Json(await BambuMonitor.TestAsync(BambuConfig.ForTest(body, cfg.Get().Bambu), ct)));
-// OctoPrint printers: each printer's name, the connection's state and its last state, for the OctoPrint printer widget
-// (never the address or the API key). The test, which asks the address typed in Settings, stays local.
-app.MapGet("/api/octoprint", (OctoPrintMonitor octo, ConfigStore cfg) =>
-{
-    var o = cfg.Get().OctoPrint; // one read: the switch and the printers come from the same save
-    return Results.Json(new { enabled = o.Enabled, printers = octo.Snapshot(o) });
-});
-app.MapPost("/api/octoprint/test", async (OctoPrintPrinter body, ConfigStore cfg, CancellationToken ct) =>
-    Results.Json(await OctoPrintMonitor.TestTypedAsync(body, cfg.Get().OctoPrint, ct)));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 
