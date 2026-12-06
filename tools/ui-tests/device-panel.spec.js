@@ -90,16 +90,24 @@ test('Settings › Phones: each device can override idle dim and pixel shift', a
   await page.goto('/settings/#general');
   const card = page.locator('#phoneList .phone-row').first();
   await expect(card).toBeVisible();
-  const dim = card.locator('input[data-field="idleDimMin"]');
-  const shift = card.locator('select[data-field="pixelShift"]');
+  // Controls are properly associated with their labels for assistive technologies
+  const dim = card.getByLabel('Dim when idle (minutes)');
+  const shift = card.getByLabel('Pixel shift');
   await expect(dim).toHaveValue('');
   await expect(dim).toHaveAttribute('placeholder', 'Same as all devices');
   await expect(shift).toHaveValue('');
   await expect(shift.locator('option').first()).toHaveText('Same as all devices');
 
-  await dim.fill('2');
+  // Exponent notation parses as the full number (1e2 -> 100) before clamping
+  await dim.fill('1e2');
   await shift.selectOption('true');
   await expect(page.locator('#save')).toBeEnabled();
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const savedAfterExponent = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).phones);
+  expect(savedAfterExponent[0].idleDimMin).toBe(100);
+  expect(savedAfterExponent[0].pixelShift).toBe(true);
+
   await dim.fill('0');
   await shift.selectOption('false');
   await expect(dim).toHaveValue('0');
