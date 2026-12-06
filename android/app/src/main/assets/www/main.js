@@ -2076,7 +2076,7 @@ function confirmGate(btnId, decision) {
     armConfirm(btn, plain);
     return;
   }
-  if (confirmArmed !== null && Date.now() - armedAt < 400) return; // a double-tap keeps the arm
+  if (confirmArmed !== null && confirmArmed.btn === btn && Date.now() - armedAt < 400) return; // a double-tap on the armed control keeps the arm
   // armed on the other button: this tap starts its own gate cleanly
   if (confirmArmed !== null && confirmArmed.btn !== btn) {
     armedAt = Date.now();
@@ -2099,7 +2099,7 @@ function confirmGateChoice(btn, o) {
     armConfirm(btn, () => paintChoice(btn, o));
     return;
   }
-  if (confirmArmed !== null && Date.now() - armedAt < 400) return; // a double-tap keeps the arm
+  if (confirmArmed !== null && confirmArmed.btn === btn && Date.now() - armedAt < 400) return; // a double-tap on the armed control keeps the arm
   // armed on another choice: this tap starts its own gate cleanly
   if (confirmArmed !== null && confirmArmed.btn !== btn) {
     armedAt = Date.now();
