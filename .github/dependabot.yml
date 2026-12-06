@@ -14,7 +14,7 @@ updates:
     groups:
       browser-tests:
         patterns: ['*']
-  # the agent's own packages (NAudio, QRCoder, MQTTnet): they ship in every build
+  # the agent's own packages (QRCoder): they ship in every build
   - package-ecosystem: nuget
     directory: /agent/PhoneBox.Agent
     schedule:

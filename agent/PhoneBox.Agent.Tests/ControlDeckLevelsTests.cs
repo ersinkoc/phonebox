@@ -81,20 +81,6 @@ public sealed class ControlDeckLevelsTests : IDisposable
     }
 
     [Fact]
-    public void LinuxLevelsReadOnlyRunningMetersAndStartNothing()
-    {
-        long clock = 0;
-        var started = new List<string>();
-        var feeds = new List<Action>();
-        using var meters = new PulseMeters(args => { started.Add(string.Join(' ', args)); return null; }, () => clock);
-        var calls = 0;
-        using var pulse = new PulseDeckAudio(args => { calls++; return null; }, () => clock, meters);
-        Assert.Null(pulse.LevelsNow()); // nothing listed yet: nothing is read for it
-        Assert.Equal(0, calls);
-        Assert.Empty(started);
-    }
-
-    [Fact]
     public async Task TheRouteAnswersWithIdsAndPeaksAndIsAllowedOverWifi()
     {
         Assert.True(Lan.AllowedOverLan("/api/controls/levels"));

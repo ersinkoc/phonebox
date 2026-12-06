@@ -640,7 +640,7 @@ public class ConfigTests
         Assert.False(Load("{}").Display.TabletRows);
         Assert.True(Load("""{ "display": { "tabletRows": true } }""").Display.TabletRows);
         // the default files are embedded in the agent, not copied next to the tests
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "config.default.json", "config.default.macos.json" })
         {
             using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name);
             Assert.NotNull(stream);

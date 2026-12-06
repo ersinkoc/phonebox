@@ -15,7 +15,6 @@ public sealed class BridgeConfigTests : IDisposable
 
     [Theory]
     [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
     [InlineData("config.default.macos.json")]
     public void EveryDefaultConfigDeclaresTheBridgeOff(string name)
     {
