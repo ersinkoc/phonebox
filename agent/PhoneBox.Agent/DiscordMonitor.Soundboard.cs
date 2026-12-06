@@ -175,8 +175,9 @@ public sealed partial class DiscordMonitor
             // checked again: the widget's option may have gone off, or you left the channel, while this press was queued
             if (!ControlAllowed(config.Get(), "sound") || !SoundsWanted(config.Get())) return new("off", "controlling Discord is turned off");
             if (_snap.ChannelId is null) return new("noCall", "join a voice channel to play sounds");
-            var args = new JsonObject { ["sound_id"] = sound.Id };
-            if (sound.GuildId is not null) args["guild_id"] = sound.GuildId;
+            // Discord lists its own sounds with guild_id "0" and wants that back: without it, "Invalid Sound."
+            // (checked against Discord 1.0.172 on Linux)
+            var args = new JsonObject { ["sound_id"] = sound.Id, ["guild_id"] = sound.GuildId ?? "0" };
             await Request("PLAY_SOUNDBOARD_SOUND", args, null, CancellationToken.None);
             log.LogInformation("discord: sound {Sound}", sound.Id);
             return null;

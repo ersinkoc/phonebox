@@ -227,10 +227,10 @@ public sealed class DiscordSoundboardTests : IDisposable
             Assert.Equal("""{"sound_id":"11","guild_id":"900"}""", r["args"]!.ToJsonString());
             await discord.Answer(r, "null");
             Assert.Null(await play);
-            // Discord's own sound goes without a server
+            // Discord's own sound: the phone sends no server, and Discord gets back the "0" it listed it with
             play = m.PlaySoundAsync("1", null);
             r = await discord.Request("PLAY_SOUNDBOARD_SOUND");
-            Assert.Equal("""{"sound_id":"1"}""", r["args"]!.ToJsonString());
+            Assert.Equal("""{"sound_id":"1","guild_id":"0"}""", r["args"]!.ToJsonString());
             await discord.Answer(r, "null");
             Assert.Null(await play);
         });
