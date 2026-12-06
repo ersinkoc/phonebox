@@ -9,16 +9,26 @@ plugins {
 fun signingValue(name: String): String? =
     (project.findProperty(name) as String?) ?: System.getenv(name)
 
+// Keep the repair app side by side with the official app on the phone.
+val repairBuild = providers.gradleProperty("phoneboxRepair").orNull == "true"
+
 android {
     namespace = "net.oxog.phonebox.deskpanel"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "net.oxog.phonebox.deskpanel"
+        if (repairBuild) {
+            applicationIdSuffix = ".scrollfix"
+        }
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
         versionCode = 67
         versionName = "0.10.13"
+        if (repairBuild) {
+            versionCode = 71
+            versionNameSuffix = "-repair.1"
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
