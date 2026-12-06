@@ -5991,11 +5991,14 @@ $('lanRegen').onclick = () => {
 };
 $('restartBtn').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  // asked now: the status on the page can be from before the last save
+  let moved = lanInfo?.localPortRestart;
+  try { moved = (await (await fetch('/api/lan', { cache: 'no-store' })).json()).localPortRestart; } catch (_) {}
   toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
   const started = Date.now();
   // a new local port: the agent comes back at another address, another origin, so only whether it answers is asked
-  const moved = lanInfo?.localPortRestart;
+  // (the save refused a port another program held)
   const next = moved ? `${location.protocol}//${location.hostname}:${moved}/` : null;
   const wait = async () => {
     try {

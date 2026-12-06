@@ -74,6 +74,23 @@ public sealed class ClaudeHookWslTests : IDisposable
     }
 
     [Fact]
+    public void APortMoveRewritesTheDistroItWasInstalledInAlsoWithWslWatchingOff()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18765/", c));
+
+        // WSL watching turned off since: Install leaves the distro alone, a move to another port (#682) does not
+        Assert.Null(ClaudeHook.ConfigureAll(true, 18766, 30, null, false, s.Native, s.Wsl.List, s.State, restrict: _ => null));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18765/", c));
+        Assert.Null(ClaudeHook.ConfigureAll(true, 18766, 30, null, false, s.Native, s.Wsl.List, s.State, restrict: _ => null,
+            rememberedToo: true));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18766/", c));
+        Assert.All(Commands(s.Native), c => Assert.Contains("127.0.0.1:18766/", c));
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State));
+    }
+
+    [Fact]
     public void ADistroWhereClaudeCodeWasNeverUsedGetsNoHook()
     {
         var s = Setup(claudeUsed: false);

@@ -7,7 +7,8 @@ using PhoneBox.Agent;
 // absolute from here on: a bare file name ("--config profile.json") has no folder, and the files kept next to the
 // config (the Spotify login, backups) need one
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
-// the saved port (#682) is read before the lock below: a second launch opens the running agent's page with it
+var configDir = Path.GetDirectoryName(configPath) ?? AppPaths.ConfigDir;
+// the saved port (#682); --port wins over it
 var endpoint = AgentEndpoint.FromArgs(args, () => AgentEndpoint.SavedPort(configPath));
 var Port = endpoint.Port;
 string[] SameOrigins = [$"http://127.0.0.1:{Port}", $"http://localhost:{Port}"];
@@ -34,7 +35,10 @@ try { firstInstance = single.WaitOne(waitMs); }
 catch (AbandonedMutexException) { firstInstance = true; }
 if (!firstInstance)
 {
-    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(endpoint.SettingsUrl) { UseShellExecute = true }); } catch { }
+    // the installed agent listens on the port it started on: a port saved since then waits for its restart (#682)
+    var running = endpoint.FromArgument ? endpoint
+        : endpoint with { Port = HookPorts.ReadPort(Path.Combine(configDir, HookPorts.LastPortFile)) ?? endpoint.Port };
+    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(running.SettingsUrl) { UseShellExecute = true }); } catch { }
     return;
 }
 
@@ -43,7 +47,6 @@ if (!firstInstance)
 using var hangupGuard = OperatingSystem.IsWindows() ? null : HangupGuard.Install(HangupGuard.HasTerminal());
 
 if (!args.Contains("--config")) AppPaths.EnsureConfig();
-var configDir = Path.GetDirectoryName(configPath) ?? AppPaths.ConfigDir;
 AppPaths.RestrictConfig(configPath);
 var configStore = new ConfigStore(configPath);
 configStore.PersistGenerated(); // keep the Wi-Fi token stable across restarts
@@ -488,9 +491,11 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
-    // a bad port would otherwise turn into 8765 without a word; one equal to the Wi-Fi port would leave Wi-Fi off
-    if (proposed is not null && !AgentEndpoint.Valid(proposed.Port))
-        return Results.BadRequest(new { error = "The local port must be between 1024 and 65535" });
+    // a bad port would otherwise turn into 8765 without a word, a taken one would stop the agent at its restart, and one
+    // equal to the Wi-Fi port would leave Wi-Fi off
+    if (AgentEndpoint.SaveError(body, Port, cfg.Get().Port, p => Lan.PortProblem(p, IPAddress.Loopback),
+            p => ListeningPorts.ProgramOn(IPAddress.Loopback, p)) is { } portError)
+        return Results.BadRequest(new { error = portError });
     if (proposed is not null && proposed.Port != Port && LanPortCollidesWithLocal(body, proposed.Port))
         return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({proposed.Port})" });
     // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
@@ -1607,7 +1612,7 @@ app.Lifetime.ApplicationStarted.Register(() =>
 // after a port change the AI agents' hooks still post to the old port: move them (#682). A development agent never does.
 if (!endpoint.FromArgument)
     app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() =>
-        HookPorts.Move(Path.Combine(configDir, HookPorts.LastPortFile), Port, HookPorts.Kinds(configStore.Get()), app.Logger)));
+        HookPorts.Move(configDir, Port, HookPorts.Kinds(configStore.Get()), app.Logger)));
 if (lanPortProblem is not null)
     app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogWarning(
         "Wi-Fi is off: port {LanPort} could not be opened ({Problem}). Choose another port in Settings › Wi-Fi{Hint}",

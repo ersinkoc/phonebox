@@ -36,6 +36,7 @@ public sealed class AgentConfig
     /// The local port of the settings page and the local API (#682), read once at start (AgentEndpoint.SavedPort), so a
     /// change applies after a restart. Not for the phone: USB maps the phone's 8765 to the agent, Wi-Fi has its own port.
     /// </summary>
+    [JsonConverter(typeof(LocalPortJsonConverter))]
     public int Port { get; set; } = AgentEndpoint.DefaultPort;
     public int LibreHardwareMonitorPort { get; set; } = DefaultLibreHardwareMonitorPort;
     /// <summary>
@@ -1912,6 +1913,25 @@ internal sealed class LenientStringJsonConverter : JsonConverter<string>
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+/// <summary>
+/// port (#682): a whole number is kept (Normalize makes one that is not <see cref="AgentEndpoint.Valid"/> 8765), and
+/// anything else (null, a string, a fraction) is 8765, as AgentEndpoint.SavedPort reads it - never an exception that
+/// would cost the rest of the file. PUT /api/settings refuses such a port before it gets here.
+/// </summary>
+internal sealed class LocalPortJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var n)) return n;
+        reader.Skip();
+        return AgentEndpoint.DefaultPort;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
 /// <summary>

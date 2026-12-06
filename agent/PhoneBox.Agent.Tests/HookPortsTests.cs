@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
@@ -13,6 +14,7 @@ public sealed class HookPortsTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, true);
 
     private string LastPort => Path.Combine(_dir, HookPorts.LastPortFile);
+    private string OldPorts => Path.Combine(_dir, HookPorts.OldPortsFile);
 
     private string HookFile(int port, string endpoint = Endpoint)
     {
@@ -21,8 +23,23 @@ public sealed class HookPortsTests : IDisposable
         return path;
     }
 
-    private HookPorts.Kind Kind(Func<IEnumerable<string>> files, string? error = null) =>
-        new("Test", files, [Endpoint], port => { _installs.Add(port); return error; });
+    private static bool PostsTo(string path, int port) => HookPorts.PostsTo(File.ReadAllText(path), port, [Endpoint]);
+
+    /// <summary>Install points every hook in the kind's files at the port, as the real ones do; with an error, or with
+    /// <paramref name="writes"/> false, it changes nothing.</summary>
+    private HookPorts.Kind Kind(Func<IEnumerable<string>> files, string? error = null, int stopped = 0, bool writes = true) =>
+        new("Test", () => new([.. files()], stopped), [Endpoint], port =>
+        {
+            _installs.Add(port);
+            if (error is null && writes)
+            {
+                foreach (var f in files().Where(File.Exists))
+                    File.WriteAllText(f, Regex.Replace(File.ReadAllText(f), @"127\.0\.0\.1:\d+/", $"127.0.0.1:{port}/"));
+            }
+            return error;
+        });
+
+    private void Move(int port, params HookPorts.Kind[] kinds) => HookPorts.Move(_dir, port, kinds, NullLogger.Instance);
 
     [Theory]
     [InlineData("curl -X POST http://127.0.0.1:8765/api/hooks/claude/permission -H x", 8765, true)]
@@ -41,9 +58,10 @@ public sealed class HookPortsTests : IDisposable
     public void FirstStartOnTheDefaultPortNotesItAndInstallsNothing()
     {
         var file = HookFile(8765);
-        HookPorts.Move(LastPort, 8765, [Kind(() => [file])], NullLogger.Instance);
+        Move(8765, Kind(() => [file]));
         Assert.Empty(_installs);
         Assert.Equal(8765, HookPorts.ReadPort(LastPort));
+        Assert.False(File.Exists(OldPorts));
     }
 
     [Fact]
@@ -51,12 +69,14 @@ public sealed class HookPortsTests : IDisposable
     {
         File.WriteAllText(LastPort, "8765");
         var file = HookFile(8765);
-        HookPorts.Move(LastPort, 18765, [Kind(() => [file])], NullLogger.Instance);
+        Move(18765, Kind(() => [file]));
         Assert.Equal(new[] { 18765 }, _installs);
+        Assert.True(PostsTo(file, 18765));
         Assert.Equal(18765, HookPorts.ReadPort(LastPort));
+        Assert.False(File.Exists(OldPorts));
 
         // the next start on the same port does nothing
-        HookPorts.Move(LastPort, 18765, [Kind(() => [file])], NullLogger.Instance);
+        Move(18765, Kind(() => [file]));
         Assert.Equal(new[] { 18765 }, _installs);
     }
 
@@ -64,20 +84,22 @@ public sealed class HookPortsTests : IDisposable
     public void AnAgentFromBeforeThePortSettingCountsAs8765()
     {
         var file = HookFile(8765);
-        HookPorts.Move(LastPort, 18765, [Kind(() => [file])], NullLogger.Instance);
+        Move(18765, Kind(() => [file]));
         Assert.Equal(new[] { 18765 }, _installs);
     }
 
     [Fact]
-    public void HooksOnAnotherPortAreLeftAlone()
+    public void AKindWithNoHookOnTheOldPortIsNotInstalledAgain()
     {
         File.WriteAllText(LastPort, "8765");
         // a development agent's (--port 18766), and a kind that is not installed at all
         var development = HookFile(18766);
-        var missing = Path.Combine(_dir, "missing.json");
-        HookPorts.Move(LastPort, 18765, [Kind(() => [development]), Kind(() => [missing])], NullLogger.Instance);
+        var missing = Path.Combine(_dir, "missing", "settings.json");
+        Move(18765, Kind(() => [development]), Kind(() => [missing]));
         Assert.Empty(_installs);
+        Assert.True(PostsTo(development, 18766));
         Assert.Equal(18765, HookPorts.ReadPort(LastPort));
+        Assert.False(File.Exists(OldPorts));
     }
 
     [Fact]
@@ -85,13 +107,16 @@ public sealed class HookPortsTests : IDisposable
     {
         File.WriteAllText(LastPort, "8765");
         var file = HookFile(8765);
-        HookPorts.Move(LastPort, 18765, [Kind(() => [file], error: "locked")], NullLogger.Instance);
-        Assert.Equal(8765, HookPorts.ReadPort(LastPort));
-        HookPorts.Move(LastPort, 18765, [Kind(() => throw new IOException("unreadable"))], NullLogger.Instance);
-        Assert.Equal(8765, HookPorts.ReadPort(LastPort));
-        HookPorts.Move(LastPort, 18765, [Kind(() => [file])], NullLogger.Instance);
-        Assert.Equal(new[] { 18765, 18765 }, _installs);
+        Move(18765, Kind(() => [file], error: "locked"));
+        // the agent runs on 18765 (a second launch opens it), the hooks are still to move from 8765
         Assert.Equal(18765, HookPorts.ReadPort(LastPort));
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
+        Move(18765, Kind(() => throw new IOException("unreadable")));
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
+        Move(18765, Kind(() => [file]));
+        Assert.Equal(new[] { 18765, 18765 }, _installs);
+        Assert.True(PostsTo(file, 18765));
+        Assert.False(File.Exists(OldPorts));
     }
 
     [Fact]
@@ -99,9 +124,79 @@ public sealed class HookPortsTests : IDisposable
     {
         File.WriteAllText(LastPort, "8765");
         var file = HookFile(8765);
-        HookPorts.Move(LastPort, 18765, [Kind(() => throw new UnauthorizedAccessException()), Kind(() => [file])], NullLogger.Instance);
+        Move(18765, Kind(() => throw new UnauthorizedAccessException()), Kind(() => [file]));
         Assert.Equal(new[] { 18765 }, _installs);
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
+    }
+
+    [Fact]
+    public void AHookFileThatCannotBeReadKeepsTheMoveToDo()
+    {
+        File.WriteAllText(LastPort, "8765");
+        // a folder where the file should be: it cannot be read as one, so whether it posts to 8765 is not known
+        var unreadable = Path.Combine(_dir, "settings.json");
+        Directory.CreateDirectory(unreadable);
+        Move(18765, Kind(() => [unreadable]));
+        Assert.Empty(_installs);
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
+    }
+
+    [Fact]
+    public void AStoppedDistroKeepsTheMoveToDoUntilItIsRead()
+    {
+        File.WriteAllText(LastPort, "8765");
+        var file = HookFile(8765);
+        Move(18765, Kind(() => [file], stopped: 1));
+        // the files that can be read are moved now; the distro's is looked at when it runs at a start
+        Assert.Equal(new[] { 18765 }, _installs);
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
+        var inDistro = HookFile(8765);
+        Move(18765, Kind(() => [file, inDistro]));
+        Assert.Equal(new[] { 18765, 18765 }, _installs);
+        Assert.True(PostsTo(inDistro, 18765));
+        Assert.False(File.Exists(OldPorts));
+    }
+
+    [Fact]
+    public void AFileInstallLeftOnTheOldPortKeepsTheMoveToDo()
+    {
+        File.WriteAllText(LastPort, "8765");
+        var file = HookFile(8765);
+        Move(18765, Kind(() => [file], writes: false));
+        Assert.Equal(new[] { 18765 }, _installs);
+        Assert.Equal(new[] { 8765 }, HookPorts.ReadPorts(OldPorts));
+    }
+
+    [Fact]
+    public void AMoveLeftHalfDoneSurvivesAnotherPortChange()
+    {
+        File.WriteAllText(LastPort, "8765");
+        var moved = HookFile(8765);
+        var stuck = HookFile(8765);
+        Move(18765, Kind(() => [moved]), Kind(() => [stuck], error: "locked"));
+        Assert.True(PostsTo(moved, 18765));
+        Assert.True(PostsTo(stuck, 8765));
+
+        // back to 8765 before the second kind moved: the first one's hooks post to 18765 now, and move back
+        Move(8765, Kind(() => [moved]), Kind(() => [stuck]));
+        Assert.Equal(new[] { 18765, 18765, 8765 }, _installs);
+        Assert.True(PostsTo(moved, 8765));
+        Assert.True(PostsTo(stuck, 8765));
         Assert.Equal(8765, HookPorts.ReadPort(LastPort));
+        Assert.False(File.Exists(OldPorts));
+    }
+
+    [Fact]
+    public void EveryEarlierPortIsMovedFrom()
+    {
+        File.WriteAllText(LastPort, "18765");
+        File.WriteAllText(OldPorts, "8765\n");
+        var first = HookFile(8765);
+        var second = HookFile(18765);
+        Move(18766, Kind(() => [first]), Kind(() => [second]));
+        Assert.True(PostsTo(first, 18766));
+        Assert.True(PostsTo(second, 18766));
+        Assert.False(File.Exists(OldPorts));
     }
 
     [Theory]
@@ -111,10 +206,23 @@ public sealed class HookPortsTests : IDisposable
     [InlineData("-18765", null)]
     [InlineData("port", null)]
     [InlineData("", null)]
-    public void ReadPortTakesOnlyAValidPort(string text, int? expected)
+    [InlineData("8765\n18765\n", null)]
+    public void ReadPortTakesOnlyOneValidPort(string text, int? expected)
     {
         File.WriteAllText(LastPort, text);
         Assert.Equal(expected, HookPorts.ReadPort(LastPort));
+    }
+
+    [Theory]
+    [InlineData("8765\n18765\n", new[] { 8765, 18765 })]
+    [InlineData("8765\n\n", new[] { 8765 })]
+    [InlineData("8765\nport\n", new int[0])]
+    [InlineData("", new int[0])]
+    public void ReadPortsTakesAPortALine(string text, int[] expected)
+    {
+        File.WriteAllText(OldPorts, text);
+        Assert.Equal(expected, HookPorts.ReadPorts(OldPorts));
+        Assert.Empty(HookPorts.ReadPorts(Path.Combine(_dir, "missing")));
     }
 
     [Fact]
