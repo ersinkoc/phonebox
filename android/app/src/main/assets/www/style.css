@@ -1176,20 +1176,6 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .bt-pct { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
 .bt-row.low .bt-pct { color: #fca5a5; }
 .w-obs { padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; }
-.obs-top { display: flex; gap: 6px; }
-.obs-pill { flex: 1; display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .07); min-width: 0; }
-.obs-pill b { font-size: 13px; letter-spacing: .1em; color: var(--muted); }
-.obs-led { width: 10px; height: 10px; border-radius: 50%; background: #3f4651; flex: none; }
-.obs-time { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-size: 15px; color: var(--muted); }
-.obs-pill.on b, .obs-pill.on .obs-time { color: #fff; }
-.obs-pill.live.on { background: rgba(239, 68, 68, .2); border-color: rgba(239, 68, 68, .5); }
-.obs-pill.rec.on { background: rgba(244, 63, 94, .16); border-color: rgba(244, 63, 94, .45); }
-.obs-pill.on .obs-led { background: #ef4444; box-shadow: 0 0 14px rgba(239, 68, 68, .45); }
-html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
-.obs-pill.can:active, .obs-sc:active { transform: scale(.97); }
-.obs-pill.busy, .obs-sc.busy { opacity: .55; }
-.obs-scene { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--muted); }
-.obs-scene b { color: var(--text); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* WorkBuddy step list in session details panel */
 .session-section { margin: 12px 0 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -1203,11 +1189,6 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .step-in_progress .step-mark { color: #facc15; }
 .step-pending { color: var(--dim); }
 .step-pending .step-mark { color: var(--dim); }
-.obs-mic { margin-inline-start: auto; font-size: 18px; }
-.obs-mic.muted { opacity: .6; }
-.obs-scenes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: minmax(38px, 1fr); gap: 6px; overflow: hidden; }
-.obs-sc { border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); color: var(--text); border-radius: 10px; font: inherit; font-size: 13px; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.obs-sc.cur { background: rgba(167, 139, 250, .22); border-color: rgba(167, 139, 250, .55); font-weight: 600; }
 
 .st-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .st-count { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -1979,7 +1960,7 @@ body[data-theme="white"] :is(.page-all, .page-pause, .stack-pause, .cal .we, .q-
   .ru-note, .gd-temp) { color: var(--muted); }
 /* today on a weekend: the day's dark pill above wins over the weekend's muted colour, which is as heavy and comes later */
 body[data-theme="white"] .cal .cal-d.today.we { color: var(--bg); }
-body[data-theme="white"] :is(.ap-detail, .cmd-o, .obs-pill.on b, .obs-pill.on .obs-time,
+body[data-theme="white"] :is(.ap-detail, .cmd-o,
   .ap-tile.armed .ap-name, .key:not(.k-cover) .k-label) { color: var(--text); }
 body[data-theme="white"] #offline,
 body[data-theme="white"] :is(.q-alert, .ps-btn.danger, .dk-btn.danger, .ap-btn.deny, .ap-risk, .chg.down,
@@ -1987,7 +1968,7 @@ body[data-theme="white"] :is(.q-alert, .ps-btn.danger, .dk-btn.danger, .ap-btn.d
 body[data-theme="white"] :is(.chg.up, .toast.ok) { color: var(--ok); }
 body[data-theme="white"] :is(.wb-check-row strong.wb-unknown, .st-error, .ag-err,
   .pi .lbl b.sess, .toast.warn) { color: var(--net); }
-body[data-theme="white"] :is(.obs-pill, #wake button, .key:not(.k-cover)) {
+body[data-theme="white"] :is( #wake button, .key:not(.k-cover)) {
   background-color: var(--card-hi);
   border-color: var(--line);
 }
@@ -2058,12 +2039,12 @@ body.e-ink .key.k-cover .k-label {
 body.e-ink .clock .colon { opacity: .55; }
 body.e-ink :is(.clock, #nClock, .wx-temp, .wc-t, .cd-v, .sw-t, .ct-n, .br-c, .wc-main, .cmd-o.big) { font-weight: 400; }
 
-body.e-ink :is(.status .dot, .sess .st, .obs-pill .obs-led, .ls-dot) {
+body.e-ink :is(.status .dot, .sess .st, .ls-dot) {
   border: 1px solid var(--text);
   background: transparent;
   box-shadow: none;
 }
-body.e-ink :is(.status .dot.on, .obs-pill.on .obs-led, .ls-dot.on) {
+body.e-ink :is(.status .dot.on, .ls-dot.on) {
   background: var(--text);
   box-shadow: none;
 }

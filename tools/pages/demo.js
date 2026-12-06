@@ -53,11 +53,9 @@
         action('web', 'Web dev server', 'server', 'npm run dev'), action('api', 'API dev server', 'server', 'dotnet watch'),
         action('meet-mic', 'Mute in meeting', 'meeting', 'Ctrl+D'), action('meet-cam', 'Camera', 'meeting', 'Ctrl+E'), action('meet-hand', 'Raise hand', 'meeting', 'Ctrl+Alt+H'),
         action('chime', 'Chime', 'sound', 'chime.wav', 75), action('applause', 'Applause', 'sound', 'applause.wav', 75),
-        action('plex-chill', 'Chill', 'plex-playlist', '12'), action('plex-focus', 'Focus', 'plex-playlist', '13'),
       ], profiles: [{ id: 'meeting', label: 'Meeting', levels: [], actions: [], output: null, input: null, defaults: {} },
         { id: 'music', label: 'Music', levels: [], actions: [], output: null, input: null, defaults: {} }],
-        spotifyToken: null, spotifyDevice: null, mixerExecutable: null, mixerLibrary: null, spotifyClientId: null, spotifyRefreshToken: null,
-        plexUrl: null, plexToken: null, plexPlayerUrl: 'http://127.0.0.1:32500' },
+        spotifyToken: null, spotifyDevice: null, mixerExecutable: null, mixerLibrary: null, spotifyClientId: null, spotifyRefreshToken: null },
       deviceSerial: null, adbPath: null,
       weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
       night: { enabled: false, start: '00:30', end: '07:30', brightness: 0.02 },
@@ -74,7 +72,7 @@
         const t = byId[id], seen = {};
         return { appearance: null, id, title: t.title, icon: t.icon, enabled: true, idleSec: null, widgets: t.widgets.map((w) => {
           const n = (seen[w.type] = (seen[w.type] || 0) + 1);
-          const control = w.type === 'docker' || /^obs(-|$)/.test(w.type) ? { control: true } : {};
+          const control = w.type === 'docker' ? { control: true } : {};
           return { ...w, id: n === 1 ? w.type : `${w.type}-${n}`, options: { ...(w.options || {}), ...control } };
         }) };
       }),
@@ -86,9 +84,8 @@
         rule({ id: 'review-requested', name: 'Review requested', when: 'review-requested', then: 'notify', text: '{detail}', whileActive: false, days: 'mon,tue,wed,thu,fri', during: '09:00-18:00' }),
         rule({ id: 'evenings', name: 'Evenings', when: 'time', match: '22:00-07:00', then: 'goto', page: 'calm', priority: 2 }),
       ],
-      charge: { enabled: true, min: 50, max: 80, method: 'ha', entity: 'switch.phone_charger', onShortcut: null, offShortcut: null },
+      charge: { enabled: true, min: 50, max: 80, method: 'shortcuts', onShortcut: null, offShortcut: null },
       phones: [], calendars: [],
-      obs: { enabled: true, url: 'ws://127.0.0.1:4455', password: null },
     };
     c = JSON.parse(JSON.stringify(c, (_, v) => v === null ? undefined : v)); // the agent leaves unset (null) settings out
     store.set('pb-demo-config', c);
@@ -104,7 +101,6 @@
   // every widget of the layout, Smart Stack children included (AgentConfig.Widgets)
   const widgets = (c) => (c.pages || []).flatMap((p) => p.widgets || []).flatMap((w) => [w, ...(w.type === 'stack' ? (w.options?.widgets || []).filter((x) => x.enabled !== false) : [])]);
   const allows = (c, test) => widgets(c).some((w) => test(w.type) && w.options?.control === true);
-  const isObs = (type) => type === 'obs' || type.startsWith('obs-');
   // like AgentConfig.Widgets(enabledPagesOnly: true): what may control the computer comes from enabled pages only
   const shownWidgets = (c) => widgets({ ...c, pages: (c.pages || []).filter((p) => p.enabled !== false) });
   // like PhotoFrame.Shown: a photos widget on an enabled page, or a page with a photo background turned on
@@ -266,7 +262,6 @@
       ping: { host: '1.1.1.1', ms: wave(13, 9, 16), avgMs: 12, lossPct: 0 },
       // the microphone is "in use" for 20 s of every minute, to show the On air widget
       privacy: (() => { const on = (now() / 1000) % 60 < 20; return { mic: on, camera: false, micApps: on ? ['Zoom'] : [], cameraApps: [] }; })(),
-      obs: { streaming: !!obs.streamingSince, recording: !!obs.recordingSince, recordPaused: obs.paused },
       toggles: { ...toggles, ...Object.fromEntries(muteKeys.map((id) => [id, audio.muted])) },
       // a face counts only for the list it was made for (an edited list starts over)
       cycles: Object.fromEntries(Object.entries(cycles).filter(([id, v]) => cycleLists[id] === v.list).map(([id, v]) => [id, v.target])),
@@ -322,15 +317,6 @@
   }
   const cycles = {}, cyclePos = {}; // cycle keys: { target id, list } of the key that ran last, and its position in the list
   let muteKeys = ['mute']; // ids of the shortcuts whose command is builtin:mute; their state is the computer's
-
-  // made-up OBS: streaming for a while, buttons and scenes work
-  const obs = { streamingSince: now() - 754e3, recordingSince: 0, paused: false, scene: 'Desk', mic: false };
-  function obsState() {
-    return { enabled: true, control: true, snapshot: {
-      connected: true, error: null, streaming: !!obs.streamingSince, streamMs: obs.streamingSince ? now() - obs.streamingSince : 0,
-      recording: !!obs.recordingSince, recordPaused: obs.paused, recordMs: obs.recordingSince ? now() - obs.recordingSince : 0,
-      scene: obs.scene, scenes: ['Desk', 'Camera', 'Screen share', 'BRB'], micMuted: obs.mic, micName: 'Mic/Aux' } };
-  }
 
   // made-up containers; start / stop / restart change them
   const containers = [
@@ -516,7 +502,7 @@
       micsToUnmute: portable ? 0 : deck.audio.devices.filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length };
   }
   const deckLeases = new Map();
-  // ControlDeck._micsToReopen (#645): the microphones panic or "Mics off" closed while they were open; a held
+  // ControlDeck._micsToReopen (#645): the microphones panic closed while they were open; a held
   // push-to-talk key's own opening does not count, like MicrophoneLeases.AbandonAll's originals
   const deckReopen = new Set();
   const closeMics = () => {
@@ -527,35 +513,10 @@
       d.muted = true;
     });
   };
-  // one made-up OBS behind both the OBS widget (/api/obs) and the Control Deck's OBS widgets (/api/controls/obs)
-  const deckObsExtra = { inputs: [{ id: 'Desktop Audio', name: 'Desktop Audio', volume: 70, muted: false }, { id: 'Mic/Aux', name: 'Mic/Aux', volume: 80, muted: false }],
-    sources: { Desk: [{ id: 1, name: 'Webcam', enabled: true }, { id: 2, name: 'Screen capture', enabled: true }, { id: 3, name: 'Lower third', enabled: false }],
-      Camera: [{ id: 4, name: 'Webcam', enabled: true }], 'Screen share': [{ id: 5, name: 'Screen capture', enabled: true }], BRB: [{ id: 6, name: 'Be right back card', enabled: true }] },
-    transitions: [{ transitionName: 'Fade', transitionKind: 'fade_transition' }, { transitionName: 'Cut', transitionKind: 'cut_transition' }], transition: 'Fade', duration: 300, replayActive: false, cameraActive: false };
-  function deckObsState() {
-    const o = obsState().snapshot, x = deckObsExtra;
-    x.inputs[1].muted = obs.mic; // the microphone the OBS widget mutes
-    return { connected: true, scene: o.scene, scenes: o.scenes, inputs: x.inputs, sources: x.sources[o.scene] || [], streaming: o.streaming, recording: o.recording, recordPaused: o.recordPaused,
-      streamMs: o.streamMs, recordMs: o.recordMs, transitions: x.transitions, transition: x.transition, duration: x.duration, replayAvailable: true, replayActive: x.replayActive, cameraAvailable: true, cameraActive: x.cameraActive };
-  }
-  function obsAct(action, scene) {
-    if (action === 'stream') obs.streamingSince = obs.streamingSince ? 0 : now();
-    else if (action === 'record') { obs.recordingSince = obs.recordingSince ? 0 : now(); obs.paused = false; }
-    else if (action === 'pause') { if (obs.recordingSince) obs.paused = !obs.paused; }
-    else if (action === 'mic') obs.mic = !obs.mic;
-    else if (action === 'scene') { if (obsState().snapshot.scenes.includes(scene)) obs.scene = scene; }
-    else return false;
-    return true;
-  }
   const spotifyId = (i) => 'spotify:track:' + String(i).padStart(22, '0');
   const spotifyTrack = (i) => ({ id: spotifyId(i), name: TRACKS[i][0], artist: TRACKS[i][1], image: 'https://i.scdn.co/image/demo' + i });
   const deckSpotify = () => ({ connected: true, current: spotifyTrack(player.track), playing: player.playing,
     queue: TRACKS.map((_, i) => i).filter((i) => i !== player.track).map(spotifyTrack) });
-  // Plex: queue item ids are digit strings, and a track carries no cover
-  const plexId = (i) => String(9000 + i);
-  const plexTrack = (i) => ({ id: plexId(i), name: TRACKS[i][0], artist: TRACKS[i][1] });
-  const deckPlex = () => ({ connected: true, current: plexTrack(player.track), playing: player.playing,
-    queue: TRACKS.map((_, i) => i).filter((i) => i !== player.track).map(plexTrack) });
   async function controlCommand(kind, q) {
     const id = q.get('id'), op = q.get('op'), value = q.has('value') ? +q.get('value') : null;
     const c = await config();
@@ -599,19 +560,11 @@
     else if (kind === 'brightness') deck.monitors[0].brightness = Math.max(0, Math.min(100, value));
     else if (kind === 'panic') { closeMics(); deck.audio.devices.forEach(d => d.muted = true); audio.muted = true; }
     else if (kind === 'mics-on') {
-      // ControlDeck.MicsOn: only the microphones panic or "Mics off" closed
+      // ControlDeck.MicsOn: only the microphones panic closed
       const mics = deck.audio.devices.filter((d) => d.direction === 'input' && deckReopen.has(d.id));
       if (!mics.length || basicDeckAudio()) return { ok: false, error: 'No microphone muted by PhoneBox to unmute', mics: 'none' };
       mics.forEach((d) => { d.muted = false; deckReopen.delete(d.id); });
       return { ok: true, mics: 'unmuted' };
-    }
-    else if (kind === 'mics-camera-off') {
-      // ControlDeck.MicsCameraOff: the microphones only, then the OBS virtual camera (not connected when OBS is off)
-      // like the agent, held push-to-talk leases are dropped first, so ending one can't reopen a microphone
-      closeMics();
-      if (c.obs?.enabled === false) return { ok: false, error: 'Microphones muted · Camera not turned off: OBS is not connected', mics: 'muted', camera: 'not-connected' };
-      const camera = deckObsExtra.cameraActive ? 'stopped' : 'off'; deckObsExtra.cameraActive = false;
-      return { ok: true, mics: 'muted', camera };
     }
     else if (kind === 'sleep') deck.sleep = value ? [{ id, at: now() + value * 60000 }] : [];
     else if (kind === 'power-plan') {
@@ -639,38 +592,6 @@
   }
 
   async function handle(method, path, q, body, headers) {
-    if (path === '/api/controls/obs') return json(deckObsState());
-    if (path.startsWith('/api/controls/obs/') && method === 'POST') {
-      // ObsMonitor.DeckAct: only when a widget allows control, and only for inputs, sources and scenes OBS really has
-      if (!allows(await config(), isObs)) return json({ ok: false, error: "Enable OBS control in the widget's desktop settings" });
-      const action = path.split('/').pop(), id = q.get('id'), value = q.has('value') ? +q.get('value') : null, enabled = q.has('enabled') ? q.get('enabled') === 'true' : null;
-      const x = deckObsExtra, input = x.inputs.find((i) => i.id === id), source = (x.sources[obs.scene] || []).find((i) => String(i.id) === id);
-      const refused = json({ ok: false, error: 'OBS refused this control' });
-      if (action === 'volume') { if (!input || !(value >= 0 && value <= 100)) return refused; input.volume = value; }
-      else if (action === 'mute') { if (!input || enabled == null) return refused; input.muted = enabled; if (input === x.inputs[1]) obs.mic = enabled; }
-      else if (action === 'scene') { if (!obsAct('scene', id) || obs.scene !== id) return refused; }
-      else if (action === 'source') { if (!source || enabled == null) return refused; source.enabled = enabled; }
-      else if (action === 'transition') { if (!x.transitions.some((t) => t.transitionName === id)) return refused; x.transition = id; }
-      else if (action === 'duration') { if (!(value >= 50 && value <= 10000)) return refused; x.duration = value; }
-      else if (action === 'record' || action === 'pause' || action === 'stream') obsAct(action);
-      else if (action === 'replay') x.replayActive = !x.replayActive;
-      else if (action === 'save-replay') { if (!x.replayActive) return refused; }
-      else if (action === 'camera') x.cameraActive = !x.cameraActive;
-      else return refused;
-      return json({ ok: true });
-    }
-    if (path === '/api/controls/plex/state') return json(deckPlex());
-    if (path === '/api/controls/plex/check') return json(deckPlex());
-    if (path === '/api/controls/plex/playlists') return json([{ id: '12', name: 'Chill' }, { id: '13', name: 'Focus' }]);
-    if (path.startsWith('/api/controls/plex/action/') && method === 'POST') {
-      const action = path.split('/').pop();
-      if (action === 'play-queued') {
-        const i = TRACKS.findIndex((_, n) => plexId(n) === q.get('id'));
-        if (i < 0 || i === player.track) return json({ ok: false, error: 'That queue item is no longer available' });
-        Object.assign(player, { track: i, posMs: 0, at: now(), playing: true });
-      } else if (action !== 'playlist') return json({ ok: false, error: 'Unknown Plex control' });
-      return json({ ok: true });
-    }
     if (path === '/api/controls/spotify/state') return json(deckSpotify());
     if (path.startsWith('/api/controls/spotify/action/') && method === 'POST') {
       const action = path.split('/').pop();
@@ -803,7 +724,6 @@
     }
     if (path === '/api/calendar') return json(calendar());
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
-    if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
     // Slack: the agent's last list of unread mentions and direct messages (made up; the agent never sends ids or links),
     // with the text only while a Slack widget on an enabled page has "Show message text" on, like the agent.
     // ↻ is always accepted, and every read is newer than its baseline
@@ -953,10 +873,6 @@
       const [, , , profile, slot] = path.split('/');
       const ok = profile === DEMO_CONSOLE.id && (/^dial-(left|right|press)$/.test(slot) || (/^k(0|[1-9]\d*)$/.test(slot) && +slot.slice(1) < DEMO_CONSOLE.keys.length));
       return ok ? json({ ok: true }) : json({ error: 'nothing is set for this key' }, 404);
-    }
-    if (path.startsWith('/api/obs/') && method === 'POST') {
-      if (!allows(await config(), isObs)) return json({ error: "controlling OBS is turned off in the widget's settings" }, 400);
-      return obsAct(path.slice(9), q.get('scene')) ? json({ ok: true }) : json({ error: 'unknown action' }, 400);
     }
     if (path.startsWith('/api/docker/') && method === 'POST') {
       const [, , , id, action] = path.split('/');

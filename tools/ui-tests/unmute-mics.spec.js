@@ -1,5 +1,5 @@
-// "Unmute microphones" (#645): after the emergency mute or "Mics off, camera off", one tap opens again the microphones
-// they closed, and only those; the button is not there until there is something to open.
+// "Unmute microphones" (#645): after the emergency mute, one tap opens again the microphones
+// it closed, and only those; the button is not there until there is something to open.
 const { test, expect } = require('@playwright/test');
 
 async function show(page, type) {
@@ -17,7 +17,7 @@ const state = (page) => page.evaluate(async () => (await fetch('/agent/api/contr
 const mic = async (page) => (await state(page)).audio.devices.find((d) => d.direction === 'input');
 const command = (page, path) => page.evaluate(async (path) => (await fetch('/agent/api/controls/' + path, { method: 'POST' })).json(), path);
 
-for (const [type, mute] of [['panic-mute', 'Mute audio + microphones'], ['mics-camera-off', 'Mute microphones + stop OBS camera']]) {
+for (const [type, mute] of [['panic-mute', 'Mute audio + microphones']]) {
   test(`${type}: unmute opens the microphone it closed`, async ({ page }) => {
     await show(page, type);
     const unmute = page.getByRole('button', { name: 'Unmute microphones' });

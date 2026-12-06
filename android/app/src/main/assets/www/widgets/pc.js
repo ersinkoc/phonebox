@@ -170,59 +170,6 @@ W.batteries = {
   },
 };
 
-// OBS Studio: live / recording state with timers, the current scene, and (when allowed) buttons and scene switching.
-W.obs = {
-  needs: ['tick'],
-  create(box, { o }) {
-    let data = null, lastKey = '', fetchedAt = 0, busy = null;
-    const load = async () => { try { data = await api('/obs'); fetchedAt = Date.now(); } catch (_) {} };
-    const dur = (ms) => { const s = Math.floor(ms / 1000); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); };
-    const act = async (action, scene) => {
-      haptic();
-      busy = action + (scene || ''); render(true);
-      try {
-        const r = await fetch(`${API}/obs/${action}` + (scene ? '?scene=' + encodeURIComponent(scene) : ''), { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
-        if (!r.ok) toast((await r.json().catch(() => ({}))).error || tp('OBS did not do it'), 'err');
-      } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); }
-      setTimeout(async () => { await load(); busy = null; render(true); }, 600);
-    };
-    const render = (force = false) => {
-      const s = data?.snapshot;
-      const since = Date.now() - fetchedAt; // timers keep running between polls
-      const key = JSON.stringify([data, busy, Math.floor(Date.now() / 1000), box.clientHeight]);
-      if (!force && key === lastKey) return;
-      lastKey = key;
-      if (!data) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
-      if (!data.enabled) { box.replaceChildren(h('div', 'w-title', en('OBS')), h('div', 'empty', tp('Turn on OBS in Settings › General'))); return; }
-      if (!s.connected) { box.replaceChildren(h('div', 'w-title', en('OBS')), h('div', 'empty', s.error || t('panel.connecting'))); return; }
-      const ctl = data.control;
-      const pill = (on, label, cls, time, action) => {
-        const el = h('div', 'obs-pill ' + cls + (on ? ' on' : '') + (ctl ? ' can' : '') + (busy === action ? ' busy' : ''), h('span', 'obs-led'), h('b', null, label), h('span', 'obs-time', on ? dur(time + since) : 'off'));
-        if (ctl) el.addEventListener('click', () => act(action));
-        return el;
-      };
-      const recLabel = s.recordPaused ? tp('PAUSED') : 'REC';
-      const kids = [
-        h('div', 'obs-top', pill(s.streaming, 'LIVE', 'live', s.streamMs, 'stream'), pill(s.recording, recLabel, 'rec', s.recordPaused ? s.recordMs - since : s.recordMs, 'record')),
-        h('div', 'obs-scene', h('span', null, tp('Scene')), h('b', null, s.scene || '—'),
-          s.micMuted != null ? h('span', 'obs-mic' + (s.micMuted ? ' muted' : ''), emo(s.micMuted ? '🔇' : '🎙️')) : null),
-      ];
-      if (o.scenes !== false && s.scenes.length) {
-        kids.push(h('div', 'obs-scenes', ...s.scenes.map((name) => {
-          const b = h('button', 'obs-sc' + (name === s.scene ? ' cur' : '') + (busy === 'scene' + name ? ' busy' : ''), name);
-          if (ctl && name !== s.scene) b.addEventListener('click', () => act('scene', name));
-          return b;
-        })));
-      }
-      box.replaceChildren(...kids);
-      const mic = box.querySelector('.obs-mic');
-      if (mic && ctl) mic.addEventListener('click', (e) => { e.stopPropagation(); act('mic'); });
-    };
-    const tick = every(2000, async () => { await load(); render(); });
-    return { update: () => { tick(); render(); } };
-  },
-};
-
 // Docker / Podman containers on the PC. Tap one for start / stop / restart (when the widget allows it).
 W.docker = {
   needs: ['tick'],
@@ -459,17 +406,15 @@ W.onair = {
         const p = D.state?.privacy;
         const mic = (src === 'both' || src === 'mic') && !!p?.mic;
         const cam = (src === 'both' || src === 'camera') && !!p?.camera;
-        const obs = D.state?.obs;
-        const obsLive = (src === 'both' || src === 'obs') && !!obs && (obs.streaming || (obs.recording && !obs.recordPaused));
         const pushKey = o.key ?? 'onair'; // the catalog's default; an emptied field means no pushed value
         let pv = pushKey ? D.push?.[pushKey]?.data : null;
         if (pv && typeof pv === 'object' && 'value' in pv) pv = pv.value;
         const pushed = pv != null && pv !== false && pv !== 0 && !/^(|0|false|off|no)$/i.test(String(pv));
-        const on = mic || cam || obsLive || pushed;
+        const on = mic || cam || pushed;
         box.classList.toggle('on', on);
         const apps = [...new Set([...(mic ? p.micApps || [] : []), ...(cam ? p.cameraApps || [] : [])])];
         sub.replaceChildren(rich(on
-          ? [mic ? '🎙️' : '', cam ? '📷' : '', obsLive ? (obs.streaming ? tp('OBS live') : tp('OBS recording')) : '', apps.join(', ') || (pushed && typeof pv === 'string' ? pv : '')].filter(Boolean).join(' ')
+          ? [mic ? '🎙️' : '', cam ? '📷' : '', apps.join(', ') || (pushed && typeof pv === 'string' ? pv : '')].filter(Boolean).join(' ')
           : (src === 'mic' || src === 'camera') && p && p.mic == null ? tp('Not detectable on this computer') : tp('Off air')));
       },
     };
@@ -642,7 +587,7 @@ W.volume = {
 
 // The agent's automation rules: which hold right now, and a button to pause them all for an hour.
 const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'process-running': '🪟', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
-  'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'review-requested': '👀',
+  'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'review-requested': '👀',
   'ci-failed': '❌', 'battery-low': '🔋', 'ping-high': '📶', always: '📅' };
 W.rules = {
   needs: ['state'],

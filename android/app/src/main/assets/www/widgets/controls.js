@@ -29,7 +29,7 @@ export async function deckCommand(kind, values = {}) {
   invalidateDeckState();
   const result = await api(`/controls/command/${encodeURIComponent(kind)}?${query}`, 'POST', 20000);
   if (!result.ok) {
-    // the whole answer stays on the error, for a control that reports more than one outcome (mics-camera-off)
+    // the whole answer stays on the error, for a control that reports more than one outcome
     const error = new Error(result.error || tp('Control is unavailable')); error.result = result;
     throw error;
   }
@@ -41,8 +41,7 @@ export async function deckCommand(kind, values = {}) {
   }
   return result;
 }
-// the Plex page-gate messages are translated on every path, also when a deck control (a playlist) is refused
-const fail = error => toast(plexText(error?.message) || tp('The computer did not answer'), 'err');
+const fail = error => toast(error?.message || tp('The computer did not answer'), 'err');
 const button = (label, click, name = label) => {
   const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', name);
   b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = false; } };
@@ -57,22 +56,7 @@ function reconcile(root, nodes) {
   [...root.children].filter(node => !nodes.includes(node)).forEach(node => node.remove());
 }
 function empty(root, text) { root.replaceChildren(h('div', 'deck-empty', tp(text))); }
-// "Mics off, camera off" (#387): what happened to the microphones and to the OBS virtual camera, in the panel's
-// language. A camera OBS did not stop is never shown as off.
-function micsCameraText(r) {
-  const mics = r.mics === 'muted' ? tp('Microphones muted') : r.mics === 'pending' ? tp('A microphone could not be muted; retrying')
-    : tp('No microphone could be muted');
-  const camera = r.camera === 'stopped' ? tp('OBS virtual camera stopped') : r.camera === 'off' ? tp('OBS virtual camera was already off')
-    : r.camera === 'not-connected' ? tp('Camera not turned off: OBS is not connected') : tp('Camera not turned off: OBS did not stop the virtual camera');
-  return mics + ' · ' + camera;
-}
-async function micsCameraOff() {
-  let result;
-  try { result = await deckCommand('mics-camera-off'); }
-  catch (e) { if (!e.result?.camera) throw e; toast(micsCameraText(e.result), 'err', '', 6); return; }
-  toast(micsCameraText(result), 'ok', '', 4);
-}
-// "Unmute microphones" (#645): opens again only the microphones the emergency mute or "Mics off" closed
+// "Unmute microphones" (#645): opens again only the microphones the emergency mute closed
 async function micsOn() {
   let r;
   try { r = await deckCommand('mics-on'); }
@@ -392,7 +376,7 @@ const groups = {
   'display-profiles': ['display-profile'], 'focus-profile': ['focus', 'macro'],
   'meeting-controls': ['meeting'], 'meeting-profile': ['meeting', 'macro'],
   'task-runner': ['task'], 'dev-servers': ['server'], services: ['service'], 'workflow-runner': ['workflow'], 'script-pad': ['task', 'shortcut'],
-  soundboard: ['sound'], radio: ['radio'], playlists: ['playlist'], 'plex-playlists': ['plex-playlist'], 'audio-routing': ['audio-route'],
+  soundboard: ['sound'], radio: ['radio'], playlists: ['playlist'], 'audio-routing': ['audio-route'],
   'external-mixer': ['mixer', 'mixer-mute'], 'midi-pad': ['midi'], 'osc-pad': ['osc'],
 };
 function actionsView(box, options, type) {
@@ -756,9 +740,8 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'ptt') component = hold(box, o);
       else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`);
       else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode, heading);
-      else if (mode === 'panic' || mode === 'mics-camera-off') {
-        box.append(mode === 'panic' ? button(tp('Mute audio + microphones'), () => deckCommand('panic'))
-          : button(tp('Mute microphones + stop OBS camera'), micsCameraOff));
+      else if (mode === 'panic') {
+        box.append(button(tp('Mute audio + microphones'), () => deckCommand('panic')));
         // shown only while there is something to open again, so the widget looks as before until it is used
         const unmute = button(tp('Unmute microphones'), micsOn); unmute.hidden = true; box.append(unmute);
         render = data => { unmute.hidden = !(data.micsToUnmute > 0); };
@@ -813,7 +796,7 @@ export function registerDeckWidget(type, title, mode = type) {
 for (const [type, title, mode] of [
   ['audio-mixer', 'Application mixer', 'apps'], ['app-volume', 'Application volume', 'app'],
   ['device-volume', 'Device volume', 'output'], ['audio-balance', 'Channel balance', 'balance'], ['audio-meter', 'Audio levels', 'meter'],
-  ['panic-mute', 'Emergency mute', 'panic'], ['mics-camera-off', 'Mics off, camera off', 'mics-camera-off'], ['microphone', 'Microphone', 'mic'], ['audio-inputs', 'Microphone selection', 'inputs'],
+  ['panic-mute', 'Emergency mute', 'panic'], ['microphone', 'Microphone', 'mic'], ['audio-inputs', 'Microphone selection', 'inputs'],
   ['audio-outputs', 'Output selection', 'outputs'], ['push-to-talk', 'Push to talk', 'ptt'], ['audio-profiles', 'Audio profiles', 'profiles'],
   ['audio-ducking', 'Audio ducking', 'duck'], ['media-sources', 'Media sources', 'sources'], ['media-remote', 'Media remote', 'remote'],
   ['media-seek', 'Playback position', 'seek'], ['media-modes', 'Shuffle and repeat', 'modes'], ['media-sleep', 'Music sleep timer', 'sleep'],
@@ -826,7 +809,7 @@ W['meeting-status'] = { needs: ['state', 'push'], create: (box, ctx) => W.onair.
 
 async function integrationCommand(path, values = {}) {
   const result = await api('/controls/' + path + '?' + new URLSearchParams(values), 'POST', 20000);
-  if (!result.ok) throw new Error((path.startsWith('plex/') ? plexText(result.error) : result.error) || tp('Integration refused this control'));
+  if (!result.ok) throw new Error(result.error || tp('Integration refused this control'));
   return result;
 }
 function integrationWidget(type, title, endpoint, create) {
@@ -840,50 +823,14 @@ function integrationWidget(type, title, endpoint, create) {
         data = await api('/controls/' + endpoint, 'GET', 20000); if (!alive) return;
         if (root.contains(document.activeElement) && document.activeElement.matches('input,textarea,select') || root.matches(':active') || root.querySelector(':active')) return;
         const key = JSON.stringify(data); if (key === signature) return; signature = key;
-        if (!data.connected) { empty(root, (endpoint.startsWith('plex/') ? plexText(data.error) : data.error) || tp('Connect this integration in desktop settings')); return; }
+        if (!data.connected) { empty(root, data.error || tp('Connect this integration in desktop settings')); return; }
         root.replaceChildren();
-        create(root, data, (action, args) => integrationCommand(endpoint === 'obs' ? 'obs/' + action : endpoint.startsWith('plex/') ? 'plex/action/' + action : 'spotify/action/' + action, args).then(()=>{signature='';}), o);
+        create(root, data, (action, args) => integrationCommand('spotify/action/' + action, args).then(()=>{signature='';}), o);
       } catch (error) { if (alive) empty(root, error.message || tp('Integration is unavailable')); }
       finally { busy = false; }
     }, destroy() { alive = false; } };
   } };
 }
-integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
-  // the audio mixers' upright faders, side by side (#1174); horizontal stays the default
-  root.classList.toggle('deck-vertical', o.layout === 'vertical');
-  if (!data.inputs?.length) { empty(root, 'No OBS inputs found'); return; }
-  for (const input of data.inputs) {
-    const s = slider(tpv('{name} volume', { name: input.name }), value => send('volume', {id:input.id,value}));
-    s.set(input.volume || 0); s.input.disabled = input.volume == null;
-    const mute = button(input.muted ? tp('Unmute') : tp('Mute'), ()=>send('mute',{id:input.id,enabled:!input.muted}), 'Mute ' + input.name);
-    mute.disabled = input.muted == null;
-    root.append(h('div','deck-channel',h('div','deck-channel-name',input.name),s.input,h('div','deck-channel-foot',s.number,mute)));
-  }
-});
-integrationWidget('obs-scenes', 'OBS scenes', 'obs', (root, data, send) => {
-  for (const name of data.scenes || []) { const b=button(name,()=>send('scene',{id:name}));b.classList.toggle('selected',name===data.scene);root.append(b); }
-});
-integrationWidget('obs-sources', 'OBS sources', 'obs', (root, data, send) => {
-  if (!data.sources?.length) empty(root,'No sources in the current scene');
-  for(const source of data.sources || []) { const b=button((source.enabled?'● ':'○ ')+source.name,()=>send('source',{id:source.id,enabled:!source.enabled}));b.setAttribute('aria-pressed',String(source.enabled));root.append(b); }
-});
-integrationWidget('obs-recording', 'OBS recording and stream', 'obs', (root,data,send)=>{
-  root.append(h('div','deck-track',tp('Recording ')+fmtTime(data.recordMs)),h('div','deck-caption',tp('Stream ')+fmtTime(data.streamMs)),
-    button(data.recording?tp('Stop recording'):tp('Start recording'),()=>send('record')),
-    button(data.streaming?tp('Stop stream'):tp('Start stream'),()=>send('stream')));
-  const pause=button(data.recordPaused?tp('Resume recording'):tp('Pause recording'),()=>send('pause'));pause.disabled=!data.recording;root.append(pause);
-});
-integrationWidget('obs-replay', 'OBS replay buffer', 'obs', (root,data,send)=>{
-  const toggle=button(data.replayActive?tp('Stop replay buffer'):tp('Start replay buffer'),()=>send('replay'));toggle.disabled=!data.replayAvailable;
-  const save=button(tp('Save replay'),()=>send('save-replay'));save.disabled=!data.replayActive;root.append(toggle,save);
-});
-integrationWidget('obs-transition', 'OBS transition', 'obs', (root,data,send)=>{
-  for(const t of data.transitions || []) {const b=button(t.transitionName,()=>send('transition',{id:t.transitionName}));b.classList.toggle('selected',data.transition===t.transitionName);root.append(b);}
-  const s=slider(tp('Transition duration'),value=>send('duration',{value}),10000);s.input.min=50;s.input.step=50;s.set(data.duration || 300);s.input.disabled=data.duration==null;root.append(s.input,s.number);
-});
-integrationWidget('obs-camera', 'OBS virtual camera', 'obs', (root,data,send)=>{
-  const b=button(data.cameraActive?tp('Stop virtual camera'):tp('Start virtual camera'),()=>send('camera'));b.disabled=!data.cameraAvailable;root.append(b);
-});
 // Spotify's image server only (the agent passes nothing else); the phone loads covers itself while the option is on.
 const SPOTIFY_COVER = /^https:\/\/i\.scdn\.co\/image\/[A-Za-z0-9]+$/;
 integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,send,o)=>{
@@ -906,27 +853,6 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
   root.append(h('div','sq-head',t('w.upNext')));
   for (const item of data.queue) {
     const b = h('button','sq-item', cover(item.image), text(item.name, item.artist));
-    b.type = 'button';
-    b.setAttribute('aria-label', item.name + (item.artist ? ' · ' + item.artist : ''));
-    b.onclick = () => { haptic(); send('play-queued',{id:item.id}).catch(fail); };
-    root.append(b);
-  }
-});
-// Agent error text for the Plex widgets: the two page-gate messages are translated; any other text is shown as the agent sent it.
-const plexText = text => text === 'Add a Plex widget to an enabled page' ? tp('Add a Plex widget to an enabled page') : text === 'Add a Plex playlists widget to an enabled page' ? tp('Add a Plex playlists widget to an enabled page') : text;
-// Plex music (Caldera Amp): the same queue as above without covers. The agent passes on only an id, a name and an artist.
-integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send)=>{
-  const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);
-  const cur = data.current;
-  root.classList.add('sq');
-  root.append(h('div','sq-now' + (data.playing ? ' playing' : ''),
-    h('div','sq-txt', h('div','sq-label', t(cur ? 'w.nowPlaying' : 'w.nothingPlaying')),
-      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null)));
-  // a connected answer can still carry a reason for an empty queue (the player is playing from another server)
-  if (!data.queue?.length) { root.append(h('div','deck-empty',(data.error ? plexText(data.error) : '') || t('w.queueEmpty'))); return; }
-  root.append(h('div','sq-head',t('w.upNext')));
-  for (const item of data.queue) {
-    const b = h('button','sq-item', text(item.name, item.artist));
     b.type = 'button';
     b.setAttribute('aria-label', item.name + (item.artist ? ' · ' + item.artist : ''));
     b.onclick = () => { haptic(); send('play-queued',{id:item.id}).catch(fail); };

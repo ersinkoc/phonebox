@@ -25,9 +25,9 @@ const DEMO_NAMES = [
   'samsung SM-X200 · seen 2 min ago over Wi-Fi · WebView 134',
   '0.9.16 (up to date)',
   // deck controls, radio slots and shortcut sample data the demo config carries
-  'AI quotas', 'Deep work', 'Audio deck', 'Streaming deck', 'Meeting deck', 'Development deck',
+  'AI quotas', 'Deep work', 'Audio deck', 'Meeting deck', 'Development deck',
   'Music deck', 'Computer controls', 'Hacker News', 'Smart Stack', 'Workflow GitHub',
-  'Radio internet', 'Mixer OBS', 'Screen Off', 'Run tests', 'Web dev server', 'API dev server',
+  'Radio internet', 'Screen Off', 'Run tests', 'Web dev server', 'API dev server',
   'Mute in meeting', 'Raise hand',
   // placeholder paths shown as example values inside inputs
   'C:\\Users\\you\\Pictures\\Frame', 'C:\\ffmpeg\\bin\\ffmpeg.exe',
@@ -201,7 +201,7 @@ test('settings.html keeps no English literal in a position that reaches the scre
   const LOOKED_UP_BY_TEXT = new Set([
     'an AI session needs me', 'an AI session is working', 'music or video plays', 'an app is running',
     'an app is in front', 'the microphone is in use', 'the camera is in use', 'a calendar event is on', 'a calendar event starts in',
-    'OBS is recording or streaming', 'the CPU is busy', 'the CPU temperature is above',
+    'the CPU is busy', 'the CPU temperature is above',
     'the phone battery temperature is above', 'I am away from the PC', 'it is between',
     'a pushed value', 'an AI quota is above', 'a GitHub review is requested', 'CI fails on my pull request',
     'a device battery is below', 'the network is slow', 'always (use the days and hours below)',

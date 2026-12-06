@@ -212,74 +212,10 @@ test('unsupported player modes are disabled instead of appearing to work', async
   await expect(page.getByRole('button', { name: 'Repeat', exact: true })).toBeDisabled();
 });
 
-test('OBS mixer mute is reflected by the integration state', async ({page})=>{
-  await show(page,'obs-mixer',{control:true});
-  await expect(page.getByRole('slider',{name:'Desktop Audio volume',exact:true})).toHaveValue('70');
-  await page.getByRole('button',{name:'Mute Desktop Audio',exact:true}).click();
-  await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/obs')).json()).inputs[0].muted)).toBe(true);
-  await expect(page.getByRole('button',{name:'Mute Desktop Audio',exact:true})).toHaveText('Unmute');
-});
-
-test('OBS mixer stays horizontal by default and can stand its faders upright side by side (#1174)', async ({ page }) => {
-  await show(page, 'obs-mixer', { control: true });
-  const desktop = page.getByRole('slider', { name: 'Desktop Audio volume', exact: true });
-  await expect(desktop).toHaveValue('70');
-  await expect(page.locator('.w .deck-list')).not.toHaveClass(/deck-vertical/);
-  expect(await desktop.evaluate(e => getComputedStyle(e).writingMode)).toBe('horizontal-tb');
-
-  await show(page, 'obs-mixer', { control: true, layout: 'vertical' });
-  const upright = page.getByRole('slider', { name: 'Desktop Audio volume', exact: true });
-  const mic = page.getByRole('slider', { name: 'Mic/Aux volume', exact: true });
-  await expect(upright).toHaveValue('70');
-  await expect(page.locator('.w .deck-list')).toHaveClass(/deck-vertical/);
-  expect(await upright.evaluate(e => getComputedStyle(e).writingMode)).toBe('vertical-lr');
-  // side by side: the two channels share a row instead of stacking
-  const [a, b] = await page.locator('.w .deck-channel').evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => ({ x: r.x, y: r.y })));
-  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
-  expect(b.x).toBeGreaterThan(a.x);
-  await mic.focus(); await mic.press('ArrowUp');
-  await expect.poll(() => page.evaluate(async () => (await (await fetch('/agent/api/controls/obs')).json()).inputs[1].volume)).toBe(81);
-});
-
 test('Spotify queue starts the selected item through an ID-only request',async({page})=>{
   await show(page,'media-queue');
   await page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true}).click();
   await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/spotify/state')).json()).current.name)).toBe('Paper Lanterns');
-});
-
-test('Plex queue shows the track and what is next without covers, and starts an item by id',async({page})=>{
-  await show(page,'plex-queue');
-  await expect(page.locator('.sq-now .sq-label')).toHaveText('Now playing');
-  await expect(page.locator('.sq-head')).toHaveText('Up next');
-  await expect(page.locator('.w img')).toHaveCount(0);
-  await page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true}).click();
-  await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/plex/state')).json()).current.name)).toBe('Paper Lanterns');
-  expect(await page.evaluate(async()=>(await(await fetch('/agent/api/controls/plex/state')).json()).queue.every(t=>/^\d{1,12}$/.test(t.id)))).toBe(true);
-});
-
-test('Plex queue shows the reason when the player plays from another server',async({page})=>{
-  await show(page,'plex-queue');
-  await expect(page.locator('.sq-head')).toHaveText('Up next');
-  await page.evaluate(()=>{const orig=window.fetch.bind(window);window.fetch=(url,init)=>String(url).includes('/controls/plex/state')
-    ?Promise.resolve(Response.json({connected:true,playing:true,current:null,queue:[],error:'The player is playing from another Plex server'})):orig(url,init);});
-  await expect(page.locator('.deck-empty')).toHaveText('The player is playing from another Plex server',{timeout:15000});
-  await expect(page.locator('.sq-head')).toHaveCount(0);
-});
-
-test('Plex playlists lists the configured Plex playlists',async({page})=>{
-  await page.goto('/panel/style.css');
-  await page.evaluate(()=>{
-    localStorage.clear();
-    localStorage.setItem('pb-demo-config',JSON.stringify({night:{enabled:false},shortcuts:[],
-      controls:{actions:[{id:'plex-chill',label:'Chill',kind:'plex-playlist',target:'12',enabled:true},{id:'plex-focus',label:'Focus',kind:'plex-playlist',target:'13',enabled:true},
-        {id:'spotify-one',label:'Spotify one',kind:'playlist',target:'spotify:playlist:37i9dQZF1DX4WYpdgoIcn6',enabled:true}],profiles:[]},
-      pages:[{id:'controls',title:'Controls',widgets:[{id:'control',type:'plex-playlists',x:0,y:0,w:12,h:6,options:{}}]}]}));
-  });
-  await page.goto('/panel/');
-  await expect(page.getByRole('button',{name:/Spotify one/})).toHaveCount(0);
-  await expect(page.getByRole('button',{name:/Chill/})).toBeVisible();
-  await expect(page.getByRole('button',{name:/Focus/})).toBeVisible();
-  await page.getByRole('button',{name:/Chill/}).click();
 });
 
 // #65's idea: the queue shows what plays now and what comes next, with covers from Spotify's image server only.
@@ -298,13 +234,6 @@ test('Spotify queue shows now playing and up next with covers, and covers can be
   await expect(page.locator('.sq-head')).toHaveText('Up next');
   await expect(page.locator('.sq-now img')).toHaveCount(1);
   expect(await page.locator('.sq-item img').count()).toBeGreaterThan(0);
-});
-
-test('OBS controls are refused until a widget allows control, as on the agent', async ({page})=>{
-  await show(page,'obs-mixer');
-  await page.getByRole('button',{name:'Mute Desktop Audio',exact:true}).click();
-  await expect(page.locator('.toast').filter({hasText:'Enable OBS control'})).toBeVisible();
-  expect(await page.evaluate(async()=>(await(await fetch('/agent/api/controls/obs')).json()).inputs[0].muted)).toBe(false);
 });
 
 test('a fader shows its level as the filled part of the track and follows the computer after a tap', async ({page})=>{

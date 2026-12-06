@@ -133,13 +133,13 @@ test('white preserves wallpaper and album tint and keeps the approval command re
 
     const fixture = document.createElement('div');
     fixture.id = 'white-review';
-    fixture.innerHTML = '<pre class="ap-detail">A command</pre><div class="w-command"><pre class="cmd-o">Output</pre></div><div class="dcf-msgs"><div class="dcf-mt">Message</div></div><button class="key"><span class="k-label">Shortcut</span></button><div class="obs-pill live on"><b>Live</b></div><button class="ps-btn danger">Stop</button>';
+    fixture.innerHTML = '<pre class="ap-detail">A command</pre><div class="w-command"><pre class="cmd-o">Output</pre></div><button class="key"><span class="k-label">Shortcut</span></button><button class="ps-btn danger">Stop</button>';
     document.body.append(fixture);
   });
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-theme', 'white');
   expect(await body.evaluate(el => getComputedStyle(el).getPropertyValue('--ambient').trim())).toBe('48, 96, 144');
-  for (const selector of ['.ap-detail', '.cmd-o', '.dcf-mt', '.k-label', '.obs-pill b']) {
+  for (const selector of ['.ap-detail', '.cmd-o', '.k-label']) {
     await expect(page.locator('#white-review ' + selector)).toHaveCSS('color', 'rgb(0, 0, 0)');
   }
   await expect(page.locator('#white-review .danger')).toHaveCSS('color', 'rgb(163, 33, 42)');
