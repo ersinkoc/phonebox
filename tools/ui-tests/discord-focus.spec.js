@@ -207,3 +207,13 @@ test('leaving the voice channel takes the soundboard tab away and goes back to t
   await expect(page.locator('.dcf-snd')).toHaveCount(0);
   await expect(page.locator('.dcf-empty')).toBeVisible();
 });
+
+test('the chosen server\'s channel keys show how many are in them', async ({ page }) => {
+  await show(page);
+  const lounge = page.locator('.dcf-chan', { hasText: 'Lounge' }).locator('.dc-count');
+  await expect(lounge).toHaveText('👥 2');
+  await expect(lounge).toHaveAttribute('aria-label', '2 in the channel');
+  await page.locator('.dcf-switch').click();
+  await page.locator('.dcf-srv', { hasText: 'Work' }).click();
+  await expect(page.locator('.dcf-chan', { hasText: 'Stand-up' }).locator('.dc-count')).toHaveText('👥 1');
+});

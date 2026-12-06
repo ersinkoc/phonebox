@@ -1,4 +1,4 @@
-import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, t, tp, tpv } from '../main.js';
+import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -43,9 +43,10 @@ export async function deckCommand(kind, values = {}) {
 }
 // the Plex page-gate messages are translated on every path, also when a deck control (a playlist) is refused
 const fail = error => toast(plexText(error?.message) || tp('The computer did not answer'), 'err');
-const button = (label, click, name = label) => {
+// `locked` says whether the button must stay disabled once its request has settled (read then, not when it was pressed)
+const button = (label, click, name = label, locked = () => false) => {
   const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', name);
-  b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = false; } };
+  b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = locked(); } };
   return b;
 };
 const selectedPlayer = (data, options) => {
@@ -131,7 +132,7 @@ function meter(value, vertical = false) {
 const meterViews = new Set();
 let levelsTimer = 0, levelsDelay = 100, levelsBusy = false; // one request on its way at a time
 // a meter in a Smart Stack card that is not the one shown sits in an inert card: it counts as hidden
-const meterShown = v => !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected && !v.box.closest('[inert]');
+const meterShown = v => !eInk && !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected && !v.box.closest('[inert]');
 export const levelsWanted = () => [...meterViews].some(meterShown);
 function kickLevels() { if (!levelsTimer && !levelsBusy && levelsWanted()) levelsTimer = setTimeout(pollLevels, levelsDelay); }
 async function pollLevels() {
@@ -248,12 +249,18 @@ function chooser(box, options, which) {
       if (signature !== 'unavailable:' + text) { signature = 'unavailable:' + text; empty(list, text); }
       return;
     }
-    const items = which === 'media' ? data.media || [] : which === 'plans' ? data.powerPlans || [] : (data.audio?.devices || []).filter(d => d.direction === which);
+    let items = which === 'media' ? data.media || [] : which === 'plans' ? data.powerPlans || [] : (data.audio?.devices || []).filter(d => d.direction === which);
+    // Devices to show: the picked endpoint ids narrow the device list; empty or absent shows every device of its
+    // direction. A picked device that is not connected now is skipped, and when none of them is, the widget says so.
+    const want = (which === 'input' || which === 'output') && Array.isArray(options.devices) ? options.devices.filter(id => typeof id === 'string' && id) : [];
     const role = options.role || 'all';
     const roleIndex = {console:0,media:1,communications:2}[role];
     const chosen = which === 'media' ? selectedPlayer(data, options)?.id : roleIndex != null && ['input','output'].includes(which)
       ? data.audio?.defaults?.[which+':'+roleIndex] : items.find(d => d.default || d.state === 'Active')?.id;
-    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels]]); if (key === signature) return; signature = key;
+    // filtered after the default is found, so a hidden default device is not replaced by a shown one
+    if (want.length) items = items.filter(d => want.includes(d.id));
+    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels], want]); if (key === signature) return; signature = key;
+    if (!items.length && want.length) { empty(list, tp('None of the picked devices is connected')); return; }
     if (!items.length) { empty(list, which === 'media' ? tp('Start a media player on the computer') : tp('No compatible devices found')); return; }
     list.replaceChildren(...items.map(item => {
       const b = button(labels.get(item.name) || item.name, async () => {
@@ -313,7 +320,49 @@ function hold(box, options, power = null) {
   };
 }
 
-function mediaView(box, options, mode) {
+function inlineMediaSources(heading, choose) {
+  const list = h('div', 'deck-inline-sources');
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-label', tp('Media sources'));
+  const header = h('div', 'deck-media-header', list);
+  const buttons = new Map();
+  return (media, current) => {
+    const players = new Map();
+    for (const player of media) if (!players.has(player.id)) players.set(player.id, player);
+    if (players.size < 2) {
+      if (header.parentNode) header.replaceWith(heading);
+      list.replaceChildren();
+      buttons.clear();
+      return;
+    }
+    if (!header.parentNode) {
+      heading.replaceWith(header);
+      header.prepend(heading);
+    }
+    for (const id of buttons.keys()) if (!players.has(id)) buttons.delete(id);
+    reconcile(list, [...players.values()].map(player => {
+      const name = player.name || player.id;
+      let entry = buttons.get(player.id);
+      if (!entry || entry.name !== name) {
+        const badge = Array.from(name)[0]?.toUpperCase() || '?';
+        const element = button(badge, () => choose(player.id), name);
+        element.title = name;
+        entry = { element, name };
+        buttons.set(player.id, entry);
+      }
+      entry.element.setAttribute('aria-pressed', String(player.id === current?.id));
+      return entry.element;
+    }));
+  };
+}
+
+function mediaView(box, options, mode, heading) {
+  let latest = null;
+  const renderSources = mode === 'remote' && options.showSources === true && !options.player
+    ? inlineMediaSources(heading, id => {
+      store.set('control-player', id);
+      render(latest);
+    }) : null;
   const title = h('div', 'deck-track'), source = h('div', 'deck-caption'); box.append(title, source);
   let current = null;
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
@@ -325,14 +374,17 @@ function mediaView(box, options, mode) {
     repeat = button(tp('Repeat'), () => call('repeat', current.repeat === 'None' ? 1 : current.repeat === 'Track' ? 2 : 0));
     controls.append(shuffle, repeat);
   } else controls.append(button(icon('skip-back'), () => call('prev'), tp('Previous track')), button(icon('play'), () => call('playpause'), tp('Play or pause')), button(icon('skip-forward'), () => call('next'), tp('Next track')));
-  return data => {
+  const render = data => {
+    latest = data;
     current = selectedPlayer(data, options);
+    renderSources?.(data.media || [], current);
     title.textContent = current?.title || t('w.noMediaSelected'); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
+  return render;
 }
 
 const groups = {
@@ -393,7 +445,7 @@ function radioView(box, options) {
     const stepScroll = (dir) => {
       haptic();
       const step = Math.max(130, Math.round(track.clientWidth * 0.72));
-      track.scrollBy({ left: dir * step, behavior: 'smooth' });
+      track.scrollBy({ left: dir * step, behavior: scrollBehavior() });
     };
     prevBtn = h('button', 'radio-nav radio-nav-prev', '‹');
     prevBtn.type = 'button';
@@ -504,7 +556,7 @@ function radioView(box, options) {
         lastScrolledPlayingId = activeId;
         requestAnimationFrame(() => {
           const target = Math.max(0, activeEntry.el.offsetLeft - (track.clientWidth - activeEntry.el.offsetWidth) / 2);
-          track.scrollTo({ left: target, behavior: firstMount ? 'auto' : 'smooth' });
+          track.scrollTo({ left: target, behavior: firstMount ? 'auto' : scrollBehavior() });
           syncNav();
         });
       }
@@ -564,7 +616,7 @@ function radioView(box, options) {
           syncCardsState(false);
           if (isCarousel && optimisticId) {
             const target = Math.max(0, el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2);
-            track.scrollTo({ left: target, behavior: 'smooth' });
+            track.scrollTo({ left: target, behavior: scrollBehavior() });
           }
           commandBusy = true;
           entry.busy = true;
@@ -688,21 +740,75 @@ function listening(box, key) {
   return { render(data) { toggle.disabled = !data.allowListening; if (!data.allowListening) state.textContent = tp('Enable listening in desktop settings'); }, destroy: stop };
 }
 
+// Equalizer: one fader per band (31 Hz to 16 kHz) of the ten-band equalizer the agent runs on this computer's sound
+// server (Linux, PipeWire). Faders move in half-dB steps and send once the finger lifts; the agent keeps the curve.
+function equalizerView(box, options) {
+  const root = h('div', 'deck-eq');
+  const bands = h('div', 'deck-eq-bands');
+  const caption = h('div', 'deck-caption');
+  let enabled = false;
+  // like the other widgets that control the computer, the phone may only change it when the widget's option allows it
+  const allowed = options?.control === true;
+  // a widget that may not control the equalizer can turn it off, but then cannot turn it back on
+  const power = button('', () => deckCommand('equalizer', { op: enabled ? 'off' : 'on' }), undefined, () => !enabled && !allowed);
+  const reset = button(tp('Reset'), () => deckCommand('equalizer', { op: 'reset' }));
+  // turning it off always works, so a widget that may not control it can still turn it off
+  reset.disabled = !allowed;
+  const head = h('div', 'deck-eq-head', caption, power, reset);
+  root.append(head, bands);
+  box.append(root);
+  const text = half => (half > 0 ? '+' : '') + (half / 2).toFixed(1).replace('.0', '');
+  const hz = f => f >= 1000 ? (f / 1000) + 'k' : String(f);
+  // the range counts half dB (up to 24): what a screen reader says is the gain, like the number on screen
+  const spoken = half => text(half) + ' dB';
+  let rows = [], key = '';
+  return data => {
+    const eq = data.equalizer;
+    if (!eq?.available) { rows = []; key = ''; empty(root, eq?.error || tp('The equalizer is available on Linux only')); return; }
+    if (!bands.isConnected) root.replaceChildren(head, bands);
+    const shape = eq.freqs.join(',');
+    if (shape !== key) {
+      key = shape;
+      const limit = Math.round(eq.limit * 2);
+      rows = eq.freqs.map((f, band) => {
+        const s = slider(tpv('{name} Hz', { name: f }), half => deckCommand('equalizer', { op: 'band', id: band, value: half * 5 }), limit);
+        s.input.min = -limit; s.input.max = limit; s.input.step = 1;
+        s.input.disabled = !allowed;
+        const show = () => { s.number.textContent = text(+s.input.value); s.input.setAttribute('aria-valuetext', spoken(+s.input.value)); };
+        s.input.addEventListener('input', show);
+        const set = s.set; s.set = half => { set(half); show(); };
+        const el = h('div', 'deck-eq-band', s.number, s.input, h('div', 'deck-eq-hz', hz(f)));
+        return { s, el };
+      });
+      bands.replaceChildren(...rows.map(r => r.el));
+    }
+    enabled = eq.enabled;
+    caption.textContent = enabled ? tp('Equalizer on') : tp('Equalizer off');
+    power.textContent = enabled ? tp('Turn off') : tp('Turn on');
+    power.disabled = !enabled && !allowed;
+    power.setAttribute('aria-pressed', String(enabled));
+    rows.forEach((r, i) => r.s.set(Math.round(eq.gains[i] * 2)));
+  };
+}
+
 export function registerDeckWidget(type, title, mode = type) {
   W[type] = {
     needs: ['tick'],
     create(box, { o, page, w }) {
-      box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en(title)));
+      box.classList.add('control-deck');
+      const heading = h('div', 'w-title', o.title || en(title));
+      box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);
       let render = null, component = null, alive = true, loading = false;
       if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, o, mode);
+      else if (mode === 'equalizer') render = equalizerView(box, o);
       else if(mode === 'external-mixer')render=mixerView(box,o);
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');
       else if (mode === 'sources' || mode === 'plans') render = chooser(box, o, mode === 'sources' ? 'media' : 'plans');
       else if (mode === 'ptt') component = hold(box, o);
       else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`);
-      else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode);
+      else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode, heading);
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         box.append(mode === 'panic' ? button(tp('Mute audio + microphones'), () => deckCommand('panic'))
           : button(tp('Mute microphones + stop OBS camera'), micsCameraOff));
@@ -714,7 +820,9 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'system') box.append(button(tp('Lock'), () => deckCommand('lock')), button(tp('Display off'), () => deckCommand('monitor-off')));
       else if (mode === 'power') {
         const group = h('div', 'deck-power-grid'); box.append(group);
-        const components = ['sleep', 'restart', 'shutdown'].map(action => { const item = h('div', 'deck-power-item'); group.append(item); return hold(item, o, action); });
+        // each button can be hidden in the widget's options (#1308); a widget saved without them shows all three
+        const shown = ['sleep', 'restart', 'shutdown'].filter(action => o['show' + action[0].toUpperCase() + action.slice(1)] !== false);
+        const components = shown.map(action => { const item = h('div', 'deck-power-item'); group.append(item); return hold(item, o, action); });
         component = { render(data) { components.forEach(c => c.render(data)); }, destroy() { components.forEach(c => c.destroy()); } };
       } else if (mode === 'duck') {
         let enabled = false; const b = button(t('w.enableDucking'), () => deckCommand('duck', { op: enabled ? 'off' : 'on', value: o.level ?? 25 })); box.append(b);
@@ -758,6 +866,7 @@ export function registerDeckWidget(type, title, mode = type) {
 for (const [type, title, mode] of [
   ['audio-mixer', 'Application mixer', 'apps'], ['app-volume', 'Application volume', 'app'],
   ['device-volume', 'Device volume', 'output'], ['audio-balance', 'Channel balance', 'balance'], ['audio-meter', 'Audio levels', 'meter'],
+  ['equalizer', 'Equalizer', 'equalizer'],
   ['panic-mute', 'Emergency mute', 'panic'], ['mics-camera-off', 'Mics off, camera off', 'mics-camera-off'], ['microphone', 'Microphone', 'mic'], ['audio-inputs', 'Microphone selection', 'inputs'],
   ['audio-outputs', 'Output selection', 'outputs'], ['push-to-talk', 'Push to talk', 'ptt'], ['audio-profiles', 'Audio profiles', 'profiles'],
   ['audio-ducking', 'Audio ducking', 'duck'], ['media-sources', 'Media sources', 'sources'], ['media-remote', 'Media remote', 'remote'],
@@ -793,7 +902,9 @@ function integrationWidget(type, title, endpoint, create) {
     }, destroy() { alive = false; } };
   } };
 }
-integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send) => {
+integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
+  // the audio mixers' upright faders, side by side (#1174); horizontal stays the default
+  root.classList.toggle('deck-vertical', o.layout === 'vertical');
   if (!data.inputs?.length) { empty(root, 'No OBS inputs found'); return; }
   for (const input of data.inputs) {
     const s = slider(tpv('{name} volume', { name: input.name }), value => send('volume', {id:input.id,value}));
@@ -829,16 +940,17 @@ integrationWidget('obs-camera', 'OBS virtual camera', 'obs', (root,data,send)=>{
 });
 // Spotify's image server only (the agent passes nothing else); the phone loads covers itself while the option is on.
 const SPOTIFY_COVER = /^https:\/\/i\.scdn\.co\/image\/[A-Za-z0-9]+$/;
+function spotifyCover(url, o) {
+  if (o.covers === false) return null; // no cover column at all: more room for the titles
+  const c = h('span','sq-cover');
+  if (SPOTIFY_COVER.test(url || '')) {
+    const img = h('img'); img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+    img.onerror = () => img.remove(); img.src = url; c.append(img);
+  }
+  return c;
+}
 integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,send,o)=>{
-  const cover = (url) => {
-    if (o.covers === false) return null; // no cover column at all: more room for the titles
-    const c = h('span','sq-cover');
-    if (SPOTIFY_COVER.test(url || '')) {
-      const img = h('img'); img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
-      img.onerror = () => img.remove(); img.src = url; c.append(img);
-    }
-    return c;
-  };
+  const cover = url => spotifyCover(url, o);
   const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);
   const cur = data.current;
   root.classList.add('sq');
@@ -876,6 +988,72 @@ integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send)=>{
     root.append(b);
   }
 });
+// Spotify library (#1283)
+const spotifyLibraryText = text => ({
+  'Add a Spotify library widget to an enabled page': t('w.spl.noWidget'), 'Reconnect Spotify to allow playlists': t('w.spl.reconnect'),
+  'Spotify lists the tracks only of playlists you own or collaborate on': t('w.spl.notOwn'),
+  'That item is no longer available; refresh the list': t('w.spl.gone'),
+})[text] || text;
+W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
+  box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en('Spotify library')));
+  const tabs = h('div', 'spl-tabs'), root = h('div', 'deck-list sq'); box.append(tabs, root);
+  let alive = true, view = 'playlists', playlist = null, items = [], page = 0, more = false, note = '', stamp = 0, wait = 0, shownAt = 0, seq = 0;
+  const tab = (name, label) => { const b = button(label, () => { playlist = null; open(name); }); tabs.append(b); return [name, b]; };
+  const tabButtons = [tab('playlists', t('w.spl.playlists')), tab('liked', t('w.spl.liked'))];
+  const text = item => h('div', 'sq-txt', h('div', 'sq-name', item.name || ''), item.artist ? h('div', 'sq-artist', item.artist) : null);
+  const play = (action, args) => { haptic(); integrationCommand('spotify/action/' + action, args).catch(e => toast(spotifyLibraryText(e?.message) || tp('The computer did not answer'), 'err')); };
+  const query = n => {
+    const q = new URLSearchParams({ view: playlist ? 'playlist' : view, page: String(n) });
+    if (playlist) q.set('id', playlist.id);
+    return api('/controls/spotify/library?' + q, 'GET', 20000);
+  };
+  // again: reload pages 0..next in place, so the list stays as it is
+  async function load(next, again) {
+    const mine = ++seq, started = Date.now(); wait = 0;
+    try {
+      let data = null, list = next === 0 || again ? [] : items;
+      for (let n = again ? 0 : next; n <= next; n++) {
+        data = await query(n);
+        if (!alive || mine !== seq) return;
+        if (!data.connected || data.reconnect) break;
+        list = list.concat(data.items || []);
+      }
+      stamp = Date.now();
+      if (!data.connected || data.reconnect) {
+        items = []; more = false; note = spotifyLibraryText(data.error) || tp('Connect this integration in desktop settings');
+        wait = data.reconnect ? 60000 : 30000;
+      } else { items = list; page = next; more = !!data.more; note = data.note ? spotifyLibraryText(data.note) : ''; wait = 600000;
+        // the reread is due by the oldest page shown: a fresh list resets it, Load more (or its retry) doesn't
+        if (next === 0 || again) shownAt = started;
+        stamp = shownAt; }
+      render();
+    } catch (error) { if (alive && mine === seq) { stamp = Date.now(); wait = 10000; if (!items.length) empty(root, error.message || 'Integration is unavailable'); } }
+  }
+  function open(name) { view = name; items = []; page = 0; more = false; note = ''; root.replaceChildren(); render(); load(0); }
+  function render() {
+    for (const [name, b] of tabButtons) b.classList.toggle('selected', !playlist && name === view);
+    const nodes = [];
+    if (playlist) {
+      const back = h('button', 'sq-item spl-back', h('span', 'spl-arrow', '‹'), text(playlist));
+      back.type = 'button'; back.setAttribute('aria-label', t('w.spl.back')); back.onclick = () => { playlist = null; open('playlists'); };
+      nodes.push(back, button(t('w.spl.playAll'), () => play('play-playlist', { id: playlist.id })));
+    }
+    if (note || !items.length) nodes.push(h('div', 'deck-empty', note || t('w.spl.empty')));
+    for (const item of items) {
+      const b = h('button', 'sq-item', spotifyCover(item.image, o), text(item));
+      b.type = 'button'; b.setAttribute('aria-label', item.name + (item.artist ? ' · ' + item.artist : ''));
+      // tap a playlist to open it, a track to play it
+      b.onclick = view === 'playlists' && !playlist ? () => { haptic(); playlist = item; open('playlists'); }
+        : () => play('play-track', playlist ? { id: item.id, playlist: playlist.id } : { id: item.id });
+      nodes.push(b);
+    }
+    if (more) { const m = button(t('w.spl.more'), () => load(page + 1)); m.classList.add('spl-more'); nodes.push(m); }
+    root.replaceChildren(...nodes);
+  }
+  open('playlists');
+  // retry errors (10-60 s), reread a shown list every 10 min so taps stay inside the agent's 15 min window
+  return { update() { if (alive && wait && Date.now() - stamp > wait) load(page, true); }, destroy() { alive = false; } };
+} };
 integrationWidget('media-favorites', 'Spotify favorites', 'spotify/state', (root,data,send)=>{
   root.append(h('div','deck-track',data.current?.name || t('w.nothingPlaying')),h('div','deck-caption',data.current?.artist || ''));
   const b=button(tp('Save to library'),()=>send('favorite'));b.disabled=!data.current?.id;root.append(b);
