@@ -7,7 +7,8 @@ namespace PhoneBox.Agent;
 internal sealed class PortableDeckNative(
     AudioControl audio,
     MediaMonitor media,
-    Func<bool, (string Kind, string Path)?>? findPlayer = null) : IDeckNative
+    Func<bool, (string Kind, string Path)?>? findPlayer = null,
+    IAppAudio? apps = null) : IDeckNative
 {
     private const long PlayerCacheTtlMs = 15_000;
     private readonly Lock _gate = new();
@@ -15,10 +16,16 @@ internal sealed class PortableDeckNative(
     private (long At, (string Kind, string Path)? Player)? _filePlayerCache;
     private (long At, (string Kind, string Path)? Player)? _streamPlayerCache;
 
-    /// <summary>The system output's master volume; macOS has no per-device or per-application listing here.</summary>
+    /// <summary>The system output's master volume, and each application playing audio (through process taps) on it.</summary>
     public DeckAudio Audio() => audio.Snapshot() is { } a ? new(true, null,
-            [new("default", "System output", "output", true, a.Volume, a.Muted, 0, 1, a.CanControl)], [])
+            [new("default", "System output", "output", true, a.Volume, a.Muted, 0, 1, a.CanControl)], Sessions())
         : new(false, "Audio backend is unavailable", [], []);
+
+    private const string SessionPrefix = "pid:";
+
+    private IReadOnlyList<DeckSession> Sessions() => apps is null ? [] : [.. apps.List().Select(e =>
+        new DeckSession(SessionPrefix + e.Pid.ToString(CultureInfo.InvariantCulture), e.Name, e.Pid, "default", e.Volume, e.Muted, e.Peak,
+            e.BundleId, e.Active))];
     public bool? MicrophoneMuted(string id) =>
         Audio().Devices.FirstOrDefault(d => d.Id == id && d.Direction == "input")?.Muted;
     public bool Device(string id, int? volume, bool? muted, int? channel = null)
@@ -27,7 +34,14 @@ internal sealed class PortableDeckNative(
         if (volume is { } v && !audio.SetVolume(v)) return false;
         return muted is not { } m || m == current.Muted || audio.ToggleMute();
     }
-    public bool Session(string id, int? volume, bool? muted) => false;
+    /// <summary>One application's volume and mute; what is not given stays as it is.</summary>
+    public bool Session(string id, int? volume, bool? muted)
+    {
+        if (apps is null || !id.StartsWith(SessionPrefix, StringComparison.Ordinal)
+            || !int.TryParse(id.AsSpan(SessionPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var pid)) return false;
+        if (apps.List().FirstOrDefault(e => e.Pid == pid) is not { } current) return false;
+        return apps.Set(pid, volume ?? current.Volume, muted ?? current.Muted) is null;
+    }
     public bool DefaultDevice(string id, int? role = null) => false;
     public bool CanRouteApplications => false;
     public int? RouteApplication(string application, string deviceId, CancellationToken ct = default) => null;
@@ -182,6 +196,7 @@ internal sealed class PortableDeckNative(
     public void DropLevels() { }
     public void Dispose()
     {
+        apps?.Reset();
         StopSound(null);
     }
 }

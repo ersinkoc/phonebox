@@ -66,3 +66,19 @@ test('a mute-only device command keeps a volume set elsewhere on Linux', async (
   });
   expect(after).toMatchObject({ volume: 23, muted: true });
 });
+
+// macOS has per-app volume through process taps: the mixer shows each application, and an empty list only means
+// nothing is playing, never "Windows only".
+test('audio-mixer controls applications on macOS', async ({ page }) => {
+  await show(page, 'audio-mixer', 'macos');
+  const spotify = page.getByRole('slider', { name: 'Spotify volume', exact: true });
+  await expect(spotify).toBeEnabled();
+  await expect(page.getByText('Per-app volume is only on Windows for now', { exact: true })).toHaveCount(0);
+});
+
+test('audio-mixer on macOS says when no application plays', async ({ page }) => {
+  await page.addInitScript(() => { window.__demoNoApps = true; });
+  await show(page, 'audio-mixer', 'macos');
+  await expect(page.getByText('No application is playing audio', { exact: true })).toBeVisible();
+  await expect(page.getByText('Per-app volume is only on Windows for now', { exact: true })).toHaveCount(0);
+});

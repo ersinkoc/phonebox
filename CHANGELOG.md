@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- macOS: **per-application volume and mute** (Application mixer, Application volume) through Core Audio process taps,
+  with no virtual audio driver (macOS 14.2+). A changed application is tapped, muted at the source and played back on
+  the current output at its own level; at 100 % and unmuted it goes back to its normal path. The first change asks for
+  the System Audio Recording permission, and no tap is made without it.
 - Personal macOS-focused fork trim (juandf/PhoneDeck, from ersinkoc/phonebox): product and code names stay PhoneBox.
 - Platforms: the desktop agent is macOS only. Windows and Linux builds, installers (setup.ps1, Windows installer,
   Scoop, winget, systemd/Linux packages), CI and code were removed. `setup.sh` still installs on macOS; the Android

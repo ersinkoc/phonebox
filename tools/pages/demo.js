@@ -457,12 +457,12 @@
     // the output device follows the computer's volume, and the first player is the one in /api/state
     Object.assign(deck.audio.devices[0], { volume: audio.volume, muted: audio.muted });
     Object.assign(deck.media[0], { title: TRACKS[player.track][0], playing: player.playing, position: position(), duration: TRACKS[player.track][3] });
-    // like PortableDeckNative without pactl (macOS, or Linux without it): only the system output, no app sessions, no
-    // microphones. With pactl (__demoPulse) Linux reports every device and application stream, as Windows does; once
+    // like PortableDeckNative (macOS, or Linux without pactl): only the system output and no microphones; macOS also
+    // lists the applications playing (process taps), unless __demoNoApps says nothing plays. With pactl (__demoPulse) Linux reports every device and application stream, as Windows does; once
     // pactl has answered, a sound server that stops answering (__demoPulse = 'down') makes audio unavailable.
     const portable = basicDeckAudio();
     const deckAudio = window.__demoPulse === 'down' ? { available: false, error: 'The sound server did not answer (pactl)', devices: [], sessions: [] }
-      : portable ? { ...deck.audio, sessions: [], devices: [{ id: 'default', name: 'System output', direction: 'output',
+      : portable ? { ...deck.audio, sessions: window.__demoOs === 'macos' && !window.__demoNoApps ? deck.audio.sessions : [], devices: [{ id: 'default', name: 'System output', direction: 'output',
         default: true, volume: audio.volume, muted: audio.muted, peak: 0, channels: 1, canControl: true }] } : deck.audio;
     return { ...deck, platform: window.__demoOs || deck.platform, audio: deckAudio, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
       // ControlDeck.Describe / DescribeShortcut: ids, labels and kinds only

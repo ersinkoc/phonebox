@@ -157,7 +157,8 @@ already off, turn *Stay awake* back on in the phone's Developer options, or run
 | GPU load, VRAM, temperature | Apple silicon (`ioreg`); a discrete AMD GPU or eGPU in an Intel Mac adds its memory, temperature and power |
 | Now playing + controls | System media, including browser video, with `nowplaying-cli`; Spotify and Music fallback |
 | Volume | ✓ (the system output's master volume) |
-| Control Deck: per-device and per-app audio, spectrum visualizer, Listen to PC audio | — (see [Control Deck](CONTROL-DECK.md)) |
+| Control Deck: per-app volume and mute | ✓ macOS 14.2+, after allowing System Audio Recording (see [Control Deck](CONTROL-DECK.md)) |
+| Control Deck: per-device audio, spectrum visualizer, Listen to PC audio | — (see [Control Deck](CONTROL-DECK.md)) |
 | Display brightness, power plans | — |
 | Processes, end one / all | ✓ (your own) |
 | App icons | ✓ (app bundles) |

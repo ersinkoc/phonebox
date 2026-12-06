@@ -37,7 +37,7 @@ PhoneBox combina una **aplicación Android** a pantalla completa con un ligero *
 | **Controles táctiles** | Panel de acciones rápidas: atajos de apps y URL, combinaciones de teclas y macros, mediante [Control Deck](CONTROL-DECK.md) |
 | **Uso diario** | Relojes, calendario, clima, finanzas, temporizadores, agenda, menciones de Slack, notas y listas; trabajo profundo y foco; widgets de DevOps |
 
-Algunas funciones nunca han funcionado en macOS, tampoco en el proyecto original: el enrutado de volumen por aplicación, el visualizador de espectro, "Escuchar el audio del PC" y el brillo del monitor.
+El volumen y el silencio por aplicación funcionan en macOS 14.2 y posteriores con los process taps de Core Audio, sin driver de audio virtual; el primer cambio pide el permiso de grabación de audio del sistema. Algunas funciones nunca han funcionado en macOS, tampoco en el proyecto original: el enrutado de salida por aplicación, el visualizador de espectro, "Escuchar el audio del PC" y el brillo del monitor.
 
 Los pads MIDI, los pads OSC y los widgets de reuniones (y sus tipos de control) están ocultos en el catálogo de widgets y en los ajustes; su motor sigue en el código. La interfaz está disponible en inglés y español.
 

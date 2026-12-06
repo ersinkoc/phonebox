@@ -64,7 +64,7 @@ public sealed partial class ControlDeck : BackgroundService
 
     private static IDeckNative CreateNative(AudioControl audio, MediaMonitor media, ILogger log)
     {
-        return new PortableDeckNative(audio, media);
+        return new PortableDeckNative(audio, media, apps: OperatingSystem.IsMacOS() && MacAppAudio.Supported ? new MacAppAudio() : null);
     }
     internal ControlDeck(ConfigStore config, IDeckNative native, ILogger<ControlDeck> log, Func<long>? now = null, PushStore? push = null, AudioControl? master = null, SpotifyControl? spotify = null, RadioLogoCache? logos = null)
     {

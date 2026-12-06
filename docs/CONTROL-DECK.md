@@ -10,6 +10,7 @@ reports an unavailable control as unavailable instead of faking success.
 | Area | Behavior on macOS |
 |---|---|
 | Volume | One control for the system output's master volume and mute. |
+| Application volume | macOS 14.2 and later: each application playing audio gets its own volume and mute (Application mixer, Application volume), through Core Audio process taps with no virtual audio driver. The first change asks for **System Audio Recording** (System Settings > Privacy & Security > Screen & System Audio Recording); until it is allowed nothing is changed. A changed application plays on the output selected at the time; at 100 % and unmuted it goes back to its normal path, and quitting the agent puts every application back. |
 | Music | Now playing, transport, seek, media keys, Spotify (PKCE sign-in, queue, favorites, playlists), lyrics, and the music sleep timer (pauses the selected player). |
 | Soundboard and radio | Played on the Mac through `ffplay`, `mpv` or `vlc`/`cvlc` (whichever is installed), plus `afplay` for local soundboard files. Radio targets are direct HTTP(S) audio streams or HLS (`.m3u8`) manifests, not playlist webpages. |
 | Shortcuts and keys | Executable, folder, text and macro shortcuts, keys, snippets, projects, focus profiles and presentation bindings (PowerPoint or LibreOffice). |
@@ -20,7 +21,7 @@ reports an unavailable control as unavailable instead of faking success.
 These deck features have no macOS implementation. Their widgets show as unavailable, or their controls report that the
 integration is unavailable.
 
-- Per-application volume and mute (Application mixer, Application volume), and application output routing.
+- Application output routing. (Per-application volume and mute work: see above.)
 - Per-device controls: microphone volume/mute, input and output selection, channel balance, push-to-talk, audio
   profiles and audio ducking. Only the system output's master volume is controlled.
 - Audio levels and the spectrum visualizer.

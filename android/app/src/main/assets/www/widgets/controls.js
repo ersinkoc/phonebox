@@ -136,9 +136,10 @@ async function pollLevels() {
   kickLevels();
 }
 
-// The device list, the microphone, per-app volume and switching devices need the agent's full audio backend: Windows
-// Core Audio, or pactl on Linux. Without one (macOS, or Linux without pactl) the agent reports only the system output
-// ("default"), so these say so instead of showing an empty list (#613). When the backend is there but did not answer
+// The device list, the microphone and switching devices need the agent's full audio backend: Windows Core Audio, or
+// pactl on Linux. Without one (macOS, or Linux without pactl) the agent reports only the system output ("default"), so
+// these say so instead of showing an empty list (#613). Per-app volume also works on macOS (process taps), where an
+// empty list only means nothing is playing. When the backend is there but did not answer
 // (pactl with no sound server) audio is unavailable, not Windows-only.
 const audioUnavailable = data => data?.audio?.available === false;
 const onlyOnWindows = data => !!D.state?.os && D.state.os !== 'windows' && !audioUnavailable(data)
@@ -164,8 +165,10 @@ function audioView(box, options, mode) {
     if (mode === 'mic' && !options.device) items = items.filter(d => d.default);
     if (mode === 'balance') items = items.filter(d => d.direction === 'output' && d.channels >= 2 && (options.device || d.default));
     if (!items.length) {
-      empty(root, onlyOnWindows(data) && WINDOWS_ONLY[mode] ? WINDOWS_ONLY[mode]()
-        : mode === 'app' ? tp('Start the selected application and play audio') : tp('No matching audio devices'));
+      const appsOnMac = D.state?.os === 'macos' && (mode === 'apps' || mode === 'app');
+      empty(root, onlyOnWindows(data) && WINDOWS_ONLY[mode] && !appsOnMac ? WINDOWS_ONLY[mode]()
+        : mode === 'app' ? tp('Start the selected application and play audio')
+        : mode === 'apps' && appsOnMac ? tp('No application is playing audio') : tp('No matching audio devices'));
       return;
     }
     const nodes = items.map(item => {

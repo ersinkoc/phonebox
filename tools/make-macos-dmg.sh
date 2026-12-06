@@ -50,6 +50,7 @@ case "$mode" in
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSAudioCaptureUsageDescription</key><string>PhoneBox changes the volume of each application from your phone.</string>
 </dict></plist>
 EOF
     plutil -lint "$app/Contents/Info.plist" >/dev/null

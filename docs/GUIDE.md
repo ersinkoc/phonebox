@@ -27,8 +27,8 @@ Open **Settings → General → Control Deck** to define computer-side bindings.
 matching widgets in Pages. Executable shortcuts and macros are configured in Shortcuts first; phone requests contain
 only configured IDs.
 
-On macOS the deck controls the system output's master volume and mute and the media player. Per-application volume and
-output routing, the microphone and device widgets, the spectrum visualizer, "Listen to PC audio", display brightness and
+On macOS the deck controls the system output's master volume and mute, each application's volume and mute (macOS 14.2
+and later) and the media player. Application output routing, the microphone and device widgets, the spectrum visualizer, "Listen to PC audio", display brightness and
 power plans are not available on macOS; those widgets show as unavailable. See [Control Deck](CONTROL-DECK.md) for the
 full list.
 

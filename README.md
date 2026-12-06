@@ -41,8 +41,9 @@ phones with their own layouts, or switch one phone between paired computers.
 Tap an AI session for its details. Opt in to permission prompts to answer them from the phone where the agent
 supports it. Optional [CodexBar integration](docs/GUIDE.md#widgets) adds quota providers and a cost overview.
 
-Some features never worked on macOS, upstream included: per-application volume routing, the spectrum visualizer,
-"Listen to PC audio" and monitor brightness.
+Per-application volume and mute work on macOS 14.2 and later through Core Audio process taps, with no virtual audio
+driver; the first change asks for the System Audio Recording permission. Some features never worked on macOS,
+upstream included: application output routing, the spectrum visualizer, "Listen to PC audio" and monitor brightness.
 
 MIDI pads, OSC pads and meeting widgets (and their control kinds) are hidden from the widget catalog and settings;
 their engine is still in the code. The interface is available in English and Spanish.

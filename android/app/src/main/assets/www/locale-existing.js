@@ -1466,6 +1466,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "No events": "No hay eventos",
       "No matching audio devices": "No hay dispositivos de audio coincidentes",
       "Per-app volume is only on Windows for now": "El volumen por aplicación solo está en Windows por ahora",
+      "No application is playing audio": "Ninguna aplicación está reproduciendo audio",
       "Microphone control is only on Windows for now": "El control del micrófono solo está en Windows por ahora",
       "Switching audio devices is only on Windows for now": "Cambiar de dispositivo de audio solo está en Windows por ahora",
       "Balance is only on Windows for now": "El balance solo está en Windows por ahora",
