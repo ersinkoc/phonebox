@@ -170,6 +170,34 @@ class WakeTest {
         assertEquals(1, fallback)
     }
 
+    // Some routers (many ISP gateways) never pass a broadcast from Wi-Fi to the wired LAN, but do pass a packet sent
+    // straight to the computer's address.
+    @Test
+    fun theComputersOwnAddressOnTheLinkIsAlsoATarget() {
+        val targets = mutableListOf<java.net.InetAddress>()
+        val sent = WakePacket.burst(listOf(mac), listOf(link), send = { _, target, _ -> targets += target }, pause = {},
+            hosts = listOf("192.168.1.5"))
+        assertEquals(9, sent) // limited broadcast + subnet broadcast + the computer x 3 rounds
+        assertEquals(listOf(ip("255.255.255.255"), ip("192.168.1.255"), ip("192.168.1.5")), targets.take(3))
+    }
+
+    // The packet carries the computer's MAC: an address off this link (Tailscale, another network) or a name never
+    // becomes a unicast target, and neither does the phone's own address or the subnet's broadcast.
+    @Test
+    fun onlyTheComputersStoredAddressesOnThisSubnetAreUnicastTargets() {
+        val hosts = listOf("100.101.1.2", "192.168.2.5", "my-pc.local", "fe80::1", "192.168.1.20", "192.168.1.255",
+            "192.168.1.5", "192.168.1.5", "192.168.1.6")
+        assertEquals(listOf(ip("192.168.1.5"), ip("192.168.1.6")), WakePacket.unicastTargets(hosts, link))
+        assertEquals(emptyList<java.net.Inet4Address>(), WakePacket.unicastTargets(emptyList(), link))
+    }
+
+    @Test
+    fun aBurstWithoutStoredAddressesSendsOnlyTheBroadcasts() {
+        var attempts = 0
+        WakePacket.burst(listOf(mac), listOf(link), send = { _, _, _ -> attempts++ }, pause = {})
+        assertEquals(6, attempts) // subnet + limited broadcast x 3 rounds, as before
+    }
+
     @Test
     fun aFailedPacketIsReportedAndNotCounted() {
         val failures = mutableListOf<Exception>()

@@ -86,9 +86,21 @@ internal object WakePacket {
     }
 
     /**
-     * Sends the packet for every MAC to the limited broadcast and to each link's subnet broadcast, 3 rounds, with
-     * [pause] between rounds. Every send is tried on its own: one failing address or target never skips the rest, and
-     * an interrupted pause (the app is closing) ends the burst quietly. Returns how many sends worked.
+     * The computer's stored [hosts] that are on [link]'s subnet, as unicast targets. Some routers never pass a
+     * broadcast from Wi-Fi to the wired LAN (many ISP gateways), while a packet sent straight to the computer's
+     * address gets through, as long as the router still knows which port that address is on. The link's own address
+     * and the subnet's broadcast are left out: the first is the phone, the second is already sent to.
+     */
+    fun unicastTargets(hosts: List<String>, link: LanLink): List<java.net.Inet4Address> =
+        hosts.mapNotNull { ipv4Literal(it) }
+            .filter { link.contains(it) && it != link.address && it != link.broadcast }
+            .distinct()
+
+    /**
+     * Sends the packet for every MAC to the limited broadcast, to each link's subnet broadcast and to the computer's
+     * own addresses on that link ([hosts], see [unicastTargets]), 3 rounds, with [pause] between rounds. Every send is
+     * tried on its own: one failing address or target never skips the rest, and an interrupted pause (the app is
+     * closing) ends the burst quietly. Returns how many sends worked.
      */
     fun burst(
         macs: List<ByteArray>,
@@ -96,14 +108,16 @@ internal object WakePacket {
         send: (LanLink, java.net.InetAddress, ByteArray) -> Unit,
         pause: () -> Unit = { Thread.sleep(100) },
         failed: (Exception) -> Unit = {},
+        hosts: List<String> = emptyList(),
     ): Int {
         val limited = java.net.InetAddress.getByName("255.255.255.255")
+        val targets = links.associateWith { link -> listOfNotNull(limited, link.broadcast) + unicastTargets(hosts, link) }
         var worked = 0
         for (round in 0 until 3) {
             if (round > 0) try { pause() } catch (_: InterruptedException) { return worked }
             for (link in links) for (mac in macs) {
                 val packet = build(mac)
-                for (target in listOfNotNull(limited, link.broadcast)) {
+                for (target in targets.getValue(link)) {
                     try { send(link, target, packet); worked++ } catch (e: Exception) { failed(e) /* the other targets still try */ }
                 }
             }

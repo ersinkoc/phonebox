@@ -730,9 +730,10 @@ class AgentLink(private val context: Context) {
 
     /**
      * Sends the magic packet for the stored computer [id] (3 times, 100 ms apart) to its MACs, on the phone's links to
-     * that computer's own network, to the subnet's broadcast address and to 255.255.255.255. The page only ever passes
-     * an id. Returns false when nothing can be sent (unknown id, no MAC stored, not on the computer's network); true
-     * once it is queued.
+     * that computer's own network, to the subnet's broadcast address, to 255.255.255.255 and to the computer's own
+     * verified addresses on that subnet (for routers that drop broadcasts between Wi-Fi and the wired LAN). The page
+     * only ever passes an id. Returns false when nothing can be sent (unknown id, no MAC stored, not on the computer's
+     * network); true once it is queued.
      */
     fun wake(id: String): Boolean {
         val pc = pcs.firstOrNull { it.id == id } ?: return false
@@ -740,6 +741,7 @@ class AgentLink(private val context: Context) {
         val targets = wakeTargets(pc)
         if (macs.isEmpty() || targets.isEmpty()) return false
         val networks = targets.toMap() // looked up once per burst, not for every packet
+        val hosts = verifiedAddresses(pc) // the same addresses that chose the links, never a typed one
         return try {
             background.execute {
                 val logged = HashSet<String>() // each kind of failure once per burst, not once per packet
@@ -763,7 +765,7 @@ class AgentLink(private val context: Context) {
                             it.send(datagram)
                         }
                     }, failed = failed)
-                }, failed = failed)
+                }, failed = failed, hosts = hosts)
                 android.util.Log.i("PhoneBox", "wake: $sent packet(s) sent")
             }
             true
