@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: send this video"
+  },
+  "description": {
+    "message": "Shows a page's video in a PhoneBox Camera widget, through the PhoneBox agent on this computer."
+  },
+  "camera": {
+    "message": "Camera"
+  },
+  "cameraN": {
+    "message": "Browser tab $1"
+  },
+  "send": {
+    "message": "Send this tab’s video"
+  },
+  "stop": {
+    "message": "Stop sending"
+  },
+  "advanced": {
+    "message": "Advanced"
+  },
+  "port": {
+    "message": "PhoneBox port on this computer"
+  },
+  "noAgent": {
+    "message": "PhoneBox isn’t answering on this computer. Is it running?"
+  },
+  "off": {
+    "message": "Turn on “Show this computer’s screen in Camera widgets” in PhoneBox Settings › General › Cameras."
+  },
+  "noCamera": {
+    "message": "Add a browser tab in PhoneBox Settings › General › Cameras, save, and pick it in a Camera widget."
+  },
+  "sending": {
+    "message": "Sending this tab’s video. It goes to the phone while a Camera widget shows it."
+  },
+  "ready": {
+    "message": "Play the video, then send it. It keeps playing here, with its sound."
+  },
+  "noAccess": {
+    "message": "This page can’t be read by extensions (a browser page or the web store)."
+  },
+  "noVideo": {
+    "message": "No video is playing on this page."
+  },
+  "missing": {
+    "message": "That camera was removed in PhoneBox."
+  },
+  "unknown": {
+    "message": "Something went wrong. Try again."
+  }
+}

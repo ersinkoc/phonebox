@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+:root { --bg: #ffffff; --line: #e3e6eb; --text: #14171c; --muted: #6b7280; --accent: #0f9d8a; --accent-ink: #fff; --danger: #dc2626; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14171d; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3; --accent: #2dd4bf; --accent-ink: #062b26; color-scheme: dark; }
+}
+body { margin: 0; width: 300px; padding: 14px; background: var(--bg); color: var(--text); font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 14px; margin: 0 0 10px; font-weight: 650; }
+p { margin: 0 0 10px; color: var(--muted); }
+#status.problem { color: var(--danger); }
+#status.live { color: var(--text); }
+select, input, button { font: inherit; color: inherit; }
+select, input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); margin-bottom: 10px; }
+button { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; margin-bottom: 6px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button[hidden], select[hidden], label[hidden] { display: none; }
+details { margin-top: 6px; color: var(--muted); }
+details input { margin: 6px 0 0; }
+</style>
+</head>
+<body>
+  <h1 data-msg="name"></h1>
+  <p id="status"></p>
+  <label id="cameraLabel" hidden><span data-msg="camera"></span><select id="camera"></select></label>
+  <button class="primary" id="start" data-msg="send" hidden></button>
+  <button id="stop" data-msg="stop" hidden></button>
+  <details>
+    <summary data-msg="advanced"></summary>
+    <label><span data-msg="port"></span><input id="port" type="number" min="1024" max="65535"></label>
+  </details>
+<script src="popup.js"></script>
+</body>
+</html>

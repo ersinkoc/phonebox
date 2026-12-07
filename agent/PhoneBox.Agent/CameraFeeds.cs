@@ -63,6 +63,12 @@ public sealed partial class CameraFeeds : IDisposable
     /// <summary>The screen and a shared tab show what is on this computer: both need the screen switch (and its Wi-Fi
     /// switch), and the panel marks both with the "Screen" sign.</summary>
     public static bool ShowsComputer(string? kind) => kind is DesktopKind or TabKind;
+    /// <summary>
+    /// The PhoneBox browser extension (browser-extension/), which sends a page's own video instead of a whole tab. Its id
+    /// is fixed by the public key in its manifest; on this computer's port it may reach only <see cref="ExtensionPaths"/>.
+    /// </summary>
+    public const string ExtensionOrigin = "chrome-extension://kmgkiidlhpikpbmcjfkncgkbjbjcichp";
+    public static bool ExtensionPath(PathString path) => path == "/api/camera/tab" || path == "/api/camera/tabs";
     /// <summary>The largest picture a shared tab may send (the same cap as one ffmpeg frame).</summary>
     public const int MaxTabFrame = JpegSplitter.DefaultMax;
     public const int MaxCameras = 8;
@@ -223,6 +229,17 @@ public sealed partial class CameraFeeds : IDisposable
             }
             return (200, true);
         }
+    }
+
+    /// <summary>The browser-tab cameras the extension and the /cast page may send to, with their names (local only).</summary>
+    public object TabSources()
+    {
+        var cameras = _config.Get().Cameras;
+        return new
+        {
+            on = cameras.Desktop,
+            tabs = cameras.Sources.Where(s => s.Kind == TabKind).Select(s => new { s.Id, s.Name, s.Fps }),
+        };
     }
 
     /// <summary>A whole JPEG within the size cap: starts with SOI, ends with EOI.</summary>

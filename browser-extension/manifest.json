@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlFppbl2igYYxbLPv+q5AI5B/RQQcu1iy/cOjZzhNv8CD95nFob507Pahb3NTBtkKyJfonRX6aX4pz8ojkM7e7siAB+ejCDhjRLFDJ2sJa1rYejVT0S0HUFlqxQXTtrI492c2RvjJLg0fktAhqOYQ5cDHHlL1NtGGO0DCxYLkUjLyk2fnYWQaoJYpbuRQ22mgc7fC1co0r4ed2O/jxUxyPrSvVMfuutFjRf/g3/HOG/iApVo73EONvk7aSUTHpEZrNnpgVgivmONicvk6cr5TKWL2a7cuerKAfEAAVkQ/2P5ojKa2HNmkLuAiuJQi20Og0N27Nio2uuLwYIF5RoaieQIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "popup.html", "default_title": "__MSG_name__" }
+}
