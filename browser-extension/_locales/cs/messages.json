@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: poslat toto video"
+  },
+  "description": {
+    "message": "Ukazuje video ze stránky ve widgetu Kamera aplikace PhoneBox, přes agenta PhoneBox na tomto počítači."
+  },
+  "camera": {
+    "message": "Kamera"
+  },
+  "cameraN": {
+    "message": "Karta prohlížeče $1"
+  },
+  "send": {
+    "message": "Poslat video této karty"
+  },
+  "stop": {
+    "message": "Přestat posílat"
+  },
+  "advanced": {
+    "message": "Pokročilé"
+  },
+  "port": {
+    "message": "Port PhoneBoxu na tomto počítači"
+  },
+  "noAgent": {
+    "message": "PhoneBox na tomto počítači neodpovídá. Běží?"
+  },
+  "off": {
+    "message": "Zapněte „Zobrazovat obrazovku tohoto počítače ve widgetech Kamera“ v Nastavení › Obecné › Kamery PhoneBoxu."
+  },
+  "noCamera": {
+    "message": "Přidejte kartu prohlížeče v Nastavení › Obecné › Kamery PhoneBoxu, uložte a vyberte ji ve widgetu Kamera."
+  },
+  "sending": {
+    "message": "Posílá se video této karty. Jde do telefonu, dokud ho widget Kamera ukazuje."
+  },
+  "ready": {
+    "message": "Pusťte video a pak ho pošlete. Hraje tu dál, i se zvukem."
+  },
+  "noAccess": {
+    "message": "Rozšíření tuto stránku nemohou číst (stránka prohlížeče nebo obchod)."
+  },
+  "noVideo": {
+    "message": "Na této stránce nehraje žádné video."
+  },
+  "missing": {
+    "message": "Tato kamera byla v PhoneBoxu odstraněna."
+  },
+  "unknown": {
+    "message": "Něco se pokazilo. Zkuste to znovu."
+  }
+}

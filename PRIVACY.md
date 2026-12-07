@@ -347,6 +347,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   settings where no enabled page shows that tab any more. The pictures go only to the agent on this computer
   (127.0.0.1), and no sound is captured: it keeps playing on the computer. Stop sharing in the page or in the browser's
   bar, or close the page, to end it. The part you marked is kept in that browser's storage for this address.
+- **The PhoneBox browser extension** (`browser-extension/`, installed by hand): when you press its button in a tab, it
+  copies that page's video (only the video element, never the rest of the page) into JPEG pictures for a browser-tab
+  camera, under the same switches and sign as above. It sends them only to the agent on this computer
+  (`http://127.0.0.1`, the agent's port), only while a Camera widget shows that camera, and stops with **Stop
+  sending**, the tab or a reload. It reads no other tab, keeps only its port and the tabs being sent in the browser's
+  extension storage, and makes no other connection. The agent lets only this extension's fixed id reach the
+  browser-tab camera's two paths.
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the

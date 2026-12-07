@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: wyślij to wideo"
+  },
+  "description": {
+    "message": "Pokazuje wideo ze strony w widżecie Kamera PhoneBox, przez agenta PhoneBox na tym komputerze."
+  },
+  "camera": {
+    "message": "Kamera"
+  },
+  "cameraN": {
+    "message": "Karta przeglądarki $1"
+  },
+  "send": {
+    "message": "Wyślij wideo z tej karty"
+  },
+  "stop": {
+    "message": "Zatrzymaj wysyłanie"
+  },
+  "advanced": {
+    "message": "Zaawansowane"
+  },
+  "port": {
+    "message": "Port PhoneBox na tym komputerze"
+  },
+  "noAgent": {
+    "message": "PhoneBox nie odpowiada na tym komputerze. Czy działa?"
+  },
+  "off": {
+    "message": "Włącz „Pokazuj ekran tego komputera w widżetach Kamera” w Ustawienia › Ogólne › Kamery w PhoneBox."
+  },
+  "noCamera": {
+    "message": "Dodaj kartę przeglądarki w Ustawienia › Ogólne › Kamery w PhoneBox, zapisz i wybierz ją w widżecie Kamera."
+  },
+  "sending": {
+    "message": "Wysyłanie wideo z tej karty. Trafia na telefon, dopóki widżet Kamera je pokazuje."
+  },
+  "ready": {
+    "message": "Odtwórz wideo, a potem je wyślij. Nadal gra tutaj, z dźwiękiem."
+  },
+  "noAccess": {
+    "message": "Rozszerzenia nie mogą czytać tej strony (strona przeglądarki lub sklep)."
+  },
+  "noVideo": {
+    "message": "Na tej stronie nie gra żadne wideo."
+  },
+  "missing": {
+    "message": "Ta kamera została usunięta w PhoneBox."
+  },
+  "unknown": {
+    "message": "Coś poszło nie tak. Spróbuj ponownie."
+  }
+}

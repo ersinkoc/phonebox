@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox：傳送此影片"
+  },
+  "description": {
+    "message": "透過這台電腦上的 PhoneBox 代理程式，在 PhoneBox 攝影機小工具中顯示網頁的影片。"
+  },
+  "camera": {
+    "message": "攝影機"
+  },
+  "cameraN": {
+    "message": "瀏覽器分頁 $1"
+  },
+  "send": {
+    "message": "傳送此分頁的影片"
+  },
+  "stop": {
+    "message": "停止傳送"
+  },
+  "advanced": {
+    "message": "進階"
+  },
+  "port": {
+    "message": "這台電腦上的 PhoneBox 連接埠"
+  },
+  "noAgent": {
+    "message": "PhoneBox 在這台電腦上沒有回應。它在執行嗎？"
+  },
+  "off": {
+    "message": "請在 PhoneBox 的 設定 › 一般 › 攝影機 中開啟「在攝影機小工具中顯示這台電腦的螢幕」。"
+  },
+  "noCamera": {
+    "message": "請在 PhoneBox 的 設定 › 一般 › 攝影機 中新增瀏覽器分頁，儲存後在攝影機小工具中選擇它。"
+  },
+  "sending": {
+    "message": "正在傳送此分頁的影片。只要攝影機小工具在顯示，影片就會傳到手機。"
+  },
+  "ready": {
+    "message": "先播放影片再傳送。影片會繼續在這裡播放，包括聲音。"
+  },
+  "noAccess": {
+    "message": "擴充功能無法讀取此頁面（瀏覽器頁面或線上應用程式商店）。"
+  },
+  "noVideo": {
+    "message": "此頁面上沒有正在播放的影片。"
+  },
+  "missing": {
+    "message": "該攝影機已在 PhoneBox 中刪除。"
+  },
+  "unknown": {
+    "message": "發生問題，請再試一次。"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox：发送此视频"
+  },
+  "description": {
+    "message": "通过这台电脑上的 PhoneBox 代理，在 PhoneBox 摄像头小组件中显示网页里的视频。"
+  },
+  "camera": {
+    "message": "摄像头"
+  },
+  "cameraN": {
+    "message": "浏览器标签页 $1"
+  },
+  "send": {
+    "message": "发送此标签页的视频"
+  },
+  "stop": {
+    "message": "停止发送"
+  },
+  "advanced": {
+    "message": "高级"
+  },
+  "port": {
+    "message": "这台电脑上的 PhoneBox 端口"
+  },
+  "noAgent": {
+    "message": "PhoneBox 在这台电脑上没有响应。它在运行吗？"
+  },
+  "off": {
+    "message": "请在 PhoneBox 的 设置 › 通用 › 摄像头 中打开“在摄像头小组件中显示这台电脑的屏幕”。"
+  },
+  "noCamera": {
+    "message": "请在 PhoneBox 的 设置 › 通用 › 摄像头 中添加浏览器标签页，保存后在摄像头小组件中选择它。"
+  },
+  "sending": {
+    "message": "正在发送此标签页的视频。只要摄像头小组件在显示，它就会传到手机。"
+  },
+  "ready": {
+    "message": "先播放视频再发送。视频会继续在这里播放，包括声音。"
+  },
+  "noAccess": {
+    "message": "扩展程序无法读取此页面（浏览器页面或应用商店）。"
+  },
+  "noVideo": {
+    "message": "此页面上没有正在播放的视频。"
+  },
+  "missing": {
+    "message": "该摄像头已在 PhoneBox 中删除。"
+  },
+  "unknown": {
+    "message": "出了点问题，请重试。"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: enviar este vídeo"
+  },
+  "description": {
+    "message": "Muestra el vídeo de una página en un widget Cámara de PhoneBox, a través del agente de PhoneBox en este ordenador."
+  },
+  "camera": {
+    "message": "Cámara"
+  },
+  "cameraN": {
+    "message": "Pestaña del navegador $1"
+  },
+  "send": {
+    "message": "Enviar el vídeo de esta pestaña"
+  },
+  "stop": {
+    "message": "Dejar de enviar"
+  },
+  "advanced": {
+    "message": "Avanzado"
+  },
+  "port": {
+    "message": "Puerto de PhoneBox en este ordenador"
+  },
+  "noAgent": {
+    "message": "PhoneBox no responde en este ordenador. ¿Está en marcha?"
+  },
+  "off": {
+    "message": "Activa «Mostrar la pantalla de este ordenador en los widgets Cámara» en Ajustes › General › Cámaras de PhoneBox."
+  },
+  "noCamera": {
+    "message": "Añade una pestaña del navegador en Ajustes › General › Cámaras de PhoneBox, guarda y elígela en un widget Cámara."
+  },
+  "sending": {
+    "message": "Enviando el vídeo de esta pestaña. Llega al teléfono mientras un widget Cámara lo muestre."
+  },
+  "ready": {
+    "message": "Reproduce el vídeo y luego envíalo. Sigue sonando aquí, con su audio."
+  },
+  "noAccess": {
+    "message": "Las extensiones no pueden leer esta página (una página del navegador o la tienda)."
+  },
+  "noVideo": {
+    "message": "No se está reproduciendo ningún vídeo en esta página."
+  },
+  "missing": {
+    "message": "Esa cámara se eliminó en PhoneBox."
+  },
+  "unknown": {
+    "message": "Algo salió mal. Inténtalo de nuevo."
+  }
+}

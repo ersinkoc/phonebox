@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: dieses Video senden"
+  },
+  "description": {
+    "message": "Zeigt das Video einer Seite in einem PhoneBox-Kamera-Widget, über den PhoneBox-Agenten auf diesem Computer."
+  },
+  "camera": {
+    "message": "Kamera"
+  },
+  "cameraN": {
+    "message": "Browser-Tab $1"
+  },
+  "send": {
+    "message": "Video dieses Tabs senden"
+  },
+  "stop": {
+    "message": "Senden beenden"
+  },
+  "advanced": {
+    "message": "Erweitert"
+  },
+  "port": {
+    "message": "PhoneBox-Port auf diesem Computer"
+  },
+  "noAgent": {
+    "message": "PhoneBox antwortet auf diesem Computer nicht. Läuft es?"
+  },
+  "off": {
+    "message": "Schalte „Bildschirm dieses Computers in Kamera-Widgets zeigen“ unter PhoneBox-Einstellungen › Allgemein › Kameras ein."
+  },
+  "noCamera": {
+    "message": "Füge unter PhoneBox-Einstellungen › Allgemein › Kameras einen Browser-Tab hinzu, speichere und wähle ihn in einem Kamera-Widget."
+  },
+  "sending": {
+    "message": "Das Video dieses Tabs wird gesendet. Es geht ans Telefon, solange ein Kamera-Widget es zeigt."
+  },
+  "ready": {
+    "message": "Spiele das Video ab und sende es dann. Es läuft hier weiter, mit Ton."
+  },
+  "noAccess": {
+    "message": "Erweiterungen können diese Seite nicht lesen (eine Browserseite oder der Web Store)."
+  },
+  "noVideo": {
+    "message": "Auf dieser Seite läuft kein Video."
+  },
+  "missing": {
+    "message": "Diese Kamera wurde in PhoneBox entfernt."
+  },
+  "unknown": {
+    "message": "Etwas ist schiefgelaufen. Versuch es noch einmal."
+  }
+}

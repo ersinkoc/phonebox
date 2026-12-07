@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox：この動画を送る"
+  },
+  "description": {
+    "message": "このパソコンの PhoneBox エージェントを通して、ページの動画を PhoneBox のカメラウィジェットに表示します。"
+  },
+  "camera": {
+    "message": "カメラ"
+  },
+  "cameraN": {
+    "message": "ブラウザのタブ $1"
+  },
+  "send": {
+    "message": "このタブの動画を送る"
+  },
+  "stop": {
+    "message": "送信を停止"
+  },
+  "advanced": {
+    "message": "詳細"
+  },
+  "port": {
+    "message": "このパソコンの PhoneBox のポート"
+  },
+  "noAgent": {
+    "message": "このパソコンの PhoneBox が応答しません。起動していますか？"
+  },
+  "off": {
+    "message": "PhoneBox の 設定 › 一般 › カメラ で「このパソコンの画面をカメラウィジェットに表示」をオンにしてください。"
+  },
+  "noCamera": {
+    "message": "PhoneBox の 設定 › 一般 › カメラ でブラウザのタブを追加して保存し、カメラウィジェットで選んでください。"
+  },
+  "sending": {
+    "message": "このタブの動画を送信中です。カメラウィジェットが表示している間、スマートフォンに届きます。"
+  },
+  "ready": {
+    "message": "動画を再生してから送ってください。動画はこのパソコンで音とともに再生され続けます。"
+  },
+  "noAccess": {
+    "message": "このページは拡張機能から読み取れません（ブラウザのページやストア）。"
+  },
+  "noVideo": {
+    "message": "このページで再生中の動画はありません。"
+  },
+  "missing": {
+    "message": "そのカメラは PhoneBox で削除されました。"
+  },
+  "unknown": {
+    "message": "問題が発生しました。もう一度お試しください。"
+  }
+}

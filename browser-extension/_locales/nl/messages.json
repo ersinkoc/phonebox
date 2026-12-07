@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: deze video sturen"
+  },
+  "description": {
+    "message": "Toont de video van een pagina in een PhoneBox Camera-widget, via de PhoneBox-agent op deze computer."
+  },
+  "camera": {
+    "message": "Camera"
+  },
+  "cameraN": {
+    "message": "Browsertabblad $1"
+  },
+  "send": {
+    "message": "Video van dit tabblad sturen"
+  },
+  "stop": {
+    "message": "Stoppen met sturen"
+  },
+  "advanced": {
+    "message": "Geavanceerd"
+  },
+  "port": {
+    "message": "PhoneBox-poort op deze computer"
+  },
+  "noAgent": {
+    "message": "PhoneBox reageert niet op deze computer. Draait het?"
+  },
+  "off": {
+    "message": "Zet “Scherm van deze computer tonen in Camera-widgets” aan in PhoneBox Instellingen › Algemeen › Camera’s."
+  },
+  "noCamera": {
+    "message": "Voeg een browsertabblad toe in PhoneBox Instellingen › Algemeen › Camera’s, sla op en kies het in een Camera-widget."
+  },
+  "sending": {
+    "message": "De video van dit tabblad wordt gestuurd. Hij gaat naar de telefoon zolang een Camera-widget hem toont."
+  },
+  "ready": {
+    "message": "Speel de video af en stuur hem dan. Hij blijft hier spelen, met geluid."
+  },
+  "noAccess": {
+    "message": "Extensies kunnen deze pagina niet lezen (een browserpagina of de webwinkel)."
+  },
+  "noVideo": {
+    "message": "Er speelt geen video op deze pagina."
+  },
+  "missing": {
+    "message": "Die camera is verwijderd in PhoneBox."
+  },
+  "unknown": {
+    "message": "Er ging iets mis. Probeer het opnieuw."
+  }
+}

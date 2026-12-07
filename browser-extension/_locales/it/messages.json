@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: invia questo video"
+  },
+  "description": {
+    "message": "Mostra il video di una pagina in un widget Videocamera di PhoneBox, tramite l’agente PhoneBox su questo computer."
+  },
+  "camera": {
+    "message": "Videocamera"
+  },
+  "cameraN": {
+    "message": "Scheda del browser $1"
+  },
+  "send": {
+    "message": "Invia il video di questa scheda"
+  },
+  "stop": {
+    "message": "Interrompi l’invio"
+  },
+  "advanced": {
+    "message": "Avanzate"
+  },
+  "port": {
+    "message": "Porta di PhoneBox su questo computer"
+  },
+  "noAgent": {
+    "message": "PhoneBox non risponde su questo computer. È in esecuzione?"
+  },
+  "off": {
+    "message": "Attiva «Mostra lo schermo di questo computer nei widget Videocamera» in Impostazioni › Generali › Videocamere di PhoneBox."
+  },
+  "noCamera": {
+    "message": "Aggiungi una scheda del browser in Impostazioni › Generali › Videocamere di PhoneBox, salva e sceglila in un widget Videocamera."
+  },
+  "sending": {
+    "message": "Invio del video di questa scheda. Va al telefono finché un widget Videocamera lo mostra."
+  },
+  "ready": {
+    "message": "Avvia il video, poi invialo. Continua qui, con l’audio."
+  },
+  "noAccess": {
+    "message": "Le estensioni non possono leggere questa pagina (una pagina del browser o lo store)."
+  },
+  "noVideo": {
+    "message": "Nessun video in riproduzione in questa pagina."
+  },
+  "missing": {
+    "message": "Questa videocamera è stata rimossa in PhoneBox."
+  },
+  "unknown": {
+    "message": "Qualcosa è andato storto. Riprova."
+  }
+}

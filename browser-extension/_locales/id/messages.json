@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: kirim video ini"
+  },
+  "description": {
+    "message": "Menampilkan video sebuah halaman di widget Kamera PhoneBox, lewat agen PhoneBox di komputer ini."
+  },
+  "camera": {
+    "message": "Kamera"
+  },
+  "cameraN": {
+    "message": "Tab browser $1"
+  },
+  "send": {
+    "message": "Kirim video tab ini"
+  },
+  "stop": {
+    "message": "Berhenti mengirim"
+  },
+  "advanced": {
+    "message": "Lanjutan"
+  },
+  "port": {
+    "message": "Port PhoneBox di komputer ini"
+  },
+  "noAgent": {
+    "message": "PhoneBox tidak menjawab di komputer ini. Apakah sedang berjalan?"
+  },
+  "off": {
+    "message": "Aktifkan “Tampilkan layar komputer ini di widget Kamera” di Pengaturan › Umum › Kamera PhoneBox."
+  },
+  "noCamera": {
+    "message": "Tambahkan tab browser di Pengaturan › Umum › Kamera PhoneBox, simpan, lalu pilih di widget Kamera."
+  },
+  "sending": {
+    "message": "Mengirim video tab ini. Video sampai ke ponsel selama widget Kamera menampilkannya."
+  },
+  "ready": {
+    "message": "Putar videonya, lalu kirim. Video tetap diputar di sini, dengan suaranya."
+  },
+  "noAccess": {
+    "message": "Ekstensi tidak bisa membaca halaman ini (halaman browser atau toko web)."
+  },
+  "noVideo": {
+    "message": "Tidak ada video yang diputar di halaman ini."
+  },
+  "missing": {
+    "message": "Kamera itu sudah dihapus di PhoneBox."
+  },
+  "unknown": {
+    "message": "Terjadi kesalahan. Coba lagi."
+  }
+}

@@ -139,6 +139,11 @@ Keep that page open; it can stay in the background. It sends pictures only while
 for about 10 seconds after it leaves the phone's screen, like any camera), under the same switches and **Screen** sign
 as the screen, and the tab's sound keeps playing on the computer.
 
+To send **only a page's video**, without the browser's sharing bar and without cropping, load the PhoneBox browser
+extension from the `browser-extension` folder (`chrome://extensions` › Developer mode › Load unpacked; see its
+README). Play the video and press **Send this tab’s video** on the extension's button. A video protected by DRM can't
+be sent this way.
+
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds
 and your servers' sounds, played in your call with a tap), the chat and screen share. Setting it up, and what each

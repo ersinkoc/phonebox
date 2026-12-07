@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: bu videoyu gönder"
+  },
+  "description": {
+    "message": "Bir sayfanın videosunu, bu bilgisayardaki PhoneBox ajanı üzerinden bir PhoneBox Kamera widget’ında gösterir."
+  },
+  "camera": {
+    "message": "Kamera"
+  },
+  "cameraN": {
+    "message": "Tarayıcı sekmesi $1"
+  },
+  "send": {
+    "message": "Bu sekmenin videosunu gönder"
+  },
+  "stop": {
+    "message": "Göndermeyi durdur"
+  },
+  "advanced": {
+    "message": "Gelişmiş"
+  },
+  "port": {
+    "message": "Bu bilgisayardaki PhoneBox bağlantı noktası"
+  },
+  "noAgent": {
+    "message": "PhoneBox bu bilgisayarda yanıt vermiyor. Çalışıyor mu?"
+  },
+  "off": {
+    "message": "PhoneBox Ayarlar › Genel › Kameralar’da “Bu bilgisayarın ekranını Kamera widget’larında göster”i açın."
+  },
+  "noCamera": {
+    "message": "PhoneBox Ayarlar › Genel › Kameralar’da bir tarayıcı sekmesi ekleyin, kaydedin ve bir Kamera widget’ında seçin."
+  },
+  "sending": {
+    "message": "Bu sekmenin videosu gönderiliyor. Bir Kamera widget’ı gösterdiği sürece telefona gider."
+  },
+  "ready": {
+    "message": "Videoyu oynatın, sonra gönderin. Burada sesiyle birlikte oynamaya devam eder."
+  },
+  "noAccess": {
+    "message": "Bu sayfa eklentiler tarafından okunamaz (bir tarayıcı sayfası veya web mağazası)."
+  },
+  "noVideo": {
+    "message": "Bu sayfada oynayan video yok."
+  },
+  "missing": {
+    "message": "Bu kamera PhoneBox’ta kaldırıldı."
+  },
+  "unknown": {
+    "message": "Bir şeyler ters gitti. Yeniden deneyin."
+  }
+}

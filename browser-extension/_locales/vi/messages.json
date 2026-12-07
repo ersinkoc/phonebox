@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: gửi video này"
+  },
+  "description": {
+    "message": "Hiển thị video của một trang trong widget Camera của PhoneBox, qua agent PhoneBox trên máy tính này."
+  },
+  "camera": {
+    "message": "Camera"
+  },
+  "cameraN": {
+    "message": "Thẻ trình duyệt $1"
+  },
+  "send": {
+    "message": "Gửi video của thẻ này"
+  },
+  "stop": {
+    "message": "Dừng gửi"
+  },
+  "advanced": {
+    "message": "Nâng cao"
+  },
+  "port": {
+    "message": "Cổng PhoneBox trên máy tính này"
+  },
+  "noAgent": {
+    "message": "PhoneBox không phản hồi trên máy tính này. Nó có đang chạy không?"
+  },
+  "off": {
+    "message": "Bật “Hiển thị màn hình máy tính này trong widget Camera” trong Cài đặt › Chung › Camera của PhoneBox."
+  },
+  "noCamera": {
+    "message": "Thêm một thẻ trình duyệt trong Cài đặt › Chung › Camera của PhoneBox, lưu lại rồi chọn nó trong widget Camera."
+  },
+  "sending": {
+    "message": "Đang gửi video của thẻ này. Video đến điện thoại khi một widget Camera đang hiển thị."
+  },
+  "ready": {
+    "message": "Phát video rồi gửi. Video vẫn phát ở đây, kèm âm thanh."
+  },
+  "noAccess": {
+    "message": "Tiện ích không thể đọc trang này (trang của trình duyệt hoặc cửa hàng)."
+  },
+  "noVideo": {
+    "message": "Không có video nào đang phát trên trang này."
+  },
+  "missing": {
+    "message": "Camera đó đã bị xóa trong PhoneBox."
+  },
+  "unknown": {
+    "message": "Đã xảy ra lỗi. Hãy thử lại."
+  }
+}

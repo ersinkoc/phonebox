@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "PhoneBox: trimite acest videoclip"
+  },
+  "description": {
+    "message": "Afișează videoclipul unei pagini într-un widget Cameră PhoneBox, prin agentul PhoneBox de pe acest computer."
+  },
+  "camera": {
+    "message": "Cameră"
+  },
+  "cameraN": {
+    "message": "Filă de browser $1"
+  },
+  "send": {
+    "message": "Trimite videoclipul acestei file"
+  },
+  "stop": {
+    "message": "Oprește trimiterea"
+  },
+  "advanced": {
+    "message": "Avansat"
+  },
+  "port": {
+    "message": "Portul PhoneBox pe acest computer"
+  },
+  "noAgent": {
+    "message": "PhoneBox nu răspunde pe acest computer. Rulează?"
+  },
+  "off": {
+    "message": "Activează „Afișează ecranul acestui computer în widgeturile Cameră” în Setări › General › Camere din PhoneBox."
+  },
+  "noCamera": {
+    "message": "Adaugă o filă de browser în Setări › General › Camere din PhoneBox, salvează și alege-o într-un widget Cameră."
+  },
+  "sending": {
+    "message": "Se trimite videoclipul acestei file. Ajunge pe telefon cât timp un widget Cameră îl afișează."
+  },
+  "ready": {
+    "message": "Pornește videoclipul, apoi trimite-l. Continuă aici, cu sunet."
+  },
+  "noAccess": {
+    "message": "Extensiile nu pot citi această pagină (o pagină a browserului sau magazinul)."
+  },
+  "noVideo": {
+    "message": "Niciun videoclip nu rulează pe această pagină."
+  },
+  "missing": {
+    "message": "Camera a fost eliminată în PhoneBox."
+  },
+  "unknown": {
+    "message": "Ceva nu a mers. Încearcă din nou."
+  }
+}
