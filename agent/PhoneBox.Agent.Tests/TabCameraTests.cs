@@ -1,0 +1,172 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>
+/// A browser tab as a Camera widget source: its pictures come from the /cast page on this computer, never from ffmpeg.
+/// It follows the screen's switches (off by default, USB only unless Wi-Fi is allowed) and sign, a picture goes only to a
+/// widget that asks for that tab right now, and anything that isn't a whole JPEG is refused.
+/// </summary>
+public sealed class TabCameraTests : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"phonebox-tab-{Guid.NewGuid():N}.json");
+    private long _now = 1_000_000;
+
+    public void Dispose() { File.Delete(_path); File.Delete(_path + ".bak"); }
+
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9];
+
+    private ConfigStore Store(bool desktop, bool overWifi = false, string kind = "tab")
+    {
+        File.WriteAllText(_path, $$$"""
+            {"cameras":{"desktop":{{{(desktop ? "true" : "false")}}},"desktopOverWifi":{{{(overWifi ? "true" : "false")}}},
+              "sources":[{"id":"tab000001","kind":"{{{kind}}}","name":"Video","url":"rtsp://10.0.0.3/a"}]},
+             "pages":[{"id":"p","title":"P","widgets":[{"id":"t","type":"camera","x":0,"y":0,"w":4,"h":3,"options":{"camera":"tab000001"}}]}]}
+            """);
+        return new ConfigStore(_path);
+    }
+
+    private CameraFeeds Make(ConfigStore store, List<CameraSource>? started = null, bool supported = true) =>
+        new(store, NullLogger<CameraFeeds>.Instance, (_, source, _) =>
+        {
+            started?.Add(source);
+            throw new InvalidOperationException("a tab never starts ffmpeg");
+        }, () => _now, () => "ffmpeg", timer: false, desktopSupported: supported);
+
+    [Fact]
+    public void ATabKeepsNoAddressAndCountsAsThisComputersScreen()
+    {
+        var cfg = Store(desktop: true).Get();
+        var tab = Assert.Single(cfg.Cameras.Sources);
+        Assert.Equal(CameraFeeds.TabKind, tab.Kind);
+        Assert.Equal("", tab.Url);
+        Assert.True(CameraFeeds.ShowsComputer(tab.Kind));
+        Assert.Contains("\"screen\":true", System.Text.Json.JsonSerializer.Serialize(cfg.ToPublic()));
+    }
+
+    [Fact]
+    public void NothingIsSharedWhileTheScreenSwitchIsOff()
+    {
+        using var feeds = Make(Store(desktop: false));
+        Assert.Equal((403, "screen-off"), (feeds.Frame(null, "p/t").Status, feeds.Frame(null, "p/t").State));
+        Assert.Equal((403, false), feeds.PushTab("tab000001", Jpeg));
+    }
+
+    [Fact]
+    public void ATabWorksWhereTheScreenCaptureDoesNot()
+    {
+        // gdigrab is Windows only; a tab comes from the browser, on any system
+        var started = new List<CameraSource>();
+        using var feeds = Make(Store(desktop: true), started, supported: false);
+        Assert.Equal("tab-waiting", feeds.Frame(null, "p/t").State);
+        Assert.Equal((200, true), feeds.PushTab("tab000001", Jpeg));
+        var r = feeds.Frame(null, "p/t");
+        Assert.Equal(200, r.Status);
+        Assert.Equal(Jpeg, r.Jpeg);
+        Assert.Empty(started);
+    }
+
+    [Fact]
+    public void APictureNobodyAskedForIsDropped()
+    {
+        using var feeds = Make(Store(desktop: true));
+        Assert.Equal((200, false), feeds.PushTab("tab000001", Jpeg));
+        // the first request after it still has nothing: the page sends again only once it hears a widget wants the tab
+        Assert.Equal((503, "tab-waiting"), (feeds.Frame(null, "p/t").Status, feeds.Frame(null, "p/t").State));
+    }
+
+    [Fact]
+    public void TheTabStopsBeingWantedWhenTheWidgetStopsAsking()
+    {
+        using var feeds = Make(Store(desktop: true));
+        feeds.Frame(null, "p/t");
+        Assert.True(feeds.PushTab("tab000001", null).Wanted);
+        _now += CameraFeeds.KeepMs + 1;
+        feeds.Tick();
+        Assert.False(feeds.PushTab("tab000001", null).Wanted);
+    }
+
+    [Fact]
+    public void AnOldPictureIsNeverShownAsLive()
+    {
+        using var feeds = Make(Store(desktop: true));
+        feeds.Frame(null, "p/t");
+        feeds.PushTab("tab000001", Jpeg);
+        Assert.Equal(200, feeds.Frame(null, "p/t", fresh: true).Status);
+        _now += CameraFeeds.FreshMs + 1; // the /cast page was closed
+        Assert.Equal((503, "tab-waiting"), (feeds.Frame(null, "p/t").Status, feeds.Frame(null, "p/t").State));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A })] // a PNG
+    [InlineData(new byte[] { 0xFF, 0xD8, 0x00, 0x00 })]             // a JPEG cut short
+    [InlineData(new byte[] { 0xFF, 0xD9 })]
+    public void OnlyAWholeJpegIsTaken(byte[] body)
+    {
+        using var feeds = Make(Store(desktop: true));
+        feeds.Frame(null, "p/t");
+        Assert.Equal(400, feeds.PushTab("tab000001", body).Status);
+        Assert.Equal("tab-waiting", feeds.Frame(null, "p/t").State);
+    }
+
+    [Fact]
+    public void ATooLargePictureIsRefused()
+    {
+        var big = new byte[CameraFeeds.MaxTabFrame + 1];
+        big[0] = 0xFF; big[1] = 0xD8; big[^2] = 0xFF; big[^1] = 0xD9;
+        Assert.False(CameraFeeds.IsJpeg(big));
+    }
+
+    [Fact]
+    public void OnlyATabSourceTakesPictures()
+    {
+        using var feeds = Make(Store(desktop: true, kind: "rtsp"));
+        Assert.Equal(404, feeds.PushTab("tab000001", Jpeg).Status);
+        Assert.Equal(404, feeds.PushTab("nothere00", Jpeg).Status);
+        Assert.Equal(404, feeds.PushTab(null, Jpeg).Status);
+    }
+
+    [Fact]
+    public void TheTabGoesOverWifiOnlyWhenAllowed()
+    {
+        using (var feeds = Make(Store(desktop: true)))
+        {
+            Assert.Equal((403, "screen-wifi"), (feeds.Frame(null, "p/t", route: CameraRoute.Wifi).Status, feeds.Frame(null, "p/t", route: CameraRoute.Wifi).State));
+            Assert.Equal("tab-waiting", feeds.Frame(null, "p/t", route: CameraRoute.Usb).State);
+        }
+        using (var feeds = Make(Store(desktop: true, overWifi: true)))
+            Assert.Equal("tab-waiting", feeds.Frame(null, "p/t", route: CameraRoute.Wifi).State);
+    }
+
+    [Fact]
+    public void TheTabGoesOnlyToAWidgetThatShowsTheScreenSign()
+    {
+        using var feeds = Make(Store(desktop: true));
+        Assert.Equal((409, "screen-changed"), (feeds.Frame(null, "p/t", screenSign: false).Status, feeds.Frame(null, "p/t", screenSign: false).State));
+        Assert.Equal("tab-waiting", feeds.Frame(null, "p/t", screenSign: true).State);
+    }
+
+    [Fact]
+    public void TurningTheSwitchOffStopsTheTab()
+    {
+        var store = Store(desktop: true);
+        using var feeds = Make(store);
+        feeds.Frame(null, "p/t");
+        feeds.PushTab("tab000001", Jpeg);
+        Assert.Null(store.Save(File.ReadAllText(_path).Replace("\"desktop\":true", "\"desktop\":false")));
+        feeds.Tick();
+        Assert.Equal(403, feeds.PushTab("tab000001", Jpeg).Status);
+        Assert.Equal((403, "screen-off"), (feeds.Frame(null, "p/t").Status, feeds.Frame(null, "p/t").State));
+    }
+
+    [Fact]
+    public void SeveralTabsMayBeAddedAndEachKeepsItsId()
+    {
+        File.WriteAllText(_path, """
+            {"cameras":{"sources":[{"id":"tab000001","kind":"tab"},{"id":"tab000002","kind":"tab","name":"Music"}]}}
+            """);
+        var sources = new ConfigStore(_path).Get().Cameras.Sources;
+        Assert.Equal(["tab000001", "tab000002"], sources.Select(s => s.Id));
+        Assert.All(sources, s => Assert.Equal(CameraFeeds.TabKind, s.Kind));
+    }
+}
