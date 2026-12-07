@@ -131,6 +131,13 @@ whole desktop while the widget is on screen, at the rate set next to it, with a 
 everything on the screen reaches the phone, so it is off by default. It goes over USB only unless **Also to a phone
 over Wi-Fi** is on. The sound keeps playing on the computer.
 
+To show **one browser tab** instead of the whole screen (a video playing behind other windows, for example), press
+**Add a browser tab** in the same card, save, and pick it in the widget. Then press **Share a tab…** on its row: a
+PhoneBox page opens in the browser, where **Choose a tab…** brings up the browser's own sharing prompt (Chrome or Edge,
+on any system). Drag over the preview to send only part of the tab, such as the video, or press **Use the whole tab**.
+Keep that page open; it can stay in the background. It sends pictures only while a Camera widget shows the tab, under
+the same switches and **Screen** sign as the screen, and the tab's sound keeps playing on the computer.
+
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds
 and your servers' sounds, played in your call with a tap), the chat and screen share. Setting it up, and what each
