@@ -819,7 +819,8 @@ export const METRICS = {
       return shortGpu(g.name) || tp('Active');
     }, title: (s) => gpuOf(s)?.name },
   ram: { label: 'RAM', name: 'Memory', color: '--ram', unit: 'GB', max: (s) => s.pc?.ramTotalGb || 1, val: (s) => s.pc?.ramUsedGb, fmt: r1,
-    pct: (s) => (s.pc ? (s.pc.ramUsedGb / s.pc.ramTotalGb) * 100 : null), sub: (s) => (s.pc && s.pc.ramTotalGb ? `${r1(s.pc.ramUsedGb)} / ${Math.round(s.pc.ramTotalGb)} ${tp('GB')}` : '') },
+    pct: (s) => (Number.isFinite(s.pc?.ramUsedGb) && s.pc.ramTotalGb > 0 ? (s.pc.ramUsedGb / s.pc.ramTotalGb) * 100 : null),
+    sub: (s) => (s.pc?.ramTotalGb > 0 ? `${r1(s.pc.ramUsedGb)} / ${Math.round(s.pc.ramTotalGb)} ${tp('GB')}` : '') },
   swap: { label: 'SWAP', name: 'Swap', color: '--swap', unit: 'GB', max: (s) => s.pc?.swapTotalGb || 1, val: (s) => s.pc?.swapUsedGb, fmt: swapGb,
     pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
     sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },

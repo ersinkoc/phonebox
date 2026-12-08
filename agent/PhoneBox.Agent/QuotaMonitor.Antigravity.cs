@@ -16,6 +16,7 @@ public sealed partial class QuotaMonitor
         "language_server_macos", "language_server_macos_arm", "language_server_linux",
         "language_server_windows_x64", "language_server_linux_x64", "language_server_linux_arm"
     ];
+    private static readonly HashSet<string> AntigravityProcessNameSet = new(AntigravityProcessNames, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// One loopback RPC candidate. Older servers answer plain HTTP on the port from their command line; newer ones serve
@@ -694,8 +695,10 @@ public sealed partial class QuotaMonitor
     {
         var named = new HashSet<(string Host, int Port)>(); // 127.0.0.1:62173 and [::1]:62173 are different sockets
         var dynamic = new List<(int Pid, string CsrfToken)>();
-        foreach (var name in AntigravityProcessNames)
-        foreach (var (pid, cmd) in (readCommands ?? ReadAntigravityCommands)(name))
+        var candidates = readCommands is not null
+            ? AntigravityProcessNames.SelectMany(name => readCommands(name).Select(c => (Name: name, c.Pid, c.CommandLine)))
+            : ReadAllAntigravityCommands();
+        foreach (var (name, pid, cmd) in candidates)
         {
             if (name != "agy" && !cmd.Contains("antigravity", StringComparison.OrdinalIgnoreCase)) continue;
             if (ParseEndpointFromCommandLine(cmd) is { } ep)
@@ -719,21 +722,32 @@ public sealed partial class QuotaMonitor
         }
     }
 
-    private static IEnumerable<(int Pid, string CommandLine)> ReadAntigravityCommands(string name)
+    private static IEnumerable<(string Name, int Pid, string CommandLine)> ReadAllAntigravityCommands()
     {
         Process[] procs;
-        try { procs = Process.GetProcessesByName(name); }
+        try { procs = Process.GetProcesses(); }
         catch { yield break; }
+        var buckets = new Dictionary<string, List<(int Pid, string Cmd)>>(StringComparer.OrdinalIgnoreCase);
         try
         {
             foreach (var p in procs)
             {
+                string procName;
+                try { procName = p.ProcessName; } catch { continue; }
+                if (!AntigravityProcessNameSet.Contains(procName)) continue;
                 string? cmd = null;
                 try { cmd = GetCommandLine(p.Id); } catch { }
-                if (!string.IsNullOrEmpty(cmd)) yield return (p.Id, cmd);
+                if (string.IsNullOrEmpty(cmd)) continue;
+                if (!buckets.TryGetValue(procName, out var list))
+                    buckets[procName] = list = [];
+                list.Add((p.Id, cmd));
             }
         }
         finally { foreach (var p in procs) p.Dispose(); }
+        foreach (var name in AntigravityProcessNames)
+            if (buckets.TryGetValue(name, out var list))
+                foreach (var item in list)
+                    yield return (name, item.Pid, item.Cmd);
     }
 
     /// <summary>

@@ -28,6 +28,11 @@ Open **Settings → General → Control Deck** to define computer-side bindings 
 matching widgets in Pages. Executable shortcuts and macros are configured in Shortcuts first; phone requests contain
 only configured IDs. PC audio listening and hold-to-confirm power buttons require separate desktop opt-ins.
 
+For a one-tap PC microphone toggle, go to **Settings → Pages → Add widget → Control Deck → Microphone** and
+choose **Mute only** under **Layout**. It fits a 2×2 tile and shows the selected input's mute state. Leave
+**Device** blank to follow the computer's default microphone, or choose a specific input. You can also switch
+the Microphone widget on the **Audio deck** template to this layout.
+
 The audio device list, microphone controls, per-application volume, balance and switching the default device use
 Windows Core Audio on Windows and `pactl` on Linux (PulseAudio, or PipeWire through pipewire-pulse); on macOS, and on
 Linux without `pactl`, the deck controls the system output's volume and mute and the media player, and those widgets

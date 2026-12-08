@@ -2,6 +2,20 @@
 
 .deck-power-grid{display:flex;flex-wrap:wrap;gap:6px 8px;min-height:0;overflow:auto}.deck-power-item{display:flex;flex-direction:column;flex:1 1 9em;min-width:0}.deck-power-grid .deck-hold{width:100%;min-width:0;padding-left:4px;padding-right:4px;overflow-wrap:break-word;touch-action:pan-y}.deck-overdue{color:var(--red,#ef4444)}
 
+.control-deck.deck-mic-mute-only { padding: 0; }
+.deck-mic-mute-only .deck-mic-mute-toggle {
+  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: clamp(3px, 6cqh, 10px);
+  min-height: 0; padding: 4px; border: 0; border-radius: inherit; background: transparent;
+  color: var(--muted); font-size: clamp(10px, 12cqmin, 17px); font-weight: 650; overflow: hidden;
+}
+.deck-mic-mute-only .deck-mic-mute-toggle[aria-pressed=false] { color: var(--ok); }
+.deck-mic-mute-only .deck-mic-mute-toggle[aria-pressed=true] { color: var(--err); background: transparent; }
+.deck-mic-mute-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.deck-mic-mute-icon { display: flex; }
+.deck-mic-mute-icon svg { width: clamp(18px, 32cqmin, 42px); height: clamp(18px, 32cqmin, 42px); }
+.deck-mic-mute-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-mic-mute-status { flex: none; max-width: 100%; overflow-wrap: anywhere; }
+
 /* Internet Radio: Grid + Horizontal Sliding Cards */
 .deck-radio-widget{display:flex;flex-direction:column;min-height:0}
 .radio-grid-wrap,.radio-carousel{position:relative;flex:1;min-height:0;min-width:0;display:flex}
