@@ -95,14 +95,14 @@ class Dictation(private val activity: Activity, private val js: (String) -> Unit
         session = request.id
         val id = request.id
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) = if (session == id) send("ready", "", id)
+            override fun onReadyForSpeech(params: Bundle?) = send("ready", "", id)
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() = if (session == id) send("end", "", id)
-            override fun onError(error: Int) { if (session == id) { end(); send("error", error.toString(), id) } }
-            override fun onResults(results: Bundle?) { if (session == id) { end(); send("final", first(results), id) } }
-            override fun onPartialResults(partialResults: Bundle?) = if (session == id) send("partial", first(partialResults), id)
+            override fun onEndOfSpeech() = send("end", "", id)
+            override fun onError(error: Int) { if (session == id) end(); send("error", error.toString(), id) }
+            override fun onResults(results: Bundle?) { if (session == id) end(); send("final", first(results), id) }
+            override fun onPartialResults(partialResults: Bundle?) = send("partial", first(partialResults), id)
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
