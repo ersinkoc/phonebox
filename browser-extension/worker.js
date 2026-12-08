@@ -13,12 +13,19 @@ const agent = async (path) => `http://127.0.0.1:${await port()}${path}`;
 
 // tabId -> { camera, frameId }, kept across the worker's restarts
 async function sessions() { return (await chrome.storage.session.get('sessions')).sessions || {}; }
-async function keep(tabId, session) {
-  const all = await sessions();
-  if (session) all[tabId] = session; else delete all[tabId];
-  await chrome.storage.session.set({ sessions: all });
-  await chrome.action.setBadgeText({ tabId, text: session ? '●' : '' }).catch(() => {});
-  if (session) await chrome.action.setBadgeBackgroundColor({ tabId, color: '#dc2626' }).catch(() => {});
+// Changes go one after another: two at once (two tabs closed together) would each write back what it read, and one
+// change would be lost.
+let changes = Promise.resolve();
+function keep(tabId, session) {
+  const change = changes.then(async () => {
+    const all = await sessions();
+    if (session) all[tabId] = session; else delete all[tabId];
+    await chrome.storage.session.set({ sessions: all });
+    await chrome.action.setBadgeText({ tabId, text: session ? '●' : '' }).catch(() => {});
+    if (session) await chrome.action.setBadgeBackgroundColor({ tabId, color: '#dc2626' }).catch(() => {});
+  });
+  changes = change.catch(() => {});
+  return change;
 }
 
 // The browser-tab cameras set up in PhoneBox (Settings › General › Cameras), and whether their switch is on.
