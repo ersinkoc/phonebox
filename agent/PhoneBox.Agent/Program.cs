@@ -44,7 +44,7 @@ if (!args.Contains("--config")) AppPaths.EnsureConfig();
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
 var configDir = Path.GetDirectoryName(configPath) ?? AppPaths.ConfigDir;
 AppPaths.RestrictConfig(configPath);
-var configStore = new ConfigStore(configPath);
+var configStore = new ConfigStore(configPath, ConfigStore.DefaultStatInterval);
 configStore.PersistGenerated(); // keep the Wi-Fi token stable across restarts
 var lanCfg = configStore.Get().Lan;
 // a port Windows reserves or another program holds would stop the whole agent when it starts listening: Wi-Fi stays off
