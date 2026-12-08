@@ -97,6 +97,21 @@ test('tap to talk sends the Dictation text and shows the HA reply', async ({ pag
   expect(await page.evaluate(() => window.__haVoiceTts)).toEqual([]);
 });
 
+test('HA voice resolves string command mappings', async ({ page }) => {
+  await layout(page, {
+    language: 'en-US',
+    offline: false,
+    tts: false,
+    control: true,
+    commands: 'room-fan-on=Turn on the fan\nturn on the kitchen light=Turn on the kitchen light',
+  });
+  await stubConversation(page, { reply: 'The kitchen light is on.' });
+
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('#toast')).toHaveText('The kitchen light is on.');
+  await expect(page.locator('#toast')).toHaveClass(/ok/);
+});
+
 test('HA voice fits a 1x1 card with no text', async ({ page }) => {
   await layout(page, { language: 'en-US', offline: false, tts: false }, [], { w: 1, h: 1 });
 
@@ -176,4 +191,8 @@ test('HA voice shows an Agent error without exposing a reply', async ({ page }) 
   await stubConversation(page, { status: 401, error: 'Home Assistant answered 401' });
 
   await page.locator('.dc-mic').click();
+  await expect(page.locator('#toast')).toHaveText('Home Assistant answered 401');
+  await expect(page.locator('#toast')).toHaveClass(/err/);
+  await expect(page.locator('.dc-mic')).not.toHaveClass(/success/);
+  expect(await page.evaluate(() => window.__haVoiceTts)).toEqual([]);
 });

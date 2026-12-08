@@ -1300,29 +1300,63 @@
       if (!actionId) return json({ error: 'nothing was recognized' }, 400);
       if (actionId.length > 1000) return json({ error: 'the text is too long' }, 413);
       const resolve = (source) => {
+        const resolveLine = (line) => {
+          if (typeof line !== 'string') return '';
+          let index = -1;
+          for (const separator of ['=', '|', ':']) {
+            const found = line.indexOf(separator);
+            if (found > 0 && (index < 0 || found < index)) index = found;
+          }
+          if (index > 0 && line.slice(0, index).trim() === actionId) return cleanText(line.slice(index + 1));
+          return '';
+        };
+        const resolveObject = (item, requiredId = null) => {
+          if (!item || typeof item !== 'object') return '';
+          let id = '';
+          for (const key of ['id', 'actionId', 'commandId', 'action', 'key', 'name', 'value']) {
+            if (typeof item[key] === 'string') {
+              id = item[key].trim();
+              break;
+            }
+          }
+          if (requiredId !== null && id !== requiredId) return '';
+          for (const key of ['text', 'command', 'conversationText', 'conversation', 'prompt', 'message', 'value']) {
+            if (typeof item[key] === 'string') {
+              const text = cleanText(item[key]);
+              if (text) return text;
+            }
+          }
+          return '';
+        };
+        if (typeof source === 'string') {
+          for (const line of source.split(/[\r\n;]+/)) {
+            const text = resolveLine(line);
+            if (text) return text;
+          }
+          return '';
+        }
         if (!Array.isArray(source) && source && typeof source === 'object') {
           if (typeof source[actionId] === 'string') return cleanText(source[actionId]);
-          const entry = Array.isArray(source.commandIds) ? source.commandIds : [];
-          source = entry;
+          if (source[actionId] && typeof source[actionId] === 'object') {
+            const text = resolveObject(source[actionId]);
+            if (text) return text;
+          }
+          return resolveObject(source, actionId);
         }
         if (!Array.isArray(source)) return '';
         for (let i = 0; i < source.length; i++) {
           const item = source[i];
           if (item && typeof item === 'object') {
-            const id = item.id ?? item.actionId ?? item.commandId ?? item.action ?? item.key ?? item.name ?? item.value;
-            const text = item.text ?? item.command ?? item.conversationText ?? item.conversation ?? item.prompt ?? item.message;
-            if (String(id || '').trim() === actionId && typeof text === 'string') return cleanText(text);
+            const text = resolveObject(item, actionId);
+            if (text) return text;
           } else if (typeof item === 'string') {
             if (typeof source[i + 1] === 'string') {
               if (item.trim() === actionId) return cleanText(source[i + 1]);
               i++;
               continue;
             }
-            for (const separator of ['=', '|', ':']) {
-              const index = item.indexOf(separator);
-              if (index <= 0) continue;
-              if (item.slice(0, index).trim() === actionId) return cleanText(item.slice(index + 1));
-            }
+            const text = resolveLine(item);
+            if (text) return text;
           }
         }
         return '';

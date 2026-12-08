@@ -671,13 +671,12 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
         catch (Exception ex) { return ex is TaskCanceledException ? "No answer (check the address)" : ex.Message; }
     }
 
-    private HttpRequestMessage Request(HttpMethod method, string path, HomeAssistantConfig? settings = null, bool requireHttps = false)
+    private HttpRequestMessage Request(HttpMethod method, string path, HomeAssistantConfig? settings = null)
     {
         var ha = settings ?? config.Get().HomeAssistant;
         if (!Uri.TryCreate(ha.Url, UriKind.Absolute, out var address)
-            || address.Scheme is not ("http" or "https")
-            || (requireHttps && address.Scheme != "https"))
-            throw new InvalidOperationException("Home Assistant address must use HTTPS");
+            || address.Scheme is not ("http" or "https"))
+            throw new InvalidOperationException("Home Assistant address must be an absolute HTTP or HTTPS URL");
         var req = new HttpRequestMessage(method, ha.Url!.TrimEnd('/') + path);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ha.Token);
         return req;
