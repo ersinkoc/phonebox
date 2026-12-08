@@ -80,6 +80,22 @@ public sealed record AgentEndpoint(int Port = AgentEndpoint.DefaultPort, bool Fr
             : $"Port {port} is used by {holder ?? "another program"}: choose another local port";
     }
 
+    /// <summary>
+    /// The local port the agent will listen on after the restart that a save of <paramref name="json"/> asks for: the
+    /// saved "port" (as <see cref="TryReadPort"/> reads it), or the running one for an agent started with --port, which
+    /// keeps it. The Wi-Fi port also opens only at that restart, so it is checked against this one, not the running one.
+    /// </summary>
+    public int PortAfterRestart(string json)
+    {
+        if (FromArgument) return Port;
+        try
+        {
+            using var doc = JsonDocument.Parse(json, ReadOptions);
+            return TryReadPort(doc.RootElement, out var port) ? port : Port;
+        }
+        catch (JsonException) { return Port; }
+    }
+
     internal static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>

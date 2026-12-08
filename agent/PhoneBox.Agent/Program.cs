@@ -493,8 +493,6 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     using var r = new StreamReader(req.Body);
     long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null; // scripts may leave it out
     var body = await r.ReadToEndAsync();
-    if (LanPortCollidesWithLocal(body, Port))
-        return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({Port})" });
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
@@ -506,8 +504,10 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     if (AgentEndpoint.SaveError(body, ours, p => Lan.PortProblem(p, IPAddress.Loopback),
             p => ListeningPorts.ProgramOn(IPAddress.Loopback, p)) is { } portError)
         return Results.BadRequest(new { error = portError });
-    if (proposed is not null && proposed.Port != Port && LanPortCollidesWithLocal(body, proposed.Port))
-        return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({proposed.Port})" });
+    // both apply at the next start: a save that moves the local port may give its old one to Wi-Fi
+    var nextLocalPort = endpoint.PortAfterRestart(body);
+    if (LanPortCollidesWithLocal(body, nextLocalPort))
+        return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({nextLocalPort})" });
     // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
     // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
     if (SettingsSecrets.Keep(proposed, cfg.Get(), body))

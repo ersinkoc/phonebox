@@ -207,4 +207,27 @@ public sealed class EndpointTests
         var hosted = AppRestart.StartInfo("dotnet", ["--port", "18765"]);
         Assert.EndsWith("PhoneBoxAgent.dll", hosted.ArgumentList[0]);
     }
+
+    [Theory]
+    // the saved port applies at the restart, and so does the Wi-Fi port: a save may hand the old local port to Wi-Fi
+    [InlineData("""{"port":18765,"lan":{"enabled":true,"port":8765}}""", 18765)]
+    [InlineData("""{"lan":{"enabled":true}}""", 8765)]
+    [InlineData("""{"port":18765,"PORT":19765}""", 19765)]
+    // a bad port is refused by SaveError first; here it leaves the running one
+    [InlineData("""{"port":"x"}""", 9000)]
+    [InlineData("not json", 9000)]
+    public void ThePortAfterTheRestartIsTheSavedOne(string json, int expected) =>
+        Assert.Equal(expected, new AgentEndpoint(9000).PortAfterRestart(json));
+
+    [Fact]
+    public void AnAgentStartedWithPortKeepsItAfterTheRestart() =>
+        Assert.Equal(18765, AgentEndpoint.FromArgs(["--port", "18765"]).PortAfterRestart("""{"port":19765}"""));
+
+    [Fact]
+    public void AWifiPortEqualToTheOldLocalPortIsAcceptedWhenTheSaveMovesTheLocalPort()
+    {
+        const string json = """{"port":18765,"lan":{"enabled":true,"port":8766}}""";
+        Assert.False(Program.LanPortCollidesWithLocal(json, new AgentEndpoint(8766).PortAfterRestart(json)));
+        Assert.True(Program.LanPortCollidesWithLocal(json, AgentEndpoint.FromArgs(["--port", "8766"]).PortAfterRestart(json)));
+    }
 }
