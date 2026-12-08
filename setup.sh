@@ -90,6 +90,22 @@ local_up() { # local_up [url] -> is the agent answering on this computer (at its
   else wget -q -T 2 -O /dev/null "$url/api/info" 2>/dev/null; fi
 }
 
+phonebox_on() { # phonebox_on port -> is every program listening on this TCP port the PhoneBox agent?
+  # Another program could answer /api/info too, so the listener is named: lsof (macOS, most Linux) or ss (iproute2);
+  # without either, a running PhoneBox agent that answers there. A listener of another user is not shown: not ours.
+  local port="$1" names
+  if have lsof; then
+    names="$(lsof -nP +c 0 -iTCP:"$port" -sTCP:LISTEN -Fc 2>/dev/null | sed -n 's/^c//p')"
+  elif have ss; then
+    # one name a listener, ? for one whose program is not shown
+    names="$(ss -Hltnp "sport = :$port" 2>/dev/null | sed -e 's/.*users:(("\([^"]*\)".*/\1/' -e 't' -e 's/.*/?/')"
+  else
+    pgrep -x PhoneBoxAgent >/dev/null 2>&1 && local_up "http://127.0.0.1:$port"
+    return
+  fi
+  [ -n "$names" ] && ! grep -qvx PhoneBoxAgent <<< "$names"
+}
+
 port_info() { # port_info agent file [port] -> what the agent says about its local port (#682), in port_saved,
   # port_now (the saved one, or the one given), port_problem and port_free; 1 from an agent from before the port
   # setting, which uses 8765; 2 when the agent failed, with its message in port_error
@@ -613,25 +629,6 @@ main() {
     fi
   fi
 
-  step 'Checking adb (needed for the USB connection to the phone)'
-  adb="$(find_adb)"
-  if [ -n "$adb" ]; then ok "$adb"
-  else
-    caution 'adb is not installed. Without it PhoneBox still works over Wi-Fi, but cannot reach the phone over USB'
-    caution '(wake it on plug-in, install and update the phone app, fall back to USB when Wi-Fi drops).'
-    if [ "$dry" = 1 ]; then info 'Would offer to install it.'
-    elif ask 'Install adb now?' y; then
-      install_adb
-      adb="$(find_adb)"
-      if [ -n "$adb" ]; then ok "adb installed: $adb"; else caution 'adb could not be installed; PhoneBox will work over Wi-Fi only until it is.'; fi
-    fi
-  fi
-
-  if [ "$extras" = 1 ]; then
-    step 'Optional helpers'
-    offer_extras
-  fi
-
   # The local port (#682): the saved one, or --port. The running agent, stopped below for the update, does not count.
   local local_port="$default_port" new_port="" why answer=0
   port_info "$tmp/agent/PhoneBoxAgent" "$tmp/port" "$port" || answer=$?
@@ -643,7 +640,8 @@ main() {
   elif [ "$answer" = 0 ]; then
     local_port="$port_now"
     [ "$local_port" = "$port_saved" ] || new_port="$local_port"
-    if [ "$port_problem" = in-use ] && local_up "http://127.0.0.1:$local_port"; then port_problem=""; fi
+    # only the PhoneBox agent, which stop_agent stops before the install, frees the port; any other program keeps it
+    if [ "$port_problem" = in-use ] && phonebox_on "$local_port"; then port_problem=""; fi
     if [ -n "$port_problem" ]; then
       step 'Local port'
       case "$port_problem" in
@@ -667,6 +665,25 @@ main() {
     die "PhoneBox $ver always uses port $default_port; --port needs a newer release."
   fi
   settings_url="http://127.0.0.1:$local_port"
+
+  step 'Checking adb (needed for the USB connection to the phone)'
+  adb="$(find_adb)"
+  if [ -n "$adb" ]; then ok "$adb"
+  else
+    caution 'adb is not installed. Without it PhoneBox still works over Wi-Fi, but cannot reach the phone over USB'
+    caution '(wake it on plug-in, install and update the phone app, fall back to USB when Wi-Fi drops).'
+    if [ "$dry" = 1 ]; then info 'Would offer to install it.'
+    elif ask 'Install adb now?' y; then
+      install_adb
+      adb="$(find_adb)"
+      if [ -n "$adb" ]; then ok "adb installed: $adb"; else caution 'adb could not be installed; PhoneBox will work over Wi-Fi only until it is.'; fi
+    fi
+  fi
+
+  if [ "$extras" = 1 ]; then
+    step 'Optional helpers'
+    offer_extras
+  fi
 
   if [ "$dry" = 1 ]; then
     step 'Dry run finished'
@@ -747,7 +764,7 @@ main() {
     local i=0 up=0
     while [ "$i" -lt 30 ]; do
       sleep 0.7
-      if local_up; then up=1; break; fi
+      if local_up && phonebox_on "$local_port"; then up=1; break; fi
       i=$((i + 1))
     done
     if [ "$up" = 1 ]; then

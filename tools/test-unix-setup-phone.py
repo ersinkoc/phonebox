@@ -13,9 +13,10 @@ SETUP = Path(__file__).resolve().parents[1] / 'setup.sh'
 
 
 class SetupPhoneTests(unittest.TestCase):
-    def install(self, mode, root, expected_code=0, options=(), port='', up='8765', save=''):
+    def install(self, mode, root, expected_code=0, options=(), port='', up='8765', save='', other=''):
         """port: the agent's --write-port answer as space-separated key=value ('' for an agent from before the port
-        setting); up: the ports an agent answers /api/info on; save: 'fail' to make --save-port refuse."""
+        setting); up: the ports something answers /api/info on, the PhoneBox agent unless the port is also in other,
+        another program's; save: 'fail' to make --save-port refuse."""
         bin_dir = root / 'bin'
         bin_dir.mkdir()
         agent = root / 'PhoneBox/app'
@@ -84,6 +85,11 @@ else:
         install:-r) printf '%s' "$2" > "$PHONEBOX_TEST_ROOT/phone-installed"; echo Success ;;
       esac ;;
 esac''')
+        # lsof -nP +c 0 -iTCP:<port> -sTCP:LISTEN -Fc: the program listening on the port, as setup names it
+        stub('lsof', '''for a in "$@"; do case "$a" in -iTCP:*) p="${a#-iTCP:}" ;; esac; done
+case " $PHONEBOX_TEST_OTHER " in *" $p "*) printf 'p1\ncnginx\n'; exit 0 ;; esac
+case " $PHONEBOX_TEST_UP " in *" $p "*) printf 'p1\ncPhoneBoxAgent\n'; exit 0 ;; esac
+exit 1''')
         stub('nohup', 'touch "$PHONEBOX_TEST_ROOT/agent-started"')
         for name in ('gh', 'systemctl', 'pgrep', 'ldd'):
             stub(name, 'exit 1')
@@ -92,7 +98,7 @@ esac''')
         env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ['PATH'],
                    HOME=str(root), XDG_CONFIG_HOME=str(root / '.config'), TMPDIR=str(root), PHONEBOX_TEST_ROOT=str(root),
                    PHONEBOX_TEST_AGENT=str(agent), PHONEBOX_TEST_MODE=mode,
-                   PHONEBOX_TEST_PORT=port, PHONEBOX_TEST_UP=up, PHONEBOX_TEST_SAVE=save,
+                   PHONEBOX_TEST_PORT=port, PHONEBOX_TEST_UP=up, PHONEBOX_TEST_SAVE=save, PHONEBOX_TEST_OTHER=other,
                    DISPLAY='', WAYLAND_DISPLAY='')
         result = subprocess.run(
             ['/bin/bash', str(SETUP), '--yes', '--no-autostart', '--no-extras', '--version', '0.0.1', *options],
@@ -176,6 +182,26 @@ esac''')
             self.assertFalse((root / 'saved-port').exists())
             self.assertIn('PhoneBox is running: settings at http://127.0.0.1:8770', result.stdout)
 
+    def test_another_program_that_answers_on_the_saved_port_keeps_the_conflict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            # it answers /api/info too, but it is not PhoneBox: setup stopping PhoneBox would not free the port
+            result = self.install('valid', root, port='saved=8770 port=8770 problem=in-use free=8767', up='8770 8767',
+                                  other='8770')
+            self.assertIn('Port 8770 is used by another program', result.stdout)
+            self.assertIn('Use port 8767 for PhoneBox instead?', result.stdout)
+            self.assertEqual((root / 'saved-port').read_text(), '8767')
+            self.assertIn('PhoneBox is running: settings at http://127.0.0.1:8767', result.stdout)
+
+    def test_another_program_on_the_port_is_not_taken_for_the_started_agent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = self.install('valid', root, options=('--port', '8770'),
+                                  port='saved=8770 port=8770 problem=in-use free=8767', up='8770', other='8770')
+            self.assertIn('PhoneBox will not start until it is free (--port 8770)', result.stdout)
+            self.assertNotIn('PhoneBox is running', result.stdout)
+            self.assertIn('The agent did not answer', result.stdout)
+
     def test_port_option_is_asked_about_and_saved(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -200,6 +226,8 @@ esac''')
                 result = self.install('valid', root, expected_code=1, options=options, port=port)
                 self.assertIn(error, result.stderr)
                 self.assertFalse((root / 'saved-port').exists())
+                # refused before anything is installed: adb and the optional helpers come after the port
+                self.assertNotIn('Checking adb', result.stdout)
 
     def test_an_agent_that_does_not_answer_about_its_port_does_not_stop_setup(self):
         with tempfile.TemporaryDirectory() as directory:

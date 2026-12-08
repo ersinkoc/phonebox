@@ -428,19 +428,6 @@ function Install-PhoneBox {
             throw "PhoneBoxAgent.exe is missing from the download: an antivirus probably removed it. See https://github.com/$Repo/issues/69 and restore it from quarantine, or add an exclusion, then run setup again."
         }
 
-        Write-Step 'Checking adb (needed for the USB connection to the phone)'
-        $adb = Find-Adb
-        if ($adb) { Write-Ok $adb }
-        else {
-            Write-Caution 'adb is not installed. Without it PhoneBox still works over Wi-Fi, but cannot reach the phone over USB'
-            Write-Caution '(wake it on plug-in, install and update the phone app, fall back to USB when Wi-Fi drops).'
-            if ($DryRun) { Write-Info 'Would offer to install it.' }
-            elseif (Read-YesNo 'Install adb now?') {
-                $adb = Install-Adb $temp
-                if ($adb) { Write-Ok "adb installed: $adb" } else { Write-Caution 'adb could not be installed; PhoneBox will work over Wi-Fi only until it is.' }
-            }
-        }
-
         # The local port (#682): the saved one, or -Port. The running agent, stopped below for the update, does not count.
         $portInfo = Get-PortInfo (Join-Path $extract 'PhoneBoxAgent.exe') (Join-Path $temp 'port') $Port
         $newPort = $null   # to save once the new agent is installed
@@ -492,6 +479,19 @@ function Install-PhoneBox {
             }
         }
         $SettingsUrl = "http://127.0.0.1:$localPort"
+
+        Write-Step 'Checking adb (needed for the USB connection to the phone)'
+        $adb = Find-Adb
+        if ($adb) { Write-Ok $adb }
+        else {
+            Write-Caution 'adb is not installed. Without it PhoneBox still works over Wi-Fi, but cannot reach the phone over USB'
+            Write-Caution '(wake it on plug-in, install and update the phone app, fall back to USB when Wi-Fi drops).'
+            if ($DryRun) { Write-Info 'Would offer to install it.' }
+            elseif (Read-YesNo 'Install adb now?') {
+                $adb = Install-Adb $temp
+                if ($adb) { Write-Ok "adb installed: $adb" } else { Write-Caution 'adb could not be installed; PhoneBox will work over Wi-Fi only until it is.' }
+            }
+        }
 
         if ($DryRun) {
             Write-Step 'Dry run finished'
