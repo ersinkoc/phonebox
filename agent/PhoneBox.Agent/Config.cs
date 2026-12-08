@@ -1949,7 +1949,8 @@ internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>
     {
         if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var distance) && distance is 4 or 8)
             return (int)distance;
-        reader.Skip();
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            using (JsonDocument.ParseValue(ref reader)) { }
         return 2;
     }
 
