@@ -19,7 +19,8 @@ public static partial class PetSprites
 {
     public const int MaxAnims = 64, MaxFrames = 240;
     private const long MaxFrameBytes = 4 * 1024 * 1024;
-    /// <summary>A frame wider or taller than this is left out: a small PNG can still decode to hundreds of megabytes.</summary>
+    /// <summary>A frame wider or taller than this is left out (as one that is not a PNG): a small file can still decode to
+    /// hundreds of megabytes.</summary>
     public const int MaxSide = 2048;
 
     [GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,39}$")]
@@ -61,7 +62,7 @@ public static partial class PetSprites
             if (!m.Success && file != "pet.json") continue;
             var info = new FileInfo(path);
             stamp.Append(file).Append(info.Length).Append(info.LastWriteTimeUtc.Ticks).Append('|');
-            if (!m.Success || info.Length > MaxFrameBytes || PngSize(path) is var (fw, fh) && (fw > MaxSide || fh > MaxSide)) continue;
+            if (!m.Success || info.Length > MaxFrameBytes || PngSize(path) is var (fw, fh) && (fw <= 0 || fh <= 0 || fw > MaxSide || fh > MaxSide)) continue;
             if (!numbers.TryGetValue(m.Groups[1].Value, out var set)) numbers[m.Groups[1].Value] = set = [];
             set.Add(int.Parse(m.Groups[2].Value));
         }

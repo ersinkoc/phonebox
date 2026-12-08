@@ -69,10 +69,10 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     if (e && e.failedUntil && Date.now() >= e.failedUntil) { loaded.delete(a); e = null; }   // time to try again
     if (e) { loaded.delete(a); loaded.set(a, e); return e.frames; }
     const m = pet.anims[a];
-    e = { frames: null, pixels: (pet.w || 256) * (pet.h || 256) * m.count };
+    e = { frames: null, pixels: (pet.w || 256) * (pet.h || 256) * m.count, ctl: window.AbortController ? new AbortController() : null };
     loaded.set(a, e);
     const url = (i) => `${API}/pets/${encodeURIComponent(name)}/${encodeURIComponent(`${a}_${i * m.step}.png`)}?v=${encodeURIComponent(pet.v)}`;
-    Promise.allSettled(Array.from({ length: m.count }, (_, i) => fetch(url(i), { headers: PANEL_HEADERS })
+    Promise.allSettled(Array.from({ length: m.count }, (_, i) => fetch(url(i), { headers: PANEL_HEADERS, signal: e.ctl?.signal })
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
       .then((b) => (window.createImageBitmap ? createImageBitmap(b) : new Promise((ok, no) => {
         const img = new Image(), src = URL.createObjectURL(b);
@@ -91,7 +91,8 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     let total = 0;
     for (const [k, x] of [...loaded].reverse()) {
       total += x.pixels;
-      if (total > BUDGET && k !== a && k !== shown?.anim) { for (const f of x.frames || []) f.close?.(); loaded.delete(k); }
+      // pushed out: its frames are closed, and a batch still on its way stops (what it decoded is closed when it settles)
+      if (total > BUDGET && k !== a && k !== shown?.anim) { x.ctl?.abort(); for (const f of x.frames || []) f.close?.(); loaded.delete(k); }
     }
     return null;
   };
@@ -164,6 +165,7 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     if (!W || !H) return;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; lastKey = ''; }
     let [anim, text] = want();
+    if (anim === target || pend?.anim !== anim) pend = null;   // a wait for another animation is over
     if (anim !== target) {   // a new animation: the character may have a transition into it (putting headphones on…)
       const t = pet.transitions || {}, link = !still() && target && (t[`${target}>${anim}`] || t[`${target}>*`] || t[`*>${anim}`]);
       if (link && has(link) && link !== anim) {
@@ -214,12 +216,19 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     for (const x of Object.values(m.anims)) {
       x.step = Math.max(1, Math.min(x.n, Math.ceil((px * x.n) / ANIM_BUDGET)));
       x.count = Math.ceil(x.n / x.step);
-      x.pace = x.fps / x.step;
+      x.pace = (x.count * x.fps) / x.n;   // the same length as all n frames at fps
     }
     pet = m;
     failed = false;
     frames(first(['idle']) || Object.keys(pet.anims)[0]);
-    for (const a of Object.values(pet.transitions || {})) if (has(a)) frames(a);
+    // the transitions are loaded ahead while they fit in half the budget; the rest when they are needed
+    let ahead = 0;
+    for (const a of new Set(Object.values(pet.transitions || {}))) {
+      if (!has(a)) continue;
+      ahead += (pet.w || 256) * (pet.h || 256) * pet.anims[a].count;
+      if (ahead > BUDGET / 2) break;
+      frames(a);
+    }
     read();
   }).catch(() => { failed = true; tx.textContent = tp('Character not found: {name}').replace('{name}', name); });
   load();

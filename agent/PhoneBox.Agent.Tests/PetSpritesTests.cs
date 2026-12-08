@@ -89,6 +89,15 @@ public sealed class PetSpritesTests : IDisposable
     }
 
     [Fact]
+    public void A_file_that_is_not_a_png_is_not_a_frame()
+    {
+        Frame("cat", "idle_0.png");
+        File.WriteAllBytes(Path.Combine(_dir, "cat", "idle_1.png"), [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10]);   // a JPEG
+        var m = Json(PetSprites.Manifest(_dir, "cat")!);
+        Assert.Equal(1, m.GetProperty("anims").GetProperty("idle").GetProperty("n").GetInt32());
+    }
+
+    [Fact]
     public void A_bad_anchor_in_pet_json_falls_back_to_the_bottom()
     {
         Frame("cat", "idle_0.png");
