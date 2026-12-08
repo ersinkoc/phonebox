@@ -150,10 +150,10 @@ test('what the AI does: a fresh result first, then the busy session that moved l
     };
   }));
   expect(out.tools).toEqual(['reading', 'reading', 'searching', 'thinking', 'working', 'thinking', 'thinking']);
-  expect(out.reading).toEqual({ act: 'reading', tool: 'claude' });
-  expect(out.latest).toEqual({ act: 'working', tool: 'codex' });
-  expect(out.result).toEqual({ act: 'tests_ok', tool: 'claude' });
-  expect(out.noHook).toEqual({ act: 'thinking', tool: 'claude' });
+  expect(out.reading).toEqual({ act: 'reading', tool: 'claude', id: 'claude:a' });
+  expect(out.latest).toEqual({ act: 'working', tool: 'codex', id: 'codex:b' });
+  expect(out.result).toEqual({ act: 'tests_ok', tool: 'claude', id: 'claude:a' });
+  expect(out.noHook).toEqual({ act: 'thinking', tool: 'claude', id: 'claude:a' });
   expect(out.idle).toBeNull();
   expect(out.none).toBeNull();
 });
@@ -168,6 +168,7 @@ test('listening, test results and the AI\'s activity in the priority list', asyn
       listenOverWork: petMood({ listening: 'pc', aiBusy: true, aiAct: act('working') }, opts, now),
       waitingOverListen: petMood({ listening: 'pc', aiWaiting: true }, opts, now).reason,
       hotOverListen: petMood({ listening: 'pc', cpu: 99 }, opts, now).reason,
+      listenMusicOff: petMood({ listening: 'pc', aiBusy: true, aiAct: act('working') }, petOptions({ reactMusic: false }), now).reason,
       testsOk: petMood({ aiBusy: true, aiAct: act('tests_ok') }, opts, now),
       error: petMood({ aiAct: act('error') }, opts, now),
       busy: petMood({ aiBusy: true, aiAct: act('reading') }, opts, now),
@@ -176,6 +177,7 @@ test('listening, test results and the AI\'s activity in the priority list', asyn
     };
   });
   expect(out.listenOverWork).toEqual({ mood: 'headphones', reason: 'listening' });
+  expect(out.listenMusicOff).toBe('ai-busy');
   expect(out.waitingOverListen).toBe('ai-waiting');
   expect(out.hotOverListen).toBe('pc-hot');
   expect(out.testsOk).toMatchObject({ mood: 'happy', reason: 'ai-tests-ok' });
@@ -183,4 +185,19 @@ test('listening, test results and the AI\'s activity in the priority list', asyn
   expect(out.busy).toEqual({ mood: 'focused', reason: 'ai-busy', act: { act: 'reading', tool: 'claude' } });
   expect(out.aiOff).toBe('free');
   expect(out.quota).toBe('quota-high');
+});
+
+test('a result lasts its moment on this screen, even when the session list stops changing', async ({ page }) => {
+  const out = await page.goto('/panel/').then(() => page.evaluate(async () => {
+    const { readSignals } = await import('/panel/widgets/pet-mood.js');
+    const sessions = [{ id: 'claude:a', tool: 'claude', status: 'busy', since: 1, activity: 'tests_ok' }];
+    let r = readSignals({ sessions }, null, 1000);
+    const first = r.signals.aiAct.act;
+    r = readSignals({ sessions }, r.memory, 4000);   // the same frame read again: the moment does not start over
+    const during = r.signals.aiAct.act;
+    r = readSignals({ sessions }, r.memory, 5000);   // offline, the same list: the result is over, the session still works
+    const after = r.signals.aiAct.act;
+    return { first, during, after };
+  }));
+  expect(out).toEqual({ first: 'tests_ok', during: 'tests_ok', after: 'thinking' });
 });

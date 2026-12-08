@@ -45,9 +45,9 @@ public static partial class AiActivity
     [GeneratedRegex(@"\b(pytest|py\.test|unittest|jest|vitest|mocha|cargo test|go test|dotnet test|npm (run )?test|yarn test|pnpm test|make test|rspec|phpunit|gradlew test)\b")]
     private static partial Regex TestCommand();
 
-    // a count above zero ("1 failed", "Failed: 2", "3 errors"), pytest's FAILED lines, a traceback or a non-zero exit;
-    // "Failed: 0" and "0 errors" are a passing run
-    [GeneratedRegex(@"\b[1-9]\d*\s+(failed|failures?|errors?)\b|\b(failed|failures?|errors?):\s*[1-9]|(?-i:\bFAIL(ED)?\b)|traceback|assertionerror|exit code [1-9]", RegexOptions.IgnoreCase)]
+    // a count above zero ("1 failed", "Failed: 2", "3 errors", unittest's "failures=1"), pytest's FAILED lines, a
+    // traceback or a non-zero exit; "Failed: 0" and "0 errors" are a passing run
+    [GeneratedRegex(@"\b[1-9]\d*\s+(failed|failures?|errors?)\b|\b(failed|failures?|errors?)(:\s*|=)[1-9]|(?-i:\bFAIL(ED)?\b)|traceback|assertionerror|exit code [1-9]", RegexOptions.IgnoreCase)]
     private static partial Regex Failed();
 
     /// <summary>The activity one hook event stands for, or null when it changes nothing.</summary>
@@ -118,10 +118,17 @@ public static partial class AiActivity
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
+    // the response's text as the tool printed it: a string as it is, an object's string fields (stdout, stderr…) decoded,
+    // so a line break is a line break and not the two characters \n
     private static string Text(JsonElement e, string name)
     {
         if (!e.TryGetProperty(name, out var v)) return "";
-        var s = v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.GetRawText();
+        var s = v.ValueKind switch
+        {
+            JsonValueKind.String => v.GetString() ?? "",
+            JsonValueKind.Object => string.Join("\n", v.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String).Select(p => p.Value.GetString())),
+            _ => v.GetRawText(),
+        };
         return s.Length > 20_000 ? s[^20_000..] : s;
     }
 }

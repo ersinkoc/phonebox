@@ -5,7 +5,9 @@
 // Pure functions, no DOM.
 
 const BUSY = new Set(['busy', 'shell']);
-const RESULTS = new Set(['tests_ok', 'tests_fail', 'error']);
+export const RESULTS = new Set(['tests_ok', 'tests_fail', 'error']);
+/** How long a result shows (as AiActivity.ResultMs on the agent). */
+export const RESULT_MS = 4000;
 const KNOWN = new Set(['thinking', 'reading', 'searching', 'working', 'testing', ...RESULTS]);
 
 // tool names as Claude Code, Codex, Antigravity, Cursor and Gemini write them, lower case
@@ -31,14 +33,15 @@ export function toolActivity(name) {
  * What the AI is doing: { act, tool } or null when nothing works. [sessions]: the agent's session list (status, tool,
  * activity, lastTool, since).
  */
-export function aiActivity(sessions) {
+export function aiActivity(sessions, results = true) {
   const all = Array.isArray(sessions) ? sessions.filter(Boolean) : [];
-  // a result shows for its moment even when the turn ended right after it
-  const result = all.find((s) => RESULTS.has(s.activity));
-  if (result) return { act: result.activity, tool: result.tool || '' };
+  // a result shows for its moment even when the turn ended right after it (unless [results] is false)
+  const result = results && all.find((s) => RESULTS.has(s.activity));
+  if (result) return { act: result.activity, tool: result.tool || '', id: result.id };
   // otherwise the busy session that moved last: its hook's activity, or else its last tool
   const busy = all.filter((s) => BUSY.has(s.status)).sort((a, b) => (b.since || 0) - (a.since || 0));
   if (!busy.length) return null;
   const s = busy[0];
-  return { act: KNOWN.has(s.activity) ? s.activity : s.lastTool ? toolActivity(s.lastTool) : 'thinking', tool: s.tool || '' };
+  const act = KNOWN.has(s.activity) && (results || !RESULTS.has(s.activity)) ? s.activity : s.lastTool ? toolActivity(s.lastTool) : 'thinking';
+  return { act, tool: s.tool || '', id: s.id };
 }
