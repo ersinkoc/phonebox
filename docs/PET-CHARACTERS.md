@@ -50,8 +50,9 @@ Only `idle` is needed. For everything else the widget tries the names below in o
 | Asleep | `sleeping` |
 
 With **Show what it is doing** on, a caption above the character says what happens ("Reading…", "Tests passed!",
-"Claude · Weekly: 92%"). Claude Code tells the agent each tool it uses through its hooks (installed with the approval
-hooks in **Settings › Claude Code**); Codex, Antigravity and the other tools are read from their sessions.
+"Claude · Weekly: 92%"). Claude Code tells the agent each tool it uses through the Pet's own hook (**Settings › General › AI coding agent
+permission prompts › Pet widget**, *Install hook*; not installed by default); Codex, Antigravity and the other tools
+are read from their sessions.
 
 ## pet.json (optional)
 
