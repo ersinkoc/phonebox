@@ -58,6 +58,43 @@ test('the finished toast can be turned off, and the needs-input toast still show
   expect(r.text).toContain('permission prompt');
 });
 
+for (const [name, display, hasStrengthBridge, expected] of [
+  ['the default', {}, true, [['0,70,110,70']]],
+  ['a single pulse at 35%', { finishVibrationPattern: 'single', finishVibrationStrength: 'soft' }, true, [['0,70', 35]]],
+  ['a long pulse on an older app', { finishVibrationPattern: 'long', finishVibrationStrength: 'strong' }, false, [['0,240']]],
+  ['vibration disabled', { vibrate: false, finishVibrationPattern: 'long', finishVibrationStrength: 'medium' }, true, []],
+]) {
+  test(`completion vibration uses ${name}`, async ({ page }) => {
+    await page.addInitScript((strength) => {
+      window.__vibrations = [];
+      window.Android = { buzz: (key, pattern) => window.__vibrations.push([pattern]) };
+      if (strength) window.Android.buzzAtStrength = (key, pattern, percent) => window.__vibrations.push([pattern, percent]);
+    }, hasStrengthBridge);
+    await load(page, display);
+    await run(page, 'busy', 'idle', 'idle');
+    const read = () => page.evaluate(() => window.__vibrations);
+    expect(await read()).toEqual(expected);
+    await run(page, 'waiting');
+    expect(await read()).toEqual(display.vibrate === false ? expected : [...expected, ['0,90,90,90,90,160']]);
+  });
+}
+
+test('Display saves and reloads completion vibration options', async ({ page }) => {
+  await page.goto('/settings/#s/device/display');
+  const pattern = page.getByLabel('Completion vibration pattern');
+  const strength = page.getByLabel('Completion vibration strength');
+  await page.waitForFunction(() => typeof document.getElementById('finishVibrationPattern')?.onchange === 'function');
+  await expect(pattern).toHaveValue('default');
+  await expect(strength).toHaveValue('default');
+  await pattern.selectOption('long');
+  await strength.selectOption('medium');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.reload();
+  await expect(pattern).toHaveValue('long');
+  await expect(strength).toHaveValue('medium');
+});
+
 // #1164: the finished toast stays as long as Settings › Display says (3 s by default, up to 30 s, or until tapped). The
 // needs-input toast keeps its own timing.
 const toastOn = (page) => page.evaluate(() => document.getElementById('toast').classList.contains('on'));
