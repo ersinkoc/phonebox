@@ -30,8 +30,10 @@ internal static class HookPorts
     internal sealed record HookFiles(IReadOnlyList<string> Readable, int Stopped = 0);
 
     /// <summary>One kind of hook: its files, the endpoints its commands post to, and its Install, which writes only the
-    /// files the filter it is given accepts.</summary>
-    internal sealed record Kind(string Name, Func<HookFiles> Files, string[] Endpoints, Func<int, Func<string, bool>, string?> Install);
+    /// files the filter it is given accepts. Manual: endpoints of hooks the user adds by hand, which Install does not
+    /// write: one on an earlier port is reported for the user to change, not installed again at every start.</summary>
+    internal sealed record Kind(string Name, Func<HookFiles> Files, string[] Endpoints, Func<int, Func<string, bool>, string?> Install,
+        string[]? Manual = null);
 
     /// <summary>The files are the ones the settings page reads for each card (WSL only with watching on or after an
     /// install there), with or without the latest set of hooks: an older install posts to the old port too. A remembered
@@ -58,8 +60,9 @@ internal static class HookPorts
             },
             [CursorHook.Endpoint],
             (port, only) => CursorHook.ConfigureAll(true, port, c.Claude.TimeoutSec, c.Cursor.WatchWsl, only)),
-        new("WorkBuddy", () => new([WorkBuddyHook.SettingsPath]), [WorkBuddyHook.Endpoint, WorkBuddyHook.ElicitationEndpoint],
-            (port, _) => WorkBuddyHook.Configure(true, port, c.WorkBuddy.TimeoutSec)),
+        // its Elicitation hook is written by hand (docs/WORKBUDDY.md): Install leaves it as it is
+        new("WorkBuddy", () => new([WorkBuddyHook.SettingsPath]), [WorkBuddyHook.Endpoint],
+            (port, _) => WorkBuddyHook.Configure(true, port, c.WorkBuddy.TimeoutSec), [WorkBuddyHook.ElicitationEndpoint]),
         new("Pi", () => new([.. PiHook.Targets().Select(t => t.Path)]), [PiHook.Endpoint],
             (port, only) => PiHook.ConfigureAll(true, port, c.Claude.TimeoutSec, only: only)),
     ];
@@ -156,6 +159,10 @@ internal static class HookPorts
                     log.LogInformation("{Hook} hooks in {Count} stopped WSL distro(s) are checked for port {Old} at a later start",
                         kind.Name, files.Stopped, olds);
                 }
+                if (kind.Manual is { } manual && old.Count > 0)
+                    foreach (var f in files.Readable.Where(f => PostsToNow(f, old, manual)))
+                        log.LogWarning("{File} has a {Hook} hook added by hand that still posts to port {Old}: change it to {Port}",
+                            f, kind.Name, olds, port);
                 if (!files.Readable.Any(f => FilePostsTo(f, from, kind.Endpoints))) continue;
                 if (marked.Add(kind.Name))
                 {

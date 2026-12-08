@@ -358,6 +358,39 @@ public sealed class HookPortsTests : IDisposable
     }
 
     [Fact]
+    public void AHookAddedByHandIsNotInstalledAgainAtEveryStart()
+    {
+        const string manual = "/api/hooks/test/by-hand";
+        File.WriteAllText(LastPort, "8765");
+        var both = HookFile(8765);
+        File.AppendAllText(both, "\nhttp://127.0.0.1:8765" + manual + "\n");
+        var byHandOnly = Path.Combine(_dir, "by-hand.json");
+        File.WriteAllText(byHandOnly, "http://127.0.0.1:8765" + manual + "\n");
+        // Install moves only the hook it writes, as WorkBuddy's leaves its Elicitation hook
+        HookPorts.Kind Kind(string file) => new("Test", () => new([file]), [Endpoint], (port, only) =>
+        {
+            _installs.Add(port);
+            if (only(file)) File.WriteAllText(file, File.ReadAllText(file).Replace("127.0.0.1:8765" + Endpoint, $"127.0.0.1:{port}{Endpoint}"));
+            return null;
+        }, [manual]);
+
+        Move(18765, Kind(both));
+        Assert.Equal(new[] { 18765 }, _installs);
+        Assert.True(PostsTo(both, 18765));
+        // the hook added by hand is left for the user (the log says so), and the move is done
+        Assert.Contains("127.0.0.1:8765" + manual, File.ReadAllText(both));
+        Assert.False(File.Exists(OldPorts));
+        Move(18765, Kind(both));
+        Assert.Equal(new[] { 18765 }, _installs);
+
+        // a file with only a hook added by hand is not installed to
+        File.WriteAllText(LastPort, "8765");
+        Move(18765, Kind(byHandOnly));
+        Assert.Equal(new[] { 18765 }, _installs);
+        Assert.False(File.Exists(OldPorts));
+    }
+
+    [Fact]
     public void APendingPortStaysUntilTheLastPortIsWritten()
     {
         // a move left half done: the agent ran on 18765, a hook still posts to 8765
@@ -406,6 +439,8 @@ public sealed class HookPortsTests : IDisposable
         var kinds = HookPorts.Kinds(new AgentConfig());
         Assert.Equal(new[] { "Claude Code", "Codex", "Cursor", "WorkBuddy", "Pi" }, kinds.Select(k => k.Name));
         Assert.Contains(ClaudeHook.StopEndpoint, kinds[0].Endpoints);
-        Assert.Contains(WorkBuddyHook.ElicitationEndpoint, kinds[3].Endpoints);
+        // added by hand: reported, never installed again (Install does not write it)
+        Assert.DoesNotContain(WorkBuddyHook.ElicitationEndpoint, kinds[3].Endpoints);
+        Assert.Equal(new[] { WorkBuddyHook.ElicitationEndpoint }, kinds[3].Manual);
     }
 }
