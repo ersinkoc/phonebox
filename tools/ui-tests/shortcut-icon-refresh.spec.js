@@ -63,15 +63,23 @@ test('a filled Big button whose upload was removed shows the program\'s own icon
   await expect.poll(() => naturalWidth(key.locator('.k-icon img')), { timeout: 10_000 }).toBe(32);
 });
 
-for (const { cover, lateFailure } of [{ cover: false }, { cover: true }, { cover: false, lateFailure: true }]) {
+for (const { cover, lateFailure, changeIdleTimeout } of [
+  { cover: false },
+  { cover: true },
+  { cover: false, lateFailure: true },
+  { cover: true, changeIdleTimeout: true },
+]) {
   const picture = cover ? 'cover' : 'icon';
+  const settings = changeIdleTimeout ? 'a changed idle timeout' : 'unchanged settings';
   const timing = lateFailure ? ' (image error after reconnect)' : '';
-  test(`an uploaded ${picture} recovers after an offline start with unchanged settings${timing}`, async ({ page }) => {
+  test(`an uploaded ${picture} recovers after an offline start with ${settings}${timing}`, async ({ page }) => {
     const shortcut = { id: 'art', label: 'Artwork', icon: '🎨', color: '#6b7280', iconRev: 11, iconUpload: true };
     const config = {
       night: { enabled: false }, rules: [], shortcuts: [shortcut],
+      display: { idleReturnSec: 90 },
       pages: [{ id: 'icon-test', title: 'Keys', widgets: [{ id: 'b0', type: 'button', x: 0, y: 0, w: 4, h: 6, options: { id: shortcut.id, cover } }] }],
     };
+    const reconnectConfig = changeIdleTimeout ? { ...config, display: { idleReturnSec: 120 } } : config;
     let reachable = false;
     const imageStatuses = [];
     let releaseFailure;
@@ -91,7 +99,7 @@ for (const { cover, lateFailure } of [{ cover: false }, { cover: true }, { cover
       }
       if (!reachable) return route.fulfill({ status: 502 });
       if (pathname.endsWith('/state')) return route.fulfill({ json: { host: 'PC', cfgVersion: '1' } });
-      if (pathname.endsWith('/config')) return route.fulfill({ json: { version: '1', config } });
+      if (pathname.endsWith('/config')) return route.fulfill({ json: { version: '1', config: reconnectConfig } });
       return route.fulfill({ status: 404 });
     });
     await page.goto('/panel/', { waitUntil: 'domcontentloaded' });

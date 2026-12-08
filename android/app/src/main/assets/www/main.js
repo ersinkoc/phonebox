@@ -4010,8 +4010,6 @@ export async function loadConfig() {
     cfgVersion = r.version;
     appliedConfigRequest = request;
     const changed = JSON.stringify(cfg) !== before;
-    // After an offline start the cached layout can be identical, even though its image requests failed.
-    if (!changed) pager.querySelectorAll('.key').forEach((key) => key._shortcutIcon?.retry?.());
     if (first || changed) {
       store.set('cfg', cfg);
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
@@ -4022,6 +4020,8 @@ export async function loadConfig() {
       }
       loadWeather();
     }
+    // A settings change can leave the existing keys mounted with failed image requests.
+    pager.querySelectorAll('.key').forEach((key) => key._shortcutIcon?.retry?.());
   } catch (_) {}
 }
 
