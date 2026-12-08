@@ -12,10 +12,11 @@ internal static class StackWidgets
         {
             if (raw.ValueKind == JsonValueKind.String) raw = JsonSerializer.Deserialize<JsonElement>(raw.GetString() ?? "[]");
             if (raw.ValueKind != JsonValueKind.Array) return [];
-            return raw.EnumerateArray().Take(12).Where(x => x.ValueKind == JsonValueKind.Object
+            return raw.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object
                 && x.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
                 && type.GetString() is not ("stack" or "command")
                 && (Catalog.IsWidget(type.GetString()!) || type.GetString() == "ha-voice"))
+                .Take(12)
                 .Select((x, index) => new Child(x.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
                     ? id.GetString()! : "card-" + index, x.GetProperty("type").GetString()!,
                     (!x.TryGetProperty("enabled", out var on) || on.ValueKind != JsonValueKind.False)
@@ -86,7 +87,7 @@ internal static class StackWidgets
     private static Dictionary<string, JsonElement>? PublicHaVoiceOptions(Dictionary<string, JsonElement>? options)
     {
         if (options is null) return null;
-        return options.Where(o => o.Key is "language" or "offline" or "tts").ToDictionary();
+        return options.Where(o => o.Key is "control" or "language" or "offline" or "tts").ToDictionary();
     }
 
     private static bool IsSecretOptionKey(string key)

@@ -1285,13 +1285,36 @@
       const w = panelWidget(await config(), q.get('widget'), 'ha-voice');
       if (!w)
         return json({ error: 'the Home Assistant voice widget is not enabled' }, 403);
+      if (w.options?.control !== true)
+        return json({ error: 'voice sending is off: turn on "Send voice requests to Home Assistant" in this widget\'s settings' }, 403);
       const cleanText = (value) => {
         if (typeof value !== 'string') return '';
         return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
           .split(/\s+/).filter(Boolean).join(' ');
       };
-      const text = cleanText(q.get('text') || '');
-      if (!text) return json({ error: 'nothing was recognized' }, 400);
+      const actionId = cleanText(q.get('text') || '');
+      if (!actionId) return json({ error: 'nothing was recognized' }, 400);
+      if (actionId.length > 1000) return json({ error: 'the text is too long' }, 413);
+      const resolve = (source) => {
+        if (!Array.isArray(source) && source && typeof source === 'object') {
+          if (typeof source[actionId] === 'string') return cleanText(source[actionId]);
+          const entry = Array.isArray(source.commandIds) ? source.commandIds : [];
+          source = entry;
+        }
+        if (!Array.isArray(source)) return '';
+        for (let i = 0; i < source.length; i++) {
+          const item = source[i];
+          if (item && typeof item === 'object') {
+            const id = item.id ?? item.actionId ?? item.commandId ?? item.action ?? item.key ?? item.name ?? item.value;
+            const text = item.text ?? item.command ?? item.conversationText ?? item.conversation ?? item.prompt ?? item.message;
+            if (String(id || '').trim() === actionId && typeof text === 'string') return cleanText(text);
+          } else if (typeof item === 'string' && item.trim() === actionId && typeof source[i + 1] === 'string')
+            return cleanText(source[i + 1]);
+        }
+        return '';
+      };
+      const text = resolve(w.options?.commandIds) || resolve(w.options?.commands) || resolve(w.options?.actions);
+      if (!text) return json({ error: 'this voice request is not allowed' }, 403);
       if (text.length > 1000) return json({ error: 'the text is too long' }, 413);
       return json({ ok: true, reply: 'Demo: Home Assistant would answer your command.' });
     }

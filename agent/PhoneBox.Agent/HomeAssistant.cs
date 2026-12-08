@@ -146,13 +146,16 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
         var cfg = config.Get();
         var w = PanelWidgets.Find(cfg, deviceId, widget, VoiceWidgetType);
         if (w is null) return new(403, "the Home Assistant voice widget is not enabled");
+        if (w.Bool("control") != true) return new(403, "voice sending is off: turn on \"Send voice requests to Home Assistant\" in this widget's settings");
 
-        var normalized = NormalizeVoiceText(text);
-        if (normalized.Length == 0) return new(400, "nothing was recognized");
-        if (normalized.Length > VoiceMaxTextChars)
+        var actionId = NormalizeVoiceText(text);
+        if (actionId.Length == 0) return new(400, "nothing was recognized");
+        if (actionId.Length > VoiceMaxTextChars)
             return new(413, "the text is too long");
 
-        var conversationText = normalized;
+        var conversationText = ResolveVoiceAction(w, actionId);
+        if (conversationText is null) return new(403, "this voice request is not allowed");
+        if (conversationText.Length > VoiceMaxTextChars) return new(413, "the text is too long");
 
         var ha = cfg.HomeAssistant;
         if (string.IsNullOrWhiteSpace(ha.Url) || string.IsNullOrWhiteSpace(ha.Token)
@@ -235,6 +238,103 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
             }
         }
         return clean.ToString().Trim();
+    }
+
+    private static string? ResolveVoiceAction(WidgetConfig w, string actionId)
+    {
+        foreach (var key in new[] { "commandIds", "commands", "actions" })
+        {
+            if (w.Opt(key) is { } source && ResolveVoiceActionSource(source, actionId) is { } text)
+                return text;
+        }
+        return null;
+    }
+
+    private static string? ResolveVoiceActionSource(JsonElement source, string actionId)
+    {
+        if (source.ValueKind == JsonValueKind.String)
+        {
+            foreach (var line in (source.GetString() ?? "").Split(['\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (ResolveVoiceActionLine(line, actionId) is { } text) return text;
+            }
+            return null;
+        }
+        if (source.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in source.EnumerateObject())
+            {
+                if (!string.Equals(property.Name.Trim(), actionId, StringComparison.Ordinal))
+                    continue;
+                if (property.Value.ValueKind == JsonValueKind.String)
+                    return NormalizeVoiceText(property.Value.GetString());
+                if (property.Value.ValueKind == JsonValueKind.Object)
+                    return ResolveVoiceActionObject(property.Value);
+            }
+            return ResolveVoiceActionObject(source, actionId);
+        }
+        if (source.ValueKind != JsonValueKind.Array) return null;
+
+        var items = source.EnumerateArray().ToArray();
+        for (var i = 0; i < items.Length; i++)
+        {
+            var item = items[i];
+            if (item.ValueKind == JsonValueKind.Object)
+            {
+                var resolved = ResolveVoiceActionObject(item, actionId);
+                if (resolved is not null) return resolved;
+            }
+            else if (item.ValueKind == JsonValueKind.String)
+            {
+                var idAndText = item.GetString();
+                if (string.Equals(idAndText?.Trim(), actionId, StringComparison.Ordinal))
+                {
+                    if (i + 1 < items.Length && items[i + 1].ValueKind == JsonValueKind.String)
+                        return NormalizeVoiceText(items[i + 1].GetString());
+                    continue;
+                }
+                if (ResolveVoiceActionLine(idAndText, actionId) is { } text) return text;
+            }
+        }
+        return null;
+    }
+
+    private static string? ResolveVoiceActionObject(JsonElement item, string? actionId = null)
+    {
+        string? id = null;
+        foreach (var key in new[] { "id", "actionId", "commandId", "action", "key", "name", "value" })
+        {
+            if (item.TryGetProperty(key, out var idElement) && idElement.ValueKind == JsonValueKind.String)
+            {
+                id = idElement.GetString()?.Trim();
+                break;
+            }
+        }
+        if (actionId is not null && !string.Equals(id, actionId, StringComparison.Ordinal)) return null;
+
+        foreach (var key in new[] { "text", "command", "conversationText", "conversation", "prompt", "message", "value" })
+        {
+            if (item.TryGetProperty(key, out var textElement) && textElement.ValueKind == JsonValueKind.String)
+            {
+                var text = NormalizeVoiceText(textElement.GetString());
+                return text.Length > 0 ? text : null;
+            }
+        }
+        return null;
+    }
+
+    private static string? ResolveVoiceActionLine(string? line, string actionId)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return null;
+        foreach (var separator in new[] { '=', '|', ':' })
+        {
+            var index = line.IndexOf(separator);
+            if (index <= 0) continue;
+            var id = line[..index].Trim();
+            if (string.Equals(id, actionId, StringComparison.Ordinal))
+                return NormalizeVoiceText(line[(index + 1)..]);
+        }
+        return null;
     }
 
     private async Task<byte[]?> ReadVoiceResponseBytesAsync(HttpContent content, CancellationToken ct)

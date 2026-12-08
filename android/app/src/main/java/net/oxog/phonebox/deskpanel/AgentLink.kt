@@ -1016,8 +1016,8 @@ class AgentLink(private val context: Context) {
         const val STREAM_READ_TIMEOUT = 8000
         /** A request without a deadline of its own: most answers take milliseconds. */
         const val REQUEST_READ_TIMEOUT = 4000
-        /** The longest wait a panel request can ask for (see [panelReadTimeout]). */
-        const val MAX_REQUEST_READ_TIMEOUT = 20_000
+        /** The longest wait a panel request can ask for (see [panelReadTimeout]), up to 30 seconds. */
+        const val MAX_REQUEST_READ_TIMEOUT = 30_000
 
         /**
          * The read timeout for a panel request: the deadline its `api()` call gives itself (X-PhoneBox-Timeout, in

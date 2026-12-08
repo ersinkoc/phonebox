@@ -87,6 +87,7 @@ W['ha-voice'] = {
     haVoiceSpeechHandlers.add(speechChanged);
 
     async function process(text) {
+      if (!alive || !visible()) { guard(); return; }
       const clean = String(text).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
         .split(/\s+/).filter(Boolean).join(' ');
       if (!clean) { toast(t('w.dictate.noMatch'), 'err'); return; }
@@ -103,16 +104,22 @@ W['ha-voice'] = {
       const timer = setTimeout(() => ctl.abort(), 30_000);
       try {
         const r = await fetch(`${API}/conversation/process?${wq}&text=${query}`, {
-          method: 'POST', cache: 'no-store', signal: ctl.signal, headers: PANEL_HEADERS,
+          method: 'POST', cache: 'no-store', signal: ctl.signal,
+          headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': '30000' },
         });
         let body = null;
         try { body = await r.json(); } catch (_) {}
         if (!alive || generation !== requestGeneration) return;
+        if (!visible()) { guard(); return; }
         if (!r.ok) throw new Error(body?.error || `HTTP ${r.status}`);
         const answer = typeof body?.reply === 'string' ? body.reply.trim() : '';
         if (!answer) throw new Error(t('w.haVoice.noReply'));
-        if (alive && generation === requestGeneration) {
-          toast(answer, 'ok');
+        if (alive && visible() && generation === requestGeneration) {
+          toast(answer, 'ok', '', 2.6, () => {
+            toast(answer, 'ok', '', Infinity);
+            document.getElementById('toast')?.classList.add('reply-open');
+          });
+          document.getElementById('toast')?.classList.remove('reply-open');
           mic.classList.remove('success');
           void mic.offsetWidth;
           mic.classList.add('success');
@@ -133,7 +140,7 @@ W['ha-voice'] = {
           }
         }
       } catch (e) {
-        if (alive && generation === requestGeneration) {
+        if (alive && visible() && generation === requestGeneration) {
           toast(e?.message || t('w.offline'), 'err');
         }
       } finally {
@@ -150,11 +157,13 @@ W['ha-voice'] = {
       if (!alive) return;
       if (kind === 'final') {
         endListening();
+        if (!visible()) { guard(); return; }
         if (text.trim()) process(text);
         else toast(t('w.dictate.noMatch'), 'err');
       } else if (kind === 'error') {
         endListening();
-        if (text !== 'cancelled') toast(dictationErrors[text] || t('w.dictate.noMatch'), 'err');
+        if (!visible()) { guard(); return; }
+        if (text !== 'cancelled') toast(t(dictationErrors[text] || 'w.dictate.noMatch'), 'err');
       }
     }
 

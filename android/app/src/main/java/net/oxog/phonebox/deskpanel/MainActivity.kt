@@ -86,7 +86,9 @@ class MainActivity : Activity(), SensorEventListener {
     private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
     private val haVoiceTtsLazy = lazy {
         HaVoiceTts(this) { active ->
-            if (!destroyed) web.evaluateJavascript("window.onHaVoiceSpeechChanged && window.onHaVoiceSpeechChanged($active)", null)
+            runOnUiThread {
+                if (!destroyed) web.evaluateJavascript("window.onHaVoiceSpeechChanged && window.onHaVoiceSpeechChanged($active)", null)
+            }
         }
     }
     private val haVoiceTts by haVoiceTtsLazy

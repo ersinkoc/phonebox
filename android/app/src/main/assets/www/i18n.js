@@ -15353,7 +15353,7 @@
     vi: ['Chạm để nói với Home Assistant', 'Home Assistant không cung cấp phản hồi bằng giọng nói', 'Nội dung quá dài. Hãy nói theo từng phần ngắn hơn', 'Cập nhật PhoneBox để dùng giọng nói của Home Assistant'],
     zh: ['轻点以与 Home Assistant 对话', 'Home Assistant 没有提供语音回复', '内容太长，请分成较短的几段说', '更新 PhoneBox 以使用 Home Assistant 语音'],
     ja: ['タップして Home Assistant に話しかける', 'Home Assistant は音声の返信を提供しませんでした', '長すぎます。短い部分に分けて話してください', 'Home Assistant の音声を使うには PhoneBox を更新してください'],
-    ko: ['탭하여 Home Assistant에 말하기', 'Home Assistant가 음성 응답을 제공하지 않았습니다', '너무 깁니다. 더 짧은 부분으로 나누어 말하세요', 'Home Assistant 음성을 사용하려면 Home Assistant 음성 기능을 업데이트하세요'],
+    ko: ['탭하여 Home Assistant에 말하기', 'Home Assistant가 음성 응답을 제공하지 않았습니다', '너무 깁니다. 더 짧은 부분으로 나누어 말하세요', 'PhoneBox 앱을 업데이트하여 이 기능을 사용하세요'],
     id: ['Ketuk untuk berbicara dengan Home Assistant', 'Home Assistant tidak memberikan jawaban suara', 'Terlalu panjang. Ucapkan dalam bagian yang lebih pendek', 'Perbarui PhoneBox untuk menggunakan suara Home Assistant'],
     th: ['แตะเพื่อพูดกับ Home Assistant', 'Home Assistant ไม่ได้ให้คำตอบด้วยเสียง', 'ข้อความยาวเกินไป กรุณาพูดเป็นตอนสั้น ๆ', 'อัปเดต PhoneBox เพื่อใช้เสียงของ Home Assistant'],
     uk: ['Торкніться, щоб говорити з Home Assistant', 'Home Assistant не надав голосової відповіді', 'Це занадто довго. Говоріть коротшими фрагментами', 'Оновіть PhoneBox, щоб використовувати голос Home Assistant'],

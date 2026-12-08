@@ -63,6 +63,23 @@ public sealed class StackConfigTests
     }
 
     [Fact]
+    public void InvalidStackChildrenDoNotConsumeTheValidChildLimit()
+    {
+        var parent = JsonSerializer.Deserialize<WidgetConfig>("""
+            {"type":"stack","options":{"widgets":[
+              {"type":"command","options":{"command":"PRIVATE"}},
+              {"type":"unknown"},
+              {"type":"ha-voice","options":{"control":true}}
+            ]}}
+            """, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+        var children = StackWidgets.Children(parent);
+        Assert.Single(children);
+        Assert.Equal("card-0", children[0].Id);
+        Assert.Equal("ha-voice", children[0].Type);
+    }
+
+    [Fact]
     public void ChildPermissionsFollowEnabledStateAndPageVisibility()
     {
         var config = Config("""[{"type":"processes","enabled":false,"options":{"allowKill":true}}]""");

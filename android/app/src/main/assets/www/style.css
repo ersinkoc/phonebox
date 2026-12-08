@@ -392,6 +392,8 @@ body.night #navCard, body.night #navChip { display: none; }
 /* the opened file list: a grid so every count lines up on the right however long the names are, and the toast widens
    to the widest name rather than ellipsing what the tap was meant to reveal */
 .toast.open { max-width: min(92vw, 460px); align-items: stretch; }
+.toast.reply-open { max-width: min(92vw, 460px); align-items: stretch; }
+.toast.reply-open .tmsg { white-space: pre-wrap; overflow: visible; text-overflow: clip; max-height: 40vh; overflow-y: auto; }
 .tchg { display: grid; gap: 1px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); text-align: start; }
 .tchg-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px; font-size: 12px; color: var(--text); }
 .tchg-a { font-style: normal; font-size: 10px; color: var(--dim); }
