@@ -32,6 +32,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "This browser tab isn’t in the saved settings. Add it in Settings › General › Cameras, press Save, and open this page again.",
       "cast.unsupported": "This browser can’t share a tab. Use Chrome or Edge.",
       "cast.denied": "No tab was shared.",
+      "cast.notTab": "Only a browser tab can be shown here, not a window or the whole screen. Choose a tab.",
       "cast.agent": "PhoneBox isn’t answering. Is the agent running?",
       "cast.cropHint": "Drag over the preview to send only part of the tab, such as the video.",
       "cast.cropReset": "Use the whole tab"
@@ -55,6 +56,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Bu tarayıcı sekmesi kayıtlı ayarlarda yok. Ayarlar › Genel › Kameralar’da ekleyin, Kaydet’e basın ve bu sayfayı yeniden açın.",
       "cast.unsupported": "Bu tarayıcı sekme paylaşamıyor. Chrome veya Edge kullanın.",
       "cast.denied": "Hiçbir sekme paylaşılmadı.",
+      "cast.notTab": "Burada yalnızca bir tarayıcı sekmesi gösterilebilir, pencere veya tüm ekran değil. Bir sekme seçin.",
       "cast.agent": "PhoneBox yanıt vermiyor. Ajan çalışıyor mu?",
       "cast.cropHint": "Sekmenin yalnızca bir kısmını, örneğin videoyu göndermek için önizlemenin üzerinde sürükleyin.",
       "cast.cropReset": "Sekmenin tamamını kullan"
@@ -78,6 +80,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Dieser Browser-Tab ist nicht in den gespeicherten Einstellungen. Füge ihn unter Einstellungen › Allgemein › Kameras hinzu, klicke auf Speichern und öffne diese Seite erneut.",
       "cast.unsupported": "Dieser Browser kann keinen Tab teilen. Nutze Chrome oder Edge.",
       "cast.denied": "Es wurde kein Tab geteilt.",
+      "cast.notTab": "Hier kann nur ein Browser-Tab gezeigt werden, kein Fenster und nicht der ganze Bildschirm. Wählen Sie einen Tab.",
       "cast.agent": "PhoneBox antwortet nicht. Läuft der Agent?",
       "cast.cropHint": "Zieh über die Vorschau, um nur einen Teil des Tabs zu senden, etwa das Video.",
       "cast.cropReset": "Ganzen Tab verwenden"
@@ -101,6 +104,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Cet onglet n’est pas dans les paramètres enregistrés. Ajoutez-le dans Paramètres › Général › Caméras, cliquez sur Enregistrer, puis rouvrez cette page.",
       "cast.unsupported": "Ce navigateur ne peut pas partager un onglet. Utilisez Chrome ou Edge.",
       "cast.denied": "Aucun onglet n’a été partagé.",
+      "cast.notTab": "Seul un onglet du navigateur peut être affiché ici, pas une fenêtre ni l’écran entier. Choisissez un onglet.",
       "cast.agent": "PhoneBox ne répond pas. L’agent est-il lancé ?",
       "cast.cropHint": "Faites glisser sur l’aperçu pour n’envoyer qu’une partie de l’onglet, comme la vidéo.",
       "cast.cropReset": "Utiliser tout l’onglet"
@@ -124,6 +128,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Esta pestaña no está en los ajustes guardados. Añádela en Ajustes › General › Cámaras, pulsa Guardar y vuelve a abrir esta página.",
       "cast.unsupported": "Este navegador no puede compartir una pestaña. Usa Chrome o Edge.",
       "cast.denied": "No se compartió ninguna pestaña.",
+      "cast.notTab": "Aquí solo se puede mostrar una pestaña del navegador, no una ventana ni la pantalla completa. Elige una pestaña.",
       "cast.agent": "PhoneBox no responde. ¿Está en marcha el agente?",
       "cast.cropHint": "Arrastra sobre la vista previa para enviar solo una parte de la pestaña, como el vídeo.",
       "cast.cropReset": "Usar toda la pestaña"
@@ -147,6 +152,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Questa scheda non è nelle impostazioni salvate. Aggiungila in Impostazioni › Generali › Videocamere, premi Salva e riapri questa pagina.",
       "cast.unsupported": "Questo browser non può condividere una scheda. Usa Chrome o Edge.",
       "cast.denied": "Nessuna scheda è stata condivisa.",
+      "cast.notTab": "Qui si può mostrare solo una scheda del browser, non una finestra né l’intero schermo. Scegli una scheda.",
       "cast.agent": "PhoneBox non risponde. L’agente è in esecuzione?",
       "cast.cropHint": "Trascina sull’anteprima per inviare solo una parte della scheda, come il video.",
       "cast.cropReset": "Usa tutta la scheda"
@@ -170,6 +176,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Este separador não está nas definições guardadas. Adicione-o em Definições › Geral › Câmaras, carregue em Guardar e abra esta página de novo.",
       "cast.unsupported": "Este navegador não consegue partilhar um separador. Use o Chrome ou o Edge.",
       "cast.denied": "Nenhum separador foi partilhado.",
+      "cast.notTab": "Aqui só pode ser mostrado um separador do navegador, não uma janela nem o ecrã inteiro. Escolha um separador.",
       "cast.agent": "O PhoneBox não responde. O agente está a correr?",
       "cast.cropHint": "Arraste sobre a pré-visualização para enviar só uma parte do separador, como o vídeo.",
       "cast.cropReset": "Usar o separador inteiro"
@@ -193,6 +200,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Esta aba do navegador não está nas configurações salvas. Adicione em Configurações › Geral › Câmeras, clique em Salvar e abra esta página de novo.",
       "cast.unsupported": "Este navegador não consegue transmitir uma aba. Use o Chrome ou o Edge.",
       "cast.denied": "Nenhuma aba foi escolhida.",
+      "cast.notTab": "Aqui só dá para mostrar uma aba do navegador, não uma janela nem a tela inteira. Escolha uma aba.",
       "cast.agent": "O PhoneBox não está respondendo. O agente está aberto?",
       "cast.cropHint": "Arraste sobre a prévia para enviar só uma parte da aba, como o vídeo.",
       "cast.cropReset": "Usar a aba inteira"
@@ -216,6 +224,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Această filă nu este în setările salvate. Adaug-o în Setări › General › Camere, apasă Salvează și redeschide această pagină.",
       "cast.unsupported": "Acest browser nu poate partaja o filă. Folosește Chrome sau Edge.",
       "cast.denied": "Nu a fost partajată nicio filă.",
+      "cast.notTab": "Aici se poate afișa doar o filă a browserului, nu o fereastră sau tot ecranul. Alegeți o filă.",
       "cast.agent": "PhoneBox nu răspunde. Rulează agentul?",
       "cast.cropHint": "Trage peste previzualizare pentru a trimite doar o parte din filă, de exemplu videoclipul.",
       "cast.cropReset": "Folosește toată fila"
@@ -239,6 +248,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Dit browsertabblad staat niet in de opgeslagen instellingen. Voeg het toe in Instellingen › Algemeen › Camera’s, klik op Opslaan en open deze pagina opnieuw.",
       "cast.unsupported": "Deze browser kan geen tabblad delen. Gebruik Chrome of Edge.",
       "cast.denied": "Er is geen tabblad gedeeld.",
+      "cast.notTab": "Hier kan alleen een browsertabblad worden getoond, geen venster of het hele scherm. Kies een tabblad.",
       "cast.agent": "PhoneBox reageert niet. Draait de agent?",
       "cast.cropHint": "Sleep over het voorbeeld om maar een deel van het tabblad te sturen, zoals de video.",
       "cast.cropReset": "Hele tabblad gebruiken"
@@ -262,6 +272,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Tej karty nie ma w zapisanych ustawieniach. Dodaj ją w Ustawienia › Ogólne › Kamery, kliknij Zapisz i otwórz tę stronę ponownie.",
       "cast.unsupported": "Ta przeglądarka nie może udostępnić karty. Użyj Chrome lub Edge.",
       "cast.denied": "Nie udostępniono żadnej karty.",
+      "cast.notTab": "Tu można pokazać tylko kartę przeglądarki, nie okno ani cały ekran. Wybierz kartę.",
       "cast.agent": "PhoneBox nie odpowiada. Czy agent działa?",
       "cast.cropHint": "Przeciągnij po podglądzie, aby wysyłać tylko część karty, np. wideo.",
       "cast.cropReset": "Użyj całej karty"
@@ -285,6 +296,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Этой вкладки нет в сохранённых настройках. Добавьте её в Настройки › Общие › Камеры, нажмите «Сохранить» и откройте эту страницу снова.",
       "cast.unsupported": "Этот браузер не умеет показывать вкладку. Используйте Chrome или Edge.",
       "cast.denied": "Вкладка не выбрана.",
+      "cast.notTab": "Здесь можно показать только вкладку браузера, а не окно или весь экран. Выберите вкладку.",
       "cast.agent": "PhoneBox не отвечает. Агент запущен?",
       "cast.cropHint": "Выделите область на превью, чтобы отправлять только часть вкладки, например видео.",
       "cast.cropReset": "Вся вкладка"
@@ -308,6 +320,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Αυτή η καρτέλα δεν υπάρχει στις αποθηκευμένες ρυθμίσεις. Πρόσθεσέ την στις Ρυθμίσεις › Γενικά › Κάμερες, πάτησε Αποθήκευση και άνοιξε ξανά αυτή τη σελίδα.",
       "cast.unsupported": "Αυτό το πρόγραμμα περιήγησης δεν μπορεί να μοιραστεί καρτέλα. Χρησιμοποίησε Chrome ή Edge.",
       "cast.denied": "Δεν μοιράστηκε καμία καρτέλα.",
+      "cast.notTab": "Εδώ μπορεί να εμφανιστεί μόνο μια καρτέλα του προγράμματος περιήγησης, όχι παράθυρο ή ολόκληρη η οθόνη. Επιλέξτε μια καρτέλα.",
       "cast.agent": "Το PhoneBox δεν απαντά. Τρέχει ο agent;",
       "cast.cropHint": "Σύρε πάνω στην προεπισκόπηση για να στέλνεται μόνο ένα μέρος της καρτέλας, όπως το βίντεο.",
       "cast.cropReset": "Ολόκληρη η καρτέλα"
@@ -331,6 +344,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Thẻ trình duyệt này không có trong cài đặt đã lưu. Thêm nó trong Cài đặt › Chung › Camera, nhấn Lưu rồi mở lại trang này.",
       "cast.unsupported": "Trình duyệt này không thể chia sẻ thẻ. Hãy dùng Chrome hoặc Edge.",
       "cast.denied": "Chưa chia sẻ thẻ nào.",
+      "cast.notTab": "Chỉ có thể hiển thị một thẻ trình duyệt ở đây, không phải cửa sổ hay toàn màn hình. Hãy chọn một thẻ.",
       "cast.agent": "PhoneBox không phản hồi. Agent có đang chạy không?",
       "cast.cropHint": "Kéo trên bản xem trước để chỉ gửi một phần của thẻ, chẳng hạn như video.",
       "cast.cropReset": "Dùng cả thẻ"
@@ -354,6 +368,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "此浏览器标签页不在已保存的设置中。请在 设置 › 通用 › 摄像头 中添加，点击保存，然后重新打开此页面。",
       "cast.unsupported": "此浏览器无法共享标签页。请使用 Chrome 或 Edge。",
       "cast.denied": "没有共享任何标签页。",
+      "cast.notTab": "这里只能显示浏览器标签页，不能显示窗口或整个屏幕。请选择一个标签页。",
       "cast.agent": "PhoneBox 没有响应。代理程序在运行吗？",
       "cast.cropHint": "在预览上拖动，只发送标签页的一部分，例如视频。",
       "cast.cropReset": "使用整个标签页"
@@ -377,6 +392,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "このブラウザのタブは保存された設定にありません。設定 › 一般 › カメラ で追加して保存し、このページを開き直してください。",
       "cast.unsupported": "このブラウザはタブを共有できません。Chrome か Edge を使ってください。",
       "cast.denied": "タブは共有されませんでした。",
+      "cast.notTab": "ここに表示できるのはブラウザのタブだけで、ウィンドウや画面全体は表示できません。タブを選んでください。",
       "cast.agent": "PhoneBox が応答しません。エージェントは起動していますか？",
       "cast.cropHint": "プレビュー上をドラッグすると、動画などタブの一部だけを送れます。",
       "cast.cropReset": "タブ全体を使う"
@@ -400,6 +416,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "이 브라우저 탭이 저장된 설정에 없습니다. 설정 › 일반 › 카메라에서 추가하고 저장한 뒤 이 페이지를 다시 여세요.",
       "cast.unsupported": "이 브라우저는 탭을 공유할 수 없습니다. Chrome 또는 Edge를 사용하세요.",
       "cast.denied": "공유된 탭이 없습니다.",
+      "cast.notTab": "여기에는 창이나 전체 화면이 아닌 브라우저 탭만 표시할 수 있습니다. 탭을 선택하세요.",
       "cast.agent": "PhoneBox가 응답하지 않습니다. 에이전트가 실행 중인가요?",
       "cast.cropHint": "미리 보기 위를 끌어서 동영상처럼 탭의 일부만 보내세요.",
       "cast.cropReset": "탭 전체 사용"
@@ -423,6 +440,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Tab browser ini tidak ada di pengaturan yang tersimpan. Tambahkan di Pengaturan › Umum › Kamera, tekan Simpan, lalu buka halaman ini lagi.",
       "cast.unsupported": "Browser ini tidak bisa membagikan tab. Gunakan Chrome atau Edge.",
       "cast.denied": "Tidak ada tab yang dibagikan.",
+      "cast.notTab": "Di sini hanya tab browser yang bisa ditampilkan, bukan jendela atau seluruh layar. Pilih sebuah tab.",
       "cast.agent": "PhoneBox tidak menjawab. Apakah agen berjalan?",
       "cast.cropHint": "Seret di atas pratinjau untuk mengirim hanya sebagian tab, misalnya videonya.",
       "cast.cropReset": "Gunakan seluruh tab"
@@ -446,6 +464,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "แท็บเบราว์เซอร์นี้ไม่อยู่ในการตั้งค่าที่บันทึกไว้ เพิ่มได้ที่ การตั้งค่า › ทั่วไป › กล้อง กดบันทึก แล้วเปิดหน้านี้อีกครั้ง",
       "cast.unsupported": "เบราว์เซอร์นี้แชร์แท็บไม่ได้ ใช้ Chrome หรือ Edge",
       "cast.denied": "ไม่ได้แชร์แท็บใด",
+      "cast.notTab": "ที่นี่แสดงได้เฉพาะแท็บของเบราว์เซอร์ ไม่ใช่หน้าต่างหรือทั้งหน้าจอ โปรดเลือกแท็บ",
       "cast.agent": "PhoneBox ไม่ตอบสนอง เอเจนต์ทำงานอยู่หรือไม่",
       "cast.cropHint": "ลากบนภาพตัวอย่างเพื่อส่งเฉพาะบางส่วนของแท็บ เช่น วิดีโอ",
       "cast.cropReset": "ใช้ทั้งแท็บ"
@@ -469,6 +488,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Цієї вкладки немає в збережених налаштуваннях. Додайте її в Налаштування › Загальні › Камери, натисніть «Зберегти» і знову відкрийте цю сторінку.",
       "cast.unsupported": "Цей браузер не вміє показувати вкладку. Використайте Chrome або Edge.",
       "cast.denied": "Вкладку не вибрано.",
+      "cast.notTab": "Тут можна показати лише вкладку браузера, а не вікно чи весь екран. Виберіть вкладку.",
       "cast.agent": "PhoneBox не відповідає. Агент запущено?",
       "cast.cropHint": "Виділіть ділянку на прев’ю, щоб надсилати лише частину вкладки, наприклад відео.",
       "cast.cropReset": "Уся вкладка"
@@ -492,6 +512,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "यह ब्राउज़र टैब सहेजी गई सेटिंग्स में नहीं है। इसे सेटिंग्स › सामान्य › कैमरे में जोड़ें, सहेजें दबाएँ, और यह पेज फिर से खोलें।",
       "cast.unsupported": "यह ब्राउज़र टैब साझा नहीं कर सकता। Chrome या Edge इस्तेमाल करें।",
       "cast.denied": "कोई टैब साझा नहीं किया गया।",
+      "cast.notTab": "यहाँ केवल ब्राउज़र का टैब दिखाया जा सकता है, विंडो या पूरी स्क्रीन नहीं। एक टैब चुनें।",
       "cast.agent": "PhoneBox जवाब नहीं दे रहा। क्या एजेंट चल रहा है?",
       "cast.cropHint": "टैब का सिर्फ़ एक हिस्सा, जैसे वीडियो, भेजने के लिए प्रीव्यू पर खींचें।",
       "cast.cropReset": "पूरा टैब इस्तेमाल करें"
@@ -515,6 +536,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "Tato karta není v uložených nastaveních. Přidejte ji v Nastavení › Obecné › Kamery, klikněte na Uložit a otevřete tuto stránku znovu.",
       "cast.unsupported": "Tento prohlížeč neumí sdílet kartu. Použijte Chrome nebo Edge.",
       "cast.denied": "Nebyla sdílena žádná karta.",
+      "cast.notTab": "Zde lze zobrazit jen kartu prohlížeče, ne okno ani celou obrazovku. Vyberte kartu.",
       "cast.agent": "PhoneBox neodpovídá. Běží agent?",
       "cast.cropHint": "Tažením přes náhled posílejte jen část karty, třeba video.",
       "cast.cropReset": "Použít celou kartu"
@@ -538,6 +560,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "علامة التبويب هذه ليست في الإعدادات المحفوظة. أضفها في الإعدادات › عام › الكاميرات، واضغط حفظ، ثم افتح هذه الصفحة مجددًا.",
       "cast.unsupported": "لا يمكن لهذا المتصفح مشاركة علامة تبويب. استخدم Chrome أو Edge.",
       "cast.denied": "لم تتم مشاركة أي علامة تبويب.",
+      "cast.notTab": "يمكن عرض علامة تبويب في المتصفح فقط هنا، وليس نافذة أو الشاشة كاملة. اختر علامة تبويب.",
       "cast.agent": "PhoneBox لا يستجيب. هل الوكيل يعمل؟",
       "cast.cropHint": "اسحب فوق المعاينة لإرسال جزء من علامة التبويب فقط، مثل الفيديو.",
       "cast.cropReset": "استخدام علامة التبويب كلها"
@@ -561,6 +584,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "cast.missing": "此瀏覽器分頁不在已儲存的設定中。請在 設定 › 一般 › 攝影機 中新增，按下儲存，然後重新開啟此頁面。",
       "cast.unsupported": "此瀏覽器無法分享分頁。請使用 Chrome 或 Edge。",
       "cast.denied": "沒有分享任何分頁。",
+      "cast.notTab": "這裡只能顯示瀏覽器分頁，不能顯示視窗或整個螢幕。請選擇一個分頁。",
       "cast.agent": "PhoneBox 沒有回應。代理程式在執行嗎？",
       "cast.cropHint": "在預覽上拖曳，只傳送分頁的一部分，例如影片。",
       "cast.cropReset": "使用整個分頁"

@@ -361,7 +361,9 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   prompt on the **Share a tab** page. While that page stays open and an enabled page shows a Camera widget for it, the
   page sends this computer's agent JPEG pictures of that tab (or of the part of it you marked), which the phone gets
   like the screen's, with the same "Screen" sign: **everything in that tab reaches the phone**. With no widget asking,
-  the page only asks once a second and sends no picture. The pictures go only to the agent on this computer
+  the page only asks once a second and sends no picture. Pictures stop within about 10 seconds after the widget leaves
+  the phone's screen (the time the agent keeps any camera running after the last request), and at once when you save
+  settings where no enabled page shows that tab any more. The pictures go only to the agent on this computer
   (127.0.0.1), and no sound is captured: it keeps playing on the computer. Stop sharing in the page or in the browser's
   bar, or close the page, to end it. The part you marked is kept in that browser's storage for this address.
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,

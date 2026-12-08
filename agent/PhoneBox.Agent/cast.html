@@ -78,6 +78,8 @@ const ASK_MS = 1000;      // how often to ask while no widget wants the tab
 const MAX_WIDTH = 1280;   // the same cap as a camera's pictures (CameraFeeds.Arguments)
 let fps = 5, stream = null, track = null, grabber = null, label = '';
 let wanted = false, busy = false, lastAsk = 0, problem = '';
+// one number per share: a picture or an answer that belongs to an earlier share (stopped meanwhile) is dropped
+let session = 0;
 // The part of the tab that is sent, as fractions of its width and height (null = all of it), kept for this camera
 const CROP_KEY = 'pb-cast-crop:' + id;
 const fits = (c) => !!c && [c.x, c.y, c.w, c.h].every(Number.isFinite) && c.x >= 0 && c.y >= 0 && c.w >= 0.02 && c.h >= 0.02
@@ -105,15 +107,16 @@ async function readRate() {
   } catch (_) {}
 }
 
-// One request to the agent: a picture (when one is wanted), or none just to ask whether one is.
-async function send(blob) {
+// One request to the agent: a picture (when one is wanted), or none just to ask whether one is. Gives the problem to
+// show, or null when the share ended while it was on its way.
+async function send(blob, mine) {
   const r = await fetch('/api/camera/tab?id=' + encodeURIComponent(id), {
     method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'image/jpeg' }, body: blob || new Blob([]),
   });
-  if (r.status === 404) return 'cast.missing';
-  if (r.status === 403) return 'cast.off';
-  wanted = !!(await r.json().catch(() => ({}))).wanted;
-  return '';
+  const answer = r.ok ? await r.json().catch(() => ({})) : {};
+  if (mine !== session) return null;
+  wanted = !!answer.wanted; // false on a refusal: then only ask once a second, no pictures
+  return r.status === 404 ? 'cast.missing' : r.status === 403 ? 'cast.off' : '';
 }
 
 // The current picture of the shared tab, at most MAX_WIDTH wide, as a JPEG.
@@ -138,11 +141,15 @@ async function beat() {
   if (!track || busy) return;
   const now = Date.now();
   if (!wanted && now - lastAsk < ASK_MS) return;
+  const mine = session;
   busy = true; lastAsk = now;
   try {
-    problem = await send(wanted ? await picture() : null);
+    const blob = wanted ? await picture() : null;
+    if (mine !== session) return; // stopped while the picture was taken: it isn't sent
+    const next = await send(blob, mine);
+    if (next !== null) problem = next;
   } catch (_) {
-    problem = 'cast.agent';
+    if (mine === session) problem = 'cast.agent';
   } finally {
     busy = false;
     say();
@@ -156,6 +163,7 @@ const ticker = new Worker(URL.createObjectURL(new Blob(
 ticker.onmessage = () => { beat(); };
 
 function stop() {
+  session++;
   ticker.postMessage(0);
   stream?.getTracks().forEach((x) => x.stop());
   stream = track = grabber = null; wanted = false; label = '';
@@ -166,7 +174,7 @@ function stop() {
 
 $('choose').onclick = async () => {
   if (!navigator.mediaDevices?.getDisplayMedia) { problem = 'cast.unsupported'; say(); return; }
-  await readRate();
+  // straight from the click, with no wait before it: the browser opens its picker only right after a click
   let next;
   try {
     next = await navigator.mediaDevices.getDisplayMedia({
@@ -176,6 +184,12 @@ $('choose').onclick = async () => {
     });
   } catch (_) {
     problem = track ? '' : 'cast.denied'; say(); return;
+  }
+  // the picker can still offer a window: this camera shows a tab only (the whole screen has its own camera)
+  const surface = next.getVideoTracks()[0]?.getSettings?.().displaySurface;
+  if (surface && surface !== 'browser') {
+    next.getTracks().forEach((x) => x.stop());
+    problem = 'cast.notTab'; say(); return;
   }
   stop();
   problem = '';
@@ -191,7 +205,10 @@ $('choose').onclick = async () => {
   ticker.postMessage(Math.round(1000 / fps));
   say();
   beat();
+  const mine = session; // the rate may have changed in the settings since this page opened
+  readRate().then(() => { if (mine === session && track) ticker.postMessage(Math.round(1000 / fps)); });
 };
+readRate();
 $('stop').onclick = stop;
 
 function showCrop() {
