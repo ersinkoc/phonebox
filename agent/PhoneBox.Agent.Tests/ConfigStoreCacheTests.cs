@@ -70,6 +70,24 @@ public sealed class ConfigStoreCacheTests : IDisposable
     }
 
     [Fact]
+    public void GetLiveBypassesTheTtlAndPublishesTheFreshSnapshot()
+    {
+        Write(Night("01:11"), 1);
+        var store = CachedStore();
+        var cached = store.Get();
+
+        Write(Night("02:22"), 2);
+        var diskVersion = File.GetLastWriteTimeUtc(ConfigPath).Ticks;
+        Assert.Same(cached, store.Get());
+
+        var live = store.GetLive();
+
+        Assert.Equal("02:22", live.Config.Night.Start);
+        Assert.Equal(diskVersion, live.Version);
+        Assert.Same(live.Config, store.Get());
+    }
+
+    [Fact]
     public void ExpirationObservesAChangedFile()
     {
         Write(Night("01:11"), 1);
@@ -153,6 +171,71 @@ public sealed class ConfigStoreCacheTests : IDisposable
         Assert.Equal("fresh-2", Assert.Single(saved.Shortcuts).Id);
         Assert.Same(saved, store.Get());
         Assert.Equal("fresh-2", Assert.Single(new ConfigStore(ConfigPath).Get().Shortcuts).Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoteEditKeepsExternalAndLocalChangesWithoutMutatingTheCachedConfig(bool supplyFreshVersion)
+    {
+        Write("""{"night":{"start":"01:11"},"pages":[{"id":"p","widgets":[{"id":"n","type":"note","options":{"text":"old"}}]}]}""", 1);
+        var store = CachedStore();
+        var cached = store.Get();
+        Write("""{"night":{"start":"04:44"},"pages":[{"id":"p","widgets":[{"id":"n","type":"note","options":{"text":"old"}}]}]}""", 2);
+        var diskVersion = File.GetLastWriteTimeUtc(ConfigPath).Ticks;
+
+        Assert.Same(cached, store.Get());
+        Assert.Equal("01:11", store.Get().Night.Start);
+        Assert.Equal("old", Widget(store.Get(), "n").Opt("text")?.GetString());
+
+        var result = NoteEdit.Apply(store, "p", "n", "hello", supplyFreshVersion ? diskVersion : null);
+
+        Assert.Equal(200, result.Status);
+        Assert.Equal("01:11", cached.Night.Start);
+        Assert.Equal("old", Widget(cached, "n").Opt("text")?.GetString());
+        AssertSaved(store, "04:44", c => Assert.Equal("hello", Widget(c, "n").Opt("text")?.GetString()));
+    }
+
+    [Fact]
+    public void ChecklistEditKeepsExternalAndLocalChangesWithoutMutatingTheCachedConfig()
+    {
+        Write("""{"night":{"start":"01:11"},"pages":[{"id":"p","widgets":[{"id":"cl","type":"checklist","options":{"items":["Milk"]}}]}]}""", 1);
+        var store = CachedStore();
+        var cached = store.Get();
+        Write("""{"night":{"start":"04:44"},"pages":[{"id":"p","widgets":[{"id":"cl","type":"checklist","options":{"items":["Milk"]}}]}]}""", 2);
+        var diskVersion = File.GetLastWriteTimeUtc(ConfigPath).Ticks;
+
+        Assert.Same(cached, store.Get());
+        Assert.Equal("01:11", store.Get().Night.Start);
+        Assert.Equal(["Milk"], ChecklistEdit.Read(Widget(store.Get(), "cl")));
+
+        var result = ChecklistEdit.Apply(store, "p", "cl", "add", null, "Butter", null, diskVersion);
+
+        Assert.Equal(200, result.Status);
+        Assert.Equal("01:11", cached.Night.Start);
+        Assert.Equal(["Milk"], ChecklistEdit.Read(Widget(cached, "cl")));
+        AssertSaved(store, "04:44", c => Assert.Equal(["Milk", "Butter"], ChecklistEdit.Read(Widget(c, "cl"))));
+    }
+
+    [Fact]
+    public void DiscordFavoritesKeepsExternalAndLocalChangesWithoutMutatingTheCachedConfig()
+    {
+        Write("""{"night":{"start":"01:11"},"pages":[{"id":"p","widgets":[{"id":"d","type":"discord","options":{"favGuilds":["111"]}}]}]}""", 1);
+        var store = CachedStore();
+        var cached = store.Get();
+        Write("""{"night":{"start":"04:44"},"pages":[{"id":"p","widgets":[{"id":"d","type":"discord","options":{"favGuilds":["111"]}}]}]}""", 2);
+        var diskVersion = File.GetLastWriteTimeUtc(ConfigPath).Ticks;
+
+        Assert.Same(cached, store.Get());
+        Assert.Equal("01:11", store.Get().Night.Start);
+        Assert.Equal(["111"], DiscordFavorites.Read(Widget(store.Get(), "d"), DiscordFavorites.GuildsKey));
+
+        var result = DiscordFavorites.Apply(store, "p", "d", "guild", "333", true, (_, _) => true, diskVersion);
+
+        Assert.Equal(200, result.Status);
+        Assert.Equal("01:11", cached.Night.Start);
+        Assert.Equal(["111"], DiscordFavorites.Read(Widget(cached, "d"), DiscordFavorites.GuildsKey));
+        AssertSaved(store, "04:44", c => Assert.Equal(["111", "333"], DiscordFavorites.Read(Widget(c, "d"), DiscordFavorites.GuildsKey)));
     }
 
     [Fact]
@@ -253,6 +336,20 @@ public sealed class ConfigStoreCacheTests : IDisposable
     }
 
     private ConfigStore CachedStore() => new(ConfigPath, Interval, _time);
+
+    private static WidgetConfig Widget(AgentConfig config, string id) =>
+        config.Pages.Single().Widgets!.Single(widget => widget.Id == id);
+
+    private void AssertSaved(ConfigStore store, string externalNight, Action<AgentConfig> assertLocal)
+    {
+        var published = store.Get();
+        Assert.Equal(externalNight, published.Night.Start);
+        assertLocal(published);
+
+        var onDisk = new ConfigStore(ConfigPath).Get();
+        Assert.Equal(externalNight, onDisk.Night.Start);
+        assertLocal(onDisk);
+    }
 
     private void Write(string json, int stamp)
     {

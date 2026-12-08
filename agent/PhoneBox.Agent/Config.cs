@@ -1187,15 +1187,15 @@ public sealed partial class ConfigStore(string path)
     System.IO.Path.GetFullPath(path))!;
 
     /// <summary>Version stamp (file write time) so the phone can notice changes.</summary>
-    public long Version
+    public long Version => GetLive().Version;
+
+    /// <summary>Current settings and their matching file-time version, read together without the short stat cache.</summary>
+    public (AgentConfig Config, long Version) GetLive()
     {
-        get
+        lock (_lock)
         {
-            lock (_lock)
-            {
-                RefreshLocked();
-                return _seen.Ticks;
-            }
+            RefreshLocked();
+            return (_config, _seen.Ticks);
         }
     }
 
