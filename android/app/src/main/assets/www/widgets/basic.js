@@ -2237,7 +2237,7 @@ W.push = {
       const item = Object.prototype.hasOwnProperty.call(D.push, key) ? (D.push[key] ?? null) : null; // not Object.prototype for "__proto__"
       if (item === shown) {
         const ageEl = box.querySelector('.push-age');
-        if (ageEl) ageEl.textContent = ago(item.at);
+        if (item && ageEl) ageEl.textContent = ago(item.at);
         return;
       }
       shown = item;
