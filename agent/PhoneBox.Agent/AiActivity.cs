@@ -6,9 +6,11 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// What Claude Code is doing right now, for the Pet widget (reading, searching, working, testing, a failed
-/// tool…). Claude Code's own hooks post every tool call here; the agent keeps the last one per session in memory and
-/// puts it on that session's row in the "work" frame (<see cref="AgentSession.Activity"/>), which only the paired phone
-/// gets. Codex and Antigravity need no hook: the panel reads their last tool from the sessions the agent already watches.
+/// tool…). Its own hook (Settings › AI › "Pet widget", off until installed, apart from the approval hook) posts every
+/// tool call here; the agent reads the call on this computer only to pick one of those fixed states, keeps the last one
+/// per session in memory and puts it on that session's row in the "work" frame (<see cref="AgentSession.Activity"/>),
+/// which only the paired phone gets. Nothing of the call (command, output, file content, prompt) is stored or sent.
+/// Codex and Antigravity need no hook: the panel reads their last tool from the sessions the agent already watches.
 /// </summary>
 public static partial class ClaudeHook
 {
@@ -25,6 +27,62 @@ public static partial class ClaudeHook
                 ["command"] = HookCommand(port, ActivityEndpoint, windows).Replace("--max-time 3600", "--max-time 3") + " || exit 0",
                 ["timeout"] = 10,
             });
+    }
+
+    /// <summary>Whether a settings.json has the Pet's hook on every one of its events.</summary>
+    internal static bool PetInstalled(string path)
+    {
+        try
+        {
+            var root = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            return root is JsonObject obj && obj["hooks"] is JsonObject hooks && ActivityEvents.All(ev => Has(hooks, ev, ActivityEndpoint));
+        }
+        catch { return false; }
+    }
+
+    /// <summary>~/.claude and each extra account folder, with whether the Pet's hook is in it (WSL is not reached).</summary>
+    public static List<HookTarget> PetTargets(IEnumerable<ClaudeCredentialDir>? extra, string? main = null) =>
+        Targets(extra, main).Select(t => t with { Installed = t.Exists && PetInstalled(t.Path) }).ToList();
+
+    /// <summary>Adds (or removes) the Pet's hook in every folder of <see cref="PetTargets"/>; returns the first error, or null.</summary>
+    public static string? ConfigurePetAll(bool install, int port, IEnumerable<ClaudeCredentialDir>? extra, string? main = null)
+    {
+        var err = PetTargets(extra, main).Where(t => t.Exists).Select(t => ConfigurePet(install, port, t.Path)).ToList().FirstOrDefault(e => e is not null);
+        AiActivity.Forget();   // the endpoint asks again
+        return err;
+    }
+
+    /// <summary>Adds (or removes) the Pet's hook in one settings.json, keeping everything else and a backup.</summary>
+    internal static string? ConfigurePet(bool install, int port, string path, bool? windows = null)
+    {
+        try
+        {
+            string? text;
+            try { text = File.ReadAllText(path); }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { text = null; }
+            if (!install && string.IsNullOrWhiteSpace(text)) return null;   // nothing to remove: no file is made for it
+            var root = string.IsNullOrWhiteSpace(text) ? new JsonObject()
+                : JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
+                  ?? throw new InvalidDataException("settings.json is not a JSON object");
+            if (root["hooks"] is { } node && node is not JsonObject) throw new InvalidDataException("\"hooks\" in settings.json is not a JSON object");
+            var hooks = root["hooks"] as JsonObject ?? new JsonObject();
+            if (!install && !ActivityEvents.Any(ev => Has(hooks, ev, ActivityEndpoint))) return null;   // left as the user wrote it
+            if (!string.IsNullOrWhiteSpace(text)) AppPaths.WriteAllTextPrivate(path + ".phonebox.bak", text);
+            ConfigureActivity(hooks, install, port, windows ?? OperatingSystem.IsWindows());
+            if (hooks.Count > 0) { if (!ReferenceEquals(root["hooks"], hooks)) root["hooks"] = hooks; }
+            else root.Remove("hooks");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var tmp = path + ".tmp";
+            AppPaths.WriteAllTextPrivate(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            try { File.Move(tmp, path, overwrite: true); }
+            catch
+            {
+                try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
+            return null;
+        }
+        catch (Exception ex) { return ex.Message; }
     }
 }
 
@@ -111,9 +169,27 @@ public static partial class AiActivity
 
     internal static void Clear() => Entries.Clear();
 
-    public static void MapAiActivity(this WebApplication app) =>
-        app.MapPost(ClaudeHook.ActivityEndpoint, async (HttpRequest req) =>
+    // whether the Pet's hook is installed, read at most every few seconds: the endpoint answers every tool call
+    private static long _onCheckedAt = long.MinValue;
+    private static bool _on;
+    internal static void Forget() => _onCheckedAt = long.MinValue;
+    private static bool On(ConfigStore cfg)
+    {
+        var now = Environment.TickCount64;
+        if (now - _onCheckedAt > 5000)
         {
+            _on = ClaudeHook.PetTargets(cfg.Get().Claude.ExtraCredentialDirs).Any(t => t.Installed);
+            _onCheckedAt = now;
+        }
+        return _on;
+    }
+
+    public static void MapAiActivity(this WebApplication app, int port)
+    {
+        app.MapPost(ClaudeHook.ActivityEndpoint, async (HttpRequest req, ConfigStore cfg) =>
+        {
+            // with the Pet's hook removed (Settings › AI), a call that still arrives is not read
+            if (!On(cfg)) return Results.Text("");
             try
             {
                 using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted);
@@ -122,6 +198,15 @@ public static partial class AiActivity
             catch (JsonException) { }
             return Results.Text("");
         });
+        // Settings › AI: the Pet's own hook, installed and removed apart from the approval hook (this computer only)
+        app.MapGet("/api/pet/hook", (ConfigStore cfg) =>
+        {
+            var targets = ClaudeHook.PetTargets(cfg.Get().Claude.ExtraCredentialDirs);
+            return Results.Json(new { installed = targets.Any(t => t.Installed), path = string.Join(", ", targets.Where(t => t.Installed).Select(t => t.Path)) });
+        });
+        app.MapPost("/api/pet/hook", (ConfigStore cfg) => ClaudeHook.ConfigurePetAll(true, port, cfg.Get().Claude.ExtraCredentialDirs) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+        app.MapDelete("/api/pet/hook", (ConfigStore cfg) => ClaudeHook.ConfigurePetAll(false, port, cfg.Get().Claude.ExtraCredentialDirs) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+    }
 
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

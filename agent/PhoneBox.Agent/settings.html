@@ -1238,6 +1238,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="claude.replyOnStop"> <span data-i18n="s.claude.replyOnStop">Reply from the phone when Claude Code finishes a turn. A reply is an instruction Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal. The session waits until you answer, tap Done or the time runs out.</span></label>
         <label class="check"><input type="checkbox" data-bind="claude.answerQuestions"> <span data-i18n="s.claude.answerQuestions">Answer Claude Code's questions on the phone: a question with one set of choices shows them as buttons, and your pick goes back to Claude Code. Other questions are answered on the PC.</span></label>
         <label class="check" id="claudeTypedAnswers" hidden><input type="checkbox" data-bind="claude.typedAnswers"> <span data-i18n="s.claude.typedAnswers">Also type your own answer on the phone. A typed answer is text Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal.</span></label>
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px" data-i18n="s.pet.hook">Pet widget</b><button class="btn" id="petHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="petHookState"></span></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pet.hookHint">Lets the Pet widget react to what Claude Code does (reading, editing, running tests…). Claude Code then runs one short extra command for each tool it uses; the agent reads it on this computer only to pick that state and keeps nothing of it. Off until you install it.</p>
         <div class="row" style="margin:14px 0 8px"><b style="min-width:92px" data-i18n="s.approvals.cursor">Cursor</b><button class="btn" id="cursorHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="cursorHookState"></span></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.cursor.approvalsHint">Cursor's hook runs before every shell command and MCP tool call of its agent, also the ones it would run by itself. While a phone is connected, each one waits for Allow or Deny there; without a phone, or with no answer, Cursor goes on as usual. With "Also watch Cursor in WSL" on, the hook is installed in the running distros too (projects opened over Remote - WSL run their hooks there).</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cursor.phoneApprovals" aria-labelledby="cursorAskOnPhoneLabel"><span></span></label> <span id="cursorAskOnPhoneLabel" data-i18n="s.cursor.askOnPhone">Ask on the phone for Cursor</span></div>
@@ -6075,19 +6077,20 @@ async function loadInfo() {
     $('restartBtn').hidden = !lan.restartNeeded;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
-    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
+    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook, petHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
       fetch('/api/cursor/hook').then((r) => r.json()),
       fetch('/api/workbuddy/hook').then((r) => r.json()),
       fetch('/api/pi/hook').then((r) => r.json()),
+      fetch('/api/pet/hook').then((r) => r.json()),
     ]);
     // Cursor's hook can sit in several places (Windows and each running WSL distro): list the ones that have it
     cursorHook.path = (cursorHook.paths || []).filter((p) => p.installed).map((p) => p.path).join(', ');
     renderClaudeHookTargets(claudeHook.paths || []);
     // with other accounts, "Installed in" names the files that have it, like Cursor's
     if ((claudeHook.paths || []).length > 1) claudeHook.path = claudeHook.paths.filter((p) => p.installed).map((p) => p.path).join(', ');
-    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook]]) {
+    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook], ['pet', petHook]]) {
       $(`${name}HookState`).textContent = hk.installed ? t('s.claude.installedIn', { path: hk.path }) : t('s.claude.notInstalled');
       const btn = $(`${name}HookBtn`);
       btn.dataset.i18n = hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
@@ -6408,7 +6411,7 @@ $('restartBtn').onclick = async () => {
   };
   setTimeout(wait, 1500);
 };
-for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
+for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi', 'pet']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
@@ -6416,7 +6419,7 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
   const successKey = remove ? 's.approvals.hookRemoved' : name === 'codex' ? 's.approvals.codexHookInstalled' : 's.approvals.hookInstalled';
-  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi' }[name] || 'Claude Code' }))
+  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi', pet: t('s.pet.hook') }[name] || 'Claude Code' }))
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };

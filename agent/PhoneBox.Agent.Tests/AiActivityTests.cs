@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -99,6 +100,52 @@ public sealed class AiActivityTests : IDisposable
         Assert.NotEqual(first.ActivityId, second.ActivityId);
         Hook("""{"hook_event_name":"PreToolUse","tool_name":"Read","session_id":"a"}""", 3000 + AiActivity.ResultMs);
         Assert.Null(AiActivity.Annotate([Row("claude:a")], 3000 + AiActivity.ResultMs)[0].ActivityId);
+    }
+
+    [Fact]
+    public void The_Pet_hook_is_its_own_installed_and_removed_apart_from_the_approval_hook()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pb-pet-hook-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "settings.json");
+        try
+        {
+            File.WriteAllText(path, """{"model":"x","hooks":{"Stop":[{"hooks":[{"type":"command","command":"my-own-stop-hook"}]}]}}""");
+            // the approval hook alone does not bring the Pet's
+            Assert.Null(ClaudeHook.Configure(true, 18765, 30, path));
+            Assert.False(ClaudeHook.PetInstalled(path));
+            Assert.Null(ClaudeHook.ConfigurePet(true, 18765, path, windows: false));
+            Assert.True(ClaudeHook.PetInstalled(path));
+            Assert.True(ClaudeHook.Installed(path));
+            // removing the Pet's leaves the approval hook and the user's own
+            Assert.Null(ClaudeHook.ConfigurePet(false, 18765, path, windows: false));
+            Assert.False(ClaudeHook.PetInstalled(path));
+            Assert.True(ClaudeHook.Installed(path));
+            var hooks = JsonNode.Parse(File.ReadAllText(path))!["hooks"]!.AsObject();
+            Assert.Null(hooks["PreToolUse"]);
+            Assert.Null(hooks["PostToolUseFailure"]);
+            Assert.Contains(hooks["Stop"]!.AsArray(), g => (string?)g!["hooks"]![0]!["command"] == "my-own-stop-hook");
+            Assert.Equal("x", (string?)JsonNode.Parse(File.ReadAllText(path))!["model"]);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Removing_the_Pet_hook_where_there_is_none_leaves_the_file_alone()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pb-pet-hook-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "settings.json");
+        try
+        {
+            const string text = "{ // mine\n \"model\": \"x\" }";
+            File.WriteAllText(path, text);
+            Assert.Null(ClaudeHook.ConfigurePet(false, 18765, path, windows: false));
+            Assert.Equal(text, File.ReadAllText(path));
+            Assert.Null(ClaudeHook.ConfigurePet(false, 18765, Path.Combine(dir, "missing.json"), windows: false));
+            Assert.False(File.Exists(Path.Combine(dir, "missing.json")));
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Fact]

@@ -682,7 +682,6 @@ public static partial class ClaudeHook
             {
                 foreach (var ev in ContinuedEvents) ConfigureContinued(hooks, ev, install, port, win);
                 ConfigureStop(hooks, install, port, timeoutSec, win);
-                ConfigureActivity(hooks, install, port, win); // what Claude is doing, for the Pet widget
             }
             if (hooks.Count > 0)
             {

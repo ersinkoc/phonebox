@@ -1283,7 +1283,7 @@ app.MapPost(ClaudeHook.ContinuedEndpoint, async (HttpRequest req, ApprovalStore 
     catch (JsonException) { }
     return Results.Text("");
 });
-app.MapAiActivity(); // Claude Code's tool calls, for the Pet widget
+app.MapAiActivity(Port); // Claude Code's tool calls, for the Pet widget (its own hook, off until installed)
 app.MapGet("/api/claude/hook", (ConfigStore cfg) =>
 {
     // full paths are fine here: this endpoint answers the settings page on this computer only

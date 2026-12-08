@@ -145,6 +145,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   "Reply from the phone when Claude Code finishes a turn" on, the phone gets a card with the project, and Claude's last
   reply only while "Show the conversation on the phone" is also on. What you type goes from the phone to the agent and
   back to Claude Code as the hook's answer, on this computer only. Nothing is stored or logged.
+- **The Pet widget's Claude Code hook** (not installed by default): with *Install hook* pressed on the *Pet widget*
+  row (Settings › General › AI coding agent permission prompts), Claude Code sends the agent, on `127.0.0.1` only,
+  each tool call it makes (the tool's name and input, its result, the session id) and each prompt and turn end. The
+  agent reads this on this computer only to pick one fixed state (reading, searching, working, testing, thinking, a test
+  result or a failed tool) and keeps nothing else: no command, output, file content or prompt is stored, logged or
+  sent. The phone gets only that state on the session's row. *Remove hook* takes the hooks out, and while they are not
+  installed the agent drops anything sent to that address unread.
 - **Answer Claude Code's questions** (off by default): with Settings › General › "Answer Claude Code's questions on
   the phone" on, a Claude Code question (the `AskUserQuestion` tool, through the permission hook) that has one question
   and one set of choices is shown with its choices as buttons. The phone gets the question, the choices and their
