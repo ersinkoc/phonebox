@@ -170,19 +170,20 @@ public static partial class AiActivity
     internal static void Clear() => Entries.Clear();
 
     // whether the Pet's hook is installed, read at most every few seconds: the endpoint answers every tool call
-    private static long _onCheckedAt = long.MinValue;
+    private static long _onUntil;   // Environment.TickCount64 until which _on holds; 0 = ask now
     private static bool _on;
-    internal static void Forget() => _onCheckedAt = long.MinValue;
-    private static bool On(ConfigStore cfg)
+    internal static void Forget() => _onUntil = 0;
+    internal static bool On(Func<bool> installed, long now)
     {
-        var now = Environment.TickCount64;
-        if (now - _onCheckedAt > 5000)
+        if (now >= _onUntil)
         {
-            _on = ClaudeHook.PetTargets(cfg.Get().Claude.ExtraCredentialDirs).Any(t => t.Installed);
-            _onCheckedAt = now;
+            _on = installed();
+            _onUntil = now + 5000;
         }
         return _on;
     }
+    private static bool On(ConfigStore cfg) =>
+        On(() => ClaudeHook.PetTargets(cfg.Get().Claude.ExtraCredentialDirs).Any(t => t.Installed), Environment.TickCount64);
 
     public static void MapAiActivity(this WebApplication app, int port)
     {

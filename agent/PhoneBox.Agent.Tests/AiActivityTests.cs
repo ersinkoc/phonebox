@@ -149,6 +149,19 @@ public sealed class AiActivityTests : IDisposable
     }
 
     [Fact]
+    public void Whether_the_Pet_hook_is_installed_is_asked_at_first_and_again_after_a_while()
+    {
+        AiActivity.Forget();
+        var asked = 0;
+        Assert.True(AiActivity.On(() => { asked++; return true; }, 1000));
+        Assert.True(AiActivity.On(() => { asked++; return false; }, 2000));   // still the first answer
+        Assert.Equal(1, asked);
+        Assert.False(AiActivity.On(() => { asked++; return false; }, 6000));
+        Assert.Equal(2, asked);
+        AiActivity.Forget();
+    }
+
+    [Fact]
     public void An_event_without_a_session_is_ignored()
     {
         Hook("""{"hook_event_name":"PreToolUse","tool_name":"Read"}""", 1000);
