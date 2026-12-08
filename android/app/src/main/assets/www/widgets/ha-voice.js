@@ -88,6 +88,8 @@ W['ha-voice'] = {
 
     async function process(text) {
       if (!alive || !visible()) { guard(); return; }
+      // The recognized transcript stays on this phone-to-Agent request; the Agent authorizes it against
+      // the widget's configured mappings and sends only the resulting action id into ProcessVoiceAsync.
       const clean = String(text).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
         .split(/\s+/).filter(Boolean).join(' ');
       if (!clean) { toast(t('w.dictate.noMatch'), 'err'); return; }

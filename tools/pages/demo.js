@@ -1296,19 +1296,26 @@
         return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
           .split(/\s+/).filter(Boolean).join(' ');
       };
-      const actionId = cleanText(q.get('text') || '');
-      if (!actionId) return json({ error: 'nothing was recognized' }, 400);
-      if (actionId.length > 1000) return json({ error: 'the text is too long' }, 413);
+      const recognized = cleanText(q.get('text') || '');
+      if (!recognized) return json({ error: 'nothing was recognized' }, 400);
+      if (recognized.length > 1000) return json({ error: 'the text is too long' }, 413);
       const resolve = (source) => {
         const resolveLine = (line) => {
           if (typeof line !== 'string') return '';
+          const separatorIndex = separatorIndexOf(line);
+          if (separatorIndex > 0 && line.slice(0, separatorIndex).trim() === actionId) {
+            return cleanText(line.slice(separatorIndex + 1));
+          }
+          return '';
+        };
+        const separatorIndexOf = (line) => {
+          if (typeof line !== 'string') return -1;
           let index = -1;
           for (const separator of ['=', '|', ':']) {
             const found = line.indexOf(separator);
             if (found > 0 && (index < 0 || found < index)) index = found;
           }
-          if (index > 0 && line.slice(0, index).trim() === actionId) return cleanText(line.slice(index + 1));
-          return '';
+          return index;
         };
         const resolveObject = (item, requiredId = null) => {
           if (!item || typeof item !== 'object') return '';
@@ -1350,17 +1357,86 @@
             const text = resolveObject(item, actionId);
             if (text) return text;
           } else if (typeof item === 'string') {
+            const lineText = resolveLine(item);
+            if (lineText) return lineText;
+            if (separatorIndexOf(item) > 0) continue;
             if (typeof source[i + 1] === 'string') {
               if (item.trim() === actionId) return cleanText(source[i + 1]);
               i++;
               continue;
             }
-            const text = resolveLine(item);
-            if (text) return text;
           }
         }
         return '';
       };
+      const resolveId = (source) => {
+        if (typeof source === 'string') {
+          for (const line of source.split(/[\r\n;]+/)) {
+            let index = -1;
+            for (const separator of ['=', '|', ':']) {
+              const found = line.indexOf(separator);
+              if (found > 0 && (index < 0 || found < index)) index = found;
+            }
+            if (index > 0 && cleanText(line.slice(index + 1)) === recognized) return line.slice(0, index).trim();
+          }
+          return '';
+        }
+        if (!Array.isArray(source) && source && typeof source === 'object') {
+          for (const [id, value] of Object.entries(source)) {
+            if (typeof value === 'string' && cleanText(value) === recognized) return id.trim();
+            if (value && typeof value === 'object') {
+              let objectId = id.trim();
+              for (const key of ['id', 'actionId', 'commandId', 'action', 'key', 'name', 'value']) {
+                if (typeof value[key] === 'string') { objectId = value[key].trim(); break; }
+              }
+              for (const key of ['text', 'command', 'conversationText', 'conversation', 'prompt', 'message', 'value']) {
+                if (typeof value[key] === 'string' && cleanText(value[key]) === recognized) return objectId;
+              }
+            }
+          }
+          let id = '';
+          for (const key of ['id', 'actionId', 'commandId', 'action', 'key', 'name', 'value']) {
+            if (typeof source[key] === 'string') { id = source[key].trim(); break; }
+          }
+          if (id) {
+            for (const key of ['text', 'command', 'conversationText', 'conversation', 'prompt', 'message', 'value']) {
+              if (typeof source[key] === 'string' && cleanText(source[key]) === recognized) return id;
+            }
+          }
+          return '';
+        }
+        if (!Array.isArray(source)) return '';
+        for (let i = 0; i < source.length; i++) {
+          const item = source[i];
+          if (item && typeof item === 'object') {
+            let id = '';
+            for (const key of ['id', 'actionId', 'commandId', 'action', 'key', 'name', 'value']) {
+              if (typeof item[key] === 'string') { id = item[key].trim(); break; }
+            }
+            if (id) {
+              for (const key of ['text', 'command', 'conversationText', 'conversation', 'prompt', 'message', 'value']) {
+                if (typeof item[key] === 'string' && cleanText(item[key]) === recognized) return id;
+              }
+            }
+          } else if (typeof item === 'string') {
+            let index = -1;
+            for (const separator of ['=', '|', ':']) {
+              const found = item.indexOf(separator);
+              if (found > 0 && (index < 0 || found < index)) index = found;
+            }
+            if (index > 0) {
+              if (cleanText(item.slice(index + 1)) === recognized) return item.slice(0, index).trim();
+              continue;
+            }
+            if (typeof source[i + 1] === 'string') {
+              if (cleanText(source[i + 1]) === recognized) return item.trim();
+              i++;
+            }
+          }
+        }
+        return '';
+      };
+      const actionId = resolveId(w.options?.commandIds) || resolveId(w.options?.commands) || resolveId(w.options?.actions) || recognized;
       const text = resolve(w.options?.commandIds) || resolve(w.options?.commands) || resolve(w.options?.actions);
       if (!text) return json({ error: 'this voice request is not allowed' }, 403);
       if (text.length > 1000) return json({ error: 'the text is too long' }, 413);

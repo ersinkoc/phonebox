@@ -171,6 +171,62 @@ public sealed class HomeAssistantConversationTests : IDisposable
     }
 
     [Fact]
+    public void ResolvesRecognizedTextToConfiguredActionIdBeforeProcessVoice()
+    {
+        Configure();
+        var ha = Client();
+
+        Assert.Equal("kitchen-light-on",
+            ha.ResolveVoiceActionId("phone", "home/voice", "Turn on the kitchen light"));
+        Assert.Equal("unlock",
+            ha.ResolveVoiceActionId("phone", "home/voice", "Turn off every light and unlock the door"));
+    }
+
+    [Fact]
+    public async Task StringMappingsResolveBothDirectionsAndKeepPhraseRequestsAuthorized()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        var voice = """
+            {"id":"voice","type":"ha-voice","x":0,"y":0,"w":6,"h":4,
+             "options":{"control":true,"commands":"lamp=Turn on the lamp\nfan|Turn on the fan"}}
+            """;
+        File.WriteAllText(path, $"{{\"homeAssistant\":{{\"url\":\"{_ha.Url}\",\"token\":\"{_ha.Token}\"}},\"pages\":[{{\"id\":\"home\",\"title\":\"Home\",\"enabled\":true,\"widgets\":[{voice}]}}]}}");
+
+        var ha = Client();
+        Assert.Equal("lamp", ha.ResolveVoiceActionId("phone", "home/voice", "Turn on the lamp"));
+        Assert.Equal("fan", ha.ResolveVoiceActionId("phone", "home/voice", "Turn on the fan"));
+
+        var result = await ha.ProcessVoiceAsync("phone", "home/voice", "lamp", default);
+        Assert.Equal(200, result.Status);
+        using var body = JsonDocument.Parse(_ha.RequestBody);
+        Assert.Equal("Turn on the lamp", body.RootElement.GetProperty("text").GetString());
+
+        Assert.Equal(403, (await ha.ProcessVoiceAsync("phone", "home/voice", "Turn on the lamp", default)).Status);
+    }
+
+    [Fact]
+    public async Task DelimitedArrayMappingsDoNotConsumeTheNextUndelimitedPair()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        var voice = """
+            {"id":"voice","type":"ha-voice","x":0,"y":0,"w":6,"h":4,
+             "options":{"control":true,"actions":["lamp=Turn on the lamp","unlock","Unlock the front door"]}}
+            """;
+        File.WriteAllText(path, $"{{\"homeAssistant\":{{\"url\":\"{_ha.Url}\",\"token\":\"{_ha.Token}\"}},\"pages\":[{{\"id\":\"home\",\"title\":\"Home\",\"enabled\":true,\"widgets\":[{voice}]}}]}}");
+
+        var ha = Client();
+        Assert.Equal("lamp", ha.ResolveVoiceActionId("phone", "home/voice", "Turn on the lamp"));
+        Assert.Equal("unlock", ha.ResolveVoiceActionId("phone", "home/voice", "Unlock the front door"));
+
+        var lamp = await ha.ProcessVoiceAsync("phone", "home/voice", "lamp", default);
+        Assert.Equal(200, lamp.Status);
+        var unlock = await ha.ProcessVoiceAsync("phone", "home/voice", "unlock", default);
+        Assert.Equal(200, unlock.Status);
+        using var body = JsonDocument.Parse(_ha.RequestBody);
+        Assert.Equal("Unlock the front door", body.RootElement.GetProperty("text").GetString());
+    }
+
+    [Fact]
     public async Task ResolvesAnAllowedUnrelatedConversationAction()
     {
         Configure();
@@ -215,6 +271,24 @@ public sealed class HomeAssistantConversationTests : IDisposable
         var result = await Client().ProcessVoiceAsync("phone", "home/voice", "kitchen-light-on", default);
         Assert.Equal(403, result.Status);
         Assert.Equal(0, OutboundRequestCount);
+    }
+
+    [Fact]
+    public async Task RejectsVoiceForWidgetOnADisabledPage()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        var voice = """
+            {"id":"voice","type":"ha-voice","x":0,"y":0,"w":6,"h":4,
+             "options":{"control":true,"commands":"kitchen-light-on=Turn on the kitchen light"}}
+            """;
+        File.WriteAllText(path, $"{{\"homeAssistant\":{{\"url\":\"{_ha.Url}\",\"token\":\"{_ha.Token}\"}},\"pages\":[{{\"id\":\"off\",\"title\":\"Off\",\"enabled\":false,\"widgets\":[{voice}]}},{{\"id\":\"on\",\"title\":\"On\",\"enabled\":true,\"widgets\":[]}}]}}");
+
+        var ha = Client();
+        var result = await ha.ProcessVoiceAsync("phone", "off/voice", "kitchen-light-on", default);
+
+        Assert.Equal(403, result.Status);
+        Assert.Equal(0, OutboundRequestCount);
+        Assert.Null(ha.ResolveVoiceActionId("phone", "off/voice", "Turn on the kitchen light"));
     }
 
     [Fact]

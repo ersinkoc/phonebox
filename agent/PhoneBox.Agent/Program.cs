@@ -901,7 +901,9 @@ app.MapPost("/api/dictate", async (string? widget, string? text, string? key, st
 app.MapPost("/api/conversation/process", async (string? widget, HttpRequest req, HomeAssistant ha, CancellationToken ct) =>
 {
     var text = req.HttpContext.Items.TryGetValue("PhoneBox.ConversationText", out var value) ? value as string : null;
-    var result = await ha.ProcessVoiceAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, text, ct);
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    var actionId = ha.ResolveVoiceActionId(device, widget, text) ?? text;
+    var result = await ha.ProcessVoiceAsync(device, widget, actionId, ct);
     return result.Error is null
         ? Results.Ok(new { ok = true, reply = result.Reply })
         : Results.Json(new { error = result.Error }, statusCode: result.Status);
