@@ -154,10 +154,8 @@ W['ha-voice'] = {
           else if (errorCode) {
             const key = ({
               widgetDisabled: 'w.haVoice.widgetDisabled',
-              sendingOff: 'w.haVoice.sendingOff',
               nothingRecognized: 'w.haVoice.nothingRecognized',
               textTooLong: 'w.haVoice.tooLong',
-              requestNotAllowed: 'w.haVoice.requestNotAllowed',
               setupRequired: 'w.haVoice.setupRequired',
               responseTooLarge: 'w.haVoice.responseTooLarge',
               noReply: 'w.haVoice.noReply',
@@ -171,10 +169,8 @@ W['ha-voice'] = {
             const legacy = String(body?.error || e?.message || '').trim();
             const legacyKey = ({
               'the Home Assistant voice widget is not enabled': 'w.haVoice.widgetDisabled',
-              'voice sending is off: turn on "Send voice requests to Home Assistant" in this widget\'s settings': 'w.haVoice.sendingOff',
               'nothing was recognized': 'w.haVoice.nothingRecognized',
               'the text is too long': 'w.haVoice.tooLong',
-              'this voice request is not allowed': 'w.haVoice.requestNotAllowed',
               'Set up Home Assistant in Settings › General': 'w.haVoice.setupRequired',
               'Home Assistant returned too much text': 'w.haVoice.responseTooLarge',
               'Home Assistant returned no spoken reply': 'w.haVoice.noReply',

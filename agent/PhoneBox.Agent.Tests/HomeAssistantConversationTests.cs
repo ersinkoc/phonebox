@@ -170,7 +170,7 @@ public sealed class HomeAssistantConversationTests : IDisposable
     }
 
     [Fact]
-    public async Task LegacyControlOffOptionDoesNotDisableFreeVoice()
+    public async Task VoiceWidgetDoesNotRequireLegacyControlOption()
     {
         var voiceWidget = new
         {
