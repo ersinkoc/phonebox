@@ -287,10 +287,11 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
             else if (item.ValueKind == JsonValueKind.String)
             {
                 var idAndText = item.GetString();
-                if (string.Equals(idAndText?.Trim(), actionId, StringComparison.Ordinal))
+                if (i + 1 < items.Length && items[i + 1].ValueKind == JsonValueKind.String)
                 {
-                    if (i + 1 < items.Length && items[i + 1].ValueKind == JsonValueKind.String)
+                    if (string.Equals(idAndText?.Trim(), actionId, StringComparison.Ordinal))
                         return NormalizeVoiceText(items[i + 1].GetString());
+                    i++;
                     continue;
                 }
                 if (ResolveVoiceActionLine(idAndText, actionId) is { } text) return text;

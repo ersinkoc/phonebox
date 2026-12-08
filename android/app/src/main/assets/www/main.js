@@ -595,7 +595,7 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   // focusable button that answers Enter and Space, and a plain one gives those attributes back, because a div that
   // is focusable but does nothing is worse for a keyboard or switch user than one that is skipped.
   const dismiss = () => { clearTimeout(toastTimer); t.className = 'toast ' + kind; toastInert(t); };
-  t.onclick = onTap || (sticky ? dismiss : null);
+  t.onclick = onTap ? () => { dismiss(); onTap(); } : (sticky ? dismiss : null);
   if (onTap || sticky) {
     t.tabIndex = 0;
     t.setAttribute('role', 'button');

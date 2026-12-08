@@ -161,7 +161,11 @@
     return shown.length ? shown : null;
   }
   function publicConfig(c) {
-    const options = (w) => w.type === 'command' ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval')) : w.options ?? null;
+    const options = (w) => w.type === 'command'
+      ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval'))
+      : w.type === 'ha-voice'
+        ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => ['control', 'language', 'offline', 'tts'].includes(k)))
+        : w.options ?? null;
     return {
       weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display,
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
@@ -1308,8 +1312,18 @@
             const id = item.id ?? item.actionId ?? item.commandId ?? item.action ?? item.key ?? item.name ?? item.value;
             const text = item.text ?? item.command ?? item.conversationText ?? item.conversation ?? item.prompt ?? item.message;
             if (String(id || '').trim() === actionId && typeof text === 'string') return cleanText(text);
-          } else if (typeof item === 'string' && item.trim() === actionId && typeof source[i + 1] === 'string')
-            return cleanText(source[i + 1]);
+          } else if (typeof item === 'string') {
+            if (typeof source[i + 1] === 'string') {
+              if (item.trim() === actionId) return cleanText(source[i + 1]);
+              i++;
+              continue;
+            }
+            for (const separator of ['=', '|', ':']) {
+              const index = item.indexOf(separator);
+              if (index <= 0) continue;
+              if (item.slice(0, index).trim() === actionId) return cleanText(item.slice(index + 1));
+            }
+          }
         }
         return '';
       };

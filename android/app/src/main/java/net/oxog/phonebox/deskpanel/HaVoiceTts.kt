@@ -76,12 +76,17 @@ class HaVoiceTts(private val context: Context, private val speechChanged: (Boole
         val lang = pendingLang?.trim().orEmpty()
         pendingText = null
         pendingLang = null
-        if (lang.isNotEmpty()) {
-            val locale = Locale.forLanguageTag(lang)
-            if (engine.isLanguageAvailable(locale) == TextToSpeech.LANG_NOT_SUPPORTED) {
-                engine.language = Locale.getDefault()
-            } else engine.language = locale
-        } else engine.language = Locale.getDefault()
+        val requested = if (lang.isNotEmpty()) Locale.forLanguageTag(lang) else null
+        val fallback = Locale.getDefault()
+        val selected = if (requested != null && engine.isLanguageAvailable(requested) >= 0) requested else fallback
+        var languageResult = engine.setLanguage(selected)
+        if (languageResult < 0 && selected != fallback) {
+            languageResult = engine.setLanguage(fallback)
+        }
+        if (languageResult < 0) {
+            main.post { if (utteranceGeneration == generation) speechChanged(false) }
+            return
+        }
         val utteranceId = "phonebox-ha-voice-$generation"
         val expectedUtteranceId = utteranceId
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

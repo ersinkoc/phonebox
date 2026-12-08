@@ -167,7 +167,7 @@ test('HA voice cancellation stops the active Dictation and TTS on page leave', a
   await expect.poll(() => page.evaluate(() => window.__haVoiceSpeechActive)).toBe(true);
 
   await page.evaluate(() => document.body.classList.add('night'));
-  await page.waitForFunction(() => window.__haVoiceStopped > 0);
+  await page.waitForFunction(() => window.__haVoiceSpeechActive === false);
   await expect(page.locator('.w.ha-voice .dc-mic')).not.toHaveClass(/on/);
 });
 

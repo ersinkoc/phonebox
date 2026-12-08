@@ -116,7 +116,9 @@ W['ha-voice'] = {
         if (!answer) throw new Error(t('w.haVoice.noReply'));
         if (alive && visible() && generation === requestGeneration) {
           toast(answer, 'ok', '', 2.6, () => {
-            toast(answer, 'ok', '', Infinity);
+            toast(answer, 'ok', '', Infinity, () => {
+              document.getElementById('toast')?.classList.remove('reply-open');
+            });
             document.getElementById('toast')?.classList.add('reply-open');
           });
           document.getElementById('toast')?.classList.remove('reply-open');

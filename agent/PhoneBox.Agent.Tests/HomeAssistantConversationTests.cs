@@ -227,6 +227,26 @@ public sealed class HomeAssistantConversationTests : IDisposable
     }
 
     [Fact]
+    public async Task StringArrayPairsConsumeTextWithoutTreatingItAsAnActionId()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        var voice = """
+            {"id":"voice","type":"ha-voice","x":0,"y":0,"w":6,"h":4,
+             "options":{"control":true,"actions":["kitchen-light-on","Turn on the kitchen light","unlock","Unlock the front door"]}}
+            """;
+        File.WriteAllText(path, $"{{\"homeAssistant\":{{\"url\":\"{_ha.Url}\",\"token\":\"{_ha.Token}\"}},\"pages\":[{{\"id\":\"home\",\"title\":\"Home\",\"enabled\":true,\"widgets\":[{voice}]}}]}}");
+
+        var asText = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
+        Assert.Equal(403, asText.Status);
+        Assert.Equal(0, OutboundRequestCount);
+
+        var asId = await Client().ProcessVoiceAsync("phone", "home/voice", "unlock", default);
+        Assert.Equal(200, asId.Status);
+        using var body = JsonDocument.Parse(_ha.RequestBody);
+        Assert.Equal("Unlock the front door", body.RootElement.GetProperty("text").GetString());
+    }
+
+    [Fact]
     public async Task NormalizesWhitespaceBeforeApplyingTheTextLimit()
     {
         Configure();
