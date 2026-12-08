@@ -137,8 +137,8 @@
   function page(element, grid, appearance = {}) {
     grid.style.gap = appearance.gap != null ? appearance.gap + 'px' : '';
     if (appearance.pagePadding != null) {
-      const n = `max(${appearance.pagePadding}px, var(--page-shift-margin, 0px))`;
-      element.style.padding = `max(${n}, env(safe-area-inset-top)) max(${n}, env(safe-area-inset-right)) max(${n}, 17px, env(safe-area-inset-bottom)) max(${n}, env(safe-area-inset-left))`;
+      const padding = (edge, min = 0) => `max(${appearance.pagePadding}px, ${min}px, env(safe-area-inset-${edge}), var(--shift-clear-${edge}, var(--page-shift-margin, 0px)))`;
+      element.style.padding = [padding('top'), padding('right'), padding('bottom', 17), padding('left')].join(' ');
     } else element.style.padding = '';
   }
   globalThis.PhoneBoxAppearance = Object.freeze({ presets, fonts, resolve, widget, page });

@@ -48,12 +48,25 @@ test('pixel shift moves the panel to its next position every 2 minutes', async (
   await expect.poll(() => shift(page)).toBe('2px 1px');
 });
 
+test('hidden page navigation keeps the usual padding with pixel shift enabled', async ({ page }) => {
+  await show(page, { pixelShift: true, pixelShiftDistance: 8, pageBar: 'hidden' });
+  await expect(page.locator('#dots')).toBeHidden();
+  await expect(page.locator('#pager .page').first()).toHaveCSS('padding-bottom', '17px');
+});
+
 for (const controls of [
+  { controlsSide: 'none' },
+  { controlsTop: true },
+  { controlsTop: true, theme: 'neumorphism' },
   { controlsSide: 'left' },
+  { controlsSide: 'right', appearance: { pagePadding: 0 } },
   { pageBar: 'bar', pageBarSide: 'bottom' },
   { pageBar: 'bar', pageBarSide: 'right', appearance: { pagePadding: 0 } },
 ]) {
-  test(`8 px stays on screen with ${controls.pageBarSide ? `a ${controls.pageBarSide} bar` : 'left dots'}`, async ({ page }) => {
+  const navigation = controls.pageBarSide ? `${controls.pageBarSide} bar`
+    : `${controls.controlsTop ? 'top' : controls.controlsSide === 'none' ? 'bottom' : controls.controlsSide} dots`;
+  const theme = controls.theme ? ` with the ${controls.theme} theme` : '';
+  test(`8 px leaves room for the ${navigation}${theme}`, async ({ page }) => {
     await show(page, { pixelShift: true, pixelShiftDistance: 8, ...controls });
     await expect(page.locator('body')).toHaveClass(/shifted/);
     await page.addStyleTag({ content: '#pager > .page > .grid { transition: none !important }' });
@@ -75,6 +88,10 @@ for (const controls of [
       const [tile, ...buttons] = await bounds();
       farthest = Math.max(farthest, Math.abs(tile.x - initialTile.x), Math.abs(tile.y - initialTile.y));
       expect(buttons).toEqual(initialControls);
+      const [nav] = buttons;
+      const overlapX = Math.min(tile.right, nav.right) - Math.max(tile.x, nav.x);
+      const overlapY = Math.min(tile.bottom, nav.bottom) - Math.max(tile.y, nav.y);
+      expect(Math.min(overlapX, overlapY), `navigation clearance at step ${step}`).toBeLessThanOrEqual(0);
       for (const { x, y, right, bottom } of [tile, ...buttons]) {
         expect(x).toBeGreaterThanOrEqual(0);
         expect(y).toBeGreaterThanOrEqual(0);

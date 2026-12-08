@@ -120,7 +120,8 @@ button { font: inherit; color: inherit; background: none; border: 0; }
   position: relative;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  padding: 10px var(--pad-r) 17px var(--pad-l);
+  padding: max(10px, var(--shift-clear-top, 0px)) var(--pad-r)
+    max(17px, var(--shift-clear-bottom, 0px)) var(--pad-l);
 }
 .grid {
   height: 100%;
@@ -2072,6 +2073,20 @@ body.torch-screen #torch { background: #fff; color: #9ca3af; }
    night clock drifts; with idle dim a dark layer covers the panel until it is touched. */
 /* Default page padding is already large enough; custom page padding can be zero. */
 body.shifted { --page-shift-margin: var(--shift-distance, 2px); }
+/* The dots stay fixed. Leave room for their hit targets plus the maximum travel towards them.
+   A docked bar already has a separate strip; the page margin there only needs to contain the shift. */
+body.shifted:not(.pagebar-docked, .dots-hidden, .controls-top, .controls-left, .controls-right):has(> #dots:not([hidden])) {
+  --shift-clear-bottom: calc(30px + var(--page-shift-margin));
+}
+body.shifted.controls-top:not(.pagebar-docked, .dots-hidden):has(> #dots:not([hidden])) {
+  --shift-clear-top: calc(30px + var(--page-shift-margin));
+}
+body.shifted.controls-left:not(.pagebar-docked, .dots-hidden):has(> #dots:not([hidden])) {
+  --shift-clear-left: calc(env(safe-area-inset-left) + 28px + var(--page-shift-margin));
+}
+body.shifted.controls-right:not(.pagebar-docked, .dots-hidden):has(> #dots:not([hidden])) {
+  --shift-clear-right: calc(env(safe-area-inset-right) + 28px + var(--page-shift-margin));
+}
 /* Move widgets inside the page margins and keep the navigation and permission controls in place. */
 body.shifted #pager > .page > .grid { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
 body.shifted #night > * { transform: translate(var(--night-x, 0), var(--night-y, 0)); transition: transform 3s ease; }
@@ -2349,7 +2364,7 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 body.controls-top #dots { bottom: auto; top: 0; }
 body.controls-top #ptitle { top: 34px; }
 /* the space the dots need moves from the bottom to the top */
-body.controls-top .page { padding-top: 17px; padding-bottom: 10px; }
+body.controls-top .page { padding-top: max(17px, var(--shift-clear-top, 0px)); padding-bottom: 10px; }
 /* the header stays first; the buttons come right after it, above the request */
 body.controls-top .ap-head { order: -2; }
 body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
@@ -2368,8 +2383,8 @@ body.controls-right #dots.dots-vertical { left: auto; right: env(safe-area-inset
 #dots.dots-vertical .page-pause { margin: 0; }
 #dots.dots-vertical .page-pause::before { top: 0; right: -2px; bottom: -4px; left: -2px; }
 /* the space the dots need moves from the bottom to that side (a docked page bar has its own strip) */
-body.controls-left:not(.pagebar-docked):not(.dots-hidden) .page { padding-left: max(26px, calc(env(safe-area-inset-left) + 26px)); padding-bottom: 10px; }
-body.controls-right:not(.pagebar-docked):not(.dots-hidden) .page { padding-right: max(26px, calc(env(safe-area-inset-right) + 26px)); padding-bottom: 10px; }
+body.controls-left:not(.pagebar-docked):not(.dots-hidden) .page { padding-left: max(calc(env(safe-area-inset-left) + 26px), var(--shift-clear-left, 0px)); padding-bottom: 10px; }
+body.controls-right:not(.pagebar-docked):not(.dots-hidden) .page { padding-right: max(calc(env(safe-area-inset-right) + 26px), var(--shift-clear-right, 0px)); padding-bottom: 10px; }
 /* the prompt's buttons get a column of their own beside the request */
 body.controls-left .ap-card, body.controls-right .ap-card { --ap-col: clamp(88px, 24vw, 160px); position: relative; }
 body.controls-left .ap-card { padding-left: calc(var(--ap-col) + 30px); }
