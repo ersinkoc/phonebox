@@ -66,13 +66,14 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   const first = (list) => list?.find(has);
   const frames = (a) => {
     let e = loaded.get(a);
-    if (e && e.failedUntil && Date.now() >= e.failedUntil) { loaded.delete(a); e = null; }   // time to try again
+    let again = false;
+    if (e && e.failedUntil && Date.now() >= e.failedUntil) { loaded.delete(a); e = null; again = true; }   // time to try again
     if (e) { loaded.delete(a); loaded.set(a, e); return e.frames; }
     const m = pet.anims[a];
     e = { frames: null, pixels: m.px * m.count, ctl: window.AbortController ? new AbortController() : null };
     loaded.set(a, e);
     const url = (i) => `${API}/pets/${encodeURIComponent(name)}/${encodeURIComponent(`${a}_${i * m.step}.png`)}?v=${encodeURIComponent(pet.v)}`;
-    Promise.allSettled(Array.from({ length: m.count }, (_, i) => fetch(url(i), { headers: PANEL_HEADERS, signal: e.ctl?.signal })
+    Promise.allSettled(Array.from({ length: m.count }, (_, i) => fetch(url(i), { headers: PANEL_HEADERS, signal: e.ctl?.signal, cache: again ? 'reload' : 'default' })
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
       .then((b) => (window.createImageBitmap ? createImageBitmap(b) : new Promise((ok, no) => {
         const img = new Image(), src = URL.createObjectURL(b);

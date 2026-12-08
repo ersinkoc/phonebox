@@ -23,12 +23,12 @@ public static partial class PetSprites
     /// hundreds of megabytes.</summary>
     public const int MaxSide = 2048;
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,39}$")]
+    [GeneratedRegex(@"^[a-z0-9][a-z0-9_-]{0,39}\z")]   // \z: "$" would let a final line break through
     private static partial Regex PetName();
 
     // animation names are lower case with dashes; the frame number follows the last underscore
     // (no leading zeros: the panel asks for idle_1.png, never idle_01.png)
-    [GeneratedRegex(@"^([a-z0-9][a-z0-9-]{0,39})_(0|[1-9]\d{0,2})\.png$")]
+    [GeneratedRegex(@"^([a-z0-9][a-z0-9-]{0,39})_(0|[1-9]\d{0,2})\.png\z")]
     private static partial Regex FrameFile();
 
     public static bool ValidName(string? name) => name != null && PetName().IsMatch(name);

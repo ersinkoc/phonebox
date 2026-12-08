@@ -121,6 +121,17 @@ public sealed class PetSpritesTests : IDisposable
     }
 
     [Fact]
+    public void A_name_ending_in_a_line_break_is_not_a_frame()
+    {
+        Frame("cat", "idle_0.png");
+        if (OperatingSystem.IsWindows()) return;   // no such file names there
+        Frame("cat", "wave_0.png\n");
+        var anims = Json(PetSprites.Manifest(_dir, "cat")!).GetProperty("anims");
+        Assert.False(anims.TryGetProperty("wave", out _));
+        Assert.False(PetSprites.ValidName("cat\n"));
+    }
+
+    [Fact]
     public void A_bad_anchor_in_pet_json_falls_back_to_the_bottom()
     {
         Frame("cat", "idle_0.png");
