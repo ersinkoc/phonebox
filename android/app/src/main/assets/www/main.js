@@ -1216,8 +1216,9 @@ const PLAY_HOLD_MS = 2500;
 export function tapPlayPause() {
   if (!media) return 0;
   const now = performance.now();
-  // what the player last reported, its state and its position: a tap during a hold keeps the one the hold has
-  const real = media.playHold > now && media.playReal ? media.playReal : { playing: !!media.playing, posMs: media.posMs, at: media.at };
+  // what the player last reported, its state and its position: a tap while a hold is pending keeps the one the hold
+  // has, also just after its deadline (it is cleared 50 ms later), so a tapped state is never taken for a reported one
+  const real = media.playHold && media.playReal ? media.playReal : { playing: !!media.playing, posMs: media.posMs, at: media.at };
   media.posMs = mediaPosMs(media, now);
   media.playing = !media.playing;
   media.at = now;
@@ -1232,6 +1233,7 @@ export function endPlayHold(hold) {
   if (!hold || media?.playHold !== hold) return;
   media.playHold = 0;
   const real = media.playReal;
+  media.playReal = null;
   if (real) {
     // counted from the player's own report, not from the tapped state: a paused song stays where it paused
     const now = performance.now();

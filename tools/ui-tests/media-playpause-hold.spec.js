@@ -164,6 +164,34 @@ test('when the hold ends the song is back where the player said it was, not coun
   expect(await position()).toBe(pos); // and it stays there: the song is paused
 });
 
+test('a tap just after the hold ran out, before it was cleared, keeps what the player reported', async ({ page }) => {
+  // the phone's own player: no answer and no reading, so only the reported state from before the taps is known
+  await apply(page, track(false));
+  const playing = () => page.evaluate(async () => (await import('/panel/main.js')).media.playing);
+  await page.evaluate(async () => (await import('/panel/main.js')).tapPlayPause()); // Play, ignored
+  expect(await playing()).toBe(true);
+  await page.clock.runFor(2520); // past the 2.5 s deadline, before the hold is cleared at 2.55 s
+  await page.evaluate(async () => (await import('/panel/main.js')).tapPlayPause()); // Pause, ignored too
+  expect(await playing()).toBe(false);
+  await page.clock.runFor(3000); // both holds end
+  expect(await playing()).toBe(false); // the player never left paused
+});
+
+test('a seek during the hold is kept when the hold ends', async ({ page }) => {
+  const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
+  await apply(page, track(false, { posMs: 30000 }));
+  await reply(page, { media: track(false, { posMs: 30000 }) }); // the player ignored Play: still paused at 0:30
+  await tap(page);
+  await page.clock.runFor(500);
+  await widget(page).locator('.bar').focus();
+  await page.keyboard.press('Home'); // back to the start of the song
+  await page.clock.runFor(400); // the keyboard seek is sent after 350 ms
+  await page.clock.runFor(3000); // the play/pause hold ends
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+  const pos = await position();
+  expect(pos).toBeLessThan(100); // at the start, where it was moved to, not back at 0:30
+});
+
 test('two quick taps that both fail show the state the player is really in', async ({ page }) => {
   await apply(page, track(true));
   await page.evaluate(() => { window.__reply = 'fail'; window.__failAfter = 500; });

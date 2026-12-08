@@ -342,6 +342,8 @@ W.media = {
       haptic();
       // the bar stays where it was put until the agent has caught up: its next samples still hold the old position
       media.posMs = ms; media.at = performance.now(); media.hold = performance.now() + 2500;
+      // a play/pause hold that is still pending ends at this position, not at the one reported before the seek
+      if (media.playHold && media.playReal) media.playReal = { ...media.playReal, posMs: ms, at: media.at };
       if (media.phone) phoneMediaControl('seek', ms);
       else api('/media/seek?ms=' + ms, 'POST').catch(() => {});
     };
