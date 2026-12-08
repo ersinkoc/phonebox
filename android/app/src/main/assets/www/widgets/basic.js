@@ -2230,26 +2230,30 @@ W.push = {
   needs: ['push', 'tick'],
   create(box, { o }) {
     const key = o.key || '';
-    let shown; // the item drawn last, null for "no data yet"; two values can share a millisecond, so not its time
+    const initialValue = typeof o.initialValue === 'string' || typeof o.initialValue === 'number'
+      ? String(o.initialValue).trim() : '';
+    let shown; // the item drawn last, or null while missing; two values can share a millisecond, so not its time
     const render = () => {
-      const item = Object.prototype.hasOwnProperty.call(D.push, key) ? D.push[key] : null; // not Object.prototype for "__proto__"
-      if (!item) {
-        if (shown === null) return;
-        shown = null;
+      const item = Object.prototype.hasOwnProperty.call(D.push, key) ? (D.push[key] ?? null) : null; // not Object.prototype for "__proto__"
+      if (item === shown) {
+        const ageEl = box.querySelector('.push-age');
+        if (ageEl) ageEl.textContent = ago(item.at);
+        return;
+      }
+      shown = item;
+      if (!item && initialValue === '') {
         box.style.removeProperty('--c');
         box.replaceChildren(h('div', 'w-title', o.title || key), h('div', 'push-empty', t('w.noDataYet'), h('code', null, `POST /api/push/${key}`)));
         return;
       }
-      const ageEl = box.querySelector('.push-age');
-      if (item === shown) { if (ageEl) ageEl.textContent = ago(item.at); return; }
-      shown = item;
-      const v = pushView(item);
+      const v = item ? pushView(item) : { value: initialValue };
       const lvl = levelOf(v);
       const c = v.color || LEVEL_COLOR[lvl] || '';
       if (c) box.style.setProperty('--c', c); else box.style.removeProperty('--c');
       const unit = v.unit ?? o.unit ?? '';
       const style = o.style && o.style !== 'auto' ? o.style : v.items ? 'list' : 'big';
-      const title = h('div', 'w-title', v.icon ? rich(v.icon + ' ') : '', o.title || v.title || key, h('span', 'push-age w-sub', ago(item.at)));
+      const title = h('div', 'w-title', v.icon ? rich(v.icon + ' ') : '', o.title || v.title || key,
+        item ? h('span', 'push-age w-sub', ago(item.at)) : null);
       let body;
       if (style === 'list') {
         const items = v.items || (v.value != null ? [v.value] : []);
