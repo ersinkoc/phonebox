@@ -43,6 +43,8 @@ public sealed class AgentConfig
     public NightConfig Night { get; set; } = new();
     public DisplayConfig Display { get; set; } = new();
     public LanConfig Lan { get; set; } = new();
+    /// <summary>Settings › Phone connection › Wi-Fi ADB: connect remembered phones again by themselves.</summary>
+    public WifiAdbConfig WifiAdb { get; set; } = new();
     public UpdateConfig Updates { get; set; } = new();
     public ClaudeConfig Claude { get; set; } = new();
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
@@ -473,6 +475,15 @@ public sealed class DisplayConfig
     public int RotationSec { get; set; } = 15;
     /// <summary>Page ids to rotate through, in order; null or empty = every enabled page.</summary>
     public List<string>? RotationPages { get; set; }
+}
+
+public sealed class WifiAdbConfig
+{
+    /// <summary>
+    /// Connect the phones remembered by a manual Wi-Fi ADB Connect again when they drop off, finding a changed port through
+    /// adb's mDNS list (see <see cref="AdbAutoConnect"/>). Does nothing until a phone is remembered.
+    /// </summary>
+    public bool AutoConnect { get; set; } = true;
 }
 
 public sealed class LanConfig
@@ -1344,6 +1355,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
         c.Lan ??= new();
+        c.WifiAdb ??= new();
         c.Updates ??= new();
         c.Ping ??= new();
         c.Ping.Host = c.Ping.Host?.Trim() ?? "";

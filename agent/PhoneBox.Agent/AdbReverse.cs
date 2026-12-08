@@ -10,7 +10,7 @@ namespace PhoneBox.Agent;
 /// (unless Settings › Display › open on connect is off).
 /// </summary>
 public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEndpoint? endpoint = null, UsbLink? usb = null,
-    IHostApplicationLifetime? lifetime = null) : BackgroundService
+    IHostApplicationLifetime? lifetime = null, AdbAutoConnect? auto = null) : BackgroundService
 {
     public const string PanelActivity = "net.oxog.phonebox.deskpanel/.MainActivity";
     private const string HomeAlias = "net.oxog.phonebox.deskpanel/.HomeAlias";
@@ -45,6 +45,11 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     private string _lastState = "";
     private volatile string[] _devices = [];
     private volatile string[] _all = [];
+    private volatile string[] _unauthorized = [];
+    // adb serial -> the phone's own serial number (ro.serialno), read once per connection, only while phones are
+    // remembered for Wi-Fi ADB (see AdbAutoConnect): it ties a phone's USB and Wi-Fi serials together
+    private readonly Dictionary<string, string> _hw = [];
+    private volatile IReadOnlyDictionary<string, string> _hwView = new Dictionary<string, string>();
 
     public bool Connected => _devices.Length > 0;
     /// <summary>Why the phone is missing from adb although it reports in over Wi-Fi (see <see cref="UsbDoctor"/>), or null.</summary>
@@ -55,6 +60,15 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     public string[] DeviceList => _devices;
     /// <summary>All attached devices, before the deviceSerial filter (for the settings page).</summary>
     public string[] AllDevices => _all;
+    /// <summary>Attached devices that haven't accepted this computer's adb key yet ("unauthorized"), for the settings page.</summary>
+    public string[] Unauthorized => _unauthorized;
+
+    /// <summary>The Wi-Fi ADB serials adb has for the phone with this serial number (to disconnect them).</summary>
+    internal string[] NetworkSerialsOf(string hwSerial)
+    {
+        var hw = _hwView;
+        return _all.Where(s => AgentConfig.IsNetworkSerial(s) && hw.TryGetValue(s, out var h) && h == hwSerial).ToArray();
+    }
     public event Action? StateChanged;
 
     /// <summary>
@@ -710,20 +724,24 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         }
         if (_restarted) { _restarted = false; log.LogInformation("adb server answers again after the restart"); }
         _watchdog.Answered();
-        var devices = listed
+        var entries = listed
             .Split('\n').Skip(1)
             .Select(l => l.Trim().Split('\t'))
-            .Where(p => p.Length == 2 && p[1] == "device")
-            .Select(p => p[0])
+            .Where(p => p.Length == 2 && p[0].Length > 0)
+            .Select(p => (Serial: p[0], State: p[1]))
             .ToArray();
+        var devices = entries.Where(e => e.State == "device").Select(e => e.Serial).ToArray();
         _all = devices;
         usb?.Attached(devices); // before Retain below drops an unchosen Wireless-debugging phone's key
+        _unauthorized = entries.Where(e => e.State == "unauthorized").Select(e => e.Serial).ToArray();
+        await ReadHwSerialsAsync(adb, devices, ct);
         foreach (var gone in _setHere.Keys.Except(devices).ToList()) _setHere.Remove(gone); // unplugged: adb dropped its rule
         var settings = cfg.Get();
         var serial = settings.DeviceSerial;
         var ignored = devices.Where(d => settings.IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)
             && (_setHere.ContainsKey(d) || _reverseSet.Contains(d) || _pending.Contains(d))).ToArray();
-        devices = devices.Where(settings.UsesUsbDevice).ToArray();
+        devices = AdbAutoConnect.Choose(devices, settings, _hwView, auto?.Phones ?? []);
+        if (!_stopping) auto?.Tick(adb, entries, _hwView, _rounds?.Token ?? ct);
 
         SetDevices(devices);
         // _seen shrinks with the list here, before the empty-list return below: after an unplug the
@@ -1006,6 +1024,28 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         var changed = string.Join(",", devices) != string.Join(",", _devices);
         _devices = devices;
         if (changed) StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Reads the serial number of each newly attached device, only while Wi-Fi ADB phones are remembered (otherwise nothing
+    /// needs it, and the round runs no extra adb). A device that doesn't answer is asked again next round.
+    /// </summary>
+    private async Task ReadHwSerialsAsync(string adb, string[] devices, CancellationToken ct)
+    {
+        foreach (var gone in _hw.Keys.Except(devices).ToList()) _hw.Remove(gone);
+        if (auto?.HasPhones == true)
+        {
+            foreach (var d in devices.Where(d => !_hw.ContainsKey(d)))
+            {
+                try
+                {
+                    var serial = (await Adb(adb, ["-s", d, "shell", "getprop", "ro.serialno"], ct, anyExit: true)).Trim();
+                    if (AdbAutoConnect.IsHwSerial(serial)) _hw[d] = serial;
+                }
+                catch (Exception ex) when (ex is IOException or TimeoutException) { }
+            }
+        }
+        _hwView = new Dictionary<string, string>(_hw);
     }
 
     private void Report(string state)
