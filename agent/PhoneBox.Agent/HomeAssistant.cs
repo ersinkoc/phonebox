@@ -88,6 +88,7 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
     public const int VoiceMaxReplyChars = 4000;
     public const int VoiceMaxResponseBytes = 64 * 1024;
     public const int VoiceTimeoutSeconds = 30;
+    internal TimeSpan VoiceTimeout { get; set; } = TimeSpan.FromSeconds(VoiceTimeoutSeconds);
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private static readonly HttpClient VoiceHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
@@ -170,7 +171,7 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
             req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(VoiceTimeoutSeconds));
+            timeout.CancelAfter(VoiceTimeout);
             using var res = await SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!res.IsSuccessStatusCode)
                 return new((int)res.StatusCode, $"Home Assistant answered {(int)res.StatusCode}", ErrorCode: "status");

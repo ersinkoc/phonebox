@@ -366,8 +366,10 @@ public sealed class HomeAssistantConversationTests : IDisposable
 
         try
         {
-            var result = await Client().ProcessVoiceAsync("phone", "home/voice", "stalled-request", default)
-                .WaitAsync(TimeSpan.FromSeconds(HomeAssistant.VoiceTimeoutSeconds + 5));
+            var ha = Client();
+            ha.VoiceTimeout = TimeSpan.FromMilliseconds(50);
+            var result = await ha.ProcessVoiceAsync("phone", "home/voice", "stalled-request", default)
+                .WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(504, result.Status);
             Assert.Equal("Home Assistant did not answer", result.Error);
             Assert.Equal("timeout", result.ErrorCode);
@@ -380,6 +382,48 @@ public sealed class HomeAssistantConversationTests : IDisposable
         {
             _ha.HoldResponse?.TrySetResult();
         }
+    }
+
+    [Fact]
+    public async Task ACallerCancellationIsPropagatedInsteadOfMappedAsAHomeAssistantTimeout()
+    {
+        Configure();
+        _ha.HoldResponse = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var caller = new CancellationTokenSource();
+
+        try
+        {
+            var task = Client().ProcessVoiceAsync("phone", "home/voice", "cancelled-request", caller.Token);
+            caller.CancelAfter(TimeSpan.FromMilliseconds(50));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                task.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            _ha.HoldResponse?.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task AResponseArrivingBeforeTheVoiceDeadlineStillSucceeds()
+    {
+        Configure();
+        _ha.Reply = "The kitchen light is on.";
+        var ha = Client();
+        ha.VoiceTimeout = TimeSpan.FromMilliseconds(500);
+        var send = ha.SendAsync;
+        ha.SendAsync = async (request, completion, ct) =>
+        {
+            await Task.Delay(50, ct);
+            return await send(request, completion, ct);
+        };
+
+        var result = await ha.ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(200, result.Status);
+        Assert.Null(result.Error);
+        Assert.Equal("The kitchen light is on.", result.Reply);
     }
 
     [Fact]

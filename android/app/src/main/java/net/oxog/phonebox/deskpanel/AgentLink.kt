@@ -621,7 +621,7 @@ class AgentLink(private val context: Context) {
         if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
         if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
         // A workflow or service restart can take longer than a state poll.
-        c.readTimeout = if (controlPost) 30000 else readTimeout
+        c.readTimeout = postReadTimeout(c.url.path, readTimeout, controlPost)
         c.useCaches = false
         if (method == "POST") {
             c.doOutput = true
@@ -1018,8 +1018,13 @@ class AgentLink(private val context: Context) {
         const val REQUEST_READ_TIMEOUT = 4000
         /** The longest wait an ordinary panel request can ask for (see [panelReadTimeout]). */
         const val MAX_REQUEST_READ_TIMEOUT = 20_000
-        /** Home Assistant voice requests keep the validated 30-second conversation deadline. */
-        const val VOICE_REQUEST_READ_TIMEOUT = 30_000
+        /** Home Assistant voice requests give the widget 40 seconds to receive the complete response. */
+        const val VOICE_REQUEST_READ_TIMEOUT = 40_000
+
+        internal fun postReadTimeout(path: String, readTimeout: Int, controlPost: Boolean): Int {
+            val voice = path.substringBefore('?') == "/api/conversation/process"
+            return if (voice) readTimeout else if (controlPost) 30000 else readTimeout
+        }
 
         /**
          * The read timeout for a panel request: the deadline its `api()` call gives itself (X-PhoneBox-Timeout, in

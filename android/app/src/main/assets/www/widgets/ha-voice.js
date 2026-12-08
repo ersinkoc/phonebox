@@ -4,6 +4,7 @@ import { dictationErrors, dictationSessions } from './dictation-session.js';
 
 // Tap-to-talk for Home Assistant: the existing Android Dictation recognizer provides one-shot STT.
 const MAX_CHARS = 1000;
+const VOICE_REQUEST_TIMEOUT_MS = 40_000;
 const haVoiceSpeechHandlers = new Set();
 let haVoiceSpeechOwner = null;
 window.onHaVoiceSpeechChanged = (active) => {
@@ -103,13 +104,17 @@ W['ha-voice'] = {
       refreshWatch();
       const ctl = new AbortController();
       activeController = ctl;
-      const timer = setTimeout(() => ctl.abort(), 30_000);
+      let deadlineExpired = false;
+      const timer = setTimeout(() => {
+        deadlineExpired = true;
+        ctl.abort();
+      }, VOICE_REQUEST_TIMEOUT_MS);
       let body = null;
       let responseStatus = 0;
       try {
         const r = await fetch(`${API}/conversation/process?${wq}&text=${query}`, {
           method: 'POST', cache: 'no-store', signal: ctl.signal,
-          headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': '30000' },
+          headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(VOICE_REQUEST_TIMEOUT_MS) },
         });
         responseStatus = r.status;
         try { body = await r.json(); } catch (_) {}
@@ -149,7 +154,7 @@ W['ha-voice'] = {
         if (alive && visible() && generation === requestGeneration) {
           const errorCode = body?.errorCode;
           let message = '';
-          if (e?.name === 'AbortError') message = t('w.haVoice.timeout');
+          if (e?.name === 'AbortError' && deadlineExpired) message = t('w.haVoice.timeout');
           else if (errorCode === 'status') message = t('w.haVoice.status', { status: body?.status || responseStatus || '—' });
           else if (errorCode) {
             const key = ({

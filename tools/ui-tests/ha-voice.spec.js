@@ -1,23 +1,33 @@
 const { test, expect } = require('@playwright/test');
 
-async function stubConversation(page, { status = 200, reply = null, error = null, delay = 0, hold = false } = {}) {
-  await page.evaluate(({ status, reply, error, delay, hold }) => {
+async function stubConversation(page, { status = 200, reply = null, error = null, errorCode = null, delay = 0, hold = false } = {}) {
+  await page.evaluate(({ status, reply, error, errorCode, delay, hold }) => {
     window.__haVoiceReleaseResponse = null;
     const realFetch = window.fetch;
     window.__haVoiceFetches = [];
     window.fetch = (url, init) => {
       const text = String(url);
       if (!text.includes('/conversation/process')) return realFetch(url, init);
-      window.__haVoiceFetches.push({ url: text, method: init?.method || 'GET' });
-      const body = error !== null ? { error } : { ok: true, reply };
+      window.__haVoiceFetches.push({
+        url: text,
+        method: init?.method || 'GET',
+        timeout: init?.headers?.['X-PhoneBox-Timeout'] || null,
+      });
+      const body = error !== null ? { error, ...(errorCode ? { errorCode } : {}) } : { ok: true, reply };
       const respond = () => new Response(JSON.stringify(body), {
         status,
         headers: { 'Content-Type': 'application/json' },
       });
-      if (hold) return new Promise((resolve) => { window.__haVoiceReleaseResponse = () => resolve(respond()); });
+      if (hold) return new Promise((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          window.__haVoiceFetchAborted = true;
+          reject(new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+        window.__haVoiceReleaseResponse = () => resolve(respond());
+      });
       return new Promise((resolve) => setTimeout(() => resolve(respond()), delay));
     };
-  }, { status, reply, error, delay, hold });
+  }, { status, reply, error, errorCode, delay, hold });
 }
 
 async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }) {
@@ -149,6 +159,39 @@ test('HA voice sends the exact payload and shows listening, processing and reply
   expect(url.searchParams.get('widget')).toBe('test/hv');
   expect(url.searchParams.get('text')).toBe('turn on the kitchen light');
   expect(conversationRequest.method).toBe('POST');
+  expect(conversationRequest.timeout).toBe('40000');
+});
+
+test('HA voice accepts a response before the forty-second widget deadline', async ({ page }) => {
+  await page.clock.install();
+  await layout(page, { language: 'en-US', offline: false, tts: false });
+  await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
+  await stubConversation(page, { reply: 'The kitchen light is on.', hold: true });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.clock.fastForward(35_000);
+  await page.evaluate(() => window.__haVoiceReleaseResponse?.());
+
+  await expect(page.locator('#toast')).toHaveText('The kitchen light is on.');
+  await expect(page.locator('#toast')).toHaveClass(/ok/);
+  await expect(page.locator('.dc-mic')).toHaveClass(/success/);
+  expect(await page.evaluate(() => window.__haVoiceFetchAborted)).not.toBe(true);
+});
+
+test('HA voice cancels a request when the forty-second widget deadline expires', async ({ page }) => {
+  await page.clock.install();
+  await layout(page, { language: 'en-US', offline: false, tts: false });
+  await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
+  await stubConversation(page, { reply: 'Too late.', hold: true });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.clock.fastForward(40_000);
+
+  await expect(page.locator('#toast')).toHaveText('Home Assistant did not answer in time');
+  await expect(page.locator('#toast')).toHaveClass(/err/);
+  await expect.poll(() => page.evaluate(() => window.__haVoiceFetchAborted)).toBe(true);
 });
 
 test('late speech events from a previous capture cannot change a new capture', async ({ page }) => {
@@ -218,4 +261,18 @@ test('HA voice shows an Agent error without exposing a reply', async ({ page }) 
   await expect(page.locator('#toast')).toHaveClass(/err/);
   await expect(page.locator('.dc-mic')).not.toHaveClass(/success/);
   expect(await page.evaluate(() => window.__haVoiceTts)).toEqual([]);
+});
+
+test('HA voice maps a Home Assistant timeout response', async ({ page }) => {
+  await layout(page, { tts: false });
+  await stubConversation(page, {
+    status: 504,
+    error: 'Home Assistant did not answer',
+    errorCode: 'timeout',
+  });
+
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('#toast')).toHaveText('Home Assistant did not answer in time');
+  await expect(page.locator('#toast')).toHaveClass(/err/);
+  await expect(page.locator('.dc-mic')).not.toHaveClass(/success/);
 });
