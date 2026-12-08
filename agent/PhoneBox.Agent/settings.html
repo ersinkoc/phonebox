@@ -1385,6 +1385,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zh-Hant.js"></script>
 <script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
+<script src="../panel/locale-zz-network-scale.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
@@ -1827,12 +1828,15 @@ function optVal(w, o) {
   // The previous Clock alignment value is an alias for the logical start.
   return w.type === 'clock' && o.key === 'align' && value === 'left' ? 'start' : value;
 }
-/** An option with showWhen {key, not} is drawn only while the widget's option <key> is not set to <not> (an option that does nothing while another is off is not offered). */
+/** An option can depend on a sibling's value (is / not) or on what's selected in a multi-choice list (includesAny). */
 function optionShown(w, d, o) {
   if (!o.showWhen) return true;
-  const driver = d.options.find((x) => x.key === o.showWhen.key);
+  const { key, is, not, includesAny } = o.showWhen;
+  const driver = d.options.find((x) => x.key === key);
   const v = driver ? optVal(w, driver) : undefined;
-  return v !== o.showWhen.not;
+  if (includesAny) return Array.isArray(v) && includesAny.some((choice) => v.includes(choice));
+  if (is !== undefined) return v === is;
+  return v !== not;
 }
 function optionLabel(w, d, o) {
   if (!o.labelWhen) return o.label;
@@ -2780,6 +2784,7 @@ function optionField(w, o, onValChange) {
       // read the stored value on every change: the inspector is not rebuilt between two ticks
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
       const optsBox = h('div', { class: 'opts' });
+      const drives = d?.options?.some((x) => x.showWhen?.key === o.key);
       const canFollow = o.key === 'providers' && FOLLOWS_SHARED.has(w.type);
       const following = () => canFollow && followsShared(w);
       let currentChoices = [...(o.choices || [])];
@@ -2794,6 +2799,7 @@ function optionField(w, o, onValChange) {
           const next = [...knownOrder, ...preservedUnknown];
           if (!next.length) { e.target.checked = true; toast(t('s.js.keepOne'), true); return; }
           set(o.key, next);
+          if (drives) renderInspector();
         } }), l)));
       };
       const withSaved = (list) => {
