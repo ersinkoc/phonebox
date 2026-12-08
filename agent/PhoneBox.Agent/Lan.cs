@@ -156,6 +156,9 @@ public static class Lan
         || path == "/api/guba"
         // the Synced lyrics widget: the playing track's lyrics (LRCLIB is asked only for a widget with its lookup on)
         || path == "/api/lyrics" || path == "/api/wallpaper" || path == "/api/font" || path == "/api/llamaswap"
+        // the Pet widget's characters: a character's frame list and its PNG frames (read-only, <config dir>/pets); the
+        // list of characters (/api/pets itself) stays local
+        || (path.StartsWithSegments("/api/pets") && path != "/api/pets" && path != "/api/pets/")
         // the MQTT widget: the connection's state, the time of its last message and a kind of error, nothing else (never the
         // broker, the user name or a topic), and its actions, sent by id (the topics and payloads are set on this computer;
         // the agent runs an action only for a widget that lists it with its control option on). The values come through the

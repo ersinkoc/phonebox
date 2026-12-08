@@ -1576,6 +1576,8 @@
     // the demo has no custom font: a config that sets customFont asks the network, where a test answers
     // (custom-font.spec.js) and the site has nothing, so the panel keeps the original font
     if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
+    // the Pet widget's characters are PNG frames on the computer: the demo has none, and the tests serve their own
+    if (url.pathname.slice(i).startsWith('/api/pets')) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
   };
 

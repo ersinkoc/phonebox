@@ -1315,6 +1315,7 @@ app.MapPost(ClaudeHook.ContinuedEndpoint, async (HttpRequest req, ApprovalStore 
     return Results.Text("");
 });
 app.MapAiActivity(Port); // Claude Code's tool calls, for the Pet widget (its own hook, off until installed)
+app.MapPetSprites(configDir); // the Pet widget's characters from PNG frames
 app.MapGet("/api/claude/hook", (ConfigStore cfg) =>
 {
     // full paths are fine here: this endpoint answers the settings page on this computer only
