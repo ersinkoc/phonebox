@@ -81,6 +81,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     internal bool UseTrackDevices { get; init; } = true;
     internal TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(4);
     internal TimeSpan TrackHandshakeTimeout { get; init; } = TimeSpan.FromSeconds(8);
+    internal TimeSpan TrackHealthInterval { get; init; } = TimeSpan.FromMinutes(1);
     internal Func<IPEndPoint?> ResolveTrackEndpoint { get; init; } = AdbServerEndpoint;
     internal Func<IPEndPoint, CancellationToken, Task<Stream>>? ConnectTrackServer { get; init; }
 
@@ -100,6 +101,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         CancellationTokenSource? trackCts = null;
         Task<string[]?>? pendingTrackRead = null;
         string[]? trackedDevices = null;
+        long validateTrackerAt = 0;
 
         async Task CloseTrackerAsync()
         {
@@ -180,6 +182,8 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                     try
                     {
                         (trackStream, trackCts, trackedDevices) = await OpenTrackerAsync(endpoint, rounds.Token);
+                        Watchdog.Answered();
+                        validateTrackerAt = Environment.TickCount64 + (long)TrackHealthInterval.TotalMilliseconds;
                     }
                     catch (TimeoutException ex)
                     {
@@ -235,7 +239,12 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                     if (await Task.WhenAny(pendingTrackRead, delayTask) == delayTask)
                     {
                         await delayTask;
-                        continue; // keep the same pending socket read for the next maintenance round
+                        // Selected phones answer maintenance calls below; a filtered cache must periodically prove the tracker still answers.
+                        if (Environment.TickCount64 >= validateTrackerAt
+                            && !Connected
+                            && !trackedDevices.Any(d => Originals.ContainsKey(d) && !StandbyOn(d)))
+                            await CloseTrackerAsync();
+                        continue;
                     }
                     delayCts.Cancel();
                     try { await delayTask; }
@@ -254,6 +263,8 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
                 if (nextDevices is not null)
                 {
+                    Watchdog.Answered();
+                    validateTrackerAt = Environment.TickCount64 + (long)TrackHealthInterval.TotalMilliseconds;
                     trackedDevices = nextDevices;
                     continue;
                 }
@@ -502,7 +513,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         _quietUntil = Environment.TickCount64 + (handoff.Until - nowUnixMs);
     }
 
-    private readonly AdbWatchdog _watchdog = new();
+    internal AdbWatchdog Watchdog { get; init; } = new();
 
     /// <summary>
     /// The adb server took the "devices" call but never answered it for a minute: it is hung (an agent that was killed
@@ -652,11 +663,11 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         {
             if (!_heldForInstall) log.LogInformation("adb server does not answer, but an app install is running: not restarting it meanwhile");
             _heldForInstall = true;
-            _watchdog.Answered(); // time spent installing doesn't count: the minute starts again after the install
+            Watchdog.Answered(); // time spent installing doesn't count: the minute starts again after the install
             return false;
         }
         _heldForInstall = false;
-        return _watchdog.Silent(now);
+        return Watchdog.Silent(now);
     }
 
     /// <summary>Finds the adb server's process (the tests replace it, so they never touch a real adb server).</summary>
@@ -1013,10 +1024,10 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                 .Where(p => p.Length == 2 && p[1] == "device")
                 .Select(p => p[0])
                 .ToArray();
+            Watchdog.Answered();
         }
         else devices = prelisted;
         if (_restarted) { _restarted = false; log.LogInformation("adb server answers again after the restart"); }
-        _watchdog.Answered();
         _all = devices;
         usb?.Attached(devices); // before Retain below drops an unchosen Wireless-debugging phone's key
         foreach (var gone in _setHere.Keys.Except(devices).ToList()) _setHere.Remove(gone); // unplugged: adb dropped its rule

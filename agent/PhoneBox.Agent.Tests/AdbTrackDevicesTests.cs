@@ -142,6 +142,34 @@ public sealed class AdbTrackDevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task AFilteredSnapshotIsRevalidatedAndAStalledRetryFeedsTheWatchdog()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([]);
+        var log = new ListLogger<AdbReverse>();
+        using var adb = Agent(fake, Endpoint(listener), deviceSerial: "OTHER", log: log,
+            healthInterval: TimeSpan.FromMilliseconds(100), handshakeTimeout: TimeSpan.FromSeconds(1),
+            watchdog: new AdbWatchdog(silentMs: 100, cooldownMs: 300_000));
+        using var stopping = new CancellationTokenSource();
+
+        await WithoutTheRealAdbServerAsync(async () =>
+        {
+            await adb.StartAsync(stopping.Token);
+            using var first = await AcceptTrackerAsync(listener);
+            await SendHandshakeAsync(first, "FAKE1\tdevice\n");
+
+            using var healthy = await AcceptTrackerAsync(listener);
+            await SendHandshakeAsync(healthy, "FAKE1\tdevice\n");
+            Assert.DoesNotContain("kill-server", Calls());
+            using var stalled = await AcceptTrackerAsync(listener);
+            await WaitUntilAsync(() => Calls().Contains("kill-server")
+                && log.Lines.Contains("adb error: ADB track-devices handshake timed out"));
+            Assert.DoesNotContain("devices", Calls());
+            await StopAsync(adb, stopping);
+        });
+    }
+
+    [Fact]
     public async Task EofKeepsTheLastSnapshotUntilTheSameDeviceReconnects()
     {
         using var listener = Listen();
@@ -335,7 +363,9 @@ public sealed class AdbTrackDevicesTests : IDisposable
         TimeSpan? handshakeTimeout = null,
         ILogger<AdbReverse>? log = null,
         Func<IPEndPoint, CancellationToken, Task<Stream>>? connectTrackServer = null,
-        string deviceSerial = "")
+        string deviceSerial = "",
+        TimeSpan? healthInterval = null,
+        AdbWatchdog? watchdog = null)
     {
         var path = Path.Combine(_dir, "config.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
@@ -350,6 +380,8 @@ public sealed class AdbTrackDevicesTests : IDisposable
         {
             PollInterval = TimeSpan.FromMilliseconds(50),
             TrackHandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2),
+            TrackHealthInterval = healthInterval ?? TimeSpan.FromMinutes(1),
+            Watchdog = watchdog ?? new(),
             ResolveTrackEndpoint = () => endpoint,
             ConnectTrackServer = connectTrackServer,
             StopBudget = TimeSpan.FromSeconds(10),
