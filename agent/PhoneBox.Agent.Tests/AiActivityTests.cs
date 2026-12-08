@@ -49,6 +49,16 @@ public sealed class AiActivityTests : IDisposable
     }
 
     [Fact]
+    public void A_failure_early_in_a_long_output_is_still_a_failure()
+    {
+        var output = "3 failed, 9 passed\n" + new string('.', 50_000);
+        var json = JsonSerializer.Serialize(new { hook_event_name = "PostToolUse", tool_name = "Bash",
+            tool_input = new { command = "pytest" }, tool_response = new { stdout = output } });
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("tests_fail", AiActivity.Decide(doc.RootElement));
+    }
+
+    [Fact]
     public void The_activity_goes_on_its_own_sessions_row_only()
     {
         Hook("""{"hook_event_name":"PreToolUse","tool_name":"Read","session_id":"a"}""", 1000);

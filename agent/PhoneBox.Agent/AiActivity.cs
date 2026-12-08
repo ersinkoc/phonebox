@@ -137,6 +137,6 @@ public static partial class AiActivity
             JsonValueKind.Object => string.Join("\n", v.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String).Select(p => p.Value.GetString())),
             _ => v.GetRawText(),
         };
-        return s.Length > 20_000 ? s[^20_000..] : s;
+        return s;   // whole: a failure summary can come well before the end of a long run (nothing of it is kept)
     }
 }
