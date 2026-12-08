@@ -37,7 +37,7 @@ export function aiActivity(sessions, results = true) {
   const all = Array.isArray(sessions) ? sessions.filter(Boolean) : [];
   // a result shows for its moment even when the turn ended right after it (unless [results] is false)
   const result = results && all.find((s) => RESULTS.has(s.activity));
-  if (result) return { act: result.activity, tool: result.tool || '', id: result.id };
+  if (result) return { act: result.activity, tool: result.tool || '', id: result.id, mark: result.activityId ?? null };
   // otherwise the busy session that moved last: its hook's activity, or else its last tool
   const busy = all.filter((s) => BUSY.has(s.status)).sort((a, b) => (b.since || 0) - (a.since || 0));
   if (!busy.length) return null;

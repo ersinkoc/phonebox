@@ -152,7 +152,7 @@ test('what the AI does: a fresh result first, then the busy session that moved l
   expect(out.tools).toEqual(['reading', 'reading', 'searching', 'thinking', 'working', 'thinking', 'thinking']);
   expect(out.reading).toEqual({ act: 'reading', tool: 'claude', id: 'claude:a' });
   expect(out.latest).toEqual({ act: 'working', tool: 'codex', id: 'codex:b' });
-  expect(out.result).toEqual({ act: 'tests_ok', tool: 'claude', id: 'claude:a' });
+  expect(out.result).toEqual({ act: 'tests_ok', tool: 'claude', id: 'claude:a', mark: null });
   expect(out.noHook).toEqual({ act: 'thinking', tool: 'claude', id: 'claude:a' });
   expect(out.idle).toBeNull();
   expect(out.none).toBeNull();
@@ -197,7 +197,10 @@ test('a result lasts its moment on this screen, even when the session list stops
     const during = r.signals.aiAct.act;
     r = readSignals({ sessions }, r.memory, 5000);   // offline, the same list: the result is over, the session still works
     const after = r.signals.aiAct.act;
-    return { first, during, after };
+    // a second result (a new mark from the agent) is a new moment
+    r = readSignals({ sessions: [{ ...sessions[0], activityId: 2 }] }, r.memory, 5500);
+    const second = r.signals.aiAct.act;
+    return { first, during, after, second };
   }));
-  expect(out).toEqual({ first: 'tests_ok', during: 'tests_ok', after: 'thinking' });
+  expect(out).toEqual({ first: 'tests_ok', during: 'tests_ok', after: 'thinking', second: 'tests_ok' });
 });

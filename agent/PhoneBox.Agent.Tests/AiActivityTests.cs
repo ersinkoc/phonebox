@@ -78,6 +78,20 @@ public sealed class AiActivityTests : IDisposable
     }
 
     [Fact]
+    public void Two_results_in_a_row_carry_different_marks()
+    {
+        const string ok = """{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"pytest"},"tool_response":{"stdout":"2 passed"},"session_id":"a"}""";
+        Hook(ok, 1000);
+        var first = AiActivity.Annotate([Row("claude:a")], 1100)[0];
+        Hook(ok, 3000);
+        var second = AiActivity.Annotate([Row("claude:a")], 3100)[0];
+        Assert.Equal("tests_ok", second.Activity);
+        Assert.NotEqual(first.ActivityId, second.ActivityId);
+        Hook("""{"hook_event_name":"PreToolUse","tool_name":"Read","session_id":"a"}""", 3000 + AiActivity.ResultMs);
+        Assert.Null(AiActivity.Annotate([Row("claude:a")], 3000 + AiActivity.ResultMs)[0].ActivityId);
+    }
+
+    [Fact]
     public void An_event_without_a_session_is_ignored()
     {
         Hook("""{"hook_event_name":"PreToolUse","tool_name":"Read"}""", 1000);

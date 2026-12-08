@@ -97,8 +97,14 @@ public static partial class AiActivity
     public static IReadOnlyList<AgentSession> Annotate(IReadOnlyList<AgentSession> rows, long now)
     {
         if (Entries.IsEmpty) return rows;
-        return rows.Select(r => r.Tool == "claude" && r.Id.StartsWith("claude:", StringComparison.Ordinal)
-            && For(r.Id["claude:".Length..], now) is { } a ? r with { Activity = a } : r).ToList();
+        return rows.Select(r =>
+        {
+            if (r.Tool != "claude" || !r.Id.StartsWith("claude:", StringComparison.Ordinal)) return r;
+            var id = r.Id["claude:".Length..];
+            if (For(id, now) is not { } a) return r;
+            // a result carries its own mark, so two results in a row are two moments on the panel
+            return r with { Activity = a, ActivityId = ResultValues.Contains(a) && Entries.TryGetValue(id, out var e) ? e.ResultAt : null };
+        }).ToList();
     }
 
     internal static void Clear() => Entries.Clear();

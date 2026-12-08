@@ -79,7 +79,7 @@ export function readSignals(raw = {}, memory = null, now = Date.now()) {
   // lost its connection keeps the last session list, and the face must not stay on it.
   let aiAct = aiActivity(list), result = null;
   if (RESULTS.has(aiAct?.act)) {
-    const key = `${aiAct.id}|${aiAct.act}`;
+    const key = `${aiAct.id}|${aiAct.act}|${aiAct.mark}`;   // a new result (a new mark) starts a new moment
     result = mem.result?.key === key ? mem.result : { key, at: now };
     if (now - result.at >= RESULT_MS) aiAct = aiActivity(list, false);
   }
