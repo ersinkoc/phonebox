@@ -108,16 +108,21 @@ internal static class HookPorts
         var old = Ports(pending).Append(last).Where(p => p != port).Distinct().Order().ToList();
         var again = kinds.Select(k => k.Name).Where(n => pending.Contains(n)).ToHashSet();
         var record = Record(old, again);
+        // until last-port names this port, the pending ports stay as they were, this one too: a start on this port
+        // that fails to write last-port is not taken as the start the hooks on it were moved at, and a later start on
+        // another port still moves them
+        var kept = Ports(pending).Union(old).Distinct().Order().ToList();
         try
         {
             // the earlier ports first: a start that ends before the hooks are moved still finds them at the next one
-            if (old.Count > 0 || again.Count > 0) WriteWhole(oldPath, record);
+            if (kept.Count > 0 || again.Count > 0) WriteWhole(oldPath, Record(kept, again));
             if (lastPort != port) WriteWhole(lastPath, port.ToString(CultureInfo.InvariantCulture));
             if (old.Count == 0 && again.Count == 0)
             {
                 File.Delete(oldPath);
                 return;
             }
+            if (kept.Count != old.Count) WriteWhole(oldPath, record);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

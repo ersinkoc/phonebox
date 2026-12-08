@@ -358,6 +358,27 @@ public sealed class HookPortsTests : IDisposable
     }
 
     [Fact]
+    public void APendingPortStaysUntilTheLastPortIsWritten()
+    {
+        // a move left half done: the agent ran on 18765, a hook still posts to 8765
+        File.WriteAllText(LastPort, "18765");
+        File.WriteAllText(OldPorts, "8765\n");
+        var file = HookFile(8765);
+        // a start on 8765 that cannot write last-port (a folder in the way) must not lose 8765 from the pending ports
+        Directory.CreateDirectory(LastPort + ".tmp");
+        Move(8765, Kind(() => [file]));
+        Assert.Equal("18765", File.ReadAllText(LastPort));
+        Assert.Equal(new[] { 8765, 18765 }, HookPorts.ReadPorts(OldPorts));
+
+        // the next start on 18765 still moves the hook on 8765
+        Directory.Delete(LastPort + ".tmp");
+        Move(18765, Kind(() => [file]));
+        Assert.Equal(new[] { 18765 }, _installs);
+        Assert.True(PostsTo(file, 18765));
+        Assert.False(File.Exists(OldPorts));
+    }
+
+    [Fact]
     public void ARecordOfWslInstallsThatCannotBeReadKeepsTheMoveToDo()
     {
         var record = Path.Combine(_dir, "claude-hook-wsl.json");
