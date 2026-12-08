@@ -1828,7 +1828,7 @@ function optVal(w, o) {
   // The previous Clock alignment value is an alias for the logical start.
   return w.type === 'clock' && o.key === 'align' && value === 'left' ? 'start' : value;
 }
-// Match the controlling option's value, or hide the field for the excluded value.
+/** An option with showWhen ({ key, is } or { key, not }) is drawn only when it applies, so an option that has no effect under another option's current value is not offered. */
 function optionShown(w, d, o) {
   if (!o.showWhen) return true;
   const driver = d.options.find((x) => x.key === o.showWhen.key);

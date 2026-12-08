@@ -38,17 +38,20 @@ test('Network Metric tiles can use a 10 KB/s minimum sparkline scale', async ({ 
   await expect(tiles).toHaveCount(2);
   await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
 
+  const resetHistory = () => page.evaluate(async () => {
+    const panel = await import('/panel/main.js');
+    panel.hist.down.length = 0;
+    panel.hist.up.length = 0;
+    panel.applyState({ ts: 9000000000000, pc: { netDownBps: 0, netUpBps: 0 } });
+  });
+
   const sample = (rate) => page.evaluate(async (rate) => {
     const panel = await import('/panel/main.js');
-    if (rate === 980) {
-      panel.hist.down.length = 0;
-      panel.hist.up.length = 0;
-      panel.applyState({ ts: 9000000000000, pc: { netDownBps: 0, netUpBps: 0 } });
-    }
     panel.applyState({ ts: 9000000000001, pc: { netDownBps: rate, netUpBps: 0 } });
   }, rate);
 
   const lastPoint = (index) => tiles.nth(index).locator('canvas').evaluate((canvas) => Number(canvas.dataset.lastPoint));
+  await resetHistory();
   await sample(980);
   await expect(tiles.nth(0).locator('.t-val')).toHaveText('980B/s');
   await expect(tiles.nth(1).locator('.t-val')).toHaveText('980B/s');
