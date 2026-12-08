@@ -75,6 +75,44 @@ public sealed class TabCameraTests : IDisposable
         Assert.Equal((503, "tab-waiting"), (feeds.Frame(null, "p/t").Status, feeds.Frame(null, "p/t").State));
     }
 
+    [Theory]
+    [InlineData("page off")]
+    [InlineData("other camera")]
+    [InlineData("widget removed")]
+    public void SavingSettingsWithoutTheWidgetStopsTheTabAtOnce(string change)
+    {
+        // without this the tab would still be wanted for KeepMs after the last request, and keep sending pictures
+        var store = Store(desktop: true);
+        using var feeds = Make(store);
+        feeds.Frame(null, "p/t");
+        Assert.Equal((200, true), feeds.PushTab("tab000001", Jpeg));
+        var settings = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(_path))!;
+        var page = settings["pages"]![0]!;
+        switch (change)
+        {
+            case "page off": // another page stays on: the settings never turn every page off
+                page["enabled"] = false;
+                settings["pages"]!.AsArray().Add(System.Text.Json.Nodes.JsonNode.Parse("""{"id":"q","title":"Q","widgets":[]}"""));
+                break;
+            case "other camera": page["widgets"]![0]!["options"]!["camera"] = "elsewhere1"; break;
+            default: page["widgets"] = new System.Text.Json.Nodes.JsonArray(); break;
+        }
+        Assert.Null(store.Save(settings.ToJsonString()));
+        feeds.SettingsSaved();
+        Assert.Equal((200, false), feeds.PushTab("tab000001", Jpeg));
+    }
+
+    [Fact]
+    public void SavingSettingsKeepsATabAWidgetStillShows()
+    {
+        var store = Store(desktop: true);
+        using var feeds = Make(store);
+        feeds.Frame(null, "p/t");
+        Assert.Null(store.Save(File.ReadAllText(_path).Replace("\"Video\"", "\"Film\"")));
+        feeds.SettingsSaved();
+        Assert.Equal((200, true), feeds.PushTab("tab000001", Jpeg));
+    }
+
     [Fact]
     public void TheTabStopsBeingWantedWhenTheWidgetStopsAsking()
     {

@@ -234,13 +234,17 @@ public sealed partial class CameraFeeds : IDisposable
         a.Kind == b.Kind && a.Url == b.Url && a.Transport == b.Transport && a.Fps == b.Fps;
 
     /// <summary>
-    /// The settings were saved: a camera whose address changed starts again, a removed one stops, and the screen stops at
-    /// once when its switch goes off.
+    /// The settings were saved: a camera whose address changed starts again, a removed one stops, the screen stops at
+    /// once when its switch goes off, and so does a camera no Camera widget on an enabled page shows any more (a browser
+    /// tab is then told at once that no picture is wanted, instead of a few seconds later).
     /// </summary>
     public void SettingsSaved()
     {
-        var cameras = _config.Get().Cameras;
-        var sources = cameras.Sources.Where(s => !ShowsComputer(s.Kind) || cameras.Desktop).ToDictionary(s => s.Id, StringComparer.Ordinal);
+        var cfg = _config.Get();
+        var cameras = cfg.Cameras;
+        var shown = PanelWidgets.OnEnabledPages(cfg, WidgetType).Select(w => w.Str("camera")).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var sources = cameras.Sources.Where(s => (!ShowsComputer(s.Kind) || cameras.Desktop) && shown.Contains(s.Id))
+            .ToDictionary(s => s.Id, StringComparer.Ordinal);
         List<ICameraRun> stop = [];
         lock (_gate)
         {

@@ -135,8 +135,9 @@ To show **one browser tab** instead of the whole screen (a video playing behind 
 **Add a browser tab** in the same card, save, and pick it in the widget. Then press **Share a tab…** on its row: a
 PhoneBox page opens in the browser, where **Choose a tab…** brings up the browser's own sharing prompt (Chrome or Edge,
 on any system). Drag over the preview to send only part of the tab, such as the video, or press **Use the whole tab**.
-Keep that page open; it can stay in the background. It sends pictures only while a Camera widget shows the tab, under
-the same switches and **Screen** sign as the screen, and the tab's sound keeps playing on the computer.
+Keep that page open; it can stay in the background. It sends pictures only while a Camera widget shows the tab (and
+for about 10 seconds after it leaves the phone's screen, like any camera), under the same switches and **Screen** sign
+as the screen, and the tab's sound keeps playing on the computer.
 
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds
