@@ -1916,6 +1916,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "타이머 ID (위젯에 공유)",
       "Title": "제목",
       "Title (empty = from the data)": "제목 (비어있는 = 데이터에서)",
+      "Initial value (shown before data arrives)": "초기 값 (데이터를 받기 전에 표시)",
       "Title (empty = none)": "제목 (비어 있음 = 없음)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "오늘 밤의 달은 그것의 위상에 그려진, 얼마나 밝혀지고 다음 보름달 또는 새 달입니다.",
       "Top processes": "최고의 프로세스",

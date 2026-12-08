@@ -1916,6 +1916,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "ІД таймера (спільний для всіх віджетів)",
       "Title": "Заголовок",
       "Title (empty = from the data)": "Заголовок (порожній = з даних)",
+      "Initial value (shown before data arrives)": "Початкове значення (відображається до надходження даних)",
       "Title (empty = none)": "Заголовок (порожній = немає)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "Сьогодні місяць намальований за фазою, скільки світить і наступного повного або новорічного місяця.",
       "Top processes": "Найкращі процеси",

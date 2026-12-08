@@ -1916,6 +1916,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "タイマー ID (ウィジェット間で共有)",
       "Title": "タイトル",
       "Title (empty = from the data)": "タイトル (空白 = データから)",
+      "Initial value (shown before data arrives)": "初期値（データを受信する前に表示）",
       "Title (empty = none)": "タイトル (空白 = ありません)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "今夜の月はその位相に描かれ、どれだけ明るく、次の満月または新月。",
       "Top processes": "トッププロセス",

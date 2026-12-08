@@ -1916,6 +1916,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "หมายเลขผู้ใช้ของเครื่องชั่วโมง (ใช้ร่วมกันระหว่างวิดเจ็ต)",
       "Title": "หัวเรื่อง",
       "Title (empty = from the data)": "หัวเรื่อง (ว่าง=จากข้อมูล)",
+      "Initial value (shown before data arrives)": "ค่าเริ่มต้น (แสดงก่อนที่จะได้รับข้อมูล)",
       "Title (empty = none)": "หัวเรื่อง (ว่าง=ไม่มี)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "ดวงจันทร์คืนนี้ วาดขึ้นมาตามระยะเวลาของมัน แสงไฟมากแค่ไหน และดวงจันทน์เต็มหรือใหม่",
       "Top processes": "กระบวนการที่อยู่บนสุด",

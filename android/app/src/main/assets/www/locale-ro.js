@@ -1900,6 +1900,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "ID temporizator (comun pentru widgeturi)",
       "Title": "Titlu",
       "Title (empty = from the data)": "Titlu (gol = din date)",
+      "Initial value (shown before data arrives)": "Valoare inițială (afișată până la primirea datelor)",
       "Title (empty = none)": "Titlu (gol = niciunul)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "Luna din seara aceasta, desenată în faza ei, cât din ea e luminată și următoarea lună plină sau lună nouă.",
       "Top processes": "Procese de top",

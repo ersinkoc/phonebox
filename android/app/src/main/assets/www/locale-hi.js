@@ -1916,6 +1916,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "टाइमर आईडी (विजेट्स के बीच साझा)",
       "Title": "शीर्षक",
       "Title (empty = from the data)": "शीर्षक (खाली = डाटा से)",
+      "Initial value (shown before data arrives)": "प्रारंभिक मान (डेटा आने से पहले दिखाया जाता है)",
       "Title (empty = none)": "शीर्षक (खाली = कोई नहीं)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "इसका अर्थ है कि चंद्रमा के ऊपरी भाग में सूर्य और उसके नीचे चन्द्रमा या चंद्रमा की छाया होती है।",
       "Top processes": "शीर्ष प्रक्रियाएँ",
