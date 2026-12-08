@@ -6,6 +6,9 @@ using Xunit;
 
 public sealed class UnixSystemTests
 {
+    private readonly record struct MacSwapSample(
+        string? Before, bool DirectRead, (double Used, double Total) Direct, string? After);
+
     [Fact]
     public void MacSwapUsageMatchesTheDarwinAbi() => Assert.Equal(32, Marshal.SizeOf<UnixSystem.XswUsage>());
 
@@ -39,6 +42,37 @@ public sealed class UnixSystemTests
     }
 
     [Fact]
+    public void FiveBusyMacSwapBracketsWithWrongZeroDoNotPass()
+    {
+        var samples = Enumerable.Range(0, 5).Select(i => new MacSwapSample(
+            $"total = 2048.00M used = {100 + i * 4}.00M", true, (0, 0),
+            $"total = 2048.00M used = {102 + i * 4}.00M"));
+
+        var failure = MacSwapFailure(samples);
+        Assert.NotNull(failure);
+        Assert.Contains("attempt 5", failure);
+    }
+
+    [Fact]
+    public void MacSwapComparisonAcceptsRealZeroAndMovement()
+    {
+        const double mib = 1024 * 1024;
+        Assert.Null(MacSwapFailure([new("total = 0.00M used = 0.00M", true, (0, 0),
+            "total = 0.00M used = 0.00M")]));
+        Assert.Null(MacSwapFailure([new("total = 2048.00M used = 100.00M", true, (102 * mib, 2048 * mib),
+            "total = 2048.00M used = 104.00M")]));
+    }
+
+    [Fact]
+    public void MacSwapComparisonRejectsMissingReads()
+    {
+        const string zero = "total = 0.00M used = 0.00M";
+        Assert.Contains("native read failed", MacSwapFailure([new(zero, false, default, zero)]));
+        Assert.Contains("before output missing or invalid", MacSwapFailure([new(null, true, default, zero)]));
+        Assert.Contains("after output missing or invalid", MacSwapFailure([new(zero, true, default, "sysctl failed")]));
+    }
+
+    [Fact]
     public void LiveMacMemoryAndSwapMatchTheCommandLineFallbacks()
     {
         if (!OperatingSystem.IsMacOS()) return;
@@ -58,18 +92,72 @@ public sealed class UnixSystemTests
 
         var swap = UnixSystem.Swap();
         Assert.InRange(swap.Used, 0, swap.Total);
-        const double tolerance = 1024 * 1024;
-        for (var attempt = 0; attempt < 5; attempt++)
+        IEnumerable<MacSwapSample> Samples()
         {
-            var before = UnixSystem.ParseMacSwap(Sh.Run("sysctl", "-n", "vm.swapusage"));
-            Assert.True(UnixSystem.TryReadMacSwap(out var directSwap));
-            var after = UnixSystem.ParseMacSwap(Sh.Run("sysctl", "-n", "vm.swapusage"));
-            Assert.InRange(directSwap.Used, 0, directSwap.Total);
-            if (Math.Abs(before.Used - after.Used) > tolerance || Math.Abs(before.Total - after.Total) > tolerance)
-                continue;
-            Assert.InRange(Math.Abs(directSwap.Used - before.Used), 0, tolerance);
-            Assert.InRange(Math.Abs(directSwap.Total - before.Total), 0, tolerance);
-            break;
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                var before = Sh.Run("sysctl", "-n", "vm.swapusage");
+                var directRead = UnixSystem.TryReadMacSwap(out var direct);
+                yield return new(before, directRead, direct, Sh.Run("sysctl", "-n", "vm.swapusage"));
+            }
         }
+        var failure = MacSwapFailure(Samples());
+        Assert.True(failure is null, failure);
+    }
+
+    private static string? MacSwapFailure(IEnumerable<MacSwapSample> samples)
+    {
+        const double tolerance = 1024 * 1024;
+        var failures = new List<string>();
+        var attempt = 0;
+        foreach (var sample in samples)
+        {
+            attempt++;
+            if (!sample.DirectRead)
+            {
+                failures.Add($"attempt {attempt}: native read failed");
+                continue;
+            }
+            if (!TryParseMacSwapSample(sample.Before, out var before))
+            {
+                failures.Add($"attempt {attempt}: before output missing or invalid");
+                continue;
+            }
+            if (!TryParseMacSwapSample(sample.After, out var after))
+            {
+                failures.Add($"attempt {attempt}: after output missing or invalid");
+                continue;
+            }
+            if (!Valid(sample.Direct))
+            {
+                failures.Add($"attempt {attempt}: native value was invalid");
+                continue;
+            }
+            if (Matches(sample.Direct.Used, before.Used, after.Used)
+                && Matches(sample.Direct.Total, before.Total, after.Total))
+                return null;
+            failures.Add($"attempt {attempt}: native ({sample.Direct.Used}, {sample.Direct.Total}) was outside "
+                + $"before ({before.Used}, {before.Total}) and after ({after.Used}, {after.Total})");
+        }
+        return failures.Count == 0 ? "no swap samples were collected"
+            : $"no real swap sample matched after {attempt} attempts: {string.Join("; ", failures)}";
+
+        static bool Valid((double Used, double Total) value) => double.IsFinite(value.Used)
+            && double.IsFinite(value.Total) && value.Used >= 0 && value.Total >= value.Used;
+        static bool Matches(double direct, double before, double after) => Math.Abs(before - after) <= tolerance
+            ? Math.Abs(direct - before) <= tolerance
+            : direct >= Math.Min(before, after) - tolerance && direct <= Math.Max(before, after) + tolerance;
+    }
+
+    private static bool TryParseMacSwapSample(string? text, out (double Used, double Total) swap)
+    {
+        swap = default;
+        if (string.IsNullOrWhiteSpace(text)
+            || !Regex.IsMatch(text, @"\btotal\s*=\s*\d+(?:\.\d+)?[KMGT]\b", RegexOptions.CultureInvariant)
+            || !Regex.IsMatch(text, @"\bused\s*=\s*\d+(?:\.\d+)?[KMGT]\b", RegexOptions.CultureInvariant))
+            return false;
+        swap = UnixSystem.ParseMacSwap(text);
+        return double.IsFinite(swap.Used) && double.IsFinite(swap.Total)
+            && swap.Used >= 0 && swap.Total >= swap.Used;
     }
 }
