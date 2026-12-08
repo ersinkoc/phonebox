@@ -154,8 +154,8 @@ public static class Lan
         || path.StartsWithSegments("/api/media") || path.StartsWithSegments("/api/volume") || path.StartsWithSegments("/api/quotas")
         || path == "/api/stocks" || path == "/api/stocks/minutes"
         || path == "/api/guba"
-        // Home Assistant voice is a paired-phone action. The URL and token stay on this computer; only a configured
-        // voice command id may leave the phone for the local Agent, and free-form conversation text is refused there.
+        // Home Assistant voice is a paired-phone action. The URL and token stay on this computer; recognized speech
+        // is sent to the local Agent and then to this user's Home Assistant conversation API.
         || path == "/api/conversation/process"
         // the Synced lyrics widget: the playing track's lyrics (LRCLIB is asked only for a widget with its lookup on)
         || path == "/api/lyrics" || path == "/api/wallpaper" || path == "/api/llamaswap"

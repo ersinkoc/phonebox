@@ -19,7 +19,7 @@ public sealed class StackConfigTests
     }
 
     [Fact]
-    public void HaVoiceConfiguredIdsRemainVisibleButSpokenObjectTextStaysOffThePhone()
+    public void HaVoiceOnlyExposesItsSafeOptions()
     {
         var config = Config("""
             [
@@ -29,17 +29,17 @@ public sealed class StackConfigTests
             """);
 
         var json = JsonSerializer.Serialize(config.ToPublic());
-        Assert.Contains("kitchen-light-on", json);
-        Assert.Contains("Turn on the kitchen light", json);
-        Assert.Contains("room-fan-on", json);
-        Assert.Contains("Turn on the fan", json);
-        Assert.Contains("nested-scene-id", json);
-        Assert.Contains("Turn off every light", json);
-        Assert.Contains("Turn on the nested fan", json);
+        Assert.DoesNotContain("kitchen-light-on", json);
+        Assert.DoesNotContain("Turn on the kitchen light", json);
+        Assert.DoesNotContain("room-fan-on", json);
+        Assert.DoesNotContain("Turn on the fan", json);
+        Assert.DoesNotContain("nested-scene-id", json);
+        Assert.DoesNotContain("Turn off every light", json);
+        Assert.DoesNotContain("Turn on the nested fan", json);
     }
 
     [Fact]
-    public void HaVoiceValueIsAnIdAndExplicitIdsWinOverSpokenCommandText()
+    public void HaVoiceLegacyCommandOptionsAreNotExposed()
     {
         var config = Config("""
             [
@@ -52,9 +52,9 @@ public sealed class StackConfigTests
             """);
 
         var json = JsonSerializer.Serialize(config.ToPublic());
-        Assert.Contains("living-room-on", json);
-        Assert.Contains("explicit-id", json);
-        Assert.Contains("hello", json);
+        Assert.DoesNotContain("living-room-on", json);
+        Assert.DoesNotContain("explicit-id", json);
+        Assert.DoesNotContain("hello", json);
         Assert.DoesNotContain("Turn on the living room", json);
         Assert.DoesNotContain("PRIVATE SPOKEN COMMAND", json);
         Assert.DoesNotContain("LEGACY COMMAND ONLY", json);

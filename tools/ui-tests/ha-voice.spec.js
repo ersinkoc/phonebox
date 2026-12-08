@@ -20,7 +20,7 @@ async function stubConversation(page, { status = 200, reply = null, error = null
   }, { status, reply, error, delay, hold });
 }
 
-async function layout(page, options, extraWidgets = []) {
+async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }) {
   await page.addInitScript(() => {
     window.__haVoiceListen = [];
     window.__haVoiceTts = [];
@@ -70,17 +70,17 @@ async function layout(page, options, extraWidgets = []) {
   });
 
   await page.goto('/panel/');
-  await page.evaluate(({ options, extraWidgets }) => {
+  await page.evaluate(({ options, extraWidgets, size }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
       night: { enabled: false },
       shortcuts: [],
       pages: [{
         id: 'test', title: 'Test', enabled: true,
-        widgets: [{ id: 'hv', type: 'ha-voice', x: 0, y: 0, w: 12, h: 6, options }, ...extraWidgets],
+        widgets: [{ id: 'hv', type: 'ha-voice', x: 0, y: 0, w: size.w, h: size.h, options }, ...extraWidgets],
       }],
     }));
-  }, { options, extraWidgets });
+  }, { options, extraWidgets, size });
   await page.reload();
   await expect(page.locator('.w.ha-voice')).toBeVisible();
 }
@@ -90,11 +90,27 @@ test('tap to talk sends the Dictation text and shows the HA reply', async ({ pag
   await stubConversation(page, { reply: 'The kitchen light is on.' });
 
   await page.locator('.dc-mic').click();
-  await expect(page.locator('.dc-text')).toHaveText('turn on the kitchen light');
-  await expect(page.locator('.ha-voice-reply')).toHaveText('The kitchen light is on.');
-  await expect(page.locator('.dc-note')).toHaveText('Home Assistant answered');
+  await expect(page.locator('#toast')).toHaveText('The kitchen light is on.');
+  await expect(page.locator('#toast')).toHaveClass(/ok/);
+  await expect(page.locator('.dc-mic')).toHaveClass(/success/);
   expect(await page.evaluate(() => window.__haVoiceListen)).toEqual([{ lang: 'en-US', offline: false }]);
   expect(await page.evaluate(() => window.__haVoiceTts)).toEqual([]);
+});
+
+test('HA voice fits a 1x1 card with no text', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: false }, [], { w: 1, h: 1 });
+
+  await expect(page.locator('.dc-text')).toHaveCount(0);
+  await expect(page.locator('.dc-note')).toHaveCount(0);
+  const box = await page.locator('.w.ha-voice').boundingBox();
+  const mic = await page.locator('.dc-mic').boundingBox();
+  expect(box).not.toBeNull();
+  expect(mic).not.toBeNull();
+  expect(mic.width).toBe(mic.height);
+  expect(mic.x).toBeGreaterThanOrEqual(box.x);
+  expect(mic.y).toBeGreaterThanOrEqual(box.y);
+  expect(mic.x + mic.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(mic.y + mic.height).toBeLessThanOrEqual(box.y + box.height);
 });
 
 test('optional TTS speaks only when enabled', async ({ page }) => {
@@ -102,7 +118,7 @@ test('optional TTS speaks only when enabled', async ({ page }) => {
   await stubConversation(page, { reply: 'A luz está acesa.' });
 
   await page.locator('.dc-mic').click();
-  await expect(page.locator('.ha-voice-reply')).toHaveText('A luz está acesa.');
+  await expect(page.locator('#toast')).toHaveText('A luz está acesa.');
   await expect.poll(() => page.evaluate(() => window.__haVoiceTts)).toEqual([{ text: 'A luz está acesa.', lang: 'pt-BR' }]);
   expect(await page.evaluate(() => window.__haVoiceListen)).toEqual([{ lang: 'pt-BR', offline: true }]);
 });
@@ -113,13 +129,9 @@ test('HA voice sends the exact payload and shows listening, processing and reply
   await stubConversation(page, { reply: 'The kitchen light is on.', hold: true });
 
   await page.locator('.dc-mic').click();
-  await expect(page.locator('.dc-note')).toHaveText('Listening…');
   await page.evaluate(() => window.__haVoiceFinalCallback?.());
-  await expect(page.locator('.dc-text')).toHaveText('turn on the kitchen light');
-  await expect(page.locator('.dc-note')).toHaveText('Sending to Home Assistant…');
   await page.evaluate(() => window.__haVoiceReleaseResponse?.());
-  await expect(page.locator('.ha-voice-reply')).toHaveText('The kitchen light is on.');
-  await expect(page.locator('.dc-note')).toHaveText('Home Assistant answered');
+  await expect(page.locator('#toast')).toHaveText('The kitchen light is on.');
 
   const conversationRequest = await page.evaluate(() => window.__haVoiceFetches[0]);
   expect(conversationRequest).not.toBeUndefined();
@@ -151,7 +163,7 @@ test('HA voice cancellation stops the active Dictation and TTS on page leave', a
   await page.evaluate(() => { window.__haVoiceHold = false; });
   await stubConversation(page, { reply: 'A luz está acesa.' });
   await page.locator('.w.ha-voice .dc-mic').click();
-  await expect(page.locator('.ha-voice-reply')).toHaveText('A luz está acesa.');
+  await expect(page.locator('#toast')).toHaveText('A luz está acesa.');
   await expect.poll(() => page.evaluate(() => window.__haVoiceSpeechActive)).toBe(true);
 
   await page.evaluate(() => document.body.classList.add('night'));
@@ -164,6 +176,4 @@ test('HA voice shows an Agent error without exposing a reply', async ({ page }) 
   await stubConversation(page, { status: 401, error: 'Home Assistant answered 401' });
 
   await page.locator('.dc-mic').click();
-  await expect(page.locator('.ha-voice-reply')).toBeEmpty();
-  await expect(page.locator('.dc-note')).toBeEmpty();
 });

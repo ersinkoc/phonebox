@@ -896,8 +896,8 @@ app.MapPost("/api/dictate", async (string? widget, string? text, string? key, st
     return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
 });
 
-// Home Assistant voice command (widget): the phone sends recognized text, and the Agent accepts only a configured
-// command ID before keeping the HA token here. No request body or secret is sent back; only bounded spoken reply text is returned.
+// Home Assistant voice command (widget): the phone sends recognized text, and the Agent forwards it to this user's
+// Home Assistant conversation API while keeping the HA URL and token here. Only bounded spoken reply text is returned.
 app.MapPost("/api/conversation/process", async (string? widget, HttpRequest req, HomeAssistant ha, CancellationToken ct) =>
 {
     var text = req.HttpContext.Items.TryGetValue("PhoneBox.ConversationText", out var value) ? value as string : null;

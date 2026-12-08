@@ -152,28 +152,12 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
         if (normalized.Length > VoiceMaxTextChars)
             return new(413, "the text is too long");
 
-        var clean = normalized;
-
-        var mappings = VoiceCommandMappings(w);
-        var comparisonKey = NormalizeVoiceComparisonKey(clean);
-        var conversationText = mappings
-            .FirstOrDefault(mapping => mapping.IdKey is not null
-                && string.Equals(mapping.IdKey, comparisonKey, StringComparison.Ordinal))
-            ?.Id;
-        if (conversationText is null)
-        {
-            conversationText = mappings
-                .FirstOrDefault(mapping => mapping.SpokenKey is not null
-                    && string.Equals(mapping.SpokenKey, comparisonKey, StringComparison.Ordinal))
-                ?.Id;
-        }
-        if (conversationText is null)
-            return new(400, "the recognized text is not a configured command id");
+        var conversationText = normalized;
 
         var ha = cfg.HomeAssistant;
         if (string.IsNullOrWhiteSpace(ha.Url) || string.IsNullOrWhiteSpace(ha.Token)
             || !Uri.TryCreate(ha.Url, UriKind.Absolute, out var address)
-            || address.Scheme != "https")
+            || address.Scheme is not ("http" or "https"))
             return new(400, "Set up Home Assistant in Settings › General");
 
         var language = w.Str("language")?.Trim();
@@ -181,7 +165,7 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
 
         try
         {
-            using var req = Request(HttpMethod.Post, "/api/conversation/process", ha, requireHttps: true);
+            using var req = Request(HttpMethod.Post, "/api/conversation/process", ha);
             var payload = new Dictionary<string, string?> { ["text"] = conversationText };
             if (language is { Length: > 0 }) payload["language"] = language;
             req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
@@ -251,90 +235,6 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
             }
         }
         return clean.ToString().Trim();
-    }
-
-    private sealed record VoiceCommandMapping(string Id, string IdKey, string? Spoken, string? SpokenKey);
-
-    private static IReadOnlyList<VoiceCommandMapping> VoiceCommandMappings(WidgetConfig w)
-    {
-        var mappings = new List<VoiceCommandMapping>();
-        var distinctIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var key in new[] { "commandIds", "commands" })
-        {
-            var opt = w.Opt(key);
-            if (opt is { ValueKind: JsonValueKind.Array } array)
-            {
-                foreach (var item in array.EnumerateArray())
-                    if (item.ValueKind == JsonValueKind.String)
-                    {
-                        var id = StackWidgets.PublicId(item.GetString());
-                        if (id is not null && AddVoiceCommandMapping(mappings, distinctIds, id, id))
-                            continue;
-                    }
-                    else if (item.ValueKind == JsonValueKind.Object)
-                    {
-                        var id = StackWidgets.ExtractCommandId(item);
-                        var spoken = FirstString(item, "text", "phrase", "spoken", "utterance", "label", "name");
-                        id = StackWidgets.PublicId(id);
-                        spoken = CleanOptionalVoiceText(spoken);
-                        if (id is not null) AddVoiceCommandMapping(mappings, distinctIds, id, spoken ?? id);
-                    }
-            }
-            else if (opt is { ValueKind: JsonValueKind.String } text)
-            {
-                foreach (var id in (text.GetString() ?? "").Split([',', '\n', ';'],
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    var cleanId = StackWidgets.PublicId(id);
-                    if (cleanId is not null) AddVoiceCommandMapping(mappings, distinctIds, cleanId, cleanId);
-                }
-            }
-            else if (opt is { ValueKind: JsonValueKind.Object } obj)
-            {
-                foreach (var property in obj.EnumerateObject())
-                {
-                    var spoken = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null;
-                    var id = StackWidgets.PublicId(property.Name);
-                    var cleanSpoken = CleanOptionalVoiceText(spoken);
-                    if (id is not null) AddVoiceCommandMapping(mappings, distinctIds, id, cleanSpoken ?? id);
-                }
-            }
-        }
-        return mappings.Distinct().ToArray();
-    }
-
-    private static bool AddVoiceCommandMapping(List<VoiceCommandMapping> mappings,
-        HashSet<string> distinctIds, string id, string spoken)
-    {
-        if (!distinctIds.Contains(id))
-        {
-            if (distinctIds.Count >= 64) return false;
-            distinctIds.Add(id);
-        }
-        mappings.Add(new(id, NormalizeVoiceComparisonKey(id)!,
-            spoken, NormalizeVoiceComparisonKey(spoken)));
-        return true;
-    }
-
-    private static string? NormalizeVoiceComparisonKey(string? text)
-    {
-        var clean = NormalizeVoiceText(text);
-        return clean.Length == 0 ? null : clean.ToLowerInvariant();
-    }
-
-    private static string? FirstString(JsonElement obj, params string[] names)
-    {
-        foreach (var name in names)
-            if (obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String)
-                return value.GetString();
-        return null;
-    }
-
-    private static string? CleanOptionalVoiceText(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        var clean = NormalizeVoiceText(text);
-        return clean.Length == 0 ? null : clean;
     }
 
     private async Task<byte[]?> ReadVoiceResponseBytesAsync(HttpContent content, CancellationToken ct)

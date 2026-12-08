@@ -22,8 +22,7 @@ public sealed class HomeAssistantConversationTests : IDisposable
         _store = new ConfigStore(path);
     }
 
-    private void Configure(bool enabled = true, bool hiddenForPhone = false, FakeHomeAssistant? server = null,
-        object[]? commandIds = null)
+    private void Configure(bool enabled = true, bool hiddenForPhone = false, FakeHomeAssistant? server = null, bool useHttp = false)
     {
         var voiceWidget = new
         {
@@ -36,15 +35,16 @@ public sealed class HomeAssistantConversationTests : IDisposable
             options = new
             {
                 language = "en-US",
-                tts = false,
-                commandIds = commandIds ?? new object[] { "Turn on the kitchen light", "hello", "request for server A", "request for server B", "PRIVATE SPOKEN REQUEST", "PRIVATE REQUEST" }
+                tts = false
             }
         };
         server ??= _ha;
-        var secureUrl = server.Url.Replace("http://", "https://", StringComparison.OrdinalIgnoreCase);
+        var configuredUrl = useHttp
+            ? server.Url
+            : server.Url.Replace("http://", "https://", StringComparison.OrdinalIgnoreCase);
         var error = _store.Save(JsonSerializer.Serialize(new
         {
-            homeAssistant = new { url = secureUrl, token = server.Token },
+            homeAssistant = new { url = configuredUrl, token = server.Token },
             phones = hiddenForPhone
                 ? new object[] { new { id = "phone", name = "Phone", pages = new[] { "other" } } }
                 : Array.Empty<object>(),
@@ -116,7 +116,7 @@ public sealed class HomeAssistantConversationTests : IDisposable
     [Fact]
     public async Task ProcessesTextWithTheSavedHomeAssistantTokenAndReturnsOnlySpeech()
     {
-        Configure(commandIds: ["Turn on the kitchen light"]);
+        Configure();
         _ha.Reply = "The kitchen light is on.";
 
         var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
@@ -144,69 +144,35 @@ public sealed class HomeAssistantConversationTests : IDisposable
     }
 
     [Fact]
-    public async Task RejectsTextWhenItDoesNotMatchAConfiguredCommandId()
+    public async Task SendsFreeFormTextWithoutAConfiguredCommandList()
     {
-        Configure(commandIds: ["kitchen-light-on"]);
+        Configure();
+        _ha.Reply = "The kitchen light is on.";
 
         var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn off every light and unlock the door", default);
 
-        Assert.Equal(400, result.Status);
-        Assert.Equal(0, OutboundRequestCount);
+        Assert.Equal(200, result.Status);
+        using var body = JsonDocument.Parse(_ha.RequestBody);
+        Assert.Equal("Turn off every light and unlock the door", body.RootElement.GetProperty("text").GetString());
     }
 
     [Fact]
-    public async Task PreservesAnExactOpaqueCommandIdMapping()
+    public async Task SendsUnrelatedFreeFormConversation()
     {
-        Configure(commandIds: ["kitchen-light-on"]);
-        _ha.Reply = "The kitchen light is on.";
+        Configure();
+        _ha.Reply = "I can help with that.";
 
-        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "KITCHEN-LIGHT-ON", default);
+        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "What is on my shopping list?", default);
 
         Assert.Equal(200, result.Status);
         using var body = JsonDocument.Parse(_ha.RequestBody);
-        Assert.Equal("kitchen-light-on", body.RootElement.GetProperty("text").GetString());
-    }
-
-    [Fact]
-    public async Task SpokenObjectTextMapsToItsExplicitCommandId()
-    {
-        Configure(commandIds:
-        [
-            new { id = "kitchen-light-on", text = "Turn on the kitchen light" }
-        ]);
-        _ha.Reply = "The kitchen light is on.";
-
-        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
-
-        Assert.Equal(200, result.Status);
-        using var body = JsonDocument.Parse(_ha.RequestBody);
-        Assert.Equal("kitchen-light-on", body.RootElement.GetProperty("text").GetString());
-    }
-
-    [Fact]
-    public async Task RetainsEverySpokenAliasForARepeatedId()
-    {
-        Configure(commandIds:
-        [
-            new { id = "lamp-on", text = "first phrase" },
-            new { id = "lamp-on", text = "second phrase" }
-        ]);
-        _ha.Reply = "ok";
-
-        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "second phrase", default);
-
-        Assert.Equal(200, result.Status);
-        using var body = JsonDocument.Parse(_ha.RequestBody);
-        Assert.Equal("lamp-on", body.RootElement.GetProperty("text").GetString());
+        Assert.Equal("What is on my shopping list?", body.RootElement.GetProperty("text").GetString());
     }
 
     [Fact]
     public async Task NormalizesWhitespaceBeforeApplyingTheTextLimit()
     {
-        Configure(commandIds:
-        [
-            new { id = "lamp-on", text = "turn on" }
-        ]);
+        Configure();
         _ha.Reply = "ok";
 
         var result = await Client().ProcessVoiceAsync(
@@ -214,92 +180,18 @@ public sealed class HomeAssistantConversationTests : IDisposable
 
         Assert.Equal(200, result.Status);
         using var body = JsonDocument.Parse(_ha.RequestBody);
-        Assert.Equal("lamp-on", body.RootElement.GetProperty("text").GetString());
+        Assert.Equal("turn on", body.RootElement.GetProperty("text").GetString());
     }
 
     [Fact]
     public async Task RejectsOverlongNormalizedTextInsteadOfMatchingAThousandCharacterPrefix()
     {
-        Configure(commandIds:
-        [
-            new { id = "lamp-on", text = new string('x', HomeAssistant.VoiceMaxTextChars) }
-        ]);
+        Configure();
 
         var result = await Client().ProcessVoiceAsync(
             "phone", "home/voice", new string('x', HomeAssistant.VoiceMaxTextChars + 1), default);
 
         Assert.Equal(413, result.Status);
-        Assert.Equal(0, OutboundRequestCount);
-    }
-
-    [Fact]
-    public async Task ExactIdMatchWinsOverAnEarlierSpokenPhraseMatch()
-    {
-        Configure(commandIds:
-        [
-            new { id = "kitchen-light-on", text = "Turn on the kitchen light" },
-            new { id = "Turn on the kitchen light", text = "some other phrase" }
-        ]);
-        _ha.Reply = "The kitchen light is on.";
-
-        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
-
-        Assert.Equal(200, result.Status);
-        using var body = JsonDocument.Parse(_ha.RequestBody);
-        Assert.Equal("Turn on the kitchen light", body.RootElement.GetProperty("text").GetString());
-    }
-
-    [Fact]
-    public async Task IdAndSpokenComparisonKeysUseRecognizedTextNormalization()
-    {
-        Configure(commandIds:
-        [
-            new { id = "KITCHEN  LIGHT", text = "Turn   on the kitchen" }
-        ]);
-        _ha.Reply = "ok";
-
-        var spoken = await Client().ProcessVoiceAsync("phone", "home/voice", "  Turn on   the kitchen  ", default);
-        Assert.Equal(200, spoken.Status);
-        using (var spokenBody = JsonDocument.Parse(_ha.RequestBody))
-            Assert.Equal("KITCHEN  LIGHT", spokenBody.RootElement.GetProperty("text").GetString());
-
-        var id = await Client().ProcessVoiceAsync("phone", "home/voice", " kitchen light ", default);
-        Assert.Equal(200, id.Status);
-        using var idBody = JsonDocument.Parse(_ha.RequestBody);
-        Assert.Equal("KITCHEN  LIGHT", idBody.RootElement.GetProperty("text").GetString());
-    }
-
-    [Fact]
-    public async Task RepeatedSpokenMappingsDoNotConsumeDistinctIdLimit()
-    {
-        var commandIds = Enumerable.Range(0, 70)
-            .Select(i => (object)new { command = "PRIVATE LEGACY " + i })
-            .Concat(Enumerable.Range(0, 70).Select(i => (object)new { id = "repeated-id", text = "spoken-" + i }))
-            .Concat(Enumerable.Range(0, 70).Select(i => (object)new { id = "later-id-" + i, text = "later-spoken-" + i }))
-            .ToArray();
-        Configure(commandIds: commandIds);
-        _ha.Reply = "ok";
-
-        var repeated = await Client().ProcessVoiceAsync("phone", "home/voice", "spoken-69", default);
-        Assert.Equal(200, repeated.Status);
-        using (var body = JsonDocument.Parse(_ha.RequestBody))
-            Assert.Equal("repeated-id", body.RootElement.GetProperty("text").GetString());
-
-        var later = await Client().ProcessVoiceAsync("phone", "home/voice", "later-id-62", default);
-        Assert.Equal(200, later.Status);
-        using var laterBody = JsonDocument.Parse(_ha.RequestBody);
-        Assert.Equal("later-id-62", laterBody.RootElement.GetProperty("text").GetString());
-    }
-
-    [Fact]
-    public async Task RejectsAllTextWhenThereAreNoConfiguredCommands()
-    {
-        Configure(commandIds: []);
-        _ha.Reply = "The kitchen light is on.";
-
-        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
-
-        Assert.Equal(400, result.Status);
         Assert.Equal(0, OutboundRequestCount);
     }
 
@@ -313,6 +205,21 @@ public sealed class HomeAssistantConversationTests : IDisposable
 
         File.WriteAllText(path, $"{{\"homeAssistant\":{{\"url\":\"ftp://ha.local\",\"token\":\"secret\"}},\"pages\":[{{\"id\":\"home\",\"title\":\"Home\",\"enabled\":true,\"widgets\":[{voice}]}}]}}");
         Assert.Equal(400, (await Client().ProcessVoiceAsync("phone", "home/voice", "hello", default)).Status);
+    }
+
+    [Fact]
+    public async Task AcceptsAnHttpHomeAssistantAddress()
+    {
+        Configure(useHttp: true);
+        _ha.Reply = "The kitchen light is on.";
+
+        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
+
+        Assert.Equal(200, result.Status);
+        Assert.Equal("The kitchen light is on.", result.Reply);
+        Assert.Equal("Bearer " + _ha.Token, _ha.Authorization);
+        using var body = JsonDocument.Parse(_ha.RequestBody);
+        Assert.Equal("Turn on the kitchen light", body.RootElement.GetProperty("text").GetString());
     }
 
     [Theory]

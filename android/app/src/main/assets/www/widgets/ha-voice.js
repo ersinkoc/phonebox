@@ -20,10 +20,7 @@ W['ha-voice'] = {
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     const mic = h('button', 'dc-mic', icon('mic'));
     mic.setAttribute('aria-label', t('w.haVoice.tap'));
-    const said = h('div', 'dc-text');
-    const reply = h('div', 'ha-voice-reply');
-    const note = h('div', 'dc-note', t('w.haVoice.tap'));
-    box.append(mic, said, reply, note);
+    box.append(mic);
 
     let alive = true;
     let session = 0;
@@ -33,10 +30,10 @@ W['ha-voice'] = {
     let ownsSpeech = false;
     let requestGeneration = 0;
     let activeController = null;
+    let successTimer = 0;
     const can = !!(bridge && bridge.listen && bridge.canListen);
     const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
 
-    const say = (key) => { note.textContent = key ? t(key) : ''; };
     const refreshWatch = () => {
       const active = alive && (session || processing || speechActive);
       if (active && !watch) watch = setInterval(guard, 500);
@@ -64,21 +61,16 @@ W['ha-voice'] = {
     };
     const guard = () => {
       if (visible()) { refreshWatch(); return; }
-      let changed = false;
       if (session) {
         bridge.cancelListening(session);
         endListening();
-        changed = true;
       }
       if (processing || activeController) {
         invalidateRequest();
-        changed = true;
       }
       if (speechActive) {
         stopSpeech();
-        changed = true;
       }
-      if (changed) say('w.haVoice.tap');
       refreshWatch();
     };
     const speechChanged = (active, owner) => {
@@ -97,16 +89,15 @@ W['ha-voice'] = {
     async function process(text) {
       const clean = String(text).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
         .split(/\s+/).filter(Boolean).join(' ');
-      if (!clean) { say('w.dictate.noMatch'); return; }
-      if (clean.length > MAX_CHARS) { say('w.haVoice.tooLong'); return; }
+      if (!clean) { toast(t('w.dictate.noMatch'), 'err'); return; }
+      if (clean.length > MAX_CHARS) { toast(t('w.haVoice.tooLong'), 'err'); return; }
       const query = encodeURIComponent(clean);
-      if (query.length > 12_000) { say('w.haVoice.tooLong'); return; }
+      if (query.length > 12_000) { toast(t('w.haVoice.tooLong'), 'err'); return; }
 
       invalidateRequest();
       const generation = ++requestGeneration;
       processing = true;
       refreshWatch();
-      say('w.haVoice.processing');
       const ctl = new AbortController();
       activeController = ctl;
       const timer = setTimeout(() => ctl.abort(), 30_000);
@@ -121,8 +112,12 @@ W['ha-voice'] = {
         const answer = typeof body?.reply === 'string' ? body.reply.trim() : '';
         if (!answer) throw new Error(t('w.haVoice.noReply'));
         if (alive && generation === requestGeneration) {
-          reply.textContent = answer;
-          say('w.haVoice.done');
+          toast(answer, 'ok');
+          mic.classList.remove('success');
+          void mic.offsetWidth;
+          mic.classList.add('success');
+          clearTimeout(successTimer);
+          successTimer = setTimeout(() => mic.classList.remove('success'), 900);
           if (o.tts === true && bridge?.speakHaVoice) {
             haVoiceSpeechOwner = speechChanged;
             const started = bridge.speakHaVoice(answer, String(o.language || '').trim());
@@ -139,7 +134,6 @@ W['ha-voice'] = {
         }
       } catch (e) {
         if (alive && generation === requestGeneration) {
-          say('');
           toast(e?.message || t('w.offline'), 'err');
         }
       } finally {
@@ -154,41 +148,33 @@ W['ha-voice'] = {
 
     function onSpeech(kind, text) {
       if (!alive) return;
-      if (kind === 'ready') {
-        said.textContent = '';
-        reply.textContent = '';
-        say('w.dictate.listening');
-      } else if (kind === 'partial') {
-        said.textContent = text;
-      } else if (kind === 'final') {
+      if (kind === 'final') {
         endListening();
-        said.textContent = text;
         if (text.trim()) process(text);
-        else say('w.dictate.noMatch');
+        else toast(t('w.dictate.noMatch'), 'err');
       } else if (kind === 'error') {
         endListening();
-        say(text === 'cancelled' ? 'w.haVoice.tap' : dictationErrors[text] || 'w.dictate.noMatch');
+        if (text !== 'cancelled') toast(dictationErrors[text] || t('w.dictate.noMatch'), 'err');
       }
     }
 
     mic.onclick = () => {
       haptic();
-      if (!can) { say('w.haVoice.update'); return; }
+      if (!can) { toast(t('w.haVoice.update'), 'err'); return; }
       invalidateRequest();
+      mic.classList.remove('success');
+      clearTimeout(successTimer);
       if (speechActive) stopSpeech();
       if (session) { bridge.stopListening(session); return; }
-      if (!bridge.canListen()) { say('w.dictate.unavailable'); return; }
+      if (!bridge.canListen()) { toast(t('w.dictate.unavailable'), 'err'); return; }
       session = bridge.listen(String(o.language || '').trim(), o.offline === true) || 0;
       if (!session) return;
       dictationSessions.set(session, onSpeech);
       refreshWatch();
       mic.classList.add('on');
-      said.textContent = '';
-      reply.textContent = '';
-      say('w.dictate.listening');
     };
 
-    if (!can) say('w.haVoice.update');
+    if (!can) mic.setAttribute('aria-description', t('w.haVoice.update'));
 
     return {
       update() { guard(); },
@@ -200,6 +186,7 @@ W['ha-voice'] = {
         }
         invalidateRequest();
         if (speechActive) stopSpeech();
+        clearTimeout(successTimer);
         haVoiceSpeechHandlers.delete(speechChanged);
         if (watch) clearInterval(watch);
         watch = 0;
