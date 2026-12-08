@@ -17,13 +17,16 @@ namespace PhoneBox.Agent;
 /// <param name="UntitledName">The name this row should use when no chat title is shared: a WorkBuddy
 /// workspace's display name or its folder. Kept even while titles are on, so the read-time projection can
 /// fall back to it the moment sharing is switched off, without waiting for the next two-second refresh.</param>
+/// <param name="Activity">What a Claude Code session is doing now, from its hooks (<see cref="AiActivity"/>): reading,
+/// searching, working, testing, thinking, or for a few seconds tests_ok, tests_fail or error. Null for other tools.</param>
 public sealed record AgentSession(string Id, string Tool, string Name, string Project, string Status,
     string? WaitingFor, long Since, long StartedAt, int? Pid = null,
     string? Model = null, string? Effort = null, long? TotalTokens = null, long? InputTokens = null,
     long? OutputTokens = null, long? CachedInputTokens = null, long? ReasoningTokens = null,
     long? LastInputTokens = null, long? ContextWindow = null, long? TurnStartedAt = null,
     string? Outcome = null, string? LastTool = null, string? Title = null,
-    long? Heartbeat = null, bool? Recent = null, long? CodexCompletedAt = null, string? UntitledName = null);
+    long? Heartbeat = null, bool? Recent = null, long? CodexCompletedAt = null, string? UntitledName = null,
+    string? Activity = null);
 
 /// <summary>
 /// Watches running AI coding sessions (local and read-only):
@@ -1516,7 +1519,7 @@ public static class WorkFeed
     {
         // one published read for both the rows and the progress keyed by them: two Snapshot() calls could answer
         // across a refresh, and a progress entry would then name a row this frame does not carry
-        var rows = sessions.Snapshot();
+        var rows = AiActivity.Annotate(sessions.Snapshot(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); // the Pet: what Claude Code does
         return new
         {
             sessions = rows,

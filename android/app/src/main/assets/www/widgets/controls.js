@@ -759,15 +759,25 @@ function mixerView(box,options){
   };
 }
 
+// The Listen widgets playing right now: while any plays, the page carries pb-listening (the Pet puts its headphones on)
+const listeners = new Set();
+const markListening = (owner, on) => {
+  if (on) listeners.add(owner); else listeners.delete(owner);
+  document.body.classList.toggle('pb-listening', listeners.size > 0);
+};
+
 function listening(box, key) {
   const state = h('div', 'deck-caption', t('w.listeningOff')); let ctl = null, context = null, next = 0, check = 0;
-  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); document.body.classList.remove('pb-listening'); };
+  const me = {};
+  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); markListening(me, false); };
   const toggle = button(t('w.listen'), async () => {
     if (ctl) { stop(); return; }
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio || !window.ReadableStream) throw new Error(tp('This WebView does not support live audio'));
-    context = new Audio(); await context.resume(); ctl = new AbortController(); toggle.textContent = t('w.stopListening');
-    document.body.classList.add('pb-listening');   // the Pet widget puts its headphones on
+    const mine = new Audio(); context = mine; await mine.resume();
+    if (context !== mine) return;   // stopped or destroyed while the audio was starting
+    ctl = new AbortController(); toggle.textContent = t('w.stopListening');
+    markListening(me, true);
     state.textContent = t('w.listeningOn');
     const own = ctl;
     check = setInterval(() => { const r = box.getBoundingClientRect(); if (document.hidden || r.right <= 0 || r.left >= innerWidth) stop(); }, 250);

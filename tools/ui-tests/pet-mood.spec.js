@@ -129,35 +129,33 @@ test('the quiet time counts from the last tap or the last reaction, whichever ca
   expect(out).toEqual(['free', 'free', 'sleep']);
 });
 
-test('what the AI does: Claude Code\'s hooks first, then the last tool of the other busy sessions', async ({ page }) => {
+test('what the AI does: a fresh result first, then the busy session that moved last', async ({ page }) => {
   const out = await page.goto('/panel/').then(() => page.evaluate(async () => {
-    const { aiActivity, toolActivity, RESULT_MS } = await import('/panel/widgets/pet-activity.js');
-    const now = 1_000_000;
-    const claude = { tool: 'claude', status: 'busy', since: now - 5000 };
-    const codex = { tool: 'codex', status: 'busy', since: now - 1000, lastTool: 'exec_command' };
-    const hook = (value, at = now - 100) => ({ data: { value, tool: 'claude' }, at });
+    const { aiActivity, toolActivity } = await import('/panel/widgets/pet-activity.js');
+    const claude = (activity, status = 'busy', since = 1) => ({ id: 'claude:a', tool: 'claude', status, since, activity });
+    const codex = { id: 'codex:b', tool: 'codex', status: 'busy', since: 5, lastTool: 'exec_command' };
     return {
       tools: ['Read', 'grep_search', 'WebFetch', 'update_plan', 'Edit', '', undefined].map(toolActivity),
-      reading: aiActivity([claude], hook('reading'), now),
-      // a hook from a session that is no longer busy says nothing: the other busy session speaks
-      othersOnly: aiActivity([codex], hook('reading'), now),
-      // a test result shows for a moment even after the turn ended, then it is gone
-      result: aiActivity([], hook('tests_ok'), now),
-      resultLater: aiActivity([], hook('tests_ok', now - RESULT_MS - 1), now),
-      // a result older than a moment goes back to thinking while the session works
-      afterResult: aiActivity([claude], hook('tests_fail', now - RESULT_MS - 1), now),
-      stale: aiActivity([claude], hook('reading', now - 11 * 60_000), now),
-      idle: aiActivity([{ tool: 'claude', status: 'idle' }], undefined, now),
+      // the agent puts Claude Code's activity on its row
+      reading: aiActivity([claude('reading')]),
+      // the session that moved last speaks: Codex by its last tool
+      latest: aiActivity([claude('reading', 'busy', 1), codex]),
+      // a result shows even after the turn ended, and wins over a busy session
+      result: aiActivity([claude('tests_ok', 'idle'), codex]),
+      // no activity on a busy Claude row (no hooks): thinking
+      noHook: aiActivity([claude(undefined)]),
+      // an idle session's leftover activity says nothing
+      idle: aiActivity([claude('reading', 'idle')]),
+      none: aiActivity(undefined),
     };
   }));
   expect(out.tools).toEqual(['reading', 'reading', 'searching', 'thinking', 'working', 'thinking', 'thinking']);
   expect(out.reading).toEqual({ act: 'reading', tool: 'claude' });
-  expect(out.othersOnly).toEqual({ act: 'working', tool: 'codex' });
+  expect(out.latest).toEqual({ act: 'working', tool: 'codex' });
   expect(out.result).toEqual({ act: 'tests_ok', tool: 'claude' });
-  expect(out.resultLater).toBeNull();
-  expect(out.afterResult).toEqual({ act: 'thinking', tool: 'claude' });
-  expect(out.stale).toEqual({ act: 'thinking', tool: 'claude' });
+  expect(out.noHook).toEqual({ act: 'thinking', tool: 'claude' });
   expect(out.idle).toBeNull();
+  expect(out.none).toBeNull();
 });
 
 test('listening, test results and the AI\'s activity in the priority list', async ({ page }) => {

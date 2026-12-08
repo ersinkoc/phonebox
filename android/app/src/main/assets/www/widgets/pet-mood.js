@@ -54,7 +54,7 @@ export function worstCi(prs) {
 
 /**
  * Turns what the panel knows into signals, and remembers what it needs to notice changes (a turn that ended, a CI
- * that turned green). [raw]: { sessions, activity, approvalPending, cpu, ram, gpuTemp, prs, musicPlaying, quotaMax,
+ * that turned green). [raw]: { sessions, approvalPending, cpu, ram, gpuTemp, prs, musicPlaying, quotaMax,
  * listening };
  * any of them may be missing. Returns { signals, memory }; pass memory back in on the next call.
  */
@@ -80,7 +80,7 @@ export function readSignals(raw = {}, memory = null, now = Date.now()) {
     signals: {
       aiWaiting: raw.approvalPending === true || (list || []).some((s) => s?.status === 'waiting'),
       aiBusy: (list || []).some((s) => BUSY.has(s?.status)),
-      aiAct: aiActivity(list, raw.activity, now),
+      aiAct: aiActivity(list),
       aiDoneAt,
       ciFailed: ci === 'FAILURE',
       ciPassedAt,

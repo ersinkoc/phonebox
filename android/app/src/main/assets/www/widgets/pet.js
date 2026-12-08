@@ -75,7 +75,6 @@ function rawSignals(opts) {
   if (opts.reactQuota) for (const p of quotaProviders()) for (const l of p?.limits || []) if (typeof l?.percent === 'number') quotaMax = Math.max(quotaMax ?? 0, l.percent);
   return {
     sessions: D.work ? D.work.sessions || [] : undefined,
-    activity: D.push?.['ai-activity'], // Claude Code's hooks, see pet-activity.js
     approvalPending: approvals.length > 0,
     cpu: pc?.cpu,
     ram: pc?.ramTotalGb ? (pc.ramUsedGb / pc.ramTotalGb) * 100 : undefined,
@@ -357,7 +356,6 @@ W.pet = {
 
     const needs = ['tick', 'state'];
     if (opts.reactAi || opts.reactCi) needs.push('work');
-    if (opts.reactAi) needs.push('push'); // Claude Code's activity (pet-activity.js)
     // quotas makes the panel load them; media makes the agent read the players while the pet is on screen
     if (opts.reactQuota) needs.push('quotas');
     if (opts.reactMusic) needs.push('media');
