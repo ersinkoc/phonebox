@@ -20,12 +20,16 @@ test.beforeEach(async ({ page }) => {
     window.onAppPause(true); // the demo's own state would replace the media
     // the agent's answer to POST /api/media/playpause: the player's state as read right after the toggle
     window.__reply = null; // { media } to answer with, or 'fail' for a request that does not get through
+    window.__failAfter = 0; // how long a failing request takes to fail (ms)
     window.__taps = 0;
     const original = window.fetch;
     window.fetch = (url, opts = {}) => {
       if (String(url).includes('/media/playpause')) {
         window.__taps++;
-        if (window.__reply === 'fail') return Promise.reject(new TypeError('agent unreachable'));
+        if (window.__reply === 'fail') {
+          const error = new TypeError('agent unreachable');
+          return window.__failAfter ? new Promise((_, fail) => setTimeout(() => fail(error), window.__failAfter)) : Promise.reject(error);
+        }
         return Promise.resolve(new Response(JSON.stringify({ ok: true, media: window.__reply?.media ?? null }),
           { headers: { 'Content-Type': 'application/json' } }));
       }
@@ -119,4 +123,40 @@ test('a request that does not get through shows the real state again at once', a
   await reply(page, 'fail');
   await tap(page);
   await expect(widget(page)).toHaveClass(/\bplaying\b/); // nothing was paused: the button says so
+});
+
+test('another song with the same title during the hold shows its own state', async ({ page }) => {
+  await apply(page, track(true, { title: 'Intro' }));
+  await reply(page, { media: track(true, { title: 'Intro' }) });
+  await tap(page);
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+
+  // the player moved on to another artist's "Intro", which plays
+  await page.clock.runFor(500);
+  await apply(page, track(true, { title: 'Intro', artist: 'Someone else', durMs: 180000, posMs: 0 }));
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+});
+
+test('a reading during the hold is shown when the hold ends, even if no other reading follows', async ({ page }) => {
+  // the phone's own player, for one, only reports a change: after an ignored tap nothing new may arrive
+  await apply(page, track(false));
+  await reply(page, { media: track(false) }); // the player ignored the tap and stays paused
+  await tap(page);
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+
+  await page.clock.runFor(3000); // no further reading
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+});
+
+test('two quick taps that both fail show the state the player is really in', async ({ page }) => {
+  await apply(page, track(true));
+  await page.evaluate(() => { window.__reply = 'fail'; window.__failAfter = 500; });
+  const button = widget(page).locator('[data-media="playpause"]');
+  await button.click(); // pause
+  await button.click(); // play again, before the first one failed
+  await expect.poll(() => page.evaluate(() => window.__taps)).toBe(2);
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+
+  await page.clock.runFor(600); // both requests fail
+  await expect(widget(page)).toHaveClass(/\bplaying\b/); // nothing reached the computer: it still plays
 });

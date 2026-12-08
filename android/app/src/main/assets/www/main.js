@@ -1207,6 +1207,37 @@ export const mediaPosMs = (m, now = performance.now()) => {
   const pos = (Number(m.posMs) || 0) + elapsed;
   return m.durMs > 0 ? Math.min(m.durMs, Math.max(0, pos)) : Math.max(0, pos);
 };
+// the same song in two readings: two songs can share a title ("Intro"), so the artist, album and length count too
+const sameSong = (a, b) => a.title === b.title && a.app === b.app && a.artist === b.artist && a.album === b.album
+  && a.durMs === b.durMs && !!a.phone === !!b.phone;
+const PLAY_HOLD_MS = 2500;
+/** Play/pause was tapped: the button switches now and holds that state while the player catches up (see mediaFrom).
+ * Returns the hold, for endPlayHold, or 0 when there is no song to switch. */
+export function tapPlayPause() {
+  if (!media) return 0;
+  const now = performance.now();
+  // the state the player last reported: a tap during a hold keeps the one from before the first tap
+  const real = media.playHold > now ? media.playReal : !!media.playing;
+  media.posMs = mediaPosMs(media, now);
+  media.playing = !media.playing;
+  media.at = now;
+  media.playReal = real;
+  const hold = media.playHold = now + PLAY_HOLD_MS;
+  // a reading may never follow (the phone's own player reports only changes): the hold must end by itself
+  setTimeout(() => endPlayHold(hold), PLAY_HOLD_MS + 50);
+  return hold;
+}
+/** Ends [hold] and shows the state the player last reported; nothing if a newer tap or a reading that agreed ended it. */
+export function endPlayHold(hold) {
+  if (!hold || media?.playHold !== hold) return;
+  media.playHold = 0;
+  if (media.playReal !== media.playing) {
+    media.posMs = mediaPosMs(media);
+    media.playing = media.playReal;
+    media.at = performance.now();
+  }
+  emit('state');
+}
 // The next sample of the same track is not trusted blindly: the bar is counted on the phone between samples, and each
 // sample is a second old and read at a slightly different moment, so taking it as is makes the time stutter. A bar
 // within 0.3 s of the sample stays as it is, up to 1.5 s off it moves 30 % of the way, and anything bigger (a seek, a
@@ -1216,9 +1247,10 @@ export function mediaFrom(prev, m) {
   const next = { ...m, at: mediaSampleAt(m) };
   const now = performance.now();
   // just after play/pause was tapped the player may still report its old state for a moment: keep the tapped state
-  // (and its position) until a sample agrees with it, the song changes or the hold runs out
-  if (prev?.playHold > now && prev.playing !== m.playing && prev.title === m.title && prev.app === m.app && !!prev.phone === !!m.phone) {
-    return { ...next, playing: prev.playing, posMs: mediaPosMs(prev, now), at: now, playHold: prev.playHold, hold: prev.hold };
+  // (and its position) until a sample agrees with it, the song changes or the hold runs out. The sample is kept as
+  // playReal: it is what the button shows when the hold ends without another one (see tapPlayPause)
+  if (prev?.playHold > now && prev.playing !== m.playing && sameSong(prev, m)) {
+    return { ...next, playing: prev.playing, posMs: mediaPosMs(prev, now), at: now, playHold: prev.playHold, playReal: !!m.playing, hold: prev.hold };
   }
   // just after the user moved the position bar the agent's samples still hold the old position for a moment: keep the
   // chosen one until a sample agrees with it (or the hold runs out)
