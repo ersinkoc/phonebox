@@ -104,12 +104,14 @@ W['ha-voice'] = {
       const ctl = new AbortController();
       activeController = ctl;
       const timer = setTimeout(() => ctl.abort(), 30_000);
+      let body = null;
+      let responseStatus = 0;
       try {
         const r = await fetch(`${API}/conversation/process?${wq}&text=${query}`, {
           method: 'POST', cache: 'no-store', signal: ctl.signal,
           headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': '30000' },
         });
-        let body = null;
+        responseStatus = r.status;
         try { body = await r.json(); } catch (_) {}
         if (!alive || generation !== requestGeneration) return;
         if (!visible()) { guard(); return; }
@@ -145,7 +147,43 @@ W['ha-voice'] = {
         }
       } catch (e) {
         if (alive && visible() && generation === requestGeneration) {
-          toast(e?.message || t('w.offline'), 'err');
+          const errorCode = body?.errorCode;
+          let message = '';
+          if (e?.name === 'AbortError') message = t('w.haVoice.timeout');
+          else if (errorCode === 'status') message = t('w.haVoice.status', { status: body?.status || responseStatus || '—' });
+          else if (errorCode) {
+            const key = ({
+              widgetDisabled: 'w.haVoice.widgetDisabled',
+              sendingOff: 'w.haVoice.sendingOff',
+              nothingRecognized: 'w.haVoice.nothingRecognized',
+              textTooLong: 'w.haVoice.tooLong',
+              requestNotAllowed: 'w.haVoice.requestNotAllowed',
+              setupRequired: 'w.haVoice.setupRequired',
+              responseTooLarge: 'w.haVoice.responseTooLarge',
+              noReply: 'w.haVoice.noReply',
+              timeout: 'w.haVoice.timeout',
+              unreadable: 'w.haVoice.unreadable',
+              didNotAnswer: 'w.haVoice.didNotAnswer',
+            })[errorCode];
+            message = key ? t(key) : '';
+          }
+          if (!message) {
+            const legacy = String(body?.error || e?.message || '').trim();
+            const legacyKey = ({
+              'the Home Assistant voice widget is not enabled': 'w.haVoice.widgetDisabled',
+              'voice sending is off: turn on "Send voice requests to Home Assistant" in this widget\'s settings': 'w.haVoice.sendingOff',
+              'nothing was recognized': 'w.haVoice.nothingRecognized',
+              'the text is too long': 'w.haVoice.tooLong',
+              'this voice request is not allowed': 'w.haVoice.requestNotAllowed',
+              'Set up Home Assistant in Settings › General': 'w.haVoice.setupRequired',
+              'Home Assistant returned too much text': 'w.haVoice.responseTooLarge',
+              'Home Assistant returned no spoken reply': 'w.haVoice.noReply',
+              'Home Assistant did not answer': 'w.haVoice.didNotAnswer',
+              'Home Assistant returned an unreadable answer': 'w.haVoice.unreadable',
+            })[legacy];
+            message = legacyKey ? t(legacyKey) : (legacy || t('w.offline'));
+          }
+          toast(message, 'err');
         }
       } finally {
         clearTimeout(timer);

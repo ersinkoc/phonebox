@@ -221,16 +221,34 @@ test('the Home Assistant voice settings are translated (pt-BR)', async ({ page }
     return {
       name: I18n.tc('Home Assistant voice'),
       language: I18n.tc("Language (e.g. en-US; blank = the phone's)"),
-      control: I18n.tc('Send voice requests to Home Assistant'),
-      commands: I18n.tc('Allowed voice actions (one id=text mapping per line)'),
       tts: I18n.tc('Speak the Home Assistant response on the phone'),
     };
   });
   expect(out.name).toBe('Voz do Home Assistant');
   expect(out.language).toBe('Idioma (p. ex. en-US; vazio = idioma do telefone)');
-  expect(out.control).toBe('Enviar solicitações de voz para o Home Assistant');
-  expect(out.commands).toBe('Ações de voz permitidas (um mapeamento id=texto por linha)');
   expect(out.tts).toBe('Falar a resposta do Home Assistant no telefone');
+});
+
+test('Home Assistant voice errors are translated (pt-BR)', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(() => {
+    const I18n = window.PhoneBoxI18n;
+    I18n.setLang('pt-BR');
+    return {
+      widgetDisabled: I18n.t('w.haVoice.widgetDisabled'),
+      sendingOff: I18n.t('w.haVoice.sendingOff'),
+      notAllowed: I18n.t('w.haVoice.requestNotAllowed'),
+      setup: I18n.t('w.haVoice.setupRequired'),
+      status: I18n.t('w.haVoice.status', { status: 401 }),
+      timeout: I18n.t('w.haVoice.timeout'),
+    };
+  });
+  expect(out.widgetDisabled).not.toContain('not enabled');
+  expect(out.sendingOff).toMatch(/envio de voz/i);
+  expect(out.notAllowed).toContain('não é permitida');
+  expect(out.setup).toContain('Configurações');
+  expect(out.status).toBe('O Home Assistant respondeu 401');
+  expect(out.timeout).toContain('não respondeu');
 });
 
 // A JavaScript object literal keeps the last of two equal keys without a warning, so a key defined twice in one

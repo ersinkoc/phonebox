@@ -1288,17 +1288,16 @@
     if (path === '/api/conversation/process' && method === 'POST') {
       const w = panelWidget(await config(), q.get('widget'), 'ha-voice');
       if (!w)
-        return json({ error: 'the Home Assistant voice widget is not enabled' }, 403);
-      if (w.options?.control !== true)
-        return json({ error: 'voice sending is off: turn on "Send voice requests to Home Assistant" in this widget\'s settings' }, 403);
+        return json({ error: 'the Home Assistant voice widget is not enabled', errorCode: 'widgetDisabled' }, 403);
       const cleanText = (value) => {
         if (typeof value !== 'string') return '';
         return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
           .split(/\s+/).filter(Boolean).join(' ');
       };
       const recognized = cleanText(q.get('text') || '');
-      if (!recognized) return json({ error: 'nothing was recognized' }, 400);
-      if (recognized.length > 1000) return json({ error: 'the text is too long' }, 413);
+      if (!recognized) return json({ error: 'nothing was recognized', errorCode: 'nothingRecognized' }, 400);
+      if (recognized.length > 1000) return json({ error: 'the text is too long', errorCode: 'textTooLong' }, 413);
+      return json({ ok: true, reply: 'Demo: Home Assistant would answer your command.' });
       const resolve = (source) => {
         const resolveLine = (line) => {
           if (typeof line !== 'string') return '';
@@ -1438,8 +1437,8 @@
       };
       const actionId = resolveId(w.options?.commandIds) || resolveId(w.options?.commands) || resolveId(w.options?.actions) || recognized;
       const text = resolve(w.options?.commandIds) || resolve(w.options?.commands) || resolve(w.options?.actions);
-      if (!text) return json({ error: 'this voice request is not allowed' }, 403);
-      if (text.length > 1000) return json({ error: 'the text is too long' }, 413);
+      if (!text) return json({ error: 'this voice request is not allowed', errorCode: 'requestNotAllowed' }, 403);
+      if (text.length > 1000) return json({ error: 'the text is too long', errorCode: 'textTooLong' }, 413);
       return json({ ok: true, reply: 'Demo: Home Assistant would answer your command.' });
     }
     if (path === '/api/dictate' && method === 'POST') {

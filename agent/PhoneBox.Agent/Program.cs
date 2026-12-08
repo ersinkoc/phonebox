@@ -906,7 +906,7 @@ app.MapPost("/api/conversation/process", async (string? widget, HttpRequest req,
     var result = await ha.ProcessVoiceAsync(device, widget, actionId, ct);
     return result.Error is null
         ? Results.Ok(new { ok = true, reply = result.Reply })
-        : Results.Json(new { error = result.Error }, statusCode: result.Status);
+        : Results.Json(new { error = result.Error, errorCode = result.ErrorCode, status = result.Status }, statusCode: result.Status);
 });
 
 // App console (widget): the focused app's profile (labels only) and its keys, by profile id and slot.

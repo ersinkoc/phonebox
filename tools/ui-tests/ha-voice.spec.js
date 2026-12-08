@@ -97,14 +97,8 @@ test('tap to talk sends the Dictation text and shows the HA reply', async ({ pag
   expect(await page.evaluate(() => window.__haVoiceTts)).toEqual([]);
 });
 
-test('HA voice resolves string command mappings', async ({ page }) => {
-  await layout(page, {
-    language: 'en-US',
-    offline: false,
-    tts: false,
-    control: true,
-    commands: 'room-fan-on=Turn on the fan\nturn on the kitchen light=Turn on the kitchen light',
-  });
+test('HA voice sends free text without command mappings', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: false });
   await stubConversation(page, { reply: 'The kitchen light is on.' });
 
   await page.locator('.dc-mic').click();
