@@ -148,6 +148,7 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
         var cfg = config.Get();
         var w = PanelWidgets.Find(cfg, deviceId, widget, VoiceWidgetType);
         if (w is null) return new(403, "the Home Assistant voice widget is not enabled", ErrorCode: "widgetDisabled");
+        if (w.Bool("control") != true) return new(403, "voice control is turned off", ErrorCode: "widgetDisabled");
 
         var conversationText = NormalizeVoiceText(text);
         if (conversationText.Length == 0) return new(400, "nothing was recognized", ErrorCode: "nothingRecognized");
@@ -174,7 +175,7 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
             timeout.CancelAfter(VoiceTimeout);
             using var res = await SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!res.IsSuccessStatusCode)
-                return new((int)res.StatusCode, $"Home Assistant answered {(int)res.StatusCode}", ErrorCode: "status");
+                return new(502, "Home Assistant did not answer", ErrorCode: "upstream");
 
             if (res.Content.Headers.ContentLength is > VoiceMaxResponseBytes)
                 return new(502, "Home Assistant returned too much text", ErrorCode: "responseTooLarge");

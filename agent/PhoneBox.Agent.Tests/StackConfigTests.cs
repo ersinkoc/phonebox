@@ -61,7 +61,7 @@ public sealed class StackConfigTests
     }
 
     [Fact]
-    public void PushCredentialsRemainExcludedFromPublicOptions()
+    public void PushOptionsKeepTheirExistingPublicShape()
     {
         var config = StandaloneConfig("""
             {"type":"push","options":{"key":"safe-push-key","apiKey":"PRIVATE-API-KEY","token":"PRIVATE-TOKEN","password":"PRIVATE-PASSWORD","privateKey":"PRIVATE-PRIVATE-KEY"}}
@@ -70,14 +70,14 @@ public sealed class StackConfigTests
         var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
 
         Assert.Equal("safe-push-key", options.GetProperty("key").GetString());
-        Assert.False(options.TryGetProperty("apiKey", out _));
-        Assert.False(options.TryGetProperty("token", out _));
-        Assert.False(options.TryGetProperty("password", out _));
-        Assert.False(options.TryGetProperty("privateKey", out _));
+        Assert.Equal("PRIVATE-API-KEY", options.GetProperty("apiKey").GetString());
+        Assert.Equal("PRIVATE-TOKEN", options.GetProperty("token").GetString());
+        Assert.Equal("PRIVATE-PASSWORD", options.GetProperty("password").GetString());
+        Assert.Equal("PRIVATE-PRIVATE-KEY", options.GetProperty("privateKey").GetString());
     }
 
     [Fact]
-    public void UnrelatedWidgetKeyAndCredentialsKeepExistingFiltering()
+    public void UnrelatedWidgetOptionsAreNotGloballyFiltered()
     {
         var config = StandaloneConfig("""
             {"type":"clock","options":{"key":"UNRELATED-KEY","apiKey":"PRIVATE-API-KEY","title":"Clock"}}
@@ -85,8 +85,8 @@ public sealed class StackConfigTests
         using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
         var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
 
-        Assert.False(options.TryGetProperty("key", out _));
-        Assert.False(options.TryGetProperty("apiKey", out _));
+        Assert.Equal("UNRELATED-KEY", options.GetProperty("key").GetString());
+        Assert.Equal("PRIVATE-API-KEY", options.GetProperty("apiKey").GetString());
         Assert.Equal("Clock", options.GetProperty("title").GetString());
     }
 

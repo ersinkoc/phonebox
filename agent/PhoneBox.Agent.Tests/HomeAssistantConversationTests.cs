@@ -1,6 +1,12 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
@@ -22,8 +28,14 @@ public sealed class HomeAssistantConversationTests : IDisposable
         _store = new ConfigStore(path);
     }
 
-    private void Configure(bool enabled = true, bool hiddenForPhone = false, FakeHomeAssistant? server = null, bool useHttp = false)
+    private void Configure(bool enabled = true, bool hiddenForPhone = false, FakeHomeAssistant? server = null, bool useHttp = false, bool? control = true)
     {
+        var voiceOptions = new Dictionary<string, object?>
+        {
+            ["language"] = "en-US",
+            ["tts"] = false
+        };
+        if (control is not null) voiceOptions["control"] = control.Value;
         var voiceWidget = new
         {
             id = "voice",
@@ -32,11 +44,7 @@ public sealed class HomeAssistantConversationTests : IDisposable
             y = 0,
             w = 6,
             h = 4,
-            options = new
-            {
-                language = "en-US",
-                tts = false
-            }
+            options = voiceOptions
         };
         server ??= _ha;
         var configuredUrl = useHttp
@@ -169,31 +177,59 @@ public sealed class HomeAssistantConversationTests : IDisposable
         Assert.Equal("What is on my shopping list?", body.RootElement.GetProperty("text").GetString());
     }
 
-    [Fact]
-    public async Task VoiceWidgetDoesNotRequireLegacyControlOption()
+    [Theory]
+    [InlineData(null, 403)]
+    [InlineData(false, 403)]
+    [InlineData(true, 200)]
+    public async Task VoiceControlMustBeExplicitlyEnabled(bool? control, int expectedStatus)
     {
-        var voiceWidget = new
+        Configure(control: control);
+
+        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
+
+        Assert.Equal(expectedStatus, result.Status);
+        Assert.Equal(control == true ? 1 : 0, OutboundRequestCount);
+    }
+
+    [Theory]
+    [InlineData(null, 403)]
+    [InlineData(false, 403)]
+    [InlineData(true, 200)]
+    public async Task NestedStackVoiceControlIsChecked(bool? control, int expectedStatus)
+    {
+        var voiceOptions = control is null
+            ? new Dictionary<string, object?>()
+            : new Dictionary<string, object?> { ["control"] = control.Value };
+        var stack = new
         {
-            id = "voice",
-            type = HomeAssistant.VoiceWidgetType,
+            id = "stack",
+            type = "stack",
             x = 0,
             y = 0,
             w = 6,
             h = 4,
-            options = new { control = false }
+            options = new
+            {
+                widgets = new object[]
+                {
+                    new { id = "voice", type = "ha-voice", enabled = true, options = voiceOptions }
+                }
+            }
         };
-        _store.Save(JsonSerializer.Serialize(new
+        var error = _store.Save(JsonSerializer.Serialize(new
         {
             homeAssistant = new { url = _ha.Url, token = _ha.Token },
             pages = new object[]
             {
-                new { id = "home", title = "Home", enabled = true, widgets = new object[] { voiceWidget } }
+                new { id = "home", title = "Home", enabled = true, widgets = new object[] { stack } }
             }
         }));
+        if (error is not null) throw new Exception(error);
 
-        var result = await Client().ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default);
-        Assert.Equal(200, result.Status);
-        Assert.Equal(1, OutboundRequestCount);
+        var result = await Client().ProcessVoiceAsync("phone", "home/stack:voice", "Turn on the kitchen light", default);
+
+        Assert.Equal(expectedStatus, result.Status);
+        Assert.Equal(control == true ? 1 : 0, OutboundRequestCount);
     }
 
     [Fact]
@@ -276,8 +312,9 @@ public sealed class HomeAssistantConversationTests : IDisposable
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, 401)]
-    [InlineData(HttpStatusCode.InternalServerError, 500)]
+    [InlineData(HttpStatusCode.Unauthorized, 502)]
+    [InlineData(HttpStatusCode.Forbidden, 502)]
+    [InlineData(HttpStatusCode.InternalServerError, 502)]
     public async Task MapsHomeAssistantStatusWithoutLeakingItsBody(HttpStatusCode haStatus, int expected)
     {
         Configure();
@@ -287,8 +324,13 @@ public sealed class HomeAssistantConversationTests : IDisposable
         var result = await Client().ProcessVoiceAsync("phone", "home/voice", "private-request", default);
 
         Assert.Equal(expected, result.Status);
-        Assert.Equal("status", result.ErrorCode);
-        Assert.DoesNotContain("PRIVATE", result.Error ?? "");
+        Assert.Equal("upstream", result.ErrorCode);
+        Assert.Equal("Home Assistant did not answer", result.Error);
+        Assert.DoesNotContain("private", result.Error ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("PRIVATE", result.Error ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("401", result.Error ?? "");
+        Assert.DoesNotContain("403", result.Error ?? "");
+        Assert.DoesNotContain("500", result.Error ?? "");
         Assert.Null(result.Reply);
     }
 
@@ -335,9 +377,44 @@ public sealed class HomeAssistantConversationTests : IDisposable
         await Client(log).ProcessVoiceAsync("phone", "home/voice", "private-spoken-request", default);
 
         var lines = string.Join("\n", log.Lines);
-        Assert.DoesNotContain("private spoken request", lines, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("private-spoken-request", lines, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("private spoken answer", lines, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(_ha.Token, lines, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AspNetRequestPipelineDoesNotLogExactSpokenRequestText()
+    {
+        const string spoken = "private-spoken-request";
+        var provider = new CapturingLogProvider();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.Logging.SetMinimumLevel(LogLevel.Information);
+        builder.Logging.AddProvider(provider);
+        builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+        await using var app = builder.Build();
+        app.MapPost("/api/conversation/process", (HttpRequest req) => Results.Ok(new { ok = true }));
+        await app.StartAsync();
+        try
+        {
+            using var client = new HttpClient();
+            using var response = await client.PostAsJsonAsync(
+                $"http://127.0.0.1:{port}/api/conversation/process?widget=home%2Fvoice",
+                new { text = spoken });
+            Assert.True(response.IsSuccessStatusCode);
+        }
+        finally
+        {
+            await app.StopAsync();
+        }
+
+        var lines = string.Join("\n", provider.Lines);
+        Assert.DoesNotContain(spoken, lines, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -451,6 +528,25 @@ public sealed class HomeAssistantConversationTests : IDisposable
         using var newBody = JsonDocument.Parse(_haB.RequestBody);
         Assert.Equal("request for server A", oldBody.RootElement.GetProperty("text").GetString());
         Assert.Equal("request for server B", newBody.RootElement.GetProperty("text").GetString());
+    }
+
+    private sealed class CapturingLogProvider : ILoggerProvider
+    {
+        private readonly List<string> _lines = [];
+        public IReadOnlyList<string> Lines { get { lock (_lines) return _lines.ToList(); } }
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(_lines);
+        public void Dispose() { }
+
+        private sealed class CapturingLogger(List<string> lines) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public bool IsEnabled(LogLevel logLevel) => true;
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                Func<TState, Exception?, string> formatter)
+            {
+                lock (lines) lines.Add(formatter(state, exception));
+            }
+        }
     }
 
     public void Dispose()

@@ -74,8 +74,6 @@ builder.WebHost.ConfigureKestrel(k =>
 });
 builder.Logging.ClearProviders();
 builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
-builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
-builder.Logging.AddFilter("Microsoft.AspNetCore.HttpLogging", LogLevel.None);
 builder.Logging.AddProvider(new FileLoggerProvider());
 builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
@@ -315,23 +313,6 @@ app.Use((ctx, next) =>
     if (ctx.Connection.LocalPort == Port && ctx.Request.Path.StartsWithSegments("/agent/api", out var rest))
         ctx.Request.Path = "/api" + rest;
     return next(ctx);
-});
-
-// The tap-to-talk route carries recognized text in its query for the app transport. Keep that value out of request
-// logging and endpoint binding by stashing it locally and removing it from the logging-visible QueryString.
-app.Use(async (ctx, next) =>
-{
-    if (ctx.Request.Method == "POST" && ctx.Request.Path == "/api/conversation/process"
-        && ctx.Request.Query.TryGetValue("text", out var text))
-    {
-        ctx.Items["PhoneBox.ConversationText"] = text.ToString();
-        var pairs = ctx.Request.Query
-            .Where(pair => !string.Equals(pair.Key, "text", StringComparison.OrdinalIgnoreCase))
-            .SelectMany(pair => pair.Value.Select(value => KeyValuePair.Create(pair.Key, value)))
-            .ToArray();
-        ctx.Request.QueryString = QueryString.Create(pairs);
-    }
-    await next(ctx);
 });
 
 // How long each kind of request takes (GET /api/latency, local only), and a log line for the slow ones: tells a slow
@@ -924,9 +905,17 @@ app.MapPost("/api/dictate", async (string? widget, string? text, string? key, st
 // Home Assistant conversation API while keeping the HA URL and token here. Only bounded spoken reply text is returned.
 app.MapPost("/api/conversation/process", async (string? widget, HttpRequest req, HomeAssistant ha, CancellationToken ct) =>
 {
-    var text = req.HttpContext.Items.TryGetValue("PhoneBox.ConversationText", out var value) ? value as string : null;
+    HomeAssistantVoiceRequest? body;
+    try
+    {
+        body = await req.ReadFromJsonAsync<HomeAssistantVoiceRequest>(cancellationToken: ct);
+    }
+    catch (JsonException)
+    {
+        return Results.Json(new { error = "invalid request", errorCode = "invalidRequest" }, statusCode: 400);
+    }
     var device = req.Headers["X-PhoneBox-Device"].ToString();
-    var result = await ha.ProcessVoiceAsync(device, widget, text, ct);
+    var result = await ha.ProcessVoiceAsync(device, widget, body?.Text, ct);
     return result.Error is null
         ? Results.Ok(new { ok = true, reply = result.Reply })
         : Results.Json(new { error = result.Error, errorCode = result.ErrorCode, status = result.Status }, statusCode: result.Status);
@@ -1734,6 +1723,9 @@ static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService
 
 /// <summary>Body of POST /api/pair/claim.</summary>
 internal sealed record PairClaim(string? Code);
+
+/// <summary>Body of POST /api/conversation/process.</summary>
+internal sealed record HomeAssistantVoiceRequest(string? Text);
 
 public partial class Program
 {

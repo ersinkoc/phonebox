@@ -187,6 +187,7 @@
       'w.dictate.down': 'Down arrow',
       'w.dictate.right': 'Right arrow',
       'w.haVoice.tap': 'Tap to talk to Home Assistant',
+      'w.haVoice.controlOff': 'Turn on “Allow voice requests to Home Assistant from the phone” in this widget’s settings',
       'w.haVoice.noReply': 'Home Assistant did not provide a spoken reply',
       'w.haVoice.tooLong': 'That was too long. Speak it in shorter parts',
       'w.haVoice.update': 'Update the PhoneBox app to use Home Assistant voice',
