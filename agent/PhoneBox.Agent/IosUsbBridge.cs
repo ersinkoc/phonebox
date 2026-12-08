@@ -34,6 +34,7 @@ public sealed class IosUsbBridge : BackgroundService
     private readonly ILogger<IosUsbBridge> _log;
     private readonly Func<CancellationToken, Task<Socket>> _connectUsbmuxd;
     private readonly Func<bool> _usbmuxdPresent;
+    private readonly TimeSpan _retryDelay;
 
     public IosUsbBridge(ConfigStore config, int? lanPort, ILogger<IosUsbBridge> log)
         : this(config, lanPort, log, ConnectUsbmuxdAsync, UsbmuxdPresent)
@@ -45,13 +46,15 @@ public sealed class IosUsbBridge : BackgroundService
         int? lanPort,
         ILogger<IosUsbBridge> log,
         Func<CancellationToken, Task<Socket>> connectUsbmuxd,
-        Func<bool>? usbmuxdPresent = null)
+        Func<bool>? usbmuxdPresent = null,
+        TimeSpan? retryDelay = null)
     {
         _config = config;
         _lanPort = lanPort;
         _log = log;
         _connectUsbmuxd = connectUsbmuxd;
         _usbmuxdPresent = usbmuxdPresent ?? (() => true);
+        _retryDelay = retryDelay ?? RetryDelay;
     }
 
     /// <summary>usbmuxd's Unix socket paths on Linux and macOS.</summary>
@@ -77,6 +80,7 @@ public sealed class IosUsbBridge : BackgroundService
     private static readonly TimeSpan AgentConnectTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan IdleRotation = TimeSpan.FromSeconds(30);
     private int _preferredDevice;
+    private int[] _usbDevices = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -87,12 +91,107 @@ public sealed class IosUsbBridge : BackgroundService
 
         try
         {
-            var pipes = Enumerable.Range(0, PipeCount).Select(index => RunLoopAsync(index, targetPort, stoppingToken)).ToArray();
-            await Task.WhenAll(pipes);
+            await WatchUsbmuxdAsync(targetPort, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
         catch (Exception ex) { _log.LogDebug(ex, "iPhone USB relay stopped"); }
     }
+
+    private async Task WatchUsbmuxdAsync(int targetPort, CancellationToken ct)
+    {
+        var reconnectDelay = _retryDelay;
+        while (!ct.IsCancellationRequested)
+        {
+            var lan = _config.Get().Lan;
+            if (!lan.Enabled || string.IsNullOrEmpty(lan.Token) || !_usbmuxdPresent())
+            {
+                await Task.Delay(_retryDelay, ct);
+                continue;
+            }
+
+            NetworkStream? listener = null;
+            CancellationTokenSource? pipeStop = null;
+            Task[]? pipes = null;
+            var devices = new SortedSet<int>();
+            var waitForConfig = false;
+
+            async Task StopPipesAsync()
+            {
+                if (pipeStop is null || pipes is null) return;
+                pipeStop.Cancel();
+                try { await Task.WhenAll(pipes); }
+                catch (OperationCanceledException) { }
+                finally
+                {
+                    pipeStop.Dispose();
+                    pipeStop = null;
+                    pipes = null;
+                }
+            }
+
+            try
+            {
+                using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    handshake.CancelAfter(HandshakeTimeout);
+                    listener = new NetworkStream(await _connectUsbmuxd(handshake.Token), ownsSocket: true);
+                    await SendPlistAsync(listener, ListenXml, tag: 1, handshake.Token);
+                    if (!ConnectSucceeded(await ReadMessageAsync(listener, handshake.Token)))
+                        throw new IOException("usbmuxd refused Listen");
+                }
+
+                reconnectDelay = _retryDelay;
+                while (!ct.IsCancellationRequested)
+                {
+                    var message = await ReadMessageAsync(listener, ct)
+                        ?? throw new IOException("usbmuxd sent an invalid message");
+                    if (message.Type != 8
+                        || !TryParseEvent(Encoding.UTF8.GetString(message.Payload), out var ev)) continue;
+
+                    if (ev.MessageType == "Attached")
+                    {
+                        if (!ev.IsUsb) continue;
+                        lan = _config.Get().Lan;
+                        if (!lan.Enabled || string.IsNullOrEmpty(lan.Token))
+                        {
+                            await StopPipesAsync();
+                            waitForConfig = true;
+                            break;
+                        }
+                        if (!devices.Add(ev.DeviceId)) continue;
+                        Volatile.Write(ref _usbDevices, devices.ToArray());
+                        if (pipes is not null) continue;
+                        pipeStop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        pipes = Enumerable.Range(0, PipeCount)
+                            .Select(index => RunLoopAsync(index, targetPort, pipeStop.Token)).ToArray();
+                    }
+                    else if (devices.Remove(ev.DeviceId))
+                    {
+                        Volatile.Write(ref _usbDevices, devices.ToArray());
+                        if (devices.Count == 0) await StopPipesAsync();
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+            {
+                _log.LogDebug(ex, "iPhone USB listener disconnected");
+            }
+            finally
+            {
+                await StopPipesAsync();
+                listener?.Dispose();
+                devices.Clear();
+                Volatile.Write(ref _usbDevices, []);
+            }
+
+            await Task.Delay(waitForConfig ? _retryDelay : reconnectDelay, ct);
+            if (!waitForConfig) reconnectDelay = NextRetryDelay(reconnectDelay);
+        }
+    }
+
+    private static TimeSpan NextRetryDelay(TimeSpan delay) =>
+        TimeSpan.FromMilliseconds(Math.Min(delay.TotalMilliseconds * 2, TimeSpan.FromSeconds(15).TotalMilliseconds));
 
     private async Task RunLoopAsync(int index, int targetPort, CancellationToken ct)
     {
@@ -102,21 +201,23 @@ public sealed class IosUsbBridge : BackgroundService
 
         while (!ct.IsCancellationRequested)
         {
+            var candidates = Volatile.Read(ref _usbDevices);
+            if (candidates.Length == 0) return;
             var lan = _config.Get().Lan;
-            if (lan.Enabled && !string.IsNullOrEmpty(lan.Token) && _usbmuxdPresent())
+            if (lan.Enabled && !string.IsNullOrEmpty(lan.Token))
             {
-                try { await RunPipeAsync(index, targetPort, lan.Token, ct); }
+                try { await RunPipeAsync(index, targetPort, lan.Token, candidates, ct); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
                 catch (Exception ex) { _log.LogDebug("iPhone USB: {Message}", ex.Message); }
             }
-            try { await Task.Delay(RetryDelay, ct); }
+            try { await Task.Delay(_retryDelay, ct); }
             catch (OperationCanceledException) { return; }
         }
     }
 
-    private async Task RunPipeAsync(int index, int targetPort, string token, CancellationToken ct)
+    private async Task RunPipeAsync(int index, int targetPort, string token, int[] candidates, CancellationToken ct)
     {
-        if (await OpenPipeAsync(_connectUsbmuxd, token, Volatile.Read(ref _preferredDevice), index, ct) is not { } connected)
+        if (await OpenPipeAsync(_connectUsbmuxd, token, Volatile.Read(ref _preferredDevice), index, candidates, ct) is not { } connected)
             return;
         using var phone = connected.Stream;
         if (!_config.Get().Lan.Enabled) return;
@@ -151,6 +252,18 @@ public sealed class IosUsbBridge : BackgroundService
             candidates = UsbDevices(Encoding.UTF8.GetString(list.Payload));
         }
 
+        return await ConnectCandidatesAsync(connect, token, preferredDevice, index, candidates, ct);
+    }
+
+    internal static Task<(int DeviceId, NetworkStream Stream)?> OpenPipeAsync(
+        Func<CancellationToken, Task<Socket>> connect, string token, int preferredDevice, int index,
+        int[] candidates, CancellationToken ct) =>
+        ConnectCandidatesAsync(connect, token, preferredDevice, index, candidates, ct);
+
+    private static async Task<(int DeviceId, NetworkStream Stream)?> ConnectCandidatesAsync(
+        Func<CancellationToken, Task<Socket>> connect, string token, int preferredDevice, int index,
+        int[] candidates, CancellationToken ct)
+    {
         // Reserve a worker's first attempt for each device. Extra workers favor the last device that used a pipe.
         var firstDevice = index < candidates.Length ? candidates[index] : preferredDevice;
         foreach (var deviceId in candidates.OrderByDescending(id => id == firstDevice).ThenByDescending(id => id == preferredDevice))
@@ -270,6 +383,17 @@ public sealed class IosUsbBridge : BackgroundService
         </dict></plist>
         """;
 
+    private const string ListenXml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict>
+        <key>MessageType</key><string>Listen</string>
+        <key>ClientVersionString</key><string>PhoneBox</string>
+        <key>ProgName</key><string>PhoneBox</string>
+        <key>kLibUSBMuxVersion</key><integer>3</integer>
+        </dict></plist>
+        """;
+
     internal static string ConnectPlist(int deviceId) => $"""
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -308,6 +432,31 @@ public sealed class IosUsbBridge : BackgroundService
             fallback.Add(id);
         }
         return usb.Concat(fallback).Distinct().ToArray();
+    }
+
+    internal readonly record struct UsbmuxEvent(string MessageType, int DeviceId, bool IsUsb);
+
+    internal static bool TryParseEvent(string xml, out UsbmuxEvent ev)
+    {
+        ev = default;
+        var root = LoadPlist(xml)?.Element("dict");
+        if (root is null) return false;
+        var fields = Pairs(root);
+        if (!fields.TryGetValue("MessageType", out var type)
+            || type.Value is not ("Attached" or "Detached")
+            || !fields.TryGetValue("DeviceID", out var idNode)
+            || !int.TryParse(idNode.Value, out var deviceId) || deviceId <= 0) return false;
+
+        var isUsb = false;
+        if (type.Value == "Attached")
+        {
+            isUsb = true;
+            if (fields.TryGetValue("Properties", out var properties) && properties.Name == "dict"
+                && Pairs(properties).TryGetValue("ConnectionType", out var connectionType))
+                isUsb = connectionType.Value == "USB";
+        }
+        ev = new(type.Value, deviceId, isUsb);
+        return true;
     }
 
     /// <summary>A Connect answer: a plist Result with Number 0, or a raw result code of 0.</summary>
