@@ -84,12 +84,17 @@ public sealed class ApprovalAnsweredOnComputerTests : IDisposable
         var hooks = JsonNode.Parse(File.ReadAllText(path))!["hooks"]!.AsObject();
         foreach (var ev in ClaudeHook.ContinuedEvents)
             Assert.Contains(hooks[ev]!.AsArray(), g => g!["hooks"]!.AsArray().Any(h => ClaudeHook.IsOurs(h, ClaudeHook.ContinuedEndpoint)));
-        Assert.Equal(3, hooks["Stop"]!.AsArray().Count); // the user's own Stop hook stays, next to the withdrawal and reply hooks
+        // the user's own Stop hook stays, next to the withdrawal, reply and Pet activity hooks
+        Assert.Equal(4, hooks["Stop"]!.AsArray().Count);
+        foreach (var ev in ClaudeHook.ActivityEvents)
+            Assert.Contains(hooks[ev]!.AsArray(), g => g!["hooks"]!.AsArray().Any(h => ClaudeHook.IsOurs(h, ClaudeHook.ActivityEndpoint)));
 
         Assert.Null(ClaudeHook.Configure(false, 18765, 30, path));
         hooks = JsonNode.Parse(File.ReadAllText(path))!["hooks"]!.AsObject();
         Assert.Null(hooks["PostToolUse"]);
         Assert.Null(hooks["UserPromptSubmit"]);
+        Assert.Null(hooks["PreToolUse"]);
+        Assert.Null(hooks["PostToolUseFailure"]);
         Assert.Equal("my-own-stop-hook", (string?)hooks["Stop"]![0]!["hooks"]![0]!["command"]);
     }
 

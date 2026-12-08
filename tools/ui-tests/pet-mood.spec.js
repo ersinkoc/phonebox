@@ -128,3 +128,61 @@ test('the quiet time counts from the last tap or the last reaction, whichever ca
   });
   expect(out).toEqual(['free', 'free', 'sleep']);
 });
+
+test('what the AI does: Claude Code\'s hooks first, then the last tool of the other busy sessions', async ({ page }) => {
+  const out = await page.goto('/panel/').then(() => page.evaluate(async () => {
+    const { aiActivity, toolActivity, RESULT_MS } = await import('/panel/widgets/pet-activity.js');
+    const now = 1_000_000;
+    const claude = { tool: 'claude', status: 'busy', since: now - 5000 };
+    const codex = { tool: 'codex', status: 'busy', since: now - 1000, lastTool: 'exec_command' };
+    const hook = (value, at = now - 100) => ({ data: { value, tool: 'claude' }, at });
+    return {
+      tools: ['Read', 'grep_search', 'WebFetch', 'update_plan', 'Edit', '', undefined].map(toolActivity),
+      reading: aiActivity([claude], hook('reading'), now),
+      // a hook from a session that is no longer busy says nothing: the other busy session speaks
+      othersOnly: aiActivity([codex], hook('reading'), now),
+      // a test result shows for a moment even after the turn ended, then it is gone
+      result: aiActivity([], hook('tests_ok'), now),
+      resultLater: aiActivity([], hook('tests_ok', now - RESULT_MS - 1), now),
+      // a result older than a moment goes back to thinking while the session works
+      afterResult: aiActivity([claude], hook('tests_fail', now - RESULT_MS - 1), now),
+      stale: aiActivity([claude], hook('reading', now - 11 * 60_000), now),
+      idle: aiActivity([{ tool: 'claude', status: 'idle' }], undefined, now),
+    };
+  }));
+  expect(out.tools).toEqual(['reading', 'reading', 'searching', 'thinking', 'working', 'thinking', 'thinking']);
+  expect(out.reading).toEqual({ act: 'reading', tool: 'claude' });
+  expect(out.othersOnly).toEqual({ act: 'working', tool: 'codex' });
+  expect(out.result).toEqual({ act: 'tests_ok', tool: 'claude' });
+  expect(out.resultLater).toBeNull();
+  expect(out.afterResult).toEqual({ act: 'thinking', tool: 'claude' });
+  expect(out.stale).toEqual({ act: 'thinking', tool: 'claude' });
+  expect(out.idle).toBeNull();
+});
+
+test('listening, test results and the AI\'s activity in the priority list', async ({ page }) => {
+  const out = await run(page, ({ petMood, petOptions }) => {
+    const opts = petOptions({});
+    const now = 1_000_000;
+    const act = (a) => ({ act: a, tool: 'claude' });
+    return {
+      // the Listen widget wins over the AI's work, but not over a waiting session or a hot computer
+      listenOverWork: petMood({ listening: 'pc', aiBusy: true, aiAct: act('working') }, opts, now),
+      waitingOverListen: petMood({ listening: 'pc', aiWaiting: true }, opts, now).reason,
+      hotOverListen: petMood({ listening: 'pc', cpu: 99 }, opts, now).reason,
+      testsOk: petMood({ aiBusy: true, aiAct: act('tests_ok') }, opts, now),
+      error: petMood({ aiAct: act('error') }, opts, now),
+      busy: petMood({ aiBusy: true, aiAct: act('reading') }, opts, now),
+      aiOff: petMood({ aiBusy: true, aiAct: act('tests_ok') }, petOptions({ reactAi: false }), now).reason,
+      quota: petMood({ quotaMax: 95 }, opts, now).reason,
+    };
+  });
+  expect(out.listenOverWork).toEqual({ mood: 'headphones', reason: 'listening' });
+  expect(out.waitingOverListen).toBe('ai-waiting');
+  expect(out.hotOverListen).toBe('pc-hot');
+  expect(out.testsOk).toMatchObject({ mood: 'happy', reason: 'ai-tests-ok' });
+  expect(out.error).toMatchObject({ mood: 'sad', reason: 'ai-error' });
+  expect(out.busy).toEqual({ mood: 'focused', reason: 'ai-busy', act: { act: 'reading', tool: 'claude' } });
+  expect(out.aiOff).toBe('free');
+  expect(out.quota).toBe('quota-high');
+});

@@ -761,12 +761,13 @@ function mixerView(box,options){
 
 function listening(box, key) {
   const state = h('div', 'deck-caption', t('w.listeningOff')); let ctl = null, context = null, next = 0, check = 0;
-  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); };
+  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); document.body.classList.remove('pb-listening'); };
   const toggle = button(t('w.listen'), async () => {
     if (ctl) { stop(); return; }
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio || !window.ReadableStream) throw new Error(tp('This WebView does not support live audio'));
     context = new Audio(); await context.resume(); ctl = new AbortController(); toggle.textContent = t('w.stopListening');
+    document.body.classList.add('pb-listening');   // the Pet widget puts its headphones on
     state.textContent = t('w.listeningOn');
     const own = ctl;
     check = setInterval(() => { const r = box.getBoundingClientRect(); if (document.hidden || r.right <= 0 || r.left >= innerWidth) stop(); }, 250);

@@ -15,7 +15,7 @@ namespace PhoneBox.Agent;
 /// (networkingMode=mirrored); otherwise curl fails, the hook ends with exit 0, and Claude Code goes on as usual. The
 /// files the hooks went to are remembered (<see cref="WslInstallsPath"/>, see <see cref="WslHookInstalls"/>).
 /// </summary>
-public static class ClaudeHook
+public static partial class ClaudeHook
 {
     public const string Endpoint = "/api/hooks/claude/permission";
     private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -682,6 +682,7 @@ public static class ClaudeHook
             {
                 foreach (var ev in ContinuedEvents) ConfigureContinued(hooks, ev, install, port, win);
                 ConfigureStop(hooks, install, port, timeoutSec, win);
+                ConfigureActivity(hooks, install, port, win); // what Claude is doing, for the Pet widget
             }
             if (hooks.Count > 0)
             {

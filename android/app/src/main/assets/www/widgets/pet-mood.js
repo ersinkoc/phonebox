@@ -1,5 +1,6 @@
 // The Pet widget's mood: which face the slime pulls, from the touch and from what the computer is doing.
 // Pure functions with no DOM and no panel state, so the rules can be tested on their own (pet-mood.spec.js).
+import { aiActivity } from './pet-activity.js'; // what the AI is doing (hooks and last tools)
 
 export const MOODS = ['idle', 'happy', 'surprised', 'sad', 'angry', 'love', 'sleepy', 'focused', 'hot', 'headphones'];
 
@@ -53,7 +54,8 @@ export function worstCi(prs) {
 
 /**
  * Turns what the panel knows into signals, and remembers what it needs to notice changes (a turn that ended, a CI
- * that turned green). [raw]: { sessions, approvalPending, cpu, ram, gpuTemp, prs, musicPlaying, quotaMax };
+ * that turned green). [raw]: { sessions, activity, approvalPending, cpu, ram, gpuTemp, prs, musicPlaying, quotaMax,
+ * listening };
  * any of them may be missing. Returns { signals, memory }; pass memory back in on the next call.
  */
 export function readSignals(raw = {}, memory = null, now = Date.now()) {
@@ -78,6 +80,7 @@ export function readSignals(raw = {}, memory = null, now = Date.now()) {
     signals: {
       aiWaiting: raw.approvalPending === true || (list || []).some((s) => s?.status === 'waiting'),
       aiBusy: (list || []).some((s) => BUSY.has(s?.status)),
+      aiAct: aiActivity(list, raw.activity, now),
       aiDoneAt,
       ciFailed: ci === 'FAILURE',
       ciPassedAt,
@@ -85,6 +88,7 @@ export function readSignals(raw = {}, memory = null, now = Date.now()) {
       ram: num(raw.ram),
       gpuTemp: num(raw.gpuTemp),
       quotaMax: num(raw.quotaMax),
+      listening: raw.listening || null,
       musicPlaying: raw.musicPlaying === true,
     },
     memory: { sessions, ci, aiDoneAt, ciPassedAt },
@@ -102,7 +106,12 @@ export function petMood(s = {}, opts = petOptions(), now = Date.now()) {
   if (opts.reactAi && s.aiWaiting) return { mood: 'surprised', reason: 'ai-waiting' };
   if (opts.reactCi && s.ciFailed) return { mood: 'sad', reason: 'ci-failed' };
   if (opts.reactPc && ((s.gpuTemp ?? 0) >= GPU_HOT_C || (s.cpu ?? 0) >= opts.cpuHigh || (s.ram ?? 0) >= RAM_HIGH)) return { mood: 'hot', reason: 'pc-hot' };
-  if (opts.reactAi && s.aiBusy) return { mood: 'focused', reason: 'ai-busy' };
+  // headphones on while this screen plays the computer's sound (the Listen widget)
+  if (s.listening) return { mood: 'headphones', reason: 'listening' };
+  // a test result or a failed tool for a few seconds, then what the AI is doing
+  if (opts.reactAi && s.aiAct?.act === 'tests_ok') return { mood: 'happy', reason: 'ai-tests-ok', act: s.aiAct };
+  if (opts.reactAi && (s.aiAct?.act === 'tests_fail' || s.aiAct?.act === 'error')) return { mood: 'sad', reason: 'ai-error', act: s.aiAct };
+  if (opts.reactAi && s.aiBusy) return { mood: 'focused', reason: 'ai-busy', act: s.aiAct || undefined };
   if (opts.reactQuota && (s.quotaMax ?? 0) >= QUOTA_HIGH) return { mood: 'sad', reason: 'quota-high' };
   // headphones, not dancing: what plays may be a podcast or a video as well as music
   if (opts.reactMusic && s.musicPlaying) return { mood: 'headphones', reason: 'music' };
