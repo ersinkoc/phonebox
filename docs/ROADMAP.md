@@ -246,6 +246,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **nvidia-smi only while something reads the GPU** ([#1474](https://github.com/ersinkoc/phonebox/issues/1474)): start it while a panel is connected and a GPU widget
+  on the shown page or an enabled rule needs it, and stop it otherwise, so a laptop's discrete GPU can sleep. Until
+  then, **Read NVIDIA cards with nvidia-smi** off avoids it.
+- **Swipe lock fallback on wake** ([#1472](https://github.com/ersinkoc/phonebox/issues/1472)): when `wm dismiss-keyguard` leaves a swipe-only keyguard showing (Huawei
+  EMUI), send `input keyevent 82` once. Never past a PIN, pattern or password.
 - **Any LibreHardwareMonitor sensor as a metric** ([#1345](https://github.com/ersinkoc/phonebox/issues/1345)), Windows: a picker with search, grouped by hardware,
   for Metric tiles, gauges and charts, read only while a widget shows it.
 - **The USB phone stays with the active Windows session** ([#1361](https://github.com/ersinkoc/phonebox/issues/1361)): with two accounts signed in, an agent whose
