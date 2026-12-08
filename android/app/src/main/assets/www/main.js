@@ -1146,6 +1146,7 @@ function holdToRun(b, id) {
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or
  *  upload) and name; the key's own picture is taken off. Shown with the key's own shortcut it restores the key's face. */
 export function setKeyFace(b, s, cover = false) {
+  b._shortcutIcon = null;
   b.dataset.face = s.id === b.dataset.id ? '' : s.id;
   b.querySelectorAll('.k-bg, .k-shade').forEach((n) => n.remove());
   b.classList.remove('k-cover', ...ICON_SIZE_CLASSES);
@@ -1163,29 +1164,43 @@ export function setKeyFace(b, s, cover = false) {
  *  with it. `upload`: the picture the agent serves is an upload, so the key's icon size applies to it (k-icon-up); a
  *  program's own icon is not resized. */
 function applyShortcutIcon(b, icon, id, rev, cover, upload) {
-  // a picture that arrives after the key changed face (a cycle key) is not the face any more: it is dropped
-  const current = () => (b.dataset.face || b.dataset.id) === id;
-  // the revision is part of the address (#1346): the WebView keeps every picture it decoded by its address for as long
-  // as the panel is open, without asking the agent again, so an upload replaced or removed on the computer would
-  // otherwise keep showing until the panel reloads. The agent ignores the parameter.
+  const request = appliedConfigRequest;
+  const attempt = { retry: null };
+  b._shortcutIcon = attempt;
+  const current = () => b._shortcutIcon === attempt;
+  const failed = () => {
+    if (!current()) return;
+    const retry = () => applyShortcutIcon(b, icon, id, rev, cover, upload);
+    // A request started offline may fail after the reconnect's settings read has already succeeded.
+    if (b.isConnected && appliedConfigRequest > request) retry();
+    else attempt.retry = retry;
+  };
+  // The WebView keeps decoded pictures by URL (#1346). The revision changes when settings replace or remove the picture.
   const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}&v=${encodeURIComponent(String(rev))}`;
-  const img = new Image();
-  if (cover) {
-    // the upload only: if it was removed since the config was read, the key falls back to the centred icon (the
-    // program's own, or the emoji) instead of the agent's next choice stretched across it
+  const load = (asCover) => {
+    const img = new Image();
     img.onload = () => {
       if (!current()) return;
-      img.className = 'k-bg';
-      img.alt = '';
-      b.prepend(img, h('span', 'k-shade'));
-      b.classList.add('k-cover');
+      if (asCover) {
+        img.className = 'k-bg';
+        img.alt = '';
+        b.prepend(img, h('span', 'k-shade'));
+        b.classList.add('k-cover');
+      } else {
+        icon.replaceChildren(img);
+        icon.classList.add('k-icon-img');
+        icon.classList.toggle('k-icon-up', !cover && upload === true);
+      }
     };
-    img.onerror = () => applyShortcutIcon(b, icon, id, rev, false, false); // the upload is gone: what is served now is not one
-    img.src = url + '&upload=true'; // "true", not "1": the agent binds it as a bool and answers 400 to "1"
-    return;
-  }
-  img.onload = () => { if (!current()) return; icon.replaceChildren(img); icon.classList.add('k-icon-img'); icon.classList.toggle('k-icon-up', upload === true); };
-  img.src = url;
+    img.onerror = () => {
+      if (!current()) return;
+      // If the upload was removed after the config was read, the program icon must stay centred.
+      if (asCover) load(false);
+      failed();
+    };
+    img.src = url + (asCover ? '&upload=true' : '');
+  };
+  load(cover);
 }
 
 // ---------------------------------------------------------------- media (shared state, any number of widgets)
@@ -3994,10 +4009,13 @@ export async function loadConfig() {
     cfg = { ...DEFAULT_CFG, ...r.config };
     cfgVersion = r.version;
     appliedConfigRequest = request;
-    if (first || JSON.stringify(cfg) !== before) {
+    const changed = JSON.stringify(cfg) !== before;
+    // After an offline start the cached layout can be identical, even though its image requests failed.
+    if (!changed) pager.querySelectorAll('.key').forEach((key) => key._shortcutIcon?.retry?.());
+    if (first || changed) {
       store.set('cfg', cfg);
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
-      if (JSON.stringify(cfg) !== before) {
+      if (changed) {
         nightBeforeBuild();
         buildLayout();
         applyDisplay();

@@ -62,3 +62,54 @@ test('a filled Big button whose upload was removed shows the program\'s own icon
   await expect(key).not.toHaveClass(/k-cover/, { timeout: 10_000 });
   await expect.poll(() => naturalWidth(key.locator('.k-icon img')), { timeout: 10_000 }).toBe(32);
 });
+
+for (const { cover, lateFailure } of [{ cover: false }, { cover: true }, { cover: false, lateFailure: true }]) {
+  const picture = cover ? 'cover' : 'icon';
+  const timing = lateFailure ? ' (image error after reconnect)' : '';
+  test(`an uploaded ${picture} recovers after an offline start with unchanged settings${timing}`, async ({ page }) => {
+    const shortcut = { id: 'art', label: 'Artwork', icon: '🎨', color: '#6b7280', iconRev: 11, iconUpload: true };
+    const config = {
+      night: { enabled: false }, rules: [], shortcuts: [shortcut],
+      pages: [{ id: 'icon-test', title: 'Keys', widgets: [{ id: 'b0', type: 'button', x: 0, y: 0, w: 4, h: 6, options: { id: shortcut.id, cover } }] }],
+    };
+    let reachable = false;
+    const imageStatuses = [];
+    let releaseFailure;
+    const failedResponse = new Promise((resolve) => { releaseFailure = resolve; });
+    await page.route('**/demo.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.addInitScript((cfg) => {
+      localStorage.setItem('cfg', JSON.stringify(cfg));
+      window.Android = { transport: () => 'wifi' };
+    }, config);
+    await page.route('**/agent/api/**', async (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith('/shortcuts/icon')) {
+        const status = reachable ? 200 : 502;
+        imageStatuses.push(status);
+        if (lateFailure && status === 502) await failedResponse;
+        return route.fulfill({ status, headers: { 'Cache-Control': 'no-store' }, contentType: 'image/svg+xml', body: status === 200 ? UPLOAD : '' });
+      }
+      if (!reachable) return route.fulfill({ status: 502 });
+      if (pathname.endsWith('/state')) return route.fulfill({ json: { host: 'PC', cfgVersion: '1' } });
+      if (pathname.endsWith('/config')) return route.fulfill({ json: { version: '1', config } });
+      return route.fulfill({ status: 404 });
+    });
+    await page.goto('/panel/', { waitUntil: 'domcontentloaded' });
+    const key = page.locator('[data-id="icon-test"] .key');
+    await expect(page.locator('body')).toHaveClass(/\boffline\b/);
+    await expect(key.locator('.k-icon svg')).toBeVisible();
+    await expect.poll(() => imageStatuses.length).toBe(cover ? 2 : 1);
+    expect(imageStatuses).toEqual(cover ? [502, 502] : [502]);
+
+    const originalKey = await key.elementHandle();
+    reachable = true;
+    await expect(page.locator('body')).not.toHaveClass(/\boffline\b/);
+    await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).cfgVersion)).toBe('1');
+    releaseFailure();
+    await expect.poll(() => key.locator(cover ? '.k-bg' : '.k-icon img').evaluateAll(
+      (images) => images[0]?.naturalWidth || 0,
+    )).toBe(256);
+    expect(await originalKey.evaluate((el) => el.isConnected)).toBe(true);
+    expect(imageStatuses).toEqual(cover ? [502, 502, 200] : [502, 200]);
+  });
+}
