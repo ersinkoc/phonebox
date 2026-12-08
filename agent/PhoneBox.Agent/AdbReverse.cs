@@ -125,6 +125,11 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             {
                 if (_stopping) return false;
                 try { return await EnsureCoreAsync(rounds.Token, prelisted); }
+                catch (OperationCanceledException) when (SessionEnding && !ct.IsCancellationRequested
+                    && !rounds.IsCancellationRequested && !_stopping)
+                {
+                    return false;
+                }
                 catch (TimeoutException ex) when (prelisted is not null)
                 {
                     Report($"adb error: {ex.Message}");
@@ -958,9 +963,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         return false;
     }
 
-    private async Task RestoreStayOn(string adb, string d, CancellationToken ct)
+    private async Task<bool> RestoreStayOn(string adb, string d, CancellationToken ct)
     {
-        if (!Originals.TryGetValue(d, out var v)) return;
+        if (!Originals.TryGetValue(d, out var v)) return true;
         _awakeSet.RemoveWhere(
             k => k.StartsWith(d + ":", StringComparison.Ordinal));
         try
@@ -970,10 +975,12 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                 : ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", v];
             await Adb(adb, restore, ct);
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException) { return; }   // keep the entry, try next round
+        catch (IOException) { return true; }   // keep the entry, try next round
+        catch (TimeoutException) { return false; }
         Originals.Remove(d);
         SaveOriginals();
         log.LogInformation("{Device}: stay_on_while_plugged_in restored", d);
+        return true;
     }
 
     private Task Ensure(CancellationToken ct) => EnsureCoreAsync(ct, prelisted: null);
@@ -1046,12 +1053,12 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         // Restore every attached phone that is no longer in standby.
         // Use _all, not devices: devices has the selected-phone filter.
         foreach (var d in _all.Where(d => Originals.ContainsKey(d) && !StandbyOn(d)))
-            await RestoreStayOn(adb, d, ct);
+            if (!await RestoreStayOn(adb, d, ct)) keepTracker = false;
 
         if (devices.Length == 0)
         {
             Report("no phone connected, waiting...");
-            return true;
+            return keepTracker;
         }
 
         // A phone that did not answer "reverse --list" sits out the rest of this round (home screen, keep awake): one

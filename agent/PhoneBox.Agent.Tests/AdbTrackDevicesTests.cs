@@ -251,16 +251,97 @@ public sealed class AdbTrackDevicesTests : IDisposable
         await StopAsync(adb, stopping);
     }
 
+    [Fact]
+    public async Task SessionEndingDuringAPassClosesTheTrackerAndKeepsWaiting()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([]);
+        var firstConnection = 1;
+        using var adb = Agent(fake, Endpoint(listener), connectTrackServer: async (endpoint, ct) =>
+        {
+            var socket = new Socket(endpoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            await socket.ConnectAsync(endpoint, ct);
+            if (Interlocked.Exchange(ref firstConnection, 0) == 1) AdbReverse.MarkSessionEnding();
+            return new NetworkStream(socket, ownsSocket: true);
+        });
+        using var stopping = new CancellationTokenSource();
+        try
+        {
+            await adb.StartAsync(stopping.Token);
+            using var first = await AcceptTrackerAsync(listener);
+            await SendHandshakeAsync(first, "FAKE1\tdevice\n");
+            var buffer = new byte[1];
+            Assert.Equal(0, await first.GetStream().ReadAsync(buffer).AsTask().WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.False(adb.ExecuteTask!.IsCompleted);
+
+            AdbReverse.ResetSessionEnding();
+            await WaitUntilAsync(listener.Pending);
+            using var second = await AcceptTrackerAsync(listener);
+            await SendHandshakeAsync(second, "");
+            Assert.False(adb.ExecuteTask.IsCompleted);
+        }
+        finally
+        {
+            AdbReverse.ResetSessionEnding();
+            await StopAsync(adb, stopping);
+        }
+    }
+
+    [Fact]
+    public async Task ARestoreTimeoutWithNoSelectedDeviceDropsTheTrackerAndRestoresOtherDevices()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([]);
+        var originals = Path.Combine(_dir, "standby-originals.json");
+        File.WriteAllText(originals, JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["FAKE1"] = "3",
+            ["FAKE2"] = "5",
+        }));
+        var hang = Path.Combine(_dir, "hang-restore-FAKE1");
+        File.WriteAllText(hang, "");
+        using var adb = Agent(fake, Endpoint(listener), deviceSerial: "UNPLUGGED");
+        using var stopping = new CancellationTokenSource();
+        await adb.StartAsync(stopping.Token);
+        using var first = await AcceptTrackerAsync(listener);
+        await SendHandshakeAsync(first, "FAKE1\tdevice\nFAKE2\tdevice\n");
+
+        await WaitUntilAsync(listener.Pending, TimeSpan.FromSeconds(20));
+        Assert.Contains("-s FAKE2 shell settings put global stay_on_while_plugged_in 5", Calls());
+        Assert.Equal(new Dictionary<string, string> { ["FAKE1"] = "3" },
+            JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(originals)));
+
+        File.Delete(hang);
+        using var second = await AcceptTrackerAsync(listener);
+        await SendHandshakeAsync(second, "FAKE1\tdevice\nFAKE2\tdevice\n");
+        await WaitUntilAsync(() =>
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(originals)) is { } saved
+                    && !saved.ContainsKey("FAKE1");
+            }
+            catch (Exception ex) when (ex is IOException or JsonException) { return false; }
+        }, TimeSpan.FromSeconds(20));
+        Assert.True(Calls().Count(call =>
+            call == "-s FAKE1 shell settings put global stay_on_while_plugged_in 3") >= 2);
+        Assert.Empty(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(originals))!);
+        Assert.DoesNotContain("devices", Calls());
+        await StopAsync(adb, stopping);
+    }
+
     private AdbReverse Agent(string fake, IPEndPoint endpoint,
         Microsoft.Extensions.Hosting.IHostApplicationLifetime? lifetime = null,
         TimeSpan? handshakeTimeout = null,
         ILogger<AdbReverse>? log = null,
-        Func<IPEndPoint, CancellationToken, Task<Stream>>? connectTrackServer = null)
+        Func<IPEndPoint, CancellationToken, Task<Stream>>? connectTrackServer = null,
+        string deviceSerial = "")
     {
         var path = Path.Combine(_dir, "config.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
         {
             adbPath = fake,
+            deviceSerial,
             display = new { homeScreen = false, keepAwake = false, openOnConnect = false, followComputerLock = false },
         }));
         var store = new ConfigStore(path);
@@ -285,6 +366,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
                 ">>\"%~dp0calls.log\" echo %*",
                 "if \"%1\"==\"devices\" (echo List of devices attached" + string.Concat(devices.Select(d => "& echo " + d + "\tdevice")) + "& exit /b 0)",
                 "if \"%4\"==\"getprop\" (echo 30& exit /b 0)",
+                "if \"%2\"==\"FAKE1\" if \"%4\"==\"settings\" if \"%5\"==\"put\" if exist \"%~dp0hang-restore-FAKE1\" ping -n 31 127.0.0.1 >nul",
                 "if \"%3\"==\"reverse\" if \"%4\"==\"--list\" (if exist \"%~dp0hang\" ping -n 31 127.0.0.1 >nul& exit /b 0)",
                 "if \"%4\"==\"pm\" (echo package:/data/app/base.apk& exit /b 0)",
                 "exit /b 0", ""));
@@ -297,6 +379,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
             "echo \"$*\" >> \"$(dirname \"$0\")/calls.log\"",
             "if [ \"$1\" = devices ]; then printf 'List of devices attached\\n" + string.Concat(devices.Select(d => d + "\\tdevice\\n")) + "'; exit 0; fi",
             "if [ \"$4\" = getprop ]; then echo 30; exit 0; fi",
+            "if [ \"$2\" = FAKE1 ] && [ \"$4\" = settings ] && [ \"$5\" = put ] && [ -e \"$(dirname \"$0\")/hang-restore-FAKE1\" ]; then sleep 30; fi",
             "if [ \"$3\" = reverse ] && [ \"$4\" = --list ]; then if [ -e \"$(dirname \"$0\")/hang\" ]; then sleep 30; fi; exit 0; fi",
             "if [ \"$4\" = pm ]; then echo package:/data/app/base.apk; exit 0; fi",
             "exit 0", ""));
