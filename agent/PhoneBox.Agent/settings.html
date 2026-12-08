@@ -1038,9 +1038,17 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.oled.title">OLED burn-in protection</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.oled.lead">For OLED screens that show the same page for hours. The AMOLED black theme and the night screen help too.</p>
         <label class="check"><input type="checkbox" data-bind="display.pixelShift"> <span data-i18n="s.oled.pixelShift">Move the panel by a few pixels every 2 minutes, and the night clock around the screen</span></label>
+        <div class="field" style="max-width:200px">
+          <label for="pixelShiftDistance" data-i18n="s.oled.pixelShiftDistance">Pixel shift distance</label>
+          <select id="pixelShiftDistance" data-bind="display.pixelShiftDistance" data-type="int">
+            <option value="2">2 px</option>
+            <option value="4">4 px</option>
+            <option value="8">8 px</option>
+          </select>
+        </div>
         <div class="field" style="max-width:420px;margin-top:8px"><label data-i18n="s.oled.idleDim">Dim the panel after (minutes without a touch, 0 = never)</label><input type="number" min="0" max="1440" data-bind="display.idleDimMin" data-type="int">
           <span class="hint" data-i18n="s.oled.idleDimHint">A touch brightens it again without pressing anything; so do a page switch, a notification and a permission prompt.</span></div>
-        <span class="hint" style="display:block;margin-top:6px" data-i18n="s.oled.perDeviceHint">Each device can override these (Settings › Phones).</span>
+        <span class="hint" style="display:block;margin-top:6px" data-i18n="s.oled.perDeviceHint">Set pixel shift on or off and change the idle dim time for each device in Settings › Phones.</span>
       </div>
 
       <div class="card" data-area="device">
@@ -1385,6 +1393,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zh-Hant.js"></script>
 <script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
+<script src="../panel/locale-zz-pixel-shift.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
@@ -5696,6 +5705,7 @@ function bindForm() {
     if (el.type === 'checkbox') el.checked = !!v;
     else if (type === 'device-serials' || type === 'stock-symbols') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
+    else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
     else el.value = v ?? (p === 'display.widgetFill' ? 100 : '');
     if (p === 'display.widgetFill') $('widgetFillValue').textContent = el.value + '%';
     el.oninput = el.onchange = () => {

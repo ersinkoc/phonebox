@@ -3787,7 +3787,7 @@ window.onAndroidSensor = (kind, value) => {
 };
 
 // ---------------------------------------------------------------- OLED burn-in protection
-// Pixel shift (display.pixelShift): every 2 minutes the panel steps along a small loop, at most 2 px from its place, so
+// Pixel shift (display.pixelShift): every 2 minutes the widgets step along a small loop, at most 8 px from their place, so
 // edges and text don't sit on the same pixels all day; the night clock, the most static thing on screen, drifts further.
 // Idle dim (display.idleDimMin): after that many minutes without a touch, page switch, notification or prompt, a dark
 // layer covers the panel. Like waking the night screen, the touch that brightens it does nothing else.
@@ -3795,6 +3795,7 @@ const SHIFT = [[0, 0], [1, 0], [2, 1], [1, 2], [0, 2], [-1, 1], [-2, 0], [-1, -1
 const NIGHT_SHIFT = [[0, 0], [4, -3], [-4, 3], [3, 4], [-4, -2], [2, -4], [-2, 2], [4, 1], [-3, -4], [1, 3]]; // vmin
 const SHIFT_MS = 120_000;
 let shiftStep = -1;
+let shiftDistance = 2;
 let lastWake = Date.now();
 export let dimmed = false;
 
@@ -3826,15 +3827,19 @@ export function applyBurnIn() {
   const shift = d.pixelShift === true && !PREVIEW;
   document.body.classList.toggle('shifted', shift);
   const step = shift ? Math.floor(Date.now() / SHIFT_MS) % SHIFT.length : -1;
-  if (step !== shiftStep) {
+  const distance = d.pixelShiftDistance === 4 || d.pixelShiftDistance === 8 ? d.pixelShiftDistance : 2;
+  if (step !== shiftStep || distance !== shiftDistance) {
     shiftStep = step;
+    shiftDistance = distance;
     const [x, y] = step < 0 ? [0, 0] : SHIFT[step];
     const [nx, ny] = step < 0 ? [0, 0] : NIGHT_SHIFT[step];
     const root = document.documentElement.style;
-    root.setProperty('--shift-x', `${x}px`);
-    root.setProperty('--shift-y', `${y}px`);
-    root.setProperty('--night-x', `${nx}vmin`);
-    root.setProperty('--night-y', `${ny}vmin`);
+    root.setProperty('--shift-distance', `${distance}px`);
+    root.setProperty('--shift-x', `${x * distance / 2}px`);
+    root.setProperty('--shift-y', `${y * distance / 2}px`);
+    // Keep the night clock's original path, including the old 2 px panel offset.
+    root.setProperty('--night-x', `calc(${nx}vmin + ${x}px)`);
+    root.setProperty('--night-y', `calc(${ny}vmin + ${y}px)`);
   }
   const after = Math.max(0, Math.floor(+d.idleDimMin || 0)) * 60_000;
   const dim = after > 0 && !PREVIEW && !nightOn && $('approval').hidden

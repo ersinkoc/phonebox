@@ -1277,6 +1277,37 @@ public class ControlsSideConfigTests
     }
 }
 
+public class PixelShiftDistanceConfigTests
+{
+    [Theory]
+    [InlineData("{}", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":4}}""", 4)]
+    [InlineData("""{"display":{"pixelShiftDistance":8}}""", 8)]
+    [InlineData("""{"display":{"pixelShiftDistance":9,"pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":4.5,"pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":"8","pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":{"pixels":8},"pixelShift":true}}""", 2)]
+    [InlineData("""{"display":{"pixelShiftDistance":null,"pixelShift":true}}""", 2)]
+    public void OnlySupportedDistancesAreSaved(string inputJson, int distance)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-pixel-shift-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            var display = new ConfigStore(path).Get().Display;
+            Assert.Equal(distance, display.PixelShiftDistance);
+            Assert.Equal(inputJson.Contains("\"pixelShift\":true"), display.PixelShift);
+            Assert.Equal(distance, display.ForPhone(true, new PhoneConfig { PixelShift = true }).PixelShiftDistance);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}
+
 public class PageBarConfigTests
 {
     [Theory]

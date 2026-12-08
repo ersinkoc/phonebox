@@ -2070,7 +2070,10 @@ body.torch-screen #torch { background: #fff; color: #9ca3af; }
 
 /* OLED burn-in protection (Settings › Display): with pixel shift the panel steps a few pixels every 2 minutes and the
    night clock drifts; with idle dim a dark layer covers the panel until it is touched. */
-body.shifted { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
+/* Default page padding is already large enough; custom page padding can be zero. */
+body.shifted { --page-shift-margin: var(--shift-distance, 2px); }
+/* Move widgets inside the page margins and keep the navigation and permission controls in place. */
+body.shifted #pager > .page > .grid { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
 body.shifted #night > * { transform: translate(var(--night-x, 0), var(--night-y, 0)); transition: transform 3s ease; }
 body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 85; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s ease; }
 body.dimmed::after { opacity: .65; pointer-events: auto; }

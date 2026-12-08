@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test');
 
 async function show(page, display) {
-  await page.clock.install();
+  await page.clock.install({ time: new Date('2026-01-01T12:00:05Z') });
   await page.goto('/panel/style.css');
   await page.evaluate((display) => {
     localStorage.clear();
@@ -35,18 +35,90 @@ test('pixel shift is off unless it is turned on', async ({ page }) => {
   await show(page, {});
   await page.clock.fastForward(130_000);
   await expect(page.locator('body')).not.toHaveClass(/shifted/);
-  expect(await page.evaluate(() => getComputedStyle(document.body).transform)).toBe('none');
+  await expect(page.locator('#pager .grid').first()).toHaveCSS('transform', 'none');
 });
 
 test('pixel shift moves the panel to its next position every 2 minutes', async ({ page }) => {
   await show(page, { pixelShift: true });
   await expect(page.locator('body')).toHaveClass(/shifted/);
-  const first = await shift(page);
+  expect(await shift(page)).toBe('0px 0px');
   await page.clock.fastForward(121_000);
-  await expect.poll(() => shift(page)).not.toBe(first);
-  // never more than 2 px from its place
-  const [x, y] = (await shift(page)).split(' ').map((v) => Math.abs(parseFloat(v)));
-  expect(Math.max(x, y)).toBeLessThanOrEqual(2);
+  await expect.poll(() => shift(page)).toBe('1px 0px');
+  await page.clock.fastForward(120_000);
+  await expect.poll(() => shift(page)).toBe('2px 1px');
+});
+
+for (const controls of [
+  { controlsSide: 'left' },
+  { pageBar: 'bar', pageBarSide: 'bottom' },
+  { pageBar: 'bar', pageBarSide: 'right', appearance: { pagePadding: 0 } },
+]) {
+  test(`8 px stays on screen with ${controls.pageBarSide ? `a ${controls.pageBarSide} bar` : 'left dots'}`, async ({ page }) => {
+    await show(page, { pixelShift: true, pixelShiftDistance: 8, ...controls });
+    await expect(page.locator('body')).toHaveClass(/shifted/);
+    await page.addStyleTag({ content: '#pager > .page > .grid { transition: none !important }' });
+    const bounds = () => page.evaluate(() => {
+      const approval = document.querySelector('#approval');
+      approval.hidden = false;
+      const boxes = ['.w-note', '#dots', '#apAllow', '#apDeny'].map((selector) => {
+        const { x, y, right, bottom } = document.querySelector(selector).getBoundingClientRect();
+        return { x, y, right, bottom };
+      });
+      approval.hidden = true;
+      return boxes;
+    });
+    const [initialTile, ...initialControls] = await bounds();
+    const { width, height } = page.viewportSize();
+    let farthest = 0;
+
+    for (let step = 0; step < 10; step++) {
+      const [tile, ...buttons] = await bounds();
+      farthest = Math.max(farthest, Math.abs(tile.x - initialTile.x), Math.abs(tile.y - initialTile.y));
+      expect(buttons).toEqual(initialControls);
+      for (const { x, y, right, bottom } of [tile, ...buttons]) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(right).toBeLessThanOrEqual(width);
+        expect(bottom).toBeLessThanOrEqual(height);
+      }
+      await page.clock.fastForward(120_000);
+    }
+    expect(farthest).toBe(8);
+  });
+}
+
+test('changing the setting rescales the current step without changing the night clock offset', async ({ page }) => {
+  await show(page, { pixelShift: true, pixelShiftDistance: 4 });
+  await page.clock.fastForward(120_000);
+  await expect.poll(() => shift(page)).toBe('2px 0px');
+  const nightOffset = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--night-x'));
+  const before = await nightOffset();
+  await page.evaluate(async () => {
+    const { cfg, applyBurnIn } = await import('/panel/main.js');
+    cfg.display.pixelShiftDistance = 8;
+    applyBurnIn();
+  });
+  expect(await shift(page)).toBe('4px 0px');
+  expect(await nightOffset()).toBe(before);
+  await page.evaluate(async () => {
+    const { cfg, applyBurnIn } = await import('/panel/main.js');
+    cfg.display.pixelShiftDistance = 100;
+    applyBurnIn();
+  });
+  expect(await shift(page)).toBe('1px 0px');
+});
+
+test('Settings saves the pixel shift distance as a number', async ({ page }) => {
+  await page.goto('/settings/#s/device/oled');
+  const distance = page.getByLabel('Pixel shift distance');
+  await expect(distance).toHaveValue('2');
+  await distance.selectOption('8');
+  const save = page.locator('#save');
+  await save.click();
+  await expect(save).toBeDisabled();
+  expect(await page.evaluate(async () => (await (await fetch('/api/settings')).json()).display.pixelShiftDistance)).toBe(8);
+  await page.reload();
+  await expect(distance).toHaveValue('8');
 });
 
 test('idle dim covers the panel, and the touch that wakes it presses nothing', async ({ page }) => {
