@@ -739,7 +739,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.wifi.pair": "Párování telefonu přes Wi-Fi",
       "s.wifi.newKey": "Nový klíč (odpárování telefonů)",
       "s.localPort.title": "Místní port",
-      "s.localPort.lead": "Adresa této stránky a místního API: 127.0.0.1 na tomto portu, výchozí je 8765. Měňte ho, jen když port 8765 potřebuje jiný program. Nový port platí po restartu: tato stránka se pak otevře na nové adrese a nainstalované hooky AI agentů ho následují. Adresa přesměrování Spotify obsahuje port: změňte ji i ve své aplikaci Spotify. Telefonů se to netýká.",
+      "s.localPort.lead": "Adresa této stránky a místního API: 127.0.0.1 na tomto portu, výchozí je 8765. Měňte ho, jen když port 8765 potřebuje jiný program. Nový port platí po restartu: tato stránka se pak otevře na nové adrese a nainstalované hooky AI agentů ho následují. Adresa přesměrování Spotify obsahuje port: změňte ji i ve své aplikaci Spotify. Telefonů se to netýká. Distribuce WSL, která neběží, ponechá hooky na starém portu: spusťte ji a pak restartujte agenta.",
       "s.updates.title": "Aktualizace",
       "s.updates.auto": "Automatická instalace nových verzí",
       "s.updates.check": "Podívejte se teď",

@@ -724,7 +724,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.wifi.pair": "Asociază un telefon prin Wi-Fi",
       "s.wifi.newKey": "Cheie nouă (dezasociază telefoanele)",
       "s.localPort.title": "Port local",
-      "s.localPort.lead": "Adresa acestei pagini și a API-ului local: 127.0.0.1 pe acest port, implicit 8765. Schimbă-l doar dacă alt program are nevoie de 8765. Un port nou se aplică după o repornire: pagina se deschide apoi la noua adresă, iar hook-urile instalate ale agenților AI îl urmează. Adresa de redirecționare Spotify conține portul: schimb-o și în aplicația ta Spotify. Telefoanele nu sunt afectate.",
+      "s.localPort.lead": "Adresa acestei pagini și a API-ului local: 127.0.0.1 pe acest port, implicit 8765. Schimbă-l doar dacă alt program are nevoie de 8765. Un port nou se aplică după o repornire: pagina se deschide apoi la noua adresă, iar hook-urile instalate ale agenților AI îl urmează. Adresa de redirecționare Spotify conține portul: schimb-o și în aplicația ta Spotify. Telefoanele nu sunt afectate. O distribuție WSL care nu rulează își păstrează hook-urile pe portul vechi: pornește-o, apoi repornește agentul.",
       "s.updates.title": "Actualizări",
       "s.updates.auto": "Instalează automat versiunile noi",
       "s.updates.check": "Verifică acum",

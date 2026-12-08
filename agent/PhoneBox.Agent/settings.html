@@ -1275,7 +1275,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       </div>
       <div class="card" data-area="system">
         <h3 data-i18n="s.localPort.title">Local port</h3>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.localPort.lead">The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. Spotify's redirect address contains the port: change it in your Spotify app too. Phones are not affected.</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.localPort.lead">The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. Spotify's redirect address contains the port: change it in your Spotify app too. Phones are not affected. A WSL distro that is not running keeps its hooks on the old port: start it, then restart the agent.</p>
         <div class="grid2">
           <div class="field"><label for="localPort" data-i18n="s.wifi.port">Port</label><input type="number" id="localPort" min="1024" max="65535" data-bind="port" data-type="int"></div>
         </div>

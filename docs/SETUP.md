@@ -183,7 +183,8 @@ The settings are at <http://127.0.0.1:8765>, on Windows also from the tray icon.
 
 If another program needs port 8765, choose another one under *Settings › System › Local port*, click **Save**, then
 **Restart to apply**: the settings page then opens at the new address, and the AI agent hooks you installed (Claude
-Code, Codex, Cursor, WorkBuddy, Pi) are moved to it when the agent starts. Spotify's redirect address contains the
+Code, Codex, Cursor, WorkBuddy, Pi) are moved to it when the agent starts. Hooks in a WSL distro that is not running
+then stay on the old port: start the distro, then restart the agent. Spotify's redirect address contains the
 port, so change it in your Spotify app too. The phones are not affected: over USB the phone keeps its own port 8765,
 and Wi-Fi has its own port. The port must be between 1024 and 65535 and not one browsers refuse to open (such as
 6000), and **Save** refuses a port another program already holds.
