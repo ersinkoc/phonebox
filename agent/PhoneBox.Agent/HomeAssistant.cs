@@ -191,7 +191,6 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
 
             var reply = CleanVoiceText(replyEl.GetString(), VoiceMaxReplyChars);
             if (reply.Length == 0) return new(502, "Home Assistant returned no spoken reply", ErrorCode: "noReply");
-            if (reply.Length > VoiceMaxReplyChars) reply = reply[..VoiceMaxReplyChars];
             return new(200, Reply: reply);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -210,16 +209,6 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
         {
             return new(502, "Home Assistant did not answer", ErrorCode: "didNotAnswer");
         }
-    }
-
-    /// <summary>Returns the normalized text directly when the voice widget is enabled.</summary>
-    public string? ResolveVoiceActionId(string? deviceId, string? widget, string? text)
-    {
-        var cfg = config.Get();
-        var w = PanelWidgets.Find(cfg, deviceId, widget, VoiceWidgetType);
-        if (w is null) return null;
-        var recognized = NormalizeVoiceText(text);
-        return recognized.Length is > 0 and <= VoiceMaxTextChars ? recognized : null;
     }
 
     private static string CleanVoiceText(string? text, int charLimit)

@@ -87,7 +87,7 @@ internal static class StackWidgets
     private static Dictionary<string, JsonElement>? PublicHaVoiceOptions(Dictionary<string, JsonElement>? options)
     {
         if (options is null) return null;
-        return options.Where(o => o.Key is "control" or "language" or "offline" or "tts").ToDictionary();
+        return options.Where(o => o.Key is "title" or "control" or "language" or "offline" or "tts").ToDictionary();
     }
 
     private static bool IsSecretOptionKey(string key)

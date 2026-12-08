@@ -10,5 +10,5 @@ export const dictationErrors = {
 
 window.onAndroidSpeech = (kind, text, id) => {
   const handler = dictationSessions.get(id);
-  if (handler) handler(kind, text);
+  if (handler) handler(kind, text, id);
 };

@@ -104,7 +104,14 @@ W.dictate = {
     } else box.append(mic, said, note);
     const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
     let watch = 0;
-    const done = () => { dictationSessions.delete(session); session = 0; mic.classList.remove('on'); clearInterval(watch); watch = 0; };
+    const done = (utteranceId = session) => {
+      if (!utteranceId || utteranceId !== session) return;
+      dictationSessions.delete(utteranceId);
+      session = 0;
+      mic.classList.remove('on');
+      clearInterval(watch);
+      watch = 0;
+    };
     // update() reaches only widgets near the shown page and stops at night, so a session watches by itself
     const guard = () => { if (session && !visible()) { bridge.cancelListening(session); done(); say('w.dictate.tap'); } };
     const say = (key) => { note.textContent = key ? t(key) : ''; };
@@ -140,12 +147,12 @@ W.dictate = {
       } finally { clearTimeout(timer); }
     }
 
-    function onSpeech(kind, text) {
-      if (!alive) return;
+    function onSpeech(kind, text, utteranceId) {
+      if (!alive || utteranceId !== session) return;
       if (kind === 'ready') { said.textContent = ''; say('w.dictate.listening'); }
       else if (kind === 'partial') said.textContent = text;
       else if (kind === 'final') {
-        done();
+        done(utteranceId);
         said.textContent = text;
         if (text.trim()) send(text); else say('w.dictate.noMatch');
       } else if (kind === 'error') {

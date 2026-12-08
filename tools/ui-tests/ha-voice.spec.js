@@ -151,6 +151,35 @@ test('HA voice sends the exact payload and shows listening, processing and reply
   expect(conversationRequest.method).toBe('POST');
 });
 
+test('late speech events from a previous capture cannot change a new capture', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: false });
+  await stubConversation(page, { reply: 'The kitchen light is off.' });
+  await page.evaluate(() => { window.__haVoiceHold = true; });
+
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('.dc-mic')).toHaveClass(/on/);
+  const firstId = await page.evaluate(() => window.__haVoiceSessionIds.at(-1));
+
+  await page.evaluate((id) => window.onAndroidSpeech('error', 'cancelled', id), firstId);
+  await expect(page.locator('.dc-mic')).not.toHaveClass(/on/);
+
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('.dc-mic')).toHaveClass(/on/);
+  const secondId = await page.evaluate(() => window.__haVoiceSessionIds.at(-1));
+
+  await page.evaluate((id) => window.onAndroidSpeech('final', 'old delayed transcript', id), firstId);
+  expect(await page.evaluate(() => window.__haVoiceFetches.length)).toBe(0);
+  await expect(page.locator('.dc-mic')).toHaveClass(/on/);
+
+  await page.evaluate(({ id, text }) => window.onAndroidSpeech('final', text, id),
+    { id: secondId, text: 'turn off the kitchen light' });
+  await expect(page.locator('#toast')).toHaveText('The kitchen light is off.');
+
+  const conversationRequest = await page.evaluate(() => window.__haVoiceFetches[0]);
+  const url = new URL(conversationRequest.url, 'http://127.0.0.1:8781');
+  expect(url.searchParams.get('text')).toBe('turn off the kitchen light');
+});
+
 test('HA voice cancellation stops the active Dictation and TTS on page leave', async ({ page }) => {
   await layout(page, { language: 'en-US', offline: false, tts: true }, [{ id: 'dc', type: 'dictate', x: 0, y: 0, w: 6, h: 6, options: { control: true } }]);
 

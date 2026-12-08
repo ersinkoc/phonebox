@@ -155,8 +155,8 @@ public static class Lan
         || path == "/api/stocks" || path == "/api/stocks/minutes"
         || path == "/api/guba"
         // Home Assistant voice is a paired-phone action. The URL and token stay on this computer; recognized speech
-        // is sent to the local Agent, resolved only by an enabled-page widget, and then to this user's Home Assistant
-        // conversation API. /api/ha/test stays local; this is the paired phone operation that needs the allow-list entry.
+        // is sent as free text to the local Agent and then to this user's Home Assistant conversation API. /api/ha/test
+        // stays local; this is the paired phone operation that needs the allow-list entry.
         || path == "/api/conversation/process"
         // the Synced lyrics widget: the playing track's lyrics (LRCLIB is asked only for a widget with its lookup on)
         || path == "/api/lyrics" || path == "/api/wallpaper" || path == "/api/llamaswap"

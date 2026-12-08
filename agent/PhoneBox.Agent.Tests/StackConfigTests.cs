@@ -63,6 +63,22 @@ public sealed class StackConfigTests
     }
 
     [Fact]
+    public void TitleRemainsPublicForHaVoiceInAStack()
+    {
+        var config = Config("""
+            [{"type":"stack","options":{"widgets":[
+              {"type":"ha-voice","options":{"title":"Voice","language":"en-US","commandIds":["PRIVATE-ID"],"commands":"PRIVATE TEXT"}}
+            ]}}]
+            """);
+
+        var json = JsonSerializer.Serialize(config.ToPublic());
+        Assert.Contains("\"title\":\"Voice\"", json);
+        Assert.Contains("\"language\":\"en-US\"", json);
+        Assert.DoesNotContain("PRIVATE-ID", json);
+        Assert.DoesNotContain("PRIVATE TEXT", json);
+    }
+
+    [Fact]
     public void InvalidStackChildrenDoNotConsumeTheValidChildLimit()
     {
         var parent = JsonSerializer.Deserialize<WidgetConfig>("""

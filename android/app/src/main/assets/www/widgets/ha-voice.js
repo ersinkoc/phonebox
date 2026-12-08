@@ -39,8 +39,9 @@ W['ha-voice'] = {
       if (active && !watch) watch = setInterval(guard, 500);
       else if (!active && watch) { clearInterval(watch); watch = 0; }
     };
-    const endListening = () => {
-      if (session) dictationSessions.delete(session);
+    const endListening = (utteranceId = session) => {
+      if (!utteranceId || utteranceId !== session) return;
+      dictationSessions.delete(utteranceId);
       session = 0;
       mic.classList.remove('on');
       refreshWatch();
@@ -88,8 +89,7 @@ W['ha-voice'] = {
 
     async function process(text) {
       if (!alive || !visible()) { guard(); return; }
-      // The recognized transcript stays on this phone-to-Agent request; the Agent authorizes it against
-      // the widget's configured mappings and sends only the resulting action id into ProcessVoiceAsync.
+      // The recognized transcript is sent directly to the Agent and then to Home Assistant as free text.
       const clean = String(text).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
         .split(/\s+/).filter(Boolean).join(' ');
       if (!clean) { toast(t('w.dictate.noMatch'), 'err'); return; }
@@ -195,15 +195,15 @@ W['ha-voice'] = {
       }
     }
 
-    function onSpeech(kind, text) {
-      if (!alive) return;
+    function onSpeech(kind, text, utteranceId) {
+      if (!alive || utteranceId !== session) return;
       if (kind === 'final') {
-        endListening();
+        endListening(utteranceId);
         if (!visible()) { guard(); return; }
         if (text.trim()) process(text);
         else toast(t('w.dictate.noMatch'), 'err');
       } else if (kind === 'error') {
-        endListening();
+        endListening(utteranceId);
         if (!visible()) { guard(); return; }
         if (text !== 'cancelled') toast(t(dictationErrors[text] || 'w.dictate.noMatch'), 'err');
       }
