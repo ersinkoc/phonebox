@@ -1916,7 +1916,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "計時器 ID (跨部件共享)",
       "Title": "標題",
       "Title (empty = from the data)": "標題 (空=從資料)",
-      "Initial value (shown before data arrives)": "初始值（收到資料前顯示）",
+      "Initial value (shown when no data is available)": "初始值（沒有資料時顯示）",
       "Title (empty = none)": "標題",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "今晚的月亮 畫出它的相位 多少光線 和下一個滿月或新月",
       "Top processes": "頂級程式",

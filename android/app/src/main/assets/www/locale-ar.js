@@ -1951,7 +1951,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "هوية الموقّت (مشتَركة بين الأدوات)",
       "Title": "العنوان",
       "Title (empty = from the data)": "العنوان (فارغ = من البيانات)",
-      "Initial value (shown before data arrives)": "القيمة الأولية (تُعرض قبل وصول البيانات)",
+      "Initial value (shown when no data is available)": "القيمة الأولية (تُعرض عند عدم توفر بيانات)",
       "Title (empty = none)": "اللقب (فارغ = لا يوجد)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "قمر الليلة مسح إلى مرحلته، كم هو مضيء والقمر الكامل أو الجديد القادم.",
       "Top processes": "العمليات الرئيسية",

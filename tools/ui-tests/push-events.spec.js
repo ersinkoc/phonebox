@@ -132,7 +132,7 @@ test('a saved initial value of zero is shown until a value arrives for that key'
     selWidget = 0;
     renderInspector();
   });
-  const input = page.locator('#inspector .field', { hasText: 'Initial value (shown before data arrives)' }).locator('input');
+  const input = page.locator('#inspector .field', { hasText: 'Initial value (shown when no data is available)' }).locator('input');
   await expect(input).toHaveValue('');
   await input.fill('0');
   await page.locator('#save').click();

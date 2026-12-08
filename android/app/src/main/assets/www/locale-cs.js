@@ -1916,7 +1916,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "ID časovače (sdílené napříč widgety)",
       "Title": "Název",
       "Title (empty = from the data)": "Název (prázdný = z dat)",
-      "Initial value (shown before data arrives)": "Počáteční hodnota (zobrazuje se do přijetí dat)",
+      "Initial value (shown when no data is available)": "Počáteční hodnota (zobrazuje se, když nejsou k dispozici žádná data)",
       "Title (empty = none)": "Název (prázdný = žádný)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "Dnešní večer měsíc čerpá na jeho fázi, kolik je osvětlena a další úplňku nebo nového měsíce.",
       "Top processes": "Top procesy",
