@@ -563,7 +563,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (documentStartKey)
             WebViewCompat.addDocumentStartJavaScript(panel, panelBootstrap(), setOf(PANEL_ORIGIN))
-           
+
         // The web content draws its own directional focus indicators.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             panel.setDefaultFocusHighlightEnabled(false)
@@ -733,7 +733,7 @@ class MainActivity : Activity(), SensorEventListener {
         val path = req.url.encodedPath!!.removePrefix("/agent")
         val query = req.url.encodedQuery?.let { "?$it" } ?: ""
         val wait = req.requestHeaders.entries.firstOrNull { it.key.equals(TIMEOUT_HEADER, ignoreCase = true) }?.value
-        val r = link.request(req.method, path + query, AgentLink.panelReadTimeout(wait))
+        val r = link.request(req.method, path + query, AgentLink.panelReadTimeout(wait, path + query))
         if (r.code < 400) markHostAnswer()
         val ct = r.contentType ?: "application/octet-stream"
         val mime = ct.substringBefore(';').trim()

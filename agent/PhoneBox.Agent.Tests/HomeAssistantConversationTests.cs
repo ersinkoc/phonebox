@@ -367,7 +367,7 @@ public sealed class HomeAssistantConversationTests : IDisposable
         try
         {
             var result = await Client().ProcessVoiceAsync("phone", "home/voice", "stalled-request", default)
-                .WaitAsync(TimeSpan.FromSeconds(15));
+                .WaitAsync(TimeSpan.FromSeconds(HomeAssistant.VoiceTimeoutSeconds + 5));
             Assert.Equal(504, result.Status);
             Assert.Equal("Home Assistant did not answer", result.Error);
             Assert.Equal("timeout", result.ErrorCode);

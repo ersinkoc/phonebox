@@ -87,10 +87,11 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
     public const int VoiceMaxTextChars = 1000;
     public const int VoiceMaxReplyChars = 4000;
     public const int VoiceMaxResponseBytes = 64 * 1024;
+    public const int VoiceTimeoutSeconds = 30;
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private static readonly HttpClient VoiceHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
-        { Timeout = TimeSpan.FromSeconds(10) };
+        { Timeout = TimeSpan.FromSeconds(VoiceTimeoutSeconds) };
     internal Func<HttpRequestMessage, HttpCompletionOption, CancellationToken, Task<HttpResponseMessage>> SendAsync { get; set; } =
         (request, completion, ct) => VoiceHttp.SendAsync(request, completion, ct);
     private Dictionary<string, HaEntity> _states = [];
@@ -169,7 +170,7 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
             req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            timeout.CancelAfter(TimeSpan.FromSeconds(VoiceTimeoutSeconds));
             using var res = await SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!res.IsSuccessStatusCode)
                 return new((int)res.StatusCode, $"Home Assistant answered {(int)res.StatusCode}", ErrorCode: "status");
