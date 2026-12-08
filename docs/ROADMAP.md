@@ -229,6 +229,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
   testing, tests failed, …), from Claude Code hooks behind their own opt-in switch ([#1463](https://github.com/ersinkoc/phonebox/pull/1463)); characters from PNG
   frames in the config folder ([#1464](https://github.com/ersinkoc/phonebox/pull/1464)). Built-in AI-generated characters stay out; character packs get a
   Community add-ons row.
+- **The AI-finished vibration, your way** ([#1425](https://github.com/ersinkoc/phonebox/issues/1425)): a strength
+  setting and a few preset patterns for the vibration when an AI session finishes, amplitude only where the phone
+  supports it; today's vibration stays the default.
 - **A browser tab as a Camera source** ([#1424](https://github.com/ersinkoc/phonebox/issues/1424), after #1131): picked in the browser's own prompt, sent only while a
   Camera widget asks, local port only, nothing stored ([#1411](https://github.com/ersinkoc/phonebox/pull/1411)). No browser extension ([#1412](https://github.com/ersinkoc/phonebox/pull/1412) declined).
 
