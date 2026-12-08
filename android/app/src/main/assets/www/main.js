@@ -2634,7 +2634,9 @@ export function togglePagePaused() {
 
 export function buildDots() {
   const dots = $('dots');
-  if (pages.length < 2) {
+  const hasPageDots = pages.length > 1;
+  document.body.classList.toggle('has-page-dots', hasPageDots);
+  if (!hasPageDots) {
     pagePauseBtn = pageAllBtn = null;
     dots.replaceChildren();
     dots.classList.remove('paused');

@@ -54,6 +54,20 @@ test('hidden page navigation keeps the usual padding with pixel shift enabled', 
   await expect(page.locator('#pager .page').first()).toHaveCSS('padding-bottom', '17px');
 });
 
+test('removing the last extra page releases the space reserved for navigation', async ({ page }) => {
+  await show(page, { pixelShift: true, pixelShiftDistance: 8 });
+  const panel = page.locator('#pager .page').first();
+  await expect(page.locator('#dots')).toBeVisible();
+  await expect(panel).toHaveCSS('padding-bottom', '38px');
+  await page.evaluate(async () => {
+    const { cfg, buildLayout } = await import('/panel/main.js');
+    cfg.pages.pop();
+    buildLayout();
+  });
+  await expect(page.locator('#dots')).toBeHidden();
+  await expect(panel).toHaveCSS('padding-bottom', '17px');
+});
+
 for (const controls of [
   { controlsSide: 'none' },
   { controlsTop: true },
@@ -69,6 +83,13 @@ for (const controls of [
   test(`8 px leaves room for the ${navigation}${theme}`, async ({ page }) => {
     await show(page, { pixelShift: true, pixelShiftDistance: 8, ...controls });
     await expect(page.locator('body')).toHaveClass(/shifted/);
+    // Older WebViews discard these selectors. Check the clearance with those rules removed.
+    await page.evaluate(() => {
+      const sheet = Array.from(document.styleSheets).find((s) => s.href?.endsWith('/panel/style.css'));
+      for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+        if (/:has\(|:not\([^)]*,/.test(sheet.cssRules[i].selectorText || '')) sheet.deleteRule(i);
+      }
+    });
     await page.addStyleTag({ content: '#pager > .page > .grid { transition: none !important }' });
     const bounds = () => page.evaluate(() => {
       const approval = document.querySelector('#approval');

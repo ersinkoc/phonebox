@@ -2074,17 +2074,17 @@ body.torch-screen #torch { background: #fff; color: #9ca3af; }
 /* Default page padding is already large enough; custom page padding can be zero. */
 body.shifted { --page-shift-margin: var(--shift-distance, 2px); }
 /* The dots stay fixed. Leave room for their hit targets plus the maximum travel towards them.
-   A docked bar already has a separate strip; the page margin there only needs to contain the shift. */
-body.shifted:not(.pagebar-docked, .dots-hidden, .controls-top, .controls-left, .controls-right):has(> #dots:not([hidden])) {
+   A docked bar already has a separate strip. The class and chained :not() work on older WebViews. */
+body.shifted.has-page-dots:not(.pagebar-docked):not(.dots-hidden):not(.controls-top):not(.controls-left):not(.controls-right) {
   --shift-clear-bottom: calc(30px + var(--page-shift-margin));
 }
-body.shifted.controls-top:not(.pagebar-docked, .dots-hidden):has(> #dots:not([hidden])) {
+body.shifted.has-page-dots.controls-top:not(.pagebar-docked):not(.dots-hidden) {
   --shift-clear-top: calc(30px + var(--page-shift-margin));
 }
-body.shifted.controls-left:not(.pagebar-docked, .dots-hidden):has(> #dots:not([hidden])) {
+body.shifted.has-page-dots.controls-left:not(.pagebar-docked):not(.dots-hidden) {
   --shift-clear-left: calc(env(safe-area-inset-left) + 28px + var(--page-shift-margin));
 }
-body.shifted.controls-right:not(.pagebar-docked, .dots-hidden):has(> #dots:not([hidden])) {
+body.shifted.has-page-dots.controls-right:not(.pagebar-docked):not(.dots-hidden) {
   --shift-clear-right: calc(env(safe-area-inset-right) + 28px + var(--page-shift-margin));
 }
 /* Move widgets inside the page margins and keep the navigation and permission controls in place. */
