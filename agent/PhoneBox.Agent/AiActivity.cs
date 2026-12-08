@@ -77,7 +77,7 @@ public static partial class AiActivity
             _ => Next(null, value, now),
             (_, old) => Next(old, value, now));
         if (Entries.Count > 64)   // closed sessions: forget the stale ones
-            foreach (var (k, e) in Entries) if (now - Math.Max(e.CurrentAt, e.ResultAt) > StaleMs) Entries.TryRemove(k, out _);
+            foreach (var kv in Entries) if (now - Math.Max(kv.Value.CurrentAt, kv.Value.ResultAt) > StaleMs) Entries.TryRemove(kv);   // only if unchanged since
     }
 
     // a result is kept apart with its own time, so the Stop that follows it does not cut its moment short
@@ -88,10 +88,13 @@ public static partial class AiActivity
 
     /// <summary>What a Claude Code session is doing for the panel: a fresh result, else its current activity, else null.</summary>
     internal static string? For(string session, long now) =>
-        !Entries.TryGetValue(session, out var e) ? null
-        : e.Result is { } r && now - e.ResultAt < ResultMs ? r
-        : e.Current is { } c && now - e.CurrentAt < StaleMs ? c
-        : null;
+        Entries.TryGetValue(session, out var e) ? Of(e, now).Activity : null;
+
+    // what one entry shows now, and the mark of its result: both from the same (immutable) entry
+    private static (string? Activity, long? Mark) Of(Entry e, long now) =>
+        e.Result is { } r && now - e.ResultAt < ResultMs ? (r, e.ResultAt)
+        : e.Current is { } c && now - e.CurrentAt < StaleMs ? (c, null)
+        : (null, null);
 
     /// <summary>The session rows with each Claude Code session's activity on it (the others are left as they are).</summary>
     public static IReadOnlyList<AgentSession> Annotate(IReadOnlyList<AgentSession> rows, long now)
@@ -100,10 +103,9 @@ public static partial class AiActivity
         return rows.Select(r =>
         {
             if (r.Tool != "claude" || !r.Id.StartsWith("claude:", StringComparison.Ordinal)) return r;
-            var id = r.Id["claude:".Length..];
-            if (For(id, now) is not { } a) return r;
+            if (!Entries.TryGetValue(r.Id["claude:".Length..], out var e) || Of(e, now) is not ({ } a, var mark)) return r;
             // a result carries its own mark, so two results in a row are two moments on the panel
-            return r with { Activity = a, ActivityId = ResultValues.Contains(a) && Entries.TryGetValue(id, out var e) ? e.ResultAt : null };
+            return r with { Activity = a, ActivityId = mark };
         }).ToList();
     }
 
