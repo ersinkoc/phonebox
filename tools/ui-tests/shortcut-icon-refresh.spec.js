@@ -7,8 +7,8 @@ const svg = (size, fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="${si
 // what the agent serves for the key: the upload first, the program's own icon once the upload is removed
 const UPLOAD = svg(256, '#e11d48'), PROGRAM = svg(32, '#2563eb');
 
-async function open(page, shortcut, widget = {}) {
-  const served = { picture: UPLOAD, requests: [] };
+async function open(page, shortcut, widget = {}, picture = UPLOAD) {
+  const served = { picture, requests: [] };
   await page.route((url) => url.pathname.endsWith('/agent/api/shortcuts/icon'), (route) => {
     const q = new URL(route.request().url()).searchParams;
     served.requests.push(q.get('upload'));
@@ -63,10 +63,24 @@ test('a filled Big button whose upload was removed shows the program\'s own icon
   await expect.poll(() => naturalWidth(key.locator('.k-icon img')), { timeout: 10_000 }).toBe(32);
 });
 
+test('a cover key whose upload is gone stays on the program icon without re-requesting the upload on later config reads', async ({ page }) => {
+  const served = await open(page, { id: 'prog', label: 'Program', icon: '🖥️', color: '#6b7280', iconRev: 11, iconUpload: true }, { cover: true }, PROGRAM);
+  const key = page.locator('[data-id="icon-test"] .key');
+  await expect.poll(() => naturalWidth(key.locator('.k-icon img'))).toBe(32);
+  await expect(key).not.toHaveClass(/k-cover/);
+  await expect(key.locator('.k-icon')).not.toHaveClass(/k-icon-up/);
+  expect(served.requests).toEqual(['true', null]);
+
+  await page.evaluate(async () => (await import('/panel/main.js')).loadConfig());
+  await page.waitForTimeout(100);
+  expect(served.requests).toEqual(['true', null]);
+});
+
 for (const { cover, lateFailure, changeIdleTimeout } of [
   { cover: false },
   { cover: true },
   { cover: false, lateFailure: true },
+  { cover: true, lateFailure: true },
   { cover: true, changeIdleTimeout: true },
 ]) {
   const picture = cover ? 'cover' : 'icon';
@@ -81,7 +95,7 @@ for (const { cover, lateFailure, changeIdleTimeout } of [
     };
     const reconnectConfig = changeIdleTimeout ? { ...config, display: { idleReturnSec: 120 } } : config;
     let reachable = false;
-    const imageStatuses = [];
+    const imageRequests = [];
     let releaseFailure;
     const failedResponse = new Promise((resolve) => { releaseFailure = resolve; });
     await page.route('**/demo.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
@@ -90,10 +104,11 @@ for (const { cover, lateFailure, changeIdleTimeout } of [
       window.Android = { transport: () => 'wifi' };
     }, config);
     await page.route('**/agent/api/**', async (route) => {
-      const { pathname } = new URL(route.request().url());
+      const url = new URL(route.request().url());
+      const { pathname } = url;
       if (pathname.endsWith('/shortcuts/icon')) {
         const status = reachable ? 200 : 502;
-        imageStatuses.push(status);
+        imageRequests.push({ upload: url.searchParams.get('upload'), status });
         if (lateFailure && status === 502) await failedResponse;
         return route.fulfill({ status, headers: { 'Cache-Control': 'no-store' }, contentType: 'image/svg+xml', body: status === 200 ? UPLOAD : '' });
       }
@@ -106,8 +121,11 @@ for (const { cover, lateFailure, changeIdleTimeout } of [
     const key = page.locator('[data-id="icon-test"] .key');
     await expect(page.locator('body')).toHaveClass(/\boffline\b/);
     await expect(key.locator('.k-icon svg')).toBeVisible();
-    await expect.poll(() => imageStatuses.length).toBe(cover ? 2 : 1);
-    expect(imageStatuses).toEqual(cover ? [502, 502] : [502]);
+    const expectedOffline = cover && !lateFailure
+      ? [{ upload: 'true', status: 502 }, { upload: null, status: 502 }]
+      : [{ upload: cover ? 'true' : null, status: 502 }];
+    await expect.poll(() => imageRequests.length).toBe(expectedOffline.length);
+    expect(imageRequests).toEqual(expectedOffline);
 
     const originalKey = await key.elementHandle();
     reachable = true;
@@ -118,6 +136,6 @@ for (const { cover, lateFailure, changeIdleTimeout } of [
       (images) => images[0]?.naturalWidth || 0,
     )).toBe(256);
     expect(await originalKey.evaluate((el) => el.isConnected)).toBe(true);
-    expect(imageStatuses).toEqual(cover ? [502, 502, 200] : [502, 200]);
+    expect(imageRequests).toEqual([...expectedOffline, { upload: cover ? 'true' : null, status: 200 }]);
   });
 }

@@ -1146,7 +1146,7 @@ function holdToRun(b, id) {
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or
  *  upload) and name; the key's own picture is taken off. Shown with the key's own shortcut it restores the key's face. */
 export function setKeyFace(b, s, cover = false) {
-  b._shortcutIcon = null;
+  b._shortcutIconAttempt = null;
   b.dataset.face = s.id === b.dataset.id ? '' : s.id;
   b.querySelectorAll('.k-bg, .k-shade').forEach((n) => n.remove());
   b.classList.remove('k-cover', ...ICON_SIZE_CLASSES);
@@ -1166,11 +1166,11 @@ export function setKeyFace(b, s, cover = false) {
 function applyShortcutIcon(b, icon, id, rev, cover, upload) {
   const request = appliedConfigRequest;
   const attempt = { retry: null };
-  b._shortcutIcon = attempt;
-  const current = () => b._shortcutIcon === attempt;
+  b._shortcutIconAttempt = attempt;
+  const current = () => b._shortcutIconAttempt === attempt;
+  const retry = () => applyShortcutIcon(b, icon, id, rev, cover, upload);
   const failed = () => {
     if (!current()) return;
-    const retry = () => applyShortcutIcon(b, icon, id, rev, cover, upload);
     // A request started offline may fail after the reconnect's settings read has already succeeded.
     if (b.isConnected && appliedConfigRequest > request) retry();
     else attempt.retry = retry;
@@ -1181,6 +1181,7 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
     const img = new Image();
     img.onload = () => {
       if (!current()) return;
+      attempt.retry = null;
       if (asCover) {
         img.className = 'k-bg';
         img.alt = '';
@@ -1194,8 +1195,15 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
     };
     img.onerror = () => {
       if (!current()) return;
-      // If the upload was removed after the config was read, the program icon must stay centred.
-      if (asCover) load(false);
+      if (asCover) {
+        if (b.isConnected && appliedConfigRequest > request) {
+          retry();
+          return;
+        }
+        // If the upload was removed after the config was read, the program icon must stay centred.
+        load(false);
+        return;
+      }
       failed();
     };
     img.src = url + (asCover ? '&upload=true' : '');
@@ -4021,7 +4029,7 @@ export async function loadConfig() {
       loadWeather();
     }
     // A settings change can leave the existing keys mounted with failed image requests.
-    pager.querySelectorAll('.key').forEach((key) => key._shortcutIcon?.retry?.());
+    pager.querySelectorAll('.key').forEach((key) => key._shortcutIconAttempt?.retry?.());
   } catch (_) {}
 }
 
