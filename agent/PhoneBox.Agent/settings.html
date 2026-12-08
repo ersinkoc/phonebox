@@ -1828,12 +1828,12 @@ function optVal(w, o) {
   // The previous Clock alignment value is an alias for the logical start.
   return w.type === 'clock' && o.key === 'align' && value === 'left' ? 'start' : value;
 }
-/** An option with showWhen {key, not} is drawn only while the widget's option <key> is not set to <not> (an option that does nothing while another is off is not offered). */
+// Match the controlling option's value, or hide the field for the excluded value.
 function optionShown(w, d, o) {
   if (!o.showWhen) return true;
   const driver = d.options.find((x) => x.key === o.showWhen.key);
   const v = driver ? optVal(w, driver) : undefined;
-  return v !== o.showWhen.not;
+  return 'is' in o.showWhen ? v === o.showWhen.is : v !== o.showWhen.not;
 }
 function optionLabel(w, d, o) {
   if (!o.labelWhen) return o.label;

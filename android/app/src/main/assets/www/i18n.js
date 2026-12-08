@@ -14911,6 +14911,35 @@
     Object.assign(CATALOG[lang], { 'Show media sources': showSources });
   }
 
+  const NETWORK_SCALE_LABELS = {
+    'tr': 'Minimum grafik ölçeği (10 KB/s)',
+    'de': 'Minimale Diagrammskala (10 KB/s)',
+    'fr': 'Échelle minimale du graphique (10 Ko/s)',
+    'es': 'Escala mínima del gráfico (10 KB/s)',
+    'it': 'Scala minima del grafico (10 KB/s)',
+    'pt': 'Escala mínima do gráfico (10 KB/s)',
+    'pt-BR': 'Escala mínima do gráfico (10 KB/s)',
+    'ro': 'Scara minimă a graficului (10 KB/s)',
+    'nl': 'Minimale grafiekschaal (10 KB/s)',
+    'pl': 'Minimalna skala wykresu (10 KB/s)',
+    'ru': 'Минимальный масштаб графика (10 КБ/с)',
+    'el': 'Ελάχιστη κλίμακα γραφήματος (10 KB/s)',
+    'vi': 'Thang đo tối thiểu của biểu đồ (10 KB/s)',
+    'zh': '图表最小刻度（10 KB/s）',
+    'ja': 'グラフの最小スケール（10 KB/s）',
+    'ko': '그래프 최소 눈금 (10 KB/s)',
+    'id': 'Skala minimum grafik (10 KB/s)',
+    'th': 'สเกลกราฟขั้นต่ำ (10 KB/s)',
+    'uk': 'Мінімальний масштаб графіка (10 КБ/с)',
+    'hi': 'ग्राफ़ का न्यूनतम पैमाना (10 KB/s)',
+    'cs': 'Minimální měřítko grafu (10 KB/s)',
+    'ar': 'الحد الأدنى لمقياس الرسم البياني (10 كيلوبايت/ث)',
+    'zh-Hant': '圖表最小刻度（10 KB/s）',
+  };
+  for (const [lang, label] of Object.entries(NETWORK_SCALE_LABELS)) {
+    CATALOG[lang] = { ...CATALOG[lang], 'Minimum graph scale (10 KB/s)': label };
+  }
+
   // Power controls: which buttons the widget shows (#1308)
   const POWER_BUTTONS = {
     "tr": ["Uyku düğmesini göster", "Yeniden başlatma düğmesini göster", "Kapatma düğmesini göster", "Hazırda beklet düğmesini göster", "Basılı tut: hazırda beklet", "Uyku, hazırda beklet, yeniden başlatma veya kapatmayı onaylamak için basılı tutun; masaüstünde etkinleştirme gerektirir."],

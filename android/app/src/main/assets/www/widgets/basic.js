@@ -532,6 +532,7 @@ W.stat = {
   create(box, { o }) {
     const m = METRICS[o.metric] || METRICS.cpu;
     const ram = o.metric === 'ram';
+    const scaleFloor = o.metric === 'net' && o.networkScaleFloor === true ? 10_000 : 0;
     if (ram) box.classList.add('stat-ram');
     const c = color(m.color);
     box.style.setProperty('--c', c);
@@ -551,7 +552,8 @@ W.stat = {
         unit.textContent = u;
         if (o.metric === 'swap') lbl.textContent = load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`;
         sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
-        chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: m.max(s) }]);
+        const max = scaleFloor ? Math.max(scaleFloor, m.max(s)) : m.max(s);
+        chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max }]);
       },
     };
   },
