@@ -8,6 +8,88 @@ public sealed class StackConfigTests
         {"pages":[{"id":"stack","enabled":true,"widgets":[{"type":"stack","options":{"widgets":CHILDREN}}]}]}
         """.Replace("CHILDREN", children), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
+    private static AgentConfig StandaloneConfig(string widget) => JsonSerializer.Deserialize<AgentConfig>("""
+        {"pages":[{"id":"standalone","enabled":true,"widgets":[WIDGET]}]}
+        """.Replace("WIDGET", widget), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+    [Fact]
+    public void StandalonePushedValueRetainsItsKey()
+    {
+        var config = StandaloneConfig("""{"type":"push","options":{"key":"my-value","title":"Build"}}""");
+        using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
+        var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
+
+        Assert.Equal("my-value", options.GetProperty("key").GetString());
+        Assert.Equal("Build", options.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public void StandaloneOnAirRetainsItsKey()
+    {
+        var config = StandaloneConfig("""{"type":"onair","options":{"key":"studio-live","source":"push","text":"LIVE"}}""");
+        using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
+        var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
+
+        Assert.Equal("studio-live", options.GetProperty("key").GetString());
+        Assert.Equal("push", options.GetProperty("source").GetString());
+        Assert.Equal("LIVE", options.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void PushedValueNestedInStackRetainsItsKey()
+    {
+        var config = Config("""[{"type":"push","options":{"key":"nested-build","title":"Nested build"}}]""");
+        using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
+        var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0]
+            .GetProperty("options").GetProperty("widgets")[0].GetProperty("options");
+
+        Assert.Equal("nested-build", options.GetProperty("key").GetString());
+        Assert.Equal("Nested build", options.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public void OnAirNestedInStackRetainsItsKey()
+    {
+        var config = Config("""[{"type":"onair","options":{"key":"nested-live","source":"push","text":"NESTED"}}]""");
+        using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
+        var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0]
+            .GetProperty("options").GetProperty("widgets")[0].GetProperty("options");
+
+        Assert.Equal("nested-live", options.GetProperty("key").GetString());
+        Assert.Equal("push", options.GetProperty("source").GetString());
+        Assert.Equal("NESTED", options.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void PushCredentialsRemainExcludedFromPublicOptions()
+    {
+        var config = StandaloneConfig("""
+            {"type":"push","options":{"key":"safe-push-key","apiKey":"PRIVATE-API-KEY","token":"PRIVATE-TOKEN","password":"PRIVATE-PASSWORD","privateKey":"PRIVATE-PRIVATE-KEY"}}
+            """);
+        using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
+        var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
+
+        Assert.Equal("safe-push-key", options.GetProperty("key").GetString());
+        Assert.False(options.TryGetProperty("apiKey", out _));
+        Assert.False(options.TryGetProperty("token", out _));
+        Assert.False(options.TryGetProperty("password", out _));
+        Assert.False(options.TryGetProperty("privateKey", out _));
+    }
+
+    [Fact]
+    public void UnrelatedWidgetKeyAndCredentialsKeepExistingFiltering()
+    {
+        var config = StandaloneConfig("""
+            {"type":"clock","options":{"key":"UNRELATED-KEY","apiKey":"PRIVATE-API-KEY","title":"Clock"}}
+            """);
+        using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
+        var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
+
+        Assert.False(options.TryGetProperty("key", out _));
+        Assert.False(options.TryGetProperty("apiKey", out _));
+        Assert.Equal("Clock", options.GetProperty("title").GetString());
+    }
+
     [Fact]
     public void NestedCommandsNeverReachThePhone()
     {
@@ -66,16 +148,16 @@ public sealed class StackConfigTests
     public void TitleRemainsPublicForHaVoiceInAStack()
     {
         var config = Config("""
-            [{"type":"stack","options":{"widgets":[
-              {"type":"ha-voice","options":{"title":"Voice","language":"en-US","commandIds":["PRIVATE-ID"],"commands":"PRIVATE TEXT"}}
-            ]}}]
+            [{"type":"ha-voice","options":{"title":"Voice","language":"en-US","commandIds":["PRIVATE-ID"],"commands":"PRIVATE TEXT"}}]
             """);
 
-        var json = JsonSerializer.Serialize(config.ToPublic());
-        Assert.Contains("\"title\":\"Voice\"", json);
-        Assert.Contains("\"language\":\"en-US\"", json);
-        Assert.DoesNotContain("PRIVATE-ID", json);
-        Assert.DoesNotContain("PRIVATE TEXT", json);
+        using var publicJson = JsonDocument.Parse(JsonSerializer.Serialize(config.ToPublic(), ConfigStore.WriteOpts));
+        var options = publicJson.RootElement.GetProperty("pages")[0].GetProperty("widgets")[0]
+            .GetProperty("options").GetProperty("widgets")[0].GetProperty("options");
+        Assert.Equal("Voice", options.GetProperty("title").GetString());
+        Assert.Equal("en-US", options.GetProperty("language").GetString());
+        Assert.False(options.TryGetProperty("commandIds", out _));
+        Assert.False(options.TryGetProperty("commands", out _));
     }
 
     [Fact]

@@ -32,8 +32,8 @@ internal static class StackWidgets
     {
         if (w.Type == "command") return w.Options?.Where(o => o.Key is "title" or "interval").ToDictionary();
         if (w.Type == "ha-voice") return PublicHaVoiceOptions(w.Options);
-        if (w.Type != "stack" || w.Options is null) return PublicGeneralOptions(w.Options);
-        var options = w.Options.Where(o => o.Key != "widgets" && !IsSecretOptionKey(o.Key)).ToDictionary();
+        if (w.Type != "stack" || w.Options is null) return PublicGeneralOptions(w.Type, w.Options);
+        var options = w.Options.Where(o => o.Key != "widgets" && !IsSecretOptionKey(w.Type, o.Key)).ToDictionary();
         if (w.Options.TryGetValue("widgets", out var raw)) options["widgets"] = PublicStackChildren(raw);
         return options;
     }
@@ -78,10 +78,10 @@ internal static class StackWidgets
         return JsonSerializer.SerializeToElement(children);
     }
 
-    private static Dictionary<string, JsonElement>? PublicGeneralOptions(Dictionary<string, JsonElement>? options)
+    private static Dictionary<string, JsonElement>? PublicGeneralOptions(string widgetType, Dictionary<string, JsonElement>? options)
     {
         if (options is null) return null;
-        return options.Where(o => o.Key is not ("commandIds" or "commands") && !IsSecretOptionKey(o.Key)).ToDictionary();
+        return options.Where(o => o.Key is not ("commandIds" or "commands") && !IsSecretOptionKey(widgetType, o.Key)).ToDictionary();
     }
 
     private static Dictionary<string, JsonElement>? PublicHaVoiceOptions(Dictionary<string, JsonElement>? options)
@@ -90,9 +90,10 @@ internal static class StackWidgets
         return options.Where(o => o.Key is "title" or "control" or "language" or "offline" or "tts").ToDictionary();
     }
 
-    private static bool IsSecretOptionKey(string key)
+    private static bool IsSecretOptionKey(string widgetType, string key)
     {
         var compact = new string(key.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        if (compact == "key" && widgetType is "push" or "onair") return false;
         return compact is "key" or "token" or "secret" or "password" or "passwd" or "pass" or "passphrase"
             or "apikey" or "accesskey" or "accesscode" or "clientsecret" or "authorization" or "auth"
             or "credential" or "credentials" or "privatekey" or "cookie" or "session"
