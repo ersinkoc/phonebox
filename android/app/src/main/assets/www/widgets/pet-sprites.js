@@ -6,8 +6,9 @@
 // the next, and "idle" (or its first animation) covers the rest. Free time picks among "idle" and any "idle-…".
 // The mood comes from pet-mood.js (and pet-activity.js for what the AI does). It draws only when the frame changes and
 // only while the widget is on screen: redrawing a still picture at 60 fps costs a weak tablet most of its processor.
-import { API, I18n, PANEL_HEADERS, curPage, haptic, idle, pages } from '../main.js';
-import { petMood, readSignals } from './pet-mood.js';
+import { API, I18n, PANEL_HEADERS, curPage, eInk, haptic, idle, pages, playSound } from '../main.js';
+import { babbles, petMood, readSignals } from './pet-mood.js';
+import { babblePlan, playPlan, touchPlan } from './pet-voice.js';
 
 // the animations to try for each activity, reason and mood, in order
 const BY_ACT = {
@@ -33,6 +34,9 @@ const CAPTION = {
   'pc-hot': 'The computer is hot!', listening: 'Listening to the computer…', sleep: 'zzz…', touch: '♥',
 };
 const BUDGET = 16e6;   // frame pixels kept decoded at once (~64 MB); the rest is fetched again when needed
+const ANIM_BUDGET = BUDGET / 2;   // one animation's share: a longer or larger one keeps every k-th frame at a k-th of the pace
+const RETRY_MS = 30_000;   // an animation whose frames failed to load is asked again after this long
+const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const tp = (s) => I18n?.tp?.(s) ?? s;
 
 async function getJson(path) {
@@ -62,21 +66,28 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   const first = (list) => list?.find(has);
   const frames = (a) => {
     let e = loaded.get(a);
+    if (e && e.failedUntil && Date.now() >= e.failedUntil) { loaded.delete(a); e = null; }   // time to try again
     if (e) { loaded.delete(a); loaded.set(a, e); return e.frames; }
     const m = pet.anims[a];
-    e = { frames: null, pixels: (pet.w || 256) * (pet.h || 256) * m.n };
+    e = { frames: null, pixels: (pet.w || 256) * (pet.h || 256) * m.count };
     loaded.set(a, e);
-    const url = (i) => `${API}/pets/${encodeURIComponent(name)}/${encodeURIComponent(`${a}_${i}.png`)}?v=${encodeURIComponent(pet.v)}`;
-    Promise.all(Array.from({ length: m.n }, (_, i) => fetch(url(i), { headers: PANEL_HEADERS })
+    const url = (i) => `${API}/pets/${encodeURIComponent(name)}/${encodeURIComponent(`${a}_${i * m.step}.png`)}?v=${encodeURIComponent(pet.v)}`;
+    Promise.allSettled(Array.from({ length: m.count }, (_, i) => fetch(url(i), { headers: PANEL_HEADERS })
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
       .then((b) => (window.createImageBitmap ? createImageBitmap(b) : new Promise((ok, no) => {
         const img = new Image(), src = URL.createObjectURL(b);
         img.onload = () => { URL.revokeObjectURL(src); ok(img); };
-        img.onerror = (e) => { URL.revokeObjectURL(src); no(e); };
+        img.onerror = (err) => { URL.revokeObjectURL(src); no(err); };
         img.src = src;
       })))))
-      .then((list) => { if (loaded.get(a) === e) { e.frames = list; schedule(0); } else for (const f of list) f.close?.(); },
-        () => { if (loaded.get(a) === e) loaded.delete(a); });   // asked again next time
+      .then((all) => {
+        const list = all.filter((x) => x.status === 'fulfilled').map((x) => x.value);
+        const ok = list.length === all.length && loaded.get(a) === e;
+        if (!ok) for (const f of list) f.close?.();
+        if (ok) { e.frames = list; schedule(0); }
+        // a missing or broken frame: not again on every draw, but after a while (the folder may be fixed by then)
+        else if (loaded.get(a) === e) { e.pixels = 0; e.failedUntil = Date.now() + RETRY_MS; }
+      });
     let total = 0;
     for (const [k, x] of [...loaded].reverse()) {
       total += x.pixels;
@@ -88,10 +99,21 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   // ---- mood (as the slime: pet-mood.js), with free time and a tap of its own
   let memory = null, signals = {}, r = { mood: 'idle', reason: 'free' }, activeAt = Date.now(), touchAt = 0;
   let idleAnim = 'idle', idleUntil = 0;
+  // its voice, as the slime's (the "sound" option, off by default): a babble when something new starts while it is on
+  // screen, a blip for a tap; playSound() keeps quiet on the night screen
+  const born = Date.now();
+  let heard = 'free', babbledAt = 0, bloopedAt = 0;
+  const voice = (plan) => {
+    if (opts.sound && box.isConnected) playSound((c, lead) => (box.isConnected && shows() ? playPlan(c, plan, opts.soundVolume, lead) : 0));
+  };
   const decide = () => {
     const now = Date.now();
     r = petMood({ ...signals, touchAt, touchMood: 'love', activeAt, freeMood: 'idle' }, opts, now);
     if (r.reason !== 'free' && r.reason !== 'sleep' && r.reason !== 'touch') activeAt = now;
+    if (r.reason !== 'touch' && r.reason !== heard) {
+      if (now - born > 3000 && shows() && babbles(heard, r.reason, opts, babbledAt, now)) { babbledAt = now; voice(babblePlan(r.mood, now)); }
+      heard = r.reason;
+    }
     box.dataset.mood = r.mood;   // as the slime: what tests and themes can read
     box.dataset.reason = r.reason;
     schedule(0);
@@ -130,7 +152,8 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   // ---- drawing: only when the frame changes, only while on screen
   const shows = () => !idle() && !document.body.classList.contains('night') && box.isConnected
     && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
-  let timer = 0, shown = null, target = '', trans = null, lastKey = '';
+  const still = () => eInk || reducedMotion.matches;   // one frame per animation, no transitions
+  let timer = 0, shown = null, target = '', trans = null, pend = null, lastKey = '';
   function schedule(ms) { clearTimeout(timer); if (box.isConnected) timer = setTimeout(() => requestAnimationFrame(draw), ms); }
   function draw(now) {
     if (!box.isConnected || !pet) return;
@@ -142,9 +165,15 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; lastKey = ''; }
     let [anim, text] = want();
     if (anim !== target) {   // a new animation: the character may have a transition into it (putting headphones on…)
-      const t = pet.transitions || {}, link = target && (t[`${target}>${anim}`] || t[`${target}>*`] || t[`*>${anim}`]);
-      if (link && has(link) && link !== anim && frames(link)) trans = { anim: link, t0: now, end: now + (pet.anims[link].n / pet.anims[link].fps) * 1000 };
-      target = anim;
+      const t = pet.transitions || {}, link = !still() && target && (t[`${target}>${anim}`] || t[`${target}>*`] || t[`*>${anim}`]);
+      if (link && has(link) && link !== anim) {
+        if (frames(link)) { trans = { anim: link, t0: now, end: now + (pet.anims[link].count / pet.anims[link].pace) * 1000 }; target = anim; pend = null; }
+        else {
+          // its frames are on their way: wait for them a little (keeping the old animation), then go without
+          if (pend?.anim !== anim) pend = { anim, at: now };
+          if (now - pend.at > 2000) { target = anim; pend = null; } else anim = target;
+        }
+      } else { target = anim; pend = null; }
     }
     if (trans && now < trans.end) anim = trans.anim; else trans = null;
     const list = frames(anim);
@@ -153,9 +182,10 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
       shown.frames = list;
       if (tx.textContent !== text) tx.textContent = text;
     } else if (!shown) return;   // the new frames are on their way: keep the last ones until they are there
-    const m = pet.anims[shown.anim], q0 = Math.floor(((now - shown.t0) / 1000) * m.fps), once = trans?.anim === shown.anim;
-    const q = once ? Math.min(q0, m.n - 1) : q0 % m.n;
-    if (!(once && q0 >= m.n - 1)) schedule(Math.max(5, Math.min(250, shown.t0 + ((q0 + 1) * 1000) / m.fps - now)));
+    const m = pet.anims[shown.anim], n = shown.frames.length, once = trans?.anim === shown.anim;
+    const q0 = still() ? 0 : Math.floor(((now - shown.t0) / 1000) * m.pace);
+    const q = once ? Math.min(q0, n - 1) : q0 % n;
+    if (!still() && !(once && q0 >= n - 1)) schedule(Math.max(5, Math.min(250, shown.t0 + ((q0 + 1) * 1000) / m.pace - now)));
     const key = `${shown.anim}|${q}|${W}|${H}`;
     if (key === lastKey) return;
     lastKey = key;
@@ -169,13 +199,23 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   }
 
   // ---- touch: a heart for a moment
-  const poke = () => { haptic(); touchAt = Date.now(); decide(); };
+  const poke = () => {
+    haptic(); touchAt = Date.now(); decide();
+    if (touchAt - bloopedAt > 150) { bloopedAt = touchAt; voice(touchPlan('love')); }   // one sound for a quick run of taps
+  };
   cv.addEventListener('pointerdown', poke);
   cv.addEventListener('click', (e) => { if (e.detail === 0) poke(); });
   cv.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); poke(); } });
 
   const load = () => getJson(`/pets/${encodeURIComponent(name)}`).then((m) => {
     if (!m?.anims || !Object.keys(m.anims).length) throw new Error('empty');
+    // an animation over its share of the budget keeps every k-th frame, at a k-th of the pace (it lasts as long)
+    const px = (m.w || 256) * (m.h || 256);
+    for (const x of Object.values(m.anims)) {
+      x.step = Math.max(1, Math.min(x.n, Math.ceil((px * x.n) / ANIM_BUDGET)));
+      x.count = Math.ceil(x.n / x.step);
+      x.pace = x.fps / x.step;
+    }
     pet = m;
     failed = false;
     frames(first(['idle']) || Object.keys(pet.anims)[0]);

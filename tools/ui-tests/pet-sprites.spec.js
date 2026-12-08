@@ -57,6 +57,7 @@ test('a tap shows its love animation and a heart', async ({ page }) => {
 test('without the caption option it draws no text', async ({ page }) => {
   await layout(page, { ...QUIET, sprites: 'cat', caption: false });
   const w = page.locator('.w-pet');
+  await expect(w).toHaveAttribute('data-anim', 'idle');   // loaded: the tap's moment does not pass while it loads
   await w.locator('canvas').click();
   await expect(w).toHaveAttribute('data-anim', 'love');
   await expect(w.locator('.pet-caption')).toHaveText('');

@@ -14,12 +14,16 @@ Put one folder per character in the `pets` folder next to `config.json`:
 | Linux   | `~/.config/PhoneBox/pets/<name>/` |
 | macOS   | `~/Library/Application Support/PhoneBox/pets/<name>/` |
 
-The name is lower case: letters, digits, `-` and `_`. Then type it in the widget's **Character** option. Leave the
+The name is up to 40 characters: lower case ASCII letters, digits, `-` and `_`, starting with a letter or a digit
+(`my-cat`, not `_cat`). Then type it in the widget's **Character** option. Leave the
 option empty for the slime again.
 
 Each frame is a PNG named `<animation>_<n>.png`, counted from 0: `idle_0.png`, `idle_1.png`, `thinking_0.png`… An
 animation stops at the first missing number. All frames should be the same size; the widget scales them to fit and keeps
-their proportions. Large frames cost memory on the phone or tablet: a few hundred pixels wide is plenty.
+their proportions. Large frames cost memory on the phone or tablet: a few hundred pixels wide is plenty. A frame over
+2048 pixels on a side is left out, and a long animation of large frames plays every second (or third…) frame at a
+slower pace, so it lasts as long but fits in memory. With reduced motion or the e-ink mode on, each animation shows its
+first frame.
 
 ## Animations
 
@@ -34,9 +38,11 @@ Only `idle` is needed. For everything else the widget tries the names below in o
 | It edits files or runs commands | `working`, `thinking` |
 | It runs tests | `testing`, `working` |
 | Tests passed | `celebrate`, `happy` |
-| Tests failed, or a tool failed | `sad`, `surprised` |
+| Tests failed | `sad`, `surprised` |
+| A tool failed | `surprised`, `sad` |
 | A session waits for you | `alert`, `surprised` |
-| A turn finished, CI passed | `happy`, `celebrate` |
+| A turn finished | `happy`, `celebrate` |
+| CI passed | `celebrate`, `happy` |
 | CI failed, a quota is almost used up | `sad` |
 | The computer is hot | `hot`, `surprised` |
 | Something plays, or the Listen widget plays the computer's sound | `listening`, `music` |
