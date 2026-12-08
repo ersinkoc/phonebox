@@ -148,6 +148,22 @@ test('a reading during the hold is shown when the hold ends, even if no other re
   await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
 });
 
+test('when the hold ends the song is back where the player said it was, not counted on', async ({ page }) => {
+  const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
+  await apply(page, track(false, { posMs: 30000 }));
+  await reply(page, { media: track(false, { posMs: 30000 }) }); // the player ignored Play: still paused at 0:30
+  await tap(page);
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+
+  await page.clock.runFor(3000); // the hold ends; no further reading
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+  const pos = await position();
+  expect(pos).toBeGreaterThanOrEqual(30000);
+  expect(pos).toBeLessThan(30100); // not the ~32.5 s the bar counted to during the hold
+  await page.clock.runFor(1000);
+  expect(await position()).toBe(pos); // and it stays there: the song is paused
+});
+
 test('two quick taps that both fail show the state the player is really in', async ({ page }) => {
   await apply(page, track(true));
   await page.evaluate(() => { window.__reply = 'fail'; window.__failAfter = 500; });

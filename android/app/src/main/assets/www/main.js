@@ -1216,8 +1216,8 @@ const PLAY_HOLD_MS = 2500;
 export function tapPlayPause() {
   if (!media) return 0;
   const now = performance.now();
-  // the state the player last reported: a tap during a hold keeps the one from before the first tap
-  const real = media.playHold > now ? media.playReal : !!media.playing;
+  // what the player last reported, its state and its position: a tap during a hold keeps the one the hold has
+  const real = media.playHold > now && media.playReal ? media.playReal : { playing: !!media.playing, posMs: media.posMs, at: media.at };
   media.posMs = mediaPosMs(media, now);
   media.playing = !media.playing;
   media.at = now;
@@ -1231,10 +1231,13 @@ export function tapPlayPause() {
 export function endPlayHold(hold) {
   if (!hold || media?.playHold !== hold) return;
   media.playHold = 0;
-  if (media.playReal !== media.playing) {
-    media.posMs = mediaPosMs(media);
-    media.playing = media.playReal;
-    media.at = performance.now();
+  const real = media.playReal;
+  if (real) {
+    // counted from the player's own report, not from the tapped state: a paused song stays where it paused
+    const now = performance.now();
+    media.posMs = mediaPosMs({ ...media, ...real }, now);
+    media.playing = real.playing;
+    media.at = now;
   }
   emit('state');
 }
@@ -1247,10 +1250,11 @@ export function mediaFrom(prev, m) {
   const next = { ...m, at: mediaSampleAt(m) };
   const now = performance.now();
   // just after play/pause was tapped the player may still report its old state for a moment: keep the tapped state
-  // (and its position) until a sample agrees with it, the song changes or the hold runs out. The sample is kept as
-  // playReal: it is what the button shows when the hold ends without another one (see tapPlayPause)
+  // (and its position) until a sample agrees with it, the song changes or the hold runs out. The sample, state and
+  // position, is kept as playReal: it is what the widget shows when the hold ends without another one (see tapPlayPause)
   if (prev?.playHold > now && prev.playing !== m.playing && sameSong(prev, m)) {
-    return { ...next, playing: prev.playing, posMs: mediaPosMs(prev, now), at: now, playHold: prev.playHold, playReal: !!m.playing, hold: prev.hold };
+    const playReal = { playing: !!m.playing, posMs: next.posMs, at: next.at };
+    return { ...next, playing: prev.playing, posMs: mediaPosMs(prev, now), at: now, playHold: prev.playHold, playReal, hold: prev.hold };
   }
   // just after the user moved the position bar the agent's samples still hold the old position for a moment: keep the
   // chosen one until a sample agrees with it (or the hold runs out)
