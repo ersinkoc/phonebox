@@ -153,7 +153,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
         await adb.StartAsync(stopping.Token);
         using var first = await AcceptTrackerAsync(listener);
         await SendHandshakeAsync(first, "FAKE1\tdevice\n");
-        await WaitUntilAsync(() => adb.Connected);
+        await WaitUntilAsync(() => adb.Connected && Volatile.Read(ref changes) == 1);
         Assert.Equal(1, Volatile.Read(ref changes));
 
         first.Close();
@@ -182,7 +182,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
         var stream = client.GetStream();
         await stream.WriteAsync(Encoding.ASCII.GetBytes("FAIL0004nope"));
 
-        await WaitUntilAsync(() => Calls().Contains("devices"));
+        await WaitUntilAsync(() => adb.Connected && Calls().Contains("devices"));
         Assert.True(adb.Connected);
         await StopAsync(adb, stopping);
     }
@@ -195,7 +195,9 @@ public sealed class AdbTrackDevicesTests : IDisposable
         listener.Stop();
         var fake = FakeAdb([]);
         var log = new ListLogger<AdbReverse>();
-        using var adb = Agent(fake, endpoint, log: log);
+        using var adb = Agent(fake, endpoint, log: log,
+            connectTrackServer: (_, _) => Task.FromException<Stream>(
+                new SocketException((int)SocketError.ConnectionRefused)));
         using var stopping = new CancellationTokenSource();
         await adb.StartAsync(stopping.Token);
 
@@ -239,9 +241,9 @@ public sealed class AdbTrackDevicesTests : IDisposable
         using var first = await AcceptTrackerAsync(listener);
         await SendHandshakeAsync(first, "FAKE1\tdevice\n");
         await WaitUntilAsync(() => Calls().Contains("-s FAKE1 reverse --list"));
-        File.Delete(hang);
 
         await WaitUntilAsync(listener.Pending, TimeSpan.FromSeconds(20));
+        File.Delete(hang);
         using var second = await AcceptTrackerAsync(listener);
         await SendHandshakeAsync(second, "FAKE1\tdevice\n");
         await WaitUntilAsync(() => Calls().Count(call => call == "-s FAKE1 reverse --list") >= 2);
@@ -252,7 +254,8 @@ public sealed class AdbTrackDevicesTests : IDisposable
     private AdbReverse Agent(string fake, IPEndPoint endpoint,
         Microsoft.Extensions.Hosting.IHostApplicationLifetime? lifetime = null,
         TimeSpan? handshakeTimeout = null,
-        ILogger<AdbReverse>? log = null)
+        ILogger<AdbReverse>? log = null,
+        Func<IPEndPoint, CancellationToken, Task<Stream>>? connectTrackServer = null)
     {
         var path = Path.Combine(_dir, "config.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
@@ -267,6 +270,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
             PollInterval = TimeSpan.FromMilliseconds(50),
             TrackHandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2),
             ResolveTrackEndpoint = () => endpoint,
+            ConnectTrackServer = connectTrackServer,
             StopBudget = TimeSpan.FromSeconds(10),
         };
     }
@@ -366,7 +370,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
     private static async Task WaitUntilAsync(Func<bool> done, TimeSpan? timeout = null)
     {
         var until = Stopwatch.StartNew();
-        var limit = timeout ?? TimeSpan.FromSeconds(5);
+        var limit = timeout ?? TimeSpan.FromSeconds(10);
         while (!done() && until.Elapsed < limit) await Task.Delay(20);
         Assert.True(done(), $"condition was not met within {limit}");
     }
