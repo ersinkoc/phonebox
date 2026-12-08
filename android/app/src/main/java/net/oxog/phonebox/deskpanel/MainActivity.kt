@@ -1425,6 +1425,30 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
 
+        /** Feature-only JSON POST for the Home Assistant voice widget; the WebView proxy cannot read POST bodies. */
+        @JavascriptInterface
+        fun postHaVoice(key: String, pathAndQuery: String, body: String, timeout: Int): String {
+            if (!ok(key) || destroyed || !resumed)
+                return JSONObject().put("status", 0).put("body", "").toString()
+            val reply = try {
+                link.request(
+                    "POST",
+                    pathAndQuery,
+                    body.toByteArray(Charsets.UTF_8),
+                    "application/json",
+                    timeout.coerceIn(4000, 40000),
+                )
+            } catch (_: Exception) {
+                return JSONObject().put("status", 0).put("body", "").toString()
+            }
+            val text = try {
+                reply.body.bufferedReader(Charsets.UTF_8).use { it.readText().take(64 * 1024) }
+            } catch (_: Exception) {
+                ""
+            }
+            return JSONObject().put("status", reply.code).put("body", text).toString()
+        }
+
         /** Optional TTS for the Home Assistant voice widget. No text is stored or logged. */
         @JavascriptInterface
         fun speakHaVoice(key: String, text: String, lang: String): Boolean {

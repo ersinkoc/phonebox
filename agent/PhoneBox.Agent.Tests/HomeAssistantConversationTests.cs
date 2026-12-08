@@ -192,6 +192,44 @@ public sealed class HomeAssistantConversationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("application/json", true)]
+    [InlineData("application/json; charset=utf-8", true)]
+    [InlineData("application/vnd.home-assistant+json", true)]
+    [InlineData("application/x-www-form-urlencoded", false)]
+    [InlineData(null, false)]
+    public void HomeAssistantVoiceAcceptsOnlyJsonContentTypes(string? contentType, bool accepted)
+    {
+        Assert.Equal(accepted, Program.IsHomeAssistantVoiceJsonContentType(contentType));
+    }
+
+    [Theory]
+    [InlineData("application/json", "{\"text\":\"Turn on the kitchen light\"}", 200)]
+    [InlineData("application/vnd.home-assistant+json", "{\"text\":\"Turn on the kitchen light\"}", 200)]
+    [InlineData("application/x-www-form-urlencoded", "text=Turn+on+the+kitchen+light", 415)]
+    [InlineData(null, "{\"text\":\"Turn on the kitchen light\"}", 415)]
+    [InlineData("application/json", "{\"text\":", 400)]
+    public async Task HomeAssistantVoiceRequestContentBinding(string? contentType, string requestBody, int expectedStatus)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(requestBody));
+        context.Request.ContentLength = context.Request.Body.Length;
+        context.Request.ContentType = contentType;
+
+        var read = await Program.ReadHomeAssistantVoiceRequestAsync(context.Request, default);
+
+        Assert.Equal(expectedStatus, read.Status);
+        Assert.Equal(0, OutboundRequestCount);
+        if (expectedStatus == 200)
+        {
+            Assert.Equal("Turn on the kitchen light", read.Body?.Text);
+        }
+        else
+        {
+            Assert.Null(read.Body);
+        }
+    }
+
+    [Theory]
     [InlineData(null, 403)]
     [InlineData(false, 403)]
     [InlineData(true, 200)]

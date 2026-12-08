@@ -12,6 +12,7 @@ async function stubConversation(page, { status = 200, reply = null, error = null
         url: text,
         method: init?.method || 'GET',
         body: init?.body ? JSON.parse(init.body) : null,
+        contentType: init?.headers?.['Content-Type'] || null,
         timeout: init?.headers?.['X-PhoneBox-Timeout'] || null,
       });
       const body = error !== null ? { error, ...(errorCode ? { errorCode } : {}) } : { ok: true, reply };
@@ -70,12 +71,18 @@ async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }) 
       speakHaVoice: (key, text, lang) => {
         window.__haVoiceTts.push({ text, lang });
         window.__haVoiceSpeechActive = true;
+        window.onHaVoiceSpeechChanged(true);
         return true;
       },
       stopHaVoice: () => {
         window.__haVoiceStopped += 1;
         window.__haVoiceSpeechActive = false;
+        window.onHaVoiceSpeechChanged(false);
         return true;
+      },
+      finishHaVoiceSpeech: () => {
+        window.__haVoiceSpeechActive = false;
+        window.onHaVoiceSpeechChanged(false);
       },
     };
   });
@@ -131,6 +138,23 @@ test('HA voice fits a 1x1 card with no text', async ({ page }) => {
   expect(mic.y + mic.height).toBeLessThanOrEqual(box.y + box.height);
 });
 
+test('HA voice keeps a long 1x1 response inside the card', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: false }, [], { w: 1, h: 1 });
+  await stubConversation(page, { reply: 'A very long Home Assistant response. '.repeat(20) });
+
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('.w.ha-voice .dc-text')).not.toBeEmpty();
+
+  const box = await page.locator('.w.ha-voice').boundingBox();
+  const text = await page.locator('.w.ha-voice .dc-text').boundingBox();
+  expect(box).not.toBeNull();
+  expect(text).not.toBeNull();
+  expect(text.x).toBeGreaterThanOrEqual(box.x);
+  expect(text.y).toBeGreaterThanOrEqual(box.y);
+  expect(text.x + text.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(text.y + text.height).toBeLessThanOrEqual(box.y + box.height);
+});
+
 test('HA voice requires the control option before listening or sending', async ({ page }) => {
   await layout(page, { language: 'en-US', offline: false, tts: false, control: false });
   await stubConversation(page, { reply: 'This should not be sent.' });
@@ -151,6 +175,45 @@ test('optional TTS speaks only when enabled', async ({ page }) => {
   expect(await page.evaluate(() => window.__haVoiceListen)).toEqual([{ lang: 'pt-BR', offline: true }]);
 });
 
+test('HA voice clears a response after six seconds without TTS', async ({ page }) => {
+  await page.clock.install();
+  await layout(page, { language: 'en-US', offline: false, tts: false });
+  await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
+  await stubConversation(page, { reply: 'The kitchen light is on.', hold: true });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.evaluate(() => window.__haVoiceReleaseResponse?.());
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('The kitchen light is on.');
+
+  await page.clock.fastForward(5900);
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('The kitchen light is on.');
+  await page.clock.fastForward(100);
+  await expect(page.locator('.w.ha-voice .dc-text')).toBeEmpty();
+  await expect(page.locator('.w.ha-voice .dc-note')).toBeEmpty();
+});
+
+test('HA voice keeps TTS response until speech finishes and clears three seconds later', async ({ page }) => {
+  await page.clock.install();
+  await layout(page, { language: 'pt-BR', offline: true, tts: true });
+  await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
+  await stubConversation(page, { reply: 'A luz está acesa.', hold: true });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.evaluate(() => window.__haVoiceReleaseResponse?.());
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('A luz está acesa.');
+
+  await page.clock.fastForward(10_000);
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('A luz está acesa.');
+
+  await page.evaluate(() => window.Android.finishHaVoiceSpeech());
+  await page.clock.fastForward(2900);
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('A luz está acesa.');
+  await page.clock.fastForward(100);
+  await expect(page.locator('.w.ha-voice .dc-text')).toBeEmpty();
+});
+
 test('HA voice sends the exact payload and shows listening, processing and reply states', async ({ page }) => {
   await layout(page, { language: 'en-US', offline: false, tts: false });
   await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
@@ -169,7 +232,67 @@ test('HA voice sends the exact payload and shows listening, processing and reply
   expect(url.searchParams.has('text')).toBe(false);
   expect(conversationRequest.body).toEqual({ text: 'turn on the kitchen light' });
   expect(conversationRequest.method).toBe('POST');
+  expect(conversationRequest.contentType).toBe('application/json');
   expect(conversationRequest.timeout).toBe('40000');
+});
+
+test('HA voice cancels the previous response timer on a new request', async ({ page }) => {
+  await page.clock.install();
+  await layout(page, { language: 'en-US', offline: false, tts: false });
+  await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
+  await stubConversation(page, { reply: 'First response.', hold: true });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.evaluate(() => window.__haVoiceReleaseResponse?.());
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('First response.');
+  await page.clock.fastForward(5000);
+
+  await stubConversation(page, { reply: 'Second response.', hold: true });
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.evaluate(() => window.__haVoiceReleaseResponse?.());
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('Second response.');
+
+  await page.clock.fastForward(5900);
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('Second response.');
+  await page.clock.fastForward(100);
+  await expect(page.locator('.w.ha-voice .dc-text')).toBeEmpty();
+});
+
+test('an old held response cannot overwrite a newer response', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: false });
+  await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
+  await page.evaluate(() => {
+    let count = 0;
+    window.__haVoiceResolveOld = null;
+    window.fetch = (url, init) => {
+      if (!String(url).includes('/conversation/process')) return fetch(url, init);
+      count++;
+      if (count === 1) {
+        return new Promise((resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+          window.__haVoiceResolveOld = () => resolve(new Response(JSON.stringify({ reply: 'Old response.' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }));
+        });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ reply: 'New response.' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    };
+  });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('New response.');
+
+  await page.evaluate(() => window.__haVoiceResolveOld?.());
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('New response.');
 });
 
 test('HA voice accepts a response before the forty-second widget deadline', async ({ page }) => {
@@ -200,6 +323,10 @@ test('HA voice cancels a request when the forty-second widget deadline expires',
 
   await expect(page.locator('.w.ha-voice .dc-note')).toHaveText('Home Assistant did not answer in time');
   await expect.poll(() => page.evaluate(() => window.__haVoiceFetchAborted)).toBe(true);
+  await page.clock.fastForward(5900);
+  await expect(page.locator('.w.ha-voice .dc-note')).toHaveText('Home Assistant did not answer in time');
+  await page.clock.fastForward(100);
+  await expect(page.locator('.w.ha-voice .dc-note')).toBeEmpty();
 });
 
 test('late speech events from a previous capture cannot change a new capture', async ({ page }) => {
@@ -257,16 +384,25 @@ test('HA voice cancellation stops the active Dictation and TTS on page leave', a
   await page.evaluate(() => document.body.classList.add('night'));
   await page.waitForFunction(() => window.__haVoiceSpeechActive === false);
   await expect(page.locator('.w.ha-voice .dc-mic')).not.toHaveClass(/on/);
+  await expect(page.locator('.w.ha-voice .dc-text')).toBeEmpty();
 });
 
 test('HA voice shows an Agent error without exposing a reply', async ({ page }) => {
+  await page.clock.install();
   await layout(page, { tts: false });
-  await stubConversation(page, { status: 502, error: 'Home Assistant did not answer', errorCode: 'upstream' });
+  await page.evaluate(() => { window.__haVoiceHoldSpeechFinal = true; });
+  await stubConversation(page, { status: 502, error: 'Home Assistant did not answer', errorCode: 'upstream', hold: true });
 
   await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.evaluate(() => window.__haVoiceReleaseResponse?.());
   await expect(page.locator('.w.ha-voice .dc-note')).toHaveText('Home Assistant did not answer');
   await expect(page.locator('.dc-mic')).not.toHaveClass(/success/);
   expect(await page.evaluate(() => window.__haVoiceTts)).toEqual([]);
+  await page.clock.fastForward(5900);
+  await expect(page.locator('.w.ha-voice .dc-note')).toHaveText('Home Assistant did not answer');
+  await page.clock.fastForward(100);
+  await expect(page.locator('.w.ha-voice .dc-note')).toBeEmpty();
 });
 
 test('HA voice maps a Home Assistant timeout response', async ({ page }) => {

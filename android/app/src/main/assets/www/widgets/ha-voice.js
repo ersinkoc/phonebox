@@ -35,8 +35,36 @@ W['ha-voice'] = {
     let requestGeneration = 0;
     let activeController = null;
     let successTimer = 0;
+    let responseTimer = 0;
+    let ttsResponsePending = false;
+    const RESPONSE_CLEAR_MS = 6000;
+    const TTS_CLEAR_MS = 3000;
     const can = !!(bridge && bridge.listen && bridge.canListen);
     const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+
+    const clearSuccessTimer = () => {
+      if (successTimer) clearTimeout(successTimer);
+      successTimer = 0;
+      mic.classList.remove('success');
+    };
+    const clearResponseTimer = () => {
+      if (responseTimer) clearTimeout(responseTimer);
+      responseTimer = 0;
+    };
+    const clearTemporaryResponse = () => {
+      clearResponseTimer();
+      ttsResponsePending = false;
+      clearSuccessTimer();
+      said.textContent = '';
+      note.textContent = '';
+    };
+    const scheduleResponseClear = (generation, delay) => {
+      clearResponseTimer();
+      responseTimer = setTimeout(() => {
+        if (!alive || generation !== requestGeneration) return;
+        clearTemporaryResponse();
+      }, delay);
+    };
 
     const refreshWatch = () => {
       const active = alive && (session || processing || speechActive);
@@ -55,9 +83,13 @@ W['ha-voice'] = {
       if (activeController) activeController.abort();
       activeController = null;
       processing = false;
+      clearResponseTimer();
+      ttsResponsePending = false;
       refreshWatch();
     };
     const stopSpeech = () => {
+      ttsResponsePending = false;
+      clearResponseTimer();
       if (ownsSpeech && bridge?.stopHaVoice) bridge.stopHaVoice();
       if (haVoiceSpeechOwner === speechChanged) haVoiceSpeechOwner = null;
       ownsSpeech = false;
@@ -73,6 +105,7 @@ W['ha-voice'] = {
       if (processing || activeController) {
         invalidateRequest();
       }
+      clearTemporaryResponse();
       if (speechActive) {
         stopSpeech();
       }
@@ -86,6 +119,10 @@ W['ha-voice'] = {
       } else {
         if (!active) ownsSpeech = false;
         speechActive = false;
+        if (!active && ttsResponsePending && owner === speechChanged) {
+          ttsResponsePending = false;
+          scheduleResponseClear(requestGeneration, TTS_CLEAR_MS);
+        }
       }
       refreshWatch();
     };
@@ -93,18 +130,32 @@ W['ha-voice'] = {
 
     async function process(text) {
       if (!alive || !visible()) { guard(); return; }
-      if (o.control !== true) { said.textContent = ''; note.textContent = t('w.haVoice.controlOff'); return; }
+      if (o.control !== true) {
+        clearTemporaryResponse();
+        note.textContent = t('w.haVoice.controlOff');
+        scheduleResponseClear(++requestGeneration, RESPONSE_CLEAR_MS);
+        return;
+      }
       // The recognized transcript is sent directly to the Agent and then to Home Assistant as free text.
       const clean = String(text).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
         .split(/\s+/).filter(Boolean).join(' ');
-      if (!clean) { said.textContent = ''; note.textContent = t('w.dictate.noMatch'); return; }
-      if (clean.length > MAX_CHARS) { said.textContent = ''; note.textContent = t('w.haVoice.tooLong'); return; }
+      if (!clean) {
+        clearTemporaryResponse();
+        note.textContent = t('w.dictate.noMatch');
+        scheduleResponseClear(++requestGeneration, RESPONSE_CLEAR_MS);
+        return;
+      }
+      if (clean.length > MAX_CHARS) {
+        clearTemporaryResponse();
+        note.textContent = t('w.haVoice.tooLong');
+        scheduleResponseClear(++requestGeneration, RESPONSE_CLEAR_MS);
+        return;
+      }
 
       invalidateRequest();
       const generation = ++requestGeneration;
       processing = true;
-      said.textContent = '';
-      note.textContent = '';
+      clearTemporaryResponse();
       mic.classList.add('processing');
       refreshWatch();
       const ctl = new AbortController();
@@ -117,11 +168,30 @@ W['ha-voice'] = {
       let body = null;
       let responseStatus = 0;
       try {
-        const r = await fetch(`${API}/conversation/process?${wq}`, {
-          method: 'POST', cache: 'no-store', signal: ctl.signal,
-          body: JSON.stringify({ text: clean }),
-          headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(VOICE_REQUEST_TIMEOUT_MS) },
-        });
+        let r;
+        if (bridge?.postHaVoice) {
+          const raw = bridge.postHaVoice(`/api/conversation/process?${wq}`, JSON.stringify({ text: clean }), VOICE_REQUEST_TIMEOUT_MS);
+          const native = raw ? JSON.parse(raw) : null;
+          const status = Number(native?.status) || 0;
+          r = {
+            ok: status >= 200 && status < 300,
+            status,
+            json: async () => {
+              const text = String(native?.body || '').trim();
+              return text ? JSON.parse(text) : null;
+            },
+          };
+        } else {
+          r = await fetch(`${API}/conversation/process?${wq}`, {
+            method: 'POST', cache: 'no-store', signal: ctl.signal,
+            body: JSON.stringify({ text: clean }),
+            headers: {
+              ...PANEL_HEADERS,
+              'Content-Type': 'application/json',
+              'X-PhoneBox-Timeout': String(VOICE_REQUEST_TIMEOUT_MS),
+            },
+          });
+        }
         responseStatus = r.status;
         try { body = await r.json(); } catch (_) {}
         if (!alive || generation !== requestGeneration) return;
@@ -138,17 +208,22 @@ W['ha-voice'] = {
           clearTimeout(successTimer);
           successTimer = setTimeout(() => mic.classList.remove('success'), 900);
           if (o.tts === true && bridge?.speakHaVoice) {
+            ttsResponsePending = true;
             haVoiceSpeechOwner = speechChanged;
             const started = bridge.speakHaVoice(answer, String(o.language || '').trim());
             if (started === true) {
               ownsSpeech = true;
               speechActive = true;
-            } else if (haVoiceSpeechOwner === speechChanged) {
-              haVoiceSpeechOwner = null;
+            } else {
+              ttsResponsePending = false;
+              if (haVoiceSpeechOwner === speechChanged) haVoiceSpeechOwner = null;
               ownsSpeech = false;
               speechActive = false;
+              scheduleResponseClear(generation, TTS_CLEAR_MS);
             }
             refreshWatch();
+          } else {
+            scheduleResponseClear(generation, RESPONSE_CLEAR_MS);
           }
         }
       } catch (e) {
@@ -189,6 +264,7 @@ W['ha-voice'] = {
           }
           said.textContent = '';
           note.textContent = message;
+          scheduleResponseClear(generation, RESPONSE_CLEAR_MS);
         }
       } finally {
         clearTimeout(timer);
@@ -204,9 +280,11 @@ W['ha-voice'] = {
     function onSpeech(kind, text, utteranceId) {
       if (!alive || utteranceId !== session) return;
       if (kind === 'ready') {
+        clearTemporaryResponse();
         said.textContent = '';
         note.textContent = t('w.dictate.listening');
       } else if (kind === 'partial') {
+        clearTemporaryResponse();
         said.textContent = text;
         note.textContent = '';
       } else if (kind === 'final') {
@@ -217,21 +295,33 @@ W['ha-voice'] = {
       } else if (kind === 'error') {
         endListening(utteranceId);
         if (!visible()) { guard(); return; }
-        said.textContent = '';
-        if (text !== 'cancelled') note.textContent = t(dictationErrors[text] || 'w.dictate.noMatch');
-        else note.textContent = t('w.haVoice.tap');
+        invalidateRequest();
+        clearTemporaryResponse();
+        if (text !== 'cancelled') {
+          note.textContent = t(dictationErrors[text] || 'w.dictate.noMatch');
+          scheduleResponseClear(requestGeneration, RESPONSE_CLEAR_MS);
+        } else {
+          note.textContent = '';
+        }
       }
     }
 
     mic.onclick = () => {
       haptic();
-      if (o.control !== true) { said.textContent = ''; note.textContent = t('w.haVoice.controlOff'); return; }
-      if (!can) { said.textContent = ''; note.textContent = t('w.haVoice.update'); return; }
+      if (o.control !== true) {
+        clearTemporaryResponse();
+        note.textContent = t('w.haVoice.controlOff');
+        scheduleResponseClear(++requestGeneration, RESPONSE_CLEAR_MS);
+        return;
+      }
+      if (!can) {
+        clearTemporaryResponse();
+        note.textContent = t('w.haVoice.update');
+        scheduleResponseClear(++requestGeneration, RESPONSE_CLEAR_MS);
+        return;
+      }
       invalidateRequest();
-      mic.classList.remove('success');
-      said.textContent = '';
-      note.textContent = t('w.haVoice.tap');
-      clearTimeout(successTimer);
+      clearTemporaryResponse();
       if (speechActive) stopSpeech();
       if (session) { bridge.stopListening(session); return; }
       if (!bridge.canListen()) { said.textContent = ''; note.textContent = t('w.dictate.unavailable'); return; }
@@ -253,6 +343,7 @@ W['ha-voice'] = {
           endListening();
         }
         invalidateRequest();
+        clearTemporaryResponse();
         if (speechActive) stopSpeech();
         clearTimeout(successTimer);
         haVoiceSpeechHandlers.delete(speechChanged);
