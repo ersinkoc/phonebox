@@ -213,6 +213,26 @@ test('the widget catalog translates by its English text (pt-BR)', async ({ page 
   expect(out.untouched).toBe('not in the catalog');
 });
 
+test('the Home Assistant voice settings are translated (pt-BR)', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(() => {
+    const I18n = window.PhoneBoxI18n;
+    I18n.setLang('pt-BR');
+    return {
+      name: I18n.tc('Home Assistant voice'),
+      language: I18n.tc("Language (e.g. en-US; blank = the phone's)"),
+      control: I18n.tc('Send voice requests to Home Assistant'),
+      commands: I18n.tc('Allowed voice actions (one id=text mapping per line)'),
+      tts: I18n.tc('Speak the Home Assistant response on the phone'),
+    };
+  });
+  expect(out.name).toBe('Voz do Home Assistant');
+  expect(out.language).toBe('Idioma (p. ex. en-US; vazio = idioma do telefone)');
+  expect(out.control).toBe('Enviar solicitações de voz para o Home Assistant');
+  expect(out.commands).toBe('Ações de voz permitidas (um mapeamento id=texto por linha)');
+  expect(out.tts).toBe('Falar a resposta do Home Assistant no telefone');
+});
+
 // A JavaScript object literal keeps the last of two equal keys without a warning, so a key defined twice in one
 // language silently replaces the first text (s.ha.hint once showed the token setup paragraph in the entity picker).
 test('i18n.js defines every key once per language', () => {
