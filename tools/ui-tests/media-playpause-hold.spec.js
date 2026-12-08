@@ -222,6 +222,33 @@ test('a seek just before the tap is kept when a stale reading follows it', async
   expect(await position()).toBeLessThan(100); // at the start, not back at 0:30
 });
 
+test('a seek from elsewhere (a lyrics line) during the hold is kept when the hold ends', async ({ page }) => {
+  const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
+  await apply(page, track(false, { posMs: 30000 }));
+  await reply(page, { media: track(false, { posMs: 30000 }) }); // the player ignored Play: still paused at 0:30
+  await tap(page);
+  await page.clock.runFor(500);
+  await page.evaluate(async () => (await import('/panel/main.js')).seekMedia(90000)); // what a tap on a lyrics line does
+  await page.clock.runFor(3000); // the play/pause hold ends; no further reading
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+  expect(await position()).toBe(90000); // where it was moved to, not back at the 0:30 reported before the seek
+});
+
+test('a seek on a song played at 2x is counted on at 2x while the hold waits', async ({ page }) => {
+  const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
+  const fast = (extra) => track(true, { playbackRate: 2, ...extra });
+  await apply(page, fast({ posMs: 30000 }));
+  await page.evaluate(async () => (await import('/panel/main.js')).seekMedia(60000)); // moved to 1:00
+  await reply(page, { media: fast({ posMs: 60000 }) }); // the player ignored Pause: still playing, at 1:00
+  await tap(page); // 50 ms
+  await page.clock.runFor(1950);
+  // two seconds at 2x: the player is at 1:04, and that reading is the player catching up, not a stale one
+  await apply(page, fast({ posMs: 64000 }));
+  await page.clock.runFor(3000); // the play/pause hold ends 550 ms after the reading
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+  expect(await position()).toBe(70000); // 1:04 plus 3 s at 2x, not the 1:08 a 1x count of the seek ends at
+});
+
 test('a reading that has the seek already is taken when the hold ends', async ({ page }) => {
   const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
   await apply(page, track(false, { posMs: 30000 }));
