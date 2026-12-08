@@ -265,6 +265,53 @@ export const chime = (volume, tone = false) => {
 };
 /** The tone chosen in Settings › Display for a sound ('finish', 'approval' or 'notify'), or the one it always had (#1210). */
 export const soundTone = (sound) => PhoneBoxTones.pick(cfg.display?.[sound + 'Tone'], sound);
+
+const customSounds = new Map();
+const playBuffer = (buf, volume) => {
+  playSound((ctx, lead) => {
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buf;
+    gain.gain.value = Math.min(100, Math.max(10, +volume || 60)) / 100;
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(ctx.currentTime + lead);
+    return buf.duration || 0;
+  });
+};
+/** Plays the user's uploaded clip for a sound ('finish', 'approval', 'notify') when present, falling back to its built-in tone (#1339). */
+export const playConfiguredSound = (sound, volume, canPlay) => {
+  const allowed = () => !nightOn && (!canPlay || canPlay());
+  if (!allowed()) return;
+  const rev = cfg.soundRevs?.[sound];
+  if (!rev) { chime(volume, soundTone(sound)); return; }
+  const cached = customSounds.get(sound);
+  if (cached && cached.rev === rev && cached.buffer) { playBuffer(cached.buffer, volume); return; }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!chimeCtx) chimeCtx = new Ctx();
+  const ctx = chimeCtx;
+  if (!cached || cached.rev !== rev) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2500);
+    const deadline = new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), 2500));
+    const work = fetch(`${API}/sound/${encodeURIComponent(sound)}?v=${encodeURIComponent(String(rev))}`, { headers: PANEL_HEADERS, signal: ctl.signal })
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+      .then((ab) => ctx.decodeAudioData(ab))
+      .then((buf) => {
+        if (customSounds.get(sound)?.promise === promise) customSounds.set(sound, { rev, buffer: buf });
+        return buf;
+      });
+    work.catch(() => {});
+    const promise = Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+    promise.catch(() => { if (customSounds.get(sound)?.promise === promise) customSounds.delete(sound); });
+    customSounds.set(sound, { rev, promise });
+  }
+  customSounds.get(sound).promise.then(
+    (buf) => { if (allowed() && cfg.soundRevs?.[sound] === rev) playBuffer(buf, volume); },
+    () => { if (allowed()) chime(volume, soundTone(sound)); }
+  );
+};
 export const transport = () => { try { return bridge ? bridge.transport() : ''; } catch (_) { return ''; } };
 
 /** h('div', 'cls', child, 'text', [more]) */
@@ -946,10 +993,10 @@ export function quotaProviders() { return D.quotas?.providers || []; }
 // An extra account's card is `claude@<label>`: a widget set to `claude` shows every Claude account, or it names one.
 export const quotaWanted = (want, id) => want.includes(id) || want.includes(String(id).split('@')[0]);
 // The default shared list. Ollama stays out of it: it is off until ticked (the agent's default list leaves it out too).
-export const ALL_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
+export const ALL_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
 /**
  * The providers a widget shows (#351): its own Providers list, or else the shared one in Settings › AI quotas ("Tracked
- * AI services"), which is all four by default. A widget without a list (new ones, and templates) follows the shared one.
+ * AI services"), which is all five by default. A widget without a list (new ones, and templates) follows the shared one.
  */
 export function providersFor(o = {}) {
   if (Array.isArray(o.providers)) return o.providers;
@@ -1073,7 +1120,7 @@ export function keyButton(s, { cover = false, label = true } = {}) {
   // the icon theme has, none of them a picture the user chose for the button. The agent says which is which, since the
   // picture's size cannot tell (an SVG reports a default size, often 24 px from an icon set). The same goes for the
   // icon size: only an upload is sized by it, a program's own icon keeps its size.
-  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, cover && s.iconUpload === true, s.iconUpload === true);
+  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
   return b;
 }
 
@@ -1109,15 +1156,19 @@ export function setKeyFace(b, s, cover = false) {
   b.querySelector('.k-label').textContent = s.label;
   // a key that had no visible name is named by its id; the name follows the face
   if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', String(s.label || '').trim() || s.id);
-  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, cover && s.iconUpload === true, s.iconUpload === true);
+  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
 }
 
-/** `cover`: ask for the upload only and fill the key with it. `upload`: the picture the agent serves is an upload, so the
- *  key's icon size applies to it (k-icon-up); a program's own icon is not resized. */
-function applyShortcutIcon(b, icon, id, cover, upload) {
+/** `rev`: the agent's iconRev, which changes when the picture does. `cover`: ask for the upload only and fill the key
+ *  with it. `upload`: the picture the agent serves is an upload, so the key's icon size applies to it (k-icon-up); a
+ *  program's own icon is not resized. */
+function applyShortcutIcon(b, icon, id, rev, cover, upload) {
   // a picture that arrives after the key changed face (a cycle key) is not the face any more: it is dropped
   const current = () => (b.dataset.face || b.dataset.id) === id;
-  const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}`;
+  // the revision is part of the address (#1346): the WebView keeps every picture it decoded by its address for as long
+  // as the panel is open, without asking the agent again, so an upload replaced or removed on the computer would
+  // otherwise keep showing until the panel reloads. The agent ignores the parameter.
+  const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}&v=${encodeURIComponent(String(rev))}`;
   const img = new Image();
   if (cover) {
     // the upload only: if it was removed since the config was read, the key falls back to the centred icon (the
@@ -1129,7 +1180,7 @@ function applyShortcutIcon(b, icon, id, cover, upload) {
       b.prepend(img, h('span', 'k-shade'));
       b.classList.add('k-cover');
     };
-    img.onerror = () => applyShortcutIcon(b, icon, id, false, false); // the upload is gone: what is served now is not one
+    img.onerror = () => applyShortcutIcon(b, icon, id, rev, false, false); // the upload is gone: what is served now is not one
     img.src = url + '&upload=true'; // "true", not "1": the agent binds it as a bool and answers 400 to "1"
     return;
   }
@@ -1367,6 +1418,7 @@ export const Q_STYLE = {
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
+  vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },
 };
 
 export function fmtReset(ts) {
@@ -1399,28 +1451,49 @@ export const S_ORDER = { waiting: 0, failed: 1, busy: 2, shell: 3, completed: 4,
 export const prevStatus = new Map();
 export let workLoaded = false;
 let workBuddyBusyAt = new Map();
+const codexCompletedAt = new Map();
+let workStartedAt = 0;
 const validAgentTime = (ms) => Number.isFinite(ms) && ms > 0;
 
 /** Vibrates and shows a toast when a session finishes or starts waiting for input; the finish toast can be turned off. */
 export function notifyTransitions(sessions, changes = null) {
+  if (!workLoaded) workStartedAt = agentClock();
   let finished = 0;
   const nextBusyAt = new Map();
   for (const s of sessions) {
     const before = prevStatus.get(s.id);
+    let codexFinished = false;
+    const becameIdle = (before === 'busy' || before === 'shell') && s.status === 'idle';
+    if (s.tool === 'codex') {
+      // Older agents report the latest outcome and activity time only. Remember an
+      // announced completion so an agent update cannot announce it again.
+      const legacyFinish = s.codexCompletedAt == null && becameIdle && s.outcome === 'completed';
+      const at = s.codexCompletedAt ?? (legacyFinish ? s.since : null);
+      if (validAgentTime(at)) {
+        // A session can first appear after a short turn is already over.
+        const last = codexCompletedAt.get(s.id) ?? workStartedAt;
+        codexFinished = workLoaded && at > last;
+        if (!workLoaded || at > last) codexCompletedAt.set(s.id, at);
+      } else if (at === 0 && !codexCompletedAt.has(s.id)) {
+        codexCompletedAt.set(s.id, 0);
+      } else {
+        codexFinished = legacyFinish;
+      }
+    }
     if (s.tool === 'workbuddy' && s.id && s.status === 'busy') {
       // Keep the first busy frame's agent time, even if it is missing: later heartbeats can advance `since`.
       const at = workBuddyBusyAt.has(s.id) ? workBuddyBusyAt.get(s.id)
         : validAgentTime(s.turnStartedAt) ? s.turnStartedAt : s.since;
       nextBusyAt.set(s.id, at);
     }
-    if (workLoaded && before && before !== s.status) {
+    if (workLoaded && (codexFinished || (s.tool !== 'codex' && becameIdle))) {
+      buzz('0,70,110,70');
+      if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok', '', finishToastSeconds());
+      finished++;
+    } else if (workLoaded && before && before !== s.status) {
       if (s.status === 'waiting') {
         buzz('0,90,90,90,90,160');
         toast(s.waitingFor || t('panel.needsInput'), 'err', s.name);
-      } else if (s.status === 'idle' && (before === 'busy' || before === 'shell')) {
-        buzz('0,70,110,70');
-        if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok', '', finishToastSeconds());
-        finished++;
       }
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
       // reads as a failure (the error buzz and toast, shown like a waiting prompt even with the
@@ -1453,7 +1526,7 @@ export function notifyTransitions(sessions, changes = null) {
     prevStatus.set(s.id, s.status);
   }
   workBuddyBusyAt = nextBusyAt;
-  if (finished > 0 && cfg.display?.finishSound) chime(cfg.display.finishSoundVolume ?? 70, soundTone('finish'));
+  if (finished > 0 && cfg.display?.finishSound) playConfiguredSound('finish', cfg.display.finishSoundVolume ?? 70);
   workLoaded = true;
 }
 
@@ -1696,7 +1769,8 @@ export function handleNotify(d) {
   if ((typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true) && !idle() && !nightOn
     && performance.now() - notifyChimeAt > 1500) {
     notifyChimeAt = performance.now();
-    chime(cfg.display?.finishSoundVolume ?? 70, soundTone('notify'));
+    const sentAt = notifyChimeAt;
+    playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70, () => !idle() && notifyChimeAt === sentAt);
   }
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
   undim();
@@ -1785,7 +1859,7 @@ export function renderApproval() {
     lastTouch = Date.now();
     undim();
     // before the night screen wakes: chime() keeps quiet at night, like the finish sound
-    if (cfg.display?.approvalSound) chime(cfg.display.finishSoundVolume ?? 70, soundTone('approval'));
+    if (cfg.display?.approvalSound) playConfiguredSound('approval', cfg.display.finishSoundVolume ?? 70);
     if (nightOn) { wakeUntil = Date.now() + 60_000; setNight(false); }
     buzz('0,120,80,120,80,240');
     // A prompt whose answer is still in flight comes back locked: it can be shown again while its own post runs.
@@ -2232,11 +2306,8 @@ export function buildLayout() {
       grid.appendChild(box);
       const ctx = { page: p, w, o: w.options || {}, box, appearance, at, reflow: () => reflowPage(pi) };
       let inst;
-      try { inst = def.create(box, ctx) || {}; } catch (e) {
-        box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`));
-        inst = {};
-      }
-      PhoneBoxAppearance.widget(box, appearance);
+      try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
+      PhoneBoxAppearance.widget(box, appearance, w.appearance);
       if (appearance.style === 'glass') glass = true;
       mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
     }
@@ -2383,6 +2454,12 @@ const photoBg = new Map(); // page id -> { layer, front, inflight, nextAt, urls,
 function pageBgDim(pb) { return pb?.dim != null && Number.isFinite(+pb.dim) ? Math.max(0, Math.min(90, +pb.dim)) : 45; }
 // A photo background's blur, 0-20 px like the wallpaper's; anything else reads as none.
 function pageBgBlur(pb) { return Number.isFinite(+pb?.blur) ? Math.max(0, Math.min(20, +pb.blur)) : 0; }
+// The crop of a page's own picture: its place in percent (the middle when unset) and its zoom, 1-4. The picture grows
+// from that same place, so 0 and 100 stay the picture's edges at any zoom.
+function pageBgCrop(pb) {
+  const num = (v, def, min, max) => v != null && Number.isFinite(+v) ? Math.max(min, Math.min(max, +v)) : def;
+  return { x: num(pb?.cropX, 50, 0, 100), y: num(pb?.cropY, 50, 0, 100), zoom: num(pb?.cropZoom, 100, 100, 400) / 100 };
+}
 
 // A page's own picture: one layer under the same shade as the slideshow. Its revision is in the address, so an
 // unchanged picture comes from the cache; a load that fails (the phone's Wi-Fi not up yet) is tried again, later each
@@ -2391,6 +2468,9 @@ function pagePicture(p) {
   const dim = pageBgDim(p.photoBg);
   const bg = h('div', 'page-bg');
   bg.style.setProperty('--pb-blur', `${pageBgBlur(p.photoBg)}px`);
+  const crop = pageBgCrop(p.photoBg);
+  bg.style.setProperty('--pb-crop', `${crop.x}% ${crop.y}%`);
+  bg.style.setProperty('--pb-zoom', String(crop.zoom));
   const img = h('img', 'page-bg-img');
   img.alt = ''; img.decoding = 'async';
   const shade = h('div', 'page-bg-dim');
@@ -3850,7 +3930,7 @@ function applyWallpaper(w = {}) {
 
 function applyTheme() {
   const theme = cfg.display?.theme;
-  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal'].includes(theme) ? theme : 'default';
+  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism'].includes(theme) ? theme : 'default';
   document.body.dataset.theme = name;
   // on <html> too: theme-instrument.css sets its colours there, for everything under it (#1260)
   document.documentElement.dataset.theme = name;
@@ -3876,6 +3956,9 @@ export function applyDisplay() {
   artTint = d.artTint !== false;
   if (before !== DEFAULT_AMBIENT || beforeTint !== artTint || !artTint) setAmbient(artTint ? currentArtColor : null);
   applyWallpaper(d.wallpaper);
+  const fill = d.widgetFill ?? 100;
+  document.body.style.setProperty('--global-tile-fill', String(Math.max(0, Math.min(100, fill)) / 100));
+  document.body.classList.toggle('no-shadows', d.noShadows === true);
   if (langChanged) { buildLayout(); renderApproval(); }
   renderRulesBtn();
   if (PREVIEW || !bridge) return;
@@ -3975,7 +4058,7 @@ export async function loadWork() {
 }
 
 export async function loadProcs() {
-  try { D.procs = await api('/procs?top=150'); emit('procs'); } catch (_) {}
+  try { D.procs = await api('/procs?top=200'); emit('procs'); } catch (_) {}
 }
 
 let pushRequest = 0, appliedPushRequest = 0;
@@ -4100,6 +4183,7 @@ export function applyState(s, replayGen = null) {
     }
   }
   emit('state');
+  window.dispatchEvent(new CustomEvent('phonebox-state', { detail: s }));
   return fresh || replayGen === evGen;
 }
 
@@ -4175,7 +4259,7 @@ export async function poll() {
 // ticks of 250 ms (N = 2 is a half-second on, a half-second off). It only moves while something that pulses is on screen
 // (every page is mounted, side by side, and a stack keeps its other cards in place at opacity 0, so being in the page is not enough), and the
 // tick above is skipped when the panel is not visible or the night screen is up.
-const PULSING = '.sess.busy, .sess.shell, .sess.waiting, .obs-pill.on, .w-onair.on, .dc-mic.on, .radio-card.is-playing, .ls-dot.on';
+const PULSING = '.sess.busy, .sess.shell, .sess.waiting, .obs-pill.on, .w-onair.on, .dc-mic.on, .radio-card.is-playing, .ls-dot.on, .cam-live.on';
 const pulseShown = (el) => { if (el.closest('.stack-item:not(.active)')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
 let beatN = 0;
 export const E_INK_REFRESH_MS = 5000;

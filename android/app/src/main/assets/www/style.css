@@ -1,6 +1,8 @@
 :root {
   --bg: #06080b;
-  --card: rgba(255, 255, 255, 0.045);
+  --card-rgb: 255, 255, 255;
+  --card-alpha: .045;
+  --card: rgba(var(--card-rgb), var(--card-alpha));
   --card-hi: rgba(255, 255, 255, 0.075);
   --line: rgba(255, 255, 255, 0.08);
   --text: #eef2f6;
@@ -30,11 +32,11 @@
 }
 
 /* themes (Settings › Display); --accent comes from the accent colour */
-body[data-theme="amoled"] { --bg: #000; --card: rgba(255, 255, 255, 0.035); --card-hi: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.06); }
+body[data-theme="amoled"] { --bg: #000; --card-alpha: .035; --card-hi: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.06); }
 body[data-theme="amoled"]::before { display: none; }
-body[data-theme="midnight"] { --bg: #060a17; --card: rgba(120, 150, 255, 0.07); --card-hi: rgba(120, 150, 255, 0.11); --line: rgba(140, 170, 255, 0.13); --muted: #8d97b8; }
-body[data-theme="warm"] { --bg: #0e0907; --card: rgba(255, 196, 150, 0.06); --card-hi: rgba(255, 196, 150, 0.1); --line: rgba(255, 196, 150, 0.1); --text: #f6ede5; --muted: #a8968a; --dim: #6f6259; }
-body[data-theme="graphite"] { --bg: #16181c; --card: rgba(255, 255, 255, 0.06); --card-hi: rgba(255, 255, 255, 0.09); --line: rgba(255, 255, 255, 0.1); }
+body[data-theme="midnight"] { --bg: #060a17; --card-rgb: 120, 150, 255; --card-alpha: .07; --card-hi: rgba(120, 150, 255, 0.11); --line: rgba(140, 170, 255, 0.13); --muted: #8d97b8; }
+body[data-theme="warm"] { --bg: #0e0907; --card-rgb: 255, 196, 150; --card-alpha: .06; --card-hi: rgba(255, 196, 150, 0.1); --line: rgba(255, 196, 150, 0.1); --text: #f6ede5; --muted: #a8968a; --dim: #6f6259; }
+body[data-theme="graphite"] { --bg: #16181c; --card-alpha: .06; --card-hi: rgba(255, 255, 255, 0.09); --line: rgba(255, 255, 255, 0.1); }
 body[data-theme="graphite"]::before { opacity: .45; }
 #dots i.on { background: color-mix(in srgb, var(--accent, #fff) 55%, white); }
 
@@ -42,6 +44,7 @@ body[data-theme="graphite"]::before { opacity: .45; }
 [hidden] { display: none !important; }
 
 html, body {
+  --card: rgba(var(--card-rgb), var(--card-alpha));
   height: 100%;
   overflow: hidden;
   background: var(--bg);
@@ -82,9 +85,11 @@ body.has-wallpaper::before { display: none; }
    widgets; the two layers crossfade like the Photo frame widget, and the grid paints above them */
 .page-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 /* --pb-blur (0-20 px) softens the picture; the picture reaches past the page by twice the blur, like the wallpaper,
-   so the blurred edges stay out of sight (.page-bg clips them) */
+   so the blurred edges stay out of sight (.page-bg clips them). --pb-crop and --pb-zoom are the crop of a page's own
+   picture; the zoom would enlarge the blur too, so the blur is divided by it */
 .page-bg-img { position: absolute; inset: calc(-2 * var(--pb-blur, 0px)); width: calc(100% + 4 * var(--pb-blur, 0px)); height: calc(100% + 4 * var(--pb-blur, 0px));
-  object-fit: cover; opacity: 0; transition: opacity 1s ease; filter: blur(var(--pb-blur, 0px)); }
+  object-fit: cover; object-position: var(--pb-crop, 50% 50%); transform: scale(var(--pb-zoom, 1)); transform-origin: var(--pb-crop, 50% 50%);
+  opacity: 0; transition: opacity 1s ease; filter: blur(calc(var(--pb-blur, 0px) / var(--pb-zoom, 1))); }
 .page-bg-img.on { opacity: 1; }
 .page-bg-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, var(--pb-dim, .45)); }
 .grid { position: relative; z-index: 1; }
@@ -134,8 +139,11 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 [dir="rtl"] input[type="range"] { direction: ltr; }
 /* Charts and playback controls use physical x coordinates; command output keeps its terminal order. */
 [dir="rtl"] :where(canvas, .bar, .times, .track, .deck-meter, .cmd-o, .fh-days) { direction: ltr; unicode-bidi: isolate; }
-.w { position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: size; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: clamp(10px, 7cqmin, 20px); }
+.w {
+  --tile-card: rgba(var(--card-rgb), calc(var(--card-alpha) * var(--tile-fill, 1)));
+  position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: size;
+}
+.card { background: var(--tile-card, var(--card)); border: 1px solid var(--line); border-radius: clamp(10px, 7cqmin, 20px); }
 
 .w-title { display: flex; align-items: baseline; gap: 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--c, var(--muted)); white-space: nowrap; overflow: hidden; }
 .w-sub { margin-inline-start: auto; font-size: 10.5px; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
@@ -618,6 +626,9 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .w-chart, .w-meters { padding: 9px 12px 0; display: flex; flex-direction: column; }
 .w-meters { padding-bottom: 10px; }
 .s-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.meters-gpu-picker { max-width: 42%; min-width: 74px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 5px;
+  color: var(--muted); background: var(--card-bg, transparent); font: inherit; font-size: 10px; }
+.meters-gpu-picker[hidden] { display: none; }
 .s-label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--c); white-space: nowrap; }
 .s-name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-main { display: flex; align-items: baseline; gap: 3px; margin-top: 1px; min-width: 0; }
@@ -711,7 +722,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
    second on a 120 Hz phone) for as long as it is on screen. main.js flips beat-2 .. beat-4 on <html> instead, from its 250 ms tick
    and only while something that pulses is shown, so the panel draws a frame only when a pulse changes. The beat has two
    steps, a little less smooth than a fade and far cheaper. */
-html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiting .st, html.beat-2 .ls-dot.on { opacity: .35; }
+html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiting .st, html.beat-2 .ls-dot.on, html.beat-2 .cam-live.on .cam-dot { opacity: .35; }
 .sess .tl { font-size: 12px; width: 14px; text-align: center; flex: 0 0 14px; }
 .sess .tl.claude { color: #d97757; }
 .sess .tl.codex { color: #e5e7eb; }
@@ -763,6 +774,14 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .session-detail-row strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .session-note { margin: 12px 0 0; color: var(--dim); font-size: 11px; }
 .session-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.cpu-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cpu-detail-grid .session-cell span { white-space: normal; }
+.cpu-cores-title { margin: 16px 0 6px; color: var(--muted); font-size: 12px; }
+.cpu-core-list { max-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.cpu-core-row { display: grid; grid-template-columns: .6fr 1fr 1fr .7fr; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); font-size: 11px; }
+.cpu-core-row:first-child { border-top: 0; }
+.cpu-core-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpu-core-header { position: sticky; top: 0; background: #1b1f26; color: var(--muted); font-weight: 600; }
 .session-cell { min-width: 0; padding: 6px 9px; box-shadow: 0 0 0 .5px var(--line); }
 .session-cell span { display: block; color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session-cell strong { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
@@ -1199,6 +1218,10 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cam-img.on { visibility: visible; }
 .cam-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .cam-note[hidden] { display: none; }
+/* the computer's screen is on show (#1131): a sign above the picture, never hidden by the caption */
+.cam-live { position: absolute; top: 6px; left: 8px; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; font-weight: 600; }
+.cam-live[hidden] { display: none; }
+.cam-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, .8); }
 .cam-cap { position: absolute; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .html-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
@@ -1467,6 +1490,15 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcf-app:disabled { opacity: .5; }
 .dcf-app.busy, .dcf-pickpc.busy, .dcf-stop.busy { opacity: .55; }
 .dcf-shint { padding: 2px 4px; font-size: 13px; color: var(--muted); }
+/* Soundboard tab: a key per sound, its emoji and name; Discord's own sounds first, then each server's */
+.dcf-sounds { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 6px; }
+.dcf-snd { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); color: var(--text); font: inherit; font-size: 16px; text-align: start; }
+.dcf-snd > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcf-sndi { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; }
+.dcf-sndi .ico { width: 20px; height: 20px; opacity: .8; }
+.dcf-snd:active { transform: scale(.97); background: #5865f2; }
+.dcf-snd:disabled { opacity: .5; }
+.dcf-snd.busy { opacity: 1; background: #5865f2; border-color: #5865f2; color: #fff; }
 .dcf-warn { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; padding: 10px 14px; border-radius: 12px; background: rgba(240, 178, 50, .14); border: 1px solid rgba(240, 178, 50, .45); color: #f0b232; font-size: 14px; }
 .dcf-warnbtn { height: 40px; padding: 0 16px; border-radius: 10px; border: none; background: #f0b232; color: #1a1300; font: inherit; font-size: 14px; font-weight: 600; }
 .dcf-warnbtn.busy { opacity: .55; }
@@ -2532,7 +2564,7 @@ body[data-theme="white"] {
   --text: #000;
   --muted: #404040;
   --dim: #555;
-  --card: #fff;
+  --card-alpha: 1;
   --card-hi: #eee;
   --line: #999;
   --cpu: #0f7067;
@@ -2624,7 +2656,7 @@ body[data-theme="white"] #wallpaper::after {
   background: rgba(255, 255, 255, max(.6, var(--wp-dim, .45)));
 }
 body[data-theme="white"] .page-bg-dim {
-  background: rgba(255, 255, 255, max(.6, var(--pb-dim, .45)));
+  background: rgba(255, 255, 255, var(--pb-dim, .45));
 }
 body[data-theme="white"] :is(.date, .dcf-call, .dcf-lt small, .st-row.online .st-sub) { color: var(--muted); }
 body[data-theme="white"] .st-avatar-fallback { background: var(--card-hi); color: var(--text); }
@@ -2667,6 +2699,20 @@ body[data-theme="white"] .qt-mark { color: color-mix(in srgb, rgb(var(--ambient)
 body[data-theme="white"] .sq-now.playing .sq-label { color: #15803d; color: color-mix(in srgb, var(--accent, #1db954) 55%, #000); }
 body[data-theme="white"] .hn-r { color: var(--gputemp); }
 body[data-theme="white"] .pb.main { background: var(--text); background: color-mix(in srgb, var(--q) 60%, #000); color: #fff; }
+body.no-shadows, body.no-shadows::before, body.no-shadows::after,
+body.no-shadows *, body.no-shadows *::before, body.no-shadows *::after {
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+body.no-shadows :is(.q-dial .fg, .g-dial .fg, .sa-sun, .mo-lit) { filter: none !important; }
+/* no-shadows removes the box-shadow focus rings: navigation keeps an outline indicator instead */
+body.no-shadows #dots .dot:focus-visible,
+body.no-shadows #dots .page-all:focus-visible,
+body.no-shadows #dots .page-pause:focus-visible {
+  outline: 2px solid var(--accent, #fff);
+  outline-offset: 2px;
+}
+
 body.e-ink, body.e-ink::before, body.e-ink::after,
 body.e-ink *, body.e-ink *::before, body.e-ink *::after {
   animation: none !important;
@@ -2689,7 +2735,7 @@ body.e-ink :is(.status .dot, .sess .st, .obs-pill .obs-led, .ls-dot) {
   background: transparent;
   box-shadow: none;
 }
-body.e-ink :is(.status .dot.on, .obs-pill.on .obs-led, .ls-dot.on) {
+body.e-ink :is(.status .dot.on, .obs-pill.on .obs-led, .ls-dot.on, .cam-live .cam-dot) {
   background: var(--text);
   box-shadow: none;
 }

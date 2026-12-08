@@ -85,6 +85,38 @@ at the default teal the theme uses phosphor green; a chosen accent is kept. With
 animations) nothing blinks and the scanlines are left out. With **e-ink** on (Settings › Display), the scanlines,
 vignette and glow are left out.
 
+## Neumorphism theme
+
+**Settings › Display › Theme › Neumorphism** is soft UI in dark graphite (`#2b2e33`). Cards are the colour of the page
+and stand out only by light: one light source at the top left gives every raised surface a highlight on its top left
+and a shadow on its bottom right, and every recessed one the same pair inset.
+
+![Neumorphism theme: clock, media and PC stats](screenshots/neumorphism-theme-home.png)
+
+- **Raised:** widget cards, AI quota cards, process rows, shortcut keys and the widgets' own buttons and chips
+  (Pomodoro, water intake, Rules, Control Deck buttons and the like). A pressed button sinks; a toggle that is on, or
+  the chosen Control Deck button, stays sunk and shows the accent in its label.
+- **Recessed:** media, volume, memory and disk tracks, sliders, segmented switches, list rows, the permission
+  prompt's command, and native progress bars and text fields inside widgets.
+- **Colour stays meaningful:** metric colours, a session waiting for you (red) and the permission prompt's green
+  **Allow** keep their colour. The main action of a widget (play, start the timer) keeps it in its icon.
+- **Spacing:** the theme widens the grid gap to 16px, because a card's shadow reaches about 14px past its edge and the
+  stock 8px gap would let neighbouring shadows cancel out. **Widget spacing** and **Page edge padding** in Appearance
+  still win.
+
+It goes best with **Original appearance** and the shadow left on. Presets that switch the shadow off (Rounded cards,
+Flat, Content only, Seamless panel) also switch the relief off, and **Glass** and **Content only** widgets keep their
+own look. With **Disable shadows** on (Settings › Display) the cards get a hairline instead, so they don't vanish into the
+page. With **e-ink** on, every shadow is replaced by a plain border.
+
+| Gauges and shortcut keys | Media and volume |
+|---|---|
+| ![Gauges and shortcut keys in the Neumorphism theme](screenshots/neumorphism-theme-dashboard.png) | ![Media, volume and output choice in the Neumorphism theme](screenshots/neumorphism-theme-music.png) |
+| **Permission prompt** | |
+| ![A Claude Code permission prompt in the Neumorphism theme](screenshots/neumorphism-theme-approval.png) | |
+
+The screenshots use the web demo's sample data.
+
 ## Wallpaper
 
 **Settings › Display › Wallpaper** puts a picture of your own (JPEG, PNG or WEBP, up to 4 MB) behind every page.
@@ -117,14 +149,20 @@ and choose its **Picture**:
 **Dim** (0–90 %, default 45) lays black over the picture and **Blur** (0–20 px, default 0) softens it, as for the
 wallpaper; both are saved with the other settings. On a page with its own picture, the picture covers the wallpaper.
 
+Click the thumbnail of a page's own picture to choose its **crop**: drag the picture (or use the arrow keys) to pick the
+part that fills the page, and zoom in up to 400 % with the slider or the mouse wheel. The frame has the shape of the
+screen being edited. The crop is saved with the other settings and the uploaded picture stays whole, so it can be changed
+at any time; choosing another picture starts again from the middle.
+
 Page pictures are kept next to the settings as `page-pictures/<page id>.<ext>`. The panel asks the agent for one with
 the page and its revision in the address (`/api/wallpaper?page=<id>&v=<revision>`), like the wallpaper: a browser
 keeps it until the picture changes, while the Android app loads it again each time the panel reloads. The panel asks
 for the pictures of all its pages that use one when it builds its pages, not only for the page on screen. Uploading
 and removing stay on this computer
 (`/api/settings/wallpaper?page=<id>`). In `config.json` the options are the page's `photoBg`:
-`{ "enabled": true, "dim": 45, "blur": 0, "source": "photos" }`, where `source` is `photos` or `image`; any other
-value reads as `photos`.
+`{ "enabled": true, "dim": 45, "blur": 0, "source": "photos", "cropX": 50, "cropY": 50, "cropZoom": 100 }`, where
+`source` is `photos` or `image`; any other value reads as `photos`. `cropX` and `cropY` (0–100, from the left and top
+edge to the right and bottom one) and `cropZoom` (100–400) are used by the page's own picture only.
 
 ## Configuration
 

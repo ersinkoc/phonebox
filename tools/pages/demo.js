@@ -54,7 +54,7 @@
     const action = (id, label, kind, target, value = 0) => ({ id, label, kind, target, argument: null, value, device: null });
     // every section the agent serves, with its defaults (Config.cs), so the settings page shows what a real one does
     c = {
-      codexBar: { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 },
+      codexBar: { providers: ['claude', 'codex', 'antigravity', 'grok', 'vibe'], rotate: true, pageSize: 2, rotateInterval: 8 },
       controls: { allowListening: false, allowPower: false, actions: [
         action('build', 'Build', 'task', 'npm run build'), action('tests', 'Run tests', 'task', 'npm test'),
         action('web', 'Web dev server', 'server', 'npm run dev'), action('api', 'API dev server', 'server', 'dotnet watch'),
@@ -123,8 +123,10 @@
   // like AgentConfig's normalizer: dim 0-90 (45 when unset), blur 0-20 (0), an unknown source reads as "photos", and
   // off is dropped unless the source is the page's own picture (kept, so turning it on again brings it back)
   const clampInt = (v, def, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(0, Math.trunc(+v))) : def;
+  const cropNum = (v, def, min, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : def;
   const photoBgFor = (pb) => pb && (pb.enabled || pb.source === 'image') ? { enabled: !!pb.enabled, dim: clampInt(pb.dim, 45, 90),
-    blur: clampInt(pb.blur, 0, 20), source: pb.source === 'image' ? 'image' : 'photos' } : null;
+    blur: clampInt(pb.blur, 0, 20), source: pb.source === 'image' ? 'image' : 'photos',
+    cropX: cropNum(pb.cropX, 50, 0, 100), cropY: cropNum(pb.cropY, 50, 0, 100), cropZoom: cropNum(pb.cropZoom, 100, 100, 400) } : null;
   // a saved config without a Discord section keeps the simulated connection; an explicit enabled: false turns it off
   const dcOn = (c) => c.discord?.enabled !== false;
   // like ControlDeck.EqualizerShown: an Equalizer widget on an enabled page with its control option ticked
@@ -138,6 +140,8 @@
   const dcVoice = (c, a) => c.discord?.allowControl === true || dcControl(c) || ((a == null || ['mute', 'deafen', 'leave'].includes(a)) && dcBar(c));
   const dcShare = (c) => dcOn(c) && c.discord?.screenShare === true && dcControl(c); // DiscordMonitor.ShareWanted
   const dcShareState = (c) => dcOn(c) && c.discord?.screenShare === true && (dcControl(c) || dcBar(c)); // DiscordMonitor.ShareStateWanted
+  // made-up soundboard sounds: id, name, emoji, server (null: one of Discord's own)
+  const DEMO_SOUNDS = [['1', 'quack', '🦆', null], ['2', 'airhorn', '📯', null], ['3', 'cricket', '🦗', null], ['11', 'gg', '🎉', 'g1'], ['12', 'bruh', null, 'g1']];
   const dcChat = (c) => dcOn(c) && c.discord?.chat === true && shownWidgets(c).some((w) => w.type === 'discord' || w.type === 'discord-chat'); // DiscordMonitor.ChatWanted
   const dcChatTab = (c) => dcChat(c) && shownWidgets(c).some((w) => w.type === 'discord'); // DiscordMonitor.ChatTabWanted
   const feedsCanOpen = (c) => shownWidgets(c).some((w) => w.type === 'feeds' && w.options?.open === true);
@@ -190,6 +194,8 @@
       // (see button-cover.spec.js); without one the key keeps its emoji.
       shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, cycle, iconRev, iconUpload, iconSize }) => ({ id, label, icon, color, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
       rules: (c.rules || []).map(({ id, name, enabled, when }) => ({ id, name, enabled: enabled !== false, when })),
+      // like AgentConfig.ToPublic: each camera's rate, and whether it is this computer's screen; never its name or address
+      cameras: (c.cameras?.sources || []).map((s) => ({ id: s.id, fps: s.fps || 5, screen: s.kind === 'desktop' })),
       charge: { enabled: !!c.charge?.enabled, min: c.charge?.min ?? 50, max: c.charge?.max ?? 80,
         reminders: c.charge?.reminders === true, reminderAutoDismiss: c.charge?.reminderAutoDismiss === true },
       // like MqttActions.ForPhone: the actions an MQTT widget on an enabled page lists with its control option on, without
@@ -459,6 +465,8 @@
         { label: 'Weekly', percent: 27, resetsAt: n + 5.5 * 86400e3, windowSec: 604800 }] },
       { id: 'grok', name: 'Grok', plan: 'SuperGrok', updatedAt: n - 90e3, extra: 'Grok Build 28% · Grok Chat 13%', error: null, codex: null, source: 'local', limits: [
         { label: 'Weekly', percent: 41, resetsAt: n + 4.2 * 86400e3, windowSec: 604800 }] },
+      { id: 'vibe', name: 'Mistral Vibe', plan: 'Pro', updatedAt: n - 60e3, extra: null, error: null, codex: null, source: 'local', limits: [
+        { label: 'Monthly budget', percent: 65.5, resetsAt: n + 25 * 86400e3, windowSec: 2592000 }] },
       // off by default, so it shows only where a widget or the shared list picks Ollama
       { id: 'ollama', name: 'Ollama', plan: '$14.50 left', updatedAt: n - 150e3, extra: 'Purchased $25.00', error: null, codex: null, source: 'local', limits: [
         { label: 'Monthly', percent: 27.5, resetsAt: n + 18 * 86400e3, windowSec: 2592000 }] },
@@ -868,8 +876,9 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion() });
     }
-    if (path === '/api/volume' && method === 'POST') {
-      // the agent answers with the new volume state (AudioSnapshot)
+    if ((path === '/api/volume' || path === '/api/media/volume') && method === 'POST') {
+      // the agent answers with the new volume state (AudioSnapshot); the demo player has no mixer session of its own,
+      // so Now Playing's volume row falls back to the computer's volume, as on a PC whose player has none
       const op = q.get('op'), level = q.has('level') ? +q.get('level') : null;
       if (op === 'mute') audio.muted = !audio.muted;
       else if (op === 'up' || op === 'down') audio.volume = Math.max(0, Math.min(100, audio.volume + (op === 'up' ? 5 : -5)));
@@ -1199,6 +1208,26 @@
         servers: [{ id: 'g1', name: 'Friends', icon: null, unread: !dc.chatSeen }],
         channels: picker && q.get('guild') === 'g1' ? [{ id: 't1', name: 'general', unread: !dc.chatSeen }, { id: 't2', name: 'memes', unread: false }] : null });
     }
+    // the soundboard (DiscordMonitor.SoundsAsync): Discord's own sounds and two of Friends', only while you are in a call
+    if (path === '/api/discord/sounds') {
+      const c = await config();
+      if (!dcOn(c) || !shownWidgets(c).some((w) => w.type === 'discord')) return json({ ready: false, code: 'off' });
+      const control = c.discord?.allowControl === true || dcControl(c); // ControlAllowed(cfg, "sound"): the bar's Control doesn't count
+      if (!dc.in) return json({ ready: false, code: 'noCall', control });
+      return json({ ready: true, control, sounds: DEMO_SOUNDS.map(([id, name, emoji, guildId]) => ({ id, name, emoji, guildId })) });
+    }
+    if (path === '/api/discord/sound' && method === 'POST') {
+      const c = await config();
+      const no = (code, error) => json({ error, code }, 400);
+      if (!(c.discord?.allowControl === true || dcControl(c))) return no('off', "controlling Discord is turned off in the widget's settings and in Settings › General › Discord");
+      if (!dc.in) return no('noCall', 'join a voice channel to play sounds');
+      const snd = DEMO_SOUNDS.find(([id, , , guildId]) => id === q.get('id') && (guildId || '') === (q.get('guild') || ''));
+      if (!snd) return no('unknown', 'not a sound Discord listed');
+      // Discord's own cooldown, passed on in its words
+      if (dc.soundAt && now() - dc.soundAt < 1500) return no('refused', 'You are on cooldown');
+      dc.soundAt = now(); dc.played = snd[1];
+      return json({ ok: true });
+    }
     if (path === '/api/discord/chat/choose' && method === 'POST') { const ch = q.get('channel'); dc.chatIn = ch === 'voice' ? null : ch; return json({ ok: true }); }
     if (path === '/api/discord/chat/open' && method === 'POST') {
       const c = await config();
@@ -1280,7 +1309,14 @@
       const c = await config();
       const w = panelWidget(c, q.get('widget'), 'camera');
       if (!w) return json({ state: 'unknown' }, 404);
-      if (!w.options?.camera || !(c.cameras?.sources || []).some((s) => s.id === w.options.camera)) return json({ state: 'pick' }, 404);
+      const source = (c.cameras?.sources || []).find((s) => s.id === w.options?.camera);
+      if (!source) return json({ state: 'pick' }, 404);
+      // this computer's screen (#1131): its own switch, and over Wi-Fi only when allowed (the demo's phone is on Wi-Fi
+      // when window.__demoTransport says so)
+      if (source.kind === 'desktop' && !c.cameras.desktop) return json({ state: 'screen-off' }, 403);
+      if (source.kind === 'desktop' && window.__demoTransport === 'wifi' && !c.cameras.desktopOverWifi) return json({ state: 'screen-wifi' }, 403);
+      // the screen only to a widget that shows its sign (screen=1), and that sign only over the screen
+      if ((source.kind === 'desktop') !== (q.get('screen') === '1')) return json({ state: 'screen-changed' }, 409);
       const d = new Date(), x = (d.getTime() / 25) % 640;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });

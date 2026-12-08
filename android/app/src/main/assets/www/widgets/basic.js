@@ -15,6 +15,66 @@ function bindProcessLink(box, sortTarget) {
   });
 }
 
+function bindCpuDetails(box) {
+  box.style.cursor = 'zoom-in';
+  box.title = tp('Double-click for CPU hardware details');
+  box.addEventListener('dblclick', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const pc = D.state?.pc;
+    if (!pc) return;
+    haptic();
+    const backdrop = h('div', 'session-backdrop');
+    const panel = h('div', 'session-panel');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    const close = h('button', 'session-close', icon('x'));
+    close.setAttribute('aria-label', tp('Close CPU details'));
+    const dismiss = () => {
+      backdrop.remove();
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('phonebox-state', onState);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
+    close.addEventListener('click', dismiss);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
+    const heading = h('h2', null);
+    const readings = h('div', 'cpu-detail-content');
+    const render = (current) => {
+      if (!current) return;
+      heading.textContent = current.cpuName || tp('CPU');
+      const rows = [
+        [tp('CPU load'), current.cpu != null ? `${Math.round(current.cpu)}%` : tp('Not reported')],
+        [tp('CPU temperature'), current.cpuTemp != null ? `${Math.round(current.cpuTemp)}°C` : tp('Unavailable')],
+        [tp('CPU package power'), current.cpuPower != null ? `${Math.round(current.cpuPower)} W` : tp('Unavailable')],
+        [tp('CPU cores power'), current.cpuCoresPower != null ? `${current.cpuCoresPower.toFixed(1)} W` : tp('Unavailable')],
+        [tp('CPU core voltage'), current.cpuCoreVoltage != null ? `${current.cpuCoreVoltage.toFixed(3)} V` : tp('Unavailable')],
+        [tp('Highest core load'), current.cpuCoreMaxLoad != null ? `${Math.round(current.cpuCoreMaxLoad)}%` : tp('Unavailable')],
+      ];
+      const content = [h('div', 'session-grid cpu-detail-grid', ...rows.map(([label, value]) => h('div', 'session-cell', h('span', null, label), h('strong', null, value))))];
+      if (Array.isArray(current.cpuCores) && current.cpuCores.length) {
+        content.push(h('h3', 'cpu-cores-title', tp('Per-core readings')));
+        const header = h('div', 'cpu-core-row cpu-core-header', h('span', null, tp('Core')), h('span', null, tp('Temperature')), h('span', null, tp('Clock')), h('span', null, tp('Load')));
+        const cores = current.cpuCores.map((core) => h('div', 'cpu-core-row',
+          h('span', null, `#${core.number}`),
+          h('span', null, core.temperature != null ? `${Math.round(core.temperature)}°C` : '—'),
+          h('span', null, core.clockMhz != null ? `${(core.clockMhz / 1000).toFixed(2)} GHz` : '—'),
+          h('span', null, core.load != null ? `${Math.round(core.load)}%` : '—')));
+        content.push(h('div', 'cpu-core-list', header, ...cores));
+      }
+      readings.replaceChildren(...content);
+    };
+    const onState = (e) => render(e.detail?.pc);
+    panel.append(h('div', 'session-panel-head', h('span', null, tp('CPU hardware')), close), heading, readings);
+    render(pc);
+    window.addEventListener('phonebox-state', onState);
+    backdrop.append(panel);
+    document.body.append(backdrop);
+    close.focus();
+    document.addEventListener('keydown', onKey);
+  });
+}
+
 // ================================================================= widgets
 // Each widget: { needs: [data kinds], bare?: no card background, create(box, ctx) -> { update(kind) } }
 // Data kinds: tick (every second), fast (4×/s), state, weather, quotas, work, procs, push, notes.
@@ -159,6 +219,7 @@ W.media = {
     box.innerHTML = mediaHtml();
     box.classList.toggle('media-centered', o.align === 'center');
     const q = (s) => box.querySelector(s);
+    const perApp = o.volume === true; // the app's own volume only when this widget opts in (off by default: master volume)
     const img = q('.art'), vol = q('.volr');
     const sourceIcon = q('.m-source-icon');
     const sourceIcons = {
@@ -166,7 +227,7 @@ W.media = {
       'YouTube Music': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ff0033"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="m10 8.5 5.5 3.5-5.5 3.5z" fill="#fff"/></svg>',
       'Internet Radio': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 6.8 18.5 2a1 1 0 0 1 .7 1.9L10.8 7H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2.2zm1.8 5.2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm6 1.5v1.8h4v-1.8h-4zm0 3.2v1.8h4v-1.8h-4z" fill="#38bdf8"/></svg>',
     };
-    let artId = -1, volTimer = 0, volumeRelease = 0;
+    let artId = -1, volTimer = 0, volumeRelease = 0, stateGen = 0;
     img.addEventListener('load', () => { img.classList.add('on'); setArtColor(averageColor(img)); });
     img.addEventListener('error', () => img.classList.remove('on'));
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -186,6 +247,58 @@ W.media = {
         emit('tick');
       } catch (_) {}
     }));
+    // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
+    // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.
+    const top = q('.m-top'), appRow = q('.m-app');
+    const counter = h('button', 'm-players');
+    counter.type = 'button';
+    counter.setAttribute('aria-label', t('w.upNext'));
+    counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px;background:none;border:0;color:inherit;font:inherit';
+    appRow.append(counter);
+    // the card follows the finger, slides out on release and the next player's card slides in from the other side
+    const EASE = 'cubic-bezier(.22,.8,.3,1)';
+    const setTop = (x, alpha, ms) => {
+      top.style.transition = ms ? `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}` : 'none';
+      top.style.transform = x ? `translateX(${x}px)` : '';
+      top.style.opacity = alpha === 1 ? '' : String(alpha);
+    };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let switching = false;
+    const selectPlayer = async (step) => {
+      if (switching || !perApp || !media || media.phone || !(media.players > 1)) { setTop(0, 1, 220); return; }
+      switching = true;
+      haptic();
+      const w = Math.max(120, top.getBoundingClientRect().width);
+      setTop(-step * w, 0, 180);
+      const asked = api('/media/select?step=' + step, 'POST').catch(() => null);
+      await wait(180);
+      const res = await asked;
+      if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
+      invalidateDeckState();
+      emit('tick');
+      setTop(step * w * 0.6, 0, 0);
+      void top.offsetWidth; // start the slide-in from the other side
+      setTop(0, 1, 260);
+      await wait(260);
+      switching = false;
+    };
+    counter.addEventListener('click', (e) => { e.stopPropagation(); selectPlayer(1); });
+    let swipe = null;
+    top.addEventListener('pointerdown', (e) => { if (!switching) swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false }; });
+    top.addEventListener('pointermove', (e) => {
+      if (!swipe || swipe.id !== e.pointerId || !perApp || !(media?.players > 1) || media?.phone) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      if (!swipe.dragging && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) swipe.dragging = true;
+      if (swipe.dragging) setTop(dx, Math.max(.35, 1 - Math.abs(dx) / 300), 0);
+    });
+    top.addEventListener('pointerup', (e) => {
+      if (!swipe || swipe.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) selectPlayer(dx < 0 ? 1 : -1);
+      else setTop(0, 1, 220); // not far enough: spring back
+    });
+    top.addEventListener('pointercancel', () => { swipe = null; setTop(0, 1, 220); });
     // both the computer and the phone play: a two-sided switch shows which one the widget follows
     q('.m-swap').addEventListener('click', () => { haptic(); setMediaChoice(swapPhone ? 'mac' : 'phone'); });
     // The position bar is a slider. Holding it (touch, mouse) or moving it with the arrow keys shows a bubble with the time
@@ -263,12 +376,14 @@ W.media = {
       setVolDragging(vol, true);
       paintVol(vol.value);
       clearTimeout(volTimer);
-      const toPhone = !!media?.phone, level = vol.value; // bound to what the slider showed when it moved
+      const toPhone = !!media?.phone, level = vol.value, player = media?.app ?? ''; // bound to what the slider showed when it moved
       volSend = () => {
         volSend = null;
         if (!!media?.phone !== toPhone) return; // the source changed meanwhile: this level was not meant for the other device
+        // the computer player changed meanwhile (Chrome -> Spotify): this level was meant for the one shown, not the new one
+        if (perApp && !toPhone && (media?.app ?? '') !== player) return; // only an app-volume write is tied to the player; a master write is not
         prevVolSend = null;
-        if (toPhone) phoneVolume(Number(level)); else api('/volume?level=' + level, 'POST').catch(() => {});
+        if (toPhone) phoneVolume(Number(level)); else api((perApp ? '/media/volume' : '/volume') + '?level=' + level, 'POST').catch(() => {});
       };
       volTimer = setTimeout(volSend, 120);
     });
@@ -304,8 +419,17 @@ W.media = {
     q('.mute').addEventListener('click', async () => {
       haptic();
       if (media?.phone) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
-      if ((!D.state?.audio || D.state.audio.canControl === false)) return;
-      try { const a = await api('/volume?op=mute', 'POST'); D.state.audio = a; emit('state'); } catch (_) {}
+      const cur = D.state?.mediaAudio || D.state?.audio;
+      if (!cur || cur.canControl === false) return;
+      try {
+        const gen = stateGen;
+        const a = await api(perApp ? '/media/volume?op=mute' : '/volume?op=mute', 'POST');
+        if (stateGen !== gen) return; // a newer state replaced the player this mute was for: its reply is not this widget's
+        if (!perApp) D.state.audio = a; // a master mute says nothing about the app's own volume
+        else if (a.perApp) D.state.mediaAudio = a;
+        else { D.state.mediaAudio = null; D.state.audio = a; } // the app had no session: the endpoint used master
+        emit('state');
+      } catch (_) {}
     });
 
     return {
@@ -325,7 +449,8 @@ W.media = {
           }
           return;
         }
-        const m = media, a = m?.phone ? phoneAudio() : D.state?.audio; // the volume row follows the song shown
+        if (kind === 'state') stateGen++;
+        const m = media, a = m?.phone ? phoneAudio() : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
         vol.disabled = (!a || a.canControl === false);
         box.classList.toggle('volume-unavailable', (!a || a.canControl === false));
         q('.mute').disabled = (!a || a.canControl === false);
@@ -344,6 +469,9 @@ W.media = {
           endScrub(false);
           box.classList.remove('playing');
           q('.m-app-name').textContent = tp('Media');
+          counter.textContent = '';
+          counter.hidden = true;
+          top.style.touchAction = '';
           sourceIcon.replaceChildren();
           q('.m-title').textContent = t('w.nothingPlaying');
           q('.m-artist').textContent = t('w.pressToResume');
@@ -355,6 +483,10 @@ W.media = {
         }
         box.classList.toggle('playing', m.playing);
         q('.m-app-name').textContent = m.app || tp('Media');
+        const canSwitch = perApp && !m.phone && m.players > 1;
+        counter.textContent = canSwitch ? `‹ ${(m.playerIndex || 0) + 1} / ${m.players} ›` : '';
+        counter.hidden = !canSwitch;
+        top.style.touchAction = canSwitch ? 'pan-y' : '';
         sourceIcon.innerHTML = sourceIcons[m.app] || '';
         q('.m-title').textContent = m.title || tp('Unknown track');
         q('.m-artist').textContent = [m.artist, m.album].filter(Boolean).join(' · ') || '—';
@@ -405,7 +537,8 @@ W.stat = {
     const lbl = h('div', 't-label', tp(m.label));
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
-    if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
+    if (o.metric === 'cpu') bindCpuDetails(box);
+    else if (o.metric === 'ram') bindProcessLink(box, 'mem');
     return {
       update() {
         const s = D.state;
@@ -430,7 +563,8 @@ W.gauge = {
     const dial = h('div', 'g-dial'), pct = h('div', 'g-val'), sub = h('div', 'g-sub');
     box.append(dial, h('div', 'g-label', tp(m.label)), sub);
     dial.append(pct);
-    if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
+    if (o.metric === 'cpu') bindCpuDetails(box);
+    else if (o.metric === 'ram') bindProcessLink(box, 'mem');
     let svg = null, ring = '';
     return {
       update() {
@@ -478,7 +612,8 @@ W.chart = {
       note.title = message;
       box.append(note);
     }
-    if (keys.includes('cpu') || keys.includes('ram')) bindProcessLink(box, keys.includes('cpu') ? 'cpu' : 'mem');
+    if (keys.includes('cpu')) bindCpuDetails(box);
+    else if (keys.includes('ram')) bindProcessLink(box, 'mem');
     return {
       update() {
         const s = D.state;
@@ -525,8 +660,20 @@ W.meters = {
   create(box) {
     box.style.setProperty('--c', cssVar('--ram'));
     const up = h('span', 's-name');
+    const gpuPicker = h('select', 'meters-gpu-picker');
+    let gpuPickerOptionsKey = null;
+    gpuPicker.setAttribute('aria-label', tp('GPU memory card'));
+    gpuPicker.addEventListener('click', (event) => event.stopPropagation());
+    gpuPicker.addEventListener('change', (event) => {
+      event.stopPropagation();
+      const gpu = gpusOf(D.state)[Number(gpuPicker.value)];
+      if (gpu) store.set('meters-gpu', gpu.name);
+      render(D.state?.pc);
+    });
     const list = h('div', 'meters');
-    box.append(h('div', 's-head', h('span', 's-label', t('w.memory')), up), list);
+    const head = h('div', 's-head', h('span', 's-label', t('w.memory')), up);
+    head.append(gpuPicker);
+    box.append(head, list);
     bindProcessLink(box, 'mem');
     const meter = (name, txt, pct, c) => {
       const e = h('div', 'meter', h('div', 'm-row', h('span', null, name), h('span', null, txt)), h('div', 'track', h('i')));
@@ -534,23 +681,41 @@ W.meters = {
       if (c) e.style.setProperty('--c', c);
       return e;
     };
-    return {
-      update() {
-        const pc = D.state?.pc;
+    const render = (pc) => {
         if (!pc) return;
         const s = pc.uptimeSec, d = Math.floor(s / 86400), hr = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
         up.textContent = tp('Up ') + (d ? t('time.dH', { d, h: hr }) : hr ? t('time.hMin', { h: hr, m }) : t('time.min', { m }));
         const rows = [meter(tp('RAM'), `${r1(pc.ramUsedGb)} / ${Math.round(pc.ramTotalGb)} ${tp('GB')}`, (pc.ramUsedGb / pc.ramTotalGb) * 100)];
         if (pc.swapTotalGb) rows.push(meter(tp('SWAP'), `${swapGb(pc.swapUsedGb)} / ${swapGb(pc.swapTotalGb)} ${tp('GB')}`, (pc.swapUsedGb / pc.swapTotalGb) * 100, cssVar('--swap')));
-        // one row per GPU (the integrated one counts its shared memory); named once there is more than one
         const gpus = gpusOf(D.state);
-        for (const g of gpus) {
-          const m = gpuMem(g);
-          if (m) rows.push(meter(gpus.length > 1 ? `${m.label === 'VRAM' ? 'VRAM' : 'GPU'} · ${shortGpu(g.name)}` : m.label === 'VRAM' ? 'VRAM' : tp('GPU MEMORY'),
-            `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`, (m.used / m.total) * 100, cssVar('--gpu')));
+        const storedName = store.get('meters-gpu', null);
+        let selectedIndex = gpus.findIndex((gpu) => gpu.name === storedName);
+        if (selectedIndex < 0) selectedIndex = Math.max(0, gpus.findIndex((gpu) => /P2200/i.test(gpu.name)));
+        if (selectedIndex === 0 && !/P2200/i.test(gpus[0]?.name || '')) {
+          const discreteIndex = gpus.findIndex((gpu) => !gpu.integrated);
+          if (discreteIndex >= 0) selectedIndex = discreteIndex;
         }
+        const optionsKey = JSON.stringify(gpus.map((gpu) => gpu.name));
+        if (optionsKey !== gpuPickerOptionsKey) {
+          gpuPicker.replaceChildren(...gpus.map((gpu, index) => {
+            const option = h('option', null, shortGpu(gpu.name));
+            option.value = String(index);
+            return option;
+          }));
+          gpuPickerOptionsKey = optionsKey;
+        }
+        const pickerHidden = gpus.length < 2;
+        if (gpuPicker.hidden !== pickerHidden) gpuPicker.hidden = pickerHidden;
+        if (gpus.length && gpuPicker.value !== String(selectedIndex)) gpuPicker.value = String(selectedIndex);
+        const selected = gpus[selectedIndex], gpuMemory = gpuMem(selected);
+        if (gpuMemory) rows.push(meter(`${gpuMemory.label === 'VRAM' ? 'VRAM' : 'GPU'} · ${shortGpu(selected.name)}`,
+          `${r1(gpuMemory.used)} / ${Math.round(gpuMemory.total)} ${tp('GB')}`, (gpuMemory.used / gpuMemory.total) * 100, cssVar('--gpu')));
         const disks = h('div', 'disks', ...(pc.disks || []).map((dk) => meter(dk.name === '/' ? tp('DISK') : dk.name, Math.round((dk.usedGb / dk.totalGb) * 100) + '%', (dk.usedGb / dk.totalGb) * 100, '#94a3b8')));
         list.replaceChildren(...rows, disks);
+    };
+    return {
+      update() {
+        render(D.state?.pc);
       },
     };
   },
@@ -697,7 +862,7 @@ W.quotas = {
           const pctEl = h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%'));
           if (compact) pctEl.style.fontSize = 'calc(22px * var(--widget-font-scale, 1))';
           dial.appendChild(pctEl);
-          rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-label', quotaText(l.label)), p.id === 'codex' ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt)),
+          rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-label', quotaText(l.label)), p.id === 'codex' ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''),
             pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null));
         }
         if (!p.limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));

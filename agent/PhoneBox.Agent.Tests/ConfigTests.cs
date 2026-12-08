@@ -944,6 +944,9 @@ public class LanTests
     [InlineData("/api/settings/shortcut-icon", false)]
     [InlineData("/api/claude/hook", false)]
     [InlineData("/api/codex/hook", false)]
+    [InlineData("/api/hooks/copilot/permission", true)]
+    [InlineData("/api/hooks/copilot/permission/0a1b", true)]
+    [InlineData("/api/hooks/copilot/permission/history", false)]
     [InlineData("/api/obs-test", false)]
     [InlineData("/api/ha/test", false)]
     [InlineData("/api/phones", false)]
@@ -957,6 +960,13 @@ public class LanTests
     [InlineData("/api/notify", true)]
     [InlineData("/api/goto/2", true)]
     [InlineData("/api/refresh", true)]
+    [InlineData("/api/hooks/copilot/permission", true)]
+    [InlineData("/api/hooks/copilot/permission/0a1b", true)]
+    [InlineData("/api/hooks/copilot/permission/history", false)]
+    [InlineData("/api/hooks/copilot/permission/History", false)]
+    [InlineData("/api/hooks/copilot/permission/a/b", false)]
+    [InlineData("/api/hooks/claude/permission", false)]
+    [InlineData("/api/approvals/abc", false)]
     [InlineData("/api/state", false)]
     [InlineData("/api/run/x", false)]
     public void TheWebhookKeyOpensOnlyWebhooks(string path, bool webhook) => Assert.Equal(webhook, Lan.IsWebhook(new PathString(path)));
@@ -1318,6 +1328,7 @@ public class DisplayThemeConfigTests
     [InlineData("""{"display":{"theme":"graphite"}}""", "graphite")]
     [InlineData("""{"display":{"theme":"instrument"}}""", "instrument")]
     [InlineData("""{"display":{"theme":"terminal"}}""", "terminal")]
+    [InlineData("""{"display":{"theme":"neumorphism"}}""", "neumorphism")]
     [InlineData("""{"display":{"theme":"unknown"}}""", "default")]
     public void NormalizesThemeOnSave(string input, string expected) =>
         Assert.Equal(expected, SavedDisplay(input).Theme);

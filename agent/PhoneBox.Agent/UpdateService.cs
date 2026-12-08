@@ -315,8 +315,13 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var latest = _latest;
         if (appVersion is not { Length: > 0 and < 32 } || latest?.Apk is null || latest.Sums is null || !Newer(latest.Version, appVersion))
             return (PhoneApkState.None, null, null);
-        if (_phoneApk is { } ready && ready.Version == latest.Version && File.Exists(ready.Path) && HashMatches(ready.Path, ready.Sha256))
-            return (PhoneApkState.Ready, ready.Path, ready.Version);
+        if (_phoneApk is { } ready && ready.Version == latest.Version)
+        {
+            if (IsReadyPhoneApk(ready))
+                return (PhoneApkState.Ready, ready.Path, ready.Version);
+            // Clear the stale reference so concurrent callers don't keep probing a file that is being deleted/replaced.
+            Interlocked.CompareExchange(ref _phoneApk, null, ready);
+        }
         if (latest.Version == _phoneApkFailedVersion && DateTime.UtcNow < _phoneApkRetryAt)
             return (PhoneApkState.Failed, null, null);
         _ = Task.Run(() => PrefetchPhoneApkAsync(life.ApplicationStopping));
@@ -725,27 +730,42 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// <summary>Release asset download links → the same assets on api.github.com (filled by <see cref="CheckAsync"/>).</summary>
     private readonly Dictionary<string, string> _apiUrls = [];
 
-    private async Task<string> DownloadAsync(string url, string name, CancellationToken ct)
+    /// <summary>Maximum time to wait for the next chunk of a release asset download before treating it as stalled (#1389).</summary>
+    internal TimeSpan DownloadStallTimeout { get; set; } = TimeSpan.FromSeconds(60);
+
+    internal async Task<string> DownloadAsync(string url, string name, CancellationToken ct)
     {
         Directory.CreateDirectory(DownloadsDir);
         var path = Path.Combine(DownloadsDir, name);
         if (File.Exists(path)) return path;
         var tmp = path + ".part";
-        try { await DownloadToAsync(url, null, tmp, ct); }
-        catch (Exception ex) when (Transient(ex, ct) && _apiUrls.TryGetValue(url, out var api))
+        log.LogInformation("downloading {Name}", name);
+        try
         {
-            // github.com's download links sometimes answer 504 while the API serves the same file fine
-            log.LogInformation("download of {Name} failed ({Msg}); trying the GitHub API", name, ex.Message);
-            try { await DownloadToAsync(api, "application/octet-stream", tmp, ct); }
-            catch (Exception ex2) when (Transient(ex2, ct))
+            try { await DownloadToAsync(url, null, tmp, ct); }
+            catch (Exception ex) when (Transient(ex, ct) && _apiUrls.TryGetValue(url, out var api))
             {
-                var token = await GhTokenAsync(ct);
-                if (token is null) throw;
-                await DownloadToAsync(api, "application/octet-stream", tmp, ct, token);
+                // github.com's download links sometimes answer 504 while the API serves the same file fine
+                log.LogInformation("download of {Name} failed ({Msg}); trying the GitHub API", name, ex.Message);
+                try { await DownloadToAsync(api, "application/octet-stream", tmp, ct); }
+                catch (Exception ex2) when (Transient(ex2, ct))
+                {
+                    var token = await GhTokenAsync(ct);
+                    if (token is null) throw;
+                    await DownloadToAsync(api, "application/octet-stream", tmp, ct, token);
+                }
             }
+            File.Move(tmp, path, true);
+            return path;
         }
-        File.Move(tmp, path, true);
-        return path;
+        catch (Exception ex)
+        {
+            log.LogWarning("download of {Name} failed: {Msg}", name, ex.Message);
+            try { if (File.Exists(tmp)) File.Delete(tmp); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     /// <summary>
@@ -820,8 +840,24 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
         await using var src = await res.Content.ReadAsStreamAsync(ct);
-        await using var dst = File.Create(file);
-        await src.CopyToAsync(dst, ct);
+        await using (var dst = File.Create(file))
+        {
+            var buf = new byte[81920];
+            using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            while (true)
+            {
+                stall.CancelAfter(DownloadStallTimeout);
+                int read;
+                try { read = await src.ReadAsync(buf, stall.Token); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    throw new TaskCanceledException($"Download stalled (no data for {DownloadStallTimeout.TotalSeconds:0.#}s)");
+                }
+                if (read == 0) break;
+                await dst.WriteAsync(buf.AsMemory(0, read), ct);
+            }
+            stall.CancelAfter(Timeout.InfiniteTimeSpan);
+        }
     }
 
     /// <summary>Removes *.old files left behind by the previous update, plus old downloads.</summary>
@@ -1164,6 +1200,13 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (name == fileName) return hex.ToLowerInvariant();
         }
         return null;
+    }
+
+    /// <summary>True when the cached APK exists on disk and still matches its SHA-256; treats a transient sharing violation during replacement as not ready.</summary>
+    private static bool IsReadyPhoneApk(PhoneApk ready)
+    {
+        try { return File.Exists(ready.Path) && HashMatches(ready.Path, ready.Sha256); }
+        catch (IOException) { return false; }
     }
 
     /// <summary>True when the file's SHA-256 is the expected one (hex, any case).</summary>
