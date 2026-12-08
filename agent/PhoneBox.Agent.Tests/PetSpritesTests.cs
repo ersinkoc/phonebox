@@ -98,6 +98,29 @@ public sealed class PetSpritesTests : IDisposable
     }
 
     [Fact]
+    public void A_cut_header_or_a_left_out_frame_is_not_served()
+    {
+        Frame("cat", "idle_0.png");
+        Frame("cat", "idle_1.png");
+        var path = Path.Combine(_dir, "cat", "idle_1.png");
+        File.WriteAllBytes(path, File.ReadAllBytes(path)[..24]);   // cut inside its header
+        Frame("cat", "walk_0.png", PetSprites.MaxSide + 1, 8);
+        var m = Json(PetSprites.Manifest(_dir, "cat")!);
+        Assert.Equal(1, m.GetProperty("anims").GetProperty("idle").GetProperty("n").GetInt32());
+        Assert.Null(PetSprites.FramePath(_dir, "cat", "idle_1.png"));
+        Assert.Null(PetSprites.FramePath(_dir, "cat", "walk_0.png"));
+    }
+
+    [Fact]
+    public void An_animation_counts_its_largest_frame()
+    {
+        Frame("cat", "idle_0.png", 10, 10);
+        Frame("cat", "idle_1.png", 100, 50);
+        var idle = Json(PetSprites.Manifest(_dir, "cat")!).GetProperty("anims").GetProperty("idle");
+        Assert.Equal(5000, idle.GetProperty("px").GetInt64());
+    }
+
+    [Fact]
     public void A_bad_anchor_in_pet_json_falls_back_to_the_bottom()
     {
         Frame("cat", "idle_0.png");

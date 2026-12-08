@@ -69,7 +69,7 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     if (e && e.failedUntil && Date.now() >= e.failedUntil) { loaded.delete(a); e = null; }   // time to try again
     if (e) { loaded.delete(a); loaded.set(a, e); return e.frames; }
     const m = pet.anims[a];
-    e = { frames: null, pixels: (pet.w || 256) * (pet.h || 256) * m.count, ctl: window.AbortController ? new AbortController() : null };
+    e = { frames: null, pixels: m.px * m.count, ctl: window.AbortController ? new AbortController() : null };
     loaded.set(a, e);
     const url = (i) => `${API}/pets/${encodeURIComponent(name)}/${encodeURIComponent(`${a}_${i * m.step}.png`)}?v=${encodeURIComponent(pet.v)}`;
     Promise.allSettled(Array.from({ length: m.count }, (_, i) => fetch(url(i), { headers: PANEL_HEADERS, signal: e.ctl?.signal })
@@ -88,11 +88,15 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
         // a missing or broken frame: not again on every draw, but after a while (the folder may be fixed by then)
         else if (loaded.get(a) === e) { e.pixels = 0; e.failedUntil = Date.now() + RETRY_MS; }
       });
+    // what is asked for and what shows are kept and counted first; the others, newest first, only while they fit
+    const keep = (k) => k === a || k === shown?.anim;
     let total = 0;
+    for (const [k, x] of loaded) if (keep(k)) total += x.pixels;
     for (const [k, x] of [...loaded].reverse()) {
+      if (keep(k)) continue;
       total += x.pixels;
       // pushed out: its frames are closed, and a batch still on its way stops (what it decoded is closed when it settles)
-      if (total > BUDGET && k !== a && k !== shown?.anim) { x.ctl?.abort(); for (const f of x.frames || []) f.close?.(); loaded.delete(k); }
+      if (total > BUDGET) { x.ctl?.abort(); for (const f of x.frames || []) f.close?.(); loaded.delete(k); total -= x.pixels; }
     }
     return null;
   };
@@ -180,7 +184,9 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     if (trans && now < trans.end) anim = trans.anim; else trans = null;
     const list = frames(anim);
     if (list) {
-      if (shown?.anim !== anim) { shown = { anim, t0: trans?.anim === anim ? trans.t0 : now }; box.dataset.anim = anim; }
+      // a new animation, or a transition played again (the same one, a new time): from its first frame
+      const run = trans?.anim === anim ? trans : null;
+      if (shown?.anim !== anim || shown.run !== run) { shown = { anim, run, t0: run ? run.t0 : now }; box.dataset.anim = anim; }
       shown.frames = list;
       if (tx.textContent !== text) tx.textContent = text;
     } else if (!shown) return;   // the new frames are on their way: keep the last ones until they are there
@@ -212,9 +218,9 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   const load = () => getJson(`/pets/${encodeURIComponent(name)}`).then((m) => {
     if (!m?.anims || !Object.keys(m.anims).length) throw new Error('empty');
     // an animation over its share of the budget keeps every k-th frame, at a k-th of the pace (it lasts as long)
-    const px = (m.w || 256) * (m.h || 256);
     for (const x of Object.values(m.anims)) {
-      x.step = Math.max(1, Math.min(x.n, Math.ceil((px * x.n) / ANIM_BUDGET)));
+      x.px = x.px > 0 ? x.px : (m.w || 256) * (m.h || 256);   // its largest frame (the agent's count), for the budget
+      x.step = Math.max(1, Math.min(x.n, Math.ceil((x.px * x.n) / ANIM_BUDGET)));
       x.count = Math.ceil(x.n / x.step);
       x.pace = (x.count * x.fps) / x.n;   // the same length as all n frames at fps
     }
@@ -225,7 +231,7 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     let ahead = 0;
     for (const a of new Set(Object.values(pet.transitions || {}))) {
       if (!has(a)) continue;
-      ahead += (pet.w || 256) * (pet.h || 256) * pet.anims[a].count;
+      ahead += pet.anims[a].px * pet.anims[a].count;
       if (ahead > BUDGET / 2) break;
       frames(a);
     }
