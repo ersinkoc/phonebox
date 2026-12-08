@@ -2784,7 +2784,7 @@ function optionField(w, o, onValChange) {
     case 'multi': {
       // read the stored value on every change: the inspector is not rebuilt between two ticks
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
-      const optsBox = h('div', { class: 'opts' });
+      const optsBox = h('div', { class: 'opts', 'data-multi-option': o.key });
       const drives = d?.options?.some((x) => x.showWhen?.key === o.key);
       const canFollow = o.key === 'providers' && FOLLOWS_SHARED.has(w.type);
       const following = () => canFollow && followsShared(w);
@@ -2792,15 +2792,21 @@ function optionField(w, o, onValChange) {
       const renderChoices = (choices) => {
         currentChoices = choices;
         const selected = cur();
-        optsBox.replaceChildren(...choices.map(([k, l]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: selected.includes(k), disabled: following(), onchange: (e) => {
+        optsBox.replaceChildren(...choices.map(([k, l]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: k, checked: selected.includes(k), disabled: following(), onchange: (e) => {
           const picked = new Set(cur());
           if (e.target.checked) picked.add(k); else picked.delete(k);
           const knownOrder = currentChoices.map((c) => c[0]).filter((x) => picked.has(x));
           const preservedUnknown = [...picked].filter((x) => !knownOrder.includes(x));
           const next = [...knownOrder, ...preservedUnknown];
           if (!next.length) { e.target.checked = true; toast(t('s.js.keepOne'), true); return; }
+          const keepFocus = e.target === document.activeElement;
           set(o.key, next);
-          if (drives) renderInspector();
+          if (!drives) return;
+          renderInspector();
+          if (keepFocus) {
+            const group = `[data-multi-option="${CSS.escape(o.key)}"]`;
+            $('inspector').querySelector(`${group} input[value="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+          }
         } }), l)));
       };
       const withSaved = (list) => {
