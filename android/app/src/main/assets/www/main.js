@@ -1215,6 +1215,11 @@ export function mediaFrom(prev, m) {
   if (!m) return null;
   const next = { ...m, at: mediaSampleAt(m) };
   const now = performance.now();
+  // just after play/pause was tapped the player may still report its old state for a moment: keep the tapped state
+  // (and its position) until a sample agrees with it, the song changes or the hold runs out
+  if (prev?.playHold > now && prev.playing !== m.playing && prev.title === m.title && prev.app === m.app && !!prev.phone === !!m.phone) {
+    return { ...next, playing: prev.playing, posMs: mediaPosMs(prev, now), at: now, playHold: prev.playHold, hold: prev.hold };
+  }
   // just after the user moved the position bar the agent's samples still hold the old position for a moment: keep the
   // chosen one until a sample agrees with it (or the hold runs out)
   if (prev?.hold > now && prev.title === m.title && prev.app === m.app) {

@@ -233,10 +233,14 @@ W.media = {
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
       haptic();
       const action = btn.dataset.media;
+      let hold = 0;
       if (action === 'playpause' && media) {
         media.posMs = mediaPosMs(media);
         media.playing = !media.playing; // optimistic update
         media.at = performance.now();
+        // the player can report its old state for a moment after the toggle (Windows hears from Spotify or a browser
+        // a little later): the readings until then must not switch the button back (see mediaFrom)
+        media.playHold = hold = performance.now() + 2500;
         box.classList.toggle('playing', media.playing);
       }
       if (media?.phone) { phoneMediaControl(action); return; } // the phone's own song: its buttons drive the phone, and it tells the panel back
@@ -245,7 +249,16 @@ W.media = {
         if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
         invalidateDeckState();
         emit('tick');
-      } catch (_) {}
+      } catch (_) {
+        // the computer did not get it: show the state it is still in instead of holding the tapped one
+        if (hold && media?.playHold === hold) {
+          media.posMs = mediaPosMs(media);
+          media.playing = !media.playing;
+          media.at = performance.now();
+          media.playHold = 0;
+          emit('state');
+        }
+      }
     }));
     // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
     // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.

@@ -1,0 +1,122 @@
+const { test, expect } = require('@playwright/test');
+
+// Play/pause switches the button at once. The agent answers with the player's state read right after the toggle, and
+// a player (Spotify, a browser on Windows) can still report the old state for a moment, as can the next few
+// once-a-second states. Those readings must not switch the button back: it keeps what was tapped until a reading
+// agrees, or for a few seconds when the player ignored the tap. A failed request shows the real state again at once.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const config = JSON.stringify({
+      night: { enabled: false }, rules: [], shortcuts: [],
+      pages: [{ id: 'media-test', title: 'Media', widgets: [{ id: 'media', type: 'media', x: 0, y: 0, w: 12, h: 6 }] }],
+    });
+    localStorage.setItem('cfg', config);
+    localStorage.setItem('pb-demo-config', config);
+  });
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.goto('/panel/');
+  await expect(page.locator('[data-id="media-test"] .w-media')).toBeVisible();
+  await page.evaluate(() => {
+    window.onAppPause(true); // the demo's own state would replace the media
+    // the agent's answer to POST /api/media/playpause: the player's state as read right after the toggle
+    window.__reply = null; // { media } to answer with, or 'fail' for a request that does not get through
+    window.__taps = 0;
+    const original = window.fetch;
+    window.fetch = (url, opts = {}) => {
+      if (String(url).includes('/media/playpause')) {
+        window.__taps++;
+        if (window.__reply === 'fail') return Promise.reject(new TypeError('agent unreachable'));
+        return Promise.resolve(new Response(JSON.stringify({ ok: true, media: window.__reply?.media ?? null }),
+          { headers: { 'Content-Type': 'application/json' } }));
+      }
+      return original(url, opts);
+    };
+  });
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z')); // time moves only with runFor
+});
+
+const track = (playing, extra = {}) => ({ app: 'Spotify', title: 'T', artist: 'A', album: '', playing, posMs: 30000, durMs: 200000, canSeek: true, ageMs: 0, ...extra });
+const apply = (page, media) => page.evaluate(async (m) => {
+  const main = await import('/panel/main.js');
+  main.applyState({ ts: 9e12 + (window.__n = (window.__n || 0) + 1), evSeq: 0, media: m });
+}, media);
+const widget = (page) => page.locator('[data-id="media-test"] .w-media');
+const reply = (page, r) => page.evaluate((r) => { window.__reply = r; }, r);
+const tap = async (page) => {
+  await widget(page).locator('[data-media="playpause"]').click();
+  await expect.poll(() => page.evaluate(() => window.__taps)).toBeGreaterThan(0);
+  await page.clock.runFor(50); // the answer is handled
+};
+
+test('pausing: an answer that still says playing does not switch the button back', async ({ page }) => {
+  await apply(page, track(true));
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+  await reply(page, { media: track(true) }); // Windows has not heard from the player yet
+  await tap(page);
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+
+  // the next once-a-second state is just as stale
+  await page.clock.runFor(1000);
+  await apply(page, track(true, { posMs: 31000 }));
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+
+  // the player catches up
+  await page.clock.runFor(1000);
+  await apply(page, track(false, { posMs: 31000 }));
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+});
+
+test('playing: an answer that still says paused does not switch the button back', async ({ page }) => {
+  await apply(page, track(false));
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+  await reply(page, { media: track(false) });
+  await tap(page);
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+
+  await page.clock.runFor(1000);
+  await apply(page, track(false));
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+});
+
+test('once a reading agrees, the computer is followed again at once', async ({ page }) => {
+  await apply(page, track(true));
+  await reply(page, { media: track(false) }); // this time the player answered in time
+  await tap(page);
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+
+  // resumed on the computer itself a second later: shown straight away, not held back
+  await page.clock.runFor(1000);
+  await apply(page, track(true));
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+});
+
+test('a player that ignored the tap: its real state wins after a few seconds', async ({ page }) => {
+  await apply(page, track(true));
+  await reply(page, { media: track(true) });
+  await tap(page);
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+
+  for (let i = 0; i < 4; i++) {
+    await page.clock.runFor(1000);
+    await apply(page, track(true));
+  }
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+});
+
+test('another track during the hold shows its own state', async ({ page }) => {
+  await apply(page, track(true));
+  await reply(page, { media: track(true) });
+  await tap(page);
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+
+  await page.clock.runFor(500);
+  await apply(page, track(true, { title: 'Next song', posMs: 0 }));
+  await expect(widget(page)).toHaveClass(/\bplaying\b/);
+});
+
+test('a request that does not get through shows the real state again at once', async ({ page }) => {
+  await apply(page, track(true));
+  await reply(page, 'fail');
+  await tap(page);
+  await expect(widget(page)).toHaveClass(/\bplaying\b/); // nothing was paused: the button says so
+});
