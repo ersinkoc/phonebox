@@ -553,7 +553,9 @@ reports "packets sent", not "the machine is up": the machine has to be set up to
 the phone cannot ask it for anything. The Android app therefore keeps the computer's MAC addresses and shows a **Wake
 the PC** button under the "PC not connected" badge. Tap it and the phone sends the magic packet itself, from its Wi-Fi,
 to the computer's wired adapter; the button then reads *Waking…* until the agent answers (up to 3 minutes), and says it
-did not wake after that.
+did not wake after that. The packet goes to the network's broadcast addresses and also straight to the computer's own
+paired address on that network, because some routers (many ISP gateways) never pass a broadcast from Wi-Fi to the
+wired LAN.
 
 The button appears only when the phone knows the computer's MAC addresses **and** is on one of the computer's own
 networks: the phone's network has to hold one of the addresses the computer was paired with, so a packet is never sent
