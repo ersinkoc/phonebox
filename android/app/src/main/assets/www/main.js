@@ -1255,7 +1255,11 @@ export function mediaFrom(prev, m) {
   // (and its position) until a sample agrees with it, the song changes or the hold runs out. The sample, state and
   // position, is kept as playReal: it is what the widget shows when the hold ends without another one (see tapPlayPause)
   if (prev?.playHold > now && prev.playing !== m.playing && sameSong(prev, m)) {
-    const playReal = { playing: !!m.playing, posMs: next.posMs, at: next.at };
+    // a seek being held keeps its position over a sample that does not have it yet, as below: the hold ends there
+    const seek = prev.hold > now && prev.playReal ? mediaPosMs(prev.playReal, now) : null;
+    const playReal = seek !== null && Math.abs(mediaPosMs(next, now) - seek) >= 1500
+      ? { playing: !!m.playing, posMs: seek, at: now }
+      : { playing: !!m.playing, posMs: next.posMs, at: next.at };
     return { ...next, playing: prev.playing, posMs: mediaPosMs(prev, now), at: now, playHold: prev.playHold, playReal, hold: prev.hold };
   }
   // just after the user moved the position bar the agent's samples still hold the old position for a moment: keep the

@@ -192,6 +192,51 @@ test('a seek during the hold is kept when the hold ends', async ({ page }) => {
   expect(pos).toBeLessThan(100); // at the start, where it was moved to, not back at 0:30
 });
 
+test('a seek during the hold is kept when a stale reading follows it', async ({ page }) => {
+  const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
+  await apply(page, track(false, { posMs: 30000 }));
+  await reply(page, { media: track(false, { posMs: 30000 }) }); // the player ignored Play: still paused at 0:30
+  await tap(page);
+  await page.clock.runFor(500);
+  await widget(page).locator('.bar').focus();
+  await page.keyboard.press('Home'); // back to the start of the song
+  await page.clock.runFor(400); // the keyboard seek is sent after 350 ms
+  await apply(page, track(false, { posMs: 30000 })); // a reading from before the seek: paused at 0:30
+  await page.clock.runFor(3000); // the play/pause hold ends
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+  expect(await position()).toBeLessThan(100); // at the start, where it was moved to, not back at 0:30
+});
+
+test('a seek just before the tap is kept when a stale reading follows it', async ({ page }) => {
+  const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
+  await apply(page, track(false, { posMs: 30000 }));
+  await widget(page).locator('.bar').focus();
+  await page.keyboard.press('Home'); // back to the start of the song
+  await page.clock.runFor(400); // the keyboard seek is sent after 350 ms
+  await reply(page, { media: track(false, { posMs: 30000 }) }); // the player ignored Play and still says 0:30
+  await tap(page);
+  await page.clock.runFor(500);
+  await apply(page, track(false, { posMs: 30000 })); // another reading from before the seek
+  await page.clock.runFor(3000); // the play/pause hold ends
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+  expect(await position()).toBeLessThan(100); // at the start, not back at 0:30
+});
+
+test('a reading that has the seek already is taken when the hold ends', async ({ page }) => {
+  const position = () => page.evaluate(async () => { const m = await import('/panel/main.js'); return Math.round(m.mediaPosMs(m.media)); });
+  await apply(page, track(false, { posMs: 30000 }));
+  await reply(page, { media: track(false, { posMs: 30000 }) }); // the player ignored Play
+  await tap(page);
+  await page.clock.runFor(500);
+  await widget(page).locator('.bar').focus();
+  await page.keyboard.press('Home');
+  await page.clock.runFor(400);
+  await apply(page, track(false, { posMs: 500 })); // the player moved, still paused: 0:00.5
+  await page.clock.runFor(3000);
+  await expect(widget(page)).not.toHaveClass(/\bplaying\b/);
+  expect(await position()).toBe(500); // the player's own position, not counted on
+});
+
 test('two quick taps that both fail show the state the player is really in', async ({ page }) => {
   await apply(page, track(true));
   await page.evaluate(() => { window.__reply = 'fail'; window.__failAfter = 500; });
