@@ -237,8 +237,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Fixes and small features in review**, each closing its issue when merged:
   shortcut pictures restored after a reconnect ([#1442](https://github.com/ersinkoc/phonebox/issues/1442), [#1461](https://github.com/ersinkoc/phonebox/pull/1461)); uptime that counts sleep on macOS and Linux
   ([#1450](https://github.com/ersinkoc/phonebox/issues/1450), [#1451](https://github.com/ersinkoc/phonebox/pull/1451)); large Mute and Deafen buttons on the Discord bar ([#1438](https://github.com/ersinkoc/phonebox/issues/1438), [#1445](https://github.com/ersinkoc/phonebox/pull/1445)); an initial value
-  for Pushed value widgets ([#1419](https://github.com/ersinkoc/phonebox/issues/1419), [#1443](https://github.com/ersinkoc/phonebox/pull/1443)); a NOX9GO Community add-ons row ([#1460](https://github.com/ersinkoc/phonebox/issues/1460), README-only PR to come);
+  for Pushed value widgets ([#1419](https://github.com/ersinkoc/phonebox/issues/1419), [#1443](https://github.com/ersinkoc/phonebox/pull/1443));
   and the rest of the macOS idle CPU series ([#1428](https://github.com/ersinkoc/phonebox/issues/1428)): [#1437](https://github.com/ersinkoc/phonebox/pull/1437), [#1440](https://github.com/ersinkoc/phonebox/pull/1440), [#1441](https://github.com/ersinkoc/phonebox/pull/1441).
+- **NOX9GO panels in Community add-ons** ([#1460](https://github.com/ersinkoc/phonebox/issues/1460)): a README-only
+  pull request with the row, checked against the add-on's repository when it arrives.
 
 ## Open for a contributor
 
