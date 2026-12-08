@@ -119,6 +119,7 @@ let configRequest = 0;
 let appliedConfigRequest = 0;
 let writeBarrier = 0; // config reads numbered below this started before the panel's own last write
 export let online = null;
+let offlineGeneration = 0;
 export let lastTouch = Date.now();
 export let lastUserTouch = 0;     // last real touch or key (rules wait a while after it)
 export let wakeUntil = 0;
@@ -1165,6 +1166,8 @@ export function setKeyFace(b, s, cover = false) {
  *  program's own icon is not resized. */
 function applyShortcutIcon(b, icon, id, rev, cover, upload) {
   const request = appliedConfigRequest;
+  const offlineAtStart = online === false;
+  const offlineGenerationAtStart = offlineGeneration;
   const attempt = { retry: null };
   b._shortcutIconAttempt = attempt;
   const current = () => b._shortcutIconAttempt === attempt;
@@ -1187,7 +1190,9 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
         retry();
         return;
       }
-      attempt.retry = null;
+      // An offline attempt may get a usable fallback before the reconnect config arrives.
+      const interrupted = offlineAtStart || offlineGeneration !== offlineGenerationAtStart;
+      attempt.retry = cover && !asCover && interrupted ? retry : null;
       if (asCover) {
         img.className = 'k-bg';
         img.alt = '';
@@ -4155,7 +4160,10 @@ export function setOnline(on) {
   wakeRender();
   if (on && online !== true) { loadConfig(); loadQuotas(); loadLlamaSwap(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
   const changed = online !== on;
-  if (!on && changed) unreachableSince = unreachableSince || Date.now();
+  if (!on && changed) {
+    offlineGeneration++;
+    unreachableSince = unreachableSince || Date.now();
+  }
   if (on && changed) unreachableSince = 0;
   online = on;
   reconcileUnreachableNight();

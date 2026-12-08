@@ -76,17 +76,19 @@ test('a cover key whose upload is gone stays on the program icon without re-requ
   expect(served.requests).toEqual(['true', null]);
 });
 
-for (const { cover, lateFailure, lateFallback, changeIdleTimeout } of [
+for (const { cover, lateFailure, fallbackTiming, changeIdleTimeout } of [
   { cover: false },
   { cover: true },
   { cover: false, lateFailure: true },
   { cover: true, lateFailure: true },
-  { cover: true, lateFallback: true },
+  { cover: true, fallbackTiming: 'after-config' },
+  { cover: true, fallbackTiming: 'before-config' },
   { cover: true, changeIdleTimeout: true },
 ]) {
   const picture = cover ? 'cover' : 'icon';
   const settings = changeIdleTimeout ? 'a changed idle timeout' : 'unchanged settings';
-  const timing = lateFallback ? ' (fallback arrives after reconnect)' : lateFailure ? ' (image error after reconnect)' : '';
+  const timing = fallbackTiming === 'before-config' ? ' (fallback arrives before reconnect config)'
+    : fallbackTiming ? ' (fallback arrives after reconnect config)' : lateFailure ? ' (image error after reconnect)' : '';
   test(`an uploaded ${picture} recovers after an offline start with ${settings}${timing}`, async ({ page }) => {
     const shortcut = { id: 'art', label: 'Artwork', icon: '🎨', color: '#6b7280', iconRev: 11, iconUpload: true };
     const config = {
@@ -99,6 +101,8 @@ for (const { cover, lateFailure, lateFallback, changeIdleTimeout } of [
     const imageRequests = [];
     let releaseImage;
     const heldResponse = new Promise((resolve) => { releaseImage = resolve; });
+    let releaseConfig;
+    const heldConfig = new Promise((resolve) => { releaseConfig = resolve; });
     await page.route('**/demo.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.addInitScript((cfg) => {
       localStorage.setItem('cfg', JSON.stringify(cfg));
@@ -109,7 +113,7 @@ for (const { cover, lateFailure, lateFallback, changeIdleTimeout } of [
       const { pathname } = url;
       if (pathname.endsWith('/shortcuts/icon')) {
         const upload = url.searchParams.get('upload');
-        const holdFallback = lateFallback && !reachable && upload === null;
+        const holdFallback = fallbackTiming && !reachable && upload === null;
         const status = reachable || holdFallback ? 200 : 502;
         imageRequests.push({ upload, status });
         if (holdFallback || (lateFailure && status === 502)) await heldResponse;
@@ -117,7 +121,10 @@ for (const { cover, lateFailure, lateFallback, changeIdleTimeout } of [
       }
       if (!reachable) return route.fulfill({ status: 502 });
       if (pathname.endsWith('/state')) return route.fulfill({ json: { host: 'PC', cfgVersion: '1' } });
-      if (pathname.endsWith('/config')) return route.fulfill({ json: { version: '1', config: reconnectConfig } });
+      if (pathname.endsWith('/config')) {
+        if (fallbackTiming === 'before-config') await heldConfig;
+        return route.fulfill({ json: { version: '1', config: reconnectConfig } });
+      }
       return route.fulfill({ status: 404 });
     });
     await page.goto('/panel/', { waitUntil: 'domcontentloaded' });
@@ -125,7 +132,7 @@ for (const { cover, lateFailure, lateFallback, changeIdleTimeout } of [
     await expect(page.locator('body')).toHaveClass(/\boffline\b/);
     await expect(key.locator('.k-icon svg')).toBeVisible();
     const expectedBeforeReconnect = cover && !lateFailure
-      ? [{ upload: 'true', status: 502 }, { upload: null, status: lateFallback ? 200 : 502 }]
+      ? [{ upload: 'true', status: 502 }, { upload: null, status: fallbackTiming ? 200 : 502 }]
       : [{ upload: cover ? 'true' : null, status: 502 }];
     await expect.poll(() => imageRequests.length).toBe(expectedBeforeReconnect.length);
     expect(imageRequests).toEqual(expectedBeforeReconnect);
@@ -133,6 +140,11 @@ for (const { cover, lateFailure, lateFallback, changeIdleTimeout } of [
     const originalKey = await key.elementHandle();
     reachable = true;
     await expect(page.locator('body')).not.toHaveClass(/\boffline\b/);
+    if (fallbackTiming === 'before-config') {
+      releaseImage();
+      await expect.poll(() => naturalWidth(key.locator('.k-icon img'))).toBe(256);
+      releaseConfig();
+    }
     await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).cfgVersion)).toBe('1');
     releaseImage();
     await expect.poll(() => key.locator(cover ? '.k-bg' : '.k-icon img').evaluateAll(
