@@ -527,10 +527,19 @@ W.media = {
   },
 };
 
+function networkScaleFloor(kilobytesPerSec) {
+  // Match fmtRate's decimal KB/s. Zero (or a missing option) leaves the scale automatic.
+  const bps = Number.isFinite(kilobytesPerSec) ? kilobytesPerSec * 1000 : 0;
+  return Number.isFinite(bps) && bps > 0 ? bps : 0;
+}
+
 W.stat = {
   needs: ['state'],
   create(box, { o }) {
     const m = METRICS[o.metric] || METRICS.cpu;
+    const floor = m.rate ? networkScaleFloor(o.netMinKBps) : 0;
+    const ram = o.metric === 'ram';
+    if (ram) box.classList.add('stat-ram');
     const c = color(m.color);
     box.style.setProperty('--c', c);
     const canvas = h('canvas');
@@ -538,18 +547,18 @@ W.stat = {
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
     if (o.metric === 'cpu') bindCpuDetails(box);
-    else if (o.metric === 'ram') bindProcessLink(box, 'mem');
+    else if (ram) bindProcessLink(box, 'mem');
     return {
       update() {
         const s = D.state;
         if (!s) return;
-        const [v, u] = metricText(m, s);
+        const load = m.pct?.(s);
+        const [v, u] = ram ? [load == null ? '—' : String(Math.round(load)), tp('%')] : metricText(m, s);
         val.textContent = v;
         unit.textContent = u;
-        const pctVal = m.pct?.(s);
-        lbl.textContent = pctVal != null && (m.label === 'RAM' || m.label === 'SWAP') ? `${tp(m.label === 'RAM' ? 'RAM' : 'SWAP')} (${Math.round(pctVal)}%)` : tp(m.label);
+        if (o.metric === 'swap') lbl.textContent = load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`;
         sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
-        chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: m.max(s) }]);
+        chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: Math.max(floor, m.max(s)) }]);
       },
     };
   },
@@ -600,6 +609,7 @@ W.chart = {
     if (!keys.length) keys.push('cpu');
     const single = keys.length === 1 ? METRICS[keys[0]] : null;
     const isNet = keys.every((k) => k === 'down' || k === 'up');
+    const floor = networkScaleFloor(o.netMinKBps);
     const label = single ? tp(single.name) : isNet ? tp('Network') : keys.map((k) => tp(METRICS[k].name)).join(' · ');
     box.style.setProperty('--c', color((single || METRICS[keys[0]]).color));
     const head = h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
@@ -649,7 +659,10 @@ W.chart = {
           }));
           head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
         }
-        chart(canvas, keys.map((k) => ({ data: hist[METRICS[k].hist || k], color: color(METRICS[k].color), max: METRICS[k].max(s) })), { grid: true });
+        chart(canvas, keys.map((k) => {
+          const m = METRICS[k];
+          return { data: hist[m.hist || k], color: color(m.color), max: Math.max(m.rate ? floor : 0, m.max(s)) };
+        }), { grid: true });
       },
     };
   },

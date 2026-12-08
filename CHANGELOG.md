@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Task board** widget (Web & data) and an **a Trello card is due** rule: the open Trello cards assigned to you by due
+  date, overdue in red and today's in the accent colour, with their board, list and labels; optionally only some
+  boards, done cards and cards without a due date. Read-only, with an API key and a read-only token kept write-only in
+  **Settings › General › Trello**: two GET requests to `api.trello.com` every 5 minutes, only while a widget or an
+  enabled rule uses them. The phone gets titles, dates, board, list and label names, never descriptions, comments,
+  members or links; **Open cards on the PC** (off by default, checked for the widget that asks) opens a card in the
+  computer's browser by its id. See
+  docs/TRELLO.md (#980, [Varucard](https://github.com/Varucard)).
+## 0.10.20 — 2026-12-08
+
+- **Microphone widget (#1408, #1423)**: added a mute-only layout to the Microphone widget.
+- **RAM stat tile (#1416)**: show RAM usage percentage as the main tile value, with used/total GB as the detail line.
+- **Android Lock Task mode (#1421)**: leave Device Owner-managed `LOCK_TASK_MODE_LOCKED` sessions alone when PhoneBox's own screen-pinning setting is disabled.
+- **Antigravity quota discovery (#1428)**: scan `Process.GetProcesses()` once per discovery pass instead of once per process name.
+
 ## 0.10.19 — 2026-12-08
 
 - **Linux Now Playing cover art (#1414)**: decode `data:` base64 image URIs from `mpris:artUrl`, follow public HTTP redirects for album art URLs, and recognize Brave/Edge/Opera Chromium temp cover files.

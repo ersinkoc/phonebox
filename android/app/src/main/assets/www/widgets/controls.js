@@ -180,6 +180,57 @@ function supportsVerticalRange() {
   return verticalRangeSupported;
 }
 
+const microphoneInputs = (devices, device) =>
+  devices.filter(d => d.direction === 'input' && (device ? d.id === device : d.default));
+
+function microphoneMuteView(box, heading, options) {
+  let input = null;
+  let working = false;
+  let awaitingReading = false;
+  let face = '';
+  const title = heading.textContent;
+  const setInput = next => {
+    input = next?.canControl !== false && typeof next?.muted === 'boolean' ? next : null;
+    const state = input ? t(input.muted ? 'w.microphoneMuted' : 'w.microphoneUnmuted') : t('w.unavailable');
+    const name = options.title || input?.name || title;
+    caption.textContent = state;
+    const nextFace = input && !input.muted ? 'mic' : 'mic-off';
+    if (face !== nextFace) { glyph.replaceChildren(icon(nextFace)); face = nextFace; }
+    toggle.setAttribute('aria-label', t('w.mute') + ' · ' + name);
+    if (input) toggle.setAttribute('aria-pressed', String(input.muted));
+    else toggle.removeAttribute('aria-pressed');
+    toggle.title = name + ' · ' + state;
+    toggle.disabled = !input;
+  };
+  const glyph = h('span', 'deck-mic-mute-icon');
+  glyph.setAttribute('aria-hidden', 'true');
+  const caption = h('span', 'deck-mic-mute-status');
+  const toggle = button('', async () => {
+    if (!input || working || awaitingReading) return;
+    const { id, muted } = input;
+    working = true;
+    try {
+      await deckCommand('device', { id, muted: !muted });
+    } finally {
+      working = false;
+      // Wait for a fresh reading before another tap can use this device or state.
+      awaitingReading = true;
+    }
+  }, '', () => working || awaitingReading || !input);
+  toggle.classList.add('deck-mic-mute-toggle');
+  if (options.title) toggle.append(h('span', 'deck-mic-mute-title', options.title));
+  toggle.append(glyph, caption);
+  box.classList.add('deck-mic-mute-only');
+  heading.remove();
+  box.append(toggle);
+  setInput(null);
+  return data => {
+    if (working) return;
+    awaitingReading = false;
+    setInput(data.audio?.available ? microphoneInputs(data.audio.devices || [], options.device)[0] : null);
+  };
+}
+
 function audioView(box, options, mode) {
   const bigMic = mode === 'mic' && options.layout === 'big';
   const root = h('div', `deck-list ${options.layout === 'vertical' ? 'deck-vertical' : ''}${bigMic ? ' deck-mic-big-list' : ''}`);
@@ -188,11 +239,10 @@ function audioView(box, options, mode) {
   return data => {
     if (!data.audio?.available) { empty(root, data.audio?.error || tp('Audio is unavailable on this computer')); return; }
     let items = mode === 'apps' || mode === 'app' ? data.audio.sessions || [] : data.audio.devices || [];
-    if (mode === 'mic') items = items.filter(d => d.direction === 'input');
+    if (mode === 'mic') items = microphoneInputs(items, options.device);
     if (mode === 'output') items = items.filter(d => d.direction === 'output');
-    if (options.device) items = items.filter(d => d.id === options.device);
+    if (mode !== 'mic' && options.device) items = items.filter(d => d.id === options.device);
     if (options.application) { const want = options.application.toLowerCase(); items = items.filter(d => [d.name, d.processName].some(n => n?.toLowerCase().includes(want))); }
-    if (mode === 'mic' && !options.device) items = items.filter(d => d.default);
     if (mode === 'balance') items = items.filter(d => d.direction === 'output' && d.channels >= 2 && (options.device || d.default));
     if (!items.length) {
       empty(root, onlyOnWindows(data) && WINDOWS_ONLY[mode] ? WINDOWS_ONLY[mode]()
@@ -820,6 +870,7 @@ export function registerDeckWidget(type, title, mode = type) {
       box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);
+      const muteOnly = mode === 'mic' && o.layout === 'mute';
       const bigMicRequested = mode === 'mic' && o.layout === 'big';
       const bigMic = bigMicRequested && supportsVerticalRange();
       const audioOptions = bigMicRequested && !bigMic ? { ...o, layout: 'classic' } : o;
@@ -829,7 +880,8 @@ export function registerDeckWidget(type, title, mode = type) {
         if ((at.w >= 5 && at.h === 2) || (at.w >= 7 && at.h >= 3)) box.classList.add('deck-mic-big-value-left');
       }
       let render = null, component = null, alive = true, loading = false;
-      if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, audioOptions, mode);
+      if (muteOnly) render = microphoneMuteView(box, heading, o);
+      else if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, audioOptions, mode);
       else if (mode === 'equalizer') render = equalizerView(box, o);
       else if(mode === 'external-mixer')render=mixerView(box,o);
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');
@@ -882,8 +934,9 @@ export function registerDeckWidget(type, title, mode = type) {
         async update() {
           if (loading || !alive || (!render && !component)) return;
           loading = true;
-          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
-          catch (_) { if (alive) box.classList.add('deck-offline'); }
+          const stamp = epoch;
+          try { const data = await deckState(false, !!meterView && meterShown(meterView)); /* a neighbour or dimmed page asks for no levels */ if (alive && (!muteOnly || stamp === epoch)) { render?.(data); component?.render(data); box.classList.remove('deck-offline'); if (meterView) kickLevels(); } }
+          catch (_) { if (alive && (!muteOnly || stamp === epoch)) { if (muteOnly) render({}); else box.classList.add('deck-offline'); } }
           finally { loading = false; }
         },
         destroy() { alive = false; component?.destroy(); if (meterView) meterViews.delete(meterView); },

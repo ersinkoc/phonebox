@@ -69,12 +69,15 @@ body::before {
 }
 
 /* the wallpaper (Settings › Display): behind the pages, darkened by --wp-dim and blurred by --wp-blur; a blurred
-   picture reaches past the screen's edges so the blur does not fade them out */
+   picture reaches past the screen's edges so the blur does not fade them out. --wp-crop and --wp-zoom are its crop; the
+   zoom would enlarge the blur too, so the blur is divided by it */
 #wallpaper {
   position: fixed;
   inset: calc(-2 * var(--wp-blur, 0px));
-  background: center / cover no-repeat;
-  filter: blur(var(--wp-blur, 0px));
+  background: var(--wp-crop, 50% 50%) / cover no-repeat;
+  transform: scale(var(--wp-zoom, 1));
+  transform-origin: var(--wp-crop, 50% 50%);
+  filter: blur(calc(var(--wp-blur, 0px) / var(--wp-zoom, 1)));
   pointer-events: none;
 }
 #wallpaper::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--wp-dim, .45)); }
@@ -594,6 +597,12 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .t-val small { font-size: clamp(10px, 14cqh, 15px); color: var(--muted); margin-left: 2px; }
 .t-sub { position: relative; font-size: clamp(9.5px, 13cqh, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-height: 60px) { .w-stat .t-sub { display: none; } }
+@container (max-height: 60px) {
+  /* The RAM capacity line is the only place that shows the amount used. */
+  .stat-ram :is(.t-label, .t-val) { display: inline-block; line-height: 1; }
+  .stat-ram .t-label { margin-inline-end: 5px; }
+  .w-stat.stat-ram .t-sub { display: block; }
+}
 
 /* ---------- gauge (also pomodoro and pushed gauges) ---------- */
 .w-gauge, .w-pomodoro { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px; gap: 1px; }
@@ -1946,6 +1955,24 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 /* a short tile: just the names and counts */
 @container (max-height: 90px) { .w-github-stars .gs-changes { display: none; } .w-github-stars .gs-list { gap: 2px; } }
 body[data-theme="white"] .gs-star { color: #8a5a00; }
+/* Task board: Trello cards, soonest due first; overdue in red, today in the accent colour */
+.w-trello { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.tb-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tb-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.tb-list::-webkit-scrollbar { display: none; }
+.tb-row { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; font: inherit; font-size: 13px; color: inherit; text-align: start; background: none; border: 0; padding: 0; }
+button.tb-row { cursor: pointer; }
+.tb-labels { flex: none; display: flex; flex-direction: column; gap: 2px; width: 4px; align-self: stretch; justify-content: center; }
+.tb-label { width: 4px; min-height: 6px; flex: 1; max-height: 14px; border-radius: 2px; background: var(--dim); }
+.tb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tb-name, .tb-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-where { font-size: 11px; color: var(--muted); }
+.tb-due { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tb-overdue .tb-due { color: var(--err); font-weight: 600; }
+.tb-today .tb-due { color: var(--accent); font-weight: 600; }
+.tb-done .tb-name { text-decoration: line-through; color: var(--muted); }
+.w-trello.tb-alert .w-sub { color: var(--err); font-weight: 600; }
+@container (max-height: 110px) { .w-trello .tb-where { display: none; } .w-trello .tb-list { gap: 3px; } }
 /* Website status: one row per site, a coloured dot, the name and the code or the response time */
 .w-websites { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .ws-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -2072,23 +2099,24 @@ body.torch-screen #torch { background: #fff; color: #9ca3af; }
 /* OLED burn-in protection (Settings › Display): with pixel shift the panel steps a few pixels every 2 minutes and the
    night clock drifts; with idle dim a dark layer covers the panel until it is touched. */
 /* Default page padding is already large enough; custom page padding can be zero. */
-body.shifted { --page-shift-margin: var(--shift-distance, 2px); }
+body.shifted:not(.shifted-grid) { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
+body.shifted-grid { --page-shift-margin: var(--shift-distance); }
 /* The dots stay fixed. Leave room for their hit targets plus the maximum travel towards them.
    A docked bar already has a separate strip. The class and chained :not() work on older WebViews. */
-body.shifted.has-page-dots:not(.pagebar-docked):not(.dots-hidden):not(.controls-top):not(.controls-left):not(.controls-right) {
+body.shifted-grid.has-page-dots:not(.pagebar-docked):not(.dots-hidden):not(.controls-top):not(.controls-left):not(.controls-right) {
   --shift-clear-bottom: calc(30px + var(--page-shift-margin));
 }
-body.shifted.has-page-dots.controls-top:not(.pagebar-docked):not(.dots-hidden) {
+body.shifted-grid.has-page-dots.controls-top:not(.pagebar-docked):not(.dots-hidden) {
   --shift-clear-top: calc(30px + var(--page-shift-margin));
 }
-body.shifted.has-page-dots.controls-left:not(.pagebar-docked):not(.dots-hidden) {
+body.shifted-grid.has-page-dots.controls-left:not(.pagebar-docked):not(.dots-hidden) {
   --shift-clear-left: calc(env(safe-area-inset-left) + 28px + var(--page-shift-margin));
 }
-body.shifted.has-page-dots.controls-right:not(.pagebar-docked):not(.dots-hidden) {
+body.shifted-grid.has-page-dots.controls-right:not(.pagebar-docked):not(.dots-hidden) {
   --shift-clear-right: calc(env(safe-area-inset-right) + 28px + var(--page-shift-margin));
 }
 /* Move widgets inside the page margins and keep the navigation and permission controls in place. */
-body.shifted #pager > .page > .grid { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
+body.shifted-grid #pager > .page > .grid { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
 body.shifted #night > * { transform: translate(var(--night-x, 0), var(--night-y, 0)); transition: transform 3s ease; }
 body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 85; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s ease; }
 body.dimmed::after { opacity: .65; pointer-events: auto; }

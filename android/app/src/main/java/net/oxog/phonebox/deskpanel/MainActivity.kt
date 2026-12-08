@@ -1317,8 +1317,13 @@ class MainActivity : Activity(), SensorEventListener {
             if (!ok(key)) return
             runOnUiThread {
                 val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-                    else @Suppress("DEPRECATION") am.isInLockTaskMode
+                val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val mode = am.lockTaskModeState
+                    if (mode == ActivityManager.LOCK_TASK_MODE_LOCKED) return@runOnUiThread
+                    mode == ActivityManager.LOCK_TASK_MODE_PINNED
+                } else {
+                    @Suppress("DEPRECATION") am.isInLockTaskMode
+                }
                 try { if (on && !pinned) startLockTask() else if (!on && pinned) stopLockTask() } catch (_: Exception) {}
             }
         }

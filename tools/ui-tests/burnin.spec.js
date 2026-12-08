@@ -35,18 +35,31 @@ test('pixel shift is off unless it is turned on', async ({ page }) => {
   await show(page, {});
   await page.clock.fastForward(130_000);
   await expect(page.locator('body')).not.toHaveClass(/shifted/);
+  await expect(page.locator('body')).toHaveCSS('transform', 'none');
   await expect(page.locator('#pager .grid').first()).toHaveCSS('transform', 'none');
 });
 
-test('pixel shift moves the panel to its next position every 2 minutes', async ({ page }) => {
-  await show(page, { pixelShift: true });
-  await expect(page.locator('body')).toHaveClass(/shifted/);
-  expect(await shift(page)).toBe('0px 0px');
-  await page.clock.fastForward(121_000);
-  await expect.poll(() => shift(page)).toBe('1px 0px');
-  await page.clock.fastForward(120_000);
-  await expect.poll(() => shift(page)).toBe('2px 1px');
-});
+for (const distance of [undefined, 2]) {
+  test(`the ${distance === 2 ? 'explicit' : 'default'} 2 px shift moves the whole panel with its original padding`, async ({ page }) => {
+    await show(page, { pixelShift: true, pixelShiftDistance: distance });
+    const body = page.locator('body');
+    const dots = page.locator('#dots');
+    await expect(body).toHaveClass(/shifted/);
+    await expect(page.locator('#pager .page').first()).toHaveCSS('padding-bottom', '17px');
+    await page.addStyleTag({ content: 'body.shifted { transition: none !important }' });
+    const before = await dots.boundingBox();
+    expect(await shift(page)).toBe('0px 0px');
+    await page.clock.fastForward(121_000);
+    await expect.poll(() => shift(page)).toBe('1px 0px');
+    await page.clock.fastForward(120_000);
+    await expect.poll(() => shift(page)).toBe('2px 1px');
+    await expect(body).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 2, 1)');
+    await expect(page.locator('#pager .grid').first()).toHaveCSS('transform', 'none');
+    const after = await dots.boundingBox();
+    expect(after.x - before.x).toBe(2);
+    expect(after.y - before.y).toBe(1);
+  });
+}
 
 test('hidden page navigation keeps the usual padding with pixel shift enabled', async ({ page }) => {
   await show(page, { pixelShift: true, pixelShiftDistance: 8, pageBar: 'hidden' });
@@ -82,7 +95,8 @@ for (const controls of [
   const theme = controls.theme ? ` with the ${controls.theme} theme` : '';
   test(`8 px leaves room for the ${navigation}${theme}`, async ({ page }) => {
     await show(page, { pixelShift: true, pixelShiftDistance: 8, ...controls });
-    await expect(page.locator('body')).toHaveClass(/shifted/);
+    await expect(page.locator('body')).toHaveClass(/shifted-grid/);
+    await expect(page.locator('body')).toHaveCSS('transform', 'none');
     // Older WebViews discard these selectors. Check the clearance with those rules removed.
     await page.evaluate(() => {
       const sheet = Array.from(document.styleSheets).find((s) => s.href?.endsWith('/panel/style.css'));
@@ -127,6 +141,7 @@ for (const controls of [
 
 test('changing the setting rescales the current step without changing the night clock offset', async ({ page }) => {
   await show(page, { pixelShift: true, pixelShiftDistance: 4 });
+  await expect(page.locator('body')).toHaveClass(/shifted-grid/);
   await page.clock.fastForward(120_000);
   await expect.poll(() => shift(page)).toBe('2px 0px');
   const nightOffset = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--night-x'));
