@@ -73,6 +73,12 @@ answer Claude Code's and OpenCode's questions, or reply to Claude Code when a tu
 <p align="center"><a href="docs/tour-0.6.mp4"><img src="docs/tour-0.6.gif" width="780" alt="PhoneBox tour showing notifications, a Claude Code permission prompt and automatic page switching"></a><br>
 <sub>A tour with demo data: notifications, permission prompts and automatic page switching. <a href="docs/tour-0.6.mp4">Watch the MP4</a></sub></p>
 
+## Coding from your phone
+
+Open **Travel Mode** on the phone to start Codex Cloud, edit and push through GitHub's web editor, or run
+the Codex CLI and Git in a Codespace. It works with the desktop agent disconnected and saves a task
+draft on your phone for when you go offline. See [the travel guide](docs/TRAVEL.md).
+
 ## Quick start
 
 You need an **Android 5+ phone** (Android 6 or later recommended) and a supported computer. USB uses a data cable and USB debugging; Wi-Fi pairing

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="theme-instrument.css">
 <link rel="stylesheet" href="theme-terminal.css">
 <link rel="stylesheet" href="theme-neumorphism.css">
+<link rel="stylesheet" href="travel.css">
 </head>
 <body>
 <!-- Pages and widgets are built by main.js and widgets/*.js from the layout designed in the agent's settings page. -->
@@ -21,8 +22,58 @@
 <div id="pagePauseOverlay" aria-hidden="true"></div>
 
 <div id="overview" hidden>
-  <div class="ov-head"><span data-i18n="panel.allPages">All pages</span> <small data-i18n="panel.overviewHint">tap one to jump · volume keys flip pages · long-press a page to come back here</small><span id="ovPcs"></span><button class="ov-pc" id="ovRules" hidden></button><button class="ov-pc" id="ovAod" hidden></button><button class="ov-pc" id="ovBridge" hidden></button><button class="ov-pc" id="ovConn" hidden></button></div>
+  <div class="ov-head"><span data-i18n="panel.allPages">All pages</span> <small data-i18n="panel.overviewHint">tap one to jump · volume keys flip pages · long-press a page to come back here</small><span id="ovPcs"></span><button class="ov-pc" id="ovTravel" type="button" data-i18n="travel.title" hidden>Travel Mode</button><button class="ov-pc" id="ovRules" hidden></button><button class="ov-pc" id="ovAod" hidden></button><button class="ov-pc" id="ovBridge" hidden></button><button class="ov-pc" id="ovConn" hidden></button></div>
   <div id="ovGrid"></div>
+</div>
+
+<div id="travel" hidden>
+  <section class="travel-card" role="dialog" aria-modal="true" aria-labelledby="travelTitle">
+    <header class="travel-header">
+      <h1 id="travelTitle" data-i18n="travel.title">Travel Mode</h1>
+      <button type="button" id="travelClose" data-i18n="panel.close">Close</button>
+    </header>
+    <p data-i18n="travel.connection">Codex and GitHub need internet access. Drafts are available offline.</p>
+    <div class="travel-columns">
+      <div class="travel-tools">
+        <div class="travel-actions">
+          <a id="travelCodex" class="travel-primary" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" data-i18n="travel.codex">Open Codex Cloud</a>
+        </div>
+        <form id="travelRepoForm">
+          <label for="travelRepo" data-i18n="travel.repo">GitHub repository</label>
+          <div class="travel-input-row">
+            <input id="travelRepo" type="text" placeholder="owner/repository" maxlength="180" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="travelRepoStatus">
+            <button type="submit" data-i18n="travel.save">Save</button>
+          </div>
+          <p id="travelRepoStatus" role="status"></p>
+        </form>
+        <div id="travelRepoActions" hidden>
+          <div class="travel-actions">
+            <a id="travelEdit" target="_blank" rel="noopener noreferrer" data-i18n="travel.edit">Edit &amp; push</a>
+            <a id="travelCodespace" target="_blank" rel="noopener noreferrer" data-i18n="travel.codespace">Open Codespace</a>
+            <a id="travelPulls" target="_blank" rel="noopener noreferrer" data-i18n="travel.pulls">Pull requests</a>
+            <a id="travelChecks" target="_blank" rel="noopener noreferrer" data-i18n="travel.checks">Builds &amp; checks</a>
+          </div>
+          <details class="travel-help">
+            <summary data-i18n="travel.help">Run Codex CLI and push a branch</summary>
+            <p data-i18n="travel.cli">Open the Codespace terminal. If Codex is missing, install it there.</p>
+            <code>npm install -g @openai/codex</code>
+            <p data-i18n="travel.signIn">Enable device code login in ChatGPT security settings, then sign in and run Codex on a new branch.</p>
+            <code>git switch -c travel/my-change<br>codex login --device-auth<br>codex</code>
+            <p data-i18n="travel.pushHelp">Review and test your changes. In Source Control, stage the files you want, enter a commit message, then choose Commit &amp; Push.</p>
+          </details>
+        </div>
+        <p id="travelLinkStatus" role="status"></p>
+      </div>
+      <div class="travel-draft">
+        <label for="travelDraft" data-i18n="travel.draft">Offline task draft</label>
+        <textarea id="travelDraft" rows="4" maxlength="12000" spellcheck="true" aria-describedby="travelDraftStatus"></textarea>
+        <div class="travel-input-row">
+          <button type="button" id="travelCopy" data-i18n="travel.copy" disabled>Copy draft</button>
+          <p id="travelDraftStatus" role="status"></p>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
 <div class="p-sheet" id="pSheet" hidden>
@@ -71,6 +122,7 @@
 
 <div class="toast" id="toast"></div>
 <div id="offline"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M12 20h.01M2 2l20 20"/></svg><span data-i18n="panel.pcNotConnected">PC not connected</span></div>
+<button id="travelOffline" class="ov-pc" type="button" data-i18n="travel.title" hidden>Travel Mode</button>
 <div id="wake" hidden><button type="button" data-i18n="panel.wake">Wake the PC</button><span class="note" role="status"></span></div>
 <div id="night"><div id="nClock">--:--</div><div id="nDate"></div><div id="nWx" hidden></div><button type="button" id="nAodExit" hidden data-i18n="panel.aodExit">Exit AOD</button>
   <button type="button" id="nTorch" hidden aria-label="Flashlight" data-i18n-aria="panel.torch"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12zM6 6h12M12 12v.01"/></svg></button>

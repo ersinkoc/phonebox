@@ -1260,6 +1260,30 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread { startActivity(Intent(this@MainActivity, BridgeActivity::class.java)) }
         }
 
+        @JavascriptInterface
+        fun openTravelLink(key: String, destination: String, repo: String): Boolean {
+            if (!ok(key)) return false
+            if (destination != "codex" &&
+                (!gitHubRepo.matches(repo) || repo.endsWith("/.") || repo.endsWith("/.."))) return false
+            val url = when (destination) {
+                "codex" -> "https://chatgpt.com/codex"
+                "editor" -> "https://github.dev/$repo"
+                "codespace" -> "https://codespaces.new/$repo?quickstart=1"
+                "pulls" -> "https://github.com/$repo/pulls"
+                "checks" -> "https://github.com/$repo/actions"
+                else -> return false
+            }
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+            runOnUiThread {
+                try {
+                    startActivity(intent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    web.evaluateJavascript("window.onTravelLinkError && window.onTravelLinkError()", null)
+                }
+            }
+            return true
+        }
+
         /**
          * A row of the GitHub widget: opens that pull request in the phone's GitHub app, or its browser without one.
          * The panel passes only the repository and number the agent reported, and the address is built here, so the
