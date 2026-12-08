@@ -1168,11 +1168,12 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
   const attempt = { retry: null };
   b._shortcutIconAttempt = attempt;
   const current = () => b._shortcutIconAttempt === attempt;
+  const canRetry = () => b.isConnected && appliedConfigRequest > request;
   const retry = () => applyShortcutIcon(b, icon, id, rev, cover, upload);
   const failed = () => {
     if (!current()) return;
     // A request started offline may fail after the reconnect's settings read has already succeeded.
-    if (b.isConnected && appliedConfigRequest > request) retry();
+    if (canRetry()) retry();
     else attempt.retry = retry;
   };
   // The WebView keeps decoded pictures by URL (#1346). The revision changes when settings replace or remove the picture.
@@ -1181,6 +1182,11 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
     const img = new Image();
     img.onload = () => {
       if (!current()) return;
+      // The fallback may finish after reconnect made the uploaded cover available again.
+      if (cover && !asCover && canRetry()) {
+        retry();
+        return;
+      }
       attempt.retry = null;
       if (asCover) {
         img.className = 'k-bg';
@@ -1196,7 +1202,7 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
     img.onerror = () => {
       if (!current()) return;
       if (asCover) {
-        if (b.isConnected && appliedConfigRequest > request) {
+        if (canRetry()) {
           retry();
           return;
         }

@@ -76,16 +76,17 @@ test('a cover key whose upload is gone stays on the program icon without re-requ
   expect(served.requests).toEqual(['true', null]);
 });
 
-for (const { cover, lateFailure, changeIdleTimeout } of [
+for (const { cover, lateFailure, lateFallback, changeIdleTimeout } of [
   { cover: false },
   { cover: true },
   { cover: false, lateFailure: true },
   { cover: true, lateFailure: true },
+  { cover: true, lateFallback: true },
   { cover: true, changeIdleTimeout: true },
 ]) {
   const picture = cover ? 'cover' : 'icon';
   const settings = changeIdleTimeout ? 'a changed idle timeout' : 'unchanged settings';
-  const timing = lateFailure ? ' (image error after reconnect)' : '';
+  const timing = lateFallback ? ' (fallback arrives after reconnect)' : lateFailure ? ' (image error after reconnect)' : '';
   test(`an uploaded ${picture} recovers after an offline start with ${settings}${timing}`, async ({ page }) => {
     const shortcut = { id: 'art', label: 'Artwork', icon: '🎨', color: '#6b7280', iconRev: 11, iconUpload: true };
     const config = {
@@ -96,8 +97,8 @@ for (const { cover, lateFailure, changeIdleTimeout } of [
     const reconnectConfig = changeIdleTimeout ? { ...config, display: { idleReturnSec: 120 } } : config;
     let reachable = false;
     const imageRequests = [];
-    let releaseFailure;
-    const failedResponse = new Promise((resolve) => { releaseFailure = resolve; });
+    let releaseImage;
+    const heldResponse = new Promise((resolve) => { releaseImage = resolve; });
     await page.route('**/demo.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.addInitScript((cfg) => {
       localStorage.setItem('cfg', JSON.stringify(cfg));
@@ -107,9 +108,11 @@ for (const { cover, lateFailure, changeIdleTimeout } of [
       const url = new URL(route.request().url());
       const { pathname } = url;
       if (pathname.endsWith('/shortcuts/icon')) {
-        const status = reachable ? 200 : 502;
-        imageRequests.push({ upload: url.searchParams.get('upload'), status });
-        if (lateFailure && status === 502) await failedResponse;
+        const upload = url.searchParams.get('upload');
+        const holdFallback = lateFallback && !reachable && upload === null;
+        const status = reachable || holdFallback ? 200 : 502;
+        imageRequests.push({ upload, status });
+        if (holdFallback || (lateFailure && status === 502)) await heldResponse;
         return route.fulfill({ status, headers: { 'Cache-Control': 'no-store' }, contentType: 'image/svg+xml', body: status === 200 ? UPLOAD : '' });
       }
       if (!reachable) return route.fulfill({ status: 502 });
@@ -121,21 +124,21 @@ for (const { cover, lateFailure, changeIdleTimeout } of [
     const key = page.locator('[data-id="icon-test"] .key');
     await expect(page.locator('body')).toHaveClass(/\boffline\b/);
     await expect(key.locator('.k-icon svg')).toBeVisible();
-    const expectedOffline = cover && !lateFailure
-      ? [{ upload: 'true', status: 502 }, { upload: null, status: 502 }]
+    const expectedBeforeReconnect = cover && !lateFailure
+      ? [{ upload: 'true', status: 502 }, { upload: null, status: lateFallback ? 200 : 502 }]
       : [{ upload: cover ? 'true' : null, status: 502 }];
-    await expect.poll(() => imageRequests.length).toBe(expectedOffline.length);
-    expect(imageRequests).toEqual(expectedOffline);
+    await expect.poll(() => imageRequests.length).toBe(expectedBeforeReconnect.length);
+    expect(imageRequests).toEqual(expectedBeforeReconnect);
 
     const originalKey = await key.elementHandle();
     reachable = true;
     await expect(page.locator('body')).not.toHaveClass(/\boffline\b/);
     await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).cfgVersion)).toBe('1');
-    releaseFailure();
+    releaseImage();
     await expect.poll(() => key.locator(cover ? '.k-bg' : '.k-icon img').evaluateAll(
       (images) => images[0]?.naturalWidth || 0,
     )).toBe(256);
     expect(await originalKey.evaluate((el) => el.isConnected)).toBe(true);
-    expect(imageRequests).toEqual([...expectedOffline, { upload: cover ? 'true' : null, status: 200 }]);
+    expect(imageRequests).toEqual([...expectedBeforeReconnect, { upload: cover ? 'true' : null, status: 200 }]);
   });
 }
