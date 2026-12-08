@@ -128,6 +128,10 @@ internal static class HookPorts
         // the earlier ports stay for the next start; failed: the kinds to install again then
         var keep = false;
         var failed = new HashSet<string>();
+        // the kinds marked in the file now: a kind is marked before its Install writes, so a start that ends before the
+        // last write below, or that write failing, still leaves it to install again (and to make a WSL file owner-only)
+        var marked = again.ToHashSet();
+        var written = record;
         foreach (var kind in kinds)
         {
             var retry = again.Contains(kind.Name);
@@ -148,6 +152,22 @@ internal static class HookPorts
                         kind.Name, files.Stopped, olds);
                 }
                 if (!files.Readable.Any(f => FilePostsTo(f, from, kind.Endpoints))) continue;
+                if (marked.Add(kind.Name))
+                {
+                    var withMark = Record(old, marked);
+                    try { WriteWhole(oldPath, withMark); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // not marked, not installed: its files stay on the earlier port, which the next start finds
+                        marked.Remove(kind.Name);
+                        keep = true;
+                        if (retry) failed.Add(kind.Name);
+                        log.LogWarning("{Hook} hooks were not moved from port {Old}: could not note the move in {Path}: {Error}",
+                            kind.Name, olds, oldPath, ex.Message);
+                        continue;
+                    }
+                    written = withMark;
+                }
                 installing = true;
                 var error = kind.Install(port, f => PostsToNow(f, from, kind.Endpoints));
                 // a file that Install does not write keeps its hook on the old port: tried again next time, not taken as moved
@@ -172,7 +192,7 @@ internal static class HookPorts
         try
         {
             if (!keep) File.Delete(oldPath);
-            else if (Record(old, failed) is var next && next != record) WriteWhole(oldPath, next);
+            else if (Record(old, failed) is var next && next != written) WriteWhole(oldPath, next);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -125,6 +125,17 @@ public sealed class InstallerPortTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ "lan": null }""", 8766)]
+    [InlineData("""{ "lan": { "enabled": true, "port": 0 } }""", 1024)]
+    [InlineData("""{ "lan": { "port": 70000 } }""", 65535)]
+    public void SavePortComparesTheWifiPortTheAgentWouldUse(string json, int wifi)
+    {
+        File.WriteAllText(Config, json);
+        Assert.Contains("Wi-Fi port", InstallerPort.Save(Config, wifi));
+        Assert.Equal(json, File.ReadAllText(Config));
+    }
+
+    [Theory]
     [InlineData("1023")]
     [InlineData("70000")]
     [InlineData("10080")]

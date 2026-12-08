@@ -271,6 +271,32 @@ public sealed class HookPortsTests : IDisposable
         Assert.Equal(new[] { 18765, 18765 }, _installs);
     }
 
+    [Fact]
+    public void AKindIsMarkedBeforeItsInstallWrites()
+    {
+        File.WriteAllText(LastPort, "8765");
+        var file = HookFile(8765);
+        string? during = null;
+        var kind = Kind(() => [file]);
+        // a start that ends inside Install, or before the last write, must still find the kind to install again
+        Move(18765, kind with { Install = (port, only) => { during = File.ReadAllText(OldPorts); return kind.Install(port, only); } });
+        Assert.Equal("8765\nTest\n", during);
+        Assert.True(PostsTo(file, 18765));
+        Assert.False(File.Exists(OldPorts));
+    }
+
+    [Fact]
+    public void AKindWhoseMarkCannotBeWrittenIsNotInstalled()
+    {
+        File.WriteAllText(LastPort, "8765");
+        var file = HookFile(8765);
+        // the record is written once, then a folder takes the place the mark would be written beside
+        Move(18765, Kind(() => { Directory.CreateDirectory(OldPorts + ".tmp"); return [file]; }));
+        Assert.Empty(_installs);
+        Assert.True(PostsTo(file, 8765));
+        Assert.Equal("8765\n", File.ReadAllText(OldPorts));
+    }
+
     [Theory]
     [InlineData(HookPorts.LastPortFile)]
     [InlineData(HookPorts.OldPortsFile)]

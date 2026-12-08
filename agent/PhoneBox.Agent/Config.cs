@@ -1263,7 +1263,7 @@ public sealed partial class ConfigStore(string path)
     }
 
     /// <summary>Fills in defaults: builds pages from templates, migrates old pages, generates unique ids.</summary>
-    private static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
+    internal static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
     {
         if (!AgentEndpoint.Valid(c.Port)) c.Port = AgentEndpoint.DefaultPort;
         if (c.LibreHardwareMonitorPort is < 1 or > 65535)

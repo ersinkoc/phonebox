@@ -96,7 +96,8 @@ internal static class InstallerPort
             // a name in another case would be read in place of the new one (case-insensitive, the last one wins)
             foreach (var key in settings.Select(p => p.Key).Where(k => k.Equals("port", StringComparison.OrdinalIgnoreCase)).ToList())
                 settings.Remove(key);
-            current = settings.Deserialize<AgentConfig>(ConfigStore.ReadOpts) ?? new();
+            // as the agent reads them: a "lan": null or a Wi-Fi port out of range is put back first, as ConfigStore does
+            current = ConfigStore.Normalize(settings.Deserialize<AgentConfig>(ConfigStore.ReadOpts) ?? new());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException)
         {
