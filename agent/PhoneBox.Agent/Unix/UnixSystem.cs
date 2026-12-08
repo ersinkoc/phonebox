@@ -75,16 +75,24 @@ public static partial class UnixSystem
             {
                 if (Environment.TickCount64 - _swapAt < 5000) return _swap;
                 _swapAt = Environment.TickCount64;
-                var size = (nuint)Marshal.SizeOf<XswUsage>();
-                if (sysctlbyname("vm.swapusage", out XswUsage usage, ref size, IntPtr.Zero, 0) == 0
-                    && size >= (nuint)Marshal.SizeOf<XswUsage>())
-                    return _swap = usage.Total > 0
-                        ? (Math.Min((double)usage.Used, usage.Total), usage.Total)
-                        : (0, 0);
+                if (TryReadMacSwap(out var swap)) return _swap = swap;
                 return _swap = ParseMacSwap(Sh.Run("sysctl", "-n", "vm.swapusage"));
             }
         }
         return ParseLinuxSwap(Sh.ReadFile("/proc/meminfo"));
+    }
+
+    internal static bool TryReadMacSwap(out (double Used, double Total) swap)
+    {
+        var size = (nuint)Marshal.SizeOf<XswUsage>();
+        if (sysctlbyname("vm.swapusage", out XswUsage usage, ref size, IntPtr.Zero, 0) == 0
+            && size >= (nuint)Marshal.SizeOf<XswUsage>())
+        {
+            swap = usage.Total > 0 ? (Math.Min((double)usage.Used, usage.Total), usage.Total) : (0, 0);
+            return true;
+        }
+        swap = default;
+        return false;
     }
 
     /// <summary>Linux: SwapTotal and SwapFree from /proc/meminfo (kB).</summary>

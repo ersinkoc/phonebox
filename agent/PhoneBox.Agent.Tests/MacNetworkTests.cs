@@ -45,6 +45,13 @@ public sealed class MacNetworkTests
     }
 
     [Fact]
+    public void UnixNameFilteringCanBeSelectedOnAnyTestPlatform()
+    {
+        Assert.False(SystemMonitor.Counted("awdl0", "awdl0", NetworkInterfaceType.Wireless80211, [], unixNames: true));
+        Assert.True(SystemMonitor.Counted("awdl0", "awdl0", NetworkInterfaceType.Wireless80211, [], unixNames: false));
+    }
+
+    [Fact]
     public void ExplicitChoiceCanIncludeAUserSelectedTunnel()
     {
         var data = Join(Message("en1", 1, 2), Message("utun2", 3, 4, ifType: 0), Message("en0", 5, 6));

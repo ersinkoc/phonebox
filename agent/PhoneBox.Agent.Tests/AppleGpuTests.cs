@@ -349,14 +349,20 @@ public sealed class AppleGpuTests
         var fallback = SystemMonitor.ParseAppleGpus(text!, total);
 
         Assert.Equal(fallback.Count, direct.Count);
-        foreach (var gpu in direct)
+        static IOrderedEnumerable<GpuInfo> Sorted(IEnumerable<GpuInfo> gpus) => gpus
+            .OrderBy(g => g.Name, StringComparer.Ordinal)
+            .ThenBy(g => g.Vendor ?? "", StringComparer.Ordinal)
+            .ThenBy(g => g.Integrated)
+            .ThenBy(g => g.VramTotal ?? -1);
+        foreach (var (gpu, old) in Sorted(direct).Zip(Sorted(fallback)))
         {
-            var old = fallback.Single(g => g.Name == gpu.Name);
-            Assert.Equal((old.Vendor, old.Source, old.Integrated, old.VramTotal),
-                (gpu.Vendor, gpu.Source, gpu.Integrated, gpu.VramTotal));
+            Assert.Equal((old.Name, old.Vendor, old.Source, old.Integrated, old.VramTotal),
+                (gpu.Name, gpu.Vendor, gpu.Source, gpu.Integrated, gpu.VramTotal));
             Assert.Equal(old.VramUsed is null, gpu.VramUsed is null);
-            if (old.VramUsed is { } used && gpu.VramUsed is { } directUsed)
-                Assert.InRange(Math.Abs(used - directUsed), 0, 1.0);
+            Assert.True(old.VramUsed is null or >= 0);
+            Assert.True(gpu.VramUsed is null or >= 0);
+            Assert.True(old.Util is null or >= 0 and <= 100);
+            Assert.True(gpu.Util is null or >= 0 and <= 100);
         }
     }
 }

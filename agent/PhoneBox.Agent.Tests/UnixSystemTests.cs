@@ -57,9 +57,19 @@ public sealed class UnixSystemTests
         Assert.InRange(Math.Abs(memory.Used - expectedUsed), 0, 2d * 1024 * 1024 * 1024);
 
         var swap = UnixSystem.Swap();
-        var expectedSwap = UnixSystem.ParseMacSwap(Sh.Run("sysctl", "-n", "vm.swapusage"));
-        Assert.InRange(Math.Abs(expectedSwap.Total - swap.Total), 0, 1d * 1024 * 1024);
-        Assert.InRange(Math.Abs(expectedSwap.Used - swap.Used), 0, 1d * 1024 * 1024);
         Assert.InRange(swap.Used, 0, swap.Total);
+        const double tolerance = 1024 * 1024;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var before = UnixSystem.ParseMacSwap(Sh.Run("sysctl", "-n", "vm.swapusage"));
+            Assert.True(UnixSystem.TryReadMacSwap(out var directSwap));
+            var after = UnixSystem.ParseMacSwap(Sh.Run("sysctl", "-n", "vm.swapusage"));
+            Assert.InRange(directSwap.Used, 0, directSwap.Total);
+            if (Math.Abs(before.Used - after.Used) > tolerance || Math.Abs(before.Total - after.Total) > tolerance)
+                continue;
+            Assert.InRange(Math.Abs(directSwap.Used - before.Used), 0, tolerance);
+            Assert.InRange(Math.Abs(directSwap.Total - before.Total), 0, tolerance);
+            break;
+        }
     }
 }

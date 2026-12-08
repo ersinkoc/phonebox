@@ -91,7 +91,7 @@ internal static class MacNetwork
                     0x18 => NetworkInterfaceType.Loopback,
                     _ => NetworkInterfaceType.Unknown,
                 };
-                if (!SystemMonitor.Counted(name, name, type, chosen)) continue;
+                if (!SystemMonitor.Counted(name, name, type, chosen, unixNames: true)) continue;
                 // IFF_RUNNING remains set on inactive Mac interfaces. .NET checks SIOCGIFMEDIA for the real link;
                 // pure parser tests use it as the closest flag-only proxy.
                 if (checkMedia ? !HasLink(name, flags) : (flags & 0x40) == 0) continue;

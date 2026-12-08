@@ -718,14 +718,15 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     /// four or five times (#968, #169, #636). A filter row is never counted, not even when picked by name; in the
     /// automatic choice, neither is a row that is neither hardware nor has a connector.
     /// </summary>
-    internal static bool Counted(string name, string description, NetworkInterfaceType type, IReadOnlyList<string> chosen, IfFlags? flags = null)
+    internal static bool Counted(string name, string description, NetworkInterfaceType type,
+        IReadOnlyList<string> chosen, IfFlags? flags = null, bool? unixNames = null)
     {
         if (flags is { Filter: true }) return false;
         if (chosen.Count > 0) return chosen.Contains(name, StringComparer.OrdinalIgnoreCase);
         if (flags is { Hardware: false, Connector: false }) return false;
         if (type is not (NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211 or NetworkInterfaceType.GigabitEthernet)) return false;
         var d = description + " " + name;
-        if (!OperatingSystem.IsWindows() && (name.StartsWith("docker") || name.StartsWith("veth") || name.StartsWith("br-")
+        if ((unixNames ?? !OperatingSystem.IsWindows()) && (name.StartsWith("docker") || name.StartsWith("veth") || name.StartsWith("br-")
             || name.StartsWith("virbr") || name.StartsWith("utun") || name.StartsWith("awdl") || name.StartsWith("llw"))) return false;
         return !(d.Contains("Virtual", StringComparison.OrdinalIgnoreCase) || d.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase)
             || d.Contains("vEthernet", StringComparison.OrdinalIgnoreCase) || d.Contains("VMware", StringComparison.OrdinalIgnoreCase)
