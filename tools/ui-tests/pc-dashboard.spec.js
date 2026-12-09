@@ -17,7 +17,10 @@ async function open(page, { mode, native = true, width = 8, height = 4 } = {}) {
     const pcs = [{ id: 'work', name: 'Workstation', active: true }, { id: 'laptop', name: 'Laptop', active: false }];
     window.pcReads = [];
     window.pcSwitches = [];
-    window.pcMetrics = { work: { cpu: 23, ram: 48, gpu: 62 }, laptop: { cpu: 0, ram: 16 } };
+    window.pcMetrics = {
+      work: { route: 'usb', metrics: { cpu: 23, ram: 48, gpu: 62 } },
+      laptop: { route: 'wifi', metrics: { cpu: 0, ram: 16 } },
+    };
     window.Android = {
       pcs: () => JSON.stringify(pcs),
       transport: () => 'wifi',
@@ -55,7 +58,10 @@ test('dashboard shows each paired computer and keeps the other live when one goe
   await expect(widget.getByRole('button')).toHaveCount(0);
   expect(await reads(page)).toEqual(['work', 'laptop']);
 
-  await page.evaluate(() => { window.pcMetrics.laptop = null; window.pcMetrics.work.cpu = 32; });
+  await page.evaluate(() => {
+    window.pcMetrics.laptop = { route: 'wifi', reason: 'unreachable' };
+    window.pcMetrics.work.metrics.cpu = 32;
+  });
   await page.clock.runFor(6000);
   await expect(work).toContainText('CPU 32%');
   await expect(laptop).toContainText('Offline');
@@ -65,7 +71,7 @@ test('dashboard shows each paired computer and keeps the other live when one goe
   await test.info().attach('Computer dashboard', { path: screenshot, contentType: 'image/png' });
   expect(await page.evaluate(() => window.pcSwitches)).toEqual([]);
 
-  await page.evaluate(() => { window.pcMetrics.laptop = { cpu: 12, ram: 19 }; });
+  await page.evaluate(() => { window.pcMetrics.laptop = { route: 'wifi', metrics: { cpu: 12, ram: 19 } }; });
   await page.clock.runFor(6000);
   await expect(laptop).toContainText('Connected');
   await expect(laptop).toContainText('CPU 12%');
@@ -86,6 +92,51 @@ test('dashboard polling waits for its page and for the app to resume', async ({ 
   await go(page, 0);
   await page.clock.runFor(16_000);
   expect(await reads(page)).toEqual([...initial, ...initial]);
+});
+
+test('dashboard explains each failed connection and tags the last successful reading', async ({ page }) => {
+  await open(page, { mode: 'dashboard' });
+  await page.evaluate(() => {
+    window.pcMetrics.work = { route: 'usb', metrics: { cpu: 23, ram: 48 } };
+    window.pcMetrics.laptop = { route: 'wifi', metrics: { cpu: 18, ram: 16 } };
+  });
+  await go(page, 1);
+  await page.clock.runFor(2300);
+  const cards = page.locator('.pcs-card');
+  const workstation = cards.filter({ hasText: 'Workstation' });
+  const laptop = cards.filter({ hasText: 'Laptop' });
+  await expect(workstation.locator('.pcs-route')).toHaveText('USB');
+  await expect(laptop.locator('.pcs-route')).toHaveText('Wi-Fi');
+  const previous = await laptop.locator('.pcs-updated').textContent();
+
+  await page.evaluate(() => { window.pcMetrics.laptop = { route: 'wifi', reason: 'credentials' }; });
+  await page.clock.runFor(6000);
+  await expect(workstation.locator('.pcs-status')).toHaveText('Connected');
+  await expect(laptop.locator('.pcs-status')).toHaveText('Offline');
+  await expect(laptop.locator('.pcs-hint')).toHaveText('Enable Wi-Fi in PhoneBox on the computer, then pair again.');
+  await expect(laptop).toContainText('CPU 18%');
+  await expect(laptop.locator('.pcs-stale')).toHaveText('Stale reading');
+  await expect(laptop.locator('.pcs-updated')).toHaveText(previous);
+
+  await page.evaluate(() => {
+    window.pcMetrics.work = { route: 'usb', reason: 'usb' };
+    window.pcMetrics.laptop = { route: 'wifi', reason: 'unreachable' };
+  });
+  await page.clock.runFor(6000);
+  await expect(workstation.locator('.pcs-hint')).toHaveText('Reconnect USB or check Wi-Fi.');
+  await expect(laptop.locator('.pcs-hint')).toHaveText('Check Wi-Fi and make sure PhoneBox is running.');
+
+  await page.evaluate(() => {
+    window.pcMetrics.work = { route: 'usb', reason: 'credentials' };
+    window.pcMetrics.laptop = { route: 'wifi', metrics: { cpu: 29 } };
+  });
+  await page.clock.runFor(6000);
+  await expect(workstation.locator('.pcs-hint')).toHaveText('Pair this computer again.');
+  await expect(laptop.locator('.pcs-status')).toHaveText('Connected');
+  await expect(laptop.locator('.pcs-hint')).toBeHidden();
+  await expect(laptop.locator('.pcs-stale')).toBeHidden();
+  await expect(laptop).toContainText('CPU 29%');
+  await expect(cards.getByRole('button')).toHaveCount(0);
 });
 
 test('existing Computers widgets still switch explicitly', async ({ page }) => {

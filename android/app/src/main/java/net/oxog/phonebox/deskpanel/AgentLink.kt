@@ -402,40 +402,61 @@ class AgentLink(private val context: Context) {
         return wireless ?: Reply(503, "application/json", ByteArrayInputStream(ByteArray(0)))
     }
 
-    /** Reads only the requested pairing and gives the dashboard only the hardware percentages. */
+    /** Reads only the requested pairing and returns its route with hardware percentages or a fixed failure reason. */
     internal fun dashboardMetrics(id: String): String? {
         val target = pcs.firstOrNull { it.id == id } ?: return null
         if (closed || !stillPaired(id)) return null
         val path = "/api/state"
         val deadline = SystemClock.elapsedRealtime() + 4500
-        fun sample(reply: Reply?): String? = try {
-            reply?.body?.bufferedReader()?.use { reader ->
-                if (reply.code != 200) return@use null
-                val text = StringBuilder()
-                val buffer = CharArray(4096)
-                while (true) {
-                    if (SystemClock.elapsedRealtime() >= deadline || text.length > 512 * 1024) return@use null
-                    val count = reader.read(buffer)
-                    if (count == -1) break
-                    text.append(buffer, 0, count)
-                }
-                val state = JSONObject(text.toString())
-                if (!state.has("pc")) return@use null
-                val pc = state.optJSONObject("pc")
-                fun JSONObject.number(key: String) = (opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }
-                val total = pc?.number("ramTotalGb")
-                val used = pc?.number("ramUsedGb")
-                fun percent(value: Double?) = value?.coerceIn(0.0, 100.0)?.roundToInt()
-                JSONObject().put("cpu", percent(pc?.number("cpu")))
-                    .put("ram", percent(if (total != null && total > 0 && used != null) used / total * 100 else null))
-                    .put("gpu", percent(pc?.optJSONObject("gpu")?.number("util"))).toString()
+        fun sample(route: String, reply: Reply?): JSONObject {
+            fun failure(reason: String) = JSONObject().put("route", route).put("reason", reason)
+            if (reply == null) return failure("unreachable")
+            if (reply.code != 200) {
+                try { reply.body.close() } catch (_: Exception) {}
+                return failure(if (reply.code == 401 || reply.code == 403) "credentials" else "response")
             }
-        } catch (_: Exception) { null }
-        val wired = UsbKey.pin(context)?.takeIf { it == target.id }?.let {
-            sample(usb("GET", path, 1200, null, null, pin = it, health = dashboardUsbHealth, reportPhone = false))
+            return try {
+                reply.body.bufferedReader().use { reader ->
+                    val text = StringBuilder()
+                    val buffer = CharArray(4096)
+                    while (true) {
+                        if (SystemClock.elapsedRealtime() >= deadline) return@use failure("unreachable")
+                        if (text.length > 512 * 1024) return@use failure("response")
+                        val count = reader.read(buffer)
+                        if (count == -1) break
+                        text.append(buffer, 0, count)
+                    }
+                    val state = JSONObject(text.toString())
+                    if (!state.has("pc")) return@use failure("response")
+                    val pc = state.optJSONObject("pc")
+                    if (pc == null && !state.isNull("pc")) return@use failure("response")
+                    fun JSONObject.number(key: String) = (opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }
+                    val total = pc?.number("ramTotalGb")
+                    val used = pc?.number("ramUsedGb")
+                    fun percent(value: Double?) = value?.coerceIn(0.0, 100.0)?.roundToInt()
+                    JSONObject().put("route", route).put("metrics", JSONObject().put("cpu", percent(pc?.number("cpu")))
+                        .put("ram", percent(if (total != null && total > 0 && used != null) used / total * 100 else null))
+                        .put("gpu", percent(pc?.optJSONObject("gpu")?.number("util"))))
+                }
+            } catch (_: java.io.IOException) {
+                failure("unreachable")
+            } catch (_: Exception) {
+                failure("response")
+            }
         }
-        val metrics = wired ?: sample(wifi("GET", path, 1200, null, null, target = target, dashboardDeadline = deadline))
-        return metrics?.takeIf { !closed && stillPaired(id) }
+        val wired = UsbKey.pin(context)?.takeIf { it == target.id }?.let {
+            sample("usb", usb("GET", path, 1200, null, null, pin = it, health = dashboardUsbHealth,
+                reportPhone = false, keepUnauthorized = true))
+        }
+        val result = if (wired?.has("metrics") == true) wired else {
+            val wireless = sample("wifi", wifi("GET", path, 1200, null, null, target = target, dashboardDeadline = deadline))
+            when {
+                wired == null || wireless.optString("reason") != "unreachable" -> wireless
+                wired.optString("reason") == "unreachable" -> wired.put("reason", "usb")
+                else -> wired
+            }
+        }
+        return result.takeIf { !closed && stillPaired(id) }?.toString()
     }
 
     fun request(method: String, pathAndQuery: String, body: ByteArray?, contentType: String?,
@@ -547,7 +568,7 @@ class AgentLink(private val context: Context) {
 
     private fun usb(method: String, pathAndQuery: String, readTimeout: Int, body: ByteArray?, contentType: String?,
                     headers: Map<String, String> = emptyMap(), pin: String? = UsbKey.pin(context),
-                    health: UsbHealth = usbHealth, reportPhone: Boolean = true): Reply? = try {
+                    health: UsbHealth = usbHealth, reportPhone: Boolean = true, keepUnauthorized: Boolean = false): Reply? = try {
         if (pin == null || !usbWorthTrying(pin, health)) null
         else {
             val c = usbConnection(pathAndQuery, pin)
@@ -556,7 +577,7 @@ class AgentLink(private val context: Context) {
             val r = send(c, method, readTimeout, body, contentType, reportPhone)
             // a POST cut off on the way says nothing good about the tunnel: the next request checks it again
             if (r.transportUnknown) health.unsure() else health.ok()
-            if (r.code == 401) {
+            if (r.code == 401 && !keepUnauthorized) {
                 // the agent doesn't know this app's key yet (it reads it over adb within seconds): nothing ran, try Wi-Fi
                 try { r.body.close() } catch (_: Exception) {}
                 null

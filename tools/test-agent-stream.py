@@ -150,6 +150,7 @@ class JSONObject(internal val map: MutableMap<String, Any?> = linkedMapOf()) {
     fun optInt(k: String, d: Int = 0): Int = (map[k] as? Number)?.toInt() ?: d
     fun optBoolean(k: String, d: Boolean = false): Boolean = (map[k] as? Boolean) ?: d
     fun has(k: String): Boolean = map.containsKey(k)
+    fun isNull(k: String): Boolean = map[k] == null
     fun opt(k: String): Any? = map[k]
     fun optJSONObject(k: String): JSONObject? = map[k] as? JSONObject
     fun getJSONArray(k: String): JSONArray = map[k] as JSONArray
@@ -420,20 +421,24 @@ fun checkDashboardReadsOnlyTheRequestedPairing(ssl: SSLContext, fp: String) {
     val server = ssl.serverSocketFactory.createServerSocket(0) as SSLServerSocket
     val received = java.util.concurrent.CompletableFuture<List<String>>()
     val body = "{\\"pc\\":{\\"cpu\\":0,\\"ramUsedGb\\":12,\\"ramTotalGb\\":48,\\"gpu\\":{\\"util\\":79}},\\"media\\":{\\"title\\":\\"Private\\"}}"
+    val replies = listOf("200 OK" to body, "403 Forbidden" to "credential details",
+        "200 OK" to "{}", "200 OK" to "{\\"pc\\":42}", "200 OK" to "{\\"pc\\":null}")
     val serverThread = Thread {
         try {
-            server.accept().use { socket ->
-                val reader = socket.getInputStream().bufferedReader()
-                val headers = generateSequence { reader.readLine()?.takeIf { it.isNotEmpty() } }.toList()
-                received.complete(headers)
-                socket.getOutputStream().write(("HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: ${body.length}\\r\\nConnection: close\\r\\n\\r\\n" + body).toByteArray(Charsets.ISO_8859_1))
-                socket.getOutputStream().flush()
+            for ((status, response) in replies) {
+                server.accept().use { socket ->
+                    val reader = socket.getInputStream().bufferedReader()
+                    val headers = generateSequence { reader.readLine()?.takeIf { it.isNotEmpty() } }.toList()
+                    received.complete(headers)
+                    socket.getOutputStream().write(("HTTP/1.1 $status\\r\\nContent-Type: application/json\\r\\nContent-Length: ${response.length}\\r\\nConnection: close\\r\\n\\r\\n" + response).toByteArray(Charsets.ISO_8859_1))
+                    socket.getOutputStream().flush()
+                }
             }
         } catch (e: Exception) { received.completeExceptionally(e) }
     }.apply { isDaemon = true; start() }
     try {
         val ctx = Context()
-        val active = JSONObject().put("id", "other-fp").put("name", "Active").put("hosts", JSONArray(listOf("127.0.0.1"))).put("port", 1).put("token", "active")
+        val active = JSONObject().put("id", "other-fp").put("name", "Active").put("hosts", JSONArray()).put("port", 1).put("token", "active")
         val target = JSONObject().put("id", fp).put("name", "Secondary").put("hosts", JSONArray(listOf("127.0.0.1"))).put("port", server.localPort).put("token", "dashboard")
         val prefs = ctx.getSharedPreferences("pairing", 0)
         val saved = JSONArray().put(active).put(target).toString()
@@ -441,9 +446,22 @@ fun checkDashboardReadsOnlyTheRequestedPairing(ssl: SSLContext, fp: String) {
         val link = AgentLink(ctx)
         try {
             check(link.dashboardMetrics("missing") == null) { "An unpaired id was accepted" }
-            val sample = JSONObject(link.dashboardMetrics(fp) ?: error("The paired secondary computer did not answer"))
-            check(sample.getInt("cpu") == 0 && sample.getInt("ram") == 25 && sample.getInt("gpu") == 79) { "Wrong dashboard metrics: $sample" }
-            check(sample.opt("media") == null) { "Dashboard leaked unrelated PC state" }
+            fun read(id: String) = JSONObject(link.dashboardMetrics(id) ?: error("No dashboard result for $id"))
+            val sample = read(fp)
+            val metrics = sample.optJSONObject("metrics") ?: error("The dashboard did not identify its successful Wi-Fi reading: $sample")
+            check(sample.getString("route") == "wifi" && metrics.getInt("cpu") == 0 && metrics.getInt("ram") == 25 && metrics.getInt("gpu") == 79) { "Wrong dashboard metrics: $sample" }
+            check(!sample.toString().contains("Private")) { "Dashboard leaked unrelated PC state" }
+            val rejected = read(fp)
+            check(rejected.getString("route") == "wifi" && rejected.getString("reason") == "credentials") { "A rejected pairing must tell the user to pair again: $rejected" }
+            check(!rejected.toString().contains("credential details") && !rejected.has("metrics")) { "Dashboard leaked the error body or provided false readings: $rejected" }
+            repeat(2) {
+                val malformed = read(fp)
+                check(malformed.optString("reason") == "response" && !malformed.has("metrics")) { "Malformed state was treated as a successful read: $malformed" }
+            }
+            val warmingUp = read(fp)
+            check(warmingUp.optJSONObject("metrics") != null && !warmingUp.has("reason")) { "An agent without its first hardware sample was treated as offline: $warmingUp" }
+            val unreachable = read("other-fp")
+            check(unreachable.getString("route") == "wifi" && unreachable.getString("reason") == "unreachable") { "Missing Wi-Fi route was not identified: $unreachable" }
             val request = received.get(2, java.util.concurrent.TimeUnit.SECONDS)
             check(request.first() == "GET /api/state HTTP/1.1") { "Unexpected dashboard request: $request" }
             check(request.any { it.equals("Authorization: Bearer dashboard", ignoreCase = true) }) { "The secondary received the wrong credential" }

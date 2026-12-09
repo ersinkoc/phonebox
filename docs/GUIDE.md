@@ -119,7 +119,14 @@ The feed proxy is not available over Wi-Fi. See [PRIVACY.md](../PRIVACY.md) for 
 To monitor two computers on one Android phone, [pair it with each computer over Wi-Fi](SETUP.md#wi-fi--tailscale), add a
 **Computers** widget to a page, and set **Display mode** to **Dashboard**. The cards show connection status, last
 update, and CPU, RAM, and GPU usage where available. The dashboard refreshes about every five seconds while visible.
+Each card shows its USB or Wi-Fi connection and a recovery hint when the computer goes offline. Previous readings stay visible
+with a stale label and their last update time.
 Use the default **Switcher** mode or the page overview to change which computer the panel controls.
+
+Dashboard mode needs an updated Android app because the app connects to both paired computers. Use a desktop agent
+with the Dashboard option on the computer that supplies the panel layout. The other computer can use an existing agent
+that already supports pairing and `/api/state`. Install the updated Android app over the existing copy with the same
+signing key to retain its pairings. See [Updates](SETUP.md#updates).
 
 **Now playing on Linux** reads the players through `playerctl` (MPRIS). Firefox's own player gives no length or
 position, so a browser video shows no timeline; on KDE Plasma, install the **Plasma Integration** add-on in the browser

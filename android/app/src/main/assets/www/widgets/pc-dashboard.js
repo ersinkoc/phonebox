@@ -5,16 +5,26 @@ const READ_TIMEOUT = 6500;
 const samples = new Map();
 const requestPrefix = Math.random().toString(36).slice(2);
 let requestSequence = 0;
+const routeLabels = new Map([['usb', 'USB'], ['wifi', 'Wi-Fi']]);
+const hintKeys = new Map([
+  ['credentials', 'pcs.credentials'],
+  ['unreachable', 'pcs.unreachable'],
+  ['usb', 'pcs.usbUnavailable'],
+  ['response', 'pcs.badResponse'],
+  ['timeout', 'pcs.timeout'],
+]);
 
 window.onPcDashboard = (request, id, json) => {
   const sample = samples.get(id);
   if (sample?.request !== request) return;
   sample.request = null;
-  let metrics;
-  try { metrics = JSON.parse(json); } catch (_) {}
-  sample.connected = !!metrics;
-  if (metrics) {
-    sample.metrics = metrics;
+  let result;
+  try { result = JSON.parse(json); } catch (_) {}
+  sample.connected = !!result?.metrics;
+  sample.route = result?.route;
+  sample.reason = result?.reason || 'response';
+  if (sample.connected) {
+    sample.metrics = result.metrics;
     sample.updated = Date.now();
   }
 };
@@ -22,6 +32,8 @@ window.onPcDashboard = (request, id, json) => {
 const previewPcs = [{ id: 'workstation', name: 'Workstation' }, { id: 'laptop', name: 'Laptop' }];
 const previewSample = (id) => ({
   connected: id === 'workstation',
+  route: 'wifi',
+  reason: 'unreachable',
   metrics: id === 'workstation' ? { cpu: 24, ram: 48, gpu: 62 } : null,
 });
 
@@ -30,6 +42,8 @@ function read(id, sample, now) {
   if (sample.request) {
     sample.request = null;
     sample.connected = false;
+    sample.route = null;
+    sample.reason = 'timeout';
   }
   if (now < sample.requestAt + READ_EVERY) return;
   const request = requestPrefix + '-' + (++requestSequence).toString(36);
@@ -43,20 +57,28 @@ function computerCard(pc) {
   const name = h('strong', 'pcs-name', pc.name || t('panel.computer'));
   name.title = name.textContent;
   const status = h('span', 'pcs-status');
+  const route = h('span', 'pcs-route');
+  const hint = h('div', 'pcs-hint');
   const metrics = h('div', 'pcs-metrics');
+  const stale = h('div', 'pcs-stale');
   const updated = h('div', 'pcs-updated');
-  const card = h('div', 'pcs-card', name, status, metrics, updated);
+  const card = h('div', 'pcs-card', name, h('div', 'pcs-connection', status, route), hint, stale, metrics, updated);
   let rendered = '';
   return { card, show(sample, formatTime) {
-    const key = JSON.stringify([sample.connected, sample.metrics, sample.updated]);
+    const key = JSON.stringify([sample.connected, sample.route, sample.reason, sample.metrics, sample.updated]);
     if (key === rendered) return;
     rendered = key;
     status.textContent = sample.connected == null ? t('w.loading') : sample.connected ? t('s.cd.connected') : t('w.offline');
+    route.textContent = routeLabels.get(sample.route) || '';
+    const hintKey = sample.route === 'wifi' && sample.reason === 'credentials'
+      ? 'pcs.wifiCredentials' : hintKeys.get(sample.reason) || 'pcs.badResponse';
+    hint.textContent = sample.connected === false ? t(hintKey) : '';
     card.classList.toggle('connected', sample.connected === true);
     metrics.replaceChildren(...['CPU', 'RAM', 'GPU'].flatMap((label) => {
       const value = sample.metrics?.[label.toLowerCase()];
       return Number.isFinite(value) ? [h('span', '', label + ' ', h('b', '', Math.round(value) + '%'))] : [];
     }));
+    stale.textContent = sample.connected === false && metrics.childElementCount ? t('pcs.stale') : '';
     updated.textContent = sample.connected == null ? ''
       : tpv('Last updated {time}', { time: sample.updated == null ? '—' : formatTime.format(sample.updated) });
   } };

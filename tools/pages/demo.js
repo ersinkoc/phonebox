@@ -1572,7 +1572,8 @@
       dashboardPcs: () => JSON.stringify([{ id: 'workstation', name: 'Workstation' }, { id: 'laptop', name: 'Laptop' }]),
       readPcDashboard: (_, id, request) => {
         const fake = id === 'workstation' ? { cpu: wave(37, 8, 46), ram: 35, gpu: wave(23, 25, 73) } : { cpu: wave(29, 4, 28), ram: 42 };
-        setTimeout(() => window.onPcDashboard?.(request, id, JSON.stringify(fake)), 100);
+        const result = { route: id === 'workstation' ? 'usb' : 'wifi', metrics: fake };
+        setTimeout(() => window.onPcDashboard?.(request, id, JSON.stringify(result)), 100);
         return true;
       },
       // the Apps (this device) widget: made-up apps without icons (the widget shows their first letters); opening does nothing
