@@ -263,7 +263,9 @@ W.exchange = {
       const allDates = [...new Set([...series.values()].flatMap((map) => [...map.keys()]))].sort();
       const rows = [];
       const sources = new Set();
-      if (![...series.values()].some((map) => map.size > 0)) {
+      if (![...series.values()].some((map) => map.size > 0)
+        && currencies.some((currency) => currency !== 'USD')
+        && currencies.filter((currency) => currency !== 'USD').every((currency) => !['RUB', 'ARS', 'COP'].includes(currency))) {
         if (alive) { list.replaceChildren(h('div', 'empty', t('w.ratesUnavailable'))); subtitle.textContent = ''; }
         return;
       }
