@@ -79,7 +79,7 @@ export const $ = (id) => document.getElementById(id);
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
-  'phoneApps', 'launchApp', 'updateApp'];
+  'phoneApps', 'launchApp', 'updateApp', 'readPcDashboard', 'dashboardPcs'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -1416,6 +1416,7 @@ export const Q_STYLE = {
   claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
+  freellmapi: { color: '#6ee7b7', light: '#047857', logo: '∑' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
   vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },

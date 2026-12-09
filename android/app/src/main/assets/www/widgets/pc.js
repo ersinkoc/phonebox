@@ -1,6 +1,7 @@
 import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, every } from './helpers.js';
+import { computerDashboard } from './pc-dashboard.js';
 
 // ---------------------------------------------------------------- phone & PC
 // Your own HTML / CSS / JavaScript in a sandboxed iframe (no access to the panel, the agent or the phone). It gets
@@ -2340,7 +2341,8 @@ W.battery = {
 // the buttons wait while one is plugged in.
 W.pcswitch = {
   needs: ['state'],
-  create(box, { o }) {
+  create(box, { o, page }) {
+    if (o.mode === 'dashboard') return computerDashboard(box, page, o);
     const row = h('div', 'pcs-row'), sub = h('div', 'pcs-sub');
     box.append(o.title === '' ? '' : h('div', 'w-title', o.title || en('Computers')), row, sub);
     let shown = '';

@@ -921,6 +921,16 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:6px 0 0" data-i18n="s.phoneMic.muteNote">Mute only silences the mic on this computer; while the phone mic is on, the phone keeps recording. Turn it off to stop recording.</p>
       </div>
 
+      <div class="card" data-area="device" id="phoneWebcamCard">
+        <h3 data-i18n="s.phoneWebcam.title">Phone webcam</h3>
+        <p class="hint" data-i18n="s.phoneWebcam.requirements">Connect this Windows 11 PC and your Android 10 or newer phone to Wi-Fi. The phone needs Link to Windows 1.24022.0 or later.</p>
+        <ol class="hint">
+          <li data-i18n="s.phoneWebcam.link">Open Mobile devices and allow this PC to access your mobile devices. Add your phone, then open Manage devices and enable Use as connected camera.</li>
+          <li data-i18n="s.phoneWebcam.select">Select your phone in Teams, Windows Camera, OBS Studio, or your browser's camera settings. Approve camera access on the phone when prompted.</li>
+        </ol>
+        <a class="btn sm" href="ms-settings:mobile-devices" data-i18n="s.phoneWebcam.open">Open Mobile devices</a>
+      </div>
+
       <div class="card" data-status="night.enabled" data-area="device">
         <h3 data-i18n="s.night.title">Night mode</h3>
         <div class="row" style="margin-bottom:12px"><label class="switch"><input type="checkbox" data-bind="night.enabled"><span></span></label> <span data-i18n="s.night.enable">Dim the screen at night and show only the clock</span></div>
@@ -1235,6 +1245,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_ollama"> Ollama</label>
             <label class="check"><input type="checkbox" id="cb_vibe" checked> Mistral Vibe</label>
             <label class="check"><input type="checkbox" id="cb_opencode"> OpenCode</label>
+            <label class="check"><input type="checkbox" id="cb_freellmapi"> FreeLLMAPI</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
@@ -1245,6 +1256,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="ollamaKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
         </div>
+        <div class="row" style="align-items:flex-start;flex-wrap:wrap;gap:12px">
+          <div class="field"><label for="freeLlmApiUrl" data-i18n="s.quotas.freeLlmApiUrl">FreeLLMAPI server address</label>
+            <input id="freeLlmApiUrl" type="url" data-bind="freeLlmApi.baseUrl" placeholder="http://127.0.0.1:31415" maxlength="2048" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="freeLlmApiKey" data-i18n="s.quotas.freeLlmApiKey">FreeLLMAPI unified proxy key</label>
+            <input id="freeLlmApiKey" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="freeLlmApiKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
+        </div>
+        <p class="hint" data-i18n="s.quotas.freeLlmApiHint">FreeLLMAPI is off by default. An AI quotas or CodexBar widget that shows FreeLLMAPI on an enabled page fetches monthly usage from this address. Use loopback HTTP or HTTPS and enter the unified proxy key again if you change servers.</p>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
         </div>
@@ -1406,6 +1425,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-spotify.js"></script>
 <script src="../panel/locale-zz-phone-oled.js"></script>
 <script src="../panel/locale-zz-screen-camera.js"></script>
+<script src="../panel/locale-zz-phone-webcam.js"></script>
+<script src="../panel/locale-zz-pc-dashboard.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -1649,6 +1670,8 @@ const PRESETS = [
 
 let cfg = null;        // settings being edited
 let saved = '';        // last saved JSON (dirty check)
+let freeLlmApiKeyDraft;
+let removeFreeLlmApiKey = false;
 const pagePics = new Map(); // page id -> { url, shown, refresh }: a page's own picture, for the preview and the thumbnail
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
@@ -1670,10 +1693,11 @@ function setPath(o, p, v) {
   for (const k of ks.slice(0, -1)) a = a[k] ??= {};
   a[ks.at(-1)] = v;
 }
+function hasSettingsChanges() { return freeLlmApiKeyDraft !== undefined || JSON.stringify(cfg) !== saved; }
 function changed() {
   const page = cfg.pages?.[selPage];
   if (page) fitLandscapeFallbacks(page);
-  const dirty = JSON.stringify(cfg) !== saved;
+  const dirty = hasSettingsChanges();
   $('save').disabled = !dirty;
   $('revert').disabled = !dirty;
   $('hdr').classList.toggle('is-dirty', dirty);
@@ -1819,7 +1843,7 @@ const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
 // The providers ticked when nothing is saved yet. Ollama and OpenCode are known but not among them: Ollama needs an API key,
 // and OpenCode needs an active session, so they are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'freellmapi'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -2192,6 +2216,7 @@ function updateStageText() {
 function sendPreview() {
   if (!cfg) return;
   const config = JSON.parse(JSON.stringify(cfg));
+  delete config.freeLlmApi;
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
@@ -2767,7 +2792,7 @@ function optionField(w, o, onValChange) {
           const seen = new Set((o.choices || []).map((c) => c[0]));
           const merged = [...(o.choices || [])];
           for (const p of (data?.providers || [])) {
-            if (p?.id && !seen.has(p.id)) {
+            if (p?.id && p.id !== 'freellmapi' && !seen.has(p.id)) {
               seen.add(p.id);
               merged.push([p.id, p.name || p.id]);
             }
@@ -2779,7 +2804,8 @@ function optionField(w, o, onValChange) {
     }
     case 'multi': {
       // read the stored value on every change: the inspector is not rebuilt between two ticks
-      const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
+      const eligible = (id) => w.type !== 'clock' || id !== 'freellmapi';
+      const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x.filter(eligible) : []; };
       const optsBox = h('div', { class: 'opts' });
       const canFollow = o.key === 'providers' && FOLLOWS_SHARED.has(w.type);
       const following = () => canFollow && followsShared(w);
@@ -2810,7 +2836,7 @@ function optionField(w, o, onValChange) {
           const seen = new Set(baseChoices.map((c) => c[0]));
           const merged = [...baseChoices];
           for (const p of (data?.providers || [])) {
-            if (p?.id && !seen.has(p.id)) {
+            if (p?.id && eligible(p.id) && !seen.has(p.id)) {
               seen.add(p.id);
               merged.push([p.id, p.name || p.id]);
             }
@@ -2826,7 +2852,7 @@ function optionField(w, o, onValChange) {
             const { providers: _, ...rest } = w.options || {};
             w.options = rest;
             if (onValChange) onValChange(o.key, undefined); else { changed(); renderCanvas(); }
-          } else set(o.key, [...sharedProviders()]);
+          } else set(o.key, sharedProviders().filter(eligible));
           renderChoices(withSaved(currentChoices));
         } });
         return field(h('label', { class: 'check', style: { marginBottom: '6px' } }, follow, h('span', {}, t('s.w.followProviders'))),
@@ -3673,6 +3699,42 @@ $('ollamaKey').oninput = () => {
   changed();
 };
 $('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
+function renderFreeLlmApiKey() {
+  const saved = !!cfg.freeLlmApi.apiKeySet && freeLlmApiKeyDraft !== '';
+  $('freeLlmApiKey').value = freeLlmApiKeyDraft ?? '';
+  $('freeLlmApiKey').placeholder = saved ? '••••••••' : '';
+  $('freeLlmApiKeyRemove').hidden = !saved;
+}
+function resetFreeLlmApiKeyDraft() {
+  freeLlmApiKeyDraft = undefined;
+  removeFreeLlmApiKey = false;
+}
+// Keep keys imported through Advanced settings in the password field and the next save only.
+function extractFreeLlmApiKeyDraft(config) {
+  for (const [section, proxy] of Object.entries(config)) {
+    if (section.toLowerCase() !== 'freellmapi' || !proxy || typeof proxy !== 'object') continue;
+    if (section !== 'freeLlmApi') delete config[section];
+    config.freeLlmApi = proxy;
+    for (const field of Object.keys(proxy)) {
+      if (field.toLowerCase() !== 'apikey') continue;
+      const key = proxy[field];
+      delete proxy[field];
+      freeLlmApiKeyDraft = typeof key === 'string' ? key : undefined;
+      removeFreeLlmApiKey = key === '';
+    }
+  }
+}
+$('freeLlmApiKey').oninput = () => {
+  const key = $('freeLlmApiKey').value;
+  freeLlmApiKeyDraft = key || (removeFreeLlmApiKey ? '' : undefined);
+  changed();
+};
+$('freeLlmApiKeyRemove').onclick = () => {
+  removeFreeLlmApiKey = true;
+  freeLlmApiKeyDraft = '';
+  renderFreeLlmApiKey();
+  changed();
+};
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -3999,13 +4061,13 @@ async function renderPhoneMicState() {
 for (const id of ['phoneMicSetup']) {
   $(id).onclick = async () => {
     const b = $(id), out = $(id + 'State');
-    if (JSON.stringify(cfg) !== saved) { out.textContent = t('s.phoneMic.saveFirst'); return; }
+    if (hasSettingsChanges()) { out.textContent = t('s.phoneMic.saveFirst'); return; }
     b.disabled = true; out.textContent = t('s.phoneMic.settingUp');
     try {
       const r = await (await fetch(b.dataset.setup, { method: 'POST' })).json();
       out.textContent = r.message;
       // reloaded only when nothing was changed while Set up ran: those edits stay, and saving them reports the conflict
-      if (r.ok && JSON.stringify(cfg) === saved) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
+      if (r.ok && !hasSettingsChanges()) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
     } catch (_) { out.textContent = t('s.phoneMic.setupFailed'); }
     b.disabled = false;
   };
@@ -4662,13 +4724,13 @@ function renderBridge() {
 }
 // the agent reads the saved settings, so a test of unsaved ones would test the old ones
 async function bridgeTest() {
-  if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveThenTest'), true); return; }
+  if (hasSettingsChanges()) { toast(t('s.js.saveThenTest'), true); return; }
   const r = await fetch('/api/bridge/notification/test', { method: 'POST' });
   const j = await r.json().catch(() => ({}));
   toast(r.ok ? t('s.bridge.testSent') : j.error || 'Could not send', !r.ok);
 }
 async function chargeTest(action) {
-  if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveThenTest'), true); return; }
+  if (hasSettingsChanges()) { toast(t('s.js.saveThenTest'), true); return; }
   const r = await fetch(`/api/charge/test?action=${action}`, { method: 'POST' });
   const j = await r.json().catch(() => ({}));
   toast(r.ok ? tc(action === 'on' ? 'Power on' : 'Power off') : j.error || tc('Could not switch'), !r.ok);
@@ -5730,6 +5792,7 @@ function bindForm() {
   renderWebsites();
   renderSlack();
   renderOllamaKey();
+  renderFreeLlmApiKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
@@ -5812,10 +5875,11 @@ async function loadInfo() {
     if (lhmStatus.textContent !== lhmText) lhmStatus.textContent = lhmText;
     $('cameraScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only
     if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
+    $('phoneWebcamCard').hidden = osName !== 'windows' || i.phoneWebcam !== true;
     $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
-    refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
+    refreshIndexStatus(); // the index offers only the settings this system has
     // a setting that turned out not to exist here (the page opened it a moment ago, before detection) leaves an empty
     // pane: open the first one its area does have, once, instead of on every refresh of this loop
     const shown = document.body.classList.contains('solo') ? document.querySelector('#general .card:not(.solo-off)') : null;
@@ -5898,6 +5962,7 @@ function fillDefaults() {
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
   cfg.ollama ??= {};
+  cfg.freeLlmApi ??= { baseUrl: 'http://127.0.0.1:31415' };
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
@@ -5917,6 +5982,7 @@ async function load({ keepView = false } = {}) {
   const res = await fetch('/api/settings');
   cfgVersion = res.headers.get('X-Config-Version');
   cfg = await res.json();
+  resetFreeLlmApiKeyDraft();
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
@@ -5958,7 +6024,10 @@ async function doSave() {
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
   let r;
   try {
-    r = await fetch('/api/settings', { method: 'PUT', headers, body: JSON.stringify(cfg) });
+    const pending = freeLlmApiKeyDraft === undefined ? cfg : {
+      ...cfg, freeLlmApi: { ...cfg.freeLlmApi, apiKey: freeLlmApiKeyDraft },
+    };
+    r = await fetch('/api/settings', { method: 'PUT', headers, body: JSON.stringify(pending) });
   } catch (_) {
     toast(t('s.couldNotSave'), true);
     return false;
@@ -5971,7 +6040,7 @@ async function doSave() {
 }
 
 $('save').onclick = save;
-$('revert').onclick = () => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
+$('revert').onclick = () => { cfg = JSON.parse(saved); resetFreeLlmApiKeyDraft(); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
@@ -6182,7 +6251,7 @@ $('restartBtn').onclick = async () => {
 for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
-  if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
+  if (hasSettingsChanges()) { toast(t('s.js.saveFirst'), true); return; }
   const btn = $(`${name}HookBtn`), remove = !!btn.dataset.installed;
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
@@ -6459,6 +6528,7 @@ $('applyJson').onclick = () => {
   try {
     const c = JSON.parse($('json').value);
     if (typeof c !== 'object' || c === null || Array.isArray(c)) throw new Error(tc('Settings JSON must be an object.'));
+    extractFreeLlmApiKeyDraft(c);
     cfg = c;
     fillDefaults();
     $('jsonErr').textContent = '';

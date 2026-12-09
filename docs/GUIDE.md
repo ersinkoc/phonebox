@@ -116,6 +116,11 @@ public APIs ([Open-Meteo](https://open-meteo.com), [Frankfurter](https://frankfu
 If the phone has no internet, these five supported HTTPS feeds can fall back through the agent over USB.
 The feed proxy is not available over Wi-Fi. See [PRIVACY.md](../PRIVACY.md) for the services contacted.
 
+To monitor two computers on one Android phone, [pair it with each computer over Wi-Fi](SETUP.md#wi-fi--tailscale), add a
+**Computers** widget to a page, and set **Display mode** to **Dashboard**. The cards show connection status, last
+update, and CPU, RAM, and GPU usage where available. The dashboard refreshes about every five seconds while visible.
+Use the default **Switcher** mode or the page overview to change which computer the panel controls.
+
 **Now playing on Linux** reads the players through `playerctl` (MPRIS). Firefox's own player gives no length or
 position, so a browser video shows no timeline; on KDE Plasma, install the **Plasma Integration** add-on in the browser
 (the `plasma-browser-integration` package is the other half), and while its player is the one shown, the video shows
@@ -248,12 +253,17 @@ provide defaults; a widget's own options override them, including an empty provi
 Install a compatible CLI from [CodexBar](https://github.com/steipete/CodexBar) if available for your system.
 PhoneBox uses native local sources when no compatible CLI is installed.
 
-**Which providers show** is set once in **Settings › General › AI quotas & CodexBar › Tracked AI services** (all on by
-default except Ollama, which needs an API key). A Clock status line, an AI quotas widget and a CodexBar widget follow it, including widgets added later and
-pages made from a template. To give one widget its own list, untick **Follow my AI providers** in its settings and pick
+**Which providers show** is set once in **Settings › AI agents › AI quotas & CodexBar › Tracked AI services**.
+A Clock status line, an AI quotas widget and a CodexBar widget follow it, including widgets added later and pages
+made from a template. To give one widget its own list, untick **Follow my AI providers** in its settings and pick
 the providers there.
 The Quota ring's provider picker offers only the providers in this list, plus Cursor. A ring keeps the provider it
 already shows, so a ring set to Grok still asks for Grok quotas after Grok is turned off here.
+
+**FreeLLMAPI usage** is available in AI quotas and CodexBar. Enable **FreeLLMAPI** under **Tracked AI services**, enter
+the server address (default `http://127.0.0.1:31415`) and the unified proxy key, then save. The card shows the gateway's
+monthly tokens and requests and the reset time. The agent reads these totals from `/v1/usage`, and the key stays on the
+computer. [FreeLLMAPI usage API](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/api/01-rest-api.md#usage-api-get-v1usage)
 
 **Claude quotas** need the sign-in of the Claude Code command-line tool (run `claude` and sign in). The Claude Desktop
 app keeps its own sign-in to itself, so with only the desktop app the widget shows the plan and says so; its sessions
@@ -579,6 +589,19 @@ packet, it carries no password, so anyone on the same network who knows a MAC ad
    the computer* on.
 4. Waking from sleep or hibernate works most reliably. Waking from a full shutdown depends on the board, and
    Windows *Fast startup* can interfere: turn it off if a shut-down machine does not wake.
+
+## Phone webcam (Windows 11)
+
+Open **Settings → Device → Phone webcam** in PhoneBox and choose **Open Mobile devices**. Connect the PC and
+phone to Wi-Fi. Windows Connected Camera requires Android 10 or later and Link to Windows 1.24022.0 or later.
+[Microsoft camera setup](https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera)
+
+1. In Windows Settings under **Bluetooth & devices → Mobile devices**, allow PC access to mobile devices and add your phone.
+2. Open **Manage devices** and enable **Use as connected camera** for that phone.
+3. Select the phone in Teams, Windows Camera, OBS Studio, or your browser's camera selector. Approve camera access when the phone asks.
+
+Windows and Link to Windows handle the video stream. Turn off **Use as connected camera** in Windows to remove the
+phone from the camera list.
 
 ## Phone bridge (macOS)
 

@@ -149,6 +149,9 @@ class JSONObject(internal val map: MutableMap<String, Any?> = linkedMapOf()) {
     fun getInt(k: String): Int = (map[k] as Number).toInt()
     fun optInt(k: String, d: Int = 0): Int = (map[k] as? Number)?.toInt() ?: d
     fun optBoolean(k: String, d: Boolean = false): Boolean = (map[k] as? Boolean) ?: d
+    fun has(k: String): Boolean = map.containsKey(k)
+    fun opt(k: String): Any? = map[k]
+    fun optJSONObject(k: String): JSONObject? = map[k] as? JSONObject
     fun getJSONArray(k: String): JSONArray = map[k] as JSONArray
     fun optJSONArray(k: String): JSONArray? = map[k] as? JSONArray
     override fun toString(): String = map.entries.joinToString(",", "{", "}") { "\\"${it.key}\\":" + renderVal(it.value) }
@@ -413,6 +416,51 @@ fun checkWrongCertificateGetsNoToken(ssl: SSLContext, fp: String) {
     }
 }
 
+fun checkDashboardReadsOnlyTheRequestedPairing(ssl: SSLContext, fp: String) {
+    val server = ssl.serverSocketFactory.createServerSocket(0) as SSLServerSocket
+    val received = java.util.concurrent.CompletableFuture<List<String>>()
+    val body = "{\\"pc\\":{\\"cpu\\":0,\\"ramUsedGb\\":12,\\"ramTotalGb\\":48,\\"gpu\\":{\\"util\\":79}},\\"media\\":{\\"title\\":\\"Private\\"}}"
+    val serverThread = Thread {
+        try {
+            server.accept().use { socket ->
+                val reader = socket.getInputStream().bufferedReader()
+                val headers = generateSequence { reader.readLine()?.takeIf { it.isNotEmpty() } }.toList()
+                received.complete(headers)
+                socket.getOutputStream().write(("HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: ${body.length}\\r\\nConnection: close\\r\\n\\r\\n" + body).toByteArray(Charsets.ISO_8859_1))
+                socket.getOutputStream().flush()
+            }
+        } catch (e: Exception) { received.completeExceptionally(e) }
+    }.apply { isDaemon = true; start() }
+    try {
+        val ctx = Context()
+        val active = JSONObject().put("id", "other-fp").put("name", "Active").put("hosts", JSONArray(listOf("127.0.0.1"))).put("port", 1).put("token", "active")
+        val target = JSONObject().put("id", fp).put("name", "Secondary").put("hosts", JSONArray(listOf("127.0.0.1"))).put("port", server.localPort).put("token", "dashboard")
+        val prefs = ctx.getSharedPreferences("pairing", 0)
+        val saved = JSONArray().put(active).put(target).toString()
+        prefs.edit().putString("pcs", saved).putString("active", "other-fp").apply()
+        val link = AgentLink(ctx)
+        try {
+            check(link.dashboardMetrics("missing") == null) { "An unpaired id was accepted" }
+            val sample = JSONObject(link.dashboardMetrics(fp) ?: error("The paired secondary computer did not answer"))
+            check(sample.getInt("cpu") == 0 && sample.getInt("ram") == 25 && sample.getInt("gpu") == 79) { "Wrong dashboard metrics: $sample" }
+            check(sample.opt("media") == null) { "Dashboard leaked unrelated PC state" }
+            val request = received.get(2, java.util.concurrent.TimeUnit.SECONDS)
+            check(request.first() == "GET /api/state HTTP/1.1") { "Unexpected dashboard request: $request" }
+            check(request.any { it.equals("Authorization: Bearer dashboard", ignoreCase = true) }) { "The secondary received the wrong credential" }
+            check(request.none { it.startsWith("X-PhoneBox-", ignoreCase = true) }) { "A dashboard read advertised an active phone to the secondary" }
+            check(prefs.getString("active", null) == "other-fp" && prefs.getString("pcs", null) == saved && link.route == AgentLink.Route.NONE) {
+                "Dashboard readings changed the selected computer or its route"
+            }
+            prefs.edit().putString("pcs", JSONArray().put(active).toString()).apply()
+            check(link.dashboardMetrics(fp) == null) { "The dashboard still read a revoked pairing" }
+        } finally { link.close() }
+        println("DASHBOARD VERIFIED")
+    } finally {
+        server.close()
+        serverThread.join(2000)
+    }
+}
+
 fun main(args: Array<String>) {
     checkPairRefresh()
     checkAnEmptyMacReportKeepsTheStoredMacs()
@@ -425,6 +473,7 @@ fun main(args: Array<String>) {
     checkMacRefreshStaysWithItsComputer(ssl, fp)
     checkMacRefreshSurvivesAComputerSwitch(ssl, fp)
     checkWrongCertificateGetsNoToken(ssl, fp)
+    checkDashboardReadsOnlyTheRequestedPairing(ssl, fp)
     val server = ssl.serverSocketFactory.createServerSocket(0) as SSLServerSocket
     // Redirect target: kept listening (no accept) until the requests are done, then checked for a queued connection.
     val spy = java.net.ServerSocket(0)

@@ -466,6 +466,9 @@
       // off by default, so it shows only where a widget or the shared list picks Ollama
       { id: 'ollama', name: 'Ollama', plan: '$14.50 left', updatedAt: n - 150e3, extra: 'Purchased $25.00', error: null, codex: null, source: 'local', limits: [
         { label: 'Monthly', percent: 27.5, resetsAt: n + 18 * 86400e3, windowSec: 2592000 }] },
+      { id: 'freellmapi', name: 'FreeLLMAPI', plan: new Date(n).toISOString().slice(0, 7), updatedAt: n - 60e3, limits: [],
+        monthlyUsage: { month: new Date(n).toISOString().slice(0, 7), resetsAt: Date.UTC(new Date(n).getUTCFullYear(), new Date(n).getUTCMonth() + 1, 1),
+          tokens: '12043040', requests: '142' } },
     ] };
   }
 
@@ -1443,6 +1446,10 @@
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
         const c = parse(body);
         if (!c || typeof c !== 'object') return json({ error: 'the settings are not valid JSON' }, 400);
+        if (typeof c.freeLlmApi?.apiKey === 'string') {
+          c.freeLlmApi.apiKeySet = !!c.freeLlmApi.apiKey.trim();
+          delete c.freeLlmApi.apiKey;
+        }
         (c.pages || []).forEach((p, i) => { p.id ||= `page-${i + 1}`; p.title ||= 'Page'; const seen = {}; (p.widgets || []).forEach((w) => { if (!w.id) { const n = (seen[w.type] = (seen[w.type] || 0) + 1); w.id = `${w.type}-${Date.now() % 100000}-${n}`; } }); });
         (c.shortcuts || []).forEach((s, i) => { s.id ||= `shortcut-${i + 1}`; });
         store.set('pb-demo-config', c);
@@ -1451,7 +1458,7 @@
       }
       return json(await config(), 200, { 'X-Config-Version': String(cfgVersion()) });
     }
-    if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', sensors: { lhm: 'connected' }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });
+    if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', phoneWebcam: window.__demoPhoneWebcam !== false, sensors: { lhm: 'connected' }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });
     // Pairing over Wi-Fi: a placeholder pattern instead of real QR codes (the demo has no agent to pair with)
     if (path === '/api/pair/start' && method === 'POST') {
       const box = (label) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>${
@@ -1562,6 +1569,12 @@
     window.Android = { battery: () => JSON.stringify({ level: 82, plugged: true, temp: 29.5 }), transport: () => 'usb', version: () => VERSION,
       is24Hour: () => !new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
       haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {},
+      dashboardPcs: () => JSON.stringify([{ id: 'workstation', name: 'Workstation' }, { id: 'laptop', name: 'Laptop' }]),
+      readPcDashboard: (_, id, request) => {
+        const fake = id === 'workstation' ? { cpu: wave(37, 8, 46), ram: 35, gpu: wave(23, 25, 73) } : { cpu: wave(29, 4, 28), ram: 42 };
+        setTimeout(() => window.onPcDashboard?.(request, id, JSON.stringify(fake)), 100);
+        return true;
+      },
       // the Apps (this device) widget: made-up apps without icons (the widget shows their first letters); opening does nothing
       phoneApps: () => JSON.stringify(['Browser', 'Calculator', 'Calendar', 'Camera', 'Clock', 'Contacts', 'Files', 'Gallery', 'Maps',
         'Messages', 'Music', 'Notes', 'Phone', 'Recorder', 'Settings', 'Weather'].map((name) => ({ id: 'com.example.' + name.toLowerCase(), name }))),

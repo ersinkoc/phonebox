@@ -849,6 +849,21 @@ W.quotas = {
         card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
         card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
           p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
+        if (p.id === 'freellmapi') {
+          const usage = h('div', 'q-usage');
+          if (p.monthlyUsage) {
+            const monthly = p.monthlyUsage;
+            const count = new Intl.NumberFormat(LOCALE);
+            const reset = new Date(monthly.resetsAt).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+            for (const [label, value] of [[tp('Tokens'), count.format(BigInt(monthly.tokens))], [tp('Requests'), count.format(BigInt(monthly.requests))], [tp('Resets'), reset]]) {
+              usage.append(h('div', 'q-detail', h('span', null, label), h('strong', null, value)));
+            }
+          }
+          if (p.error) usage.append(h('div', 'q-usage-error', p.error));
+          card.append(usage);
+          grid.appendChild(card);
+          continue;
+        }
         const compact = p.limits.length >= 4;
         const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
         for (const l of p.limits) {

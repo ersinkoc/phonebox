@@ -54,7 +54,10 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Collections
 import java.util.concurrent.Executors
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
 import java.util.Locale
@@ -88,6 +91,9 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
     @Volatile private var resumed = false
+    // Leave spare workers for responsive computers and never queue reads that might start after the panel is hidden.
+    private val dashboardWorkers = ThreadPoolExecutor(0, 4, 30L, TimeUnit.SECONDS, SynchronousQueue())
+    private val dashboardBusy = Collections.synchronizedSet(mutableSetOf<String>())
     @Volatile private var volumeKeysFlipPages = true
     private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager? }
     private val light = LightRelay()
@@ -955,6 +961,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyScreenReceiver?.let { runCatching { unregisterReceiver(it) } }
         standbyProbes.shutdownNow()
         fdChecks.shutdownNow()
+        dashboardWorkers.shutdownNow()
         dictation.cancel(0)
         if (phoneAppsLazy.isInitialized()) phoneApps.close()
         if (appUpdateLazy.isInitialized()) { AppUpdate.onState = null; appUpdateLazy.value.close() }
@@ -1331,6 +1338,28 @@ class MainActivity : Activity(), SensorEventListener {
         /** The computers this phone is paired with (for switching over Wi-Fi). */
         @JavascriptInterface
         fun pcs(key: String): String = if (ok(key)) link.pcsJson() else "[]"
+
+        /** Starts a read-only sample without blocking the JavaScript bridge or the panel's active connection. */
+        @JavascriptInterface
+        fun readPcDashboard(key: String, id: String, request: String): Boolean {
+            if (!ok(key) || !resumed || destroyed || id.length != 64 || request.length > 40 || !dashboardBusy.add(id)) return false
+            return try {
+                dashboardWorkers.execute {
+                    val json = try { if (resumed && !destroyed) link.dashboardMetrics(id) else null }
+                        catch (_: Exception) { null }
+                        finally { dashboardBusy.remove(id) }
+                    runOnUiThread {
+                        if (destroyed || !hasWeb) return@runOnUiThread
+                        val args = "${JSONObject.quote(request)},${JSONObject.quote(id)},${JSONObject.quote(json ?: "null")}"
+                        web.evaluateJavascript("window.onPcDashboard && window.onPcDashboard($args)", null)
+                    }
+                }
+                true
+            } catch (_: RejectedExecutionException) {
+                dashboardBusy.remove(id)
+                false
+            }
+        }
 
         /** Opens the connection settings: the computer's address on this network, typed or searched for. */
         @JavascriptInterface

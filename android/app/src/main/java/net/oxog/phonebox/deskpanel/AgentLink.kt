@@ -3,6 +3,7 @@ package net.oxog.phonebox.deskpanel
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.webkit.WebSettings
 import androidx.webkit.WebViewCompat
@@ -21,6 +22,7 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509TrustManager
+import kotlin.math.roundToInt
 
 /**
  * Connection to the PhoneBox agent on the PC.
@@ -336,6 +338,7 @@ class AgentLink(private val context: Context) {
     @Volatile private var preferredHost = 0
     @Volatile private var factory: Pair<String, SSLSocketFactory>? = null
     @Volatile private var usbFactory: Pair<String, SSLSocketFactory>? = null // its own: the USB agent's pin may differ from the Wi-Fi PC's
+    @Volatile private var dashboardFactory: Pair<String, SSLSocketFactory>? = null
 
     /** An open stream: its [route], the [reply] and which computer answered ([computer]: the certificate it was pinned to). */
     class Stream(val route: Route, val reply: Reply, val computer: String)
@@ -397,6 +400,42 @@ class AgentLink(private val context: Context) {
         if (wired != null) return wired
         val wireless = target.paired?.let { wifi(method, path, 4000, body, contentType, target = it) }
         return wireless ?: Reply(503, "application/json", ByteArrayInputStream(ByteArray(0)))
+    }
+
+    /** Reads only the requested pairing and gives the dashboard only the hardware percentages. */
+    internal fun dashboardMetrics(id: String): String? {
+        val target = pcs.firstOrNull { it.id == id } ?: return null
+        if (closed || !stillPaired(id)) return null
+        val path = "/api/state"
+        val deadline = SystemClock.elapsedRealtime() + 4500
+        fun sample(reply: Reply?): String? = try {
+            reply?.body?.bufferedReader()?.use { reader ->
+                if (reply.code != 200) return@use null
+                val text = StringBuilder()
+                val buffer = CharArray(4096)
+                while (true) {
+                    if (SystemClock.elapsedRealtime() >= deadline || text.length > 512 * 1024) return@use null
+                    val count = reader.read(buffer)
+                    if (count == -1) break
+                    text.append(buffer, 0, count)
+                }
+                val state = JSONObject(text.toString())
+                if (!state.has("pc")) return@use null
+                val pc = state.optJSONObject("pc")
+                fun JSONObject.number(key: String) = (opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }
+                val total = pc?.number("ramTotalGb")
+                val used = pc?.number("ramUsedGb")
+                fun percent(value: Double?) = value?.coerceIn(0.0, 100.0)?.roundToInt()
+                JSONObject().put("cpu", percent(pc?.number("cpu")))
+                    .put("ram", percent(if (total != null && total > 0 && used != null) used / total * 100 else null))
+                    .put("gpu", percent(pc?.optJSONObject("gpu")?.number("util"))).toString()
+            }
+        } catch (_: Exception) { null }
+        val wired = UsbKey.pin(context)?.takeIf { it == target.id }?.let {
+            sample(usb("GET", path, 1200, null, null, pin = it, health = dashboardUsbHealth, reportPhone = false))
+        }
+        val metrics = wired ?: sample(wifi("GET", path, 1200, null, null, target = target, dashboardDeadline = deadline))
+        return metrics?.takeIf { !closed && stillPaired(id) }
     }
 
     fun request(method: String, pathAndQuery: String, body: ByteArray?, contentType: String?,
@@ -507,15 +546,16 @@ class AgentLink(private val context: Context) {
         usb(method, pathAndQuery, readTimeout, null, null)
 
     private fun usb(method: String, pathAndQuery: String, readTimeout: Int, body: ByteArray?, contentType: String?,
-                    headers: Map<String, String> = emptyMap(), pin: String? = UsbKey.pin(context)): Reply? = try {
-        if (pin == null || !usbWorthTrying(pin)) null
+                    headers: Map<String, String> = emptyMap(), pin: String? = UsbKey.pin(context),
+                    health: UsbHealth = usbHealth, reportPhone: Boolean = true): Reply? = try {
+        if (pin == null || !usbWorthTrying(pin, health)) null
         else {
             val c = usbConnection(pathAndQuery, pin)
             c.connectTimeout = 400 // refused instantly when no adb reverse tunnel exists
             headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
-            val r = send(c, method, readTimeout, body, contentType)
+            val r = send(c, method, readTimeout, body, contentType, reportPhone)
             // a POST cut off on the way says nothing good about the tunnel: the next request checks it again
-            if (r.transportUnknown) usbHealth.unsure() else usbHealth.ok()
+            if (r.transportUnknown) health.unsure() else health.ok()
             if (r.code == 401) {
                 // the agent doesn't know this app's key yet (it reads it over adb within seconds): nothing ran, try Wi-Fi
                 try { r.body.close() } catch (_: Exception) {}
@@ -523,21 +563,22 @@ class AgentLink(private val context: Context) {
             } else r
         }
     } catch (e: Exception) {
-        usbHealth.unsure()
+        health.unsure()
         null
     }
 
     private val usbHealth = UsbHealth()
+    private val dashboardUsbHealth = UsbHealth()
 
     /**
      * Whether a request should go over USB now (#750): a tunnel that worked a moment ago is used at once; otherwise a short
      * handshake (at most about 2 s) decides, instead of a request that waits out its whole read timeout on a silent tunnel.
      */
-    private fun usbWorthTrying(pin: String): Boolean {
-        usbHealth.decide()?.let { return it }
+    private fun usbWorthTrying(pin: String, health: UsbHealth): Boolean {
+        health.decide()?.let { return it }
         return when (UsbProbe.check(usbFactoryFor(pin), "127.0.0.1", USB_PORT)) {
-            UsbProbe.Result.REACHABLE -> { usbHealth.ok(); true }
-            UsbProbe.Result.STALLED -> { usbHealth.down(); false }
+            UsbProbe.Result.REACHABLE -> { health.ok(); true }
+            UsbProbe.Result.STALLED -> { health.down(); false }
             UsbProbe.Result.REFUSED -> false
         }
     }
@@ -561,32 +602,38 @@ class AgentLink(private val context: Context) {
 
     /** Over Wi-Fi to the active computer, or to [target] when a caller must reach one particular computer. */
     private fun wifi(method: String, pathAndQuery: String, readTimeout: Int, body: ByteArray?, contentType: String?, target: Pc? = null,
-                     headers: Map<String, String> = emptyMap()): Reply? {
+                     headers: Map<String, String> = emptyMap(), dashboardDeadline: Long? = null): Reply? {
         val pc = target ?: activePc() ?: return null
         val hosts = addresses(pc)
         val token = pc.token
         val pin = pc.id
         val port = pc.port
-        val isActive = target == null || target.id == activePc()?.id
+        val dashboardRead = dashboardDeadline != null
+        val discover = !dashboardRead && (target == null || target.id == activePc()?.id)
         if (hosts.isEmpty()) {
             // paired while the computer had no eligible address (hosts: []): the search is the only way to find it
-            if (isActive) maybeDiscover(pc)
+            if (discover) maybeDiscover(pc)
             return null
         }
         // Reuse one socket factory per pinned certificate so HTTPS connections are kept alive between requests.
-        val f = factory?.takeIf { it.first == pin }?.second ?: pinnedFactory(pin).also { factory = pin to it }
+        val f = factory?.takeIf { it.first == pin }?.second
+            ?: dashboardFactory?.takeIf { dashboardRead && it.first == pin }?.second
+            ?: pinnedFactory(pin).also { if (dashboardRead) dashboardFactory = pin to it else factory = pin to it }
         // Start with the address that worked last time.
         // (preferredHost indexes the active computer's addresses, so another computer neither uses nor sets it)
         val order = hosts.indices.sortedBy { if (target == null && it == preferredHost) -1 else it }
         for (i in order) {
+            val remaining = dashboardDeadline?.let { it - SystemClock.elapsedRealtime() }
+            if (remaining != null && remaining <= 0) return null
+            val attemptTimeout = remaining?.let { minOf(readTimeout.toLong(), (it / 2).coerceAtLeast(1)).toInt() }
             try {
                 val c = URL("https://${hosts[i]}:$port$pathAndQuery").openConnection() as HttpsURLConnection
                 c.sslSocketFactory = f
                 c.hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
-                c.connectTimeout = 1500
+                c.connectTimeout = attemptTimeout ?: 1500
                 c.setRequestProperty("Authorization", "Bearer $token")
                 headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
-                val r = send(c, method, readTimeout, body, contentType)
+                val r = send(c, method, attemptTimeout ?: readTimeout, body, contentType, reportPhone = !dashboardRead)
                 if (target == null) preferredHost = i
                 return r
             } catch (e: Exception) {
@@ -594,15 +641,16 @@ class AgentLink(private val context: Context) {
             }
         }
         // none answered: the computer may have another address on this network (a different Wi-Fi), look for it
-        if (isActive) maybeDiscover(pc)
+        if (discover) maybeDiscover(pc)
         return null
     }
 
     private fun send(c: HttpURLConnection, method: String, readTimeout: Int = 4000): Reply =
         send(c, method, readTimeout, null, null)
 
-    private fun send(c: HttpURLConnection, method: String, readTimeout: Int, body: ByteArray?, contentType: String?): Reply = try {
-        exchange(c, method, readTimeout, body, contentType)
+    private fun send(c: HttpURLConnection, method: String, readTimeout: Int, body: ByteArray?, contentType: String?,
+                     reportPhone: Boolean = true): Reply = try {
+        exchange(c, method, readTimeout, body, contentType, reportPhone)
     } catch (e: Exception) {
         // A failed request frees its socket now instead of when the garbage collector gets to it: on Android 6 each
         // TLS socket also holds two pipe descriptors, and the system's TLS code aborts the app once 1024 are open (#389).
@@ -610,16 +658,20 @@ class AgentLink(private val context: Context) {
         throw e
     }
 
-    private fun exchange(c: HttpURLConnection, method: String, readTimeout: Int, body: ByteArray?, contentType: String?): Reply {
+    private fun exchange(c: HttpURLConnection, method: String, readTimeout: Int, body: ByteArray?, contentType: String?,
+                         reportPhone: Boolean): Reply {
         // every POST acts on the computer (a container restart, a Home Assistant switch, a macro): none may run twice
         val controlPost = method == "POST"
         c.instanceFollowRedirects = false
         c.requestMethod = method
-        c.setRequestProperty("X-PhoneBox-App", appVersion) // lets the agent offer updates
-        c.setRequestProperty("X-PhoneBox-Device", deviceId)
-        c.setRequestProperty("X-PhoneBox-Model", deviceModel)
-        if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
-        if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
+        // The agent uses these headers to record phone presence for approvals and to offer app updates.
+        if (reportPhone) {
+            c.setRequestProperty("X-PhoneBox-App", appVersion)
+            c.setRequestProperty("X-PhoneBox-Device", deviceId)
+            c.setRequestProperty("X-PhoneBox-Model", deviceModel)
+            if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
+            if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
+        }
         // A workflow or service restart can take longer than a state poll.
         c.readTimeout = if (controlPost) 30000 else readTimeout
         c.useCaches = false
