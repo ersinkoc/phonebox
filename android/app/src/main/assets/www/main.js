@@ -177,7 +177,7 @@ export async function safeFetch(url, opts = {}) {
     if (!opts.signal?.aborted && typeof url === 'string' && url.startsWith('https://')) {
       return await fetch(`${API}/proxy?url=${encodeURIComponent(url)}`, {
         ...opts,
-        headers: { ...(opts.headers || {}), ...PANEL_HEADERS },
+        headers: { ...(opts.headers || {}), ...PANEL_HEADERS, 'X-PhoneBox-Timeout': '20000' },
       });
     }
     throw e;

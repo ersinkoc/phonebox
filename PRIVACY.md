@@ -486,7 +486,7 @@ but only while a page shows it, and the Ollama quota check (below, off by defaul
 | GitHub widget | `api.github.com`, through your own GitHub CLI (`gh`). The phone gets your pull requests and the number of unread notifications; the notifications' titles, repositories, reasons and times only while a GitHub widget on an enabled page has **List the unread notifications** on (off by default). They come from every repository you watch, private and organisation ones included, and from security alerts and CI runs | Whatever `gh` sends with its own sign-in |
 | GitHub stars widget | `api.github.com`, each listed repository every 20 minutes, only while a GitHub stars widget on an enabled page lists it (up to 8 repositories). Remove the widget, or the repository from its list, to stop it | The repository names you list; with `gh` signed in and only when GitHub turns away an anonymous request with a server error, your GitHub CLI token, to `api.github.com` only (never for a repository that is not found, and a private one read that way is treated as not found). One star count per repository and day is kept in `github-stars.json` next to `config.json`, for 15 days |
 | Hacker News widget (phone) | `hacker-news.firebaseio.com` | Nothing but the request |
-| Exchange rates widget (phone) | `api.frankfurter.dev` | The currencies you chose |
+| Exchange rates widget (phone) | `api.frankfurter.dev`; optionally `www.cbr.ru` (RUB), `api.bcra.gob.ar` (ARS), and `totoro.banrep.gov.co` (COP) | The currencies you chose. The three central-bank sources are off by default and are contacted only when their individual switch is on and the shown widget needs that currency; each requested history is cached for up to a day |
 | Crypto widget (phone) | `api.coingecko.com` | The coins and currency you chose |
 | Internet radio | `*.api.radio-browser.info`, `opml.radiotime.com`, the station's own stream server and logo host | Station searches, the station you play and its logo request |
 | Spotify control | `accounts.spotify.com`, `api.spotify.com` | Your own Spotify app's client ID and the sign-in you approve; the token is saved in `config.json.spotify.json` next to your settings |
@@ -520,7 +520,7 @@ but only while a page shows it, and the Ollama quota check (below, off by defaul
 | Setup scripts (`setup.ps1`, `setup.sh`), when you run them | `raw.githubusercontent.com` (the script), `api.github.com` and `github.com` (release info and downloads); only for what is missing and after asking: winget, Homebrew or your distribution's package servers, or `dl.google.com` (adb) | The requests themselves; nothing about you or the computer. With `gh` 2.93.0 or later signed in, the GitHub CLI checks the build provenance with its own sign-in, which also contacts `tuf-repo.github.com` and Sigstore's servers (`tuf-repo-cdn.sigstore.dev`) |
 
 When the phone has no internet connection of its own, the agent can fetch the public widget feeds above (Open-Meteo,
-Hacker News, Frankfurter, CoinGecko) on its behalf. Only those hosts are allowed, and the same data is sent.
+Hacker News, Frankfurter, CoinGecko, Bank of Russia, BCRA, Banco de la República) on its behalf. Only those hosts are allowed, and the same data is sent.
 
 Third-party services have their own privacy policies; PhoneBox does not control what they log.
 

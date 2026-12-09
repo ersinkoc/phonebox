@@ -17,6 +17,9 @@ public static class WidgetFeedProxy
         "hacker-news.firebaseio.com",
         "api.frankfurter.dev",
         "api.coingecko.com",
+        "www.cbr.ru",
+        "api.bcra.gob.ar",
+        "totoro.banrep.gov.co",
     };
 
     private static readonly HttpClient SharedClient = CreateHttpClient();
@@ -126,7 +129,7 @@ public static class WidgetFeedProxy
             return Results.BadRequest(new { error = "Disallowed or invalid feed URL" });
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(10));
+        cts.CancelAfter(TimeSpan.FromSeconds(18));
 
         try
         {

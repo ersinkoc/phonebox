@@ -30,6 +30,40 @@ export function cached(key, url, maxAgeMs) {
   return inflight[key];
 }
 
+
+
+/** Fetches a provider history at most once per local calendar day after a successful response. */
+export function cachedDaily(key, url, responseType = 'json') {
+  const now = new Date();
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const cacheKey = 'nc:' + key;
+  const c = store.get(cacheKey, null);
+  if (c?.day === day && c.data) return Promise.resolve(c.data);
+  // Older builds persisted failed attempts as { day, data: null }. Remove those legacy entries so the
+  // desktop live preview (which has its own localStorage) can retry after upgrading to this version.
+  if (c?.day === day && !c.data) {
+    try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
+  }
+  if (inflight[key]) return inflight[key];
+  // Do not cache an attempt before it succeeds: transient network/provider failures must be retryable.
+  const ctl = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, 35_000);
+  });
+  const request = safeFetch(url, { signal: ctl.signal })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return responseType === 'text' ? r.text() : r.json(); });
+  inflight[key] = Promise.race([request, deadline])
+    .then((data) => { store.set(cacheKey, { day, data }); return data; })
+    .catch((e) => {
+      // Keep any older successful cache untouched. Since its day is stale, the next refresh can retry.
+      if (c?.data) return c.data;
+      throw e;
+    })
+    .finally(() => { clearTimeout(timer); delete inflight[key]; });
+  return inflight[key];
+}
+
 /** Calls load() now and then every intervalMs while the widget is on a visible page. */
 export function every(intervalMs, load, retryMs = 60_000) {
   let next = 0;
