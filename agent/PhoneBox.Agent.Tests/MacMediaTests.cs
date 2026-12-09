@@ -277,6 +277,23 @@ public sealed class MacMediaTests
         Assert.Null(monitor.Art);
     }
 
+    // with no item identifiers, a same-titled track by another artist is still a new track for the cover
+    [Fact]
+    public void SameTitleByAnotherArtistDoesNotKeepTheCover()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var png = Convert.ToBase64String([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+        const string template = """{"kMRMediaRemoteNowPlayingInfoTitle":"Intro","kMRMediaRemoteNowPlayingInfoArtist":"__ARTIST__","kMRMediaRemoteNowPlayingInfoClientBundleIdentifier":"com.deezer.deezer-desktop","kMRMediaRemoteNowPlayingInfoDuration":120,"kMRMediaRemoteNowPlayingInfoElapsedTime":10,"kMRMediaRemoteNowPlayingInfoPlaybackRate":1__ART__}""";
+        string Json(string artist, bool art) => template.Replace("__ARTIST__", artist)
+            .Replace("__ART__", art ? $$""" ,"kMRMediaRemoteNowPlayingInfoArtworkData":"{{png}}" """ : "");
+        var t0 = DateTimeOffset.UtcNow;
+
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Json("First", true), t0).Item1!.ArtId);
+        var next = monitor.ReadMacSystemMedia(Json("Second", false), t0.AddMilliseconds(500)).Item1!;
+        Assert.Equal(0, next.ArtId);
+        Assert.Null(monitor.Art);
+    }
+
     // Chromium-based browsers on Linux hand MPRIS a temp file whose six random characters look like an extension (#1216)
     [Theory]
     [InlineData(".org.chromium.Chromium.Wa6XAo", true)]

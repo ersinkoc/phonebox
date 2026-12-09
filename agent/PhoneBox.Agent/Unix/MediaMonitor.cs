@@ -536,7 +536,11 @@ public sealed class MediaMonitor : BackgroundService
             _macPositionAt = now;
             if (durationMs > 0) _macPositionMs = Math.Min(_macPositionMs, durationMs);
 
-            var artKey = positionKey;
+            var artist = Str("Artist", "artist");
+            var album = Str("Album", "album");
+            // with no item identifiers the position key is just the title, so tell same-titled tracks apart by
+            // artist and album: a new track without artwork must not keep the previous one's cover through the grace
+            var artKey = positionKey + "\n" + artist + "\n" + album;
             if (artKey != _macArtKey) { _macArtKey = artKey; _macArtEncoded = ""; Art = null; _macArtMissingSince = null; }
             var encoded = Str("ArtworkData", "artworkData");
             if (encoded.Length > 0) _macArtMissingSince = null;
@@ -564,7 +568,7 @@ public sealed class MediaMonitor : BackgroundService
                     if (Art is null || Art.Mime != nextArt.Mime || !Art.Bytes.AsSpan().SequenceEqual(nextArt.Bytes)) { Art = nextArt; _artId++; }
                 }
             }
-            return (new MediaSnapshot(app, title, Str("Artist", "artist"), Str("Album", "album"), playing,
+            return (new MediaSnapshot(app, title, artist, album, playing,
                 _macPositionMs, durationMs, Art is null ? 0 : _artId, duration > 0, playbackRate), "");
         }
         catch (JsonException) { _macPositionKey = ""; return (null, ""); }
