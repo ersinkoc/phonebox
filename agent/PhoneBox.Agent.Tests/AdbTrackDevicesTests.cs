@@ -170,6 +170,58 @@ public sealed class AdbTrackDevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEmptySnapshotIsRevalidatedAndAStalledServerRecoversForANewPhone()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([]);
+        var log = new ListLogger<AdbReverse>();
+        using var adb = Agent(fake, Endpoint(listener), log: log,
+            healthInterval: TimeSpan.FromMilliseconds(100), handshakeTimeout: TimeSpan.FromMilliseconds(500),
+            watchdog: new AdbWatchdog(silentMs: 100, cooldownMs: 300_000));
+        using var stopping = new CancellationTokenSource();
+
+        await WithoutTheRealAdbServerAsync(async () =>
+        {
+            await adb.StartAsync(stopping.Token);
+            using var first = await AcceptTrackerAsync(listener);
+            await SendHandshakeAsync(first, "");
+
+            using var healthy = await AcceptTrackerAsync(listener);
+            await SendHandshakeAsync(healthy, "");
+            Assert.DoesNotContain("kill-server", Calls());
+
+            var stalled = new List<TcpClient>();
+            try
+            {
+                TcpClient recovered;
+                while (true)
+                {
+                    var client = await AcceptTrackerAsync(listener);
+                    if (Calls().Contains("kill-server"))
+                    {
+                        recovered = client;
+                        break;
+                    }
+                    stalled.Add(client);
+                }
+
+                using var recoveredTracker = recovered;
+                await SendHandshakeAsync(recoveredTracker, "FAKE1\tdevice\n");
+                Assert.True(stalled.Count >= 2);
+                await WaitUntilAsync(() => log.Lines.Contains("adb error: ADB track-devices handshake timed out")
+                    && Calls().Contains("-s FAKE1 reverse tcp:8765 tcp:8765")
+                    && adb.Connected);
+                Assert.DoesNotContain("devices", Calls());
+                await StopAsync(adb, stopping);
+            }
+            finally
+            {
+                foreach (var client in stalled) client.Dispose();
+            }
+        });
+    }
+
+    [Fact]
     public async Task EofKeepsTheLastSnapshotUntilTheSameDeviceReconnects()
     {
         using var listener = Listen();

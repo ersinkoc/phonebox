@@ -219,46 +219,34 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                 }
 
                 pendingTrackRead ??= ReadTrackFrameAsync(trackStream, trackCts!.Token);
+                var emptySnapshot = trackedDevices!.Length == 0;
                 string[]? nextDevices;
-                if (trackedDevices!.Length == 0)
+                using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(rounds.Token);
+                var delayTask = Task.Delay(emptySnapshot
+                    ? TimeSpan.FromMilliseconds(Math.Clamp(validateTrackerAt - Environment.TickCount64, 0, int.MaxValue))
+                    : PollInterval, delayCts.Token);
+                if (await Task.WhenAny(pendingTrackRead, delayTask) == delayTask)
                 {
-                    try { nextDevices = await pendingTrackRead; }
-                    catch (Exception ex) when (ex is IOException or SocketException)
-                    {
-                        Report($"adb error: {ex.Message}");
+                    await delayTask;
+                    // Selected phones answer maintenance calls below; an empty or filtered cache must periodically prove the tracker still answers.
+                    if (emptySnapshot || (Environment.TickCount64 >= validateTrackerAt
+                        && !Connected
+                        && !trackedDevices.Any(d => Originals.ContainsKey(d) && !StandbyOn(d))))
                         await CloseTrackerAsync();
-                        await DelayNextRoundAsync();
-                        continue;
-                    }
-                    pendingTrackRead = null;
+                    continue;
                 }
-                else
+                delayCts.Cancel();
+                try { await delayTask; }
+                catch (OperationCanceledException) when (!rounds.IsCancellationRequested) { }
+                var completedRead = pendingTrackRead;
+                pendingTrackRead = null;
+                try { nextDevices = await completedRead; }
+                catch (Exception ex) when (ex is IOException or SocketException)
                 {
-                    using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(rounds.Token);
-                    var delayTask = Task.Delay(PollInterval, delayCts.Token);
-                    if (await Task.WhenAny(pendingTrackRead, delayTask) == delayTask)
-                    {
-                        await delayTask;
-                        // Selected phones answer maintenance calls below; a filtered cache must periodically prove the tracker still answers.
-                        if (Environment.TickCount64 >= validateTrackerAt
-                            && !Connected
-                            && !trackedDevices.Any(d => Originals.ContainsKey(d) && !StandbyOn(d)))
-                            await CloseTrackerAsync();
-                        continue;
-                    }
-                    delayCts.Cancel();
-                    try { await delayTask; }
-                    catch (OperationCanceledException) when (!rounds.IsCancellationRequested) { }
-                    var completedRead = pendingTrackRead;
-                    pendingTrackRead = null;
-                    try { nextDevices = await completedRead; }
-                    catch (Exception ex) when (ex is IOException or SocketException)
-                    {
-                        Report($"adb error: {ex.Message}");
-                        await CloseTrackerAsync();
-                        await DelayNextRoundAsync();
-                        continue;
-                    }
+                    Report($"adb error: {ex.Message}");
+                    await CloseTrackerAsync();
+                    await DelayNextRoundAsync();
+                    continue;
                 }
 
                 if (nextDevices is not null)
