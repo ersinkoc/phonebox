@@ -237,16 +237,6 @@ W.exchange = {
       return parseBanrepHistory(data);
     };
     const toMap = (series) => new Map(series.map((p) => [p.date, p.rate]));
-    const valueAt = (map, date) => {
-      if (map === usdMap) return 1;
-      let value;
-      for (const [day, rate] of map) {
-        if (day > date) break;
-        value = rate;
-      }
-      return value;
-    };
-
     const load = every(60 * 60_000, async () => {
       if (!alive) return false;
       const currencies = [...new Set([base, ...syms])];
@@ -256,6 +246,15 @@ W.exchange = {
       const failures = new Set();
       let retryNeeded = false;
       const usdMap = new Map();
+      const valueAt = (map, date) => {
+        if (map === usdMap) return 1;
+        let value;
+        for (const [day, rate] of map) {
+          if (day > date) break;
+          value = rate;
+        }
+        return value;
+      };
       series.set('USD', usdMap);
       sourceFor.set('USD', 'USD');
 
