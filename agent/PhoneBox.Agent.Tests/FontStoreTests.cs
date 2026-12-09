@@ -113,23 +113,38 @@ public sealed class FontStoreTests : IDisposable
         return [.. b];
     }
 
-    /// <summary>A WOFF2 whose packed data is a filler table (under an arbitrary tag) followed by fvar.</summary>
-    private static byte[] Woff2With(byte[] fvar, int fillerLength = 300)
+    /// <summary>A length in UIntBase128 (W3C WOFF2, 6.1.1): only the groups it needs, so never a leading zero one.</summary>
+    private static byte[] Base128(int value)
+    {
+        var groups = new List<byte> { (byte)(value & 0x7F) };
+        for (value >>= 7; value > 0; value >>= 7) groups.Insert(0, (byte)(0x80 | (value & 0x7F)));
+        return [.. groups];
+    }
+
+    /// <summary>A WOFF2 whose packed data is a filler table (under an arbitrary tag) followed by fvar, then
+    /// <paramref name="after"/> bytes that are not part of the packed data.</summary>
+    private static byte[] Woff2With(byte[] fvar, int fillerLength = 300, int after = 0)
     {
         var filler = new byte[fillerLength];
         Random.Shared.NextBytes(filler);
         using var ms = new MemoryStream();
         using (var brotli = new BrotliStream(ms, CompressionLevel.Optimal, leaveOpen: true)) { brotli.Write(filler); brotli.Write(fvar); }
+        var packed = ms.ToArray();
         var b = new List<byte>(Tag("wOF2")) { 0, 1, 0, 0 };
-        b.AddRange(new byte[4]);
-        b.AddRange([0, 2]);
+        b.AddRange(new byte[4]);                  // length
+        b.AddRange([0, 2]);                       // numTables
+        b.AddRange(new byte[6]);                  // reserved, totalSfntSize
+        b.AddRange(U32(packed.Length));           // totalCompressedSize
         b.AddRange(new byte[48 - b.Count]);
-        b.Add(63); b.AddRange(Tag("zzzz"));
-        b.AddRange([(byte)(0x80 | (fillerLength >> 14)), (byte)(0x80 | ((fillerLength >> 7) & 0x7F)), (byte)(fillerLength & 0x7F)]);
-        b.AddRange([47, (byte)fvar.Length]);
-        b.AddRange(ms.ToArray());
+        b.Add(63); b.AddRange(Tag("zzzz")); b.AddRange(Base128(fillerLength));
+        b.Add(47); b.AddRange(Base128(fvar.Length));
+        b.AddRange(packed);
+        b.AddRange(Enumerable.Repeat((byte)0xFF, after));
         return [.. b];
     }
+
+    /// <summary>Where a WOFF2 from <see cref="Woff2With"/> starts its packed data: after the directory.</summary>
+    private static int Woff2Data(byte[] woff2) => woff2.Length - BinaryPrimitives.ReadInt32BigEndian(woff2.AsSpan(20));
 
     [Fact]
     public void TheWeightAxisIsReadInEveryFormat()
@@ -140,6 +155,8 @@ public sealed class FontStoreTests : IDisposable
         Assert.Equal(axis, FontStore.WeightAxis(Woff2With(fvar)));
         // past the first block the decoder hands back
         Assert.Equal(axis, FontStore.WeightAxis(Woff2With(fvar, fillerLength: 200_000)));
+        // data after the packed tables (metadata, private data) is not part of them
+        Assert.Equal(axis, FontStore.WeightAxis(Woff2With(fvar, after: 64)));
         Assert.Equal(new FontWeightAxis(62.5f, 400, 700), FontStore.WeightAxis(TtfWith(Fvar(("wght", 62.5f, 400, 700)))));
     }
 
@@ -157,7 +174,21 @@ public sealed class FontStoreTests : IDisposable
         var woff2 = Woff2With(Fvar(("wght", 300, 400, 900)));
         for (var cut = 0; cut < woff2.Length - 1; cut++) Assert.Null(FontStore.WeightAxis(woff2.AsSpan(0, cut)));
         Assert.True(FontStore.IsVariable(woff2));
-        Array.Fill(woff2, (byte)0xFF, 48 + 10, woff2.Length - 48 - 10); // not Brotli
+        // packed data declared shorter than it is: the bytes past it are never read, even where they would complete fvar
+        var tail = Woff2With(Fvar(("wght", 300, 400, 900)), after: 0);
+        var declared = BinaryPrimitives.ReadInt32BigEndian(tail.AsSpan(20));
+        BinaryPrimitives.WriteInt32BigEndian(tail.AsSpan(20), declared - 40);
+        Assert.Null(FontStore.WeightAxis(tail));
+        // and longer than the file
+        BinaryPrimitives.WriteInt32BigEndian(tail.AsSpan(20), declared + 1);
+        Assert.Null(FontStore.WeightAxis(tail));
+        // a length with a leading zero group is not UIntBase128
+        var padded = Woff2With(Fvar(("wght", 300, 400, 900)));
+        Assert.Equal([0x82, 0x2C], padded.AsSpan(53, 2).ToArray()); // 300 after the flags byte and the "zzzz" tag
+        byte[] loose = [.. padded.AsSpan(0, 53), 0x80, .. padded.AsSpan(53)];
+        Assert.Null(FontStore.WeightAxis(loose));
+        var data = Woff2Data(woff2);
+        Array.Fill(woff2, (byte)0xFF, data, woff2.Length - data); // not Brotli
         Assert.Null(FontStore.WeightAxis(woff2));
     }
 

@@ -246,12 +246,16 @@ public sealed class FontStore(string? dir = null)
     {
         if (!Woff2Fvar(b, out var offset, out var length, out var data) || data < 0) return null;
         if (length is < 0 or > MaxFvar || offset + length > MaxUnpacked) return null;
+        // the packed tables are totalCompressedSize bytes after the directory; what follows them (metadata, private
+        // data) is not part of the stream, so the decoder never sees it
+        var packed = BinaryPrimitives.ReadUInt32BigEndian(b[20..]);
+        if (packed > (uint)(b.Length - data)) return null;
         var table = new byte[length];
         var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
         var brotli = new BrotliDecoder(); // not "using var": that is read-only, and each call would work on a copy
         try
         {
-            var source = b[data..];
+            var source = b.Slice(data, (int)packed);
             long position = 0;
             var filled = 0;
             while (filled < table.Length)
@@ -316,6 +320,7 @@ public sealed class FontStore(string? dir = null)
         return found;
     }
 
+    // UIntBase128 (W3C WOFF2, 6.1.1): at most five bytes, no leading zero group, and no more than 32 bits
     private static bool ReadBase128(ReadOnlySpan<byte> b, ref int at, out long value)
     {
         value = 0;
@@ -323,6 +328,8 @@ public sealed class FontStore(string? dir = null)
         {
             if (at >= b.Length) return false;
             var next = b[at++];
+            if (i == 0 && next == 0x80) return false;
+            if ((value & 0xFE000000) != 0) return false;
             value = (value << 7) | (uint)(next & 0x7F);
             if ((next & 0x80) == 0) return true;
         }
