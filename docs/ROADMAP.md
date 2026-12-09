@@ -8,7 +8,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 - **Kiosk page for older devices:** a panel that runs in an older browser or tablet, with a paired key that can only
   do what the panel needs ([#41](https://github.com/ersinkoc/phonebox/issues/41); reference
-  [#43](https://github.com/ersinkoc/phonebox/pull/43); old iPads in [#222](https://github.com/ersinkoc/phonebox/issues/222)).
+  [#43](https://github.com/ersinkoc/phonebox/pull/43); Android 4.4.4 in [#1487](https://github.com/ersinkoc/phonebox/issues/1487)
+  and old iPads in [#222](https://github.com/ersinkoc/phonebox/issues/222)). The native Android app keeps its Android 5.0 minimum.
 - **Plugin system:** community widgets ([#40](https://github.com/ersinkoc/phonebox/issues/40); reference
   [#46](https://github.com/ersinkoc/phonebox/pull/46)). The first stage is declarative, with no `exec` or `http`; data
   from a script the plugin ships ([#974](https://github.com/ersinkoc/phonebox/issues/974)) is judged after it ships.
@@ -36,6 +37,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   notes. Panel only.
 
 ## Contributions in progress
+
+- **Hermes Office** ([#1482](https://github.com/ersinkoc/phonebox/issues/1482)): an opt-in, read-only view of agent status
+  and kanban counts. Task titles require a separate opt-in. The widget is in [#1483](https://github.com/ersinkoc/phonebox/pull/1483)
+  and depends on the Hermes sessions reader in [#1373](https://github.com/ersinkoc/phonebox/pull/1373).
 
 - **Spotify queue: player buttons** ([#1406](https://github.com/ersinkoc/phonebox/issues/1406)): previous, play/pause, next, shuffle, repeat and like in
   the queue widget's Now playing card, behind a "Player buttons" option, with no new scopes (also asked in [#1401](https://github.com/ersinkoc/phonebox/issues/1401)).
@@ -245,6 +250,24 @@ people who proposed or prototyped something are credited in the [changelog](../C
 ## Open for a contributor
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
+
+- **Smart Stack: show a card when it needs attention** ([#1491](https://github.com/ersinkoc/phonebox/issues/1491),
+  [#1490](https://github.com/ersinkoc/phonebox/issues/1490)): start with a token-checked, frame-local Custom HTML signal
+  and an opt-in per-card setting to skip idle cards. If multiple cards request attention, use stack order. Keep manual
+  swipes and dot selection usable, and resume the previous card and rotation when attention clears. Automatic selection
+  of Now playing while media plays can follow after the shared behavior is tested.
+- **Spectrum bars on macOS 14.2+** ([#1489](https://github.com/ersinkoc/phonebox/issues/1489)): review an opt-in Core Audio
+  process tap that runs only while Spectrum bars need it. Keep raw audio in memory, document the system permission and
+  helper packaging, and check startup and shutdown on a Mac. Reuse the existing spectrum display.
+- **Music page with visualizer and lyrics** ([#1488](https://github.com/ersinkoc/phonebox/issues/1488)): offer a preset
+  that combines Now playing, Spectrum bars and Synced lyrics. Keep saved pages and the existing lyrics lookup opt-in.
+  The two widgets can already be added individually on supported computers.
+- **Swap widgets by dragging in the layout editor** ([#1485](https://github.com/ersinkoc/phonebox/issues/1485)): swap
+  equal-size tiles first, then consider unequal tiles that share a row height or column width. Require a valid layout
+  for both widgets, including upright and tablet modes, and preserve the existing resize behavior.
+- **Direct virtual desktop selection** ([#1480](https://github.com/ersinkoc/phonebox/issues/1480)): consider a button per
+  desktop once there is a supported way to list and select desktops on Windows. The Shortcut widget can launch a
+  desktop-switching script that the user configures on the PC.
 
 - **nvidia-smi only while something reads the GPU** ([#1474](https://github.com/ersinkoc/phonebox/issues/1474)): start it while a panel is connected and a GPU widget
   on the shown page or an enabled rule needs it, and stop it otherwise, so a laptop's discrete GPU can sleep. Until
