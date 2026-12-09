@@ -370,3 +370,30 @@ test('a stale optional provider is retried even when another currency has fresh 
   await expect.poll(() => bcraRequests).toBeGreaterThan(1);
   await expect(rows.filter({ hasText: 'ARS' }).locator('.fx-v')).toHaveText('1,500');
 });
+test('offline upgrade falls back to the legacy base-currency cache without changing its meaning', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'legacy-base-cache', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'EUR', symbols: ['TRY', 'USD', 'GBP'] } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+    localStorage.setItem('nc:fx:EUR:TRY,USD,GBP', JSON.stringify({
+      at: Date.now() - 2 * 60 * 60_000,
+      data: { rates: {
+        '2026-11-12': { TRY: 34, USD: 1.05, GBP: 0.84 },
+        '2026-11-13': { TRY: 35, USD: 1.06, GBP: 0.85 },
+      } },
+    }));
+  }, config);
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({ status: 503, body: 'offline' }));
+  await page.goto('/panel/');
+  const rows = page.locator('[data-id="legacy-base-cache"] .fx-i');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: 'TRY' }).locator('.fx-v')).toHaveText('35.00');
+  await expect(rows.filter({ hasText: 'USD' }).locator('.fx-v')).toHaveText('1.06');
+  await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.85');
+});
