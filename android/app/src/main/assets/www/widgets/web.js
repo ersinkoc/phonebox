@@ -189,7 +189,7 @@ W.exchange = {
         // Cotizaciones/USD reports ARS per USD in tipoCotizacion.
         const rate = currency === 'ARS' ? number(detail?.tipoCotizacion) : number(detail?.tipoPase);
         return { date: day.fecha, rate };
-      }).filter((p) => /^\\d{4}-\\d{2}-\\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
+      }).filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
         .sort((a, b) => a.date.localeCompare(b.date));
       if (!history.length) throw new Error('BCRA history is empty or invalid');
       return history;
@@ -218,14 +218,14 @@ W.exchange = {
       return rows;
     };
     const parseBanrepHistory = (text) => {
-      const rows = parseCsv(String(text).replace(/^\\uFEFF/, ''));
+      const rows = parseCsv(String(text).replace(/^\uFEFF/, ''));
       if (rows.length < 2) throw new Error('Empty BanRep response');
       const headers = rows[0].map((v) => v.trim().toLowerCase().replace(/^\\ufeff/, ''));
       const dateIndex = headers.findIndex((v) => ['fecha', 'time_period', 'time period', 'periodo'].includes(v));
       const valueIndex = headers.findIndex((v) => ['valor', 'obs_value', 'obs value', 'observation_value'].includes(v));
       if (dateIndex < 0 || valueIndex < 0) throw new Error(`Unknown BanRep CSV schema: ${headers.join(',')}`);
       const history = rows.slice(1).map((r) => ({ date: String(r[dateIndex] || '').trim(), rate: number(r[valueIndex]) }))
-        .filter((p) => /^\\d{4}-\\d{2}-\\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
+        .filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
         .sort((a, b) => a.date.localeCompare(b.date));
       if (!history.length) throw new Error('BanRep history is empty or invalid');
       return history;
