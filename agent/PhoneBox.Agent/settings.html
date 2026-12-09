@@ -5729,7 +5729,6 @@ function localizeCatalog() {
       if (o.label) o.label = tc(o.label);
       if (o.labelWhen?.label) o.labelWhen.label = tc(o.labelWhen.label);
       if (o.section) o.section = tc(o.section);
-      if (o.group) o.group = tc(o.group);
       if (o.displayGroup) o.displayGroup = tc(o.displayGroup);
       for (const c of o.choices || []) if (c[1]) c[1] = tc(c[1]);
     }
