@@ -58,7 +58,7 @@ output port. Missing integrations display their setup state. See the [setup and 
 
 ## Pages & templates
 
-Every page is a 12 × 6 grid. Start a page from one of the 31 templates (or from scratch) and change anything.
+Every page is a 12 × 6 grid. Start a page from one of the 32 templates (or from scratch) and change anything.
 
 | | |
 |---|---|
