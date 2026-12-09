@@ -3,16 +3,19 @@
 const { test, expect } = require('@playwright/test');
 
 async function show(page, widgets, display = { language: 'de' }) {
-  await page.goto('/panel/');
+  await page.goto('/panel/style.css');
   await page.evaluate(({ widgets, display }) => {
     localStorage.clear();
-    localStorage.setItem('pb-demo-config', JSON.stringify({
+    const config = JSON.stringify({
       night: { enabled: false }, rules: [], shortcuts: [],
       display,
       pages: [{ id: 'one', title: 'One', widgets }],
-    }));
+    });
+    localStorage.setItem('cfg', config);
+    localStorage.setItem('pb-demo-config', config);
   }, { widgets, display });
-  await page.reload();
+  await page.goto('/panel/');
+  await expect(page.locator('html')).toHaveAttribute('lang', display.language === 'zh' ? 'zh-Hans' : display.language);
 }
 
 test('a small agenda shows relative times in the panel language', async ({ page }) => {
@@ -104,7 +107,7 @@ test('Simplified Chinese moon phases and dates render without an English fallbac
 
 // A copied English label can pass a key-coverage check, so check the translations and their placeholders too.
 test('every translated key is really translated, and the rest fall back to English', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const result = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const S = I18n.STRINGS;
@@ -141,7 +144,7 @@ test('every translated key is really translated, and the rest fall back to Engli
 });
 
 test('microphone layouts are translated in every language', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const gaps = await page.evaluate(() => {
     const { LANGUAGES, CATALOG, STRINGS } = window.PhoneBoxI18n;
     return LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) =>
@@ -157,7 +160,7 @@ test('microphone layouts are translated in every language', async ({ page }) => 
 // Keep dedicated checks for the two established full dictionaries.
 for (const lang of ['vi', 'pt-BR']) {
 test(`the ${lang} dictionary is complete`, async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const gaps = await page.evaluate((lang) => {
     const S = window.PhoneBoxI18n.STRINGS;
     return Object.keys(S.en).filter((k) => !(k in S[lang]));
@@ -167,7 +170,7 @@ test(`the ${lang} dictionary is complete`, async ({ page }) => {
 }
 
 test('the Greek dictionary and widget catalog are complete', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const out = await page.evaluate(async () => {
     const I18n = window.PhoneBoxI18n;
     const S = I18n.STRINGS;
@@ -189,7 +192,7 @@ test('the Greek dictionary and widget catalog are complete', async ({ page }) =>
 });
 
 test('the widget catalog translates by its English text', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const out = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     I18n.setLang('vi');
@@ -210,7 +213,7 @@ test('the widget catalog translates by its English text', async ({ page }) => {
 });
 
 test('the widget catalog translates by its English text (pt-BR)', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const out = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     I18n.setLang('pt-BR');
@@ -262,6 +265,7 @@ test('i18n.js defines every key once per language', () => {
 
 test('translations preserve literal dollar tokens in session names', async ({ page }) => {
   await page.goto('/panel/i18n.js');
+  await page.addScriptTag({ url: '/panel/i18n-core.js' });
   await page.addScriptTag({ url: '/panel/i18n.js' });
   const result = await page.evaluate(() => {
     const i = window.PhoneBoxI18n;
@@ -624,7 +628,7 @@ for (const language of ['ar', 'de']) {
 // German "5m vor" happened.) A typo or mojibake inside a real word is not machine-detectable; the failure modes
 // below are.
 test('every llama-swap panel string is translated, not copied English, and keeps its number slots', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const keys = [
@@ -653,7 +657,7 @@ test('every llama-swap panel string is translated, not copied English, and keeps
 
 // The MQTT widget: its catalog text (widgets.json) and its panel literals (tp), in every non-English dictionary.
 test('every MQTT widget string is translated and not copied English', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const catalog = [
@@ -684,7 +688,7 @@ test('every MQTT widget string is translated and not copied English', async ({ p
 // Devices to show on Microphone selection and Output selection (#1234): the option label (widgets.json) and the
 // chooser's message when no picked device is connected (tp), in every non-English dictionary.
 test('every Devices to show string is translated and not copied English', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     return I18n.LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) => {

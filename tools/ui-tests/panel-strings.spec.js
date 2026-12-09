@@ -49,8 +49,11 @@ test('every language in PANEL translates each panel literal and keeps its placeh
   const used = panelLiterals();
   expect(used.length).toBeGreaterThan(150); // the parser still finds the call sites
   await page.goto('/panel/');
-  const tables = await page.evaluate(() => window.PhoneBoxI18n.PANEL);
-  expect(Object.keys(tables).length).toBeGreaterThan(0);
+  const tables = await page.evaluate(async () => {
+    const { LANGUAGES, PANEL, loadLanguage } = window.PhoneBoxI18n;
+    await Promise.all(LANGUAGES.map(({ code }) => loadLanguage(code)));
+    return Object.fromEntries(LANGUAGES.filter(({ code }) => code !== 'en').map(({ code }) => [code, PANEL[code] || {}]));
+  });
   for (const [lang, table] of Object.entries(tables)) {
     expect(used.filter((s) => !(s in table)), `${lang}: missing`).toEqual([]);
     const holes = Object.keys(table).filter((k) =>
@@ -64,6 +67,7 @@ test('tp() translates panel labels and preserves unknown text', async ({ page })
   const out = await page.evaluate(async () => {
     const I = window.PhoneBoxI18n;
     const main = await import('/panel/main.js');
+    await Promise.all(['de', 'pt-BR'].map(I.loadLanguage));
     I.setLang('de');
     const de = I.tp('Waiting for GitHub data…');
     I.setLang('pt-BR');

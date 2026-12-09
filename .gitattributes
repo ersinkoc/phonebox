@@ -4,3 +4,4 @@
 *.png binary
 *.ico binary
 *.jar binary
+android/app/src/main/assets/www/panel-locales/*.js linguist-generated=true

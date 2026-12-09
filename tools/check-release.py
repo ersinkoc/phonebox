@@ -37,7 +37,8 @@ def check_languages():
     res = root / 'android/app/src/main/res'
     agent = root / 'agent/PhoneBox.Agent'
     source = (www / 'i18n.js').read_text(encoding='utf-8')
-    codes = set(re.findall(r"\{ code: '([\w-]+)'", source))
+    core = (www / 'i18n-core.js').read_text(encoding='utf-8')
+    codes = set(re.findall(r"\{ code: '([\w-]+)'", core))
     assert 'en' in codes
     config = (agent / 'Config.cs').read_text(encoding='utf-8')
     saved_codes = re.search(r'Languages = \[([^\]]+)\]', config)[1]
@@ -72,9 +73,12 @@ def check_languages():
 
     packs = {p.name for p in www.glob('locale-*.js')}
     assert packs
-    for page in (www / 'index.html', agent / 'settings.html'):
-        loaded = re.findall(r'<script src="(?:\.\./panel/)?(locale-[\w-]+\.js)">', page.read_text(encoding='utf-8'))
-        assert len(loaded) == len(set(loaded)) and set(loaded) == packs, page
+    settings = (agent / 'settings.html').read_text(encoding='utf-8')
+    loaded = re.findall(r'<script src="\.\./panel/(locale-[\w-]+\.js)">', settings)
+    assert len(loaded) == len(set(loaded)) and set(loaded) == packs
+    index = (www / 'index.html').read_text(encoding='utf-8')
+    assert not re.search(r'<script src="(?:locale-[\w-]+|i18n)\.js">', index)
+    assert {p.stem for p in (www / 'panel-locales').glob('*.js')} == codes
 
     # Machine-translated packs once carried English left-overs and raw bytes (#358): "ясне" + "weather condition",
     # "冰<0xE9><0x9B><0xB9>", "синій" + "color", and empty values where English has text.

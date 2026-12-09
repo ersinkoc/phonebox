@@ -60,6 +60,9 @@ jobs:
           test -f "$app/PanelShim.js"
           test -f "$app/www/index.html"
           test -f "$app/www/main.js"
+          test -f "$app/www/panel-locales/en.js"
+          test -f "$app/www/panel-locales/zh-Hant.js"
+          test ! -f "$app/www/i18n.js"
           test -f "$app/www/widgets/basic.js"
           test -f "$app/www/style.css"
 

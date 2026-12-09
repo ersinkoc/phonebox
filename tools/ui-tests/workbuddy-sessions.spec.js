@@ -63,6 +63,7 @@ test('every language translates the finished and unknown counts, Romanian from b
     const { tp } = await import('/panel/main.js');
     const missing = [];
     const ro = {};
+    await Promise.all(I18n.LANGUAGES.map(({ code }) => I18n.loadLanguage(code)));
     for (const { code } of I18n.LANGUAGES) {
       if (code === 'en') continue;
       I18n.setLang(code);

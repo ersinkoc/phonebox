@@ -1197,8 +1197,8 @@ public class ConfigConcurrencyTests
     [Fact]
     public void EveryLanguageThePanelHasCanBeSaved()
     {
-        // a language added to i18n.js but not to DisplayConfig.Languages is saved as "auto", so picking it does nothing
-        using var s = AppPaths.Resource("www/i18n.js");
+        // A language missing from DisplayConfig.Languages is saved as "auto", so picking it does nothing.
+        using var s = AppPaths.Resource("www/i18n-core.js");
         Assert.NotNull(s);
         var js = new StreamReader(s!).ReadToEnd();
         var codes = System.Text.RegularExpressions.Regex.Matches(js, @"\{\s*code:\s*'([A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?)'").Select(m => m.Groups[1].Value).ToHashSet();

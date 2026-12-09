@@ -1,4 +1,4 @@
-"""Copy the language list in i18n.js to the platform settings and README pickers."""
+"""Copy the language list in i18n-core.js to the platform settings and README pickers."""
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / 'agent/PhoneBox.Agent'
 ANDROID = ROOT / 'android/app/src/main'
-SOURCE = ANDROID / 'assets/www/i18n.js'
+SOURCE = ANDROID / 'assets/www/i18n-core.js'
 
 
 def write(path, contents):
@@ -26,7 +26,7 @@ def main():
     languages = dict(re.findall(r"\{ code: '([\w-]+)', name: '[^']+', nativeName: '([^']+)'",
                                 SOURCE.read_text(encoding='utf-8')))
     if not languages or next(iter(languages)) != 'en':
-        raise SystemExit('The first language in i18n.js must be English')
+        raise SystemExit('The first language in i18n-core.js must be English')
 
     readmes = {'en': ROOT / 'README.md'}
     readmes.update({code: ROOT / f'docs/README.{code}.md' for code in languages if code != 'en'})

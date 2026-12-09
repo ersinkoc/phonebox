@@ -10,6 +10,11 @@ fun signingValue(name: String): String? =
     (project.findProperty(name) as String?) ?: System.getenv(name)
 
 android {
+    // The desktop editor uses these source dictionaries. The app bundles the generated panel-locales instead.
+    androidResources {
+        ignoreAssetsPatterns.addAll(listOf("i18n.js", "locale-*"))
+    }
+
     namespace = "net.oxog.phonebox.deskpanel"
     compileSdk = 35
 

@@ -3989,19 +3989,23 @@ export async function loadConfig() {
   try {
     const r = await api('/config');
     if (request < appliedConfigRequest || request < writeBarrier) return;
+    const language = r.config?.display?.language;
+    const loadingLanguage = I18n && !I18n.hasLanguage(language);
+    if (loadingLanguage) await I18n.loadLanguage(language);
+    if (request < appliedConfigRequest || request < writeBarrier) return;
     const before = JSON.stringify(cfg);
     const previousCharge = cfg.charge;
     const first = cfgVersion === null;
     cfg = { ...DEFAULT_CFG, ...r.config };
     cfgVersion = r.version;
     appliedConfigRequest = request;
-    if (first || JSON.stringify(cfg) !== before) {
+    if (first || loadingLanguage || JSON.stringify(cfg) !== before) {
       store.set('cfg', cfg);
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
-      if (JSON.stringify(cfg) !== before) {
+      if (loadingLanguage || JSON.stringify(cfg) !== before) {
         nightBeforeBuild();
-        buildLayout();
         applyDisplay();
+        buildLayout();
       }
       loadWeather();
     }
@@ -4322,13 +4326,17 @@ poll();
 
 if (PREVIEW) {
   let weatherKey = '';
-  window.addEventListener('message', (e) => {
+  let previewRequest = 0;
+  window.addEventListener('message', async (e) => {
     if (e.origin !== location.origin || e.data?.type !== 'phonebox-preview') return;
+    const request = ++previewRequest;
     const c = e.data.config || {};
+    if (I18n && !I18n.hasLanguage(c.display?.language)) await I18n.loadLanguage(c.display?.language);
+    if (request !== previewRequest) return;
     // no night screen and no idle return in the preview
     cfg = { ...DEFAULT_CFG, ...c, night: { ...(c.night || {}), enabled: false }, display: { ...(c.display || {}), idleReturnSec: 0 } };
-    buildLayout();
     applyDisplay();
+    buildLayout();
     const wk = JSON.stringify(cfg.weather);
     if (wk !== weatherKey) { weatherKey = wk; loadWeather(); }
     // the editor's page index counts hidden pages too; the panel only has the shown ones

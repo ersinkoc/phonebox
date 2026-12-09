@@ -33,7 +33,7 @@ def landing_html():
 def panel_html(relay=False):
     """The panel's index.html with the demo API loaded first (a classic script, before the ES modules)."""
     html = (WWW / 'index.html').read_text(encoding='utf-8')
-    tag = '<script type="module" src="main.js"></script>'
+    tag = '<script src="panel-start.js"></script>'
     assert tag in html
     return html.replace(tag, demo_tag(panel=True, relay=relay) + tag)
 

@@ -9,6 +9,7 @@ public class PanelFilesTests
     [InlineData("main.js", "text/javascript; charset=utf-8")]
     [InlineData("theme-terminal.css", "text/css; charset=utf-8")]
     [InlineData("widgets/basic.js", "text/javascript; charset=utf-8")]
+    [InlineData("panel-locales/pt-BR.js", "text/javascript; charset=utf-8")]
     [InlineData("fonts/JetBrainsMono.ttf", "font/ttf")]
     [InlineData("fonts/VT323-Regular.ttf", "font/ttf")]
     [InlineData("fonts/Some.Font.woff2", "font/woff2")]
@@ -26,6 +27,8 @@ public class PanelFilesTests
     [InlineData("../config.json")]
     [InlineData("..")]
     [InlineData("widgets/../../config.json")]
+    [InlineData("panel-locales/en.json")]
+    [InlineData("panel-locales/../i18n.js")]
     [InlineData("other/file.js")]
     [InlineData("fonts\\font.ttf")]
     public void RejectsEverythingElse(string file) =>

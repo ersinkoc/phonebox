@@ -179,6 +179,7 @@ test('the "more files" line is translated in every language', async ({ page }) =
   const missing = await page.evaluate(async () => {
     const I18n = window.PhoneBoxI18n;
     const bad = [];
+    await Promise.all(I18n.LANGUAGES.map(({ code }) => I18n.loadLanguage(code)));
     for (const { code } of I18n.LANGUAGES) {
       if (code === 'en') continue;
       I18n.setLang(code);

@@ -64,6 +64,8 @@ page lists what reviews keep asking for; following it gets a pull request merged
   scale as well. Newer syntax can't be filled in (one `||=` stops the whole module from parsing), so `syntax-level.spec.js`
   checks the panel's code for the newer syntax that has caused this (logical assignment, private methods, class static blocks). Calls above API 21 need a version check (`./gradlew lintRelease` reports them as NewApi). Changing `minSdk` needs `./gradlew lintDebug` to pass and a note on the devices
   and WebView versions you tried.
+- **Panel translations** are bundled by language. After editing `i18n.js` or a `locale-*.js` source, run
+  `node tools/split-panel-locales.cjs` and include the updated files in `android/app/src/main/assets/www/panel-locales/`.
 - **Don't change behaviour users rely on** (removing a choice, renaming a setting, changing a default) without
   migrating existing settings and saying so in the pull request.
 
@@ -75,6 +77,7 @@ Run what CI runs, and say in the pull request what you ran and what you tried by
 dotnet test agent/PhoneBox.Agent.Tests
 cd tools/ui-tests && npm ci && npx playwright install chromium && npx playwright test
 python tools/check-release.py
+node tools/split-panel-locales.cjs --check
 cd android && ./gradlew lintDebug assembleDebug     # when the Android app changes
 ```
 

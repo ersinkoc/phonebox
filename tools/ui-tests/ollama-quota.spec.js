@@ -53,6 +53,7 @@ test('the dollars left in the Ollama subtitle follow the panel language', async 
   await expect(plan).toHaveText('$14.50 left');
   expect(await page.evaluate(async () => {
     const { quotaText } = await import('/panel/main.js');
+    await window.PhoneBoxI18n.loadLanguage('fr');
     window.PhoneBoxI18n.setLang('fr');
     return [quotaText('$14.50 left'), quotaText('Purchased $25.00'), quotaText('Max')];
   })).toEqual(['$14.50 restants', 'Acheté $25.00', 'Max']);

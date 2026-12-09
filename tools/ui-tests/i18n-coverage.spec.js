@@ -131,7 +131,7 @@ test('the settings page shows no English left in Vietnamese, with every section 
 });
 
 test('widget and template catalog entries are available in every interface language', async ({ page }) => {
-  await page.goto('/panel/');
+  await page.goto('/settings/');
   const out = await page.evaluate(async () => {
     const I18n = window.PhoneBoxI18n;
     const cat = await (await fetch('/widgets.json', { cache: 'no-store' })).json();
