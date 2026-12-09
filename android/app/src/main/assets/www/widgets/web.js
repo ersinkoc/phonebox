@@ -185,7 +185,7 @@ W.exchange = {
       const history = data.results.map((day) => {
         const details = day.detalle || [];
         // /Cotizaciones/USD identifies the requested USD quote; tipoCotizacion is ARS per USD.
-        const detail = details.find((x) => String(x.codigoMoneda || '').toUpperCase() === 'USD') || details[0];
+        const detail = details.find((x) => String(x.codigoMoneda || '').toUpperCase() === 'USD');
         // Cotizaciones/USD reports ARS per USD in tipoCotizacion.
         const rate = currency === 'ARS' ? number(detail?.tipoCotizacion) : number(detail?.tipoPase);
         return { date: day.fecha, rate };
@@ -262,6 +262,10 @@ W.exchange = {
       const allDates = [...new Set([...series.values()].flatMap((map) => [...map.keys()]))].sort();
       const rows = [];
       const sources = new Set();
+      if (![...series.values()].some((map) => map.size > 0)) {
+        if (alive) { list.replaceChildren(h('div', 'empty', t('w.ratesUnavailable'))); subtitle.textContent = ''; }
+        return;
+      }
       for (const symbol of syms) {
         const baseMap = series.get(base), quoteMap = series.get(symbol);
         const points = [];
@@ -301,7 +305,7 @@ W.exchange = {
           .map((currency) => `${sourceFor.get(currency)} · ${observationDateFor.get(currency) || ''}`);
         const source = points.length ? [...new Set(pairSources)].join(' + ') : '';
         if (source) sources.add(source);
-        row.title = source || (failures.has(base) || failures.has(symbol) ? 'Provider disabled or pair unavailable' : 'No rate data');
+        row.title = source || (failures.has(base) || failures.has(symbol) ? tp('Provider disabled or pair unavailable') : tp('No rate data'));
         if (values.length > 1) requestAnimationFrame(() => sparkLine(canvas, values, last >= values[0] ? '#22c55e' : '#ef4444'));
         rows.push(row);
       }
