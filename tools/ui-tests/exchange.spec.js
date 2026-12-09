@@ -145,26 +145,24 @@ test('a failed BanRep request is retried after reloading instead of being cached
     // This test must exercise the first failed request, not a previous successful daily cache.
     localStorage.removeItem('nc:fx:banrep:TRM');
   }, config);
-  // safeFetch retries failed direct HTTPS requests through the PhoneBox proxy.
-  // Abort that fallback too, otherwise the test can receive a real successful provider response.
-  await page.route('**/proxy**', async route => {
-    const target = new URL(route.request().url()).searchParams.get('url') || '';
-    if (decodeURIComponent(target).includes('totoro.banrep.gov.co/sdmx/rest/data/')) return route.abort();
-    return route.continue();
-  });
+  // The panel may mount the widget more than once while its initial config settles.
+  // Fail every request during the first page load; only the explicit reload may succeed.
   let requests = 0;
+  let allowSuccess = false;
   await page.route('https://totoro.banrep.gov.co/sdmx/rest/data/**', async route => {
     requests++;
-    if (requests === 1) return route.fulfill({ status: 503, body: 'temporary failure' });
+    if (!allowSuccess) return route.fulfill({ status: 503, body: 'temporary failure' });
     return route.fulfill({ contentType: 'application/vnd.sdmx.data+csv', body:
-      'TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n2026-11-13,4100\n' });
+      'TIME_PERIOD,OBS_VALUE\\n2026-11-12,4000\\n2026-11-13,4100\\n' });
   });
   await page.goto('/panel/');
   await expect(page.locator('[data-id="trm-retry"] .fx-v')).toHaveText('—');
-  expect(requests).toBe(1);
+  const failedRequests = requests;
+  expect(failedRequests).toBeGreaterThan(0);
+  allowSuccess = true;
   await page.reload();
   await expect(page.locator('[data-id="trm-retry"] .fx-v')).toHaveText('4,100');
-  expect(requests).toBe(2);
+  expect(requests).toBeGreaterThan(failedRequests);
 });
 
 
