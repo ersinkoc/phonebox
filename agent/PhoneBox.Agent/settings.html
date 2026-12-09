@@ -6519,18 +6519,22 @@ async function refreshCustomFont() {
   syncCustomFontControls();
   queuePreview();
 }
-async function sendCustomFont(method, body) {
-  const headers = {};
-  if (body) headers['Content-Type'] = 'application/octet-stream';
-  if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
-  try {
-    const res = await fetch('/api/settings/font', { method, headers, body });
-    const j = await res.json().catch(() => ({}));
-    if (j.version) cfgVersion = j.version; // first, as for the wallpaper: a failed removal can still move the version
-    if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
-    toast(t(method === 'DELETE' ? 's.display.customFontRemoved' : 's.display.customFontSaved'));
-  } catch (err) { toast(err.message, true); }
-  refreshCustomFont();
+// In the queue with Save and the pictures, so each request carries the settings version the one before it returned:
+// a font chosen while a save is under way waits for it instead of failing as a conflict.
+function sendCustomFont(method, body) {
+  return queuePicture(async () => {
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/octet-stream';
+    if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+    try {
+      const res = await fetch('/api/settings/font', { method, headers, body });
+      const j = await res.json().catch(() => ({}));
+      if (j.version) cfgVersion = j.version; // first, as for the wallpaper: a failed removal can still move the version
+      if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
+      toast(t(method === 'DELETE' ? 's.display.customFontRemoved' : 's.display.customFontSaved'));
+    } catch (err) { toast(err.message, true); }
+    refreshCustomFont();
+  });
 }
 
 // ---------------------------------------------------------------- a page's own picture (Settings › Pages)

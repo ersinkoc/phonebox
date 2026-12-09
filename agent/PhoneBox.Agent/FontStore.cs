@@ -61,6 +61,17 @@ public sealed class FontStore(string? dir = null)
         }
     }
 
+    /// <summary>The font, when it is still the revision asked for (or any, without one). A panel that asks for another
+    /// revision has settings older than the file: given the new file, it would register it under the old one's
+    /// description (variable or not), so it gets nothing and asks again once its settings have caught up.</summary>
+    public (byte[] Bytes, string ContentType)? Read(string? revision)
+    {
+        if (Read() is not { } found) return null;
+        if (revision is null) return found;
+        var current = WallpaperStore.ContentRevision(found.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return revision == current ? found : null;
+    }
+
     /// <returns>An error message, or null on success.</returns>
     /// <remarks>The format comes from the file's own bytes: browsers report no type for most font files.</remarks>
     public string? Save(byte[]? bytes)

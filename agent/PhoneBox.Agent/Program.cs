@@ -1445,9 +1445,8 @@ app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads
 // ?v=<revision>, so the file may be kept for good, like the wallpaper.
 app.MapGet("/api/font", (FontStore font, HttpResponse res, string? v) =>
 {
-    if (font.Read() is not { } found) return Results.NotFound();
-    res.Headers.CacheControl = v == WallpaperStore.ContentRevision(found.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
-        ? "private, max-age=31536000, immutable" : "no-store";
+    if (font.Read(v) is not { } found) return Results.NotFound();
+    res.Headers.CacheControl = v is null ? "no-store" : "private, max-age=31536000, immutable";
     res.Headers.XContentTypeOptions = "nosniff";
     return Results.File(found.Bytes, found.ContentType);
 });

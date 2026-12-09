@@ -4028,6 +4028,7 @@ let customFontRetry = 0, customFontWait = 0;
 function dropCustomFont() {
   if (customFontFace) document.fonts.delete(customFontFace);
   customFontFace = customFontRev = null;
+  document.documentElement.removeAttribute('data-custom-font');
 }
 async function loadCustomFont(font) {
   const rev = font.rev;
@@ -4046,6 +4047,7 @@ async function loadCustomFont(font) {
     if (customFontWant !== rev) return;
     dropCustomFont();
     document.fonts.add(face);
+    document.documentElement.setAttribute('data-custom-font', ''); // appearance.css applies it from now on
     customFontFace = face;
     customFontRev = rev;
     customFontWant = null;

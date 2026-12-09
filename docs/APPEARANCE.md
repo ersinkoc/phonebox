@@ -240,6 +240,7 @@ next to `config.json` as `custom-font.<ext>`, is saved at once like the wallpape
 over paired Wi-Fi.
 
 - A variable font brings all its weights. With a single-weight file the phone draws bold itself, from that one weight.
-- Characters the font lacks, and every widget until the font has loaded, use the original font.
+- Until the font has loaded, every widget keeps its own font and the theme's. Characters the font lacks use the
+  theme's font (the terminal theme's monospace) or the panel's.
 - It applies to widgets. The night clock and the panel's own overlays keep the theme's font.
 - Without an uploaded file, **Custom font** looks like the original font.

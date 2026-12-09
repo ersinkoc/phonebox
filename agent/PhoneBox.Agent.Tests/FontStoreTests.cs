@@ -104,6 +104,21 @@ public sealed class FontStoreTests : IDisposable
     }
 
     [Fact]
+    public void OnlyTheRevisionAskedForIsServed()
+    {
+        var store = new FontStore(_dir);
+        Assert.Null(store.Save(Ttf("cmap")));
+        var first = store.Info()!.Value.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.NotNull(store.Read(first));
+        Assert.NotNull(store.Read(null));
+        // replaced: a panel still asking for the old one gets nothing, not the new font under the old description
+        Assert.Null(store.Save(Otf("CFF ", "fvar")));
+        Assert.Null(store.Read(first));
+        Assert.Equal("font/otf", store.Read(store.Info()!.Value.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture))!.Value.ContentType);
+        Assert.Null(store.Read("not a revision"));
+    }
+
+    [Fact]
     public void AFontChangedOrDeletedByHandIsNoticed()
     {
         var store = new FontStore(_dir);
