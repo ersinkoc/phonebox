@@ -14140,6 +14140,9 @@
       "Enable Banco de la República TRM (COP)": "Enable Banco de la República TRM (COP)",
       "Reverse currency pair": "Reverse currency pair",
       "Reverse rates": "Reverse rates",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.",
+      "Provider disabled or pair unavailable": "Provider disabled or pair unavailable",
+      "No rate data": "No rate data",
     },
     "tr": {
       "Unavailable currencies": "Kullanılamayan para birimleri",
@@ -14148,6 +14151,9 @@
       "Enable Banco de la República TRM (COP)": "Banco de la República TRM kurlarını etkinleştir (COP)",
       "Reverse currency pair": "Döviz çiftini ters çevir",
       "Reverse rates": "Ters kurlar",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "İsteğe bağlı CBR, BCRA ve Kolombiya TRM referans kurları, günlük değişim ve 30 günlük trend ile ECB kurları.",
+      "Provider disabled or pair unavailable": "Sağlayıcı devre dışı veya kur çifti kullanılamıyor",
+      "No rate data": "Kur verisi yok",
     },
     "de": {
       "Unavailable currencies": "Nicht verfügbare Währungen",
@@ -14156,6 +14162,9 @@
       "Enable Banco de la República TRM (COP)": "Banco-de-la-República-TRM aktivieren (COP)",
       "Reverse currency pair": "Währungspaar umkehren",
       "Reverse rates": "Umgekehrte Wechselkurse",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "EZB-Referenzkurse mit optionalen CBR-, BCRA- und kolumbianischen TRM-Kursen, Tagesänderung und 30-Tage-Trend.",
+      "Provider disabled or pair unavailable": "Anbieter deaktiviert oder Währungspaar nicht verfügbar",
+      "No rate data": "Keine Kursdaten",
     },
     "fr": {
       "Unavailable currencies": "Devises indisponibles",
@@ -14164,6 +14173,9 @@
       "Enable Banco de la República TRM (COP)": "Activer le taux TRM de Banco de la República (COP)",
       "Reverse currency pair": "Inverser la paire de devises",
       "Reverse rates": "Taux inversés",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taux de référence de la BCE avec taux CBR, BCRA et TRM colombien facultatifs, variation quotidienne et tendance sur 30 jours.",
+      "Provider disabled or pair unavailable": "Fournisseur désactivé ou paire indisponible",
+      "No rate data": "Aucune donnée de taux",
     },
     "es": {
       "Unavailable currencies": "Monedas no disponibles",
@@ -14172,6 +14184,9 @@
       "Enable Banco de la República TRM (COP)": "Activar la TRM del Banco de la República (COP)",
       "Reverse currency pair": "Invertir el par de divisas",
       "Reverse rates": "Tipos inversos",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tipos de referencia del BCE con tasas opcionales del CBR, BCRA y TRM colombiano, cambio diario y tendencia de 30 días.",
+      "Provider disabled or pair unavailable": "Proveedor desactivado o par no disponible",
+      "No rate data": "No hay datos de tipos",
     },
     "it": {
       "Unavailable currencies": "Valute non disponibili",
@@ -14180,6 +14195,9 @@
       "Enable Banco de la República TRM (COP)": "Attiva il TRM del Banco de la República (COP)",
       "Reverse currency pair": "Inverti la coppia di valute",
       "Reverse rates": "Tassi inversi",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tassi di riferimento BCE con tassi opzionali CBR, BCRA e TRM colombiano, variazione giornaliera e andamento a 30 giorni.",
+      "Provider disabled or pair unavailable": "Provider disattivato o coppia non disponibile",
+      "No rate data": "Nessun dato sui tassi",
     },
     "pt": {
       "Unavailable currencies": "Moedas indisponíveis",
@@ -14188,6 +14206,9 @@
       "Enable Banco de la República TRM (COP)": "Ativar a TRM do Banco de la República (COP)",
       "Reverse currency pair": "Inverter o par de moedas",
       "Reverse rates": "Taxas inversas",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taxas de referência do BCE com taxas opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.",
+      "Provider disabled or pair unavailable": "Provedor desativado ou par indisponível",
+      "No rate data": "Sem dados de câmbio",
     },
     "pt-BR": {
       "Unavailable currencies": "Moedas indisponíveis",
@@ -14196,6 +14217,9 @@
       "Enable Banco de la República TRM (COP)": "Ativar a TRM do Banco de la República (COP)",
       "Reverse currency pair": "Inverter o par de moedas",
       "Reverse rates": "Taxas inversas",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taxas de referência do BCE com taxas opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.",
+      "Provider disabled or pair unavailable": "Provedor desativado ou par indisponível",
+      "No rate data": "Sem dados de câmbio",
     },
     "ro": {
       "Unavailable currencies": "Valute indisponibile",
@@ -14204,6 +14228,9 @@
       "Enable Banco de la República TRM (COP)": "Activează TRM Banco de la República (COP)",
       "Reverse currency pair": "Inversează perechea valutară",
       "Reverse rates": "Cursuri inversate",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Cursuri de referință BCE cu rate opționale CBR, BCRA și TRM columbian, variație zilnică și tendință pe 30 de zile.",
+      "Provider disabled or pair unavailable": "Furnizor dezactivat sau pereche indisponibilă",
+      "No rate data": "Nu există date despre curs",
     },
     "nl": {
       "Unavailable currencies": "Niet-beschikbare valuta",
@@ -14212,6 +14239,9 @@
       "Enable Banco de la República TRM (COP)": "TRM van Banco de la República inschakelen (COP)",
       "Reverse currency pair": "Valutapaar omkeren",
       "Reverse rates": "Omgekeerde wisselkoersen",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB-referentiekoersen met optionele CBR-, BCRA- en Colombiaanse TRM-koersen, dagelijkse wijziging en een trend van 30 dagen.",
+      "Provider disabled or pair unavailable": "Provider uitgeschakeld of valutapaar niet beschikbaar",
+      "No rate data": "Geen koersgegevens",
     },
     "pl": {
       "Unavailable currencies": "Niedostępne waluty",
@@ -14220,6 +14250,9 @@
       "Enable Banco de la República TRM (COP)": "Włącz kurs TRM Banco de la República (COP)",
       "Reverse currency pair": "Odwróć parę walutową",
       "Reverse rates": "Odwrotne kursy",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Kursy referencyjne EBC z opcjonalnymi kursami CBR, BCRA i kolumbijskim TRM, dzienną zmianą i trendem z 30 dni.",
+      "Provider disabled or pair unavailable": "Dostawca wyłączony lub para niedostępna",
+      "No rate data": "Brak danych o kursach",
     },
     "ru": {
       "Unavailable currencies": "Недоступные валюты",
@@ -14228,6 +14261,9 @@
       "Enable Banco de la República TRM (COP)": "Включить TRM Banco de la República (COP)",
       "Reverse currency pair": "Реверс валютной пары",
       "Reverse rates": "Обратные курсы",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Курсы ЕЦБ с дополнительными курсами ЦБ РФ, BCRA и колумбийским TRM, дневным изменением и графиком за 30 дней.",
+      "Provider disabled or pair unavailable": "Источник отключён или валютная пара недоступна",
+      "No rate data": "Нет данных о курсе",
     },
     "el": {
       "Unavailable currencies": "Μη διαθέσιμα νομίσματα",
@@ -14236,6 +14272,9 @@
       "Enable Banco de la República TRM (COP)": "Ενεργοποίηση TRM Banco de la República (COP)",
       "Reverse currency pair": "Αντιστροφή ζεύγους νομισμάτων",
       "Reverse rates": "Αντίστροφες ισοτιμίες",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Ισοτιμίες αναφοράς ΕΚΤ με προαιρετικές ισοτιμίες CBR, BCRA και κολομβιανού TRM, ημερήσια μεταβολή και τάση 30 ημερών.",
+      "Provider disabled or pair unavailable": "Ο πάροχος είναι απενεργοποιημένος ή το ζεύγος δεν είναι διαθέσιμο",
+      "No rate data": "Δεν υπάρχουν δεδομένα ισοτιμιών",
     },
     "vi": {
       "Unavailable currencies": "Tiền tệ không khả dụng",
@@ -14244,6 +14283,9 @@
       "Enable Banco de la República TRM (COP)": "Bật tỷ giá TRM của Banco de la República (COP)",
       "Reverse currency pair": "Đảo ngược cặp tiền tệ",
       "Reverse rates": "Tỷ giá đảo ngược",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tỷ giá tham chiếu ECB cùng tỷ giá tùy chọn từ CBR, BCRA và TRM Colombia, biến động hằng ngày và xu hướng 30 ngày.",
+      "Provider disabled or pair unavailable": "Nhà cung cấp đã tắt hoặc cặp tiền không khả dụng",
+      "No rate data": "Không có dữ liệu tỷ giá",
     },
     "zh": {
       "Unavailable currencies": "不可用货币",
@@ -14252,6 +14294,9 @@
       "Enable Banco de la República TRM (COP)": "启用哥伦比亚共和国银行 TRM 汇率 (COP)",
       "Reverse currency pair": "反转货币对",
       "Reverse rates": "反向汇率",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "欧洲央行参考汇率，可选使用俄罗斯央行、BCRA 和哥伦比亚 TRM 汇率，并显示每日变化和 30 天趋势。",
+      "Provider disabled or pair unavailable": "数据源已停用或货币对不可用",
+      "No rate data": "没有汇率数据",
     },
     "ja": {
       "Unavailable currencies": "利用できない通貨",
@@ -14260,6 +14305,9 @@
       "Enable Banco de la República TRM (COP)": "Banco de la República の TRM を有効にする (COP)",
       "Reverse currency pair": "通貨ペアを反転",
       "Reverse rates": "逆方向の為替レート",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB参考レートに、任意のロシア中銀・BCRA・コロンビアTRMレート、日次変動、30日間の推移を表示します。",
+      "Provider disabled or pair unavailable": "プロバイダーが無効か、通貨ペアを利用できません",
+      "No rate data": "為替データがありません",
     },
     "ko": {
       "Unavailable currencies": "사용할 수 없는 통화",
@@ -14268,6 +14316,9 @@
       "Enable Banco de la República TRM (COP)": "Banco de la República TRM 사용 (COP)",
       "Reverse currency pair": "통화쌍 반전",
       "Reverse rates": "역환율",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB 기준 환율과 선택 가능한 러시아 중앙은행·BCRA·콜롬비아 TRM 환율, 일일 변동 및 30일 추세입니다.",
+      "Provider disabled or pair unavailable": "제공업체가 비활성화되었거나 통화쌍을 사용할 수 없습니다",
+      "No rate data": "환율 데이터가 없습니다",
     },
     "id": {
       "Unavailable currencies": "Mata uang tidak tersedia",
@@ -14276,6 +14327,9 @@
       "Enable Banco de la República TRM (COP)": "Aktifkan TRM Banco de la República (COP)",
       "Reverse currency pair": "Balik pasangan mata uang",
       "Reverse rates": "Kurs terbalik",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Kurs referensi ECB dengan kurs opsional CBR, BCRA, dan TRM Kolombia, perubahan harian, serta tren 30 hari.",
+      "Provider disabled or pair unavailable": "Penyedia dinonaktifkan atau pasangan mata uang tidak tersedia",
+      "No rate data": "Data kurs tidak tersedia",
     },
     "th": {
       "Unavailable currencies": "สกุลเงินที่ไม่พร้อมใช้งาน",
@@ -14284,6 +14338,9 @@
       "Enable Banco de la República TRM (COP)": "เปิดใช้อัตรา TRM ของ Banco de la República (COP)",
       "Reverse currency pair": "กลับคู่สกุลเงิน",
       "Reverse rates": "อัตราแลกเปลี่ยนย้อนกลับ",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "อัตราอ้างอิง ECB พร้อมอัตราเสริมจาก CBR, BCRA และ TRM โคลอมเบีย การเปลี่ยนแปลงรายวัน และแนวโน้ม 30 วัน",
+      "Provider disabled or pair unavailable": "ปิดใช้งานผู้ให้บริการหรือไม่มีคู่สกุลเงินนี้",
+      "No rate data": "ไม่มีข้อมูลอัตราแลกเปลี่ยน",
     },
     "uk": {
       "Unavailable currencies": "Недоступні валюти",
@@ -14292,6 +14349,9 @@
       "Enable Banco de la República TRM (COP)": "Увімкнути TRM Banco de la República (COP)",
       "Reverse currency pair": "Реверс валютної пари",
       "Reverse rates": "Зворотні курси",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Довідкові курси ЄЦБ з додатковими курсами ЦБ РФ, BCRA та колумбійським TRM, денною зміною і графіком за 30 днів.",
+      "Provider disabled or pair unavailable": "Джерело вимкнено або валютна пара недоступна",
+      "No rate data": "Немає даних про курс",
     },
     "hi": {
       "Unavailable currencies": "अनुपलब्ध मुद्राएँ",
@@ -14300,6 +14360,9 @@
       "Enable Banco de la República TRM (COP)": "Banco de la República TRM चालू करें (COP)",
       "Reverse currency pair": "मुद्रा जोड़ी उलटें",
       "Reverse rates": "उलटी विनिमय दरें",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "वैकल्पिक CBR, BCRA और कोलंबियाई TRM संदर्भ दरों, दैनिक बदलाव और 30-दिन के रुझान के साथ ECB दरें।",
+      "Provider disabled or pair unavailable": "प्रदाता बंद है या मुद्रा जोड़ी उपलब्ध नहीं है",
+      "No rate data": "विनिमय दर का डेटा उपलब्ध नहीं है",
     },
     "cs": {
       "Unavailable currencies": "Nedostupné měny",
@@ -14308,6 +14371,9 @@
       "Enable Banco de la República TRM (COP)": "Povolit TRM Banco de la República (COP)",
       "Reverse currency pair": "Obrátit měnový pár",
       "Reverse rates": "Obrácené kurzy",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Referenční kurzy ECB s volitelnými kurzy CBR, BCRA a kolumbijského TRM, denní změnou a 30denním trendem.",
+      "Provider disabled or pair unavailable": "Poskytovatel je vypnutý nebo měnový pár není dostupný",
+      "No rate data": "Nejsou k dispozici žádné kurzové údaje",
     },
     "ar": {
       "Unavailable currencies": "عملات غير متاحة",
@@ -14316,6 +14382,9 @@
       "Enable Banco de la República TRM (COP)": "تفعيل سعر TRM لبنك Banco de la República (COP)",
       "Reverse currency pair": "عكس زوج العملات",
       "Reverse rates": "أسعار الصرف المعكوسة",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "أسعار مرجعية للبنك المركزي الأوروبي مع أسعار اختيارية من CBR وBCRA وTRM الكولومبي، والتغير اليومي واتجاه 30 يومًا.",
+      "Provider disabled or pair unavailable": "المزوّد معطّل أو زوج العملات غير متاح",
+      "No rate data": "لا توجد بيانات أسعار",
     },
     "zh-Hant": {
       "Unavailable currencies": "無法使用的貨幣",
@@ -14324,6 +14393,9 @@
       "Enable Banco de la República TRM (COP)": "啟用哥倫比亞共和國銀行 TRM 匯率 (COP)",
       "Reverse currency pair": "反轉貨幣對",
       "Reverse rates": "反向匯率",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "歐洲央行參考匯率，可選用俄羅斯央行、BCRA 與哥倫比亞 TRM 匯率，並顯示每日變化及 30 天趨勢。",
+      "Provider disabled or pair unavailable": "資料來源已停用或貨幣對無法使用",
+      "No rate data": "沒有匯率資料",
     },
   };
   for (const [lang, entries] of Object.entries(FX_CATALOG)) CATALOG[lang] = { ...CATALOG[lang], ...entries };
