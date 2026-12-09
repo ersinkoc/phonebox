@@ -6525,6 +6525,10 @@ function customFontWeightControls() {
   if (!font?.rev) return box;
   const resolved = () => PhoneBoxAppearance.customFontWeights(font, own() || { rev: font.rev });
   if (!resolved()) return box;
+  const { min, max } = resolved();
+  // whole weights within the slider, as the agent stores them: an axis such as 62.5–700 gets a slider from 63 to 700,
+  // and a default past a fractional end (700 on an axis up to 650.5) is shown and kept as that end, 650
+  const whole = (v) => Math.min(Math.floor(max), Math.max(Math.ceil(min), Math.round(v)));
   const rows = {};
   // Shut while the font is being replaced (an edit would be kept for the old file) and while a save runs (the settings
   // read back after it would drop the edit); open again once the controls are redrawn for what came back.
@@ -6532,19 +6536,17 @@ function customFontWeightControls() {
     const w = resolved();
     const busy = customFontSending > 0 || !!saving;
     for (const key of ['normal', 'bold']) {
-      rows[key].input.value = Math.round(w[key]);
+      rows[key].input.value = whole(w[key]);
       rows[key].input.disabled = busy;
-      rows[key].output.textContent = String(Math.round(w[key]));
-      rows[key].sample.style.fontWeight = String(Math.round(w[key]));
+      rows[key].output.textContent = String(whole(w[key]));
+      rows[key].sample.style.fontWeight = String(whole(w[key]));
     }
     reset.style.display = own() ? '' : 'none';
     reset.disabled = busy;
   };
-  // whole weights, as the agent stores them: an axis such as 62.5–700 gets a slider from 63 to 700
   const set = (key, value) => {
-    value = Math.round(value);
     const w = resolved();
-    const next = { rev: font.rev, normal: Math.round(w.normal), bold: Math.round(w.bold), [key]: value };
+    const next = { rev: font.rev, normal: whole(w.normal), bold: whole(w.bold), [key]: value };
     // bold never lighter than normal: the other slider gives way
     if (next.bold < next.normal) { if (key === 'normal') next.bold = value; else next.normal = value; }
     cfg.display = cfg.display || {};
@@ -6552,7 +6554,6 @@ function customFontWeightControls() {
     changed();
     syncCustomFontWeightControls();
   };
-  const { min, max } = resolved();
   for (const [key, label, sample] of [['normal', t('s.display.customFontNormal'), 'Aa Bb 123'], ['bold', t('s.display.customFontBold'), 'Aa Bb 123']]) {
     const input = h('input', { type: 'range', min: Math.ceil(min), max: Math.floor(max), step: 1, 'aria-label': label, style: { flex: '1', minWidth: '60px' } });
     input.oninput = () => set(key, Number(input.value));
@@ -6601,6 +6602,7 @@ function localFontWeight(s) {
   if (/light/.test(w)) return 300;
   if (/medium/.test(w)) return 500;
   if (/bold/.test(w)) return 700;
+  if (/demi/.test(w)) return 600; // "Demi" alone, as in Franklin Gothic Demi; DemiLight is Light above
   return 400;
 }
 function localFontRank(style) {
@@ -6757,9 +6759,9 @@ function sendCustomFont(method, body) {
       if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
       toast(t(method === 'DELETE' ? 's.display.customFontRemoved' : 's.display.customFontSaved'));
     } catch (err) { toast(err.message, true); }
-    customFontSending--;
-    // redraws the weight controls for the font now there: the new one, or the old one with its edits if this failed
-    refreshCustomFont();
+    // redraws the weight controls for the font now there: the new one, or the old one with its edits if this failed.
+    // They stay shut until then: a save or an editor opened meanwhile would draw them for the old font.
+    refreshCustomFont().finally(() => { customFontSending--; syncCustomFontWeightControls(); });
   });
 }
 

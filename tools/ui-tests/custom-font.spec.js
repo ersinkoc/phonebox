@@ -410,13 +410,22 @@ test('a variable font gets normal and bold weight sliders, saved with the settin
 });
 
 test('a fractional weight axis gets whole weights, as the agent stores them', async ({ page }) => {
-  const editor = await withFont(page, { rev: '12', variable: true, weight: { min: 62.5, default: 400, max: 700.5 } });
+  // bold's own 700 is past the axis end, 650.5: it is shown and kept as the slider's end, 650, not rounded up to 651
+  const editor = await withFont(page, { rev: '12', variable: true, weight: { min: 62.5, default: 400, max: 650.5 } });
   const normal = editor.getByRole('slider', { name: 'Normal text weight' });
   await expect(normal).toHaveAttribute('min', '63');
-  await expect(normal).toHaveAttribute('max', '700');
+  await expect(normal).toHaveAttribute('max', '650');
+  await expect(editor.locator('.custom-font-weights output').last()).toHaveText('650');
   await normal.fill('63');
-  expect(await page.evaluate(() => cfg.display.customFontWeights)).toEqual({ rev: '12', normal: 63, bold: 700 });
+  expect(await page.evaluate(() => cfg.display.customFontWeights)).toEqual({ rev: '12', normal: 63, bold: 650 });
   await expect(editor.locator('.custom-font-weights output').first()).toHaveText('63');
+});
+
+test('an installed face is weighed by its style name', async ({ page }) => {
+  await page.goto('/settings/#general');
+  await expect(page.locator('#save')).toBeVisible();
+  const names = ['hairline italic', 'semilight', 'demilight', 'demi', 'demi italic', 'semibold', 'extrablack', 'book'];
+  expect(await page.evaluate((n) => n.map(localFontWeight), names)).toEqual([100, 300, 300, 600, 600, 600, 900, 400]);
 });
 
 test('the weight controls are shut while a save runs and while the font is being replaced', async ({ page }) => {

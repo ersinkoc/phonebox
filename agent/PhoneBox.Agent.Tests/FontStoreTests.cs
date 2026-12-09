@@ -187,6 +187,10 @@ public sealed class FontStoreTests : IDisposable
         Assert.Equal([0x82, 0x2C], padded.AsSpan(53, 2).ToArray()); // 300 after the flags byte and the "zzzz" tag
         byte[] loose = [.. padded.AsSpan(0, 53), 0x80, .. padded.AsSpan(53)];
         Assert.Null(FontStore.WeightAxis(loose));
+        // nor one past 32 bits (2^32 in five groups): the directory stops there, before fvar is listed
+        Assert.True(FontStore.IsVariable(padded));
+        byte[] wide = [.. padded.AsSpan(0, 53), 0x90, 0x80, 0x80, 0x80, 0x00, .. padded.AsSpan(55)];
+        Assert.False(FontStore.IsVariable(wide));
         var data = Woff2Data(woff2);
         Array.Fill(woff2, (byte)0xFF, data, woff2.Length - data); // not Brotli
         Assert.Null(FontStore.WeightAxis(woff2));
