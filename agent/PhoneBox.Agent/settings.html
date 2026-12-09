@@ -6505,7 +6505,54 @@ function customFontControls() {
   const local = localFontPicker();
   if (local) row.insertBefore(local.button, row.children[1]);
   syncCustomFontControls(row);
-  return [row, local?.box, h('span', { class: 'hint' }, t('s.display.customFontHint'))];
+  return [row, local?.box, h('span', { class: 'hint' }, t('s.display.customFontHint')), customFontWeightControls()];
+}
+// The weights the panel's normal and bold text are drawn with, for a variable font with a weight axis
+// (appearance.js customFontWeights). Saved with the other settings and kept for the font file they were chosen for:
+// a new font starts from its own weights. Each slider has a sample drawn at its weight.
+function customFontWeightControls() {
+  const box = h('div', { class: 'custom-font-weights' });
+  const font = customFontShown;
+  const own = () => (cfg.display?.customFontWeights?.rev === font.rev ? cfg.display.customFontWeights : null);
+  if (!font?.rev) return box;
+  const resolved = () => PhoneBoxAppearance.customFontWeights(font, own() || { rev: font.rev });
+  if (!resolved()) return box;
+  const rows = {};
+  const sync = () => {
+    const w = resolved();
+    for (const key of ['normal', 'bold']) {
+      rows[key].input.value = w[key];
+      rows[key].output.textContent = String(Math.round(w[key]));
+      rows[key].sample.style.fontWeight = String(Math.round(w[key]));
+    }
+    reset.style.display = own() ? '' : 'none';
+  };
+  const set = (key, value) => {
+    const w = resolved();
+    const next = { rev: font.rev, normal: Math.round(w.normal), bold: Math.round(w.bold), [key]: value };
+    // bold never lighter than normal: the other slider gives way
+    if (next.bold < next.normal) { if (key === 'normal') next.bold = value; else next.normal = value; }
+    cfg.display = cfg.display || {};
+    cfg.display.customFontWeights = next;
+    changed();
+    sync();
+  };
+  const { min, max } = resolved();
+  for (const [key, label, sample] of [['normal', t('s.display.customFontNormal'), 'Aa Bb 123'], ['bold', t('s.display.customFontBold'), 'Aa Bb 123']]) {
+    const input = h('input', { type: 'range', min, max, step: 1, 'aria-label': label, style: { flex: '1', minWidth: '60px' } });
+    input.oninput = () => set(key, Number(input.value));
+    rows[key] = {
+      input,
+      output: h('output', { style: { minWidth: '40px', fontVariantNumeric: 'tabular-nums' } }),
+      sample: h('span', { class: 'custom-font-weight-sample', style: { fontFamily: "'PB Custom Sample', sans-serif", fontSize: '17px', minWidth: '90px' } }, sample),
+    };
+    box.append(h('div', { class: 'field', style: { marginTop: '10px', marginBottom: '0' } }, h('label', {}, label),
+      h('div', { class: 'row', style: { gap: '10px' } }, input, rows[key].output, rows[key].sample)));
+  }
+  const reset = h('button', { type: 'button', class: 'btn sm', onclick: () => { delete cfg.display.customFontWeights; changed(); sync(); } }, tl('Reset'));
+  box.append(h('div', { class: 'row', style: { gap: '10px', marginTop: '6px' } }, h('span', { class: 'hint', style: { flex: '1' } }, t('s.display.customFontWeightsHint')), reset));
+  sync();
+  return box;
 }
 function syncCustomFontControls(root = document) {
   const show = (name, on) => root.querySelectorAll('.custom-font-' + name).forEach(el => { el.style.display = on ? '' : 'none'; });
@@ -6671,6 +6718,8 @@ async function refreshCustomFont() {
   if (face) document.fonts.add(face);
   customFontShown = font;
   syncCustomFontControls();
+  // the sliders follow the font: shown only for a weight axis, and running from one end of it to the other
+  document.querySelectorAll('.custom-font-weights').forEach((el) => el.replaceWith(customFontWeightControls()));
   queuePreview();
 }
 // In the queue with Save and the pictures, so each request carries the settings version the one before it returned:
