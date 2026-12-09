@@ -242,5 +242,6 @@ over paired Wi-Fi.
 - A variable font brings all its weights. With a single-weight file the phone draws bold itself, from that one weight.
 - Until the font has loaded, every widget keeps its own font and the theme's. Characters the font lacks use the
   theme's font (the terminal theme's monospace) or the panel's.
+- The phone downloads the file only while a widget on a shown page uses Custom font.
 - It applies to widgets. The night clock and the panel's own overlays keep the theme's font.
 - Without an uploaded file, **Custom font** looks like the original font.

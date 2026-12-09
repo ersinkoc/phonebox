@@ -67,6 +67,15 @@ test('a font that cannot be read leaves the original font', async ({ page }) => 
   expect(await page.locator('.w-note').first().evaluate((el) => getComputedStyle(el).fontFamily)).not.toContain('PB Custom');
 });
 
+test('an uploaded font is downloaded only when a widget uses Custom font', async ({ page }) => {
+  const asked = [];
+  await page.route('**/agent/api/font*', (route) => { asked.push(route.request().url()); route.fulfill({ body: FONT, contentType: 'font/ttf' }); });
+  await show(page, { customFont: { rev: '14', variable: false } });
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+  expect(await loaded(page)).toBe(false);
+});
+
 test('with the terminal theme, Custom font keeps the theme font until it loads, and falls back to it', async ({ page }) => {
   let answer;
   const ready = new Promise((resolve) => { answer = resolve; });

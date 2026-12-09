@@ -4058,10 +4058,15 @@ async function loadCustomFont(font) {
     customFontRetry = setTimeout(() => { if (customFontWant === rev) loadCustomFont(font); }, customFontWait);
   }
 }
+// a widget on a shown page draws in Custom font: only then is the file (up to 4 MB) downloaded
+function customFontUsed() {
+  return pages.some((p) => p.widgets.some((w) =>
+    PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance).font === 'custom'));
+}
 function applyCustomFont() {
   const font = cfg.customFont;
   const stop = () => { customFontWant = null; clearTimeout(customFontRetry); customFontWait = 0; };
-  if (!font?.rev || typeof FontFace === 'undefined' || !document.fonts) { stop(); dropCustomFont(); return; }
+  if (!font?.rev || typeof FontFace === 'undefined' || !document.fonts || !customFontUsed()) { stop(); dropCustomFont(); return; }
   if (font.rev === customFontRev) stop(); // back to the font in use while another was loading
   else if (font.rev !== customFontWant) loadCustomFont(font);
 }
