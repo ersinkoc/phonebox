@@ -499,6 +499,7 @@ body.night #navCard, body.night #navChip { display: none; }
   .art-wrap { height: clamp(56px, 20vh, 160px); border-radius: 12px; }
 }
 .art-wrap img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
+.media-artwork-fit .art-wrap img { object-fit: contain; }
 .art-wrap img.on { opacity: 1; }
 .art-ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 34px; color: rgba(255, 255, 255, .5); }
 .m-text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
