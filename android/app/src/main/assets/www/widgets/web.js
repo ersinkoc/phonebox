@@ -252,6 +252,7 @@ W.exchange = {
       const currencies = [...new Set([base, ...syms])];
       const series = new Map();
       const sourceFor = new Map();
+      const observationDateFor = new Map();
       const failures = new Set();
       let retryNeeded = false;
       const usdMap = new Map();
@@ -274,7 +275,7 @@ W.exchange = {
               const unitsPerUsd = Number(data.rates[date]?.[currency]);
               if (Number.isFinite(unitsPerUsd) && unitsPerUsd > 0) map.set(date, 1 / unitsPerUsd);
             }
-            if (map.size) { series.set(currency, map); sourceFor.set(currency, 'ECB'); }
+            if (map.size) { series.set(currency, map); sourceFor.set(currency, 'ECB'); observationDateFor.set(currency, [...map.keys()].at(-1)); }
             else { failures.add(currency); retryNeeded = true; }
           }
         } catch (_) { ordinary.forEach((currency) => failures.add(currency)); retryNeeded = true; }
@@ -286,7 +287,7 @@ W.exchange = {
           if (!alive) return false;
           if (!dailyFresh('fx:cbr:directory') || !dailyFresh('fx:cbr:USD')) retryNeeded = true;
           const map = toMap((history || []).map((p) => ({ date: p.date, rate: 1 / p.rate })));
-          if (map.size) { series.set('RUB', map); sourceFor.set('RUB', 'CBR'); } else { failures.add('RUB'); retryNeeded = true; }
+          if (map.size) { series.set('RUB', map); sourceFor.set('RUB', 'CBR'); observationDateFor.set('RUB', history[history.length - 1]?.date); } else { failures.add('RUB'); retryNeeded = true; }
         } catch (_) { failures.add('RUB'); retryNeeded = true; }
       } else if (currencies.includes('RUB')) failures.add('RUB');
 
@@ -296,7 +297,7 @@ W.exchange = {
           if (!alive) return false;
           if (!dailyFresh('fx:bcra:USD')) retryNeeded = true;
           const map = toMap(history.map((p) => ({ date: p.date, rate: 1 / p.rate })));
-          if (map.size) { series.set('ARS', map); sourceFor.set('ARS', 'BCRA'); } else { failures.add('ARS'); retryNeeded = true; }
+          if (map.size) { series.set('ARS', map); sourceFor.set('ARS', 'BCRA'); observationDateFor.set('ARS', history[history.length - 1]?.date); } else { failures.add('ARS'); retryNeeded = true; }
         } catch (_) { failures.add('ARS'); retryNeeded = true; }
       } else if (currencies.includes('ARS')) failures.add('ARS');
 
@@ -306,13 +307,13 @@ W.exchange = {
           if (!alive) return false;
           if (!dailyFresh('fx:banrep:TRM')) retryNeeded = true;
           const map = toMap(history.map((p) => ({ date: p.date, rate: 1 / p.rate })));
-          if (map.size) { series.set('COP', map); sourceFor.set('COP', 'TRM'); } else { failures.add('COP'); retryNeeded = true; }
+          if (map.size) { series.set('COP', map); sourceFor.set('COP', 'TRM'); observationDateFor.set('COP', history[history.length - 1]?.date); } else { failures.add('COP'); retryNeeded = true; }
         } catch (_) { failures.add('COP'); retryNeeded = true; }
       } else if (currencies.includes('COP')) failures.add('COP');
 
       const allDates = [...new Set([...series.values()].flatMap((map) => [...map.keys()]))].sort();
       const rows = [];
-      const sources = new Map();
+      const sources = new Set();
       for (const symbol of syms) {
         const baseMap = series.get(base), quoteMap = series.get(symbol);
         const points = [];
@@ -348,16 +349,17 @@ W.exchange = {
         const values = pairPoints;
         const canvas = h('canvas', 'fx-sp');
         const row = h('div', 'fx-i', h('b', null, reverse ? `1 ${symbol} =` : symbol), h('span', 'fx-v', reverse ? `${fmtNum(last)} ${base}` : fmtNum(last)), change, canvas);
-        const pairSources = [...new Set([sourceFor.get(base), sourceFor.get(symbol)].filter((x) => x && x !== 'USD'))];
-        const source = points.length ? (pairSources.join(' + ') || (base === 'USD' || symbol === 'USD' ? sourceFor.get(base === 'USD' ? symbol : base) : 'ECB')) : '';
-        if (source) sources.set(source, points[points.length - 1]?.date || '');
-        row.title = source ? `${source} · ${points[points.length - 1]?.date || ''}` : (failures.has(base) || failures.has(symbol) ? 'Provider disabled or pair unavailable' : 'No rate data');
+        const pairSources = [base, symbol].filter((currency) => sourceFor.has(currency) && sourceFor.get(currency) !== 'USD')
+          .map((currency) => `${sourceFor.get(currency)} · ${observationDateFor.get(currency) || ''}`);
+        const source = points.length ? [...new Set(pairSources)].join(' + ') : '';
+        if (source) sources.add(source);
+        row.title = source || (failures.has(base) || failures.has(symbol) ? 'Provider disabled or pair unavailable' : 'No rate data');
         if (values.length > 1) requestAnimationFrame(() => sparkLine(canvas, values, last >= values[0] ? '#22c55e' : '#ef4444'));
         rows.push(row);
       }
       if (!alive) return false;
       list.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.ratesUnavailable'))]));
-      subtitle.textContent = [...sources.entries()].map(([name, date]) => `${name} · ${date}`).join(' | ') || '';
+      subtitle.textContent = [...sources].join(' | ') || '';
       return !retryNeeded;
     });
     return { update: load, destroy() { alive = false; } };
