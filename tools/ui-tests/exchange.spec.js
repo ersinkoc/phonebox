@@ -259,3 +259,28 @@ test('reverse currency pair inverts the quote and calculates the inverse percent
   await expect(row.locator('.fx-v')).toHaveText('0.0006803 USD');
   await expect(row.locator('.chg')).toContainText('▼ 4.76%');
 });
+test('USD stays available for cached provider observations older than the current request window', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-15T12:00:00') });
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'stale-usd-history', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'USD', symbols: ['ARS'], bcra: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, config);
+  await page.route('https://api.bcra.gob.ar/**', route => route.fulfill({
+    json: { status: 200, results: [
+      { fecha: '2026-11-12', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1400 }] },
+      { fecha: '2026-11-13', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1470 }] },
+    ] },
+  }));
+  await page.goto('/panel/');
+  const row = page.locator('[data-id="stale-usd-history"] .fx-i');
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('.fx-v')).toHaveText('1,470');
+  await expect(row.locator('.chg')).toContainText('5.00%');
+});
