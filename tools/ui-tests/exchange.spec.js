@@ -288,3 +288,46 @@ test('USD stays available for cached provider observations older than the curren
   await expect(row.locator('.fx-v')).toHaveText('1,470');
   await expect(row.locator('.chg')).toContainText('5.00%');
 });
+test('empty HTTP 200 provider histories are rejected and retried after reload', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'empty-history-retry', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'USD', symbols: ['ARS', 'COP'], bcra: true, banrep: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, config);
+  let allowSuccess = false;
+  let bcraRequests = 0, banrepRequests = 0;
+  await page.route('https://api.bcra.gob.ar/**', route => {
+    bcraRequests++;
+    return route.fulfill({ json: allowSuccess ? { status: 200, results: [
+      { fecha: '2026-11-12', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1400 }] },
+      { fecha: '2026-11-13', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1470 }] },
+    ] } : { status: 200, results: [] } });
+  });
+  await page.route('https://totoro.banrep.gov.co/sdmx/rest/data/**', route => {
+    banrepRequests++;
+    return route.fulfill({
+      contentType: 'application/vnd.sdmx.data+csv',
+      body: allowSuccess ? 'TIME_PERIOD,OBS_VALUE\\n2026-11-12,4000\\n2026-11-13,4100\\n' : 'TIME_PERIOD,OBS_VALUE\\n',
+    });
+  });
+  await page.goto('/panel/');
+  const rows = page.locator('[data-id="empty-history-retry"] .fx-i');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'ARS' }).locator('.fx-v')).toHaveText('—');
+  await expect(rows.filter({ hasText: 'COP' }).locator('.fx-v')).toHaveText('—');
+  expect(bcraRequests).toBeGreaterThan(0);
+  expect(banrepRequests).toBeGreaterThan(0);
+
+  allowSuccess = true;
+  await page.reload();
+  await expect(rows.filter({ hasText: 'ARS' }).locator('.fx-v')).toHaveText('1,470');
+  await expect(rows.filter({ hasText: 'COP' }).locator('.fx-v')).toHaveText('4,100');
+  expect(bcraRequests).toBeGreaterThan(1);
+  expect(banrepRequests).toBeGreaterThan(1);
+});
