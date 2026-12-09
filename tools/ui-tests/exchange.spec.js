@@ -222,7 +222,7 @@ test('cross rates work with ARS as base and two central-bank currencies as quote
     contentType: 'application/xml', body: '<ValCurs><Record Date="12.11.2026"><Nominal>1</Nominal><Value>90,00</Value></Record><Record Date="13.11.2026"><Nominal>1</Nominal><Value>92,00</Value></Record></ValCurs>',
   }));
   await page.route('https://totoro.banrep.gov.co/sdmx/rest/data/**', route => route.fulfill({
-    contentType: 'text/csv', body: 'TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n2026-11-13,4100\n',
+    contentType: 'text/csv', body: 'TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n',
   }));
   await page.route('https://api.frankfurter.dev/**', route => route.fulfill({ json: { rates: {
     '2026-11-12': { EUR: 0.92 }, '2026-11-13': { EUR: 0.93 },
@@ -234,6 +234,7 @@ test('cross rates work with ARS as base and two central-bank currencies as quote
   await expect(rows.filter({ hasText: 'COP' }).locator('.fx-v')).not.toHaveText('—');
   await expect(rows.filter({ hasText: 'RUB' }).locator('.fx-v')).not.toHaveText('—');
   await expect(rows.filter({ hasText: 'EUR' }).locator('.fx-v')).not.toHaveText('—');
+  await expect(page.locator('[data-id="cross-rates"] .w-sub')).toContainText('BCRA · 2026-11-13 + TRM · 2026-11-12');
 });
 
 
