@@ -66,8 +66,12 @@ public sealed partial class CameraFeeds : IDisposable
     /// <summary>The largest picture a shared tab may send (the same cap as one ffmpeg frame).</summary>
     public const int MaxTabFrame = JpegSplitter.DefaultMax;
     public const int MaxCameras = 8;
-    /// <summary>At most this many cameras are pulled at the same time (each one is a decoder running on this computer).</summary>
+    /// <summary>At most this many cameras are pulled at the same time (each one is a decoder running on this computer).
+    /// Shared tabs start no decoder, so they don't count here: they have their own limit, <see cref="MaxRunningTabs"/>.</summary>
     public const int MaxRunning = 4;
+    /// <summary>At most this many shared tabs are shown at the same time (each one holds a picture of up to
+    /// <see cref="MaxTabFrame"/> bytes).</summary>
+    public const int MaxRunningTabs = 4;
     /// <summary>Pictures a second ffmpeg produces for a camera unless its settings say otherwise, and the most it may ask for.</summary>
     public const int DefaultFps = 5, MaxFps = 10;
     internal const long KeepMs = 10_000;      // a camera stops this long after the last request
@@ -168,7 +172,10 @@ public sealed partial class CameraFeeds : IDisposable
                 }
                 if (!_feeds.TryGetValue(id, out var feed))
                 {
-                    if (_feeds.Count >= MaxRunning) return (503, null, "busy");
+                    // a tab runs no ffmpeg: tabs and decoders are counted apart, so a shared tab never makes an RTSP camera "busy"
+                    var tab = source.Kind == TabKind;
+                    if (_feeds.Values.Count(f => (f.Source.Kind == TabKind) == tab) >= (tab ? MaxRunningTabs : MaxRunning))
+                        return (503, null, "busy");
                     _feeds[id] = feed = new Feed(source);
                 }
                 feed.WantedUntil = now + KeepMs;

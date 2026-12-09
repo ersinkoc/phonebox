@@ -207,4 +207,36 @@ public sealed class TabCameraTests : IDisposable
         Assert.Equal(["tab000001", "tab000002"], sources.Select(s => s.Id));
         Assert.All(sources, s => Assert.Equal(CameraFeeds.TabKind, s.Kind));
     }
+
+    private sealed class Running : ICameraRun
+    {
+        public bool HasEnded => false;
+        public string? LastError => null;
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void TabsAndDecodersAreCountedApart()
+    {
+        // four RTSP cameras and four tabs, each on a widget of its own
+        var rtsp = Enumerable.Range(1, CameraFeeds.MaxRunning).Select(i => $"cam00000{i}").ToArray();
+        var tabs = Enumerable.Range(1, CameraFeeds.MaxRunningTabs).Select(i => $"tab00000{i}").ToArray();
+        var sources = string.Join(",", rtsp.Select((id, i) => $$"""{"id":"{{id}}","name":"C{{i}}","url":"rtsp://10.0.0.{{i + 1}}/a"}""")
+            .Concat(tabs.Select(id => $$"""{"id":"{{id}}","kind":"tab"}""")));
+        var widgets = string.Join(",", rtsp.Concat(tabs).Select(id => $$$"""{"id":"{{{id}}}","type":"camera","x":0,"y":0,"w":4,"h":3,"options":{"camera":"{{{id}}}"}}"""));
+        File.WriteAllText(_path, $$$"""{"cameras":{"desktop":true,"sources":[{{{sources}}}]},"pages":[{"id":"p","title":"P","widgets":[{{{widgets}}}]}]}""");
+        var started = new List<CameraSource>();
+        using var feeds = new CameraFeeds(new ConfigStore(_path), NullLogger<CameraFeeds>.Instance, (_, source, _) =>
+        {
+            started.Add(source);
+            return new Running();
+        }, () => _now, () => "ffmpeg", timer: false, desktopSupported: true);
+
+        // the tabs first: they take none of the decoders' places
+        Assert.All(tabs, id => Assert.Equal("tab-waiting", feeds.Frame(null, "p/" + id).State));
+        Assert.All(rtsp, id => Assert.NotEqual("busy", feeds.Frame(null, "p/" + id).State));
+        Assert.Equal(rtsp, started.Select(s => s.Id));
+        // and a full set of decoders leaves the tabs alone too
+        Assert.All(tabs, id => Assert.Equal("tab-waiting", feeds.Frame(null, "p/" + id).State));
+    }
 }

@@ -144,7 +144,8 @@ PhoneBox page opens in the browser, where **Choose a tab…** brings up the brow
 on any system). Drag over the preview to send only part of the tab, such as the video, or press **Use the whole tab**.
 Keep that page open; it can stay in the background. It sends pictures only while a Camera widget shows the tab (and
 for about 10 seconds after it leaves the phone's screen, like any camera), under the same switches and **Screen** sign
-as the screen, and the tab's sound keeps playing on the computer.
+as the screen, and the tab's sound keeps playing on the computer. Shared tabs run no ffmpeg, so they don't count
+toward the 4 cameras above; up to 4 tabs play at the same time, apart from them.
 
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds

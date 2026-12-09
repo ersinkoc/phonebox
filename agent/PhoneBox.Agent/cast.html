@@ -76,10 +76,12 @@ document.title = t('cast.title');
 const id = new URLSearchParams(location.search).get('id') || '';
 const ASK_MS = 1000;      // how often to ask while no widget wants the tab
 const MAX_WIDTH = 1280;   // the same cap as a camera's pictures (CameraFeeds.Arguments)
+const SEND_MS = 5000;     // a request to the agent that takes longer is given up, so the next one can go
 let fps = 5, stream = null, track = null, grabber = null, label = '';
 let wanted = false, busy = false, lastAsk = 0, problem = '';
 // one number per share: a picture or an answer that belongs to an earlier share (stopped meanwhile) is dropped
 let session = 0;
+let pending = null; // the request on its way, cancelled by Stop
 // The part of the tab that is sent, as fractions of its width and height (null = all of it), kept for this camera
 const CROP_KEY = 'pb-cast-crop:' + id;
 const fits = (c) => !!c && [c.x, c.y, c.w, c.h].every(Number.isFinite) && c.x >= 0 && c.y >= 0 && c.w >= 0.02 && c.h >= 0.02
@@ -110,10 +112,20 @@ async function readRate() {
 // One request to the agent: a picture (when one is wanted), or none just to ask whether one is. Gives the problem to
 // show, or null when the share ended while it was on its way.
 async function send(blob, mine) {
-  const r = await fetch('/api/camera/tab?id=' + encodeURIComponent(id), {
-    method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'image/jpeg' }, body: blob || new Blob([]),
-  });
-  const answer = r.ok ? await r.json().catch(() => ({})) : {};
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), SEND_MS);
+  pending = abort;
+  let r, answer;
+  try {
+    r = await fetch('/api/camera/tab?id=' + encodeURIComponent(id), {
+      method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'image/jpeg' }, body: blob || new Blob([]),
+      signal: abort.signal,
+    });
+    answer = r.ok ? await r.json().catch(() => ({})) : {};
+  } finally {
+    clearTimeout(timer);
+    if (pending === abort) pending = null;
+  }
   if (mine !== session) return null;
   wanted = !!answer.wanted; // false on a refusal: then only ask once a second, no pictures
   return r.status === 404 ? 'cast.missing' : r.status === 403 ? 'cast.off' : '';
@@ -151,8 +163,7 @@ async function beat() {
   } catch (_) {
     if (mine === session) problem = 'cast.agent';
   } finally {
-    busy = false;
-    say();
+    if (mine === session) { busy = false; say(); } // Stop already cleared it, and a new share may be busy now
   }
 }
 
@@ -165,6 +176,7 @@ ticker.onmessage = () => { beat(); };
 function stop() {
   session++;
   ticker.postMessage(0);
+  pending?.abort(); pending = null; busy = false; // a request still on its way must not hold up the next share
   stream?.getTracks().forEach((x) => x.stop());
   stream = track = grabber = null; wanted = false; label = '';
   $('preview').srcObject = null; $('stage').hidden = $('cropRow').hidden = true;
@@ -187,7 +199,7 @@ $('choose').onclick = async () => {
   }
   // the picker can still offer a window: this camera shows a tab only (the whole screen has its own camera)
   const surface = next.getVideoTracks()[0]?.getSettings?.().displaySurface;
-  if (surface && surface !== 'browser') {
+  if (surface !== 'browser') { // missing too: then it can't be told to be a tab
     next.getTracks().forEach((x) => x.stop());
     problem = 'cast.notTab'; say(); return;
   }
