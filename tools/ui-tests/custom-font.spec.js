@@ -398,6 +398,58 @@ test('a variable font gets normal and bold weight sliders, saved with the settin
   await reset.click();
   expect(await page.evaluate(() => cfg.display.customFontWeights)).toBeUndefined();
   await expect(normal).toHaveValue('400');
+
+  // saved, they come back after a reload, with the revision of the file they were chosen for
+  await normal.fill('300');
+  await bold.fill('650');
+  await page.locator('#save').click();
+  await expect.poll(() => page.evaluate(() => saving === null && JSON.parse(saved).display.customFontWeights)).toEqual({ rev: '11', normal: 300, bold: 650 });
+  await page.reload();
+  await expect(page.locator('#save')).toBeVisible();
+  expect(await page.evaluate(() => cfg.display.customFontWeights)).toEqual({ rev: '11', normal: 300, bold: 650 });
+});
+
+test('a fractional weight axis gets whole weights, as the agent stores them', async ({ page }) => {
+  const editor = await withFont(page, { rev: '12', variable: true, weight: { min: 62.5, default: 400, max: 700.5 } });
+  const normal = editor.getByRole('slider', { name: 'Normal text weight' });
+  await expect(normal).toHaveAttribute('min', '63');
+  await expect(normal).toHaveAttribute('max', '700');
+  await normal.fill('63');
+  expect(await page.evaluate(() => cfg.display.customFontWeights)).toEqual({ rev: '12', normal: 63, bold: 700 });
+  await expect(editor.locator('.custom-font-weights output').first()).toHaveText('63');
+});
+
+test('the weight controls are shut while a save runs and while the font is being replaced', async ({ page }) => {
+  const editor = await withFont(page, { rev: '11', variable: true, weight: AXIS });
+  const normal = () => editor.getByRole('slider', { name: 'Normal text weight' });
+  await normal().fill('300');
+  const reset = () => editor.getByRole('button', { name: 'Reset', exact: true });
+  // each request below waits for window.openGate
+  await page.evaluate(() => {
+    const before = window.fetch;
+    window.gated = (match) => { window.gate = new Promise((r) => { window.openGate = r; }); window.gateMatch = match; };
+    window.fetch = async (input, init = {}) => {
+      if (window.gateMatch && String(input).endsWith(window.gateMatch[0]) && init.method === window.gateMatch[1]) { window.gateMatch = null; await window.gate; }
+      return before(input, init);
+    };
+  });
+
+  // a save: the settings read back after it would drop an edit made meanwhile
+  await page.evaluate(() => window.gated(['/api/settings', 'PUT']));
+  await page.locator('#save').click();
+  await expect(normal()).toBeDisabled();
+  await expect(reset()).toBeDisabled();
+  await page.evaluate(() => window.openGate());
+  await expect(normal()).toBeEnabled();
+  await expect(reset()).toBeEnabled();
+
+  // a new font file: an edit meanwhile would be kept for the old one
+  await page.evaluate(() => window.gated(['/api/settings/font', 'POST']));
+  await page.locator('#customFontFile').setInputFiles({ name: 'other.ttf', mimeType: 'font/ttf', buffer: Buffer.alloc(33) });
+  await expect(normal()).toBeDisabled();
+  await page.evaluate(() => window.openGate());
+  await expect(normal()).toBeEnabled();
+  await expect(normal()).toHaveValue('300');
 });
 
 test('an edit in one weight control redraws the others on screen', async ({ page }) => {

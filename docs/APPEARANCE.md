@@ -249,10 +249,15 @@ licensed for that computer only, so check the font's licence first.
 
 With a variable font that has a weight axis, two sliders follow: **Normal text weight** and **Bold text weight**.
 The panel's styles ask for fixed weights (400 for text, 600 and 700 for titles and figures), which suit some fonts
-better than others; the sliders choose which of the font's own weights stand in for 400 and 700, and every other
-weight follows in proportion up to the ends of the font's axis, so titles stay heavier than text. They are saved
-with the other settings as `display.customFontWeights`, together with the revision of the font file they were chosen
-for: a new font starts from its own weights. There is no weight per page or widget.
+better than others; the sliders choose which of the font's own weights stand in for 400 and 700, in whole numbers.
+The panel draws the font in ten bands of weight (1–149, 150–249, … 950–1000), each at one value of the font's axis,
+found on a line through the axis minimum, the normal weight, the bold weight and the axis maximum; so 600 lands
+between the two chosen weights, and a title is only as much heavier than text as the bold weight is above the normal
+one. They are saved with the other settings as `display.customFontWeights`, together with the revision of the font
+file they were chosen for: a new font starts from its own weights. There is no weight per page or widget.
+
+On iPhone and iPad the sliders have no effect: WebKit does not apply the axis value set on each band, so text there is
+drawn at the font's own weights.
 
 - A variable font brings all its weights. With a single-weight file the phone draws bold itself, from that one weight.
 - Until the font has loaded, every widget keeps its own font and the theme's. Characters the font lacks use the

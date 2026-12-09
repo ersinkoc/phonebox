@@ -6122,7 +6122,9 @@ function save() {
   saving = queuePicture(doSave).finally(() => {
     saving = null;
     btn.classList.remove('busy'); btn.removeAttribute('aria-busy');
+    syncCustomFontWeightControls();
   });
+  syncCustomFontWeightControls();
   return saving;
 }
 async function doSave() {
@@ -6495,6 +6497,7 @@ function drawWallpaperCrop() {
 // Uploaded and removed on its own like the wallpaper. The sample line is drawn in the font itself, loaded from the
 // agent under a name of its own, so it never changes the settings page's text.
 let customFontRefresh = 0, customFontShown = null, customFontSample = null;
+let customFontSending = 0; // font uploads and removals queued or under way
 // Shown under Font wherever Custom font is chosen (Appearance, a page, a widget): they all share the one file.
 function customFontControls() {
   const row = h('div', { class: 'row custom-font-controls', style: { alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
@@ -6523,16 +6526,23 @@ function customFontWeightControls() {
   const resolved = () => PhoneBoxAppearance.customFontWeights(font, own() || { rev: font.rev });
   if (!resolved()) return box;
   const rows = {};
+  // Shut while the font is being replaced (an edit would be kept for the old file) and while a save runs (the settings
+  // read back after it would drop the edit); open again once the controls are redrawn for what came back.
   const sync = () => {
     const w = resolved();
+    const busy = customFontSending > 0 || !!saving;
     for (const key of ['normal', 'bold']) {
-      rows[key].input.value = w[key];
+      rows[key].input.value = Math.round(w[key]);
+      rows[key].input.disabled = busy;
       rows[key].output.textContent = String(Math.round(w[key]));
       rows[key].sample.style.fontWeight = String(Math.round(w[key]));
     }
     reset.style.display = own() ? '' : 'none';
+    reset.disabled = busy;
   };
+  // whole weights, as the agent stores them: an axis such as 62.5–700 gets a slider from 63 to 700
   const set = (key, value) => {
+    value = Math.round(value);
     const w = resolved();
     const next = { rev: font.rev, normal: Math.round(w.normal), bold: Math.round(w.bold), [key]: value };
     // bold never lighter than normal: the other slider gives way
@@ -6544,7 +6554,7 @@ function customFontWeightControls() {
   };
   const { min, max } = resolved();
   for (const [key, label, sample] of [['normal', t('s.display.customFontNormal'), 'Aa Bb 123'], ['bold', t('s.display.customFontBold'), 'Aa Bb 123']]) {
-    const input = h('input', { type: 'range', min, max, step: 1, 'aria-label': label, style: { flex: '1', minWidth: '60px' } });
+    const input = h('input', { type: 'range', min: Math.ceil(min), max: Math.floor(max), step: 1, 'aria-label': label, style: { flex: '1', minWidth: '60px' } });
     input.oninput = () => set(key, Number(input.value));
     rows[key] = {
       input,
@@ -6734,6 +6744,8 @@ async function refreshCustomFont() {
 let customFontChoice = 0;
 function sendCustomFont(method, body) {
   customFontChoice++;
+  customFontSending++;
+  syncCustomFontWeightControls();
   return queuePicture(async () => {
     const headers = {};
     if (body) headers['Content-Type'] = 'application/octet-stream';
@@ -6745,6 +6757,8 @@ function sendCustomFont(method, body) {
       if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
       toast(t(method === 'DELETE' ? 's.display.customFontRemoved' : 's.display.customFontSaved'));
     } catch (err) { toast(err.message, true); }
+    customFontSending--;
+    // redraws the weight controls for the font now there: the new one, or the old one with its edits if this failed
     refreshCustomFont();
   });
 }
