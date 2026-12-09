@@ -259,6 +259,60 @@ W.exchange = {
       series.set('USD', usdMap);
       sourceFor.set('USD', 'USD');
 
+      const renderRows = () => {
+      const allDates = [...new Set([...series.values()].flatMap((map) => [...map.keys()]))].sort();
+      const rows = [];
+      const sources = new Set();
+      for (const symbol of syms) {
+        const baseMap = series.get(base), quoteMap = series.get(symbol);
+        const points = [];
+        if (baseMap && quoteMap) {
+          for (const date of allDates) {
+            const baseUsd = valueAt(baseMap, date);
+            const quoteUsd = valueAt(quoteMap, date);
+            if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
+              const rate = reverse ? quoteUsd / baseUsd : baseUsd / quoteUsd;
+              points.push({ date, rate });
+            }
+          }
+        }
+        const last = points[points.length - 1]?.rate;
+        // Calculate the change only across dates on which either currency in this pair
+        // has a new observation. Other currencies' publication dates must not affect it.
+        const pairDates = baseMap && quoteMap
+          ? [...new Set([...baseMap.keys(), ...quoteMap.keys()])].sort()
+          : [];
+        const pairPoints = [];
+        for (const date of pairDates) {
+          const baseUsd = valueAt(baseMap, date);
+          const quoteUsd = valueAt(quoteMap, date);
+          if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
+            pairPoints.push(reverse ? quoteUsd / baseUsd : baseUsd / quoteUsd);
+          }
+        }
+        const pairLast = pairPoints[pairPoints.length - 1];
+        const pairPrev = pairPoints[pairPoints.length - 2];
+        const change = Number.isFinite(pairLast) && Number.isFinite(pairPrev) && pairPrev !== 0
+          ? pctSpan(((pairLast - pairPrev) / pairPrev) * 100)
+          : h('span', 'chg', '—');
+        const values = pairPoints;
+        const canvas = h('canvas', 'fx-sp');
+        const row = h('div', 'fx-i', h('b', null, reverse ? `1 ${symbol} =` : symbol), h('span', 'fx-v', reverse ? `${fmtNum(last)} ${base}` : fmtNum(last)), change, canvas);
+        const pairSources = [base, symbol].filter((currency) => sourceFor.has(currency) && sourceFor.get(currency) !== 'USD')
+          .map((currency) => `${sourceFor.get(currency)} · ${observationDateFor.get(currency) || ''}`);
+        const source = points.length ? [...new Set(pairSources)].join(' + ') : '';
+        if (source) sources.add(source);
+        row.title = source || (failures.has(base) || failures.has(symbol) ? 'Provider disabled or pair unavailable' : 'No rate data');
+        if (values.length > 1) requestAnimationFrame(() => sparkLine(canvas, values, last >= values[0] ? '#22c55e' : '#ef4444'));
+        rows.push(row);
+      }
+      if (!alive) return;
+      list.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.ratesUnavailable'))]));
+      subtitle.textContent = [...sources].join(' | ') || '';
+      };
+
+
+
       const required = currencies.filter((currency) => currency !== 'USD');
       const ordinary = required.filter((currency) => !['RUB', 'ARS', 'COP'].includes(currency));
       if (ordinary.length) {
@@ -307,6 +361,7 @@ W.exchange = {
         } catch (_) { ordinary.forEach((currency) => failures.add(currency)); retryNeeded = true; }
       }
       if (!alive) return false;
+      renderRows();
 
       if (currencies.includes('RUB') && useCbr) {
         try {
@@ -318,6 +373,7 @@ W.exchange = {
         } catch (_) { failures.add('RUB'); retryNeeded = true; }
       } else if (currencies.includes('RUB')) failures.add('RUB');
       if (!alive) return false;
+      renderRows();
 
       if (currencies.includes('ARS') && useBcra) {
         try {
@@ -329,6 +385,7 @@ W.exchange = {
         } catch (_) { failures.add('ARS'); retryNeeded = true; }
       } else if (currencies.includes('ARS')) failures.add('ARS');
       if (!alive) return false;
+      renderRows();
 
       if (currencies.includes('COP') && useBanrep) {
         try {
@@ -340,56 +397,8 @@ W.exchange = {
         } catch (_) { failures.add('COP'); retryNeeded = true; }
       } else if (currencies.includes('COP')) failures.add('COP');
       if (!alive) return false;
+      renderRows();
 
-      const allDates = [...new Set([...series.values()].flatMap((map) => [...map.keys()]))].sort();
-      const rows = [];
-      const sources = new Set();
-      for (const symbol of syms) {
-        const baseMap = series.get(base), quoteMap = series.get(symbol);
-        const points = [];
-        if (baseMap && quoteMap) {
-          for (const date of allDates) {
-            const baseUsd = valueAt(baseMap, date);
-            const quoteUsd = valueAt(quoteMap, date);
-            if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
-              const rate = reverse ? quoteUsd / baseUsd : baseUsd / quoteUsd;
-              points.push({ date, rate });
-            }
-          }
-        }
-        const last = points[points.length - 1]?.rate;
-        // Calculate the change only across dates on which either currency in this pair
-        // has a new observation. Other currencies' publication dates must not affect it.
-        const pairDates = baseMap && quoteMap
-          ? [...new Set([...baseMap.keys(), ...quoteMap.keys()])].sort()
-          : [];
-        const pairPoints = [];
-        for (const date of pairDates) {
-          const baseUsd = valueAt(baseMap, date);
-          const quoteUsd = valueAt(quoteMap, date);
-          if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
-            pairPoints.push(reverse ? quoteUsd / baseUsd : baseUsd / quoteUsd);
-          }
-        }
-        const pairLast = pairPoints[pairPoints.length - 1];
-        const pairPrev = pairPoints[pairPoints.length - 2];
-        const change = Number.isFinite(pairLast) && Number.isFinite(pairPrev) && pairPrev !== 0
-          ? pctSpan(((pairLast - pairPrev) / pairPrev) * 100)
-          : h('span', 'chg', '—');
-        const values = pairPoints;
-        const canvas = h('canvas', 'fx-sp');
-        const row = h('div', 'fx-i', h('b', null, reverse ? `1 ${symbol} =` : symbol), h('span', 'fx-v', reverse ? `${fmtNum(last)} ${base}` : fmtNum(last)), change, canvas);
-        const pairSources = [base, symbol].filter((currency) => sourceFor.has(currency) && sourceFor.get(currency) !== 'USD')
-          .map((currency) => `${sourceFor.get(currency)} · ${observationDateFor.get(currency) || ''}`);
-        const source = points.length ? [...new Set(pairSources)].join(' + ') : '';
-        if (source) sources.add(source);
-        row.title = source || (failures.has(base) || failures.has(symbol) ? 'Provider disabled or pair unavailable' : 'No rate data');
-        if (values.length > 1) requestAnimationFrame(() => sparkLine(canvas, values, last >= values[0] ? '#22c55e' : '#ef4444'));
-        rows.push(row);
-      }
-      if (!alive) return false;
-      list.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.ratesUnavailable'))]));
-      subtitle.textContent = [...sources].join(' | ') || '';
       return !retryNeeded;
     });
     return { update: load, destroy() { alive = false; } };
