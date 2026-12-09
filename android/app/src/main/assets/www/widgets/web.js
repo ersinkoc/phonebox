@@ -1,6 +1,6 @@
 import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
-import { cached, cachedDaily, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
+import { cached, cachedDaily, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
 
 // ---------------------------------------------------------------- the internet
 W.hackernews = {
@@ -253,6 +253,7 @@ W.exchange = {
       const series = new Map();
       const sourceFor = new Map();
       const failures = new Set();
+      let retryNeeded = false;
       const usdMap = new Map();
       series.set('USD', usdMap);
       sourceFor.set('USD', 'USD');
@@ -265,6 +266,7 @@ W.exchange = {
           const url = `https://api.frankfurter.dev/v1/${fromDate}..?base=USD&symbols=${ordinary.join(',')}`;
           const data = await cached(`fx:USD:${ordinary.sort().join(',')}`, url, 60 * 60_000);
           if (!alive) return false;
+          if (!fresh(data)) retryNeeded = true;
           const dates = Object.keys(data?.rates || {}).sort();
           for (const currency of ordinary) {
             const map = new Map();
@@ -273,36 +275,39 @@ W.exchange = {
               if (Number.isFinite(unitsPerUsd) && unitsPerUsd > 0) map.set(date, 1 / unitsPerUsd);
             }
             if (map.size) { series.set(currency, map); sourceFor.set(currency, 'ECB'); }
-            else failures.add(currency);
+            else { failures.add(currency); retryNeeded = true; }
           }
-        } catch (_) { ordinary.forEach((currency) => failures.add(currency)); }
+        } catch (_) { ordinary.forEach((currency) => failures.add(currency)); retryNeeded = true; }
       }
 
       if (currencies.includes('RUB') && useCbr) {
         try {
           const history = await cbrSeries('USD');
           if (!alive) return false;
+          if (!dailyFresh('fx:cbr:directory') || !dailyFresh('fx:cbr:USD')) retryNeeded = true;
           const map = toMap((history || []).map((p) => ({ date: p.date, rate: 1 / p.rate })));
-          if (map.size) { series.set('RUB', map); sourceFor.set('RUB', 'CBR'); } else failures.add('RUB');
-        } catch (_) { failures.add('RUB'); }
+          if (map.size) { series.set('RUB', map); sourceFor.set('RUB', 'CBR'); } else { failures.add('RUB'); retryNeeded = true; }
+        } catch (_) { failures.add('RUB'); retryNeeded = true; }
       } else if (currencies.includes('RUB')) failures.add('RUB');
 
       if (currencies.includes('ARS') && useBcra) {
         try {
           const history = await bcraSeries();
           if (!alive) return false;
+          if (!dailyFresh('fx:bcra:USD')) retryNeeded = true;
           const map = toMap(history.map((p) => ({ date: p.date, rate: 1 / p.rate })));
-          if (map.size) { series.set('ARS', map); sourceFor.set('ARS', 'BCRA'); } else failures.add('ARS');
-        } catch (_) { failures.add('ARS'); }
+          if (map.size) { series.set('ARS', map); sourceFor.set('ARS', 'BCRA'); } else { failures.add('ARS'); retryNeeded = true; }
+        } catch (_) { failures.add('ARS'); retryNeeded = true; }
       } else if (currencies.includes('ARS')) failures.add('ARS');
 
       if (currencies.includes('COP') && useBanrep) {
         try {
           const history = await banrepSeries();
           if (!alive) return false;
+          if (!dailyFresh('fx:banrep:TRM')) retryNeeded = true;
           const map = toMap(history.map((p) => ({ date: p.date, rate: 1 / p.rate })));
-          if (map.size) { series.set('COP', map); sourceFor.set('COP', 'TRM'); } else failures.add('COP');
-        } catch (_) { failures.add('COP'); }
+          if (map.size) { series.set('COP', map); sourceFor.set('COP', 'TRM'); } else { failures.add('COP'); retryNeeded = true; }
+        } catch (_) { failures.add('COP'); retryNeeded = true; }
       } else if (currencies.includes('COP')) failures.add('COP');
 
       const allDates = [...new Set([...series.values()].flatMap((map) => [...map.keys()]))].sort();
@@ -353,7 +358,7 @@ W.exchange = {
       if (!alive) return false;
       list.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.ratesUnavailable'))]));
       subtitle.textContent = [...sources.entries()].map(([name, date]) => `${name} · ${date}`).join(' | ') || '';
-      return rows.some((row) => row.querySelector('.fx-v')?.textContent !== '—');
+      return !retryNeeded;
     });
     return { update: load, destroy() { alive = false; } };
   },
