@@ -2048,8 +2048,18 @@ internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontW
         using var doc = JsonDocument.ParseValue(ref reader);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) return null;
-        string? Text(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-        int? Weight(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d)
+        // matched as the rest of the file is (case-insensitive in config.json), the last of repeated keys winning
+        var comparison = options.PropertyNameCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        bool Find(string name, out JsonElement found)
+        {
+            found = default;
+            var any = false;
+            foreach (var p in root.EnumerateObject())
+                if (string.Equals(p.Name, name, comparison)) { found = p.Value; any = true; }
+            return any;
+        }
+        string? Text(string name) => Find(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        int? Weight(string name) => Find(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d)
             && double.IsFinite(d) ? (int)Math.Round(Math.Clamp(d, -1e6, 1e6)) : null;
         return new CustomFontWeightsConfig { Rev = Text("rev"), Normal = Weight("normal"), Bold = Weight("bold") };
     }

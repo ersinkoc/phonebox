@@ -431,6 +431,16 @@ public class ConfigTests
     }
 
     [Fact]
+    public void CustomFontWeightsAreReadWhateverTheCaseOfTheirKeys()
+    {
+        var w = Load("""{ "display": { "customFontWeights": { "Rev": "7", "NORMAL": 500, "Bold": 800, "bold": 850 } } }""").Display.CustomFontWeights;
+        Assert.NotNull(w);
+        Assert.Equal("7", w!.Rev);
+        Assert.Equal(500, w.Normal);
+        Assert.Equal(850, w.Bold); // the last of repeated keys
+    }
+
+    [Fact]
     public void DisplayApprovalSoundIsOffUntilTurnedOn()
     {
         Assert.False(Load("{}").Display.ApprovalSound);
