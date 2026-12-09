@@ -121,6 +121,7 @@ W.exchange = {
     const useBcra = o.bcra === true;
     const useBanrep = o.banrep === true;
     const reverse = o.reverse === true;
+    let alive = true;
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
     const subtitle = h('span', 'w-sub', '');
     box.append(h('div', 'w-title', h('span', null, reverse ? '' : `1 ${base}`), reverse ? h('span', 'fx-reverse', '⇆') : null, subtitle), list);
@@ -172,6 +173,7 @@ W.exchange = {
     const cbrSeries = async (currency) => {
       const { fromDate, toDate } = dateRange();
       const ids = await cbrIds();
+      if (!alive) return null;
       const id = ids[currency];
       if (!id) throw new Error(`CBR has no ISO mapping for ${currency}`);
       const url = `https://www.cbr.ru/scripts/XML_dynamic.asp?date_req1=${encodeURIComponent(cbrDate(fromDate))}&date_req2=${encodeURIComponent(cbrDate(toDate))}&VAL_NM_RQ=${encodeURIComponent(id)}`;
@@ -246,6 +248,7 @@ W.exchange = {
     };
 
     const load = every(60 * 60_000, async () => {
+      if (!alive) return false;
       const currencies = [...new Set([base, ...syms])];
       const series = new Map();
       const sourceFor = new Map();
@@ -261,6 +264,7 @@ W.exchange = {
           const { fromDate } = dateRange();
           const url = `https://api.frankfurter.dev/v1/${fromDate}..?base=USD&symbols=${ordinary.join(',')}`;
           const data = await cached(`fx:USD:${ordinary.sort().join(',')}`, url, 60 * 60_000);
+          if (!alive) return false;
           const dates = Object.keys(data?.rates || {}).sort();
           for (const currency of ordinary) {
             const map = new Map();
@@ -276,21 +280,27 @@ W.exchange = {
 
       if (currencies.includes('RUB') && useCbr) {
         try {
-          const map = toMap((await cbrSeries('USD')).map((p) => ({ date: p.date, rate: 1 / p.rate })));
+          const history = await cbrSeries('USD');
+          if (!alive) return false;
+          const map = toMap((history || []).map((p) => ({ date: p.date, rate: 1 / p.rate })));
           if (map.size) { series.set('RUB', map); sourceFor.set('RUB', 'CBR'); } else failures.add('RUB');
         } catch (_) { failures.add('RUB'); }
       } else if (currencies.includes('RUB')) failures.add('RUB');
 
       if (currencies.includes('ARS') && useBcra) {
         try {
-          const map = toMap((await bcraSeries()).map((p) => ({ date: p.date, rate: 1 / p.rate })));
+          const history = await bcraSeries();
+          if (!alive) return false;
+          const map = toMap(history.map((p) => ({ date: p.date, rate: 1 / p.rate })));
           if (map.size) { series.set('ARS', map); sourceFor.set('ARS', 'BCRA'); } else failures.add('ARS');
         } catch (_) { failures.add('ARS'); }
       } else if (currencies.includes('ARS')) failures.add('ARS');
 
       if (currencies.includes('COP') && useBanrep) {
         try {
-          const map = toMap((await banrepSeries()).map((p) => ({ date: p.date, rate: 1 / p.rate })));
+          const history = await banrepSeries();
+          if (!alive) return false;
+          const map = toMap(history.map((p) => ({ date: p.date, rate: 1 / p.rate })));
           if (map.size) { series.set('COP', map); sourceFor.set('COP', 'TRM'); } else failures.add('COP');
         } catch (_) { failures.add('COP'); }
       } else if (currencies.includes('COP')) failures.add('COP');
@@ -340,11 +350,12 @@ W.exchange = {
         if (values.length > 1) requestAnimationFrame(() => sparkLine(canvas, values, last >= values[0] ? '#22c55e' : '#ef4444'));
         rows.push(row);
       }
+      if (!alive) return false;
       list.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.ratesUnavailable'))]));
       subtitle.textContent = [...sources.entries()].map(([name, date]) => `${name} · ${date}`).join(' | ') || '';
       return rows.some((row) => row.querySelector('.fx-v')?.textContent !== '—');
     });
-    return { update: load };
+    return { update: load, destroy() { alive = false; } };
   },
 };
 
