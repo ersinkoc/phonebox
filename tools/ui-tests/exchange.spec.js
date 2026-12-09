@@ -28,6 +28,24 @@ test('exchange shows a change only when both rates are available', async ({ page
 });
 
 
+test('all unavailable rate sources restore the Rates unavailable empty state', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'rates-unavailable', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'EUR', symbols: ['USD'] } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, config);
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({ status: 503, body: 'offline' }));
+  await page.goto('/panel/');
+  await expect(page.locator('[data-id="rates-unavailable"] .empty')).toContainText('Rates unavailable');
+  await expect(page.locator('[data-id="rates-unavailable"] .fx-i')).toHaveCount(0);
+});
+
 test('BCRA history is used for ARS only when its setting is enabled', async ({ page }) => {
   const config = JSON.stringify({
     night: { enabled: false }, rules: [], shortcuts: [],
@@ -59,6 +77,27 @@ test('BCRA history is used for ARS only when its setting is enabled', async ({ p
   await page.reload();
   await expect(page.locator('[data-id="bcra-test"] .fx-v')).toHaveText('1,470');
   expect(requests).toBe(1);
+});
+
+test('BCRA rejects a response row without the requested USD quote', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'bcra-missing-usd', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'USD', symbols: ['ARS'], bcra: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, config);
+  await page.route('https://api.bcra.gob.ar/**', route => route.fulfill({
+    json: { status: 200, results: [
+      { fecha: '2026-11-13', detalle: [{ codigoMoneda: 'EUR', tipoCotizacion: 9999 }] },
+    ] },
+  }));
+  await page.goto('/panel/');
+  await expect(page.locator('[data-id="bcra-missing-usd"] .fx-v')).toHaveText('—');
 });
 
 test('central-bank providers make no request while their switches are off', async ({ page }) => {
