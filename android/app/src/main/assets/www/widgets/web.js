@@ -186,6 +186,7 @@ W.exchange = {
         const details = day.detalle || [];
         // /Cotizaciones/USD identifies the requested USD quote; tipoCotizacion is ARS per USD.
         const detail = details.find((x) => String(x.codigoMoneda || '').toUpperCase() === 'USD');
+        if (!detail) throw new Error('BCRA USD quote is missing');
         // Cotizaciones/USD reports ARS per USD in tipoCotizacion.
         const rate = currency === 'ARS' ? number(detail?.tipoCotizacion) : number(detail?.tipoPase);
         return { date: day.fecha, rate };
