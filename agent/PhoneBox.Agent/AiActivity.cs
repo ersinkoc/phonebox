@@ -206,7 +206,12 @@ public static partial class AiActivity
             return Results.Json(new { installed = targets.Any(t => t.Installed), path = string.Join(", ", targets.Where(t => t.Installed).Select(t => t.Path)) });
         });
         app.MapPost("/api/pet/hook", (ConfigStore cfg) => ClaudeHook.ConfigurePetAll(true, port, cfg.Get().Claude.ExtraCredentialDirs) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
-        app.MapDelete("/api/pet/hook", (ConfigStore cfg) => ClaudeHook.ConfigurePetAll(false, port, cfg.Get().Claude.ExtraCredentialDirs) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+        app.MapDelete("/api/pet/hook", (ConfigStore cfg) =>
+        {
+            if (ClaudeHook.ConfigurePetAll(false, port, cfg.Get().Claude.ExtraCredentialDirs) is { } err) return Results.BadRequest(new { error = err });
+            Clear();   // an old activity must not linger on the rows after the hooks are gone
+            return Results.Ok();
+        });
     }
 
     private static string? Str(JsonElement e, string name) =>
