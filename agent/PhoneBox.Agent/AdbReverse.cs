@@ -148,6 +148,21 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
         async Task DelayNextRoundAsync() => await Task.Delay(PollInterval, rounds.Token);
 
+        bool TryFindAdb(out string? adbExe)
+        {
+            try
+            {
+                adbExe = FindAdb(cfg.Get().AdbPath);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                adbExe = null;
+                Report($"adb error: {ex.Message}");
+                return false;
+            }
+        }
+
         try
         {
             while (!ct.IsCancellationRequested && !_stopping)
@@ -169,7 +184,14 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                     continue;
                 }
 
-                if (FindAdb(cfg.Get().AdbPath) is null)
+                if (!TryFindAdb(out var preflightAdb))
+                {
+                    await CloseTrackerAsync();
+                    await DelayNextRoundAsync();
+                    continue;
+                }
+
+                if (preflightAdb is null)
                 {
                     await CloseTrackerAsync();
                     await RunRoundAsync(prelisted: null);
@@ -193,8 +215,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                         {
                             if (_stopping) return;
                             if (_restarted) { _restarted = false; log.LogWarning("adb server still does not answer after the restart"); }
-                            var adbExe = FindAdb(cfg.Get().AdbPath);
-                            if (adbExe is not null && RestartDue(Environment.TickCount64))
+                            if (TryFindAdb(out var adbExe) && adbExe is not null && RestartDue(Environment.TickCount64))
                                 await RestartAdbServerAsync(adbExe, rounds.Token);
                             Report($"adb error: {ex.Message}");
                         }
@@ -1100,7 +1121,12 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             {
                 // A phone unplugged and plugged in again between two rounds keeps its serial but loses its rule (adb binds
                 // reverse rules to the connection). adb gives each connection a new transport id: a new one means set it again.
-                transports ??= await Transports(adb, ct);
+                if (transports is null)
+                {
+                    var found = await Transports(adb, ct);
+                    transports = found.Map;
+                    if (found.TimedOut) keepTracker = false;
+                }
                 // no id on record (adb could not say when the rule was set): set it once more to have one
                 if (transports.TryGetValue(d, out var now) && (!_transport.TryGetValue(d, out var then) || now != then))
                 {
@@ -1344,7 +1370,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     }
 
     /// <summary>serial -> transport id from "adb devices -l" (adb 1.0.40 and later); empty when adb does not say.</summary>
-    private static async Task<Dictionary<string, string>> Transports(string adb, CancellationToken ct)
+    private static async Task<(Dictionary<string, string> Map, bool TimedOut)> Transports(string adb, CancellationToken ct)
     {
         var map = new Dictionary<string, string>();
         try
@@ -1356,8 +1382,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                     map[parts[0]] = id["transport_id:".Length..];
             }
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException) { }
-        return map;
+        catch (IOException) { }
+        catch (TimeoutException) { return (map, true); }
+        return (map, false);
     }
 
     internal static Task<string> Adb(string adb, string args, CancellationToken ct, bool anyExit = false) =>

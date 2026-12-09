@@ -190,24 +190,35 @@ public sealed class AdbTrackDevicesTests : IDisposable
             await SendHandshakeAsync(healthy, "");
             Assert.DoesNotContain("kill-server", Calls());
 
-            var stalled = new List<TcpClient>();
+            var budget = Stopwatch.StartNew();
+            var limit = TimeSpan.FromSeconds(10);
+            TcpClient? currentStalled = null;
             try
             {
-                TcpClient recovered;
-                while (true)
+                TcpClient? recovered = null;
+                var stalledCount = 0;
+                while (budget.Elapsed < limit)
                 {
-                    var client = await AcceptTrackerAsync(listener);
+                    var remaining = limit - budget.Elapsed;
+                    if (remaining <= TimeSpan.Zero) break;
+                    TcpClient client;
+                    try { client = await AcceptTrackerAsync(listener, timeout: remaining); }
+                    catch (OperationCanceledException) { break; }
+                    currentStalled?.Dispose();
+                    currentStalled = null;
                     if (Calls().Contains("kill-server"))
                     {
                         recovered = client;
                         break;
                     }
-                    stalled.Add(client);
+                    currentStalled = client;
+                    stalledCount++;
                 }
+                if (recovered is null) Assert.Fail($"kill-server was not observed after {stalledCount} stalled trackers");
 
                 using var recoveredTracker = recovered;
                 await SendHandshakeAsync(recoveredTracker, "FAKE1\tdevice\n");
-                Assert.True(stalled.Count >= 2);
+                Assert.True(stalledCount >= 2);
                 await WaitUntilAsync(() => log.Lines.Contains("adb error: ADB track-devices handshake timed out")
                     && Calls().Contains("-s FAKE1 reverse tcp:8765 tcp:8765")
                     && adb.Connected);
@@ -216,7 +227,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
             }
             finally
             {
-                foreach (var client in stalled) client.Dispose();
+                currentStalled?.Dispose();
             }
         });
     }
@@ -332,6 +343,28 @@ public sealed class AdbTrackDevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task ALegacyTransportTimeoutDropsTheTrackerAndReconnectsAfterRecovery()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([], sdk: 23);
+        var hang = Path.Combine(_dir, "hang-devices-l");
+        File.WriteAllText(hang, "");
+        using var adb = Agent(fake, Endpoint(listener));
+        using var stopping = new CancellationTokenSource();
+        await adb.StartAsync(stopping.Token);
+        using var first = await AcceptTrackerAsync(listener);
+        await SendHandshakeAsync(first, "FAKE1\tdevice\n");
+
+        await WaitUntilAsync(listener.Pending, TimeSpan.FromSeconds(20));
+        File.Delete(hang);
+        using var second = await AcceptTrackerAsync(listener);
+        await SendHandshakeAsync(second, "FAKE1\tdevice\n");
+        await WaitUntilAsync(() => Calls().Count(call => call == "devices -l") >= 2);
+        Assert.DoesNotContain("devices", Calls());
+        await StopAsync(adb, stopping);
+    }
+
+    [Fact]
     public async Task SessionEndingDuringAPassClosesTheTrackerAndKeepsWaiting()
     {
         using var listener = Listen();
@@ -440,7 +473,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
         };
     }
 
-    private string FakeAdb(string[] devices)
+    private string FakeAdb(string[] devices, int sdk = 30)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -448,8 +481,9 @@ public sealed class AdbTrackDevicesTests : IDisposable
             File.WriteAllText(cmd, string.Join("\r\n",
                 "@echo off",
                 ">>\"%~dp0calls.log\" echo %*",
+                "if \"%1\"==\"devices\" if \"%2\"==\"-l\" if exist \"%~dp0hang-devices-l\" ping -n 31 127.0.0.1 >nul",
                 "if \"%1\"==\"devices\" (echo List of devices attached" + string.Concat(devices.Select(d => "& echo " + d + "\tdevice")) + "& exit /b 0)",
-                "if \"%4\"==\"getprop\" (echo 30& exit /b 0)",
+                $"if \"%4\"==\"getprop\" (echo {sdk}& exit /b 0)",
                 "if \"%2\"==\"FAKE1\" if \"%4\"==\"settings\" if \"%5\"==\"put\" if exist \"%~dp0hang-restore-FAKE1\" ping -n 31 127.0.0.1 >nul",
                 "if \"%3\"==\"reverse\" if \"%4\"==\"--list\" (if exist \"%~dp0hang\" ping -n 31 127.0.0.1 >nul& exit /b 0)",
                 "if \"%4\"==\"pm\" (echo package:/data/app/base.apk& exit /b 0)",
@@ -461,8 +495,9 @@ public sealed class AdbTrackDevicesTests : IDisposable
         File.WriteAllText(sh, string.Join("\n",
             "#!/bin/sh",
             "echo \"$*\" >> \"$(dirname \"$0\")/calls.log\"",
+            "if [ \"$1\" = devices ] && [ \"$2\" = -l ] && [ -e \"$(dirname \"$0\")/hang-devices-l\" ]; then sleep 30; fi",
             "if [ \"$1\" = devices ]; then printf 'List of devices attached\\n" + string.Concat(devices.Select(d => d + "\\tdevice\\n")) + "'; exit 0; fi",
-            "if [ \"$4\" = getprop ]; then echo 30; exit 0; fi",
+            $"if [ \"$4\" = getprop ]; then echo {sdk}; exit 0; fi",
             "if [ \"$2\" = FAKE1 ] && [ \"$4\" = settings ] && [ \"$5\" = put ] && [ -e \"$(dirname \"$0\")/hang-restore-FAKE1\" ]; then sleep 30; fi",
             "if [ \"$3\" = reverse ] && [ \"$4\" = --list ]; then if [ -e \"$(dirname \"$0\")/hang\" ]; then sleep 30; fi; exit 0; fi",
             "if [ \"$4\" = pm ]; then echo package:/data/app/base.apk; exit 0; fi",
@@ -495,19 +530,29 @@ public sealed class AdbTrackDevicesTests : IDisposable
 
     private static IPEndPoint Endpoint(TcpListener listener) => (IPEndPoint)listener.LocalEndpoint;
 
-    private static async Task<TcpClient> AcceptTrackerAsync(TcpListener listener, bool readRequest = true)
+    private static async Task<TcpClient> AcceptTrackerAsync(TcpListener listener, bool readRequest = true,
+        TimeSpan? timeout = null)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var client = await listener.AcceptTcpClientAsync(timeout.Token);
-        if (readRequest) _ = await ReadRequestAsync(client);
-        return client;
+        using var deadline = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(5));
+        var client = await listener.AcceptTcpClientAsync(deadline.Token);
+        try
+        {
+            if (readRequest) _ = await ReadRequestAsync(client, deadline.Token);
+            return client;
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
     }
 
-    private static async Task<NetworkStream> ReadRequestAsync(TcpClient client)
+    private static async Task<NetworkStream> ReadRequestAsync(TcpClient client, CancellationToken ct = default)
     {
         var stream = client.GetStream();
         var request = new byte[22];
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
         await stream.ReadExactlyAsync(request, timeout.Token);
         Assert.Equal("0012host:track-devices", Encoding.ASCII.GetString(request));
         return stream;
