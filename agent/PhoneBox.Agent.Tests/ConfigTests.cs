@@ -488,6 +488,21 @@ public class ConfigTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData("{}", "default", "default")]
+    [InlineData("""{"display":{"finishVibrationPattern":"single","finishVibrationStrength":"soft"}}""", "single", "soft")]
+    [InlineData("""{"display":{"finishVibrationPattern":"long","finishVibrationStrength":"strong"}}""", "long", "strong")]
+    [InlineData("""{"display":{"finishVibrationPattern":"unknown","finishVibrationStrength":"medium"}}""", "default", "medium")]
+    [InlineData("""{"display":{"finishVibrationPattern":{},"finishVibrationStrength":35,"vibrate":false}}""", "default", "default")]
+    public void FinishVibrationUsesKnownOptionsOrDefaults(string json, string pattern, string strength)
+    {
+        var display = Load(json).Display;
+        Assert.Equal(pattern, display.FinishVibrationPattern);
+        Assert.Equal(strength, display.FinishVibrationStrength);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        Assert.Equal(display.Vibrate, JsonSerializer.Deserialize<AgentConfig>(stream, ConfigStore.ReadOpts)!.Display.Vibrate);
+    }
+
     // #1164: how long the finished-session message stays; 0 keeps it until it is tapped
     [Theory]
     [InlineData("10", 10)]

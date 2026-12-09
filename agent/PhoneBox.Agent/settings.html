@@ -1002,6 +1002,24 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <select data-bind="display.hour12" data-type="hour12"><option value="false" data-i18n="s.display.h24">24-hour (14:05)</option><option value="true" data-i18n="s.display.h12">12-hour (2:05 PM)</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select></div>
         <label class="check"><input type="checkbox" data-bind="display.showSeconds"> <span data-i18n="s.display.showSeconds">Show seconds on the clock</span></label>
         <label class="check"><input type="checkbox" data-bind="display.vibrate"> <span data-i18n="s.display.vibrate">Vibrate when a session finishes or needs input</span></label>
+        <div class="field" style="max-width:420px">
+          <label for="finishVibrationPattern" data-i18n="s.display.finishVibrationPattern">Completion vibration pattern</label>
+          <select id="finishVibrationPattern" data-bind="display.finishVibrationPattern">
+            <option value="default" data-i18n="s.display.theme.default">Default</option>
+            <option value="single" data-i18n="s.display.finishVibrationSingle">Single pulse</option>
+            <option value="long" data-i18n="s.display.finishVibrationLong">Long pulse</option>
+          </select>
+        </div>
+        <div class="field" style="max-width:420px">
+          <label for="finishVibrationStrength" data-i18n="s.display.finishVibrationStrength">Completion vibration strength</label>
+          <select id="finishVibrationStrength" data-bind="display.finishVibrationStrength" aria-describedby="finishVibrationHint">
+            <option value="default" data-i18n="s.display.theme.default">Default</option>
+            <option value="soft">35%</option>
+            <option value="medium">65%</option>
+            <option value="strong">100%</option>
+          </select>
+          <span class="hint" id="finishVibrationHint" data-i18n="s.display.finishVibrationHint">Adjustable strength requires a compatible Android phone.</span>
+        </div>
         <label class="check"><input type="checkbox" data-bind="display.finishToast"> <span data-i18n="s.display.finishToast">Show a message when a session finishes</span></label>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.finishToastSec">How long the finished message stays (seconds)</label>
           <select data-bind="display.finishToastSec" data-type="int"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="0" data-i18n="s.display.finishToastSec.tap">Until tapped</option></select></div>
@@ -1405,8 +1423,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zh-Hant.js"></script>
 <script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
+<script src="../panel/locale-zz-finish-vibration.js"></script>
 <script src="../panel/locale-zz-network-scale.js"></script>
 <script src="../panel/locale-zz-pixel-shift.js"></script>
+<script src="../panel/locale-zz-artwork-fit.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
@@ -1473,6 +1493,7 @@ const ICONS = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  pause: '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>',
   'alarm-clock': '<path d="M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M6.38 18.7 4 21"/><path d="M17.64 18.67 20 21"/>',
   'app-window': '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/>',
   'arrow-left-right': '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
@@ -1494,6 +1515,8 @@ const ICONS = {
   'circle-check': '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0"/><path d="m9 12 2 2 4-4"/>',
   'circle-dot': '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
   mic: '<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>',
+  monitor: '<path d="M2 3h20v14H2zM8 21h8M12 17v4"/>',
+  hourglass: '<path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
   'circle-x': '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
   'clapperboard': '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   'clock': '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0"/><path d="M12 6L12 12L16 14"/>',
@@ -1674,6 +1697,10 @@ const PRESETS = [
 
 let cfg = null;        // settings being edited
 let saved = '';        // last saved JSON (dirty check)
+// the pictures replaced or removed since the last save (or since the page was opened): page id ('' for the wallpaper) -> the picture it
+// had, or null. They are saved at once, so Revert has to send them back.
+const picsBefore = new Map();
+let picBusy = Promise.resolve(); // picture changes, Save and Revert run one at a time
 const pagePics = new Map(); // page id -> { url, shown, refresh }: a page's own picture, for the preview and the thumbnail
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
@@ -1700,7 +1727,7 @@ function changed() {
   if (page) fitLandscapeFallbacks(page);
   const dirty = JSON.stringify(cfg) !== saved;
   $('save').disabled = !dirty;
-  $('revert').disabled = !dirty;
+  $('revert').disabled = !dirty && !picsBefore.size;
   $('hdr').classList.toggle('is-dirty', dirty);
   $('json').value = JSON.stringify(cfg, null, 2);
   refreshIndexStatus();
@@ -4065,7 +4092,9 @@ for (const id of ['phoneMicSetup']) {
       const r = await (await fetch(b.dataset.setup, { method: 'POST' })).json();
       out.textContent = r.message;
       // reloaded only when nothing was changed while Set up ran: those edits stay, and saving them reports the conflict
-      if (r.ok && JSON.stringify(cfg) === saved) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
+      if (r.ok) await queuePicture(async () => {
+        if (JSON.stringify(cfg) === saved) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
+      });
     } catch (_) { out.textContent = t('s.phoneMic.setupFailed'); }
     b.disabled = false;
   };
@@ -5957,6 +5986,7 @@ function fillDefaults() {
   cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: DEFAULT_PROVIDERS, rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
+    finishVibrationPattern: 'default', finishVibrationStrength: 'default',
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
@@ -6006,7 +6036,9 @@ function save() {
   if (saving) return saving;
   const btn = $('save');
   btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
-  saving = doSave().finally(() => {
+  // in the pictures' queue until the settings are read again: a picture change moves the settings version, and a Revert
+  // in between would be half undone by that read
+  saving = queuePicture(doSave).finally(() => {
     saving = null;
     btn.classList.remove('busy'); btn.removeAttribute('aria-busy');
   });
@@ -6030,13 +6062,15 @@ async function doSave() {
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || t('s.couldNotSave'), true); return false; }
+  picsBefore.clear(); // only a save keeps the new pictures: Phone mic's Set up reads the settings again too
   await load({ keepView: true }); // the settings were just read again: the same field stays under the pointer
   toast(t('s.savedToast'));
   return true;
 }
 
 $('save').onclick = save;
-$('revert').onclick = () => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
+// one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
+$('revert').onclick = () => queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
@@ -6295,6 +6329,33 @@ $('workBuddyAlwaysClear').onclick = () => forgetWorkBuddyAlways(null);
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.
 let wallpaperRefresh = 0, wallpaperShown = null;
+const queuePicture = (job) => (picBusy = picBusy.then(job).catch((err) => toast(err.message, true)));
+// the picture the agent has now, read before it is replaced or removed; when it can't be read nothing is changed
+async function pictureNow(id) {
+  const res = await fetch('/api/wallpaper?' + (id ? 'page=' + encodeURIComponent(id) + '&' : '') + 'v=' + Date.now(), { cache: 'no-store' });
+  if (res.ok) return res.blob();
+  if (res.status === 404) return null;
+  throw new Error(t('s.k.uploadFailed'));
+}
+function pictureChanged(id, before) {
+  if (!picsBefore.has(id)) picsBefore.set(id, before);
+  changed(); // Revert can be pressed now
+}
+// Revert: each picture goes back to what it was. One that fails is kept, so Revert can be pressed again.
+async function restorePictures() {
+  for (const [id, before] of [...picsBefore]) {
+    const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
+    try {
+      const res = await fetch('/api/settings/wallpaper' + (id ? '?page=' + encodeURIComponent(id) : ''), { method: before ? 'POST' : 'DELETE', headers, body: before });
+      const j = await res.json().catch(() => ({}));
+      if (j.version) cfgVersion = j.version;
+      if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
+      picsBefore.delete(id);
+    } catch (err) { toast(err.message, true); }
+    await (id ? refreshPagePicture(id) : refreshWallpaper());
+  }
+  changed();
+}
 async function refreshWallpaper() {
   const img = $('wallpaperPreview');
   const mine = ++wallpaperRefresh;
@@ -6324,8 +6385,10 @@ async function sendWallpaper(method, body, type) {
   if (type) headers['Content-Type'] = type;
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
   try {
+    const before = await pictureNow('');
     const res = await fetch('/api/settings/wallpaper', { method, headers, body });
     const j = await res.json().catch(() => ({}));
+    if (res.ok || j.version) pictureChanged('', before); // a version: it failed, but the picture may have changed
     // first: a removal that failed still moved the settings version (409 with the new one), and an old one here would
     // make the next upload or removal fail as a conflict
     if (j.version) cfgVersion = j.version;
@@ -6399,14 +6462,14 @@ function pagePictureRow(p) {
   const file = h('input', { type: 'file', accept: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp', style: { display: 'none' }, onchange: (e) => {
     const f = e.target.files[0];
     e.target.value = '';
-    if (f) sendPagePicture(p.id, 'POST', f, f.type);
+    if (f) queuePicture(() => sendPagePicture(p.id, 'POST', f, f.type));
   } });
   return h('div', { id: 'pagePicRow' },
     h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
       entry?.url ? cropThumb(p, entry.url) : null,
       file,
       h('button', { class: 'btn sm', type: 'button', onclick: () => file.click() }, t('s.display.wallpaperUpload')),
-      entry?.url ? h('button', { class: 'btn sm', type: 'button', onclick: () => sendPagePicture(p.id, 'DELETE') }, t('s.k.remove')) : null),
+      entry?.url ? h('button', { class: 'btn sm', type: 'button', onclick: () => queuePicture(() => sendPagePicture(p.id, 'DELETE')) }, t('s.k.remove')) : null),
     h('p', { class: 'hint', style: { margin: '6px 0 0' } }, t('s.js.photoBgImageHint')));
 }
 // The crop of a page's picture or of the wallpaper: which part of it is shown, and how far it is zoomed in. Only these
@@ -6503,8 +6566,10 @@ async function sendPagePicture(id, method, body, type) {
   if (type) headers['Content-Type'] = type;
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
   try {
+    const before = await pictureNow(id);
     const res = await fetch('/api/settings/wallpaper?page=' + encodeURIComponent(id), { method, headers, body });
     const j = await res.json().catch(() => ({}));
+    if (res.ok || j.version) pictureChanged(id, before);
     if (j.version) cfgVersion = j.version; // first, as for the wallpaper: a failed removal can still move the version
     if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
     const entry = pagePics.get(id);
@@ -6527,10 +6592,10 @@ $('wallpaperUpload').onclick = () => $('wallpaperFile').click();
 $('wallpaperFile').onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = '';
-  if (f) sendWallpaper('POST', f, f.type);
+  if (f) queuePicture(() => sendWallpaper('POST', f, f.type));
 };
 $('wallpaperCrop').onclick = () => openCrop($('wallpaperPreview').src, cfg.display.wallpaper, wallpaperScreen(), (c) => setCrop(cfg.display.wallpaper, c), 'wallpaperCrop');
-$('wallpaperRemove').onclick = () => sendWallpaper('DELETE');
+$('wallpaperRemove').onclick = () => queuePicture(() => sendWallpaper('DELETE'));
 refreshWallpaper();
 $('modalClose').onclick = closeModal;
 $('lanPair').onclick = pairOverWifi;

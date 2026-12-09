@@ -44,7 +44,7 @@ if (!args.Contains("--config")) AppPaths.EnsureConfig();
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
 var configDir = Path.GetDirectoryName(configPath) ?? AppPaths.ConfigDir;
 AppPaths.RestrictConfig(configPath);
-var configStore = new ConfigStore(configPath);
+var configStore = new ConfigStore(configPath, ConfigStore.DefaultStatInterval);
 configStore.PersistGenerated(); // keep the Wi-Fi token stable across restarts
 var lanCfg = configStore.Get().Lan;
 // a port Windows reserves or another program holds would stop the whole agent when it starts listening: Wi-Fi stays off
@@ -465,7 +465,7 @@ app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Re
 // The version lets the settings page save only over what it loaded (X-Config-Version, see ConfigStore.Save).
 app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res) =>
 {
-    var config = cfg.Get();
+    var (config, version) = cfg.GetLive();
     var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
     // Only a same-origin browser fetch from the desktop settings page gets the keys and tokens (see SettingsSecrets).
     if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
@@ -477,7 +477,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
     OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
     TrelloConfig.Redact(settings); // and the Trello key and token: "keySet" and "tokenSet" instead
-    res.Headers["X-Config-Version"] = cfg.Version.ToString();
+    res.Headers["X-Config-Version"] = version.ToString(CultureInfo.InvariantCulture);
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
 
@@ -492,16 +492,17 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
+    var current = cfg.GetLive().Config;
     // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
     // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
-    if (SettingsSecrets.Keep(proposed, cfg.Get(), body))
+    if (SettingsSecrets.Keep(proposed, current, body))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
     if (LanKeysShared(body))
         return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
     // the page never has the MQTT password, the Slack token, the Ollama key or the printers' keys and codes: a save without one keeps it
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
-    if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
+    if (ConfigStore.KeepWriteOnly(proposed, current))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // a typed site that cannot be used must not be dropped on save: report it while the user can still fix it
     if (WebsiteConfig.Invalid(proposed?.Websites) is { } siteError)
@@ -1413,11 +1414,11 @@ app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? for
 
 app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures) =>
 {
-    var settings = cfg.Get();
+    var (settings, version) = cfg.GetLive();
     var standby = req.HttpContext.Connection.LocalPort == usb.Port && usb.MatchesPhone(settings.DeviceSerial, req.Headers.Authorization);
     return Results.Json(new
     {
-        version = cfg.Version.ToString(),
+        version = version.ToString(CultureInfo.InvariantCulture),
         config = settings.ToPublic(req.Headers["X-PhoneBox-Device"].ToString(),
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
             pagePicture: pagePictures.Revision, soundRev: sounds.Revision)
@@ -1436,7 +1437,7 @@ app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, Wall
 {
     lock (IconCommit)
     {
-        if (page is not null && !cfg.Get().Pages.Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
+        if (page is not null && !cfg.GetLive().Config.Pages.Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
         if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
         var error = page is null ? wallpaper.Remove() : pagePictures.Remove(page);
         cfg.Touch(); // also when a file stayed: the panel must load whatever is there now
@@ -1834,13 +1835,16 @@ public partial class Program
 
     internal const string UnknownPage = "Unknown page (save it once first)";
 
-    /// <summary>GET /api/wallpaper: the wallpaper, or a saved page's own picture; 404 when there is none.</summary>
+    /// <summary>GET /api/wallpaper: the wallpaper, or a saved page's own picture; 404 when there is none, 503 when there is
+    /// one that can't be read now (the settings page must not take it for none: Revert would delete it).</summary>
     internal static IResult WallpaperFile(WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg,
         HttpResponse res, string? v, string? page)
     {
-        var found = page is null ? wallpaper.Read()
-            : cfg.Get().Pages.Any(p => p.Id == page) ? pagePictures.Read(page) : null;
-        if (found is null) return Results.NotFound();
+        if (page is not null && !cfg.Get().Pages.Any(p => p.Id == page)) return Results.NotFound();
+        var found = page is null ? wallpaper.Read() : pagePictures.Read(page);
+        if (found is null)
+            return (page is null ? wallpaper.Exists() : pagePictures.Exists(page))
+                ? Results.StatusCode(StatusCodes.Status503ServiceUnavailable) : Results.NotFound();
         // kept for good only when these very bytes are the revision asked for (the revision is their hash): an upload
         // between the config and this request must not leave the new picture cached under the old revision's address
         res.Headers.CacheControl = v == WallpaperStore.ContentRevision(found.Value.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture)

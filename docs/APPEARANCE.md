@@ -123,6 +123,8 @@ The screenshots use the web demo's sample data.
 **Darken** (0–90 %, default 45) lays black over it and **Blur** (0–20 px) softens it, so the widgets stay readable
 on a busy photo. The picture is saved as soon as you choose it; Darken and Blur are saved with the other settings.
 Click its thumbnail to choose the **crop**, as for a page's own picture (below); the frame has the shape of the panel.
+**Revert** also brings back the picture you replaced or removed, until you save or reload the settings page; the same
+goes for a page's own picture.
 The widgets' surfaces are translucent, so the wallpaper shows through them; **Content only** or **Flat** lets more of
 it through. While a wallpaper is set, the album-art tint of the background is not drawn.
 

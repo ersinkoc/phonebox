@@ -8,6 +8,13 @@ test('an unknown Settings icon draws the default shape', async ({ page }) => {
   })).toEqual({ name: 'circle-dot', hasPath: true });
 });
 
+test('Settings draws the hourglass, monitor and pause icons', async ({ page }) => {
+  await page.goto('/settings/');
+  const drawings = await page.evaluate(() => [...rich('⏳ 🖥️ ⏸️').querySelectorAll('svg')]
+    .filter(svg => svg.querySelector('path')).map(svg => svg.dataset.icon));
+  expect(drawings).toEqual(['hourglass', 'monitor', 'pause']);
+});
+
 async function editTheme(page) {
   await page.goto('/settings/#general');
   const theme = page.locator('[data-bind="display.theme"]');
