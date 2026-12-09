@@ -355,7 +355,12 @@ W.exchange = {
               const unitsPerUsd = Number(data.rates[date]?.[currency]);
               if (Number.isFinite(unitsPerUsd) && unitsPerUsd > 0) map.set(date, 1 / unitsPerUsd);
             }
-            if (map.size) { series.set(currency, map); sourceFor.set(currency, 'ECB'); observationDateFor.set(currency, [...map.keys()].at(-1)); }
+            if (map.size) {
+              const dates = [...map.keys()];
+              series.set(currency, map);
+              sourceFor.set(currency, 'ECB');
+              observationDateFor.set(currency, dates[dates.length - 1]);
+            }
             else { failures.add(currency); retryNeeded = true; }
           }
         } catch (_) { ordinary.forEach((currency) => failures.add(currency)); retryNeeded = true; }
