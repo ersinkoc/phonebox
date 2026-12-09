@@ -280,6 +280,7 @@ W.exchange = {
           }
         } catch (_) { ordinary.forEach((currency) => failures.add(currency)); retryNeeded = true; }
       }
+      if (!alive) return false;
 
       if (currencies.includes('RUB') && useCbr) {
         try {
@@ -290,6 +291,7 @@ W.exchange = {
           if (map.size) { series.set('RUB', map); sourceFor.set('RUB', 'CBR'); observationDateFor.set('RUB', history[history.length - 1]?.date); } else { failures.add('RUB'); retryNeeded = true; }
         } catch (_) { failures.add('RUB'); retryNeeded = true; }
       } else if (currencies.includes('RUB')) failures.add('RUB');
+      if (!alive) return false;
 
       if (currencies.includes('ARS') && useBcra) {
         try {
@@ -300,6 +302,7 @@ W.exchange = {
           if (map.size) { series.set('ARS', map); sourceFor.set('ARS', 'BCRA'); observationDateFor.set('ARS', history[history.length - 1]?.date); } else { failures.add('ARS'); retryNeeded = true; }
         } catch (_) { failures.add('ARS'); retryNeeded = true; }
       } else if (currencies.includes('ARS')) failures.add('ARS');
+      if (!alive) return false;
 
       if (currencies.includes('COP') && useBanrep) {
         try {
@@ -310,6 +313,7 @@ W.exchange = {
           if (map.size) { series.set('COP', map); sourceFor.set('COP', 'TRM'); observationDateFor.set('COP', history[history.length - 1]?.date); } else { failures.add('COP'); retryNeeded = true; }
         } catch (_) { failures.add('COP'); retryNeeded = true; }
       } else if (currencies.includes('COP')) failures.add('COP');
+      if (!alive) return false;
 
       const allDates = [...new Set([...series.values()].flatMap((map) => [...map.keys()]))].sort();
       const rows = [];
