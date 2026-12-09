@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -73,6 +75,112 @@ public sealed class FontStoreTests : IDisposable
         Assert.False(FontStore.IsVariable(Woff2(0, 47).AsSpan(0, 50)));
     }
 
+    private static byte[] Fixed(float value)
+    {
+        var b = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(b, (int)MathF.Round(value * 65536));
+        return b;
+    }
+
+    /// <summary>An fvar table: its header, then one 20-byte record per axis.</summary>
+    private static byte[] Fvar(params (string Tag, float Min, float Default, float Max)[] axes)
+    {
+        var b = new List<byte> { 0, 1, 0, 0, 0, 16, 0, 2, 0, (byte)axes.Length, 0, 20, 0, 0, 0, 0 };
+        foreach (var (tag, min, normal, max) in axes)
+        {
+            b.AddRange(Tag(tag)); b.AddRange(Fixed(min)); b.AddRange(Fixed(normal)); b.AddRange(Fixed(max));
+            b.AddRange(new byte[4]); // flags, name id
+        }
+        return [.. b];
+    }
+
+    private static byte[] U32(int value)
+    {
+        var b = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(b, value);
+        return b;
+    }
+
+    /// <summary>A TrueType file with real table records: a filler table, then fvar.</summary>
+    private static byte[] TtfWith(byte[] fvar)
+    {
+        var filler = new byte[40];
+        var b = new List<byte> { 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0 };
+        const int data = 12 + 2 * 16;
+        b.AddRange(Tag("cmap")); b.AddRange(new byte[4]); b.AddRange(U32(data)); b.AddRange(U32(filler.Length));
+        b.AddRange(Tag("fvar")); b.AddRange(new byte[4]); b.AddRange(U32(data + filler.Length)); b.AddRange(U32(fvar.Length));
+        b.AddRange(filler); b.AddRange(fvar);
+        return [.. b];
+    }
+
+    /// <summary>A WOFF2 whose packed data is a filler table (under an arbitrary tag) followed by fvar.</summary>
+    private static byte[] Woff2With(byte[] fvar, int fillerLength = 300)
+    {
+        var filler = new byte[fillerLength];
+        Random.Shared.NextBytes(filler);
+        using var ms = new MemoryStream();
+        using (var brotli = new BrotliStream(ms, CompressionLevel.Optimal, leaveOpen: true)) { brotli.Write(filler); brotli.Write(fvar); }
+        var b = new List<byte>(Tag("wOF2")) { 0, 1, 0, 0 };
+        b.AddRange(new byte[4]);
+        b.AddRange([0, 2]);
+        b.AddRange(new byte[48 - b.Count]);
+        b.Add(63); b.AddRange(Tag("zzzz"));
+        b.AddRange([(byte)(0x80 | (fillerLength >> 14)), (byte)(0x80 | ((fillerLength >> 7) & 0x7F)), (byte)(fillerLength & 0x7F)]);
+        b.AddRange([47, (byte)fvar.Length]);
+        b.AddRange(ms.ToArray());
+        return [.. b];
+    }
+
+    [Fact]
+    public void TheWeightAxisIsReadInEveryFormat()
+    {
+        var fvar = Fvar(("wdth", 75, 100, 125), ("wght", 300, 400, 900), ("slnt", -10, 0, 0), ("opsz", 8, 14, 96));
+        var axis = new FontWeightAxis(300, 400, 900);
+        Assert.Equal(axis, FontStore.WeightAxis(TtfWith(fvar)));
+        Assert.Equal(axis, FontStore.WeightAxis(Woff2With(fvar)));
+        // past the first block the decoder hands back
+        Assert.Equal(axis, FontStore.WeightAxis(Woff2With(fvar, fillerLength: 200_000)));
+        Assert.Equal(new FontWeightAxis(62.5f, 400, 700), FontStore.WeightAxis(TtfWith(Fvar(("wght", 62.5f, 400, 700)))));
+    }
+
+    [Fact]
+    public void AFontWithoutAUsableWeightAxisHasNone()
+    {
+        Assert.Null(FontStore.WeightAxis(Ttf("cmap", "glyf")));                                  // not variable
+        Assert.Null(FontStore.WeightAxis(TtfWith(Fvar(("wdth", 75, 100, 125)))));               // varies in width only
+        Assert.Null(FontStore.WeightAxis(TtfWith(Fvar(("wght", 400, 400, 400)))));              // an axis that does not move
+        Assert.Null(FontStore.WeightAxis(TtfWith(Fvar(("wght", 700, 400, 300)))));              // out of order
+        Assert.Null(FontStore.WeightAxis(TtfWith(Fvar(("wght", 0, 400, 2000)))));               // not CSS weights
+        // damaged files are simply without one, and never read past their end
+        var whole = TtfWith(Fvar(("wght", 300, 400, 900)));
+        for (var cut = 0; cut < whole.Length; cut++) Assert.Null(FontStore.WeightAxis(whole.AsSpan(0, cut)));
+        var woff2 = Woff2With(Fvar(("wght", 300, 400, 900)));
+        for (var cut = 0; cut < woff2.Length - 1; cut++) Assert.Null(FontStore.WeightAxis(woff2.AsSpan(0, cut)));
+        Assert.True(FontStore.IsVariable(woff2));
+        Array.Fill(woff2, (byte)0xFF, 48 + 10, woff2.Length - 48 - 10); // not Brotli
+        Assert.Null(FontStore.WeightAxis(woff2));
+    }
+
+    [Fact]
+    public void TheWeightAxisIsPublishedWithTheFont()
+    {
+        var store = new FontStore(_dir);
+        Assert.Null(store.Save(TtfWith(Fvar(("wght", 300, 400, 900)))));
+        var info = store.Info()!.Value;
+        Assert.True(info.Variable);
+        Assert.Equal(new FontWeightAxis(300, 400, 900), info.Weight);
+        var weight = JsonSerializer.SerializeToElement(new AgentConfig().ToPublic(customFont: info), ConfigStore.WriteOpts)
+            .GetProperty("customFont").GetProperty("weight");
+        Assert.Equal(300, weight.GetProperty("min").GetDouble());
+        Assert.Equal(400, weight.GetProperty("default").GetDouble());
+        Assert.Equal(900, weight.GetProperty("max").GetDouble());
+
+        Assert.Null(store.Save(Ttf("cmap")));
+        var plain = JsonSerializer.SerializeToElement(new AgentConfig().ToPublic(customFont: store.Info()), ConfigStore.WriteOpts)
+            .GetProperty("customFont");
+        Assert.False(plain.TryGetProperty("weight", out var none) && none.ValueKind != JsonValueKind.Null);
+    }
+
     [Fact]
     public void TheFormatComesFromTheBytes()
     {
@@ -139,7 +247,7 @@ public sealed class FontStoreTests : IDisposable
         var without = JsonSerializer.SerializeToElement(config.ToPublic(), ConfigStore.WriteOpts);
         Assert.False(without.TryGetProperty("customFont", out var none) && none.ValueKind != JsonValueKind.Null);
 
-        var with = JsonSerializer.SerializeToElement(config.ToPublic(customFont: (long.MinValue + 1, true)), ConfigStore.WriteOpts)
+        var with = JsonSerializer.SerializeToElement(config.ToPublic(customFont: new FontInfo(long.MinValue + 1, true)), ConfigStore.WriteOpts)
             .GetProperty("customFont");
         Assert.Equal((long.MinValue + 1).ToString(), with.GetProperty("rev").GetString()); // text: a 64-bit value
         Assert.True(with.GetProperty("variable").GetBoolean());

@@ -149,11 +149,11 @@ public sealed class AgentConfig
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
     /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
     /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
-    /// <param name="customFont">The uploaded custom font's revision and whether it is a variable font (null without one).</param>
+    /// <param name="customFont">The uploaded custom font's revision, whether it is a variable font and its weight axis (null without one).</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
-        (long Revision, bool Variable)? customFont = null) => new
+        FontInfo? customFont = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,

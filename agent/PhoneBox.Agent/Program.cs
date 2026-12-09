@@ -1925,8 +1925,16 @@ public partial class Program
     }
 
     /// <summary>The custom font as the panel gets it; the revision is text, like the wallpaper's.</summary>
-    internal static object? PublicFont((long Revision, bool Variable)? font) => font is { } f
-        ? new { rev = f.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), variable = f.Variable } : null;
+    /// <remarks>"weight" is the font's weight axis (null without one): the weights the settings page can map the
+    /// panel's normal and bold text to.</remarks>
+    internal static object? PublicFont(FontInfo? font) => font is { } f
+        ? new
+        {
+            rev = f.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            variable = f.Variable,
+            weight = f.Weight is { } w ? new { min = w.Min, @default = w.Default, max = w.Max } : null,
+        }
+        : null;
 
     /// <summary>The custom font upload (Appearance › Font): the body is the font file, checked by its own bytes.</summary>
     internal static async Task<IResult> UploadFontAsync(HttpRequest req, ConfigStore cfg, FontStore font)
