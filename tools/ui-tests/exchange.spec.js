@@ -145,6 +145,13 @@ test('a failed BanRep request is retried after reloading instead of being cached
     // This test must exercise the first failed request, not a previous successful daily cache.
     localStorage.removeItem('nc:fx:banrep:TRM');
   }, config);
+  // safeFetch retries failed direct HTTPS requests through the PhoneBox proxy.
+  // Abort that fallback too, otherwise the test can receive a real successful provider response.
+  await page.route('**/proxy**', async route => {
+    const target = new URL(route.request().url()).searchParams.get('url') || '';
+    if (decodeURIComponent(target).includes('totoro.banrep.gov.co/sdmx/rest/data/')) return route.abort();
+    return route.continue();
+  });
   let requests = 0;
   await page.route('https://totoro.banrep.gov.co/sdmx/rest/data/**', async route => {
     requests++;
