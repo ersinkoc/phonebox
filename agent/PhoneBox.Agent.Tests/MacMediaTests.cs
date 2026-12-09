@@ -294,6 +294,21 @@ public sealed class MacMediaTests
         Assert.Null(monitor.Art);
     }
 
+    // a reading of the same identified track that drops its artist and album along with the artwork keeps the cover
+    [Fact]
+    public void IdentifiedTrackKeepsTheCoverWhenMetadataDropsOut()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var png = Convert.ToBase64String([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+        var full = $$"""{"kMRMediaRemoteNowPlayingInfoTitle":"Track","kMRMediaRemoteNowPlayingInfoArtist":"Artist","kMRMediaRemoteNowPlayingInfoAlbum":"Album","kMRMediaRemoteNowPlayingInfoClientBundleIdentifier":"com.deezer.deezer-desktop","kMRMediaRemoteNowPlayingInfoUniqueIdentifier":"track-1","kMRMediaRemoteNowPlayingInfoDuration":120,"kMRMediaRemoteNowPlayingInfoElapsedTime":10,"kMRMediaRemoteNowPlayingInfoPlaybackRate":1,"kMRMediaRemoteNowPlayingInfoArtworkData":"{{png}}"}""";
+        const string bare = """{"kMRMediaRemoteNowPlayingInfoTitle":"Track","kMRMediaRemoteNowPlayingInfoClientBundleIdentifier":"com.deezer.deezer-desktop","kMRMediaRemoteNowPlayingInfoUniqueIdentifier":"track-1","kMRMediaRemoteNowPlayingInfoDuration":120,"kMRMediaRemoteNowPlayingInfoElapsedTime":10,"kMRMediaRemoteNowPlayingInfoPlaybackRate":1}""";
+        var t0 = DateTimeOffset.UtcNow;
+
+        Assert.Equal(1, monitor.ReadMacSystemMedia(full, t0).Item1!.ArtId);
+        Assert.Equal(1, monitor.ReadMacSystemMedia(bare, t0.AddMilliseconds(500)).Item1!.ArtId);
+        Assert.NotNull(monitor.Art);
+    }
+
     // Chromium-based browsers on Linux hand MPRIS a temp file whose six random characters look like an extension (#1216)
     [Theory]
     [InlineData(".org.chromium.Chromium.Wa6XAo", true)]

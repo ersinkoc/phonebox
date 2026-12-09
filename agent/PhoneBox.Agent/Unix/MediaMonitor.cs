@@ -539,8 +539,9 @@ public sealed class MediaMonitor : BackgroundService
             var artist = Str("Artist", "artist");
             var album = Str("Album", "album");
             // with no item identifiers the position key is just the title, so tell same-titled tracks apart by
-            // artist and album: a new track without artwork must not keep the previous one's cover through the grace
-            var artKey = positionKey + "\n" + artist + "\n" + album;
+            // artist and album: a new track without artwork must not keep the previous one's cover through the grace.
+            // With an identifier that is the track; a reading that also drops artist or album keeps the cover.
+            var artKey = itemId == "0" ? positionKey + "\n" + artist + "\n" + album : positionKey;
             if (artKey != _macArtKey) { _macArtKey = artKey; _macArtEncoded = ""; Art = null; _macArtMissingSince = null; }
             var encoded = Str("ArtworkData", "artworkData");
             if (encoded.Length > 0) _macArtMissingSince = null;
