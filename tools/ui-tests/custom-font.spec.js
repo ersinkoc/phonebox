@@ -400,6 +400,24 @@ test('a variable font gets normal and bold weight sliders, saved with the settin
   await expect(normal).toHaveValue('400');
 });
 
+test('an edit in one weight control redraws the others on screen', async ({ page }) => {
+  const editor = await withFont(page, { rev: '11', variable: true, weight: AXIS });
+  // a second editor showing the same global weights, as a page's or a widget's editor would
+  await page.evaluate(() => {
+    const other = customFontWeightControls();
+    other.id = 'otherWeights';
+    document.querySelector('#appearanceSettings').append(other);
+  });
+  const other = page.locator('#otherWeights');
+  await editor.locator('.custom-font-weights').first().getByRole('slider', { name: 'Normal text weight' }).fill('300');
+  await expect(other.getByRole('slider', { name: 'Normal text weight' })).toHaveValue('300');
+  await expect(other.locator('output').first()).toHaveText('300');
+  await expect(other.getByRole('button', { name: 'Reset', exact: true })).toBeVisible();
+  await other.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(editor.locator('.custom-font-weights').first().getByRole('slider', { name: 'Normal text weight' })).toHaveValue('400');
+  await expect(editor.locator('.custom-font-weights').first().getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
+});
+
 test('a font that is not variable, or chosen for another file, shows no weights of its own', async ({ page }) => {
   let editor = await withFont(page, { rev: '12', variable: false, weight: null });
   await expect(editor.locator('.custom-font-controls')).toBeVisible();

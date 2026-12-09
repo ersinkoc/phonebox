@@ -6510,6 +6510,14 @@ function customFontControls() {
 // The weights the panel's normal and bold text are drawn with, for a variable font with a weight axis
 // (appearance.js customFontWeights). Saved with the other settings and kept for the font file they were chosen for:
 // a new font starts from its own weights. Each slider has a sample drawn at its weight.
+// every weight control on screen (Appearance, a page's and a widget's editor can each show one): an edit in one
+// redraws them all
+const customFontWeightSyncs = new Set();
+function syncCustomFontWeightControls() {
+  for (const entry of [...customFontWeightSyncs]) {
+    if (entry.box.isConnected) entry.sync(); else customFontWeightSyncs.delete(entry);
+  }
+}
 function customFontWeightControls() {
   const box = h('div', { class: 'custom-font-weights' });
   const font = customFontShown;
@@ -6535,7 +6543,7 @@ function customFontWeightControls() {
     cfg.display = cfg.display || {};
     cfg.display.customFontWeights = next;
     changed();
-    sync();
+    syncCustomFontWeightControls();
   };
   const { min, max } = resolved();
   for (const [key, label, sample] of [['normal', t('s.display.customFontNormal'), 'Aa Bb 123'], ['bold', t('s.display.customFontBold'), 'Aa Bb 123']]) {
@@ -6549,9 +6557,10 @@ function customFontWeightControls() {
     box.append(h('div', { class: 'field', style: { marginTop: '10px', marginBottom: '0' } }, h('label', {}, label),
       h('div', { class: 'row', style: { gap: '10px' } }, input, rows[key].output, rows[key].sample)));
   }
-  const reset = h('button', { type: 'button', class: 'btn sm', onclick: () => { delete cfg.display.customFontWeights; changed(); sync(); } }, tl('Reset'));
+  const reset = h('button', { type: 'button', class: 'btn sm', onclick: () => { delete cfg.display.customFontWeights; changed(); syncCustomFontWeightControls(); } }, tl('Reset'));
   box.append(h('div', { class: 'row', style: { gap: '10px', marginTop: '6px' } }, h('span', { class: 'hint', style: { flex: '1' } }, t('s.display.customFontWeightsHint')), reset));
   sync();
+  customFontWeightSyncs.add({ box, sync });
   return box;
 }
 function syncCustomFontControls(root = document) {
