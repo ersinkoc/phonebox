@@ -1,5 +1,9 @@
 const { test, expect } = require('@playwright/test');
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-14T12:00:00') });
+});
+
 test('exchange shows a change only when both rates are available', async ({ page }) => {
   await page.addInitScript(() => {
     const config = JSON.stringify({
@@ -260,7 +264,7 @@ test('reverse currency pair inverts the quote and calculates the inverse percent
   await expect(row.locator('.chg')).toContainText('▼ 4.76%');
 });
 test('USD stays available for cached provider observations older than the current request window', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-12-15T12:00:00') });
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00'));
   const config = JSON.stringify({
     night: { enabled: false }, rules: [], shortcuts: [],
     pages: [{ id: 'stale-usd-history', title: 'Exchange', widgets: [
