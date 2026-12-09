@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Exchange rates: optional CBR, BCRA and Colombian TRM providers**: retain ECB/Frankfurter for ordinary currencies and add opt-in (off by default) official reference-rate sources for RUB (Bank of Russia), ARS (BCRA) and COP (Banco de la República TRM). Cross-rates are calculated through USD; the widget supports reverse pairs, daily provider caching, historical trends, daily changes and source/observation-date labels. Provider requests are made only when the displayed currency list needs that currency and its provider is enabled. The settings remain on the desktop, not in the compact phone widget. The feed proxy allowlist and privacy disclosure include the three hosts.
+
 - **Task board** widget (Web & data) and an **a Trello card is due** rule: the open Trello cards assigned to you by due
   date, overdue in red and today's in the accent colour, with their board, list and labels; optionally only some
   boards, done cards and cards without a due date. Read-only, with an API key and a read-only token kept write-only in
