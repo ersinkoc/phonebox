@@ -174,6 +174,9 @@
       // wallpaperRev: the agent sets it while a wallpaper is uploaded; the demo serves no picture, so a config that
       // sets it also needs /agent/api/wallpaper mocked (see wallpaper.spec.js)
       wallpaperRev: c.wallpaperRev ?? null,
+      // customFont: the agent sets it while a custom font is uploaded; the demo serves no font, so a config that
+      // sets it also needs /agent/api/font mocked (see custom-font.spec.js)
+      customFont: c.customFont ?? null,
       pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: photoBgFor(p.photoBg),
@@ -1564,6 +1567,9 @@
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
     const i = url.pathname.indexOf('/api/');
     if (url.origin !== location.origin || i < 0) return realFetch(input, init);
+    // the demo has no custom font: a config that sets customFont asks the network, where a test answers
+    // (custom-font.spec.js) and the site has nothing, so the panel keeps the original font
+    if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
   };
 

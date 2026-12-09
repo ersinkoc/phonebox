@@ -666,6 +666,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
     <section id="general">
       <h2 data-i18n="s.nav.general">General</h2>
       <div class="card" data-area="system" id="appearanceSettings"></div>
+      <input type="file" id="customFontFile" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2" style="display:none">
       <div class="card" data-area="system" id="controlSettings"></div>
       <p class="lead" data-i18n="s.general.lead">Weather, night mode, display behaviour and the phone connection.</p>
 
@@ -1462,6 +1463,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-spotify.js"></script>
 <script src="../panel/locale-zz-phone-oled.js"></script>
 <script src="../panel/locale-zz-screen-camera.js"></script>
+<script src="../panel/locale-zz-customfont.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -2264,6 +2266,8 @@ function sendPreview() {
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
+  // and the custom font the same way (the agent adds it for the phone)
+  config.customFont = customFontShown;
   // and each page's own picture the same way (the agent adds pictureRev for the phone)
   const known = savedPageIds();
   for (const page of config.pages || []) {
@@ -5644,7 +5648,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
     } }, ...[['', 'Inherit / current look'], ['default', 'Original appearance'], ['cards', 'Rounded cards'], ['flat', 'Flat surfaces'], ['borderless', 'Content only'], ['seamless', 'Seamless panel'], ['glass', 'Glass']]
       .map(([value, text]) => h('option', { value, selected: (owner.appearance?.style || '') === value }, tl(text))));
     const fields = [h('div', { class: 'field' }, h('label', {}, t('s.ap.surface')), style)];
-    const fontLabels = { default: 'Original font', sans: 'Sans-serif', rounded: 'Rounded', condensed: 'Condensed', serif: 'Serif', mono: 'Monospace' };
+    const fontLabels = { default: 'Original font', sans: 'Sans-serif', rounded: 'Rounded', condensed: 'Condensed', serif: 'Serif', mono: 'Monospace', custom: 'Custom font' };
     const inheritedFont = (() => {
       const inherited = { ...(owner.appearance || {}) }; delete inherited.font;
       return PhoneBoxAppearance.resolve(...parents(), inherited).font;
@@ -5652,7 +5656,8 @@ function appearanceEditor(owner, parents, label, widget = false) {
     fields.push(h('div', { class: 'field' }, h('label', {}, t('s.ap.font')),
       h('select', { 'aria-label': t('s.ap.font'), onchange: e => { set('font', e.target.value || null); render(); } },
         h('option', { value: '', selected: owner.appearance?.font == null }, !inheritedFont || inheritedFont === 'default' ? t('s.appearance.originalWidgetFont') : t('s.ap.inheritFont', { font: tl(fontLabels[inheritedFont]) })),
-        ...Object.entries(fontLabels).map(([value, text]) => h('option', { value, selected: owner.appearance?.font === value }, tl(text))))));
+        ...Object.entries(fontLabels).map(([value, text]) => h('option', { value, selected: owner.appearance?.font === value }, tl(text)))),
+      ...(owner.appearance?.font === 'custom' ? customFontControls() : [])));
     const numeric = (key, title, max, fallback, min = 0, step = 1, unit = ' px') => {
       const value = current[key];
       const output = h('output', { style: { minWidth: '80px', fontVariantNumeric: 'tabular-nums' } }, value == null ? tl('Automatic') : value + unit);
@@ -6474,6 +6479,60 @@ function drawWallpaperCrop() {
   drawCrop($('wallpaperPreview'), cropOf(cfg.display?.wallpaper), cfg.display?.wallpaper?.blur, { width, height });
 }
 
+// ---------------------------------------------------------------- custom font (Appearance › Font)
+// Uploaded and removed on its own like the wallpaper. The sample line is drawn in the font itself, loaded from the
+// agent under a name of its own, so it never changes the settings page's text.
+let customFontRefresh = 0, customFontShown = null, customFontSample = null;
+// Shown under Font wherever Custom font is chosen (Appearance, a page, a widget): they all share the one file.
+function customFontControls() {
+  const row = h('div', { class: 'row custom-font-controls', style: { alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
+    h('button', { class: 'btn sm', type: 'button', onclick: () => $('customFontFile').click() }, t('s.display.customFontUpload')),
+    h('button', { class: 'btn sm custom-font-remove', type: 'button', onclick: () => sendCustomFont('DELETE') }, t('s.k.remove')),
+    h('span', { class: 'custom-font-sample', style: { fontFamily: "'PB Custom Sample', sans-serif", fontSize: '18px' } }, 'Aa Bb 0123456789'),
+    h('span', { class: 'custom-font-none hint' }, t('s.display.customFontNone')));
+  syncCustomFontControls(row);
+  return [row, h('span', { class: 'hint' }, t('s.display.customFontHint'))];
+}
+function syncCustomFontControls(root = document) {
+  const show = (name, on) => root.querySelectorAll('.custom-font-' + name).forEach(el => { el.style.display = on ? '' : 'none'; });
+  show('remove', customFontShown != null);
+  show('sample', customFontSample != null);
+  show('none', customFontShown == null);
+}
+async function refreshCustomFont() {
+  const mine = ++customFontRefresh;
+  let font = null, face = null;
+  try {
+    const res = await fetch('/api/settings/font', { cache: 'no-store' });
+    font = res.ok ? (await res.json()).font : null;
+    if (font) {
+      const bytes = await (await fetch('/api/font?v=' + encodeURIComponent(font.rev), { cache: 'no-store' })).arrayBuffer();
+      face = new FontFace('PB Custom Sample', bytes, font.variable ? { weight: '1 1000' } : {});
+      await face.load();
+    }
+  } catch (_) { face = null; }
+  if (mine !== customFontRefresh) return;
+  if (customFontSample) document.fonts.delete(customFontSample);
+  customFontSample = face;
+  if (face) document.fonts.add(face);
+  customFontShown = font;
+  syncCustomFontControls();
+  queuePreview();
+}
+async function sendCustomFont(method, body) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/octet-stream';
+  if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+  try {
+    const res = await fetch('/api/settings/font', { method, headers, body });
+    const j = await res.json().catch(() => ({}));
+    if (j.version) cfgVersion = j.version; // first, as for the wallpaper: a failed removal can still move the version
+    if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
+    toast(t(method === 'DELETE' ? 's.display.customFontRemoved' : 's.display.customFontSaved'));
+  } catch (err) { toast(err.message, true); }
+  refreshCustomFont();
+}
+
 // ---------------------------------------------------------------- a page's own picture (Settings › Pages)
 // The photo background's "A picture for this page": uploaded and removed on its own like the wallpaper, under
 // /api/settings/wallpaper?page=<id>, for a page that was saved once (the agent knows it by its id).
@@ -6661,6 +6720,12 @@ $('wallpaperFile').onchange = (e) => {
 $('wallpaperCrop').onclick = () => openCrop($('wallpaperPreview').src, cfg.display.wallpaper, wallpaperScreen(), (c) => setCrop(cfg.display.wallpaper, c), 'wallpaperCrop');
 $('wallpaperRemove').onclick = () => queuePicture(() => sendWallpaper('DELETE'));
 refreshWallpaper();
+$('customFontFile').onchange = (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) sendCustomFont('POST', f);
+};
+refreshCustomFont();
 $('modalClose').onclick = closeModal;
 $('lanPair').onclick = pairOverWifi;
 $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };

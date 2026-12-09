@@ -18,6 +18,9 @@
     condensed: '"Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif',
     serif: 'Georgia, "Times New Roman", "Noto Serif", serif',
     mono: '"Roboto Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    // the font file uploaded under Appearance › Font, which main.js registers under this name; the original font
+    // until it has loaded, without one, and for the characters it lacks
+    custom: '"PB Custom", Roboto, "Segoe UI", system-ui, sans-serif',
   });
   const limits = { radius: 32, gap: 24, padding: 24, pagePadding: 32 };
   const scaledSheets = new WeakSet();

@@ -149,9 +149,11 @@ public sealed class AgentConfig
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
     /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
     /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
+    /// <param name="customFont">The uploaded custom font's revision and whether it is a variable font (null without one).</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
-        Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null) => new
+        Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
+        (long Revision, bool Variable)? customFont = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,
@@ -160,6 +162,8 @@ public sealed class AgentConfig
         // this device's own home page (Settings › Phones), when it has one among the pages it shows
         homePage = HomePageFor(deviceId),
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        // the uploaded custom font (null without one), for the widgets whose appearance font is "custom"
+        customFont = Program.PublicFont(customFont),
         soundRevs = soundRev is null ? null : new
         {
             finish = soundRev("finish")?.ToString(System.Globalization.CultureInfo.InvariantCulture),

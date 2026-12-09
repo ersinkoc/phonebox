@@ -9,7 +9,7 @@ Open **General → Appearance** for global defaults. Choose a surface preset, th
 
 | Setting | Range | Scope |
 |---|---|---|
-| Font | Original / sans / rounded / condensed / serif / mono | Global, page, widget |
+| Font | Original / sans / rounded / condensed / serif / mono / custom | Global, page, widget |
 | Font size | 50–200% | Global, page, widget |
 | Corner radius | 0–32 CSS pixels | Global, page, widget |
 | Widget spacing | 0–24 CSS pixels | Global, page |
@@ -227,6 +227,19 @@ The same optional object is supported at `display.appearance`, `pages[].appearan
 ```
 
 Supported style values are `default`, `cards`, `flat`, `borderless`, `seamless` and `glass`. Supported font values are
-`default`, `sans`, `rounded`, `condensed`, `serif` and `mono`, and `fontScale` is clamped between `50` and `200`.
+`default`, `sans`, `rounded`, `condensed`, `serif`, `mono` and `custom`, and `fontScale` is clamped between `50` and `200`.
 Omitted/null properties inherit. Zero and false are explicit choices. Imported numeric values are bounded;
 unknown style or font names are discarded, and appearance does not accept arbitrary CSS.
+
+### A font of your own
+
+The built-in fonts are the ones the phone already has. For any other typeface, set **Font** to **Custom font** under
+Appearance (or for one page or widget) and press **Choose a font file…** right below it: a TTF, OTF or WOFF2
+file, up to 4 MB, not a font collection. There is one file, shared by every place that uses Custom font. It is kept
+next to `config.json` as `custom-font.<ext>`, is saved at once like the wallpaper, and reaches the phone over USB and
+over paired Wi-Fi.
+
+- A variable font brings all its weights. With a single-weight file the phone draws bold itself, from that one weight.
+- Characters the font lacks, and every widget until the font has loaded, use the original font.
+- It applies to widgets. The night clock and the panel's own overlays keep the theme's font.
+- Without an uploaded file, **Custom font** looks like the original font.
