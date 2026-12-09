@@ -242,8 +242,38 @@ public sealed class MacMediaTests
         var recoveredArt = monitor.ReadMacSystemMedia(template.Replace("__ART__", $$""" ,"kMRMediaRemoteNowPlayingInfoArtworkData":"{{pngTwo}}" """)).Item1!;
         Assert.Equal(3, recoveredArt.ArtId);
 
-        var clearedArt = monitor.ReadMacSystemMedia(template.Replace("__ART__", "")).Item1!;
+        // missing artwork for the same track is cleared once the gap outlasts the grace period
+        var t0 = DateTimeOffset.UtcNow;
+        var heldArt = monitor.ReadMacSystemMedia(template.Replace("__ART__", ""), t0).Item1!;
+        Assert.Equal(3, heldArt.ArtId);
+        var clearedArt = monitor.ReadMacSystemMedia(template.Replace("__ART__", ""), t0.AddSeconds(3)).Item1!;
         Assert.Equal(0, clearedArt.ArtId);
+        Assert.Null(monitor.Art);
+    }
+
+    // Deezer republishes the same track without its artwork in about one reading of five; the cover must not blink
+    [Fact]
+    public void BriefMacArtworkGapKeepsTheCover()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var png = Convert.ToBase64String([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+        const string template = """{"kMRMediaRemoteNowPlayingInfoTitle":"__TITLE__","kMRMediaRemoteNowPlayingInfoClientBundleIdentifier":"com.deezer.deezer-desktop","kMRMediaRemoteNowPlayingInfoDuration":120,"kMRMediaRemoteNowPlayingInfoElapsedTime":10,"kMRMediaRemoteNowPlayingInfoPlaybackRate":1__ART__}""";
+        string Json(string title, bool art) => template.Replace("__TITLE__", title)
+            .Replace("__ART__", art ? $$""" ,"kMRMediaRemoteNowPlayingInfoArtworkData":"{{png}}" """ : "");
+        var t0 = DateTimeOffset.UtcNow;
+
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Json("Track", true), t0).Item1!.ArtId);
+        var gap = monitor.ReadMacSystemMedia(Json("Track", false), t0.AddMilliseconds(500)).Item1!;
+        Assert.Equal(1, gap.ArtId);
+        Assert.NotNull(monitor.Art);
+        // the artwork coming back is the same picture: no new art id, so the phone does not reload it
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Json("Track", true), t0.AddSeconds(1)).Item1!.ArtId);
+        // a later gap starts its own grace period
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Json("Track", false), t0.AddSeconds(5)).Item1!.ArtId);
+
+        // a new track without artwork never shows the previous track's cover
+        var next = monitor.ReadMacSystemMedia(Json("Next track", false), t0.AddSeconds(6)).Item1!;
+        Assert.Equal(0, next.ArtId);
         Assert.Null(monitor.Art);
     }
 

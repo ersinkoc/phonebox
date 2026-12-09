@@ -31,6 +31,10 @@ public sealed class MediaMonitor : BackgroundService
     private (string Script, string Dylib)? _macHelper;
     private string _macArtKey = "";
     private string _macArtEncoded = "";
+    private DateTimeOffset? _macArtMissingSince;
+    // Deezer (Electron) republishes the same track's now-playing info without its artwork in about one reading of five,
+    // so the cover blinked; it is only cleared once it has been missing for this long
+    private static readonly TimeSpan ArtMissingGrace = TimeSpan.FromSeconds(3);
     private string _macPositionKey = "";
     private long _macPositionMs;
     private long _macLastRawPositionMs;
@@ -533,12 +537,18 @@ public sealed class MediaMonitor : BackgroundService
             if (durationMs > 0) _macPositionMs = Math.Min(_macPositionMs, durationMs);
 
             var artKey = positionKey;
-            if (artKey != _macArtKey) { _macArtKey = artKey; _macArtEncoded = ""; Art = null; }
+            if (artKey != _macArtKey) { _macArtKey = artKey; _macArtEncoded = ""; Art = null; _macArtMissingSince = null; }
             var encoded = Str("ArtworkData", "artworkData");
+            if (encoded.Length > 0) _macArtMissingSince = null;
             if (encoded.Length == 0)
             {
-                _macArtEncoded = "";
-                Art = null;
+                // the same track without its artwork: keep the cover through a short gap (see ArtMissingGrace)
+                _macArtMissingSince ??= now;
+                if (Art is null || now - _macArtMissingSince.Value >= ArtMissingGrace)
+                {
+                    _macArtEncoded = "";
+                    Art = null;
+                }
             }
             else if (encoded != _macArtEncoded)
             {
