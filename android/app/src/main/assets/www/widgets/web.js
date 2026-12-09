@@ -326,7 +326,7 @@ W.exchange = {
         const change = Number.isFinite(pairLast) && Number.isFinite(pairPrev) && pairPrev !== 0
           ? pctSpan(((pairLast - pairPrev) / pairPrev) * 100)
           : h('span', 'chg', '—');
-        const values = points.map((p) => p.rate);
+        const values = pairPoints;
         const canvas = h('canvas', 'fx-sp');
         const row = h('div', 'fx-i', h('b', null, reverse ? `1 ${symbol} =` : symbol), h('span', 'fx-v', reverse ? `${fmtNum(last)} ${base}` : fmtNum(last)), change, canvas);
         const pairSources = [...new Set([sourceFor.get(base), sourceFor.get(symbol)].filter((x) => x && x !== 'USD'))];
