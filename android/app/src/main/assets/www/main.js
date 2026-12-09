@@ -2425,6 +2425,7 @@ export function buildLayout() {
     pausedPageId = null;
   }
   buildDots();
+  applyCustomFont(); // the widgets drawn now decide whether the custom font is needed
   curPage = -1;
   goPage(idx, true);
   requestAnimationFrame(() => setActive(true));
@@ -4058,17 +4059,21 @@ async function loadCustomFont(font) {
     customFontRetry = setTimeout(() => { if (customFontWant === rev) loadCustomFont(font); }, customFontWait);
   }
 }
-// a widget on a shown page draws in Custom font: only then is the file (up to 4 MB) downloaded
+// a widget the layout has drawn uses Custom font: only then is the file (up to 4 MB) downloaded. buildLayout asks
+// again, so a widget that only shows once the phone is turned starts the download then.
 function customFontUsed() {
-  return pages.some((p) => p.widgets.some((w) =>
-    PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance).font === 'custom'));
+  return mounted.some((m) => m.ctx.appearance?.font === 'custom');
 }
 function applyCustomFont() {
   const font = cfg.customFont;
   const stop = () => { customFontWant = null; clearTimeout(customFontRetry); customFontWait = 0; };
   if (!font?.rev || typeof FontFace === 'undefined' || !document.fonts || !customFontUsed()) { stop(); dropCustomFont(); return; }
   if (font.rev === customFontRev) stop(); // back to the font in use while another was loading
-  else if (font.rev !== customFontWant) loadCustomFont(font);
+  else if (font.rev !== customFontWant) {
+    // another file: the old one goes now, so a new one that fails to load leaves the original font, not the old file
+    dropCustomFont();
+    loadCustomFont(font);
+  }
 }
 
 function applyTheme() {

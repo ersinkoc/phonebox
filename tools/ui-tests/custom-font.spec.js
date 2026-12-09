@@ -76,6 +76,31 @@ test('an uploaded font is downloaded only when a widget uses Custom font', async
   expect(await loaded(page)).toBe(false);
 });
 
+test('a widget left off the landscape layout does not make the phone download the font', async ({ page }) => {
+  const asked = [];
+  await page.route('**/agent/api/font*', (route) => { asked.push(route.request().url()); route.fulfill({ body: FONT, contentType: 'font/ttf' }); });
+  await show(page, { customFont: { rev: '14', variable: false }, pages: [{ id: 'p', title: 'P', widgets: [
+    { id: 'off', type: 'note', x: 0, y: 0, w: 6, h: 6, options: { text: 'Hidden' }, landscapeHidden: true, appearance: { font: 'custom' } },
+    { id: 'on', type: 'note', x: 6, y: 0, w: 6, h: 6, options: { text: 'Shown' } }] }] });
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+});
+
+test('another font file replaces the loaded one at once, so one that fails leaves the original font', async ({ page }) => {
+  await page.route('**/agent/api/font*', (route) => route.request().url().includes('v=7')
+    ? route.fulfill({ body: FONT, contentType: 'font/ttf' }) : route.fulfill({ status: 500 }));
+  await show(page, { customFont: { rev: '7', variable: false }, display: { appearance: { font: 'custom' } } });
+  const note = page.locator('.w-note').first();
+  await expect.poll(() => loaded(page)).toBe(true);
+  await page.evaluate(async () => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...c, customFont: { rev: '8', variable: false } }));
+    await (await import('/panel/main.js')).loadConfig();
+  });
+  await expect.poll(() => loaded(page)).toBe(false);
+  expect(await note.evaluate((el) => getComputedStyle(el).fontFamily)).not.toContain('PB Custom');
+});
+
 test('with the terminal theme, Custom font keeps the theme font until it loads, and falls back to it', async ({ page }) => {
   let answer;
   const ready = new Promise((resolve) => { answer = resolve; });
