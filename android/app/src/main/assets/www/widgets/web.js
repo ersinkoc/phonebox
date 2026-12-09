@@ -232,6 +232,7 @@ W.exchange = {
     };
     const toMap = (series) => new Map(series.map((p) => [p.date, p.rate]));
     const valueAt = (map, date) => {
+      if (map === usdMap) return 1;
       let value;
       for (const [day, rate] of map) {
         if (day > date) break;
@@ -245,8 +246,8 @@ W.exchange = {
       const series = new Map();
       const sourceFor = new Map();
       const failures = new Set();
-      const usdSeries = [{ date: dateRange().fromDate, rate: 1 }];
-      series.set('USD', toMap(usdSeries));
+      const usdMap = new Map();
+      series.set('USD', usdMap);
       sourceFor.set('USD', 'USD');
 
       const required = currencies.filter((currency) => currency !== 'USD');
