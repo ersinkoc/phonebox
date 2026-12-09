@@ -154,16 +154,19 @@ W.exchange = {
     };
     const parseCbrHistory = (text) => {
       const doc = xmlDoc(text);
-      return [...doc.getElementsByTagName('Record')].map((r) => {
+      const records = [...doc.getElementsByTagName('Record')];
+      const history = records.map((r) => {
         const [d, m, y] = (r.getAttribute('Date') || '').split('.');
-        const nominal = number(childText(r, 'Nominal')) || 1;
+        const nominal = number(childText(r, 'Nominal'));
         const value = number(childText(r, 'Value'));
-        return { date: `${y}-${m}-${d}`, rate: value / nominal };
-      }).filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
+        return { date: `${y}-${m}-${d}`, rate: Number.isFinite(nominal) && nominal > 0 && Number.isFinite(value) && value > 0 ? value / nominal : NaN };
+      }).filter((p) => /^\\d{4}-\\d{2}-\\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
         .sort((a, b) => a.date.localeCompare(b.date));
+      if (!records.length || !history.length) throw new Error('CBR history is empty or invalid');
+      return history;
     };
     const cbrIds = async () => {
-      const data = await cachedDaily('fx:cbr:directory', 'https://www.cbr.ru/scripts/XML_valFull.asp', 'text');
+      const data = await cachedDaily('fx:cbr:directory', 'https://www.cbr.ru/scripts/XML_valFull.asp', 'text', parseCbrCurrencies);
       return parseCbrCurrencies(data);
     };
     const cbrSeries = async (currency) => {
@@ -172,7 +175,7 @@ W.exchange = {
       const id = ids[currency];
       if (!id) throw new Error(`CBR has no ISO mapping for ${currency}`);
       const url = `https://www.cbr.ru/scripts/XML_dynamic.asp?date_req1=${encodeURIComponent(cbrDate(fromDate))}&date_req2=${encodeURIComponent(cbrDate(toDate))}&VAL_NM_RQ=${encodeURIComponent(id)}`;
-      const data = await cachedDaily(`fx:cbr:${currency}`, url, 'text');
+      const data = await cachedDaily(`fx:cbr:${currency}`, url, 'text', parseCbrHistory);
       return parseCbrHistory(data);
     };
     const parseBcraHistory = (data, currency = 'ARS') => {
@@ -190,7 +193,7 @@ W.exchange = {
     const bcraSeries = async () => {
       const { fromDate, toDate } = dateRange();
       const url = `https://api.bcra.gob.ar/estadisticascambiarias/v1.0/Cotizaciones/USD?fechaDesde=${fromDate}&fechaHasta=${toDate}`;
-      const data = await cachedDaily('fx:bcra:USD', url, 'json');
+      const data = await cachedDaily('fx:bcra:USD', url, 'json', (data) => parseBcraHistory(data, 'ARS'));
       return parseBcraHistory(data, 'ARS');
     };
     const parseCsv = (text) => {
@@ -224,7 +227,7 @@ W.exchange = {
     const banrepSeries = async () => {
       const { fromDate, toDate } = dateRange();
       const url = `https://totoro.banrep.gov.co/sdmx/rest/data/BANREP.CIE,DF_TRM,1.0/?startPeriod=${fromDate}&endPeriod=${toDate}&dimensionAtObservation=TIME_PERIOD&detail=full&format=csv`;
-      const data = await cachedDaily('fx:banrep:TRM', url, 'text');
+      const data = await cachedDaily('fx:banrep:TRM', url, 'text', parseBanrepHistory);
       return parseBanrepHistory(data);
     };
     const toMap = (series) => new Map(series.map((p) => [p.date, p.rate]));
