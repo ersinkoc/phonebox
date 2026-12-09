@@ -313,7 +313,7 @@ test('empty HTTP 200 provider histories are rejected and retried after reload', 
     banrepRequests++;
     return route.fulfill({
       contentType: 'application/vnd.sdmx.data+csv',
-      body: allowSuccess ? 'TIME_PERIOD,OBS_VALUE\\n2026-11-12,4000\\n2026-11-13,4100\\n' : 'TIME_PERIOD,OBS_VALUE\\n',
+      body: allowSuccess ? 'TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n2026-11-13,4100\n' : 'TIME_PERIOD,OBS_VALUE\n',
     });
   });
   await page.goto('/panel/');
