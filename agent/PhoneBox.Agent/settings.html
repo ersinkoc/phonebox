@@ -2774,12 +2774,12 @@ function widgetOptionFields(w, d) {
   const visible = d.options.filter((o) => optionShown(w, d, o));
   const rendered = [], emittedGroups = new Set();
   for (const o of visible) {
-    if (o.group) {
-      if (emittedGroups.has(o.group)) continue;
-      emittedGroups.add(o.group);
-      const members = visible.filter((item) => item.group === o.group);
+    if (o.displayGroup) {
+      if (emittedGroups.has(o.displayGroup)) continue;
+      emittedGroups.add(o.displayGroup);
+      const members = visible.filter((item) => item.displayGroup === o.displayGroup);
       rendered.push(h('details', { class: 'field', style: { border: '1px solid var(--line)', borderRadius: '9px', padding: '9px 10px' } },
-        h('summary', { style: { cursor: 'pointer', fontWeight: '650', userSelect: 'none' } }, tc(o.group)),
+        h('summary', { style: { cursor: 'pointer', fontWeight: '650', userSelect: 'none' } }, tc(o.displayGroup)),
         ...members.map((item) => optionField(w, item))));
       continue;
     }
@@ -5730,6 +5730,7 @@ function localizeCatalog() {
       if (o.labelWhen?.label) o.labelWhen.label = tc(o.labelWhen.label);
       if (o.section) o.section = tc(o.section);
       if (o.group) o.group = tc(o.group);
+      if (o.displayGroup) o.displayGroup = tc(o.displayGroup);
       for (const c of o.choices || []) if (c[1]) c[1] = tc(c[1]);
     }
   }
