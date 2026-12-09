@@ -330,3 +330,43 @@ test('empty HTTP 200 provider histories are rejected and retried after reload', 
   expect(bcraRequests).toBeGreaterThan(1);
   expect(banrepRequests).toBeGreaterThan(1);
 });
+test('a stale optional provider is retried even when another currency has fresh data', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'stale-provider-retry', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'USD', symbols: ['ARS', 'EUR'], bcra: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+    localStorage.setItem('nc:fx:bcra:USD', JSON.stringify({
+      day: '2026-11-13',
+      data: { status: 200, results: [
+        { fecha: '2026-11-12', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1400 }] },
+        { fecha: '2026-11-13', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1470 }] },
+      ] },
+    }));
+  }, config);
+  let bcraRequests = 0;
+  await page.route('https://api.bcra.gob.ar/**', route => {
+    bcraRequests++;
+    if (bcraRequests === 1) return route.fulfill({ status: 503, body: 'temporary failure' });
+    return route.fulfill({ json: { status: 200, results: [
+      { fecha: '2026-11-14', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1500 }] },
+    ] } });
+  });
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({ json: { rates: {
+    '2026-11-12': { EUR: 0.90 }, '2026-11-13': { EUR: 0.91 },
+  } } }));
+  await page.goto('/panel/');
+  const rows = page.locator('[data-id="stale-provider-retry"] .fx-i');
+  await expect(rows.filter({ hasText: 'ARS' }).locator('.fx-v')).toHaveText('1,470');
+  await expect(rows.filter({ hasText: 'EUR' }).locator('.fx-v')).not.toHaveText('—');
+  expect(bcraRequests).toBe(1);
+
+  await page.clock.runFor(61_000);
+  await expect.poll(() => bcraRequests).toBeGreaterThan(1);
+  await expect(rows.filter({ hasText: 'ARS' }).locator('.fx-v')).toHaveText('1,500');
+});
