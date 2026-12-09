@@ -7,6 +7,8 @@ export const inflight = {};
 // prices or rates for the whole interval.
 const staleAnswers = new WeakSet();
 export const fresh = (data) => !staleAnswers.has(data);
+const staleDaily = new Set();
+export const dailyFresh = (key) => !staleDaily.has(key);
 /** fetch() + JSON with a localStorage cache; returns stale data when offline (fresh() tells it apart). */
 export function cached(key, url, maxAgeMs) {
   const c = store.get('nc:' + key, null);
@@ -44,9 +46,10 @@ export function cachedDaily(key, url, responseType = 'json', validate = null) {
     catch (_) {
       try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
       c = null;
+      staleDaily.delete(key);
     }
   }
-  if (c?.day === day && c.data) return Promise.resolve(c.data);
+  if (c?.day === day && c.data) { staleDaily.delete(key); return Promise.resolve(c.data); }
   // Older builds persisted failed attempts as { day, data: null }. Remove those legacy entries so the
   // desktop live preview (which has its own localStorage) can retry after upgrading to this version.
   if (c?.day === day && !c.data) {
@@ -65,11 +68,13 @@ export function cachedDaily(key, url, responseType = 'json', validate = null) {
     .then((data) => {
       if (validate) validate(data);
       store.set(cacheKey, { day, data });
+      staleDaily.delete(key);
       return data;
     })
     .catch((e) => {
-      // Keep any older successful cache untouched. Since its day is stale, the next refresh can retry.
-      if (c?.data) return c.data;
+      // Keep any older successful cache untouched, but expose its stale status so the widget retries soon.
+      if (c?.data) { staleDaily.add(key); return c.data; }
+      staleDaily.delete(key);
       throw e;
     })
     .finally(() => { clearTimeout(timer); delete inflight[key]; });
