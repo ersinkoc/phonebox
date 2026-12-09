@@ -160,7 +160,7 @@ W.exchange = {
         const nominal = number(childText(r, 'Nominal'));
         const value = number(childText(r, 'Value'));
         return { date: `${y}-${m}-${d}`, rate: Number.isFinite(nominal) && nominal > 0 && Number.isFinite(value) && value > 0 ? value / nominal : NaN };
-      }).filter((p) => /^\\d{4}-\\d{2}-\\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
+      }).filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.rate) && p.rate > 0)
         .sort((a, b) => a.date.localeCompare(b.date));
       if (!records.length || !history.length) throw new Error('CBR history is empty or invalid');
       return history;
