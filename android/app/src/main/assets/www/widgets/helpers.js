@@ -33,11 +33,19 @@ export function cached(key, url, maxAgeMs) {
 
 
 /** Fetches a provider history at most once per local calendar day after a successful response. */
-export function cachedDaily(key, url, responseType = 'json') {
+export function cachedDaily(key, url, responseType = 'json', validate = null) {
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const cacheKey = 'nc:' + key;
-  const c = store.get(cacheKey, null);
+  let c = store.get(cacheKey, null);
+  // Validate cached payloads too: an older version may have stored an HTTP 200 error page.
+  if (c?.data && validate) {
+    try { validate(c.data); }
+    catch (_) {
+      try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
+      c = null;
+    }
+  }
   if (c?.day === day && c.data) return Promise.resolve(c.data);
   // Older builds persisted failed attempts as { day, data: null }. Remove those legacy entries so the
   // desktop live preview (which has its own localStorage) can retry after upgrading to this version.
@@ -54,7 +62,11 @@ export function cachedDaily(key, url, responseType = 'json') {
   const request = safeFetch(url, { signal: ctl.signal })
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return responseType === 'text' ? r.text() : r.json(); });
   inflight[key] = Promise.race([request, deadline])
-    .then((data) => { store.set(cacheKey, { day, data }); return data; })
+    .then((data) => {
+      if (validate) validate(data);
+      store.set(cacheKey, { day, data });
+      return data;
+    })
     .catch((e) => {
       // Keep any older successful cache untouched. Since its day is stale, the next refresh can retry.
       if (c?.data) return c.data;
