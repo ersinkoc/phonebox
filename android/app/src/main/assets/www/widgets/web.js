@@ -123,7 +123,7 @@ W.exchange = {
     const reverse = o.reverse === true;
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
     const subtitle = h('span', 'w-sub', '');
-    box.append(h('div', 'w-title', h('span', null, `1 ${base}`), reverse ? h('span', 'fx-reverse', '⇆') : null, subtitle), list);
+    box.append(h('div', 'w-title', h('span', null, reverse ? '' : `1 ${base}`), reverse ? h('span', 'fx-reverse', '⇆') : null, subtitle), list);
 
     const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const dateRange = () => ({ fromDate: isoDate(new Date(Date.now() - 31 * 864e5)), toDate: isoDate(new Date()) });
@@ -327,7 +327,7 @@ W.exchange = {
           : h('span', 'chg', '—');
         const values = points.map((p) => p.rate);
         const canvas = h('canvas', 'fx-sp');
-        const row = h('div', 'fx-i', h('b', null, symbol), h('span', 'fx-v', fmtNum(last)), change, canvas);
+        const row = h('div', 'fx-i', h('b', null, reverse ? `1 ${symbol} =` : symbol), h('span', 'fx-v', reverse ? `${fmtNum(last)} ${base}` : fmtNum(last)), change, canvas);
         const pairSources = [...new Set([sourceFor.get(base), sourceFor.get(symbol)].filter((x) => x && x !== 'USD'))];
         const source = points.length ? (pairSources.join(' + ') || (base === 'USD' || symbol === 'USD' ? sourceFor.get(base === 'USD' ? symbol : base) : 'ECB')) : '';
         if (source) sources.set(source, points[points.length - 1]?.date || '');
