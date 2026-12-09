@@ -265,7 +265,33 @@ W.exchange = {
         try {
           const { fromDate } = dateRange();
           const url = `https://api.frankfurter.dev/v1/${fromDate}..?base=USD&symbols=${ordinary.join(',')}`;
-          const data = await cached(`fx:USD:${ordinary.sort().join(',')}`, url, 60 * 60_000);
+          let data;
+          try {
+            data = await cached(`fx:USD:${ordinary.sort().join(',')}`, url, 60 * 60_000);
+          } catch (error) {
+            // Older versions cached rates in the widget's original base-currency format.
+            // Convert that legacy history to USD-relative rates instead of treating it as a USD response.
+            const legacy = store.get(`nc:fx:${base}:${syms}`, null);
+            const legacyRates = legacy?.data?.rates;
+            if (!legacyRates) throw error;
+            if (base === 'USD') data = legacy.data;
+            else {
+              const rates = {};
+              for (const date of Object.keys(legacyRates).sort()) {
+                const usdPerBase = Number(legacyRates[date]?.USD);
+                if (!Number.isFinite(usdPerBase) || usdPerBase <= 0) continue;
+                const dayRates = {};
+                for (const currency of ordinary) {
+                  const unitsPerBase = currency === base ? 1 : Number(legacyRates[date]?.[currency]);
+                  if (Number.isFinite(unitsPerBase) && unitsPerBase > 0) dayRates[currency] = unitsPerBase / usdPerBase;
+                }
+                if (Object.keys(dayRates).length) rates[date] = dayRates;
+              }
+              if (!Object.keys(rates).length) throw error;
+              data = { rates };
+            }
+            retryNeeded = true;
+          }
           if (!alive) return false;
           if (!fresh(data)) retryNeeded = true;
           const dates = Object.keys(data?.rates || {}).sort();
