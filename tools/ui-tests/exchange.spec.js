@@ -142,6 +142,8 @@ test('a failed BanRep request is retried after reloading instead of being cached
   await page.addInitScript((value) => {
     localStorage.setItem('cfg', value);
     localStorage.setItem('pb-demo-config', value);
+    // This test must exercise the first failed request, not a previous successful daily cache.
+    localStorage.removeItem('nc:fx:banrep:TRM');
   }, config);
   let requests = 0;
   await page.route('https://totoro.banrep.gov.co/sdmx/rest/data/**', async route => {
