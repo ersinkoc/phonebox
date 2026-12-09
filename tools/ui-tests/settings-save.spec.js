@@ -72,6 +72,118 @@ test('a settings save can be retried after the connection recovers', async ({ pa
   await expect(page.locator('#toast')).toHaveText(/^Saved/);
 });
 
+test('edits during a save and its reload stay dirty on top of the new server version', async ({ page }) => {
+  const submittedTheme = await editTheme(page);
+  const nextTheme = submittedTheme === 'graphite' ? 'warm' : 'graphite';
+  await page.evaluate(() => {
+    const original = window.fetch;
+    const saved = window.settingsSaveFixture = { puts: [], reading: false };
+    const putGate = new Promise(resolve => { saved.releasePut = resolve; });
+    const readGate = new Promise(resolve => { saved.releaseRead = resolve; });
+    window.fetch = async (url, options) => {
+      if (String(url) !== '/api/settings') return original(url, options);
+      if (options?.method === 'PUT') {
+        const body = JSON.parse(options.body);
+        saved.puts.push({ display: body.display, version: options.headers['X-Config-Version'] });
+        if (saved.puts.length === 1) await putGate;
+        return original(url, options);
+      }
+      const response = await original(url, options);
+      if (saved.puts.length !== 1) return response;
+      saved.reading = true;
+      await readGate;
+      const server = await response.json();
+      server.display.idleReturnSec = 45;
+      server.pages[0].icon = '🧭';
+      return Response.json(server, { headers: response.headers });
+    };
+    saved.first = save();
+  });
+  await page.waitForFunction(() => window.settingsSaveFixture.puts.length === 1);
+  await page.locator('[data-bind="display.theme"]').selectOption(nextTheme);
+  await page.evaluate(() => window.settingsSaveFixture.releasePut());
+  await page.waitForFunction(() => window.settingsSaveFixture.reading);
+  await page.evaluate(() => {
+    const accent = document.querySelector('[data-bind="display.accent"]');
+    accent.value = '#225588';
+    accent.dispatchEvent(new Event('input'));
+    cfg.pages[0].title = 'Edited during reload';
+    changed();
+    window.settingsSaveFixture.releaseRead();
+  });
+
+  expect(await page.evaluate(() => window.settingsSaveFixture.first)).toBe(true);
+  await expect(page.locator('[data-bind="display.theme"]')).toHaveValue(nextTheme);
+  await expect(page.locator('[data-bind="display.accent"]')).toHaveValue('#225588');
+  expect(await page.evaluate(() => cfg.display.idleReturnSec)).toBe(45);
+  expect(await page.evaluate(() => cfg.pages[0])).toMatchObject({ title: 'Edited during reload', icon: '🧭' });
+  await expect(page.locator('#save')).toBeEnabled();
+
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const [first, second] = await page.evaluate(() => window.settingsSaveFixture.puts);
+  expect(first.display.theme).toBe(submittedTheme);
+  expect(second.display).toMatchObject({ theme: nextTheme, accent: '#225588', idleReturnSec: 45 });
+  expect(second.version).not.toBe(first.version);
+});
+
+test('a new write-only key entered during a save remains pending until the next save', async ({ page }) => {
+  await page.goto('/settings/#s/ai/quotas');
+  const key = page.locator('#freeLlmApiKey');
+  await expect(key).toBeVisible();
+  await key.fill('fixture-first-key');
+  await page.evaluate(() => {
+    const original = window.fetch;
+    const fixture = window.keySaveFixture = { keys: [] };
+    const gate = new Promise(resolve => { fixture.release = resolve; });
+    window.fetch = async (url, options) => {
+      if (String(url) === '/api/settings' && options?.method === 'PUT') {
+        fixture.keys.push(JSON.parse(options.body).freeLlmApi.apiKey);
+        if (fixture.keys.length === 1) await gate;
+      }
+      return original(url, options);
+    };
+    fixture.first = save();
+  });
+  await key.fill('fixture-next-key');
+  await page.evaluate(() => window.keySaveFixture.release());
+  expect(await page.evaluate(() => window.keySaveFixture.first)).toBe(true);
+  await expect(key).toHaveValue('fixture-next-key');
+  const pending = JSON.parse(await page.locator('#json').inputValue());
+  expect(pending.freeLlmApi).not.toHaveProperty('apiKey');
+  await expect(page.locator('#save')).toBeEnabled();
+  await page.locator('#save').click();
+  await expect(key).toHaveValue('');
+  await expect(page.locator('#save')).toBeDisabled();
+  expect(await page.evaluate(() => window.keySaveFixture.keys)).toEqual(['fixture-first-key', 'fixture-next-key']);
+});
+
+test('a failed post-save reload retains the edit and lets the next save use the accepted version', async ({ page }) => {
+  const theme = await editTheme(page);
+  const result = await page.evaluate(async () => {
+    const original = window.fetch;
+    let rejectRead = false;
+    let failedRead = false;
+    window.fetch = async (url, options) => {
+      if (String(url) === '/api/settings') {
+        if (options?.method === 'PUT') rejectRead = !failedRead;
+        else if (rejectRead) {
+          rejectRead = false;
+          failedRead = true;
+          return new Response('', { status: 503 });
+        }
+      }
+      return original(url, options);
+    };
+    return save();
+  });
+  expect(result).toBe(false);
+  await expect(page.locator('[data-bind="display.theme"]')).toHaveValue(theme);
+  await expect(page.locator('#save')).toBeEnabled();
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+});
+
 test('a partial settings load and repeated Revert leave the form clean', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({
