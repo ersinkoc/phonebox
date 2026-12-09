@@ -315,7 +315,11 @@ test('empty HTTP 200 provider histories are rejected and retried after reload', 
       body: allowSuccess ? 'TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n2026-11-13,4100\n' : 'TIME_PERIOD,OBS_VALUE\n',
     });
   });
+  const bcraFinished = page.waitForEvent('requestfinished', request => request.url().startsWith('https://api.bcra.gob.ar/'));
+  const banrepFinished = page.waitForEvent('requestfinished', request => request.url().startsWith('https://totoro.banrep.gov.co/'));
   await page.goto('/panel/');
+  await Promise.all([bcraFinished, banrepFinished]);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   const rows = page.locator('[data-id="empty-history-retry"] .fx-i');
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: 'ARS' }).locator('.fx-v')).toHaveText('—');
