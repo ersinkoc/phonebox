@@ -44,6 +44,8 @@ public sealed class AgentConfig
     public NightConfig Night { get; set; } = new();
     public DisplayConfig Display { get; set; } = new();
     public LanConfig Lan { get; set; } = new();
+    /// <summary>A desk display plugged into this computer over USB (an ESP32-S3 screen); see <see cref="DisplayLink"/>.</summary>
+    public DeskDisplayConfig DeskDisplay { get; set; } = new();
     public UpdateConfig Updates { get; set; } = new();
     public ClaudeConfig Claude { get; set; } = new();
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
@@ -499,6 +501,29 @@ public sealed class DisplayConfig
     public int RotationSec { get; set; } = 15;
     /// <summary>Page ids to rotate through, in order; null or empty = every enabled page.</summary>
     public List<string>? RotationPages { get; set; }
+}
+
+/// <summary>
+/// The desk display: a small screen on the desk that shows what needs the user, agent status, quota left and a few PC numbers.
+/// The agent writes to it over USB serial; nothing is sent over the network and the display has no key to hold.
+/// </summary>
+public sealed class DeskDisplayConfig
+{
+    /// <summary>Look for the display and keep it up to date. Off by default; takes effect without a restart.</summary>
+    public bool Enabled { get; set; }
+    /// <summary>The display's serial port (/dev/cu.usbmodem… , /dev/ttyACM0, COM5). Empty = find it by what it says on connecting.</summary>
+    public string? Port { get; set; }
+    /// <summary>How the screen is turned: portrait, landscape, portrait-flipped or landscape-flipped (turned a quarter or half a turn the other way).</summary>
+    public string Orientation { get; set; } = "portrait";
+
+    public static readonly string[] Orientations = ["portrait", "landscape", "portrait-flipped", "landscape-flipped"];
+
+    /// <summary>The orientation as the display wants it: degrees clockwise (0, 90, 180, 270). An unknown name reads as portrait.</summary>
+    public static int Degrees(string? orientation) => Array.IndexOf(Orientations, orientation) is var i and >= 0 ? i * 90 : 0;
+
+    /// <summary>A port name this computer could mean: a device node or a COM port, nothing else (it is opened, so no paths elsewhere).</summary>
+    public static bool ValidPort(string? port) =>
+        !string.IsNullOrEmpty(port) && System.Text.RegularExpressions.Regex.IsMatch(port, @"^(/dev/(cu\.|tty)[A-Za-z0-9_][A-Za-z0-9._-]{0,47}|COM[0-9]{1,3})$");
 }
 
 public sealed class LanConfig
@@ -1451,6 +1476,10 @@ public sealed partial class ConfigStore(string path)
         c.Antigravity ??= new();
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
         c.OpenCode ??= new();
+        c.DeskDisplay ??= new();
+        c.DeskDisplay.Port = DeskDisplayConfig.ValidPort(c.DeskDisplay.Port?.Trim()) ? c.DeskDisplay.Port!.Trim() : null;
+        c.DeskDisplay.Orientation = DeskDisplayConfig.Orientations.Contains(c.DeskDisplay.Orientation?.Trim().ToLowerInvariant())
+            ? c.DeskDisplay.Orientation!.Trim().ToLowerInvariant() : "portrait";
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);

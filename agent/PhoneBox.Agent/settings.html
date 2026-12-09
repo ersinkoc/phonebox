@@ -1202,6 +1202,17 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-area="device" id="deskDisplayCard">
+        <h3>Desk display</h3>
+        <p class="hint" style="margin:0 0 12px">A small USB screen on your desk (an ESP32-S3 with the PhoneBox display firmware) that shows what needs you, how your coding agents are doing, quota left and your PC's numbers. PhoneBox writes to it over the USB cable: nothing goes over the network and there is no key to set up. Off by default.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="deskDisplay.enabled" aria-labelledby="deskDisplayLabel"><span></span></label> <span id="deskDisplayLabel">Show on the desk display</span></div>
+        <div class="field"><label for="deskDisplayOrientation">Orientation</label>
+          <select id="deskDisplayOrientation" data-bind="deskDisplay.orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="portrait-flipped">Portrait, upside down</option><option value="landscape-flipped">Landscape, the other way</option></select></div>
+        <div class="field"><label for="deskDisplayPort">Serial port</label>
+          <input type="text" id="deskDisplayPort" data-bind="deskDisplay.port" placeholder="find it automatically" spellcheck="false" autocomplete="off"></div>
+        <p class="hint" id="deskDisplayStatus" style="margin:8px 0 0"></p>
+      </div>
+
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
@@ -4853,6 +4864,13 @@ async function pollCharge() {
   } catch (_) {}
 }
 setInterval(pollCharge, 5000);
+
+async function pollDeskDisplay() {
+  const el = $('deskDisplayStatus');
+  if (!el || el.offsetParent === null) return; // only while the card is on screen
+  try { el.textContent = (await (await fetch('/api/display/status')).json()).status || ''; } catch (_) {}
+}
+setInterval(pollDeskDisplay, 3000);
 
 // ---------------------------------------------------------------- webhooks
 function renderWebhooks(lan) {
