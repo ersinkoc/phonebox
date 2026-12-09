@@ -220,7 +220,7 @@ W.exchange = {
     const parseBanrepHistory = (text) => {
       const rows = parseCsv(String(text).replace(/^\uFEFF/, ''));
       if (rows.length < 2) throw new Error('Empty BanRep response');
-      const headers = rows[0].map((v) => v.trim().toLowerCase().replace(/^\\ufeff/, ''));
+      const headers = rows[0].map((v) => v.trim().toLowerCase().replace(/^\ufeff/, ''));
       const dateIndex = headers.findIndex((v) => ['fecha', 'time_period', 'time period', 'periodo'].includes(v));
       const valueIndex = headers.findIndex((v) => ['valor', 'obs_value', 'obs value', 'observation_value'].includes(v));
       if (dateIndex < 0 || valueIndex < 0) throw new Error(`Unknown BanRep CSV schema: ${headers.join(',')}`);
