@@ -25,6 +25,10 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
     /// <summary>What Settings shows: off, looking, or connected (with the port), or why not.</summary>
     public string Status => _status;
 
+    /// <summary>The frame the display would get now, for the preview in Settings (the saved settings, live data).</summary>
+    public string PreviewFrame() => JsonSerializer.Serialize(DisplayFeed.Build(Environment.MachineName, approvals.Snapshot(), sessions.Snapshot(),
+        quotas.Snapshot(), monitor.Read(), push.Since(0), config.Get().DeskDisplay), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
     /// <summary>The frame as one line: "now" first, then the summary's own fields. <paramref name="body"/> is a JSON object.</summary>
     internal static string FrameLine(long nowMs, string body) => $"{{\"now\":{nowMs},{body[1..]}\n";
 
@@ -128,7 +132,7 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
                 var cfg = config.Get().DeskDisplay;
                 if (!cfg.Enabled || (cfg.Port is { } p && p != name)) return; // switched off, or pointed at another port
                 var body = JsonSerializer.Serialize(DisplayFeed.Build(Environment.MachineName, approvals.Snapshot(), sessions.Snapshot(),
-                    quotas.Snapshot(), monitor.Read(), push.Since(0), DeskDisplayConfig.Degrees(cfg.Orientation)), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                    quotas.Snapshot(), monitor.Read(), push.Since(0), cfg), new JsonSerializerOptions(JsonSerializerDefaults.Web));
                 if (body != last || DateTime.UtcNow - lastWrite >= Keepalive)
                 {
                     var bytes = Encoding.UTF8.GetBytes(FrameLine(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), body));

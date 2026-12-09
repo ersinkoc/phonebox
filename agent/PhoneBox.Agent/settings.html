@@ -575,6 +575,20 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
 }
+
+.dd-cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.dd-controls{flex:1 1 300px;max-width:430px;min-width:280px}
+.dd-side{flex:0 0 auto;width:min(100%,460px)}
+.dd-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;max-width:460px}
+.dd-tabs .btn.on{outline:2px solid var(--accent, #4da3ff)}
+.dd-screen-row{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.dd-screen-row .dd-name{flex:1}
+.dd-screen-row input[type=number]{width:64px}
+.dd-frame{position:relative;background:#000;border-radius:28px;border:6px solid #2a2d33;overflow:hidden;font-family:Montserrat,"Segoe UI",system-ui,sans-serif;color:#f2f2f2;user-select:none;box-sizing:content-box}
+.dd-frame *{box-sizing:border-box}
+.dd-abs{position:absolute;white-space:nowrap}
+.dd-dim{color:#8a8f98}
+.dd-ell{overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -1205,12 +1219,32 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card" data-area="device" id="deskDisplayCard">
         <h3>Desk display</h3>
         <p class="hint" style="margin:0 0 12px">A small USB screen on your desk (an ESP32-S3 with the PhoneBox display firmware) that shows what needs you, how your coding agents are doing, quota left and your PC's numbers. PhoneBox writes to it over the USB cable: nothing goes over the network and there is no key to set up. Off by default.</p>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="deskDisplay.enabled" aria-labelledby="deskDisplayLabel"><span></span></label> <span id="deskDisplayLabel">Show on the desk display</span></div>
-        <div class="field"><label for="deskDisplayOrientation">Orientation</label>
-          <select id="deskDisplayOrientation" data-bind="deskDisplay.orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="portrait-flipped">Portrait, upside down</option><option value="landscape-flipped">Landscape, the other way</option></select></div>
-        <div class="field"><label for="deskDisplayPort">Serial port</label>
-          <input type="text" id="deskDisplayPort" data-bind="deskDisplay.port" placeholder="find it automatically" spellcheck="false" autocomplete="off"></div>
-        <p class="hint" id="deskDisplayStatus" style="margin:8px 0 0"></p>
+        <div class="dd-cols">
+          <div class="dd-controls">
+            <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="deskDisplay.enabled" aria-labelledby="deskDisplayLabel"><span></span></label> <span id="deskDisplayLabel">Show on the desk display</span></div>
+            <p class="hint" id="deskDisplayStatus" style="margin:0 0 12px"></p>
+            <div class="field"><label for="deskDisplayOrientation">Orientation</label>
+              <select id="deskDisplayOrientation" data-bind="deskDisplay.orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="portrait-flipped">Portrait, upside down</option><option value="landscape-flipped">Landscape, the other way</option></select></div>
+            <div class="field"><label>Screens, in order</label>
+              <div id="deskScreens"></div>
+              <p class="hint" style="margin:4px 0 0">A prompt waiting for you always takes the whole screen. A tap on the display moves to the next screen.</p></div>
+            <label class="check"><input type="checkbox" data-bind="deskDisplay.smart"> <span>Show agents and quota more often while they matter (an agent working or waiting, a quota nearly out or ahead of pace)</span></label>
+            <label class="check"><input type="checkbox" data-bind="deskDisplay.toasts"> <span>Pop up a card for notifications and when an agent finishes or fails</span></label>
+            <div class="field" style="margin-top:8px"><label for="deskBright">Brightness while something is going on: <b id="deskBrightV"></b></label>
+              <input type="range" id="deskBright" min="5" max="100" step="5" data-bind="deskDisplay.brightness" data-type="int"></div>
+            <div class="field"><label for="deskIdle">Brightness while it is quiet: <b id="deskIdleV"></b></label>
+              <input type="range" id="deskIdle" min="5" max="100" step="5" data-bind="deskDisplay.idleBrightness" data-type="int"></div>
+            <div class="field"><label>Quota to show</label><div id="deskQuotaList"></div></div>
+            <div class="field"><label for="deskDisplayPort">Serial port</label>
+              <input type="text" id="deskDisplayPort" data-bind="deskDisplay.port" placeholder="find it automatically" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <div class="dd-side">
+            <div id="deskTabs" class="dd-tabs"></div>
+            <div id="deskPreview" class="dd-frame"></div>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="deskSample"> <span>Use sample data</span></label>
+            <p class="hint" style="margin:4px 0 0">The preview shows your settings as you change them, with your own data. The real screen is 368 x 448 pixels.</p>
+          </div>
+        </div>
       </div>
 
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
@@ -1771,6 +1805,7 @@ function changed() {
   refreshIndexStatus();
   drawWallpaperCrop();
   queuePreview();
+  if ($('deskPreview')) { renderDeskPreview(); $('deskBrightV').textContent = (cfg.deskDisplay?.brightness ?? 70) + '%'; $('deskIdleV').textContent = (cfg.deskDisplay?.idleBrightness ?? 30) + '%'; }
 }
 
 // ---------------------------------------------------------------- pages: visual layout editor
@@ -4865,12 +4900,166 @@ async function pollCharge() {
 }
 setInterval(pollCharge, 5000);
 
+// ---------------------------------------------------------------- desk display
+// The screens, their order and the rotation are set here; the preview draws what the device draws (see firmware/esp32-s3-amoled/main/ui.c),
+// with live data from /api/display/preview or made-up data, and follows unsaved edits.
+const DESK_SCREENS = { agents: 'Agents', quota: 'Quota left', 'cpu-gpu': 'CPU and GPU', 'memory-disk': 'Memory and disk', network: 'Network' };
+let deskFrame = null, deskTab = null, deskTimer = 0;
+
+function deskCfg() {
+  const d = cfg.deskDisplay || (cfg.deskDisplay = {});
+  const have = new Map((d.screens || []).map((s) => [s.id, s]));
+  const list = (d.screens || []).filter((s) => DESK_SCREENS[s.id]);
+  for (const id of Object.keys(DESK_SCREENS)) if (!have.has(id)) list.push({ id, on: true, sec: 6 });
+  d.screens = list;
+  d.hiddenQuota = d.hiddenQuota || [];
+  return d;
+}
+
+function renderDeskScreens() {
+  const d = deskCfg();
+  const move = (i, by) => { const l = d.screens; [l[i], l[i + by]] = [l[i + by], l[i]]; changed(); renderDeskScreens(); };
+  $('deskScreens').replaceChildren(...d.screens.map((s, i) => h('div', { class: 'dd-screen-row' },
+    h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!s.on, 'aria-label': DESK_SCREENS[s.id], onchange: (e) => { s.on = e.target.checked; changed(); } }), h('span')),
+    h('span', { class: 'dd-name' }, DESK_SCREENS[s.id]),
+    h('input', { type: 'number', min: 3, max: 60, value: s.sec, 'aria-label': DESK_SCREENS[s.id] + ' seconds', onchange: (e) => { s.sec = Math.min(60, Math.max(3, parseInt(e.target.value || '6', 10))); e.target.value = s.sec; changed(); } }),
+    h('span', { class: 'hint' }, 's'),
+    h('button', { class: 'btn sm', disabled: i === 0, 'aria-label': 'Move up', onclick: () => move(i, -1) }, '↑'),
+    h('button', { class: 'btn sm', disabled: i === d.screens.length - 1, 'aria-label': 'Move down', onclick: () => move(i, 1) }, '↓'))));
+  renderDeskQuota();
+  $('deskBrightV').textContent = (d.brightness ?? 70) + '%';
+  $('deskIdleV').textContent = (d.idleBrightness ?? 30) + '%';
+}
+
+function renderDeskQuota() {
+  const d = deskCfg();
+  const names = [...new Set([...(deskFrame?.quota || []).map((q) => q.p), ...d.hiddenQuota])].sort();
+  $('deskQuotaList').replaceChildren(...(names.length ? names.map((n) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: !d.hiddenQuota.includes(n), onchange: (e) => { d.hiddenQuota = e.target.checked ? d.hiddenQuota.filter((x) => x !== n) : [...d.hiddenQuota, n]; changed(); } }), ' ', h('span', {}, n)))
+    : [h('p', { class: 'hint', style: { margin: 0 } }, 'Providers appear here once PhoneBox has read their quota.')]));
+}
+
+function deskSampleFrame() {
+  const now = Date.now();
+  return {
+    host: 'DESKTOP', need: [{ id: 's', src: 'Claude', proj: 'phonebox', tool: 'Bash', kind: 'permission', detail: 'rm -rf node_modules && npm install && npm run build -- --production', exp: now + 74000 }],
+    agents: [{ tool: 'claude', proj: 'phonebox', st: 'wait', since: now - 190000 }, { tool: 'codex', proj: 'api-gateway', st: 'busy', since: now - 62000 },
+      { tool: 'cursor', proj: 'marketing-site', st: 'done', since: now - 300000 }, { tool: 'claude', proj: 'dotfiles', st: 'idle', since: now - 900000 }],
+    quota: [{ p: 'Codex', l: 'weekly', pct: 91, reset: now + 86400000, warn: 2 }, { p: 'Grok', l: 'monthly', pct: 77, reset: now + 86400000 * 9, warn: 1 }, { p: 'Claude', l: '5-hour', pct: 38, reset: now + 7200000, warn: 0 }],
+    pc: { cpu: 42, cpuT: 61, ram: 72, ramGb: 23.1, gpu: 63, gpuT: 58, vram: 41, dn: 2400, up: 150, disk: 63, upt: 93000 },
+    notes: [{ seq: 1, t: 'Deploy finished', b: 'production is live' }],
+  };
+}
+
+function renderDeskPreview() {
+  const box = $('deskPreview');
+  if (!box) return;
+  const d = deskCfg();
+  const land = d.orientation === 'landscape' || d.orientation === 'landscape-flipped';
+  const W = land ? 448 : 368, H = land ? 368 : 448;
+  const sample = $('deskSample').checked;
+  const f = sample ? deskSampleFrame() : deskFrame;
+  const on = d.screens.filter((s) => s.on).map((s) => s.id);
+  const tabs = [...on.map((id) => [id, DESK_SCREENS[id]]), ['need', 'Needs you'], ['toast', 'Toast']];
+  if (!tabs.some(([id]) => id === deskTab)) deskTab = tabs[0][0];
+  $('deskTabs').replaceChildren(...tabs.map(([id, name]) => h('button', { class: 'btn sm' + (id === deskTab ? ' on' : ''), onclick: () => { deskTab = id; renderDeskPreview(); } }, name)));
+  box.style.width = W + 'px';
+  box.style.height = H + 'px';
+  const A = (x, y, size, color, text, extra = {}) => h('div', { class: 'dd-abs' + (color === 'dim' ? ' dd-dim' : ''), style: { left: x + 'px', top: y + 'px', fontSize: size + 'px', color: color === 'dim' ? '' : color, ...extra } }, text);
+  const span = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.floor(s / 86400) + 'd ' + Math.floor(s % 86400 / 3600) + 'h'; };
+  const rate = (k) => k >= 1000 ? (k / 1000).toFixed(1) + ' MB/s' : k + ' KB/s';
+  const load = (p) => p >= 90 ? '#ff4d4d' : p >= 75 ? '#ffb020' : '#4da3ff';
+  const warn = (w) => w >= 2 ? '#ff4d4d' : w === 1 ? '#ffb020' : '#3ddc84';
+  const stC = { busy: '#4da3ff', wait: '#ffb020', done: '#3ddc84', fail: '#ff4d4d', idle: '#5b616b' };
+  const stT = { busy: 'working', wait: 'needs you', done: 'done', fail: 'failed', idle: 'idle' };
+  const bar = (x, y, w, hh, pct, color) => h('div', { class: 'dd-abs', style: { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px', borderRadius: hh / 2 + 'px', background: '#14161a', overflow: 'hidden' } },
+    h('div', { style: { width: Math.max(0, Math.min(100, pct)) + '%', height: '100%', background: color, borderRadius: hh / 2 + 'px' } }));
+  const arc = (x, y, pct, color) => {
+    const r = 74, c = 2 * Math.PI * r, len = c * 0.75;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', 164); svg.setAttribute('height', 164); svg.setAttribute('viewBox', '0 0 164 164');
+    svg.style.cssText = `position:absolute;left:${x}px;top:${y}px`;
+    for (const [v, col] of [[100, '#14161a'], [Math.max(0, Math.min(100, pct)), color]]) {
+      const ci = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      for (const [k, val] of Object.entries({ cx: 82, cy: 82, r, fill: 'none', stroke: col, 'stroke-width': 16, 'stroke-linecap': 'round', 'stroke-dasharray': `${len * v / 100} ${c}`, transform: 'rotate(135 82 82)' })) ci.setAttribute(k, val);
+      svg.append(ci);
+    }
+    return svg;
+  };
+  const view = h('div', { class: 'dd-abs', style: { left: 0, top: '34px', width: W + 'px', height: (H - 34) + 'px', whiteSpace: 'normal' } });
+  const now = Date.now();
+  const none = (text) => A(0, (H - 34) / 2 - 12, 20, 'dim', text, { width: W + 'px', textAlign: 'center' });
+  if (!f) view.append(A(0, 120, 28, '#f2f2f2', 'No data yet', { width: W + 'px', textAlign: 'center' }), A(0, 170, 16, 'dim', 'Turn the desk display on, or use sample data', { width: W + 'px', textAlign: 'center' }));
+  else if (deskTab === 'need') {
+    const n = f.need?.[0];
+    if (!n) view.append(none('Nothing is waiting for you'));
+    else {
+      Object.assign(view.style, { border: '4px solid #ffb020', borderRadius: '24px' });
+      const left = Math.max(0, Math.floor((n.exp - now) / 1000));
+      view.append(A(20, 16, 20, '#ffb020', f.need.length > 1 ? `NEEDS YOU  ·  1 of ${f.need.length}` : 'NEEDS YOU'), A(20, 56, 28, '#f2f2f2', n.proj || n.src, { width: (W - 48) + 'px', overflow: 'hidden', textOverflow: 'ellipsis' }),
+        A(20, 100, 16, 'dim', n.src + (n.tool ? '  ·  ' + n.tool : '')),
+        A(20, 146, 20, '#f2f2f2', n.detail, { width: (W - 48) + 'px', height: (H - 268) + 'px', overflow: 'hidden', whiteSpace: 'normal' }),
+        A(20, H - 34 - 90, 20, '#ffb020', `${n.kind === 'permission' ? 'Allow or deny' : 'Question'}  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`),
+        A(20, H - 34 - 60, 16, 'dim', f.need.length > 1 ? `+${f.need.length - 1} more waiting` : 'answer on the PC or the phone'));
+    }
+  } else if (deskTab === 'toast') {
+    view.append(A(14, 6, 1, '#000', ''));
+    const t = f.notes?.[0];
+    const card = h('div', { class: 'dd-abs', style: { left: '14px', top: '6px', width: (W - 28) + 'px', height: '92px', background: '#14161a', border: '3px solid #3ddc84', borderRadius: '18px' } },
+      A(13, 9, 20, '#f2f2f2', t ? t.t : 'phonebox'), A(13, 41, 16, 'dim', t ? t.b : 'finished'));
+    view.append(card);
+  } else if (deskTab === 'agents') {
+    const rows = Math.min(8, Math.floor((H - 34 - 44) / 46));
+    view.append(A(20, 4, 20, 'dim', 'Agents'));
+    if (!f.agents?.length) view.append(none('No agents running'));
+    (f.agents || []).slice(0, rows).forEach((a, i) => {
+      const y = 44 + i * 46;
+      view.append(h('div', { class: 'dd-abs', style: { left: '20px', top: (y + 14) + 'px', width: '14px', height: '14px', borderRadius: '7px', background: stC[a.st] || stC.idle } }),
+        A(46, y + 8, 20, '#f2f2f2', a.proj || a.tool, { width: '190px', overflow: 'hidden', textOverflow: 'ellipsis' }),
+        A(W - 140, y + 11, 16, a.st === 'wait' || a.st === 'fail' ? stC[a.st] : 'dim', `${stT[a.st] || 'idle'} ${span(now - a.since)}`, { width: '120px', textAlign: 'right' }));
+    });
+  } else if (deskTab === 'quota') {
+    const rows = Math.min(6, Math.floor((H - 34 - 44) / 60));
+    view.append(A(20, 4, 20, 'dim', 'Quota left'));
+    if (!f.quota?.length) view.append(none('No quota readings'));
+    f.quota.slice(0, rows).forEach((q, i) => {
+      const y = 44 + i * 60;
+      view.append(A(20, y, 20, '#f2f2f2', `${q.p} ${q.l}`, { width: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }),
+        A(W - 130, y, 20, q.warn ? warn(q.warn) : '#f2f2f2', `${Math.max(0, 100 - q.pct)}% left`, { width: '110px', textAlign: 'right' }),
+        bar(20, y + 30, W - 40, 10, q.pct, warn(q.warn)), q.reset ? A(20, y + 42, 14, 'dim', 'resets in ' + span(q.reset - now)) : '');
+    });
+  } else if (!f.pc) view.append(none('No PC readings'));
+  else if (deskTab === 'cpu-gpu') {
+    const items = [['CPU', f.pc.cpu, f.pc.cpuT], ['GPU', f.pc.gpu, f.pc.gpuT]];
+    items.forEach(([cap, v, t], i) => {
+      const x = W / 2 - 164 - 6 + i * 176;
+      view.append(arc(x, 60, v ?? 0, load(v ?? 0)), A(x, 116, 48, '#f2f2f2', v == null ? '-' : v + '%', { width: '164px', textAlign: 'center' }),
+        A(x, 232, 20, 'dim', cap, { width: '164px', textAlign: 'center' }), A(x, 268, 28, '#f2f2f2', t == null ? '' : t + '°C', { width: '164px', textAlign: 'center' }));
+    });
+  } else if (deskTab === 'memory-disk') {
+    [['Memory', f.pc.ram, f.pc.ramGb > 0 ? `  ${f.pc.ramGb.toFixed(1)} GB` : ''], ['Disk', f.pc.disk, '']].forEach(([cap, v, extra], i) => {
+      const y = 56 + i * 140;
+      view.append(A(24, y, 20, 'dim', cap), A(24, y + 30, 48, '#f2f2f2', v == null ? '-' : v + '%' + extra), bar(24, y + 98, W - 48, 16, v ?? 0, load(v ?? 0)));
+    });
+  } else if (deskTab === 'network') {
+    view.append(A(24, 40, 20, 'dim', 'Download'), A(24, 70, 48, '#4da3ff', rate(f.pc.dn)), A(24, 160, 20, 'dim', 'Upload'), A(24, 190, 48, '#3ddc84', rate(f.pc.up)), A(24, 290, 16, 'dim', 'PC up ' + span(f.pc.upt * 1000)));
+  }
+  const dot = h('div', { class: 'dd-abs', style: { left: (W - 34) + 'px', top: '10px', width: '12px', height: '12px', borderRadius: '6px', background: f ? '#3ddc84' : '#ff4d4d' } });
+  box.replaceChildren(A(16, 6, 16, 'dim', f?.host || 'PhoneBox'), dot, view);
+}
+
 async function pollDeskDisplay() {
   const el = $('deskDisplayStatus');
   if (!el || el.offsetParent === null) return; // only while the card is on screen
   try { el.textContent = (await (await fetch('/api/display/status')).json()).status || ''; } catch (_) {}
+  try {
+    deskFrame = await (await fetch('/api/display/preview')).json();
+    renderDeskQuota();
+    renderDeskPreview();
+  } catch (_) {}
 }
-setInterval(pollDeskDisplay, 3000);
+setInterval(pollDeskDisplay, 2500);
+
 
 // ---------------------------------------------------------------- webhooks
 function renderWebhooks(lan) {
@@ -5923,6 +6112,9 @@ function bindForm() {
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
+  renderDeskScreens();
+  $('deskSample').onchange = renderDeskPreview;
+  renderDeskPreview();
   renderClaudeAnswers();
   renderControlsSide();
   renderTones();

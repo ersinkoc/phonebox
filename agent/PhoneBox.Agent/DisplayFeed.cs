@@ -29,8 +29,10 @@ public static class DisplayFeed
     public sealed record Note(long Seq, string T, string B);
 
     public static object Build(string host, IReadOnlyList<Approval> approvals, IReadOnlyList<AgentSession> sessions,
-        IReadOnlyList<QuotaProvider> quotas, PcSnapshot? pc, IReadOnlyList<PanelEvent> events, int rotation = 0)
+        IReadOnlyList<QuotaProvider> quotas, PcSnapshot? pc, IReadOnlyList<PanelEvent> events, DeskDisplayConfig? cfg = null)
     {
+        cfg ??= new DeskDisplayConfig();
+        DeskDisplayConfig.NormalizeScreens(cfg);
         var need = approvals.Take(MaxNeed).Select(a => new Need(Cut(a.Id, 64), Cut(a.Source, 16), Cut(a.Project, NameMax),
             Cut(a.Tool, NameMax), Cut(a.Detail, DetailMax), a.Kind, a.ExpiresAt)).ToList();
 
@@ -42,10 +44,15 @@ public static class DisplayFeed
         {
             v = 1,
             host = Cut(host, NameMax),
-            rot = rotation,
+            rot = DeskDisplayConfig.Degrees(cfg.Orientation),
+            // what to show and how: the screens that are on, in order, with how long each stays (seconds)
+            scr = cfg.Screens.Where(x => x.On).Select(x => new object[] { x.Id, x.Sec }).ToList(),
+            smart = cfg.Smart ? 1 : 0,
+            toast = cfg.Toasts ? 1 : 0,
+            br = new[] { cfg.Brightness, cfg.IdleBrightness },
             need,
             agents,
-            quota = quotas.Select(Fullest).Where(q => q is not null).Select(q => q!)
+            quota = quotas.Where(q => !cfg.HiddenQuota.Contains(q.Name)).Select(Fullest).Where(q => q is not null).Select(q => q!)
                 .OrderByDescending(q => q.Pct).Take(MaxQuota).ToList(),
             pc = pc is null ? null : Pc(pc),
             notes = events.Where(e => e.Kind == "notify").TakeLast(MaxNotes).Select(ToNote).ToList(),

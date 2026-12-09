@@ -43,12 +43,60 @@ public class DisplayLinkTests
         Assert.Equal(0, DeskDisplayConfig.Degrees("sideways"));
     }
 
+    private static JsonElement Frame(DeskDisplayConfig? cfg, IReadOnlyList<QuotaProvider>? quotas = null) =>
+        JsonSerializer.SerializeToElement(DisplayFeed.Build("H", [], [], quotas ?? [], null, [], cfg), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
     [Fact(DisplayName = "the frame carries the orientation, so turning the screen in Settings reaches it as soon as it is saved")]
     public void FrameCarriesRotation()
     {
-        var f = JsonSerializer.SerializeToElement(DisplayFeed.Build("H", [], [], [], null, [], 270), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        Assert.Equal(270, f.GetProperty("rot").GetInt32());
-        Assert.Equal(0, JsonSerializer.SerializeToElement(DisplayFeed.Build("H", [], [], [], null, []), new JsonSerializerOptions(JsonSerializerDefaults.Web)).GetProperty("rot").GetInt32());
+        Assert.Equal(270, Frame(new DeskDisplayConfig { Orientation = "landscape-flipped" }).GetProperty("rot").GetInt32());
+        Assert.Equal(0, Frame(null).GetProperty("rot").GetInt32());
+    }
+
+    [Fact(DisplayName = "the rotation always lists every screen once, in the order given, with unknown ones dropped and times kept in range")]
+    public void ScreensAreNormalized()
+    {
+        var d = Load("""{"deskDisplay":{"screens":[{"id":"network","on":true,"sec":1},{"id":"QUOTA","on":false,"sec":600},{"id":"network","sec":9},{"id":"nonsense"},{"id":"agents","on":true,"sec":12},null]}}""").DeskDisplay;
+        Assert.Equal(["network", "quota", "agents", "cpu-gpu", "memory-disk"], d.Screens.Select(x => x.Id));
+        Assert.Equal([3, 60, 12, 6, 6], d.Screens.Select(x => x.Sec));
+        Assert.Equal([true, false, true, true, true], d.Screens.Select(x => x.On));
+        // untouched settings give the five screens, all on, six seconds each
+        var fresh = Load("{}").DeskDisplay;
+        Assert.Equal(DeskDisplayConfig.ScreenIds, fresh.Screens.Select(x => x.Id));
+        Assert.All(fresh.Screens, x => { Assert.True(x.On); Assert.Equal(6, x.Sec); });
+        Assert.Equal(5, Load("""{"deskDisplay":{"screens":null}}""").DeskDisplay.Screens.Count);
+    }
+
+    [Fact(DisplayName = "brightness stays between 5 and 100, and the on/off options default to on")]
+    public void BrightnessIsClamped()
+    {
+        var d = Load("""{"deskDisplay":{"brightness":500,"idleBrightness":-3}}""").DeskDisplay;
+        Assert.Equal(100, d.Brightness);
+        Assert.Equal(5, d.IdleBrightness);
+        var fresh = Load("{}").DeskDisplay;
+        Assert.Equal((70, 30), (fresh.Brightness, fresh.IdleBrightness));
+        Assert.True(fresh.Smart);
+        Assert.True(fresh.Toasts);
+    }
+
+    [Fact(DisplayName = "the frame lists the screens that are on, in order, with how long each stays, and the other options")]
+    public void FrameCarriesTheRotation()
+    {
+        var cfg = new DeskDisplayConfig { Smart = false, Toasts = false, Brightness = 80, IdleBrightness = 10 };
+        cfg.Screens = [new() { Id = "network", Sec = 9 }, new() { Id = "agents", On = false }, new() { Id = "quota", Sec = 4 }];
+        var f = Frame(cfg);
+        Assert.Equal(["network:9", "quota:4", "cpu-gpu:6", "memory-disk:6"], f.GetProperty("scr").EnumerateArray().Select(x => x[0].GetString() + ":" + x[1].GetInt32()));
+        Assert.Equal(0, f.GetProperty("smart").GetInt32());
+        Assert.Equal(0, f.GetProperty("toast").GetInt32());
+        Assert.Equal([80, 10], f.GetProperty("br").EnumerateArray().Select(x => x.GetInt32()));
+    }
+
+    [Fact(DisplayName = "a provider left off in Settings is not on the quota screen")]
+    public void HiddenQuotaIsLeftOut()
+    {
+        QuotaProvider P(string n) => new("id", n, "", [new QuotaLimit("5h", 40, null, null, "ok")], null, null, null);
+        var f = Frame(new DeskDisplayConfig { HiddenQuota = ["Codex"] }, [P("Claude"), P("Codex"), P("Grok")]);
+        Assert.Equal(["Claude", "Grok"], f.GetProperty("quota").EnumerateArray().Select(x => x.GetProperty("p").GetString()).Order());
     }
 
     [Fact(DisplayName = "the phone is not told about the desk display")]

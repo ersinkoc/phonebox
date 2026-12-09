@@ -771,6 +771,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
 
 // The desk display's state for the settings page (local only, not on the Wi-Fi allow-list in Lan.cs).
 app.MapGet("/api/display/status", (DisplayLink link) => Results.Json(new { status = link.Status }));
+// the frame the display would get now, for the preview in Settings (local only; the phone never needs it)
+app.MapGet("/api/display/preview", (DisplayLink link) => Results.Text(link.PreviewFrame(), "application/json; charset=utf-8"));
 
 // Upcoming calendar events (Agenda widget); the feed URLs stay here.
 app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.Snapshot()));

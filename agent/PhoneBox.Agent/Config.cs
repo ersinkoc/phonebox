@@ -516,14 +516,58 @@ public sealed class DeskDisplayConfig
     /// <summary>How the screen is turned: portrait, landscape, portrait-flipped or landscape-flipped (turned a quarter or half a turn the other way).</summary>
     public string Orientation { get; set; } = "portrait";
 
+    /// <summary>The screens it can show, in the order they are offered. The user turns each on or off, sets how long it stays and orders them.</summary>
+    public static readonly string[] ScreenIds = ["agents", "quota", "cpu-gpu", "memory-disk", "network"];
+
+    /// <summary>The rotation, as ordered and switched in Settings. Every screen is always listed once; <see cref="DeskScreen.On"/> says whether it runs.</summary>
+    public List<DeskScreen> Screens { get; set; } = ScreenIds.Select(id => new DeskScreen { Id = id }).ToList();
+    /// <summary>Agents and quota come round more often while they matter (an agent working or waiting, a quota nearly out or ahead of pace).</summary>
+    public bool Smart { get; set; } = true;
+    /// <summary>A card over the screen for a notification and when an agent finishes or fails. A prompt waiting for the user always takes the screen.</summary>
+    public bool Toasts { get; set; } = true;
+    /// <summary>Screen brightness in percent while something is going on (an agent working, a toast); a prompt waiting for the user is always full.</summary>
+    public int Brightness { get; set; } = 70;
+    /// <summary>Screen brightness in percent while nothing is going on (an AMOLED lasts longer dim).</summary>
+    public int IdleBrightness { get; set; } = 30;
+    /// <summary>AI quota providers to leave off the quota screen, by the name it shows (Claude, Codex …).</summary>
+    public List<string> HiddenQuota { get; set; } = [];
+
     public static readonly string[] Orientations = ["portrait", "landscape", "portrait-flipped", "landscape-flipped"];
 
     /// <summary>The orientation as the display wants it: degrees clockwise (0, 90, 180, 270). An unknown name reads as portrait.</summary>
     public static int Degrees(string? orientation) => Array.IndexOf(Orientations, orientation) is var i and >= 0 ? i * 90 : 0;
 
+    /// <summary>Keeps the rotation usable whatever a hand-edited file says: known screens only, each once, in the order given, any missing one added at the end.</summary>
+    internal static void NormalizeScreens(DeskDisplayConfig d)
+    {
+        var seen = new HashSet<string>();
+        var screens = new List<DeskScreen>();
+        foreach (var sc in d.Screens ?? [])
+        {
+            var id = sc?.Id?.Trim().ToLowerInvariant();
+            if (id is null || !ScreenIds.Contains(id) || !seen.Add(id)) continue;
+            screens.Add(new DeskScreen { Id = id, On = sc!.On, Sec = Math.Clamp(sc.Sec, 3, 60) });
+        }
+        foreach (var id in ScreenIds) if (seen.Add(id)) screens.Add(new DeskScreen { Id = id });
+        d.Screens = screens;
+        d.Brightness = Math.Clamp(d.Brightness, 5, 100);
+        d.IdleBrightness = Math.Clamp(d.IdleBrightness, 5, 100);
+        d.HiddenQuota = (d.HiddenQuota ?? []).Select(n => n?.Trim() ?? "").Where(n => n.Length is > 0 and <= 40).Distinct().Take(24).ToList();
+    }
+
     /// <summary>A port name this computer could mean: a device node or a COM port, nothing else (it is opened, so no paths elsewhere).</summary>
     public static bool ValidPort(string? port) =>
         !string.IsNullOrEmpty(port) && System.Text.RegularExpressions.Regex.IsMatch(port, @"^(/dev/(cu\.|tty)[A-Za-z0-9_][A-Za-z0-9._-]{0,47}|COM[0-9]{1,3})$");
+}
+
+/// <summary>One screen of the desk display's rotation.</summary>
+public sealed class DeskScreen
+{
+    /// <summary>One of <see cref="DeskDisplayConfig.ScreenIds"/>.</summary>
+    public string Id { get; set; } = "";
+    public bool On { get; set; } = true;
+    /// <summary>Seconds it stays on screen before the next one (3 to 60).</summary>
+    public int Sec { get; set; } = 6;
 }
 
 public sealed class LanConfig
@@ -1478,6 +1522,7 @@ public sealed partial class ConfigStore(string path)
         c.OpenCode ??= new();
         c.DeskDisplay ??= new();
         c.DeskDisplay.Port = DeskDisplayConfig.ValidPort(c.DeskDisplay.Port?.Trim()) ? c.DeskDisplay.Port!.Trim() : null;
+        DeskDisplayConfig.NormalizeScreens(c.DeskDisplay);
         c.DeskDisplay.Orientation = DeskDisplayConfig.Orientations.Contains(c.DeskDisplay.Orientation?.Trim().ToLowerInvariant())
             ? c.DeskDisplay.Orientation!.Trim().ToLowerInvariant() : "portrait";
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
