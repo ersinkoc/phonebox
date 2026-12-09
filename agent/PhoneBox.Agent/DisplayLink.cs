@@ -21,6 +21,7 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
     private static readonly TimeSpan Keepalive = TimeSpan.FromSeconds(5), ProbeFor = TimeSpan.FromSeconds(4);
 
     private volatile string _status = "off";
+    private volatile string? _denied; // a port the display may be on that this user may not open
 
     /// <summary>What Settings shows: off, looking, or connected (with the port), or why not.</summary>
     public string Status => _status;
@@ -47,12 +48,63 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
         catch (JsonException) { return false; }
     }
 
-    /// <summary>Serial ports that could be a display: USB serial devices on macOS and Linux, any COM port on Windows.</summary>
-    internal static IEnumerable<string> Candidates(Func<string, string, string[]>? list = null)
+    private const string EspressifVendor = "303a";
+
+    /// <summary>
+    /// Serial ports that could be a display. macOS: USB serial devices (<c>cu.usbmodem*</c>). Linux: <c>ttyACM*</c> ports whose USB
+    /// vendor is Espressif (or that do not say). Windows: the COM ports of Espressif USB devices that are plugged in now.
+    /// A board with its own USB-to-serial chip (CP210x, CH340) is not found this way: set its port in Settings.
+    /// </summary>
+    internal static IEnumerable<string> Candidates(Func<string, string, string[]>? list = null, Func<string, string?>? sysfsVendor = null,
+        Func<IEnumerable<string>>? windowsPorts = null)
     {
         list ??= (dir, pattern) => Directory.Exists(dir) ? Directory.GetFiles(dir, pattern) : [];
-        if (OperatingSystem.IsWindows()) return SerialPort.GetPortNames();
-        return OperatingSystem.IsMacOS() ? list("/dev", "cu.usbmodem*") : list("/dev", "ttyACM*");
+        if (OperatingSystem.IsWindows()) return (windowsPorts ?? EspressifComPorts)();
+        if (OperatingSystem.IsMacOS()) return list("/dev", "cu.usbmodem*");
+        sysfsVendor ??= ReadSysfsVendor;
+        return list("/dev", "ttyACM*").Where(p => VendorAllows(sysfsVendor(Path.GetFileName(p))));
+    }
+
+    /// <summary>Whether a port with this USB vendor id (null: unknown) may be a display: Espressif's, or one that does not say.</summary>
+    internal static bool VendorAllows(string? vendor) => string.IsNullOrWhiteSpace(vendor) || vendor.Trim().Equals(EspressifVendor, StringComparison.OrdinalIgnoreCase);
+
+    // /sys/class/tty/ttyACM0/device is the USB interface; its parent is the USB device that holds idVendor
+    private static string? ReadSysfsVendor(string tty)
+    {
+        try { return File.ReadAllText($"/sys/class/tty/{tty}/device/../idVendor"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// From the registry's USB entries (each a key such as <c>VID_303A&amp;PID_1001&amp;MI_00</c> with a <c>PortName</c> under
+    /// Device Parameters), the COM ports of Espressif devices that are present now: the registry keeps the ports of
+    /// devices that were unplugged long ago.
+    /// </summary>
+    internal static IEnumerable<string> EspressifPorts(IEnumerable<(string Key, string? Port)> usbEntries, IEnumerable<string> present)
+    {
+        var now = new HashSet<string>(present, StringComparer.OrdinalIgnoreCase);
+        return usbEntries.Where(e => e.Key.StartsWith("VID_" + EspressifVendor + "&", StringComparison.OrdinalIgnoreCase) && e.Port is { Length: > 0 } && now.Contains(e.Port))
+            .Select(e => e.Port!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static IEnumerable<string> EspressifComPorts()
+    {
+        var entries = new List<(string, string?)>();
+        try
+        {
+            using var usb = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB");
+            foreach (var device in usb?.GetSubKeyNames() ?? [])
+            {
+                using var dev = usb!.OpenSubKey(device);
+                foreach (var instance in dev?.GetSubKeyNames() ?? [])
+                {
+                    using var parameters = dev!.OpenSubKey(instance + @"\Device Parameters");
+                    entries.Add((device, parameters?.GetValue("PortName") as string));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        return EspressifPorts(entries, SerialPort.GetPortNames());
     }
 
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -65,13 +117,23 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
                 if (!cfg.Enabled) { _status = "off"; await Task.Delay(2000, stop); continue; }
                 _status = "looking for the display";
                 var port = cfg.Port ?? await FindAsync(stop);
-                if (port is null) { await Task.Delay(3000, stop); continue; }
+                if (port is null)
+                {
+                    if (_denied is { } d) _status = DeniedMessage(d);
+                    await Task.Delay(3000, stop);
+                    continue;
+                }
                 _status = $"connected on {port}";
                 log.LogInformation("desk display: connected on {Port}", port);
                 await SendAsync(port, stop);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException)
+            catch (UnauthorizedAccessException)
+            {
+                _status = DeniedMessage(config.Get().DeskDisplay.Port ?? "the port");
+                await Task.Delay(3000, stop);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
             {
                 _status = "lost the display; trying again";
                 log.LogInformation("desk display: {Reason}", ex.Message);
@@ -80,8 +142,14 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
         }
     }
 
+    // On Linux a serial port belongs to the dialout (Debian, Ubuntu, Fedora) or uucp (Arch) group.
+    private static string DeniedMessage(string port) => OperatingSystem.IsLinux()
+        ? $"may not open {port}: add yourself to the dialout (or uucp) group, then sign in again"
+        : $"may not open {port}: another program may be using it";
+
     private async Task<string?> FindAsync(CancellationToken stop)
     {
+        _denied = null;
         foreach (var name in Candidates())
         {
             if (stop.IsCancellationRequested || !config.Get().DeskDisplay.Enabled) return null;
@@ -91,7 +159,7 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
     }
 
     // Opens one port and waits a few seconds for the display's hello (it says it about once a second until it is spoken to).
-    private static bool Probe(string name)
+    private bool Probe(string name)
     {
         try
         {
@@ -104,7 +172,8 @@ public sealed class DisplayLink(ConfigStore config, ApprovalStore approvals, Ses
                 catch (TimeoutException) { }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { }
+        catch (UnauthorizedAccessException) { _denied = name; }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException) { }
         return false;
     }
 

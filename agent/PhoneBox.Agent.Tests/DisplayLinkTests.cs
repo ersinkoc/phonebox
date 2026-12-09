@@ -163,4 +163,38 @@ public class DisplayLinkTests
             Assert.Equal(["/dev/x"], found);
         }
     }
+
+    [Fact(DisplayName = "on Linux only ttyACM ports that are Espressif's, or that do not say, are probed")]
+    public void LinuxPortsAreFilteredByUsbVendor()
+    {
+        Assert.True(DisplayLink.VendorAllows("303a\n"));
+        Assert.True(DisplayLink.VendorAllows("303A"));
+        Assert.True(DisplayLink.VendorAllows(null)); // sysfs not readable: let the hello decide
+        Assert.False(DisplayLink.VendorAllows("2341")); // an Arduino or a modem is not the display
+        if (OperatingSystem.IsLinux())
+        {
+            var vendors = new Dictionary<string, string?> { ["ttyACM0"] = "2341", ["ttyACM1"] = "303a", ["ttyACM2"] = null };
+            var found = DisplayLink.Candidates((d, p) => ["/dev/ttyACM0", "/dev/ttyACM1", "/dev/ttyACM2"], t => vendors[t]).ToArray();
+            Assert.Equal(["/dev/ttyACM1", "/dev/ttyACM2"], found);
+        }
+    }
+
+    [Fact(DisplayName = "on Windows the COM ports are Espressif devices that are plugged in now, not ones the registry remembers")]
+    public void WindowsPortsComeFromEspressifRegistryEntries()
+    {
+        var entries = new (string, string?)[]
+        {
+            ("VID_303A&PID_1001&MI_00", "COM7"),   // the display's serial interface
+            ("VID_303A&PID_1001", null),           // the composite parent has no port
+            ("vid_303a&pid_1001&mi_00", "COM7"),   // the same port again, other case
+            ("VID_303A&PID_1001&MI_00", "COM3"),   // an Espressif device unplugged long ago
+            ("VID_0403&PID_6001", "COM5"),         // somebody else's serial adapter
+            ("VID_303AB&PID_1", "COM9"),           // another vendor whose id only starts the same
+        };
+        Assert.Equal(["COM7"], DisplayLink.EspressifPorts(entries, ["COM1", "COM5", "COM7", "COM9"]));
+        Assert.Empty(DisplayLink.EspressifPorts(entries, []));
+        Assert.Empty(DisplayLink.EspressifPorts([], ["COM7"]));
+        if (OperatingSystem.IsWindows())
+            Assert.Equal(["COM7"], DisplayLink.Candidates(windowsPorts: () => ["COM7"]));
+    }
 }
