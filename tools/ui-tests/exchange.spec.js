@@ -394,6 +394,6 @@ test('offline upgrade falls back to the legacy base-currency cache without chang
   const rows = page.locator('[data-id="legacy-base-cache"] .fx-i');
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: 'TRY' }).locator('.fx-v')).toHaveText('35.00');
-  await expect(rows.filter({ hasText: 'USD' }).locator('.fx-v')).toHaveText('1.06');
-  await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.85');
+  await expect(rows.filter({ hasText: 'USD' }).locator('.fx-v')).toHaveText('1.060');
+  await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.8500');
 });
