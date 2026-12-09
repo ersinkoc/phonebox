@@ -153,7 +153,7 @@ test('a failed BanRep request is retried after reloading instead of being cached
     requests++;
     if (!allowSuccess) return route.fulfill({ status: 503, body: 'temporary failure' });
     return route.fulfill({ contentType: 'application/vnd.sdmx.data+csv', body:
-      'TIME_PERIOD,OBS_VALUE\\n2026-11-12,4000\\n2026-11-13,4100\\n' });
+      'TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n2026-11-13,4100\n' });
   });
   await page.goto('/panel/');
   await expect(page.locator('[data-id="trm-retry"] .fx-v')).toHaveText('—');
