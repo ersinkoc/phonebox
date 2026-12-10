@@ -511,7 +511,7 @@ const ICONS = {
 export function icon(name, cls = '') {
   const t = document.createElement('template');
   const paths = (ICONS[name] || '').split('|').map((d) => `<path d="${d}"/>`).join('');
-  t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  t.innerHTML = `<svg viewBox="${window.PhoneBoxIconViewBox(name)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   const s = t.content.firstElementChild;
   s.setAttribute('class', 'ico' + (cls ? ' ' + cls : ''));
   s.dataset.icon = name;
@@ -542,8 +542,9 @@ export function rich(text) {
       continue;
     }
     if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(icon(EMOJI_ICON[m[1]], 'm'));
     last = m.index + m[0].length;
+    // Add text spacing only when something follows the icon.
+    frag.append(icon(EMOJI_ICON[m[1]], s.slice(last).trim() ? 'm' : ''));
   }
   if (last < s.length) frag.append(s.slice(last));
   return frag;
@@ -4022,43 +4023,59 @@ function applyWallpaper(w = {}) {
 // The custom font (Appearance › Font): one uploaded font file, for the widgets whose appearance font is Custom
 // (appearance.js names it "PB Custom"). It is fetched here, with the panel header a stylesheet's own request could not
 // carry, and registered once it has loaded; until then, and without one, those widgets keep the original font. A load
-// that fails is tried again, later each time, like the wallpaper's.
-let customFontRev = null;   // the revision in use
-let customFontWant = null;  // the revision being loaded
-let customFontFace = null;
+// that fails is tried again, later each time, like the wallpaper's. With weights chosen for a variable font
+// (appearance.js customFontFaces) the family is several faces of the one file, each drawing a band of weights at its
+// own value of the weight axis; they share the file through one blob: address.
+let customFontKey = null;   // the font and weights in use
+let customFontWant = null;  // the font and weights being loaded
+let customFontLoaded = [], customFontUrl = null;
+let customFontBytes = null; // the file in use, { rev, bytes }: new weights need no new download
 let customFontRetry = 0, customFontWait = 0;
 
 function dropCustomFont() {
-  if (customFontFace) document.fonts.delete(customFontFace);
-  customFontFace = customFontRev = null;
+  for (const face of customFontLoaded) document.fonts.delete(face);
+  if (customFontUrl) URL.revokeObjectURL(customFontUrl);
+  customFontLoaded = []; customFontUrl = customFontKey = customFontBytes = null;
   document.documentElement.removeAttribute('data-custom-font');
 }
-async function loadCustomFont(font) {
+async function loadCustomFont(font, mapped, key) {
   const rev = font.rev;
-  if (rev !== customFontWant) customFontWait = 0;
-  customFontWant = rev;
+  if (key !== customFontWant) customFontWait = 0;
+  customFontWant = key;
   clearTimeout(customFontRetry);
+  let url = null;
   try {
-    const r = await fetch(`${API}/font?v=${encodeURIComponent(rev)}`, { headers: PANEL_HEADERS });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const bytes = await r.arrayBuffer();
-    // a variable font draws every weight itself; any other is the regular weight, and the browser thickens bold
-    let face;
-    try { face = new FontFace('PB Custom', bytes, font.variable ? { weight: '1 1000' } : {}); }
-    catch (_) { face = new FontFace('PB Custom', bytes); } // a WebView without weight ranges (before Chromium 62)
-    await face.load();
-    if (customFontWant !== rev) return;
+    let bytes = customFontBytes?.rev === rev ? customFontBytes.bytes : null;
+    if (!bytes) {
+      const r = await fetch(`${API}/font?v=${encodeURIComponent(rev)}`, { headers: PANEL_HEADERS });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      bytes = await r.arrayBuffer();
+    }
+    let faces;
+    if (mapped) {
+      url = URL.createObjectURL(new Blob([bytes]));
+      faces = mapped.map((m) => new FontFace('PB Custom', `url(${url})`, { weight: m.weight, variationSettings: `"wght" ${m.wght}` }));
+    } else {
+      // a variable font draws every weight itself; any other is the regular weight, and the browser thickens bold
+      try { faces = [new FontFace('PB Custom', bytes, font.variable ? { weight: '1 1000' } : {})]; }
+      catch (_) { faces = [new FontFace('PB Custom', bytes)]; } // a WebView without weight ranges (before Chromium 62)
+    }
+    await Promise.all(faces.map((face) => face.load()));
+    if (customFontWant !== key) { if (url) URL.revokeObjectURL(url); return; }
     dropCustomFont();
-    document.fonts.add(face);
+    for (const face of faces) document.fonts.add(face);
     document.documentElement.setAttribute('data-custom-font', ''); // appearance.css applies it from now on
-    customFontFace = face;
-    customFontRev = rev;
+    customFontLoaded = faces;
+    customFontUrl = url;
+    customFontBytes = { rev, bytes };
+    customFontKey = key;
     customFontWant = null;
     customFontWait = 0;
   } catch (_) {
-    if (customFontWant !== rev) return;
+    if (url) URL.revokeObjectURL(url);
+    if (customFontWant !== key) return;
     customFontWait = Math.min(300_000, customFontWait ? customFontWait * 2 : 5_000);
-    customFontRetry = setTimeout(() => { if (customFontWant === rev) loadCustomFont(font); }, customFontWait);
+    customFontRetry = setTimeout(() => { if (customFontWant === key) loadCustomFont(font, mapped, key); }, customFontWait);
   }
 }
 // a widget the layout has drawn uses Custom font: only then is the file (up to 4 MB) downloaded. buildLayout asks
@@ -4070,11 +4087,17 @@ function applyCustomFont() {
   const font = cfg.customFont;
   const stop = () => { customFontWant = null; clearTimeout(customFontRetry); customFontWait = 0; };
   if (!font?.rev || typeof FontFace === 'undefined' || !document.fonts || !customFontUsed()) { stop(); dropCustomFont(); return; }
-  if (font.rev === customFontRev) stop(); // back to the font in use while another was loading
-  else if (font.rev !== customFontWant) {
-    // another file: the old one goes now, so a new one that fails to load leaves the original font, not the old file
-    dropCustomFont();
-    loadCustomFont(font);
+  // Some WebViews load the faces but silently ignore the variation descriptor. Keep the font's native weight range there.
+  const mapped = 'variationSettings' in FontFace.prototype
+    ? window.PhoneBoxAppearance?.customFontFaces?.(font, cfg.display?.customFontWeights) || null
+    : null;
+  const key = font.rev + (mapped ? '|' + mapped.map((m) => m.wght).join(',') : '');
+  if (key === customFontKey) stop(); // back to the font in use while another was loading
+  else if (key !== customFontWant) {
+    // another file: the old one goes now, so a new one that fails to load leaves the original font, not the old file.
+    // New weights for the same file keep it until the new faces are ready.
+    if (customFontBytes && customFontBytes.rev !== font.rev) dropCustomFont();
+    loadCustomFont(font, mapped, key);
   }
 }
 

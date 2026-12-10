@@ -149,11 +149,11 @@ public sealed class AgentConfig
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
     /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
     /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
-    /// <param name="customFont">The uploaded custom font's revision and whether it is a variable font (null without one).</param>
+    /// <param name="customFont">The uploaded custom font's revision, whether it is a variable font and its weight axis (null without one).</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
-        (long Revision, bool Variable)? customFont = null) => new
+        FontInfo? customFont = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,
@@ -340,9 +340,35 @@ public sealed class WallpaperConfig
     public double CropZoom { get; set; } = 100;
 }
 
+/// <summary>
+/// The weights a variable custom font draws the panel's normal (400) and bold (700) text with (Appearance › Font ›
+/// Custom font); the weights in between follow in proportion. They are chosen for one font file: <see cref="Rev"/>
+/// is its revision, and the panel ignores them for any other, so a new font starts from its own weights.
+/// </summary>
+[JsonConverter(typeof(CustomFontWeightsJsonConverter))]
+public sealed class CustomFontWeightsConfig
+{
+    public string? Rev { get; set; }
+    public int? Normal { get; set; }
+    public int? Bold { get; set; }
+
+    /// <summary>Weights within CSS's 1–1000, bold never lighter than normal; null when nothing usable is left.</summary>
+    public CustomFontWeightsConfig? Normalized()
+    {
+        if (Rev is not { Length: > 0 and <= 24 } rev || !long.TryParse(rev, System.Globalization.NumberStyles.AllowLeadingSign,
+                System.Globalization.CultureInfo.InvariantCulture, out _)) return null;
+        int? normal = Normal is { } n ? Math.Clamp(n, 1, 1000) : null, bold = Bold is { } b ? Math.Clamp(b, 1, 1000) : null;
+        if (normal is null && bold is null) return null;
+        if (normal is { } low && bold < low) bold = low;
+        return new CustomFontWeightsConfig { Rev = rev, Normal = normal, Bold = bold };
+    }
+}
+
 public sealed class DisplayConfig
 {
     public AppearanceConfig? Appearance { get; set; }
+    /// <summary>The variable custom font's weights for normal and bold text; null keeps the font's own.</summary>
+    public CustomFontWeightsConfig? CustomFontWeights { get; set; }
     /// <summary>How the uploaded wallpaper (Settings › Display) is drawn behind the pages.</summary>
     public WallpaperConfig Wallpaper { get; set; } = new();
     /// <summary>UI language code ("auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "nl", "pl", "ru", "el", "vi", "zh").</summary>
@@ -1396,6 +1422,7 @@ public sealed partial class ConfigStore(string path)
         c.WorkBuddy.TimeoutSec = Math.Clamp(c.WorkBuddy.TimeoutSec, 10, 3600);
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
+        c.Display.CustomFontWeights = c.Display.CustomFontWeights?.Normalized();
         c.Display.WidgetFill = Math.Clamp(c.Display.WidgetFill, 0, 100);
         c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
@@ -2011,6 +2038,42 @@ internal sealed class BatteriesSectionJsonConverter : JsonConverter<BatteriesCon
 
     public override void Write(Utf8JsonWriter writer, BatteriesConfig value, JsonSerializerOptions options) =>
         JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>display.customFontWeights read field by field: a hand-edited value of the wrong kind (a weight given as text,
+/// a revision as a number) is left out instead of costing the rest of the file; Normalize drops what is left unusable.</summary>
+internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontWeightsConfig?>
+{
+    public override CustomFontWeightsConfig? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var doc = JsonDocument.ParseValue(ref reader);
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        // matched as the rest of the file is (case-insensitive in config.json), the last of repeated keys winning
+        var comparison = options.PropertyNameCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        bool Find(string name, out JsonElement found)
+        {
+            found = default;
+            var any = false;
+            foreach (var p in root.EnumerateObject())
+                if (string.Equals(p.Name, name, comparison)) { found = p.Value; any = true; }
+            return any;
+        }
+        string? Text(string name) => Find(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        int? Weight(string name) => Find(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d)
+            && double.IsFinite(d) ? (int)Math.Round(Math.Clamp(d, -1e6, 1e6)) : null;
+        return new CustomFontWeightsConfig { Rev = Text("rev"), Normal = Weight("normal"), Bold = Weight("bold") };
+    }
+
+    public override void Write(Utf8JsonWriter writer, CustomFontWeightsConfig? value, JsonSerializerOptions options)
+    {
+        if (value is null) { writer.WriteNullValue(); return; }
+        writer.WriteStartObject();
+        writer.WriteString("rev", value.Rev);
+        if (value.Normal is { } n) writer.WriteNumber("normal", n); else writer.WriteNull("normal");
+        if (value.Bold is { } b) writer.WriteNumber("bold", b); else writer.WriteNull("bold");
+        writer.WriteEndObject();
+    }
 }
 
 /// <summary>A string setting whose hand-edited non-string value (a number, a boolean, null) reads as empty.</summary>

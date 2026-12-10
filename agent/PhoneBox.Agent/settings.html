@@ -121,6 +121,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .wb { position: relative; z-index: 1; border-radius: 10px; background: #1a2230; border: 1.5px solid #2c3647; color: #e8ecf1; cursor: grab; overflow: hidden; display: flex; container-type: size; }
 .wb:active { cursor: grabbing; }
 .wb.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); z-index: 2; }
+.canvas .wb.swap-target { border: 2px dashed var(--accent); box-shadow: inset 0 0 0 2px var(--accent); opacity: 1; }
 .wb-in { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px; gap: 1px; pointer-events: none; }
 .wb-ico { font-size: clamp(14px, 30cqmin, 34px); line-height: 1.1; }
 .wb b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -1454,6 +1455,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-network-scale.js"></script>
 <script src="../panel/locale-zz-pixel-shift.js"></script>
 <script src="../panel/locale-zz-artwork-fit.js"></script>
+<script src="../panel/locale-zz-music-visualizer.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
@@ -1481,6 +1483,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
+<script src="../panel/icons.js"></script>
 <script>
 'use strict';
 // Declared before any other top-level statement runs: when the saved stage is "live", setStage() below calls
@@ -1653,7 +1656,7 @@ const ICONS = {
 const icon = (name, cls = '') => {
   const resolved = Object.hasOwn(ICONS, name) ? name : 'circle-dot';
   const t = document.createElement('template');
-  t.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico${cls ? ' ' + cls : ''}" aria-hidden="true">${ICONS[resolved]}</svg>`;
+  t.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${window.PhoneBoxIconViewBox(resolved)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico${cls ? ' ' + cls : ''}" aria-hidden="true">${ICONS[resolved]}</svg>`;
   const s = t.content.firstElementChild;
   s.dataset.icon = resolved;
   return s;
@@ -1671,8 +1674,9 @@ const rich = (text) => {
   EMOJI_RE.lastIndex = 0;
   while ((m = EMOJI_RE.exec(s))) {
     if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(icon(EMOJI_ICON[m[1]], 'm'));
     last = m.index + m[0].length;
+    // Add text spacing only when something follows the icon.
+    frag.append(icon(EMOJI_ICON[m[1]], s.slice(last).trim() ? 'm' : ''));
   }
   if (last < s.length) frag.append(s.slice(last));
   return frag;
@@ -2454,42 +2458,66 @@ function renderCanvas(plan = null) {
   })] : []));
 }
 
+let layoutDragPointer = null;
 function startDrag(e, w, i, mode) {
+  if (e.button || !e.isPrimary || layoutDragPointer !== null) return;
   e.preventDefault();
-  const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type);
+  const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type), screen = editorScreen();
   if (selWidget !== i) { selWidget = i; renderInspector(); }
   canvas.querySelectorAll('.wb').forEach((b) => b.classList.toggle('sel', b.dataset.i === String(i)));
-  // Upright on the automatic layout a click only selects. Once the pointer really moves, the canvas shows the places
-  // the page's own layout would start from (uprightPlan); they become the page's own only when the widget has
-  // actually been moved or resized, and the automatic layout comes back when it was not.
-  let plan = uprightOn() && !ownUpright(p) ? uprightPlan(p) : null;
+  // A drag can preview the planned upright layout without saving it until the drop.
+  const plan = screen.upright && !ownUpright(p) ? uprightPlan(p) : null;
+  const position = (widget) => plan ? plan.get(widget) : place(widget);
   const sx = e.clientX, sy = e.clientY, r0 = canvas.getBoundingClientRect();
-  // half a cell of the grid drawn now counts as a real move
-  const slopX = r0.width / (+canvas.dataset.cols || gridCols()) / 2, slopY = r0.height / (+canvas.dataset.rows || gridRows()) / 2;
-  let at, cols, rows, cw, ch, s, el, started = !plan, moved = false, converted = false, stuck = false;
+  const slopX = r0.width / (+canvas.dataset.cols || screen.cols) / 2;
+  const slopY = r0.height / (+canvas.dataset.rows || screen.rows) / 2;
+  const { cols, rows } = screen;
+  let at, s, next, el, cw, ch, swap, started = !plan;
   const begin = () => {
     if (plan) renderCanvas(plan);
-    at = plan ? plan.get(w) : place(w);
+    at = position(w);
     if (!at) return false;
     const r = canvas.getBoundingClientRect();
-    cols = gridCols(); rows = gridRows(); cw = r.width / cols; ch = r.height / rows; s = { ...at };
-    el = canvas.querySelector(`.wb[data-i="${i}"]`);
+    cw = r.width / cols; ch = r.height / rows;
+    s = { x: at.x, y: at.y, w: at.w, h: at.h };
+    next = s;
+    el = canvas.querySelector('.wb[data-i="' + i + '"]');
     return true;
   };
   if (!plan && !begin()) return;
+
+  const onThisLayout = () => curPage() === p && editorScreen() === screen && (!el || el.isConnected);
+  const swapAt = (ev) => {
+    if (mode !== 'move' || s.x + s.w > cols || s.y + s.h > rows) return null;
+    const tile = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wb');
+    if (tile?.parentElement !== canvas || tile === el) return null;
+    const other = p.widgets[Number(tile.dataset.i)], dest = position(other);
+    if (!dest || dest.w !== s.w || dest.h !== s.h || dest.x + dest.w > cols || dest.y + dest.h > rows) return null;
+    const remaining = (widget) => widget === w || widget === other ? null : position(widget);
+    if (overlaps(p, null, s.x, s.y, s.w, s.h, remaining) ||
+        overlaps(p, null, dest.x, dest.y, dest.w, dest.h, remaining)) return null;
+    return { tile, dest };
+  };
+  const showSwap = (target) => {
+    if (swap?.tile !== target?.tile) {
+      swap?.tile.classList.remove('swap-target');
+      target?.tile.classList.add('swap-target');
+    }
+    swap = target;
+  };
   const onMove = (ev) => {
-    if (stuck) return;
+    if (ev.pointerId !== e.pointerId || !onThisLayout()) return;
     if (!started) {
       if (Math.abs(ev.clientX - sx) < slopX && Math.abs(ev.clientY - sy) < slopY) return;
       started = true;
-      // a widget that would be left off the page's own layout cannot be dragged there; it is listed under the canvas
-      if (!begin()) { stuck = true; return; }
+      begin();
     }
+    if (!s) return; // this widget has no place on the planned upright layout
     const dx = Math.round((ev.clientX - sx) / cw), dy = Math.round((ev.clientY - sy) / ch);
+    showSwap(dx || dy ? swapAt(ev) : null);
+    if (swap) return;
     let { x, y, w: ww, h: hh } = s;
-    // Only clamp the axis the pointer moved. A widget that runs onto rows this view does not show is drawn clipped,
-    // and its saved place there belongs to a taller screen: it does not move or resize vertically here, because
-    // clamping it to the visible rows would quietly move or shorten it on the tablet.
+    // A widget that runs onto hidden tablet rows can still move or resize horizontally.
     const clipped = s.y + s.h > rows;
     if (mode === 'move') {
       if (dx) x = Math.max(0, Math.min(cols - ww, s.x + dx));
@@ -2498,23 +2526,42 @@ function startDrag(e, w, i, mode) {
       if (dx) ww = Math.max(Math.min(d.minW, cols), Math.min(cols - s.x, s.w + dx));
       if (dy && !clipped) hh = Math.max(Math.min(d.minH, rows), Math.min(rows - s.y, s.h + dy));
     }
-    const start = plan, at2 = start ? (o) => start.get(o) || null : place;
-    if ((x !== at.x || y !== at.y || ww !== at.w || hh !== at.h) && !overlaps(p, w, x, y, ww, hh, at2)) {
-      // the first real change upright makes the places shown the page's own layout
-      if (plan) { applyUpright(p, plan); plan = null; converted = true; }
-      Object.assign(at, { x, y, w: ww, h: hh });
-      el.style.gridArea = `${y + 1} / ${x + 1} / span ${Math.max(1, Math.min(hh, rows - y))} / span ${Math.max(1, Math.min(ww, cols - x))}`;
-      moved = true;
+    if ((x !== next.x || y !== next.y || ww !== next.w || hh !== next.h) && !overlaps(p, w, x, y, ww, hh, position)) {
+      next = { x, y, w: ww, h: hh };
+      el.style.gridArea = (y + 1) + ' / ' + (x + 1) + ' / span ' + Math.min(hh, rows - y) + ' / span ' + Math.min(ww, cols - x);
     }
   };
-  const onUp = () => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    if (moved) { changed(); if (converted) renderCanvas(); renderInspector(); }
-    else if (started && plan) renderCanvas(); // nothing changed: back to the automatic layout
+  const finish = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    canvas.removeEventListener('pointermove', onMove);
+    canvas.removeEventListener('pointerup', finish);
+    canvas.removeEventListener('pointercancel', finish);
+    canvas.removeEventListener('lostpointercapture', finish);
+    layoutDragPointer = null;
+    const active = onThisLayout();
+    const target = active && ev.type === 'pointerup' && swap && swapAt(ev);
+    showSwap(null);
+    if (!active) return;
+    const moved = next && (next.x !== s.x || next.y !== s.y || next.w !== s.w || next.h !== s.h);
+    const save = ev.type === 'pointerup' && (target || moved);
+    if (save) {
+      if (plan) applyUpright(p, plan);
+      if (target) {
+        const { x, y } = target.dest;
+        Object.assign(target.dest, { x: s.x, y: s.y });
+        Object.assign(at, { x, y });
+      } else Object.assign(at, next);
+      changed();
+    }
+    if (moved || target || (plan && started)) renderCanvas();
+    if (save) renderInspector();
   };
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
+  canvas.setPointerCapture(e.pointerId);
+  layoutDragPointer = e.pointerId;
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', finish);
+  canvas.addEventListener('pointercancel', finish);
+  canvas.addEventListener('lostpointercapture', finish);
 }
 
 let palQuery = '';
@@ -6124,7 +6171,9 @@ function save() {
   saving = queuePicture(doSave).finally(() => {
     saving = null;
     btn.classList.remove('busy'); btn.removeAttribute('aria-busy');
+    syncCustomFontWeightControls();
   });
+  syncCustomFontWeightControls();
   return saving;
 }
 async function doSave() {
@@ -6497,6 +6546,7 @@ function drawWallpaperCrop() {
 // Uploaded and removed on its own like the wallpaper. The sample line is drawn in the font itself, loaded from the
 // agent under a name of its own, so it never changes the settings page's text.
 let customFontRefresh = 0, customFontShown = null, customFontSample = null;
+let customFontSending = 0; // font uploads and removals queued or under way
 // Shown under Font wherever Custom font is chosen (Appearance, a page, a widget): they all share the one file.
 function customFontControls() {
   const row = h('div', { class: 'row custom-font-controls', style: { alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
@@ -6507,7 +6557,68 @@ function customFontControls() {
   const local = localFontPicker();
   if (local) row.insertBefore(local.button, row.children[1]);
   syncCustomFontControls(row);
-  return [row, local?.box, h('span', { class: 'hint' }, t('s.display.customFontHint'))];
+  return [row, local?.box, h('span', { class: 'hint' }, t('s.display.customFontHint')), customFontWeightControls()];
+}
+// The weights the panel's normal and bold text are drawn with, for a variable font with a weight axis
+// (appearance.js customFontWeights). Saved with the other settings and kept for the font file they were chosen for:
+// a new font starts from its own weights. Each slider has a sample drawn at its weight.
+// every weight control on screen (Appearance, a page's and a widget's editor can each show one): an edit in one
+// redraws them all. Found in the page each time, so a control whose editor was replaced is simply gone.
+function syncCustomFontWeightControls() {
+  for (const box of document.querySelectorAll('.custom-font-weights')) box.syncWeights?.();
+}
+function customFontWeightControls() {
+  const box = h('div', { class: 'custom-font-weights' });
+  const font = customFontShown;
+  const own = () => (cfg.display?.customFontWeights?.rev === font.rev ? cfg.display.customFontWeights : null);
+  if (!font?.rev) return box;
+  const resolved = () => PhoneBoxAppearance.customFontWeights(font, own() || { rev: font.rev });
+  if (!resolved()) return box;
+  const { min, max } = resolved();
+  // whole weights within the slider, as the agent stores them: an axis such as 62.5–700 gets a slider from 63 to 700,
+  // and a default past a fractional end (700 on an axis up to 650.5) is shown and kept as that end, 650
+  const whole = (v) => Math.min(Math.floor(max), Math.max(Math.ceil(min), Math.round(v)));
+  const rows = {};
+  // Shut while the font is being replaced (an edit would be kept for the old file) and while a save runs (the settings
+  // read back after it would drop the edit); open again once the controls are redrawn for what came back.
+  const sync = () => {
+    const w = resolved();
+    const busy = customFontSending > 0 || !!saving;
+    for (const key of ['normal', 'bold']) {
+      rows[key].input.value = whole(w[key]);
+      rows[key].input.disabled = busy;
+      rows[key].output.textContent = String(whole(w[key]));
+      rows[key].sample.style.fontWeight = String(whole(w[key]));
+    }
+    reset.style.display = own() ? '' : 'none';
+    reset.disabled = busy;
+  };
+  const set = (key, value) => {
+    const w = resolved();
+    const next = { rev: font.rev, normal: whole(w.normal), bold: whole(w.bold), [key]: value };
+    // bold never lighter than normal: the other slider gives way
+    if (next.bold < next.normal) { if (key === 'normal') next.bold = value; else next.normal = value; }
+    cfg.display = cfg.display || {};
+    cfg.display.customFontWeights = next;
+    changed();
+    syncCustomFontWeightControls();
+  };
+  for (const [key, label, sample] of [['normal', t('s.display.customFontNormal'), 'Aa Bb 123'], ['bold', t('s.display.customFontBold'), 'Aa Bb 123']]) {
+    const input = h('input', { type: 'range', min: Math.ceil(min), max: Math.floor(max), step: 1, 'aria-label': label, style: { flex: '1', minWidth: '60px' } });
+    input.oninput = () => set(key, Number(input.value));
+    rows[key] = {
+      input,
+      output: h('output', { style: { minWidth: '40px', fontVariantNumeric: 'tabular-nums' } }),
+      sample: h('span', { class: 'custom-font-weight-sample', style: { fontFamily: "'PB Custom Sample', sans-serif", fontSize: '17px', minWidth: '90px' } }, sample),
+    };
+    box.append(h('div', { class: 'field', style: { marginTop: '10px', marginBottom: '0' } }, h('label', {}, label),
+      h('div', { class: 'row', style: { gap: '10px' } }, input, rows[key].output, rows[key].sample)));
+  }
+  const reset = h('button', { type: 'button', class: 'btn sm', onclick: () => { delete cfg.display.customFontWeights; changed(); syncCustomFontWeightControls(); } }, tl('Reset'));
+  box.append(h('div', { class: 'row', style: { gap: '10px', marginTop: '6px' } }, h('span', { class: 'hint', style: { flex: '1' } }, t('s.display.customFontWeightsHint')), reset));
+  sync();
+  box.syncWeights = sync;
+  return box;
 }
 function syncCustomFontControls(root = document) {
   const show = (name, on) => root.querySelectorAll('.custom-font-' + name).forEach(el => { el.style.display = on ? '' : 'none'; });
@@ -6540,6 +6651,7 @@ function localFontWeight(s) {
   if (/light/.test(w)) return 300;
   if (/medium/.test(w)) return 500;
   if (/bold/.test(w)) return 700;
+  if (/demi/.test(w)) return 600; // "Demi" alone, as in Franklin Gothic Demi; DemiLight is Light above
   return 400;
 }
 function localFontRank(style) {
@@ -6673,6 +6785,8 @@ async function refreshCustomFont() {
   if (face) document.fonts.add(face);
   customFontShown = font;
   syncCustomFontControls();
+  // the sliders follow the font: shown only for a weight axis, and running from one end of it to the other
+  document.querySelectorAll('.custom-font-weights').forEach((el) => el.replaceWith(customFontWeightControls()));
   queuePreview();
 }
 // In the queue with Save and the pictures, so each request carries the settings version the one before it returned:
@@ -6681,6 +6795,8 @@ async function refreshCustomFont() {
 let customFontChoice = 0;
 function sendCustomFont(method, body) {
   customFontChoice++;
+  customFontSending++;
+  syncCustomFontWeightControls();
   return queuePicture(async () => {
     const headers = {};
     if (body) headers['Content-Type'] = 'application/octet-stream';
@@ -6692,7 +6808,9 @@ function sendCustomFont(method, body) {
       if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
       toast(t(method === 'DELETE' ? 's.display.customFontRemoved' : 's.display.customFontSaved'));
     } catch (err) { toast(err.message, true); }
-    refreshCustomFont();
+    // redraws the weight controls for the font now there: the new one, or the old one with its edits if this failed.
+    // They stay shut until then: a save or an editor opened meanwhile would draw them for the old font.
+    refreshCustomFont().finally(() => { customFontSending--; syncCustomFontWeightControls(); });
   });
 }
 
