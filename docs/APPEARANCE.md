@@ -256,8 +256,8 @@ between the two chosen weights, and a title is only as much heavier than text as
 one. They are saved with the other settings as `display.customFontWeights`, together with the revision of the font
 file they were chosen for: a new font starts from its own weights. There is no weight per page or widget.
 
-On iPhone and iPad the sliders have no effect: WebKit does not apply the axis value set on each band, so text there is
-drawn at the font's own weights.
+Weight mapping requires support for `FontFace.variationSettings` on the device displaying the panel. Panels on iPhone,
+iPad and older Android WebViews draw the custom font at its own weights.
 
 - A variable font brings all its weights. With a single-weight file the phone draws bold itself, from that one weight.
 - Until the font has loaded, every widget keeps its own font and the theme's. Characters the font lacks use the

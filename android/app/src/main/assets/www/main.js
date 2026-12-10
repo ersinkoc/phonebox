@@ -4084,7 +4084,10 @@ function applyCustomFont() {
   const font = cfg.customFont;
   const stop = () => { customFontWant = null; clearTimeout(customFontRetry); customFontWait = 0; };
   if (!font?.rev || typeof FontFace === 'undefined' || !document.fonts || !customFontUsed()) { stop(); dropCustomFont(); return; }
-  const mapped = window.PhoneBoxAppearance?.customFontFaces?.(font, cfg.display?.customFontWeights) || null;
+  // Some WebViews load the faces but silently ignore the variation descriptor. Keep the font's native weight range there.
+  const mapped = 'variationSettings' in FontFace.prototype
+    ? window.PhoneBoxAppearance?.customFontFaces?.(font, cfg.display?.customFontWeights) || null
+    : null;
   const key = font.rev + (mapped ? '|' + mapped.map((m) => m.wght).join(',') : '');
   if (key === customFontKey) stop(); // back to the font in use while another was loading
   else if (key !== customFontWant) {

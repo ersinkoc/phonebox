@@ -344,6 +344,16 @@ test('with weights chosen, the panel draws its text at them, from one download',
   expect(normalText).toBeGreaterThan(await ink(page, '400 40px Yardstick') * 1.2);
 });
 
+test('a panel without FontFace variation settings keeps the original variable font weights', async ({ page }) => {
+  await page.addInitScript(() => { delete FontFace.prototype.variationSettings; });
+  await page.route('**/agent/api/font*', (route) => route.fulfill({ body: FONT, contentType: 'font/ttf' }));
+  await show(page, { customFont: { rev: '9', variable: true, weight: AXIS },
+    display: { appearance: { font: 'custom' }, customFontWeights: { rev: '9', normal: 800, bold: 800 } } });
+  expect(await page.evaluate(() => 'variationSettings' in FontFace.prototype)).toBe(false);
+  await expect.poll(() => loaded(page)).toBe(true);
+  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'PB Custom').map((f) => f.weight))).toEqual(['1 1000']);
+});
+
 test('weights chosen for another font file are not used', async ({ page }) => {
   await page.route('**/agent/api/font*', (route) => route.fulfill({ body: FONT, contentType: 'font/ttf' }));
   await show(page, { customFont: { rev: '10', variable: true, weight: AXIS },
