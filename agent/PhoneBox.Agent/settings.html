@@ -6406,9 +6406,14 @@ $('lanRegen').onclick = () => {
 };
 $('restartBtn').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
-  // asked now: the status on the page can be from before the last save
-  let moved = lanInfo?.localPortRestart;
-  try { moved = (await (await fetch('/api/lan', { cache: 'no-store' })).json()).localPortRestart; } catch (_) {}
+  // asked now: the status on the page can be from before the last save. Without an answer the agent is not restarted:
+  // the page would not know whether it comes back at another port, and would wait for it at the wrong address
+  let moved;
+  try {
+    const r = await fetch('/api/lan', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    moved = (await r.json()).localPortRestart;
+  } catch (_) { toast(t('s.js.couldNotRun'), true); return; }
   toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
   const started = Date.now();
