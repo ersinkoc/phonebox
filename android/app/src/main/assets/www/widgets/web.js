@@ -124,7 +124,7 @@ W.exchange = {
     let alive = true;
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
     const subtitle = h('span', 'w-sub', '');
-    box.append(h('div', 'w-title', h('span', null, reverse ? '' : `1 ${base}`), reverse ? h('span', 'fx-reverse', '⇆') : null, subtitle), list);
+    box.append(h('div', 'w-title', h('span', null, `1 ${base}`), reverse ? h('span', 'fx-reverse', '⇄') : null, subtitle), list);
 
     const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const dateRange = () => ({ fromDate: isoDate(new Date(Date.now() - 31 * 864e5)), toDate: isoDate(new Date()) });
@@ -283,11 +283,20 @@ W.exchange = {
           }
         }
         const last = points[points.length - 1]?.rate;
-        // Calculate the change only across dates on which either currency in this pair
-        // has a new observation. Other currencies' publication dates must not affect it.
-        const pairDates = baseMap && quoteMap
-          ? [...new Set([...baseMap.keys(), ...quoteMap.keys()])].sort()
-          : [];
+        // Compare only dates when both legs have a fresh observation. Carrying one
+        // currency forward across dates published only by the other can make unrelated
+        // pairs inherit the same percentage change (especially when RUB is the base).
+        // USD is the fixed reference leg, so the other currency's observation dates apply.
+        let pairDates = [];
+        if (baseMap && quoteMap) {
+          if (baseMap === usdMap) pairDates = [...quoteMap.keys()];
+          else if (quoteMap === usdMap) pairDates = [...baseMap.keys()];
+          else {
+            const quoteDates = new Set(quoteMap.keys());
+            pairDates = [...baseMap.keys()].filter((date) => quoteDates.has(date));
+          }
+          pairDates.sort();
+        }
         const pairPoints = [];
         for (const date of pairDates) {
           const baseUsd = valueAt(baseMap, date);
