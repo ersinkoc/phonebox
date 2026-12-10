@@ -4462,7 +4462,10 @@ function renderCameras() {
   $('cameraList').replaceChildren(...cfg.cameras.sources.map((c, i) => h('div', { class: 'cal-row cam-row' },
     h('input', { type: 'text', value: c.name || '', maxlength: '60', placeholder: screen(c) ? t('s.camera.screenName') : tab(c) ? t('s.camera.tabName') : t('s.camera.name'), oninput: (e) => { c.name = e.target.value; changed(); } }),
     screen(c) ? h('span', { class: 'cal-url hint' }, t('s.camera.screenName'))
-    : tab(c) ? h('span', { class: 'cal-url' }, h('button', { class: 'btn sm', onclick: () => window.open('/cast?id=' + encodeURIComponent(c.id), '_blank') }, t('s.camera.share')))
+    : tab(c) ? h('span', { class: 'cal-url' }, h('button', { class: 'btn sm', onclick: () => window.PhoneBoxDemo
+      // the web demo has no agent to serve the share page
+      ? toast(t('s.camera.shareDemo'))
+      : window.open('/cast?id=' + encodeURIComponent(c.id), '_blank') }, t('s.camera.share')))
       : h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
         oninput: (e) => { c.url = e.target.value.trim(); changed(); } }),
     h('select', { title: 'Pictures a second', onchange: (e) => { c.fps = +e.target.value; changed(); } },

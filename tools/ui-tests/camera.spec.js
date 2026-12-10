@@ -326,6 +326,11 @@ test('settings: a browser tab is added with no address, opens its share page, an
   await expect(page.locator('#save')).toBeDisabled();
   const saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).cameras.sources);
   expect(saved).toEqual([expect.objectContaining({ kind: 'tab', url: '' }), expect.objectContaining({ kind: 'tab', url: '' })]);
+  // the web demo has no share page: it says so instead of opening a missing one
+  await row.getByRole('button', { name: 'Share a tab…' }).click();
+  await expect(page.locator('#toast')).toContainText('The web demo can’t share a tab');
+  // on the agent (no demo), the button opens the share page for that tab
+  await page.evaluate(() => { delete window.PhoneBoxDemo; });
   const opened = context.waitForEvent('page');
   await row.getByRole('button', { name: 'Share a tab…' }).click();
   expect((await opened).url()).toContain('/cast?id=' + saved[0].id);

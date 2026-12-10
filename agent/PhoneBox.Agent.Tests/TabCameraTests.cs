@@ -14,7 +14,9 @@ public sealed class TabCameraTests : IDisposable
 
     public void Dispose() { File.Delete(_path); File.Delete(_path + ".bak"); }
 
-    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9];
+    // a real 8×8 grey JPEG, as ffmpeg writes it (SOI, APP0, COM, DQT, SOF0, DHT, SOS, data, EOI)
+    private static readonly byte[] Jpeg = Convert.FromBase64String(
+        "/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYyLjExLjEwMAD/2wBDAAgUFBcUFxsbGxsbGyAeICEhISAgICAhISEkJCQqKiokJCQhISQkKCgqKi4vLisrKisvLzIyMjw8OTlGRkhWVmf/xABKAAEAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgACAAIAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AAA//2Q==");
 
     private ConfigStore Store(bool desktop, bool overWifi = false, string kind = "tab")
     {
@@ -139,12 +141,40 @@ public sealed class TabCameraTests : IDisposable
     [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A })] // a PNG
     [InlineData(new byte[] { 0xFF, 0xD8, 0x00, 0x00 })]             // a JPEG cut short
     [InlineData(new byte[] { 0xFF, 0xD9 })]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9 })] // the markers with no picture between them
     public void OnlyAWholeJpegIsTaken(byte[] body)
     {
         using var feeds = Make(Store(desktop: true));
         feeds.Frame(null, "p/t");
         Assert.Equal(400, feeds.PushTab("tab000001", body).Status);
         Assert.Equal("tab-waiting", feeds.Frame(null, "p/t").State);
+    }
+
+    [Fact]
+    public void TheMarkersAloneDontMakeAJpeg()
+    {
+        Assert.True(CameraFeeds.IsJpeg(Jpeg));
+        // SOI and EOI with no picture between them
+        Assert.False(CameraFeeds.IsJpeg([0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9]));
+        Assert.False(CameraFeeds.IsJpeg([0xFF, 0xD8, 0xFF, 0xD9]));
+        var sos = IndexOf(Jpeg, 0xFF, 0xDA);
+        var sof = IndexOf(Jpeg, 0xFF, 0xC0);
+        // the scan header with no image data after it
+        Assert.False(CameraFeeds.IsJpeg([.. Jpeg[..(sos + 2 + ((Jpeg[sos + 2] << 8) | Jpeg[sos + 3]))], 0xFF, 0xD9]));
+        // cut inside the headers, with EOI stuck on
+        Assert.False(CameraFeeds.IsJpeg([.. Jpeg[..(sof + 6)], 0xFF, 0xD9]));
+        // no frame header (SOF) before the scan
+        Assert.False(CameraFeeds.IsJpeg([.. Jpeg[..sof], .. Jpeg[(sof + 2 + ((Jpeg[sof + 2] << 8) | Jpeg[sof + 3]))..]]));
+        // a frame 0 pixels wide
+        var empty = (byte[])Jpeg.Clone();
+        empty[sof + 7] = 0; empty[sof + 8] = 0;
+        Assert.False(CameraFeeds.IsJpeg(empty));
+    }
+
+    private static int IndexOf(byte[] b, byte x, byte y)
+    {
+        for (var i = 2; i + 1 < b.Length; i++) if (b[i] == x && b[i + 1] == y) return i;
+        return -1;
     }
 
     [Fact]
@@ -188,6 +218,7 @@ public sealed class TabCameraTests : IDisposable
     public void TurningTheSwitchOffStopsTheTab()
     {
         var store = Store(desktop: true);
+        var on = File.ReadAllText(_path);
         using var feeds = Make(store);
         feeds.Frame(null, "p/t");
         feeds.PushTab("tab000001", Jpeg);
@@ -195,6 +226,29 @@ public sealed class TabCameraTests : IDisposable
         feeds.Tick();
         Assert.Equal(403, feeds.PushTab("tab000001", Jpeg).Status);
         Assert.Equal((403, "screen-off"), (feeds.Frame(null, "p/t").Status, feeds.Frame(null, "p/t").State));
+        // the feed itself is gone, not just refused: back on (with no SettingsSaved), the old picture isn't shown again
+        Assert.Null(store.Save(on));
+        var r = feeds.Frame(null, "p/t");
+        Assert.Equal((503, "tab-waiting"), (r.Status, r.State));
+        Assert.Null(r.Jpeg);
+    }
+
+    [Fact]
+    public void ARequestForTheRtspCameraBeforeItBecameATabDoesntCount()
+    {
+        // config.json edited by hand: the same id was an RTSP camera a widget was showing
+        var store = Store(desktop: true, kind: "rtsp");
+        using var feeds = new CameraFeeds(store, NullLogger<CameraFeeds>.Instance, (_, _, _) => new Running(), () => _now, () => "ffmpeg",
+            timer: false, desktopSupported: true);
+        var rtsp = File.ReadAllText(_path);
+        Assert.Equal("starting", feeds.Frame(null, "p/t").State); // the RTSP feed runs, and holds the widget's request
+        Assert.Null(store.Save(rtsp.Replace("\"kind\":\"rtsp\"", "\"kind\":\"tab\"")));
+        Assert.Equal(CameraFeeds.TabKind, store.Get().Cameras.Sources[0].Kind);
+        // no widget has asked for it as a tab yet: the page is told not to send
+        Assert.Equal((200, false), feeds.PushTab("tab000001", Jpeg));
+        // once one does, it is
+        Assert.Equal("tab-waiting", feeds.Frame(null, "p/t").State);
+        Assert.Equal((200, true), feeds.PushTab("tab000001", Jpeg));
     }
 
     [Fact]

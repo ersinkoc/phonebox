@@ -87,6 +87,8 @@ const CROP_KEY = 'pb-cast-crop:' + id;
 const fits = (c) => !!c && [c.x, c.y, c.w, c.h].every(Number.isFinite) && c.x >= 0 && c.y >= 0 && c.w >= 0.02 && c.h >= 0.02
   && c.x + c.w <= 1.0001 && c.y + c.h <= 1.0001;
 let crop = null;
+// the part being dragged right now: drawn on the preview only, never sent until the drag ends and is kept
+let draft = null;
 try { crop = JSON.parse(localStorage.getItem(CROP_KEY)); } catch (_) {}
 if (!fits(crop)) crop = null;
 const canvas = document.createElement('canvas');
@@ -161,7 +163,8 @@ async function beat() {
     const next = await send(blob, mine);
     if (next !== null) problem = next;
   } catch (_) {
-    if (mine === session) problem = 'cast.agent';
+    // no answer (a timeout too): a picture is sent again only once the agent says a widget still wants one
+    if (mine === session) { problem = 'cast.agent'; wanted = false; }
   } finally {
     if (mine === session) { busy = false; say(); } // Stop already cleared it, and a new share may be busy now
   }
@@ -224,9 +227,9 @@ readRate();
 $('stop').onclick = stop;
 
 function showCrop() {
-  const b = $('crop');
-  b.hidden = !crop;
-  if (crop) Object.assign(b.style, { left: crop.x * 100 + '%', top: crop.y * 100 + '%', width: crop.w * 100 + '%', height: crop.h * 100 + '%' });
+  const b = $('crop'), shown = draft || crop;
+  b.hidden = !shown;
+  if (shown) Object.assign(b.style, { left: shown.x * 100 + '%', top: shown.y * 100 + '%', width: shown.w * 100 + '%', height: shown.h * 100 + '%' });
   $('cropReset').disabled = !crop;
 }
 function keepCrop(next) {
@@ -235,29 +238,29 @@ function keepCrop(next) {
   showCrop();
 }
 // dragging over the preview draws the part to send; a click without a drag keeps the one there was
-let from = null, before = null;
+let from = null;
 const at = (e) => {
   const r = $('stage').getBoundingClientRect();
   return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
 };
 const box = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
 $('stage').addEventListener('pointerdown', (e) => {
-  from = at(e); before = crop;
+  from = at(e); draft = null;
   $('stage').setPointerCapture(e.pointerId);
 });
 $('stage').addEventListener('pointermove', (e) => {
   if (!from) return;
-  crop = box(from, at(e));
+  draft = box(from, at(e));
   showCrop();
 });
 const done = (e) => {
   if (!from) return;
   const next = box(from, at(e));
-  from = null;
-  keepCrop(fits(next) ? next : before);
+  from = null; draft = null;
+  if (fits(next)) keepCrop(next); else showCrop();
 };
 $('stage').addEventListener('pointerup', done);
-$('stage').addEventListener('pointercancel', () => { from = null; keepCrop(before); });
+$('stage').addEventListener('pointercancel', () => { from = null; draft = null; showCrop(); });
 $('cropReset').onclick = () => keepCrop(null);
 
 if (!id) problem = 'cast.missing';

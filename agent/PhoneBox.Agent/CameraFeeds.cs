@@ -220,10 +220,11 @@ public sealed partial class CameraFeeds : IDisposable
         lock (_gate)
         {
             var cfg = _config.Get();
-            if (string.IsNullOrEmpty(id) || cfg.Cameras.Sources.FirstOrDefault(s => s.Id == id) is not { Kind: TabKind }) return (404, false);
+            if (string.IsNullOrEmpty(id) || cfg.Cameras.Sources.FirstOrDefault(s => s.Id == id) is not { Kind: TabKind } source) return (404, false);
             if (!cfg.Cameras.Desktop) return (403, false);
             if (jpeg is not null && !IsJpeg(jpeg)) return (400, false);
-            if (_disposed || !_feeds.TryGetValue(id, out var feed) || now >= feed.WantedUntil) return (200, false);
+            // only a widget's request for this tab as it is set now counts (not one for an earlier RTSP camera with the same id)
+            if (_disposed || !_feeds.TryGetValue(id, out var feed) || !SameCapture(feed.Source, source) || now >= feed.WantedUntil) return (200, false);
             if (jpeg is not null)
             {
                 feed.Frame = jpeg; feed.FrameAt = now; feed.FrameSeq++; feed.GotFrame = true; feed.State = "live";
@@ -232,9 +233,30 @@ public sealed partial class CameraFeeds : IDisposable
         }
     }
 
-    /// <summary>A whole JPEG within the size cap: starts with SOI, ends with EOI.</summary>
-    internal static bool IsJpeg(byte[] b) =>
-        b.Length is >= 4 and <= MaxTabFrame && b[0] == 0xFF && b[1] == 0xD8 && b[^2] == 0xFF && b[^1] == 0xD9;
+    /// <summary>
+    /// A whole JPEG within the size cap: SOI, then well-formed header segments with a frame header (SOF) of a non-empty
+    /// size, then a scan header followed by image data, and EOI at the end. Only the headers are walked, never the data.
+    /// </summary>
+    internal static bool IsJpeg(byte[] b)
+    {
+        if (b.Length is < 4 or > MaxTabFrame || b[0] != 0xFF || b[1] != 0xD8 || b[^2] != 0xFF || b[^1] != 0xD9) return false;
+        var end = b.Length - 2; // where EOI starts
+        var frame = false;
+        for (var i = 2; i + 4 <= end;)
+        {
+            if (b[i] != 0xFF) return false;
+            var marker = b[i + 1];
+            if (marker == 0xFF) { i++; continue; } // a fill byte before the marker
+            var length = (b[i + 2] << 8) | b[i + 3]; // counts its own two bytes
+            if (length < 2 || i + 2 + length > end) return false;
+            // SOF0-SOF15 (C4 DHT, C8 JPG and CC DAC aren't frames): height and width must not be 0
+            if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC))
+                frame = length >= 8 && ((b[i + 5] << 8) | b[i + 6]) > 0 && ((b[i + 7] << 8) | b[i + 8]) > 0;
+            if (marker == 0xDA) return frame && i + 2 + length < end; // SOS: some image data before EOI
+            i += 2 + length;
+        }
+        return false;
+    }
 
     /// <summary>Whether a running feed still captures what this source asks for.</summary>
     private static bool SameCapture(CameraSource a, CameraSource b) =>
