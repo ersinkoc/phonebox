@@ -324,7 +324,7 @@ test('reverse currency pair inverts the quote and calculates the inverse percent
   await page.goto('/panel/');
   const row = page.locator('[data-id="reverse-fx"] .fx-i');
   await expect(page.locator('[data-id="reverse-fx"] .w-title')).toContainText('1 USD');
-  await expect(page.locator('[data-id="reverse-fx"] .fx-reverse')).toHaveText('⇆');
+  await expect(page.locator('[data-id="reverse-fx"] .fx-reverse')).toHaveText('⇄');
   await expect(row.locator('b')).toHaveText('1 ARS =');
   await expect(row.locator('.fx-v')).toHaveText('0.0006803 USD');
   await expect(row.locator('.chg')).toContainText('▼ 4.76%');
