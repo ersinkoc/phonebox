@@ -195,8 +195,23 @@ W.exchange = {
       if (!history.length) throw new Error('BCRA history is empty or invalid');
       return history;
     };
+    // BCRA validates fechaHasta against the calendar date in Argentina, not the
+    // device's local date. A phone ahead of Argentina (e.g. UTC+7) can otherwise
+    // request tomorrow and receive "La fecha no puede ser mayor al día actual".
+    const bcraDateRange = () => {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+      }).formatToParts(new Date());
+      const part = (type) => parts.find((item) => item.type === type)?.value || '';
+      const toDate = `${part('year')}-${part('month')}-${part('day')}`;
+      const [year, month, day] = toDate.split('-').map(Number);
+      const from = new Date(Date.UTC(year, month - 1, day) - 31 * 864e5);
+      const fromDate = `${from.getUTCFullYear()}-${String(from.getUTCMonth() + 1).padStart(2, '0')}-${String(from.getUTCDate()).padStart(2, '0')}`;
+      return { fromDate, toDate };
+    };
     const bcraSeries = async () => {
-      const { fromDate, toDate } = dateRange();
+      const { fromDate, toDate } = bcraDateRange();
       const url = `https://api.bcra.gob.ar/estadisticascambiarias/v1.0/Cotizaciones/USD?fechaDesde=${fromDate}&fechaHasta=${toDate}`;
       const data = await cachedDaily('fx:bcra:USD', url, 'json', (data) => parseBcraHistory(data, 'ARS'));
       return parseBcraHistory(data, 'ARS');
