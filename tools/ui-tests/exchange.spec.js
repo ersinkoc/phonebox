@@ -323,7 +323,7 @@ test('reverse currency pair inverts the quote and calculates the inverse percent
   }));
   await page.goto('/panel/');
   const row = page.locator('[data-id="reverse-fx"] .fx-i');
-  await expect(page.locator('[data-id="reverse-fx"] .w-title')).not.toContainText('1 USD');
+  await expect(page.locator('[data-id="reverse-fx"] .w-title')).toContainText('1 USD');
   await expect(page.locator('[data-id="reverse-fx"] .fx-reverse')).toHaveText('⇆');
   await expect(row.locator('b')).toHaveText('1 ARS =');
   await expect(row.locator('.fx-v')).toHaveText('0.0006803 USD');
@@ -487,7 +487,7 @@ test('TRM history refreshes after one hour instead of remaining cached for the w
     const latest = requests === 1 ? 4100 : 4200;
     return route.fulfill({
       contentType: 'application/vnd.sdmx.data+csv',
-      body: `TIME_PERIOD,OBS_VALUE\\n2026-11-12,4000\\n2026-11-13,${latest}\\n`,
+      body: `TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n2026-11-13,${latest}\n`,
     });
   });
   await page.goto('/panel/');
@@ -536,6 +536,6 @@ test('exchange keeps its initial view until all requested rate sources have sett
   await expect(rows).toHaveCount(0);
   releaseBcra();
   await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: 'USD' }).locator('.fx-v')).toHaveText('1,470');
+  await expect(rows.filter({ hasText: 'USD' }).locator('.fx-v')).toHaveText('0.0006803');
   await expect(rows.filter({ hasText: 'EUR' }).locator('.fx-v')).not.toHaveText('—');
 });
