@@ -1031,12 +1031,15 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                         appended ? cached.Details : null,
                         appended ? cached.Details.ReadOffset : 0);
                 _codexDetails[f.FullName] = (f.LastWriteTimeUtc, f.Length, details);
-                var age = DateTime.UtcNow - f.LastWriteTimeUtc;
-                var status = details.Lifecycle == "task_started" && age < TimeSpan.FromMinutes(3) ? "busy" : "idle";
+                // Windows can delay updating the file's write time while Codex appends to an open rollout.
+                var writtenAt = new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+                var activityAt = Math.Max(writtenAt, details.LastRecordAt);
+                var status = details.Lifecycle == "task_started" && activityAt > DateTimeOffset.UtcNow.AddMinutes(-3).ToUnixTimeMilliseconds()
+                    ? "busy" : "idle";
                 var project = Path.GetFileName(metadata.Cwd.TrimEnd('\\', '/'));
                 var id = f.Name.Length > 8 ? f.Name[^14..^6] : f.Name;
                 s = new AgentSession("codex:" + f.Name, "codex", $"{project.ToLowerInvariant()}-{id[..4]}", project,
-                    status, null, details.LastActivityAt ?? new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
+                    status, null, details.LastActivityAt ?? writtenAt,
                     new DateTimeOffset(f.CreationTimeUtc).ToUnixTimeMilliseconds(),
                     Model: details.Model, Effort: details.Effort, TotalTokens: details.TotalTokens,
                     InputTokens: details.InputTokens, OutputTokens: details.OutputTokens,
@@ -1092,7 +1095,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
 
     private sealed record CodexDetails(string? Model, string? Effort, long? TotalTokens, long? InputTokens,
         long? OutputTokens, long? CachedInputTokens, long? ReasoningTokens, long? LastInputTokens,
-        long? ContextWindow, long? LastActivityAt, long? TurnStartedAt, string? Lifecycle, string? LastTool,
+        long? ContextWindow, long? LastActivityAt, long LastRecordAt, long? TurnStartedAt, string? Lifecycle, string? LastTool,
         string? ActiveTurn, long CompletedAt, IReadOnlyList<string>? CompletedTurns, long ReadOffset);
 
     private const int MaxRecentCodexCompletions = 16;
@@ -1118,6 +1121,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var lifecycle = previous?.Lifecycle;
         var lastTool = previous?.LastTool;
         var lastActivityAt = previous?.LastActivityAt;
+        var lastRecordAt = previous?.LastRecordAt ?? 0;
         var turnStartedAt = previous?.TurnStartedAt;
         var totalTokens = previous?.TotalTokens;
         var inputTokens = previous?.InputTokens;
@@ -1143,6 +1147,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 var type = Str(root, "type");
                 var eventType = Str(payload, "type");
                 var ts = DateTimeOffset.TryParse(Str(root, "timestamp"), out var dt) ? dt.ToUnixTimeMilliseconds() : (long?)null;
+                lastRecordAt = Math.Max(lastRecordAt, ts ?? 0);
                 if (type == "event_msg")
                 {
                     if (eventType != "token_count") lastActivityAt = ts;
@@ -1202,7 +1207,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             catch (JsonException) { }
         });
         return new CodexDetails(model, effort, totalTokens, inputTokens, outputTokens, cachedInputTokens,
-            reasoningTokens, lastInputTokens, contextWindow, lastActivityAt, turnStartedAt, lifecycle, lastTool,
+            reasoningTokens, lastInputTokens, contextWindow, lastActivityAt, lastRecordAt, turnStartedAt, lifecycle, lastTool,
             activeTurn, completedAt, completedTurns ?? previous?.CompletedTurns, start + complete);
     }
 
