@@ -31,6 +31,7 @@ import './widgets/github-stars.js';
 import './widgets/bambu.js';
 import './widgets/octoprint.js';
 import './widgets/websites.js';
+import './widgets/computer-time.js';
 import './widgets/pet.js';
 import './widgets/phoneapps.js';
 
@@ -123,6 +124,7 @@ let writeBarrier = 0; // config reads numbered below this started before the pan
 export let online = null;
 export let lastTouch = Date.now();
 export let lastUserTouch = 0;     // last real touch or key (rules wait a while after it)
+let lastFrameTouch = 0;           // Custom HTML touches also pause rotation, but don't defer rule switches
 export let wakeUntil = 0;
 export let rulesPaused = null;    // unix ms until which the agent's rules are paused
 export let nightOn = null;
@@ -508,7 +510,7 @@ const ICONS = {
 export function icon(name, cls = '') {
   const t = document.createElement('template');
   const paths = (ICONS[name] || '').split('|').map((d) => `<path d="${d}"/>`).join('');
-  t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  t.innerHTML = `<svg viewBox="${window.PhoneBoxIconViewBox(name)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   const s = t.content.firstElementChild;
   s.setAttribute('class', 'ico' + (cls ? ' ' + cls : ''));
   s.dataset.icon = name;
@@ -539,8 +541,9 @@ export function rich(text) {
       continue;
     }
     if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(icon(EMOJI_ICON[m[1]], 'm'));
     last = m.index + m[0].length;
+    // Add text spacing only when something follows the icon.
+    frag.append(icon(EMOJI_ICON[m[1]], s.slice(last).trim() ? 'm' : ''));
   }
   if (last < s.length) frag.append(s.slice(last));
   return frag;
@@ -2299,7 +2302,7 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
+export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
   github: '🐙', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻',
   push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
@@ -2424,6 +2427,7 @@ export function buildLayout() {
     pausedPageId = null;
   }
   buildDots();
+  applyCustomFont(); // the widgets drawn now decide whether the custom font is needed
   curPage = -1;
   goPage(idx, true);
   requestAnimationFrame(() => setActive(true));
@@ -2794,7 +2798,7 @@ export let snapTimer = 0;
 let goingTo = null; // { page, until }
 /** A touch inside a Custom HTML widget's frame (#1015), which the panel's own listeners never see. Like the frame's
  *  phonebox.goto(), it only restarts the idle timer, so a widget's page can do no more with it than it already could. */
-export function noteFrameTouch() { lastTouch = Date.now(); }
+export function noteFrameTouch() { lastTouch = lastFrameTouch = Date.now(); }
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -3049,7 +3053,7 @@ export function rotationDue(now = Date.now()) {
   if ($('approval') && !$('approval').hidden) return null;
   if (sheet || !$('overview').hidden) return null;
   if (nightOn) return null;
-  if (now - lastUserTouch < (d.touchGraceSec ?? 20) * 1000) return null;
+  if (now - Math.max(lastUserTouch, lastFrameTouch) < (d.touchGraceSec ?? 20) * 1000) return null;
   const list = rotationPages();
   if (!list) return null;
   return list[(list.indexOf(pages[curPage]?.id) + 1) % list.length];
@@ -4015,6 +4019,65 @@ function applyWallpaper(w = {}) {
   } else if (rev !== wallpaperWant) loadWallpaper(rev);
 }
 
+// The custom font (Appearance › Font): one uploaded font file, for the widgets whose appearance font is Custom
+// (appearance.js names it "PB Custom"). It is fetched here, with the panel header a stylesheet's own request could not
+// carry, and registered once it has loaded; until then, and without one, those widgets keep the original font. A load
+// that fails is tried again, later each time, like the wallpaper's.
+let customFontRev = null;   // the revision in use
+let customFontWant = null;  // the revision being loaded
+let customFontFace = null;
+let customFontRetry = 0, customFontWait = 0;
+
+function dropCustomFont() {
+  if (customFontFace) document.fonts.delete(customFontFace);
+  customFontFace = customFontRev = null;
+  document.documentElement.removeAttribute('data-custom-font');
+}
+async function loadCustomFont(font) {
+  const rev = font.rev;
+  if (rev !== customFontWant) customFontWait = 0;
+  customFontWant = rev;
+  clearTimeout(customFontRetry);
+  try {
+    const r = await fetch(`${API}/font?v=${encodeURIComponent(rev)}`, { headers: PANEL_HEADERS });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const bytes = await r.arrayBuffer();
+    // a variable font draws every weight itself; any other is the regular weight, and the browser thickens bold
+    let face;
+    try { face = new FontFace('PB Custom', bytes, font.variable ? { weight: '1 1000' } : {}); }
+    catch (_) { face = new FontFace('PB Custom', bytes); } // a WebView without weight ranges (before Chromium 62)
+    await face.load();
+    if (customFontWant !== rev) return;
+    dropCustomFont();
+    document.fonts.add(face);
+    document.documentElement.setAttribute('data-custom-font', ''); // appearance.css applies it from now on
+    customFontFace = face;
+    customFontRev = rev;
+    customFontWant = null;
+    customFontWait = 0;
+  } catch (_) {
+    if (customFontWant !== rev) return;
+    customFontWait = Math.min(300_000, customFontWait ? customFontWait * 2 : 5_000);
+    customFontRetry = setTimeout(() => { if (customFontWant === rev) loadCustomFont(font); }, customFontWait);
+  }
+}
+// a widget the layout has drawn uses Custom font: only then is the file (up to 4 MB) downloaded. buildLayout asks
+// again, so a widget that only shows once the phone is turned starts the download then.
+function customFontUsed() {
+  return mounted.some((m) => m.ctx.appearance?.font === 'custom');
+}
+function applyCustomFont() {
+  const font = cfg.customFont;
+  const stop = () => { customFontWant = null; clearTimeout(customFontRetry); customFontWait = 0; };
+  if (!font?.rev || typeof FontFace === 'undefined' || !document.fonts || !customFontUsed()) { stop(); dropCustomFont(); return; }
+  if (font.rev === customFontRev) stop(); // back to the font in use while another was loading
+  else if (font.rev !== customFontWant) {
+    // another file: the old one goes now, so a new one that fails to load leaves the original font, not the old file
+    dropCustomFont();
+    loadCustomFont(font);
+  }
+}
+
 function applyTheme() {
   const theme = cfg.display?.theme;
   const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth'].includes(theme) ? theme : 'default';
@@ -4044,6 +4107,7 @@ export function applyDisplay() {
   artTint = d.artTint !== false;
   if (before !== DEFAULT_AMBIENT || beforeTint !== artTint || !artTint) setAmbient(artTint ? currentArtColor : null);
   applyWallpaper(d.wallpaper);
+  applyCustomFont();
   const fill = d.widgetFill ?? 100;
   document.body.style.setProperty('--global-tile-fill', String(Math.max(0, Math.min(100, fill)) / 100));
   document.body.classList.toggle('no-shadows', d.noShadows === true);

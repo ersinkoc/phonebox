@@ -277,6 +277,19 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   on the computer's clipboard, and also pastes it into the window in front (Ctrl+V) only when that widget's own
   **paste** option is on, also off by default. Turning the option off, or removing or disabling the widget or its page,
   stops recording and clears the list; **Clear** on the widget clears it at once.
+- **Computer time** (Windows only, off by default; **Settings › General › Computer time**): while it is on, the agent
+  looks every 5 seconds at which program's window is in front and adds up the time, unless the computer is idle,
+  locked or was asleep. It keeps each program's process name, its display name and its seconds per day in
+  `computer-time.json` next to `config.json`, on this computer only. It never reads or keeps window titles, addresses
+  or documents, keeps no file paths, and writes none of this to the log. Only the last 30 days are kept; older ones
+  are deleted while the agent runs, also with recording off. An app on the **ignore** list is not recorded, and what
+  was recorded of it is deleted within seconds of saving the list. A phone whose own pages show a **Computer time**
+  widget gets, over the same USB / paired Wi-Fi link as other panel data, today's and the last 7 days' totals, the
+  total of each of those days (unless the chart is off) and the display names and times of that widget's top apps (5
+  by default, at most 12); a panel other people in the room may see shows them too. The phone cannot turn the
+  recording on. While it is off nothing is recorded and the phone gets nothing; what was recorded before stays on the
+  computer until its 30 days are over or you press **Clear recorded times** in Settings, which deletes the file
+  (if another program is holding it, Settings says so and the agent tries again while it runs).
 - **The phone's own music in Now playing** (Android, off by default; **Phone bridge › Show the phone's music in Now
   playing**): while it is on, the app reads the title, artist, album, position and cover picture of the song another app
   is playing on the phone (Android's media sessions, which needs Notification access to PhoneBox) and shows it in the
@@ -370,15 +383,23 @@ It sends no intake data to the desktop agent or an external service.
 
 WorkBuddy sessions and phone approvals are off by default. When enabled, WorkBuddy session cards use local status files,
 the chat transcripts beside them and workspace names. The status files are read first, and a chat whose status row is
-listed wins; a chat with no status row at all — WorkBuddy 5.12 answers chats without writing them, and a listed row is
-never replaced by its transcript — is looked for in
+listed wins — a listed row is never replaced by its transcript, but while chat-title sharing is on the row may be
+named from the chat's own title, which is read from the transcript beside it. A chat with no status row at all —
+WorkBuddy 5.12 answers chats without writing them — is looked for in
 `~/.workbuddy/projects/<workspace>/<sessionId>.jsonl`, where a window at the file's end (starting at 64 KiB and
 growing, only while no complete record is in it, up to an 8 MiB tail cap) is decoded into a temporary
 buffer, and only the file's own name, its write time, a workspace record's `cwd`, the
-turn's own end and whether that turn succeeded are kept from it. The tail's
+turn's own end, whether that turn succeeded and, when the window holds one, the chat's
+own title record are kept from it. The transcript tail cache is memory-only. When chat-title sharing and phone
+approvals are enabled, the local agent log can include the chat title as the approval name. Turning off
+chat-title sharing leaves earlier log entries in place. The tail's
 last record can hold message text or tool output, so that text is decoded in the temporary buffer as part of
 parsing the record — but only those fields leave it: the conversation is never shown, stored or sent, and a
-transcript older than three hours is not opened at all. When an enabled AI sessions widget allows
+transcript older than three hours is not opened at all. With chat-title sharing off the tail is still read to
+know the chat exists and how its last turn ended — the row keeps the workspace's own name, and no
+title is taken from the transcript: a title found in the tail is still held in that memory
+cache, but with sharing off it is never used as the row's name, and the row is never named
+by it. When an enabled AI sessions widget allows
 WorkBuddy phone approvals, the hook sends pending
 prompt details (session ID, workspace, working directory, tool, action details and any description) to the local
 agent. The paired phone receives the prompt and replies over USB or pinned TLS over Wi-Fi. Turn off **Ask on
@@ -399,10 +420,12 @@ switches guard them, and both start off:
 - **Task progress and change summaries** together are turned on by Settings › General › WorkBuddy › *Show task
   progress and what the last turn changed*, because they answer the same question about the same chat. While it is off,
   `~/.workbuddy/tasks` and `~/.workbuddy/changes-index` are not read at all.
-- **The words** in those two answers are turned on separately by *Show step and file names (they are read from your
-  chat)*, because they are sentences somebody typed into a chat: the subject of the step a chat is on ("Generating the
-  design") and the names of the files a turn touched. While that switch is off the counts still arrive — a row reads
-  "3/7" and "3 files · +127 −40" — and no subject and no file name is sent.
+- **The words** in those two answers are turned on separately by *Show step, file and chat names (they are read from
+  your chat)*, because they are sentences somebody typed into a chat: the subject of the step a chat is on ("Generating the
+  design"), the names of the files a turn touched, and the title WorkBuddy gave the chat itself. While that switch is
+  off the counts still arrive — a row reads
+  "3/7" and "3 files · +127 −40" — and no subject, no file name and no chat title is sent: a chat is named the way it
+  was before titles were read, by the display name you gave its workspace or by that workspace's folder.
 - **The step list** goes to the phone only when *Steps on the session row itself* is *Compact* or *Full* (it starts
   *Off*). Then each chat's frame carries up to 50 steps, each with its state (pending, in progress, completed) and,
   only while the names switch above is on, its subject. With it *Off* the phone gets what it gets without it: the

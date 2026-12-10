@@ -123,7 +123,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   goes only to the Plex server, and the phone sends ids only.
 - **LCD image retention protection** ([#642](https://github.com/ersinkoc/phonebox/issues/642)): an option next to OLED
   burn-in protection, off by default, that mirrors the grid every 10 minutes (by the widgets' grid positions, so the
-  inside of each widget is untouched) and shifts the page up to ±4 px every 2 minutes. No per-card flip.
+  inside of each widget is untouched) and shifts the page every 2 minutes by the OLED pixel shift distance (2, 4 or 8 px, #1447). No per-card flip.
 - **The whole title on the media widget** ([#643](https://github.com/ersinkoc/phonebox/issues/643)): the title's font
   shrinks to fit (never below 11 px, then an ellipsis) instead of cutting at two lines, also on the Control Deck
   media remote. The default, with no option.
@@ -214,7 +214,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   only); the card names the machine from its key and marks it remote; a PRIVACY.md row.
 - **One theme registry and role tokens** ([#1372](https://github.com/ersinkoc/phonebox/issues/1372)): one registry instead of the hand-kept theme lists, then CSS
   role tokens for control surfaces with screenshot checks, then Neumorphism moved onto them. The Depth theme
-  ([#1453](https://github.com/ersinkoc/phonebox/pull/1453)) may land first and is migrated with the rest. No user-supplied themes.
+  ([#1453](https://github.com/ersinkoc/phonebox/pull/1453), merged) is migrated with the rest. No user-supplied themes.
 - **Optional single tap for high-risk Allow** ([#1379](https://github.com/ersinkoc/phonebox/issues/1379)): "Confirm high-risk Allow with a second tap", on by
   default; turning it off removes only the second tap, the banner and countdown stay. No per-agent switches.
 - **Computer notifications on Linux** ([#1384](https://github.com/ersinkoc/phonebox/issues/1384)): on the terms of Windows notifications on the phone (#975): off by
@@ -228,8 +228,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   id, served on one allow-listed path; no CSS text from the user.
 - **Jellyfin widget** ([#1434](https://github.com/ersinkoc/phonebox/issues/1434)): now playing, continue watching and latest additions, read only while shown; the
   API key stays on the computer; https, or http to a private address; a PRIVACY.md row. Playback control later.
-- **Computer time per app** ([#1435](https://github.com/ersinkoc/phonebox/issues/1435)), Windows first: off by default, app names and minutes only (no window titles),
-  kept 30 days on the computer with Clear and an ignore list, nothing stored while off, and a PRIVACY.md section.
 - **Pet widget: reacting to the AI, and your own characters** ([#1462](https://github.com/ersinkoc/phonebox/issues/1462)): fixed activity states only (reading,
   testing, tests failed, …), from Claude Code hooks behind their own opt-in switch ([#1463](https://github.com/ersinkoc/phonebox/pull/1463)); characters from PNG
   frames in the config folder ([#1464](https://github.com/ersinkoc/phonebox/pull/1464)). Built-in AI-generated characters stay out; character packs get a
@@ -241,8 +239,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   Camera widget asks, local port only, nothing stored ([#1411](https://github.com/ersinkoc/phonebox/pull/1411)). No browser extension ([#1412](https://github.com/ersinkoc/phonebox/pull/1412) declined).
 - **Fixes and small features in review**, each closing its issue when merged:
   shortcut pictures restored after a reconnect ([#1442](https://github.com/ersinkoc/phonebox/issues/1442), [#1461](https://github.com/ersinkoc/phonebox/pull/1461)); uptime that counts sleep on macOS and Linux
-  ([#1450](https://github.com/ersinkoc/phonebox/issues/1450), [#1451](https://github.com/ersinkoc/phonebox/pull/1451)); large Mute and Deafen buttons on the Discord bar ([#1438](https://github.com/ersinkoc/phonebox/issues/1438), [#1445](https://github.com/ersinkoc/phonebox/pull/1445)); an initial value
-  for Pushed value widgets ([#1419](https://github.com/ersinkoc/phonebox/issues/1419), [#1443](https://github.com/ersinkoc/phonebox/pull/1443));
+  ([#1450](https://github.com/ersinkoc/phonebox/issues/1450), [#1451](https://github.com/ersinkoc/phonebox/pull/1451)); large Mute and Deafen buttons on the Discord bar ([#1438](https://github.com/ersinkoc/phonebox/issues/1438), [#1445](https://github.com/ersinkoc/phonebox/pull/1445));
   and the rest of the macOS idle CPU series ([#1428](https://github.com/ersinkoc/phonebox/issues/1428)): [#1437](https://github.com/ersinkoc/phonebox/pull/1437), [#1440](https://github.com/ersinkoc/phonebox/pull/1440), [#1441](https://github.com/ersinkoc/phonebox/pull/1441).
 - **NOX9GO panels in Community add-ons** ([#1460](https://github.com/ersinkoc/phonebox/issues/1460)): a README-only
   pull request with the row, checked against the add-on's repository when it arrives.
@@ -269,9 +266,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   desktop once there is a supported way to list and select desktops on Windows. The Shortcut widget can launch a
   desktop-switching script that the user configures on the PC.
 
-- **nvidia-smi only while something reads the GPU** ([#1474](https://github.com/ersinkoc/phonebox/issues/1474)): start it while a panel is connected and a GPU widget
-  on the shown page or an enabled rule needs it, and stop it otherwise, so a laptop's discrete GPU can sleep. Until
-  then, **Read NVIDIA cards with nvidia-smi** off avoids it.
 - **Swipe lock fallback on wake** ([#1472](https://github.com/ersinkoc/phonebox/issues/1472)): when `wm dismiss-keyguard` leaves a swipe-only keyguard showing (Huawei
   EMUI), send `input keyevent 82` once. Never past a PIN, pattern or password.
 - **Any LibreHardwareMonitor sensor as a metric** ([#1345](https://github.com/ersinkoc/phonebox/issues/1345)), Windows: a picker with search, grouped by hardware,
@@ -326,10 +320,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   already has (LibreHardwareMonitor on Windows, RAPL and sysfs on Linux, what macOS gives without root). Voltage only
   where LibreHardwareMonitor reports it; a missing value is left out, not shown as 0. Read only while the widget is
   shown, with tests for each reader and strings in all 24 languages.
-
-- **A larger pixel shift for OLED** ([#986](https://github.com/ersinkoc/phonebox/issues/986)): a "Pixel shift distance"
-  of 2 px (default), 4 px or 8 px, the same 2-minute loop scaled to it, never past the page margins; the LCD option of
-  #642 uses the same distance. A browser test and strings in all 24 languages.
 
 - **Pages with the mouse wheel** ([#966](https://github.com/ersinkoc/phonebox/issues/966)): a wheel step over the panel
   turns one page like the arrow keys (one per gesture, about 300 ms of quiet before the next); never over a widget that

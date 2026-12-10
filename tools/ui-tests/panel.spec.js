@@ -439,7 +439,7 @@ test('the page dots and the Allow / Deny buttons can sit at the top (#181)', asy
   await expect(page.locator('body')).toHaveClass(/controls-top/);
   const dots = await page.locator('#dots').boundingBox();
   expect(dots.y).toBeLessThan(40);
-  await page.evaluate(() => window.PhoneBoxDemo.ask());
+  await page.evaluate(() => window.PhoneBoxDemo.ask({ tool: 'Edit a file', project: 'demo', detail: 'README.md' }));
   const prompt = page.locator('#approval');
   await expect(prompt).toBeVisible();
   const allow = await prompt.getByRole('button', { name: 'Allow' }).boundingBox();

@@ -9,7 +9,7 @@ Open **General → Appearance** for global defaults. Choose a surface preset, th
 
 | Setting | Range | Scope |
 |---|---|---|
-| Font | Original / sans / rounded / condensed / serif / mono | Global, page, widget |
+| Font | Original / sans / rounded / condensed / serif / mono / custom | Global, page, widget |
 | Font size | 50–200% | Global, page, widget |
 | Corner radius | 0–32 CSS pixels | Global, page, widget |
 | Widget spacing | 0–24 CSS pixels | Global, page |
@@ -227,6 +227,29 @@ The same optional object is supported at `display.appearance`, `pages[].appearan
 ```
 
 Supported style values are `default`, `cards`, `flat`, `borderless`, `seamless` and `glass`. Supported font values are
-`default`, `sans`, `rounded`, `condensed`, `serif` and `mono`, and `fontScale` is clamped between `50` and `200`.
+`default`, `sans`, `rounded`, `condensed`, `serif`, `mono` and `custom`, and `fontScale` is clamped between `50` and `200`.
 Omitted/null properties inherit. Zero and false are explicit choices. Imported numeric values are bounded;
 unknown style or font names are discarded, and appearance does not accept arbitrary CSS.
+
+### A font of your own
+
+The built-in fonts are the ones the phone already has. For any other typeface, set **Font** to **Custom font** under
+Appearance (or for one page or widget) and press **Choose a font file…** right below it: a TTF, OTF or WOFF2
+file, up to 4 MB, not a font collection. There is one file, shared by every place that uses Custom font. It is kept
+next to `config.json` as `custom-font.<ext>`, is saved at once like the wallpaper, and reaches the phone over USB and
+over paired Wi-Fi.
+
+In Chrome and Edge, **Installed fonts…** next to it lists the fonts installed on the computer instead, each drawn in
+itself, with a search box (the browser asks for permission first; Firefox has no such list, so there the file button
+is the way). Choosing a family sends one of its files the same way: a variable font whole, otherwise the regular
+face, or the upright face nearest to it when there is none (Medium, then the lighter weights, then the bolder ones;
+an italic only when the family has nothing else). Families marked **Variable** bring all their weights; font collections (`.ttc`) and files over 4 MB are greyed
+out. The chosen font file is copied to the agent and to the phone, like an uploaded one: some installed fonts are
+licensed for that computer only, so check the font's licence first.
+
+- A variable font brings all its weights. With a single-weight file the phone draws bold itself, from that one weight.
+- Until the font has loaded, every widget keeps its own font and the theme's. Characters the font lacks use the
+  theme's font (the terminal theme's monospace) or the panel's.
+- The phone downloads the file only while a widget on a shown page uses Custom font.
+- It applies to widgets. The night clock and the panel's own overlays keep the theme's font.
+- Without an uploaded file, **Custom font** looks like the original font.
