@@ -121,6 +121,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .wb { position: relative; z-index: 1; border-radius: 10px; background: #1a2230; border: 1.5px solid #2c3647; color: #e8ecf1; cursor: grab; overflow: hidden; display: flex; container-type: size; }
 .wb:active { cursor: grabbing; }
 .wb.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); z-index: 2; }
+.canvas .wb.swap-target { border: 2px dashed var(--accent); box-shadow: inset 0 0 0 2px var(--accent); opacity: 1; }
 .wb-in { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px; gap: 1px; pointer-events: none; }
 .wb-ico { font-size: clamp(14px, 30cqmin, 34px); line-height: 1.1; }
 .wb b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -2452,42 +2453,66 @@ function renderCanvas(plan = null) {
   })] : []));
 }
 
+let layoutDragPointer = null;
 function startDrag(e, w, i, mode) {
+  if (e.button || !e.isPrimary || layoutDragPointer !== null) return;
   e.preventDefault();
-  const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type);
+  const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type), screen = editorScreen();
   if (selWidget !== i) { selWidget = i; renderInspector(); }
   canvas.querySelectorAll('.wb').forEach((b) => b.classList.toggle('sel', b.dataset.i === String(i)));
-  // Upright on the automatic layout a click only selects. Once the pointer really moves, the canvas shows the places
-  // the page's own layout would start from (uprightPlan); they become the page's own only when the widget has
-  // actually been moved or resized, and the automatic layout comes back when it was not.
-  let plan = uprightOn() && !ownUpright(p) ? uprightPlan(p) : null;
+  // A drag can preview the planned upright layout without saving it until the drop.
+  const plan = screen.upright && !ownUpright(p) ? uprightPlan(p) : null;
+  const position = (widget) => plan ? plan.get(widget) : place(widget);
   const sx = e.clientX, sy = e.clientY, r0 = canvas.getBoundingClientRect();
-  // half a cell of the grid drawn now counts as a real move
-  const slopX = r0.width / (+canvas.dataset.cols || gridCols()) / 2, slopY = r0.height / (+canvas.dataset.rows || gridRows()) / 2;
-  let at, cols, rows, cw, ch, s, el, started = !plan, moved = false, converted = false, stuck = false;
+  const slopX = r0.width / (+canvas.dataset.cols || screen.cols) / 2;
+  const slopY = r0.height / (+canvas.dataset.rows || screen.rows) / 2;
+  const { cols, rows } = screen;
+  let at, s, next, el, cw, ch, swap, started = !plan;
   const begin = () => {
     if (plan) renderCanvas(plan);
-    at = plan ? plan.get(w) : place(w);
+    at = position(w);
     if (!at) return false;
     const r = canvas.getBoundingClientRect();
-    cols = gridCols(); rows = gridRows(); cw = r.width / cols; ch = r.height / rows; s = { ...at };
-    el = canvas.querySelector(`.wb[data-i="${i}"]`);
+    cw = r.width / cols; ch = r.height / rows;
+    s = { x: at.x, y: at.y, w: at.w, h: at.h };
+    next = s;
+    el = canvas.querySelector('.wb[data-i="' + i + '"]');
     return true;
   };
   if (!plan && !begin()) return;
+
+  const onThisLayout = () => curPage() === p && editorScreen() === screen && (!el || el.isConnected);
+  const swapAt = (ev) => {
+    if (mode !== 'move' || s.x + s.w > cols || s.y + s.h > rows) return null;
+    const tile = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wb');
+    if (tile?.parentElement !== canvas || tile === el) return null;
+    const other = p.widgets[Number(tile.dataset.i)], dest = position(other);
+    if (!dest || dest.w !== s.w || dest.h !== s.h || dest.x + dest.w > cols || dest.y + dest.h > rows) return null;
+    const remaining = (widget) => widget === w || widget === other ? null : position(widget);
+    if (overlaps(p, null, s.x, s.y, s.w, s.h, remaining) ||
+        overlaps(p, null, dest.x, dest.y, dest.w, dest.h, remaining)) return null;
+    return { tile, dest };
+  };
+  const showSwap = (target) => {
+    if (swap?.tile !== target?.tile) {
+      swap?.tile.classList.remove('swap-target');
+      target?.tile.classList.add('swap-target');
+    }
+    swap = target;
+  };
   const onMove = (ev) => {
-    if (stuck) return;
+    if (ev.pointerId !== e.pointerId || !onThisLayout()) return;
     if (!started) {
       if (Math.abs(ev.clientX - sx) < slopX && Math.abs(ev.clientY - sy) < slopY) return;
       started = true;
-      // a widget that would be left off the page's own layout cannot be dragged there; it is listed under the canvas
-      if (!begin()) { stuck = true; return; }
+      begin();
     }
+    if (!s) return; // this widget has no place on the planned upright layout
     const dx = Math.round((ev.clientX - sx) / cw), dy = Math.round((ev.clientY - sy) / ch);
+    showSwap(dx || dy ? swapAt(ev) : null);
+    if (swap) return;
     let { x, y, w: ww, h: hh } = s;
-    // Only clamp the axis the pointer moved. A widget that runs onto rows this view does not show is drawn clipped,
-    // and its saved place there belongs to a taller screen: it does not move or resize vertically here, because
-    // clamping it to the visible rows would quietly move or shorten it on the tablet.
+    // A widget that runs onto hidden tablet rows can still move or resize horizontally.
     const clipped = s.y + s.h > rows;
     if (mode === 'move') {
       if (dx) x = Math.max(0, Math.min(cols - ww, s.x + dx));
@@ -2496,23 +2521,42 @@ function startDrag(e, w, i, mode) {
       if (dx) ww = Math.max(Math.min(d.minW, cols), Math.min(cols - s.x, s.w + dx));
       if (dy && !clipped) hh = Math.max(Math.min(d.minH, rows), Math.min(rows - s.y, s.h + dy));
     }
-    const start = plan, at2 = start ? (o) => start.get(o) || null : place;
-    if ((x !== at.x || y !== at.y || ww !== at.w || hh !== at.h) && !overlaps(p, w, x, y, ww, hh, at2)) {
-      // the first real change upright makes the places shown the page's own layout
-      if (plan) { applyUpright(p, plan); plan = null; converted = true; }
-      Object.assign(at, { x, y, w: ww, h: hh });
-      el.style.gridArea = `${y + 1} / ${x + 1} / span ${Math.max(1, Math.min(hh, rows - y))} / span ${Math.max(1, Math.min(ww, cols - x))}`;
-      moved = true;
+    if ((x !== next.x || y !== next.y || ww !== next.w || hh !== next.h) && !overlaps(p, w, x, y, ww, hh, position)) {
+      next = { x, y, w: ww, h: hh };
+      el.style.gridArea = (y + 1) + ' / ' + (x + 1) + ' / span ' + Math.min(hh, rows - y) + ' / span ' + Math.min(ww, cols - x);
     }
   };
-  const onUp = () => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    if (moved) { changed(); if (converted) renderCanvas(); renderInspector(); }
-    else if (started && plan) renderCanvas(); // nothing changed: back to the automatic layout
+  const finish = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    canvas.removeEventListener('pointermove', onMove);
+    canvas.removeEventListener('pointerup', finish);
+    canvas.removeEventListener('pointercancel', finish);
+    canvas.removeEventListener('lostpointercapture', finish);
+    layoutDragPointer = null;
+    const active = onThisLayout();
+    const target = active && ev.type === 'pointerup' && swap && swapAt(ev);
+    showSwap(null);
+    if (!active) return;
+    const moved = next && (next.x !== s.x || next.y !== s.y || next.w !== s.w || next.h !== s.h);
+    const save = ev.type === 'pointerup' && (target || moved);
+    if (save) {
+      if (plan) applyUpright(p, plan);
+      if (target) {
+        const { x, y } = target.dest;
+        Object.assign(target.dest, { x: s.x, y: s.y });
+        Object.assign(at, { x, y });
+      } else Object.assign(at, next);
+      changed();
+    }
+    if (moved || target || (plan && started)) renderCanvas();
+    if (save) renderInspector();
   };
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
+  canvas.setPointerCapture(e.pointerId);
+  layoutDragPointer = e.pointerId;
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', finish);
+  canvas.addEventListener('pointercancel', finish);
+  canvas.addEventListener('lostpointercapture', finish);
 }
 
 let palQuery = '';
