@@ -2290,7 +2290,9 @@ function sendPreview() {
   }
   // and each key's picture the same way (the agent adds iconRev and iconUpload for the phone): without them the
   // preview's keys keep their emoji while the phone shows the picture. A key added since the last save has none yet.
-  if (!deckUploads) deckUploadsKnown(); // none yet, or stale after an upload: the answer sends the preview again
+  // none yet, stale after an upload, or a failed one due for another try: the answer sends the preview again
+  if (deckUploadsRetry && Date.now() >= deckUploadsRetry) deckUploads = null;
+  if (!deckUploads) deckUploadsKnown();
   for (const s of config.shortcuts || []) {
     const pic = deckIcons?.get(s.id);
     if (pic?.rev != null) { s.iconRev = pic.rev; s.iconUpload = pic.upload; }
@@ -4935,6 +4937,10 @@ let deckUploads = null; // promise of a Map id -> { upload, rev }; undefined whe
 // The same Map once it arrived, for the live preview, which is sent at once and cannot wait for it. Kept when the list
 // goes stale (an upload changed) until the next answer replaces it, so the preview's keys don't flash back to emoji.
 let deckIcons = null;
+// When a list the agent could not give (an error, a timeout) may be asked for again; 0 while the last one arrived. The
+// preview asks again only after this, so an agent that keeps failing is not asked on every edit.
+let deckUploadsRetry = 0;
+const DECK_UPLOADS_RETRY_MS = 10000;
 function forgetDeckPics() {
   for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
   deckPics.clear();
@@ -4949,6 +4955,7 @@ function forgetDeckPic(id) {
 /** The agent's shortcuts that have an upload, asked for once per settings read. */
 function deckUploadsKnown() {
   if (deckUploads) return deckUploads;
+  deckUploadsRetry = 0;
   deckUploads = fetch('/api/config')
     .then(async (res) => {
       if (!res.ok) return undefined;
@@ -4959,7 +4966,8 @@ function deckUploadsKnown() {
     .catch(() => undefined);
   const asked = deckUploads; // once per request: every card asks for the list
   asked.then((icons) => {
-    if (deckUploads !== asked || !icons) return; // a newer answer is on its way
+    if (deckUploads !== asked) return; // a newer answer is on its way
+    if (!icons) { deckUploadsRetry = Date.now() + DECK_UPLOADS_RETRY_MS; return; } // kept: the grid asks each card
     deckIcons = icons;
     queuePreview();
   });

@@ -43,3 +43,47 @@ test('the live preview shows the picture uploaded for a key, and the emoji for a
   await expect(keys.nth(1).locator('.k-icon svg')).toBeVisible(); // the emoji, drawn as an icon
   expect(asked).not.toContain('plain'); // a key the agent says has no picture is not asked for
 });
+
+test('the live preview asks again for the key pictures after the agent failed to list them', async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.route('**/shortcuts/icon?**', (route) => new URL(route.request().url()).searchParams.get('id') === 'up'
+    ? route.fulfill({ contentType: 'image/svg+xml', body: PICTURE }) : route.fulfill({ status: 404, body: '' }));
+  await page.goto('/settings/#pages');
+  await expect(page.locator('#pageTabs .ptab')).not.toHaveCount(0);
+  await page.evaluate(async () => {
+    const real = window.fetch.bind(window);
+    window.__configCalls = 0;
+    window.__agentUp = false; // the first answers fail, as a busy or restarting agent's would
+    const agent = { config: { shortcuts: [{ id: 'up', iconRev: 3, iconUpload: true }] } };
+    window.fetch = (url, options) => {
+      if (!String(url).includes('/api/config')) return real(url, options);
+      window.__configCalls++;
+      return Promise.resolve(window.__agentUp
+        ? new Response(JSON.stringify(agent), { headers: { 'Content-Type': 'application/json' } })
+        : new Response('', { status: 503 }));
+    };
+    const cfg = await (await fetch('/api/settings')).json();
+    cfg.shortcuts = [{ id: 'up', label: 'Uploaded', icon: '🎨', color: '#6b7280', cmd: 'builtin:keys' }];
+    cfg.pages = [{ id: 'keys', title: 'Keys', widgets: [{ id: 'b0', type: 'button', x: 0, y: 0, w: 4, h: 4, options: { id: 'up' } }] }];
+    document.getElementById('json').value = JSON.stringify(cfg);
+    document.getElementById('applyJson').click();
+  });
+  const live = page.locator('#stageSeg button', { hasText: 'Live preview' });
+  const layout = page.locator('#stageSeg button', { hasText: 'Layout' });
+  await live.click();
+  const key = page.frameLocator('#previewBox iframe').locator('[data-id="keys"] .w-button .key');
+  await expect(key).toHaveCount(1);
+  await expect(key.locator('.k-icon svg')).toBeVisible(); // no list: the emoji
+  await expect.poll(() => page.evaluate(() => window.__configCalls)).toBeGreaterThan(0);
+  // more preview updates right away do not ask a failing agent again
+  const calls = await page.evaluate(() => window.__configCalls);
+  await layout.click(); await live.click();
+  await page.clock.runFor(1000);
+  expect(await page.evaluate(() => window.__configCalls)).toBe(calls);
+  // once the wait is over, the next preview update asks again, and the picture shows
+  await page.evaluate(() => { window.__agentUp = true; });
+  await page.clock.runFor(11000);
+  await layout.click(); await live.click();
+  await expect(key.locator('.k-icon img')).toBeVisible();
+});
