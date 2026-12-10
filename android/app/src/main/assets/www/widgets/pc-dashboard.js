@@ -85,6 +85,7 @@ function computerCard(pc) {
 }
 
 export function computerDashboard(box, page, o) {
+  box.classList.add('pcs-dashboard');
   const list = h('div', 'pcs-cards');
   box.append(o.title === '' ? '' : h('div', 'w-title', o.title || tp('Computers')), list);
   if (!PREVIEW && !bridge?.readPcDashboard) {

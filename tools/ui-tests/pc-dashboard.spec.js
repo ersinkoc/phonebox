@@ -161,6 +161,8 @@ test('the web demo shows two readable cards at the default widget size', async (
   const widget = page.locator('.w-pcswitch'), cards = widget.locator('.pcs-card');
   await expect(cards.locator('.pcs-name')).toHaveText(['Workstation', 'Laptop']);
   await expect(cards.locator('.pcs-status')).toHaveText(['Connected', 'Connected']);
+  // Wider platform fonts can wrap the connection route onto a second line.
+  await page.addStyleTag({ content: '.pcs-route { flex-basis: 100%; }' });
   const screenshot = test.info().outputPath('pc-dashboard-compact.png');
   await widget.screenshot({ path: screenshot, animations: 'disabled' });
   await test.info().attach('Compact computer dashboard', { path: screenshot, contentType: 'image/png' });
