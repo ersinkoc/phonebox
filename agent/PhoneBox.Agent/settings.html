@@ -4237,7 +4237,7 @@ for (const id of ['phoneMicSetup']) {
       out.textContent = r.message;
       // reloaded only when nothing was changed while Set up ran: those edits stay, and saving them reports the conflict
       if (r.ok) await queuePicture(async () => {
-        if (!hasSettingsChanges() && !picsBefore.size) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
+        if (!hasSettingsChanges()) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
       });
     } catch (_) { out.textContent = t('s.phoneMic.setupFailed'); }
     b.disabled = false;
