@@ -136,6 +136,27 @@ public static partial class UnixSystem
         return double.TryParse(Sh.Run("sysctl", "-n", "hw.memsize")?.Trim(), out var fallback) ? fallback : 0;
     }
 
+    /// <summary>
+    /// Seconds since the computer started, with the time it spent asleep, as uptime(1) counts them.
+    /// Environment.TickCount64 stops during sleep on macOS (CLOCK_UPTIME_RAW) and during suspend on Linux
+    /// (CLOCK_MONOTONIC), so a laptop that sleeps showed only the time it was awake: days instead of weeks.
+    /// </summary>
+    public static long UptimeSeconds()
+    {
+        // macOS: CLOCK_MONOTONIC is the time since kern.boottime and goes on while the Mac sleeps
+        if (OperatingSystem.IsMacOS())
+            return clock_gettime(6 /* CLOCK_MONOTONIC */, out var since) == 0 && since.Seconds > 0 ? since.Seconds : Environment.TickCount64 / 1000;
+        return ParseLinuxUptime(Sh.ReadFile("/proc/uptime")) ?? Environment.TickCount64 / 1000;
+    }
+
+    /// <summary>Linux: the first figure of /proc/uptime ("351735.47 234388.90"), seconds since boot with suspend.</summary>
+    internal static long? ParseLinuxUptime(string? text)
+    {
+        var first = text?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds >= 0 && seconds < long.MaxValue
+            ? (long)seconds : null;
+    }
+
     public static string CpuName()
     {
         if (OperatingSystem.IsMacOS()) return Sh.Run("sysctl", "-n", "machdep.cpu.brand_string")?.Trim() is { Length: > 0 } n ? n : "CPU";
@@ -180,6 +201,10 @@ public static partial class UnixSystem
     private static extern int sysctlbyname(string name, out ulong oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
     [DllImport("/usr/lib/libSystem.dylib", SetLastError = true)]
     private static extern int sysctlbyname(string name, out XswUsage oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
+    [DllImport("/usr/lib/libSystem.dylib")] private static extern int clock_gettime(int clock, out Timespec time);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Timespec { public long Seconds, Nanoseconds; }
 
     [GeneratedRegex(@"page size of (\d+) bytes")] private static partial Regex PageSizeRe();
 }

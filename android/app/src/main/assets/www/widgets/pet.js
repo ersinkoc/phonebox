@@ -82,6 +82,8 @@ function rawSignals(opts) {
     prs: D.work?.github ? D.work.github.myPrs || [] : undefined,
     musicPlaying: media?.playing === true,
     quotaMax,
+    // the Listen widget playing the computer's sound on this screen
+    listening: document.body.classList.contains('pb-listening') ? 'pc' : null,
   };
 }
 

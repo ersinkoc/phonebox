@@ -1,8 +1,19 @@
 'use strict';
-// PhoneBox interface translations for the Pet widget: its catalog text and option labels.
+// PhoneBox interface translations for the Pet widget: its catalog text, option labels, panel captions and the
+// Settings › AI row for its Claude Code hook.
 // Loads after locale-zz-night.js and uses its deep merge. See docs/DEVELOPMENT.md for the locale checks.
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {
+    "strings": {
+      "s.pet.hook": "Pet widget",
+      "s.pet.hookHint": "Lets the Pet widget react to what Claude Code does (reading, editing, running tests…). Claude Code then runs one short extra command for each tool it uses; the agent reads it on this computer only to pick that state and keeps nothing of it. Off until you install it."
+    }
+  },
   "tr": {
+    "strings": {
+      "s.pet.hook": "Evcil hayvan bileşeni",
+      "s.pet.hookHint": "Evcil hayvan bileşeninin Claude Code'un ne yaptığına (okuma, düzenleme, test çalıştırma…) tepki vermesini sağlar. Claude Code kullandığı her araç için kısa bir ek komut çalıştırır; ajan bunu yalnızca bu bilgisayarda o durumu seçmek için okur ve hiçbir şeyini saklamaz. Kurana kadar kapalıdır."
+    },
     "catalog": {
       "Pet": "Evcil hayvan",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Titreyen, göz kırpan ve yüz ifadeleri yapan balçıktan bir evcil hayvan. Dokunuşuna, yapay zekâ oturumlarına, bilgisayarın yüküne, GitHub CI'a ve müziğe tepki verir.",
@@ -20,6 +31,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "de": {
+    "strings": {
+      "s.pet.hook": "Haustier-Widget",
+      "s.pet.hookHint": "Lässt das Haustier-Widget darauf reagieren, was Claude Code tut (lesen, bearbeiten, Tests ausführen…). Claude Code führt dann für jedes verwendete Werkzeug einen kurzen zusätzlichen Befehl aus; der Agent liest ihn nur auf diesem Computer, um diesen Zustand zu wählen, und speichert nichts davon. Aus, bis du ihn installierst."
+    },
     "catalog": {
       "Pet": "Haustier",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Ein Schleim-Haustier, das wabbelt, blinzelt und Grimassen zieht. Es reagiert auf deine Berührung sowie auf KI-Sitzungen, die Auslastung des Computers, GitHub CI und Musik.",
@@ -37,6 +52,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "fr": {
+    "strings": {
+      "s.pet.hook": "Widget Animal",
+      "s.pet.hookHint": "Permet au widget Animal de réagir à ce que fait Claude Code (lecture, modification, exécution des tests…). Claude Code exécute alors une courte commande supplémentaire pour chaque outil utilisé ; l'agent la lit uniquement sur cet ordinateur pour choisir cet état et n'en garde rien. Désactivé tant que vous ne l'installez pas."
+    },
     "catalog": {
       "Pet": "Mascotte",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Une mascotte gluante qui tremblote, cligne des yeux et fait des grimaces. Elle réagit à votre toucher, aux sessions d'IA, à la charge de l'ordinateur, à GitHub CI et à la musique.",
@@ -54,6 +73,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "es": {
+    "strings": {
+      "s.pet.hook": "Widget Mascota",
+      "s.pet.hookHint": "Permite que el widget Mascota reaccione a lo que hace Claude Code (leer, editar, ejecutar pruebas…). Claude Code ejecuta entonces un breve comando adicional por cada herramienta que usa; el agente lo lee solo en este ordenador para elegir ese estado y no guarda nada. Desactivado hasta que lo instales."
+    },
     "catalog": {
       "Pet": "Mascota",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Una mascota viscosa que tiembla, parpadea y pone caras. Reacciona a tu toque, a las sesiones de IA, a la carga del ordenador, a GitHub CI y a la música.",
@@ -71,6 +94,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "it": {
+    "strings": {
+      "s.pet.hook": "Widget Animaletto",
+      "s.pet.hookHint": "Permette al widget Animaletto di reagire a ciò che fa Claude Code (lettura, modifica, esecuzione dei test…). Claude Code esegue allora un breve comando in più per ogni strumento che usa; l'agente lo legge solo su questo computer per scegliere quello stato e non ne conserva nulla. Disattivato finché non lo installi."
+    },
     "catalog": {
       "Pet": "Mascotte",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Una mascotte gelatinosa che tremola, sbatte le palpebre e fa smorfie. Reagisce al tuo tocco, alle sessioni di IA, al carico del computer, a GitHub CI e alla musica.",
@@ -88,6 +115,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "pt": {
+    "strings": {
+      "s.pet.hook": "Widget Mascote",
+      "s.pet.hookHint": "Deixa o widget Mascote reagir ao que o Claude Code faz (ler, editar, correr testes…). O Claude Code passa a correr um pequeno comando extra por cada ferramenta que usa; o agente lê-o só neste computador para escolher esse estado e não guarda nada dele. Desligado até o instalar."
+    },
     "catalog": {
       "Pet": "Mascote",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Uma mascote viscosa que treme, pisca os olhos e faz caretas. Reage ao seu toque, às sessões de IA, à carga do computador, ao GitHub CI e à música.",
@@ -105,6 +136,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "pt-BR": {
+    "strings": {
+      "s.pet.hook": "Widget Mascote",
+      "s.pet.hookHint": "Deixa o widget Mascote reagir ao que o Claude Code faz (ler, editar, rodar testes…). O Claude Code passa a rodar um pequeno comando extra para cada ferramenta que usa; o agente o lê só neste computador para escolher esse estado e não guarda nada dele. Desligado até você instalar."
+    },
     "catalog": {
       "Pet": "Mascote",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Um mascote gosmento que treme, pisca e faz caretas. Ele reage ao seu toque, às sessões de IA, à carga do computador, ao GitHub CI e à música.",
@@ -122,6 +157,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "ro": {
+    "strings": {
+      "s.pet.hook": "Widget Animal de companie",
+      "s.pet.hookHint": "Permite widgetului Animal de companie să reacționeze la ce face Claude Code (citire, editare, rulare de teste…). Claude Code rulează atunci o scurtă comandă în plus pentru fiecare unealtă folosită; agentul o citește doar pe acest computer ca să aleagă acea stare și nu păstrează nimic din ea. Oprit până îl instalezi."
+    },
     "catalog": {
       "Pet": "Animăluț",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Un animăluț din slime care tremură, clipește și face fețe. Reacționează la atingerea ta, la sesiunile AI, la încărcarea computerului, la GitHub CI și la muzică.",
@@ -139,6 +178,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "nl": {
+    "strings": {
+      "s.pet.hook": "Huisdier-widget",
+      "s.pet.hookHint": "Laat de Huisdier-widget reageren op wat Claude Code doet (lezen, bewerken, tests draaien…). Claude Code voert dan voor elk gebruikt hulpmiddel een kort extra commando uit; de agent leest het alleen op deze computer om die toestand te kiezen en bewaart er niets van. Uit tot je het installeert."
+    },
     "catalog": {
       "Pet": "Huisdier",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Een slijmerig huisdier dat wiebelt, knippert en gezichten trekt. Het reageert op je aanraking, op AI-sessies, de belasting van de computer, GitHub CI en muziek.",
@@ -156,6 +199,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "pl": {
+    "strings": {
+      "s.pet.hook": "Widżet Zwierzak",
+      "s.pet.hookHint": "Pozwala widżetowi Zwierzak reagować na to, co robi Claude Code (czytanie, edycja, uruchamianie testów…). Claude Code uruchamia wtedy krótkie dodatkowe polecenie dla każdego używanego narzędzia; agent odczytuje je tylko na tym komputerze, by wybrać ten stan, i nic z niego nie zachowuje. Wyłączone, dopóki go nie zainstalujesz."
+    },
     "catalog": {
       "Pet": "Zwierzak",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Glutowaty zwierzak, który się trzęsie, mruga i robi miny. Reaguje na dotyk, sesje AI, obciążenie komputera, GitHub CI i muzykę.",
@@ -173,6 +220,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "ru": {
+    "strings": {
+      "s.pet.hook": "Виджет «Питомец»",
+      "s.pet.hookHint": "Позволяет виджету «Питомец» реагировать на то, что делает Claude Code (читает, редактирует, запускает тесты…). Claude Code тогда выполняет короткую дополнительную команду для каждого используемого инструмента; агент читает её только на этом компьютере, чтобы выбрать это состояние, и ничего из неё не хранит. Выключено, пока вы его не установите."
+    },
     "catalog": {
       "Pet": "Питомец",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Питомец-слайм, который колышется, моргает и строит рожицы. Он реагирует на ваше касание, на сеансы ИИ, нагрузку компьютера, GitHub CI и музыку.",
@@ -190,6 +241,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "el": {
+    "strings": {
+      "s.pet.hook": "Γραφικό στοιχείο Κατοικίδιο",
+      "s.pet.hookHint": "Επιτρέπει στο Κατοικίδιο να αντιδρά σε ό,τι κάνει το Claude Code (ανάγνωση, επεξεργασία, εκτέλεση δοκιμών…). Το Claude Code εκτελεί τότε μια σύντομη επιπλέον εντολή για κάθε εργαλείο που χρησιμοποιεί· ο πράκτορας τη διαβάζει μόνο σε αυτόν τον υπολογιστή για να επιλέξει αυτή την κατάσταση και δεν κρατά τίποτα. Ανενεργό μέχρι να το εγκαταστήσετε."
+    },
     "catalog": {
       "Pet": "Κατοικίδιο",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Ένα κατοικίδιο από γλίτσα που κουνιέται, ανοιγοκλείνει τα μάτια και κάνει γκριμάτσες. Αντιδρά στο άγγιγμά σας, στις συνεδρίες ΤΝ, στο φορτίο του υπολογιστή, στο GitHub CI και στη μουσική.",
@@ -207,6 +262,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "vi": {
+    "strings": {
+      "s.pet.hook": "Tiện ích Thú cưng",
+      "s.pet.hookHint": "Cho tiện ích Thú cưng phản ứng với việc Claude Code đang làm (đọc, sửa, chạy kiểm thử…). Khi đó Claude Code chạy thêm một lệnh ngắn cho mỗi công cụ nó dùng; tác tử chỉ đọc lệnh đó trên máy tính này để chọn trạng thái và không lưu gì. Tắt cho đến khi bạn cài đặt."
+    },
     "catalog": {
       "Pet": "Thú cưng",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Một thú cưng chất nhờn biết rung rinh, chớp mắt và làm mặt. Nó phản ứng khi bạn chạm, với các phiên AI, mức tải của máy tính, GitHub CI và âm nhạc.",
@@ -224,6 +283,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "zh": {
+    "strings": {
+      "s.pet.hook": "宠物小组件",
+      "s.pet.hookHint": "让宠物小组件对 Claude Code 正在做的事作出反应（读取、编辑、运行测试……）。此后 Claude Code 每使用一个工具都会多运行一条简短命令；代理只在这台电脑上读取它以选择对应状态，不保存任何内容。安装前保持关闭。"
+    },
     "catalog": {
       "Pet": "宠物",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "一只会晃动、眨眼、做表情的史莱姆宠物。它会对你的触摸、AI 会话、电脑负载、GitHub CI 和音乐做出反应。",
@@ -241,6 +304,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "ja": {
+    "strings": {
+      "s.pet.hook": "ペットウィジェット",
+      "s.pet.hookHint": "ペットウィジェットが Claude Code の動作（読み込み、編集、テスト実行など）に反応するようにします。Claude Code はツールを使うたびに短い追加コマンドを実行します。エージェントはこのパソコン上で状態を選ぶためだけにそれを読み、何も保存しません。インストールするまでオフです。"
+    },
     "catalog": {
       "Pet": "ペット",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "ぷるぷる揺れて、まばたきし、表情を変えるスライムのペット。タッチ、AI セッション、コンピューターの負荷、GitHub CI、音楽に反応します。",
@@ -258,6 +325,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "ko": {
+    "strings": {
+      "s.pet.hook": "펫 위젯",
+      "s.pet.hookHint": "펫 위젯이 Claude Code가 하는 일(읽기, 편집, 테스트 실행 등)에 반응하게 합니다. 그러면 Claude Code는 도구를 사용할 때마다 짧은 추가 명령을 실행하며, 에이전트는 이 컴퓨터에서 상태를 고르는 데만 그것을 읽고 아무것도 저장하지 않습니다. 설치하기 전까지는 꺼져 있습니다."
+    },
     "catalog": {
       "Pet": "펫",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "흔들리고, 눈을 깜빡이고, 표정을 짓는 슬라임 펫. 터치, AI 세션, 컴퓨터 부하, GitHub CI, 음악에 반응합니다.",
@@ -275,6 +346,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "id": {
+    "strings": {
+      "s.pet.hook": "Widget Peliharaan",
+      "s.pet.hookHint": "Membuat widget Peliharaan bereaksi terhadap apa yang dilakukan Claude Code (membaca, mengedit, menjalankan tes…). Claude Code lalu menjalankan satu perintah tambahan singkat untuk setiap alat yang dipakainya; agen membacanya hanya di komputer ini untuk memilih keadaan itu dan tidak menyimpan apa pun. Mati sampai Anda memasangnya."
+    },
     "catalog": {
       "Pet": "Peliharaan",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Peliharaan slime yang bergoyang, berkedip, dan berekspresi. Ia bereaksi terhadap sentuhanmu, sesi AI, beban komputer, GitHub CI, dan musik.",
@@ -292,6 +367,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "th": {
+    "strings": {
+      "s.pet.hook": "วิดเจ็ตสัตว์เลี้ยง",
+      "s.pet.hookHint": "ให้วิดเจ็ตสัตว์เลี้ยงตอบสนองต่อสิ่งที่ Claude Code กำลังทำ (อ่าน แก้ไข รันการทดสอบ…) จากนั้น Claude Code จะรันคำสั่งสั้น ๆ เพิ่มหนึ่งคำสั่งทุกครั้งที่ใช้เครื่องมือ เอเจนต์อ่านคำสั่งนั้นบนคอมพิวเตอร์เครื่องนี้เพื่อเลือกสถานะเท่านั้นและไม่เก็บอะไรไว้ ปิดอยู่จนกว่าคุณจะติดตั้ง"
+    },
     "catalog": {
       "Pet": "สัตว์เลี้ยง",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "สัตว์เลี้ยงสไลม์ที่ดุ๊กดิ๊ก กะพริบตา และทำหน้าตาได้ มันตอบสนองต่อการแตะของคุณ เซสชัน AI ภาระของคอมพิวเตอร์ GitHub CI และเพลง",
@@ -309,6 +388,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "uk": {
+    "strings": {
+      "s.pet.hook": "Віджет «Улюбленець»",
+      "s.pet.hookHint": "Дає змогу віджету «Улюбленець» реагувати на те, що робить Claude Code (читає, редагує, запускає тести…). Claude Code тоді виконує коротку додаткову команду для кожного інструмента, яким користується; агент читає її лише на цьому комп'ютері, щоб вибрати цей стан, і нічого з неї не зберігає. Вимкнено, доки ви його не встановите."
+    },
     "catalog": {
       "Pet": "Улюбленець",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Улюбленець-слайм, який хитається, кліпає та корчить пики. Він реагує на ваш дотик, на сеанси ШІ, навантаження комп'ютера, GitHub CI і музику.",
@@ -326,6 +409,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "hi": {
+    "strings": {
+      "s.pet.hook": "पालतू विजेट",
+      "s.pet.hookHint": "पालतू विजेट को Claude Code के काम (पढ़ना, संपादित करना, टेस्ट चलाना…) पर प्रतिक्रिया देने देता है। तब Claude Code हर इस्तेमाल किए गए टूल के लिए एक छोटा अतिरिक्त कमांड चलाता है; एजेंट उसे केवल इसी कंप्यूटर पर वह स्थिति चुनने के लिए पढ़ता है और कुछ भी सहेजता नहीं। इंस्टॉल करने तक बंद रहता है।"
+    },
     "catalog": {
       "Pet": "पालतू",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "एक स्लाइम पालतू जो हिलता-डुलता है, पलकें झपकाता है और चेहरे बनाता है। यह आपके स्पर्श, AI सत्रों, कंप्यूटर के लोड, GitHub CI और संगीत पर प्रतिक्रिया देता है।",
@@ -343,6 +430,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "cs": {
+    "strings": {
+      "s.pet.hook": "Widget Mazlíček",
+      "s.pet.hookHint": "Umožní widgetu Mazlíček reagovat na to, co dělá Claude Code (čtení, úpravy, spouštění testů…). Claude Code pak pro každý použitý nástroj spustí krátký příkaz navíc; agent ho čte jen na tomto počítači, aby vybral daný stav, a nic z něj neukládá. Vypnuto, dokud ho nenainstalujete."
+    },
     "catalog": {
       "Pet": "Mazlíček",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "Slizový mazlíček, který se vlní, mrká a dělá obličeje. Reaguje na dotek, na relace AI, zatížení počítače, GitHub CI a hudbu.",
@@ -360,6 +451,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "ar": {
+    "strings": {
+      "s.pet.hook": "أداة الحيوان الأليف",
+      "s.pet.hookHint": "تتيح لأداة الحيوان الأليف أن تتفاعل مع ما يفعله Claude Code (القراءة، التعديل، تشغيل الاختبارات…). عندها يشغّل Claude Code أمرًا إضافيًا قصيرًا لكل أداة يستخدمها؛ ويقرؤه الوكيل على هذا الكمبيوتر فقط لاختيار تلك الحالة ولا يحتفظ بشيء منه. متوقفة حتى تثبّتها."
+    },
     "catalog": {
       "Pet": "حيوان أليف",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "حيوان أليف لزج يتمايل ويرمش ويغيّر تعابير وجهه. يتفاعل مع لمستك ومع جلسات الذكاء الاصطناعي وحمل الحاسوب وGitHub CI والموسيقى.",
@@ -377,6 +472,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     }
   },
   "zh-Hant": {
+    "strings": {
+      "s.pet.hook": "寵物小工具",
+      "s.pet.hookHint": "讓寵物小工具對 Claude Code 正在做的事作出反應（讀取、編輯、執行測試……）。之後 Claude Code 每使用一個工具都會多執行一條簡短指令；代理只在這台電腦上讀取它以選擇對應狀態，不保存任何內容。安裝前保持關閉。"
+    },
     "catalog": {
       "Pet": "寵物",
       "A slime pet that wobbles, blinks and pulls faces. It reacts to your touch, and to AI sessions, the computer's load, GitHub CI and music.": "一隻會晃動、眨眼、做表情的史萊姆寵物。牠會對你的觸碰、AI 工作階段、電腦負載、GitHub CI 和音樂做出反應。",
