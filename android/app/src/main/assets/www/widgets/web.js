@@ -237,7 +237,7 @@ W.exchange = {
       // TRM is a daily fixing, but the API can publish/revise the latest observation during the day.
       // A per-device once-a-day cache let desktop preview and Android retain different latest fixings.
       // Use a short bounded cache and include the requested date range so both clients refresh promptly.
-      const data = await cachedText(`fx:banrep:TRM:${fromDate}:${toDate}`, url, 60 * 60_000, parseBanrepHistory);
+      const data = await cachedText('fx:banrep:TRM', url, 60 * 60_000, parseBanrepHistory);
       return { history: parseBanrepHistory(data.text), fresh: fresh(data) };
     };
     const toMap = (series) => new Map(series.map((p) => [p.date, p.rate]));
