@@ -491,13 +491,19 @@ body.night #navCard, body.night #navChip { display: none; }
   background: linear-gradient(135deg, rgba(var(--ambient), .35), rgba(255, 255, 255, .04));
   box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
+/* Without aspect-ratio (Chromium before 88, so Android System WebView 87; Safari before 15) the cover has a height but
+   no width, and the picture inside is positioned absolutely: the box is 0 px wide and the cover vanishes (#1552). Give
+   it the same width as its height. cq-units.js fills in the units here too. */
+@supports not (aspect-ratio: 1) {
+  .art-wrap { width: min(58cqh, 34cqw); }
+}
 /* Without container units (Safari before 16, so iOS 15; Chrome before 105) every declaration above that uses
    cqh/cqw is dropped: the cover gets no height and vanishes, and the text sits against the edge. Size them from the
    viewport there instead. */
 @supports not (height: 1cqh) {
   .w-media { padding: 12px 14px; }
   .m-top { gap: 12px; }
-  .art-wrap { height: clamp(56px, 20vh, 160px); border-radius: 12px; }
+  .art-wrap { height: clamp(56px, 20vh, 160px); width: clamp(56px, 20vh, 160px); border-radius: 12px; }
 }
 .art-wrap img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
 .media-artwork-fit .art-wrap img { object-fit: contain; }
@@ -1192,6 +1198,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .br-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; }
 .br-ball { width: min(84cqh, 84cqw); aspect-ratio: 1; border-radius: 50%; grid-area: 1 / 1;
   background: radial-gradient(circle at 40% 35%, rgba(var(--ambient), .55), rgba(var(--ambient), .12) 70%); box-shadow: 0 0 40px rgba(var(--ambient), .25); }
+/* without aspect-ratio the empty ball has no height (#1552) */
+@supports not (aspect-ratio: 1) { .br-ball { height: min(84cqh, 84cqw); } }
 .br-txt { grid-area: 1 / 1; text-align: center; z-index: 1; }
 .br-w { font-size: clamp(13px, 9cqh, 26px); font-weight: 600; }
 .br-c { font-size: clamp(18px, 16cqh, 52px); font-weight: 300; }
@@ -2188,6 +2196,8 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 /* ---------- battery care ---------- */
 .cc-body { flex: 1; min-height: 0; display: grid; place-items: center; }
 .cc-wrap { position: relative; height: 100%; aspect-ratio: 1; max-width: 100%; display: grid; place-items: center; }
+/* without aspect-ratio the box is as narrow as its text; at full width the ring (a square viewBox) still draws round (#1552) */
+@supports not (aspect-ratio: 1) { .cc-wrap { width: 100%; } }
 .cc-ring { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .cc-ring circle { fill: none; stroke-width: 8; }
 .cc-bg { stroke: rgba(255, 255, 255, .07); }
@@ -2551,6 +2561,11 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
 .sl-tile.busy { opacity: .55; }
 .sl-cover { position: relative; width: 100%; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; display: grid; place-items: center;
   background: linear-gradient(160deg, #1e3a5f, #0f172a); border: 1px solid var(--line); }
+/* without aspect-ratio the cover is as tall as the initials: a spacer in the same grid cell makes it 2:3 (#1552) */
+@supports not (aspect-ratio: 1) {
+  .sl-cover::before { content: ''; grid-area: 1 / 1; padding-bottom: 150%; }
+  .sl-cover > .sl-initials { grid-area: 1 / 1; }
+}
 .sl-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
 .sl-cover.has-art img { opacity: 1; }
 /* your own game's picture is the icon uploaded for its shortcut, rarely a 2:3 cover: shown whole, not cut to the tile */
