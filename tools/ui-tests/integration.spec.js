@@ -13,6 +13,37 @@ async function layout(page, widgets, extra = {}) {
 }
 const widget = (type, options = {}) => ({ id: 'test', type, x: 0, y: 0, w: 12, h: 6, options });
 
+for (const [width, height] of [[2, 1], [2, 2], [6, 2]]) {
+  test(`the RAM tile shows usage and capacity once at ${width} by ${height}`, async ({ page }) => {
+    await layout(page, [{ ...widget('stat', { metric: 'ram' }), w: width, h: height }]);
+    const ram = page.locator('.w-stat');
+    await expect(ram.locator('.t-label')).toHaveText('RAM');
+    await expect(ram.locator('.t-val')).toHaveText(/^\d+%$/);
+    await expect(ram.locator('.t-sub')).toHaveText(/^\d+(\.\d+)? \/ \d+ GB$/);
+    await expect(ram.locator('.t-sub')).toBeVisible();
+    expect(await ram.locator('.t-sub').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(ram.locator('.t-sub')).toBeInViewport({ ratio: 1 });
+    await expect(ram.locator('canvas')).toBeVisible();
+  });
+}
+
+test('the RAM tile handles missing readings and keeps zero as a valid usage', async ({ page }) => {
+  await layout(page, [widget('stat', { metric: 'ram' })]);
+  const readings = await page.evaluate(async () => {
+    const { D } = await import('/panel/main.js');
+    const { W } = await import('/panel/registry.js');
+    const tile = document.createElement('div');
+    const ram = W.stat.create(tile, { o: { metric: 'ram' } });
+    return [{}, { ramUsedGb: 12, ramTotalGb: 0 }, { ramUsedGb: 0, ramTotalGb: 32 }, { ramUsedGb: 15.6, ramTotalGb: 31 }]
+      .map(pc => {
+        D.state = { pc };
+        ram.update();
+        return [tile.querySelector('.t-val').textContent, tile.querySelector('.t-sub').textContent.trim()];
+      });
+  });
+  expect(readings).toEqual([['—%', ''], ['—%', ''], ['0%', '0 / 32 GB'], ['50%', '15.6 / 31 GB']]);
+});
+
 test('double-clicking a CPU widget opens live CPU hardware details', async ({ page }) => {
   await layout(page, [widget('stat', { metric: 'cpu' })]);
   await page.evaluate(async () => {

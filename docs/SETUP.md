@@ -305,10 +305,13 @@ PhoneBox reads LibreHardwareMonitor's sensor list from `http://127.0.0.1:8085/da
    up to 30 seconds.
 4. To keep it running: **Options › Start Minimized**, **Minimize To Tray** and **Run On Windows Startup**.
 
-PhoneBox reads NVIDIA cards with `nvidia-smi` as well, one long-running process. If your screens go black for a moment
-while PhoneBox runs (some drivers do that while `nvidia-smi` asks the card), turn off **Read NVIDIA cards with
-nvidia-smi** in the same section: `nvidia-smi` is then never started, and LibreHardwareMonitor, or Windows' own GPU
-counters, supply the GPU readings.
+PhoneBox reads NVIDIA cards with `nvidia-smi` as well, one long-running process, only while a panel shows GPU data (a GPU
+metric or chart, the GPU, Meters or Pet widget on an enabled page). Every `nvidia-smi` query wakes a laptop's discrete GPU,
+so on Linux, where the kernel tells a sleeping GPU from an awake one without waking it, PhoneBox asks only while the GPU is
+awake anyway: after ten seconds at 0 % it stops asking and lets the GPU sleep, and while it sleeps the panel shows it at
+0 %. If your screens go black for a moment while PhoneBox runs (some drivers do that while `nvidia-smi` asks the card),
+turn off **Read NVIDIA cards with nvidia-smi** in the same section: `nvidia-smi` is then never started, and
+LibreHardwareMonitor, or Windows' own GPU counters, supply the GPU readings.
 
 The web server answers on every network the PC is on. If Windows Firewall asks, PhoneBox only needs it on this
 computer, so you can leave the network access unchecked. Menu names are those of recent LibreHardwareMonitor versions

@@ -44,7 +44,7 @@ if (!args.Contains("--config")) AppPaths.EnsureConfig();
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
 var configDir = Path.GetDirectoryName(configPath) ?? AppPaths.ConfigDir;
 AppPaths.RestrictConfig(configPath);
-var configStore = new ConfigStore(configPath);
+var configStore = new ConfigStore(configPath, ConfigStore.DefaultStatInterval);
 configStore.PersistGenerated(); // keep the Wi-Fi token stable across restarts
 var lanCfg = configStore.Get().Lan;
 // a port Windows reserves or another program holds would stop the whole agent when it starts listening: Wi-Fi stays off
@@ -86,6 +86,7 @@ builder.Services.AddSingleton<AppCatalog>();
 builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDir, "icons")));
 builder.Services.AddSingleton(_ => new SoundUploads(Path.Combine(configDir, "sounds")));
 builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
+builder.Services.AddSingleton(_ => new FontStore(configDir));
 builder.Services.AddSingleton(_ => new PagePictures(Path.Combine(configDir, "page-pictures")));
 builder.Services.AddSingleton<PairingCodes>();
 // The iOS app's cable link: usbmuxd reaches the app's loopback relay, and each authenticated pipe carries the
@@ -164,6 +165,8 @@ AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 AddMonitor<OctoPrintMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
+AddMonitor<TrelloMonitor>(builder.Services);
+AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
 builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
@@ -465,7 +468,7 @@ app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Re
 // The version lets the settings page save only over what it loaded (X-Config-Version, see ConfigStore.Save).
 app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res) =>
 {
-    var config = cfg.Get();
+    var (config, version) = cfg.GetLive();
     var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
     // Only a same-origin browser fetch from the desktop settings page gets the keys and tokens (see SettingsSecrets).
     if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
@@ -476,7 +479,8 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
     BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
     OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
-    res.Headers["X-Config-Version"] = cfg.Version.ToString();
+    TrelloConfig.Redact(settings); // and the Trello key and token: "keySet" and "tokenSet" instead
+    res.Headers["X-Config-Version"] = version.ToString(CultureInfo.InvariantCulture);
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
 
@@ -491,20 +495,23 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
+    var current = cfg.GetLive().Config;
     // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
     // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
-    if (SettingsSecrets.Keep(proposed, cfg.Get(), body))
+    if (SettingsSecrets.Keep(proposed, current, body))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
     if (LanKeysShared(body))
         return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
     // the page never has the MQTT password, the Slack token, the Ollama key or the printers' keys and codes: a save without one keeps it
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
-    if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
+    if (ConfigStore.KeepWriteOnly(proposed, current))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // a typed site that cannot be used must not be dropped on save: report it while the user can still fix it
     if (WebsiteConfig.Invalid(proposed?.Websites) is { } siteError)
         return Results.BadRequest(new { error = siteError });
+    if (ComputerTimeConfig.Invalid(proposed?.ComputerTime) is { } timeError)
+        return Results.BadRequest(new { error = timeError });
     if (proposed?.Steam is { } steam)
     {
         steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
@@ -747,7 +754,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         pushVersion = push.Version,
         evSeq = push.Seq,
         events = ev is { } since ? push.Since(since).Where(e => e.Reaches(device)).ToList() : [],
-        pc = sp.GetRequiredService<SystemMonitor>().Snapshot(),
+        pc = sp.GetRequiredService<SystemMonitor>().Read(), // a panel reads it: GPU data is wanted (#1474)
         // the last reading only: a widget that shows the media asks for fresh ones through GET /api/media (#523)
         media = sp.GetRequiredService<ControlDeck>().EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()),
         audio = sp.GetRequiredService<AudioControl>().Snapshot(),
@@ -879,8 +886,30 @@ app.MapGet("/api/websites", (WebsiteMonitor sites, ConfigStore cfg) =>
     var w = cfg.Get().Websites; // one read: the switch and the sites come from the same save
     return Results.Json(new { enabled = w.Enabled, sites = sites.Snapshot(w) });
 });
+// Task board: the cached Trello cards only (a phone request never calls Trello). The key and token stay on the computer.
+app.MapGet("/api/trello", (TrelloMonitor trello, ConfigStore cfg, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var current = cfg.Get();
+    return Results.Json(new { enabled = current.Trello.Enabled, canOpen = TrelloMonitor.OpenAllowed(current), snapshot = trello.Snapshot() });
+});
+// Opens a card on this computer by its id, with the link the agent read for it (only with the asking widget's own option on).
+app.MapPost("/api/trello/open", (string? id, string? page, string? widget, TrelloMonitor trello) =>
+    trello.Open(id, page, widget) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/websites/test", async (WebsiteSite body, CancellationToken ct) =>
     Results.Json(await WebsiteMonitor.TestAsync(body, ct)));
+// Computer time: the totals and top apps one widget shows. The whole list of recorded apps and Clear are for Settings and stay local.
+app.MapGet("/api/computer-time", (string? widget, HttpRequest req, ComputerTime time) =>
+{
+    var (status, body) = time.State(req.Headers["X-PhoneBox-Device"].ToString(), widget);
+    return Results.Json(body, statusCode: status);
+});
+app.MapGet("/api/computer-time/apps", (ComputerTime time) => time.Recorded() is { } apps
+    ? Results.Json(new { apps })
+    : Results.Json(new { error = "The recorded times can't be read yet" }, statusCode: 503));
+app.MapPost("/api/computer-time/clear", (ComputerTime time) => time.Clear()
+    ? Results.Json(new { ok = true })
+    : Results.Json(new { error = "The recorded times could not be deleted from the disk yet; it tries again" }, statusCode: 503));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 
@@ -1403,17 +1432,42 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? force, CommandRunner runner) =>
     runner.Get(page, widget, force == true) is { } r ? Results.Json(r) : Results.NotFound());
 
-app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures) =>
+app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font) =>
 {
-    var settings = cfg.Get();
+    var (settings, version) = cfg.GetLive();
     var standby = req.HttpContext.Connection.LocalPort == usb.Port && usb.MatchesPhone(settings.DeviceSerial, req.Headers.Authorization);
     return Results.Json(new
     {
-        version = cfg.Version.ToString(),
+        version = version.ToString(CultureInfo.InvariantCulture),
         config = settings.ToPublic(req.Headers["X-PhoneBox-Device"].ToString(),
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
-            pagePicture: pagePictures.Revision, soundRev: sounds.Revision)
+            pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info())
     });
+});
+
+// The custom font (Appearance › Font › Custom font), for widgets whose appearance font is "custom". The panel asks with
+// ?v=<revision>, so the file may be kept for good, like the wallpaper.
+app.MapGet("/api/font", (FontStore font, HttpResponse res, string? v) =>
+{
+    if (font.Read(v) is not { } found) return Results.NotFound();
+    res.Headers.CacheControl = v is null ? "no-store" : "private, max-age=31536000, immutable";
+    res.Headers.XContentTypeOptions = "nosniff";
+    return Results.File(found.Bytes, found.ContentType);
+});
+// What the settings page shows and hands to its live preview; uploading and removing are local only like the
+// wallpaper's, and bump the settings version so connected phones load the new font.
+app.MapGet("/api/settings/font", (FontStore font) => Results.Json(new { font = PublicFont(font.Info()) }));
+app.MapPost("/api/settings/font", (HttpRequest req, ConfigStore cfg, FontStore font) => UploadFontAsync(req, cfg, font));
+app.MapDelete("/api/settings/font", (HttpRequest req, ConfigStore cfg, FontStore font) =>
+{
+    lock (IconCommit)
+    {
+        if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        var error = font.Remove();
+        cfg.Touch(); // also when a file stayed: the panel must load whatever is there now
+        return error is null ? Results.Ok(new { version = cfg.VersionText })
+            : Results.Json(new { error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
+    }
 });
 
 // The panel's wallpaper (Settings › Display), or with ?page=<id> that page's own picture (its photo background's "A
@@ -1428,7 +1482,7 @@ app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, Wall
 {
     lock (IconCommit)
     {
-        if (page is not null && !cfg.Get().Pages.Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
+        if (page is not null && !cfg.GetLive().Config.Pages.Any(p => p.Id == page)) return Results.NotFound(new { error = UnknownPage });
         if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
         var error = page is null ? wallpaper.Remove() : pagePictures.Remove(page);
         cfg.Touch(); // also when a file stayed: the panel must load whatever is there now
@@ -1826,13 +1880,16 @@ public partial class Program
 
     internal const string UnknownPage = "Unknown page (save it once first)";
 
-    /// <summary>GET /api/wallpaper: the wallpaper, or a saved page's own picture; 404 when there is none.</summary>
+    /// <summary>GET /api/wallpaper: the wallpaper, or a saved page's own picture; 404 when there is none, 503 when there is
+    /// one that can't be read now (the settings page must not take it for none: Revert would delete it).</summary>
     internal static IResult WallpaperFile(WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg,
         HttpResponse res, string? v, string? page)
     {
-        var found = page is null ? wallpaper.Read()
-            : cfg.Get().Pages.Any(p => p.Id == page) ? pagePictures.Read(page) : null;
-        if (found is null) return Results.NotFound();
+        if (page is not null && !cfg.Get().Pages.Any(p => p.Id == page)) return Results.NotFound();
+        var found = page is null ? wallpaper.Read() : pagePictures.Read(page);
+        if (found is null)
+            return (page is null ? wallpaper.Exists() : pagePictures.Exists(page))
+                ? Results.StatusCode(StatusCodes.Status503ServiceUnavailable) : Results.NotFound();
         // kept for good only when these very bytes are the revision asked for (the revision is their hash): an upload
         // between the config and this request must not leave the new picture cached under the old revision's address
         res.Headers.CacheControl = v == WallpaperStore.ContentRevision(found.Value.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
@@ -1863,6 +1920,32 @@ public partial class Program
             {
                 // a save that failed halfway can still have changed the picture served: the panels must hear of it
                 if (Revision() == before) return Results.BadRequest(new { error = err });
+                cfg.Touch();
+                return Results.Json(new { error = err, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
+            }
+            cfg.Touch();
+            return Results.Ok(new { version = cfg.VersionText });
+        }
+    }
+
+    /// <summary>The custom font as the panel gets it; the revision is text, like the wallpaper's.</summary>
+    internal static object? PublicFont((long Revision, bool Variable)? font) => font is { } f
+        ? new { rev = f.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), variable = f.Variable } : null;
+
+    /// <summary>The custom font upload (Appearance › Font): the body is the font file, checked by its own bytes.</summary>
+    internal static async Task<IResult> UploadFontAsync(HttpRequest req, ConfigStore cfg, FontStore font)
+    {
+        var configVersion = req.Headers["X-Config-Version"].ToString();
+        if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        var bytes = await WallpaperStore.ReadBounded(req.Body);
+        lock (IconCommit)
+        {
+            if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+            var before = font.Info();
+            if (font.Save(bytes) is { } err)
+            {
+                // a save that failed halfway can still have changed the font served: the panels must hear of it
+                if (font.Info() == before) return Results.BadRequest(new { error = err });
                 cfg.Touch();
                 return Results.Json(new { error = err, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict);
             }

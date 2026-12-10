@@ -174,6 +174,9 @@
       // wallpaperRev: the agent sets it while a wallpaper is uploaded; the demo serves no picture, so a config that
       // sets it also needs /agent/api/wallpaper mocked (see wallpaper.spec.js)
       wallpaperRev: c.wallpaperRev ?? null,
+      // customFont: the agent sets it while a custom font is uploaded; the demo serves no font, so a config that
+      // sets it also needs /agent/api/font mocked (see custom-font.spec.js)
+      customFont: c.customFont ?? null,
       pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: photoBgFor(p.photoBg),
@@ -1067,6 +1070,20 @@
     }
     // Website status: the agent's last check of each site (made up; never an address). The third one is down
     if (path === '/api/websites/test' && method === 'POST') return json({ ok: true, code: 200, ms: 84, errorKind: null, fingerprint: null });
+    // Task board: made-up Trello cards (an overdue one, one due today, one next week, one without a due date)
+    if (path === '/api/trello/open' && method === 'POST') return json({ ok: true });
+    if (path === '/api/trello') {
+      const day = 86_400_000, t0 = new Date(); t0.setHours(17, 0, 0, 0);
+      const card = (id, name, due, board, list, labels = [], done = false) => ({ id: id.repeat(24), name, due, done, board, list, labels });
+      // as the agent: a tap opens a card only while a Task board widget has "Open cards on the PC" on
+      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && w.options?.open === true);
+      return json({ enabled: true, canOpen, snapshot: { connected: true, error: null, updated: now() - 60000, checked: now() - 60000, cards: [
+        card('a', 'Send the invoice', t0.getTime() - 2 * day, 'Work', 'Doing', [{ name: 'Urgent', color: 'red' }]),
+        card('b', 'Review the release notes', t0.getTime(), 'Work', 'Review', [{ name: 'Docs', color: 'blue' }]),
+        card('c', 'Book the dentist', t0.getTime() + 5 * day, 'Home', 'To do', [{ name: '', color: 'green' }]),
+        card('d', 'Plan the garden', null, 'Home', 'Ideas'),
+      ] } });
+    }
     if (path === '/api/websites') {
       const c = (await config()).websites || { enabled: true, sites: [{ name: 'Home Assistant' }, { name: 'Jellyfin' }, { name: 'Blog' }] };
       const made = [{ state: 'up', code: 200, ms: 84, errorKind: null }, { state: 'up', code: 200, ms: 142, errorKind: null },
@@ -1080,6 +1097,30 @@
         used.add(id);
         return c.enabled === true ? { id, name, ...made[i % 3], checked: now() - 20000 } : { id, name, state: 'off', code: null, ms: null, errorKind: null, checked: null };
       }) });
+    }
+    // Computer time: made-up minutes per app for each of the last 7 days (today last), summed as ComputerTime.Sum does. A
+    // layout saved without the section (the UI tests) is on; an ignored app's time is gone, and Clear deletes the rest
+    if (path.startsWith('/api/computer-time')) {
+      const c = await config(), s = c.computerTime || { enabled: true };
+      if (path === '/api/computer-time/clear' && method === 'POST') { store.set('pb-demo-computer-time-cleared', true); return json({ ok: true }); } // stored: the panel and Settings are two pages
+      const bare = (x) => String(x).trim().replace(/^"+|"+$/g, '').trim().replace(/^.*\\/, '').replace(/(\.exe\s*)+$/i, '').trim().toLowerCase(); // as ComputerTimeConfig.Name
+      const ignored = (s.ignore || []).map(bare);
+      const minutes = store.get('pb-demo-computer-time-cleared', false) ? [] : [['Visual Studio Code', 'Code', [190, 221, 64, 0, 205, 178, 126]], ['Google Chrome', 'chrome', [75, 88, 102, 46, 61, 93, 58]],
+        ['Slack', 'slack', [34, 41, 0, 0, 38, 29, 17]], ['Spotify', 'Spotify', [12, 9, 25, 31, 8, 14, 11]], ['Hades II', 'Hades2', [0, 0, 96, 142, 0, 45, 0]],
+        ['Figma', 'Figma', [22, 0, 0, 0, 47, 18, 9]], ['Windows Explorer', 'explorer', [6, 8, 3, 2, 5, 7, 4]]]
+        .filter(([name, process]) => !ignored.includes(bare(name)) && !ignored.includes(process.toLowerCase()));
+      const sum = (from, count) => {
+        const apps = minutes.map(([name, , days]) => ({ name, sec: 60 * days.slice(from).reduce((a, b) => a + b, 0) })).filter((a) => a.sec > 0).sort((a, b) => b.sec - a.sec);
+        return { sec: apps.reduce((a, b) => a + b.sec, 0), apps: apps.slice(0, count) };
+      };
+      if (path === '/api/computer-time/apps') return json({ apps: sum(0, Infinity).apps });
+      const w = panelWidget(c, q.get('widget'), 'computer-time');
+      if (!w) return json({ error: "this Computer time widget isn't on an enabled page of this phone" }, 404);
+      if (s.enabled !== true) return json({ supported: true, enabled: false });
+      const count = Math.min(12, Math.max(1, Number.isFinite(w.options?.count) ? Math.trunc(w.options.count) : 5));
+      const date = (ago) => { const d = new Date(); d.setDate(d.getDate() - ago); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      return json({ supported: true, enabled: true, today: sum(6, count), week: sum(0, count), days: w.options?.chart === false ? null
+        : [0, 1, 2, 3, 4, 5, 6].map((i) => ({ date: date(6 - i), sec: 60 * minutes.reduce((a, [, , days]) => a + days[i], 0) })) });
     }
     // Settings › OctoPrint printers › Test: OctoPrint's answer as a server with a connected printer would give it
     if (path === '/api/octoprint/test' && method === 'POST') return json({ ok: true, errorKind: null, version: '1.10.3', state: 'Operational' });
@@ -1526,6 +1567,9 @@
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
     const i = url.pathname.indexOf('/api/');
     if (url.origin !== location.origin || i < 0) return realFetch(input, init);
+    // the demo has no custom font: a config that sets customFont asks the network, where a test answers
+    // (custom-font.spec.js) and the site has nothing, so the panel keeps the original font
+    if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
   };
 
@@ -1579,7 +1623,7 @@
   }
 
   window.PhoneBoxDemo = { emit, ask,
-    reset() { localStorage.removeItem('pb-demo-config'); store.set('pb-demo-version', cfgVersion() + 1); },
+    reset() { localStorage.removeItem('pb-demo-config'); localStorage.removeItem('pb-demo-computer-time-cleared'); store.set('pb-demo-version', cfgVersion() + 1); },
     // the agent restarted: PushStore keeps events in memory only, so its counter and backlog start over
     restart() { seq = 0; events.length = 0; } };
 })();

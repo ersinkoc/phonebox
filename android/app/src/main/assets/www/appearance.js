@@ -18,6 +18,10 @@
     condensed: '"Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif',
     serif: 'Georgia, "Times New Roman", "Noto Serif", serif',
     mono: '"Roboto Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    // the font file uploaded under Appearance › Font, which main.js registers under this name. It applies only once
+    // the font has loaded (appearance.css): until then, and without one, the widget keeps its own and the theme's
+    // font. For the characters it lacks, the theme's font (--theme-font) or the panel's.
+    custom: '"PB Custom", var(--theme-font, Roboto, "Segoe UI", system-ui, sans-serif)',
   });
   const limits = { radius: 32, gap: 24, padding: 24, pagePadding: 32 };
   const scaledSheets = new WeakSet();
@@ -98,7 +102,9 @@
     own = own || {};
     scalePanelSheets();
     const fontStack = appearance.font ? fonts[appearance.font] : '';
-    element.classList.toggle('has-widget-font', Boolean(fontStack));
+    const custom = appearance.font === 'custom';
+    element.classList.toggle('has-widget-font', Boolean(fontStack) && !custom);
+    element.classList.toggle('has-custom-font', custom);
     if (fontStack) element.style.setProperty('--widget-font', fontStack);
     else element.style.removeProperty('--widget-font');
     const scaled = appearance.fontScale != null && appearance.fontScale !== 100;
@@ -137,8 +143,8 @@
   function page(element, grid, appearance = {}) {
     grid.style.gap = appearance.gap != null ? appearance.gap + 'px' : '';
     if (appearance.pagePadding != null) {
-      const n = appearance.pagePadding + 'px';
-      element.style.padding = 'max(' + n + ', env(safe-area-inset-top)) max(' + n + ', env(safe-area-inset-right)) max(' + n + ', 17px, env(safe-area-inset-bottom)) max(' + n + ', env(safe-area-inset-left))';
+      const padding = (edge, min = 0) => `max(${appearance.pagePadding}px, ${min}px, env(safe-area-inset-${edge}), var(--shift-clear-${edge}, var(--page-shift-margin, 0px)))`;
+      element.style.padding = [padding('top'), padding('right'), padding('bottom', 17), padding('left')].join(' ');
     } else element.style.padding = '';
   }
   globalThis.PhoneBoxAppearance = Object.freeze({ presets, fonts, resolve, widget, page });

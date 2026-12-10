@@ -1188,11 +1188,27 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun buzz(key: String, pattern: String) {
             if (!ok(key)) return
+            vibratePattern(pattern, 0)
+        }
+
+        @JavascriptInterface
+        fun buzzAtStrength(key: String, pattern: String, percent: Int) {
+            if (!ok(key) || percent !in 1..100) return
+            vibratePattern(pattern, percent)
+        }
+
+        private fun vibratePattern(pattern: String, percent: Int) {
             val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator? ?: return
             val timings = pattern.split(',').mapNotNull { it.trim().toLongOrNull() }.toLongArray()
             if (!v.hasVibrator() || timings.isEmpty()) return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) v.vibrate(VibrationEffect.createWaveform(timings, -1))
-            else @Suppress("DEPRECATION") v.vibrate(timings, -1)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = if (percent > 0 && v.hasAmplitudeControl()) {
+                    val amplitude = (percent * 255 + 50) / 100
+                    val levels = IntArray(timings.size) { i -> if (i % 2 == 0) 0 else amplitude }
+                    VibrationEffect.createWaveform(timings, levels, -1)
+                } else VibrationEffect.createWaveform(timings, -1)
+                v.vibrate(effect)
+            } else @Suppress("DEPRECATION") v.vibrate(timings, -1)
         }
 
         @JavascriptInterface
@@ -1317,8 +1333,13 @@ class MainActivity : Activity(), SensorEventListener {
             if (!ok(key)) return
             runOnUiThread {
                 val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-                    else @Suppress("DEPRECATION") am.isInLockTaskMode
+                val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val mode = am.lockTaskModeState
+                    if (mode == ActivityManager.LOCK_TASK_MODE_LOCKED) return@runOnUiThread
+                    mode == ActivityManager.LOCK_TASK_MODE_PINNED
+                } else {
+                    @Suppress("DEPRECATION") am.isInLockTaskMode
+                }
                 try { if (on && !pinned) startLockTask() else if (!on && pinned) stopLockTask() } catch (_: Exception) {}
             }
         }

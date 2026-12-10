@@ -50,6 +50,20 @@ public sealed class PagePictureTests : IDisposable
         Assert.Equal(12.5, bg.GetProperty("cropX").GetDouble());
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"bad\"")]
+    [InlineData("{\"a\":[1]}")]
+    [InlineData("1e999")]
+    public void ACropThatIsNotANumberReadsAsTheDefaultAndTheRestStillLoads(string bad)
+    {
+        var crop = $"\"cropX\":{bad},\"cropY\":{bad},\"cropZoom\":{bad}";
+        var cfg = Config($"{{\"display\":{{\"wallpaper\":{{{crop},\"dim\":30}}}},\"pages\":[{{\"id\":\"a\",\"title\":\"A\",\"widgets\":[],\"photoBg\":{{\"enabled\":true,\"source\":\"image\",{crop},\"dim\":20}}}}]}}").Get();
+        var (w, p) = (cfg.Display.Wallpaper, cfg.Pages.Single(p => p.Id == "a").PhotoBg!);
+        Assert.Equal((50, 50, 100, 30), (w.CropX, w.CropY, w.CropZoom, w.Dim));
+        Assert.Equal((50, 50, 100, 20), (p.CropX, p.CropY, p.CropZoom, p.Dim));
+    }
+
     [Fact]
     public void ThePhotoBackgroundIsNormalized()
     {
@@ -366,6 +380,13 @@ public sealed class PagePictureTests : IDisposable
             Assert.IsType<NotFound>(Program.WallpaperFile(wallpaper, store, cfg, new DefaultHttpContext().Response, null, page));
         // without ?page= it is still the wallpaper, which this test never uploaded
         Assert.IsType<NotFound>(Program.WallpaperFile(wallpaper, store, cfg, new DefaultHttpContext().Response, null, null));
+
+        // a picture that is there but can't be read now is not "none"
+        Assert.Null(wallpaper.Save(Png));
+        foreach (var (path, page) in new[] { (Directory.GetFiles(_dir, "wallpaper.*", SearchOption.AllDirectories).Single(), (string?)null),
+            (Directory.GetFiles(_dir, "music.*", SearchOption.AllDirectories).Single(), "music") })
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Equal(503, Assert.IsType<StatusCodeHttpResult>(Program.WallpaperFile(wallpaper, store, cfg, new DefaultHttpContext().Response, null, page)).StatusCode);
 
         // read by the phone over Wi-Fi; uploading and removing stay on this computer
         Assert.True(Lan.AllowedOverLan(new PathString("/api/wallpaper")));
