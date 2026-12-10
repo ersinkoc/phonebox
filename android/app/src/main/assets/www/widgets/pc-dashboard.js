@@ -61,7 +61,10 @@ function computerCard(pc) {
   const hint = h('div', 'pcs-hint');
   const metrics = h('div', 'pcs-metrics');
   const stale = h('div', 'pcs-stale');
-  const updated = h('div', 'pcs-updated');
+  const updatedLabel = h('span', 'pcs-updated-label');
+  const updatedTime = h('span', 'pcs-updated-time');
+  updatedTime.setAttribute('aria-hidden', 'true');
+  const updated = h('div', 'pcs-updated', updatedLabel, updatedTime);
   const card = h('div', 'pcs-card', name, h('div', 'pcs-connection', status, route), hint, stale, metrics, updated);
   let rendered = '';
   return { card, show(sample, formatTime) {
@@ -79,8 +82,10 @@ function computerCard(pc) {
       return Number.isFinite(value) ? [h('span', '', label + ' ', h('b', '', Math.round(value) + '%'))] : [];
     }));
     stale.textContent = sample.connected === false && metrics.childElementCount ? t('pcs.stale') : '';
-    updated.textContent = sample.connected == null ? ''
-      : tpv('Last updated {time}', { time: sample.updated == null ? '—' : formatTime.format(sample.updated) });
+    updated.hidden = sample.connected == null;
+    updatedTime.textContent = sample.updated == null ? '—' : formatTime.format(sample.updated);
+    updatedLabel.textContent = tpv('Last updated {time}', { time: updatedTime.textContent });
+    updated.title = updatedLabel.textContent;
   } };
 }
 

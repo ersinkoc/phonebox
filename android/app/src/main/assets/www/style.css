@@ -333,7 +333,11 @@ body.controls-top .battery-reminder { top: 84px; }
   font-size: 9px; font-size: clamp(9px, 5.5cqh, 13px); font-variant-numeric: tabular-nums; }
 .pcs-metrics span { display: grid; justify-items: start; gap: 1px; line-height: 1; }
 .pcs-metrics b { color: var(--text); font-size: 11px; font-size: clamp(11px, 8cqh, 19px); }
-.pcs-route:empty, .pcs-hint:empty, .pcs-stale:empty, .pcs-metrics:empty, .pcs-updated:empty { display: none; }
+.pcs-route:empty, .pcs-hint:empty, .pcs-stale:empty, .pcs-metrics:empty, .pcs-updated[hidden], .pcs-updated-time { display: none; }
+@container (max-height: 115px) {
+  .pcs-updated-label { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+  .pcs-updated-time { display: inline; white-space: nowrap; }
+}
 .ov-tile.on { border-color: rgba(var(--ambient), .8); box-shadow: 0 0 0 2px rgba(var(--ambient), .25); }
 .ov-tile:active { transform: scale(.97); }
 .ov-map { flex: 1; min-height: 28px; display: grid; grid-template-columns: repeat(var(--pb-cols, 12), 1fr); grid-template-rows: repeat(var(--pb-rows, 6), 1fr); gap: 2px; }
