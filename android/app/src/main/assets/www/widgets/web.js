@@ -1,6 +1,6 @@
 import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
-import { cached, cachedDaily, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
+import { cached, cachedDaily, cachedText, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
 
 // ---------------------------------------------------------------- the internet
 W.hackernews = {
@@ -234,8 +234,11 @@ W.exchange = {
     const banrepSeries = async () => {
       const { fromDate, toDate } = dateRange();
       const url = `https://totoro.banrep.gov.co/sdmx/rest/data/BANREP.CIE,DF_TRM,1.0/?startPeriod=${fromDate}&endPeriod=${toDate}&dimensionAtObservation=TIME_PERIOD&detail=full&format=csv`;
-      const data = await cachedDaily('fx:banrep:TRM', url, 'text', parseBanrepHistory);
-      return parseBanrepHistory(data);
+      // TRM is a daily fixing, but the API can publish/revise the latest observation during the day.
+      // A per-device once-a-day cache let desktop preview and Android retain different latest fixings.
+      // Use a short bounded cache and include the requested date range so both clients refresh promptly.
+      const data = await cachedText(`fx:banrep:TRM:${fromDate}:${toDate}`, url, 60 * 60_000, parseBanrepHistory);
+      return { history: parseBanrepHistory(data.text), fresh: fresh(data) };
     };
     const toMap = (series) => new Map(series.map((p) => [p.date, p.rate]));
     const load = every(60 * 60_000, async () => {
@@ -409,9 +412,10 @@ W.exchange = {
 
       if (currencies.includes('COP') && useBanrep) {
         try {
-          const history = await banrepSeries();
+          const result = await banrepSeries();
           if (!alive) return false;
-          if (!dailyFresh('fx:banrep:TRM')) retryNeeded = true;
+          if (!result.fresh) retryNeeded = true;
+          const history = result.history;
           const map = toMap(history.map((p) => ({ date: p.date, rate: 1 / p.rate })));
           if (map.size) { series.set('COP', map); sourceFor.set('COP', 'TRM'); observationDateFor.set('COP', history[history.length - 1]?.date); } else { failures.add('COP'); retryNeeded = true; }
         } catch (_) { failures.add('COP'); retryNeeded = true; }
