@@ -79,6 +79,34 @@ test('BCRA history is used for ARS only when its setting is enabled', async ({ p
   expect(requests).toBe(1);
 });
 
+test('BCRA request dates use Argentina local day when the device is ahead', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-11T01:00:00Z'));
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'bcra-argentina-date', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'USD', symbols: ['ARS'], bcra: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, config);
+  let requestedUrl = '';
+  await page.route('https://api.bcra.gob.ar/**', route => {
+    requestedUrl = route.request().url();
+    return route.fulfill({ json: { status: 200, results: [
+      { fecha: '2026-12-09', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1400 }] },
+      { fecha: '2026-12-10', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1470 }] },
+    ] } });
+  });
+  await page.goto('/panel/');
+  await expect(page.locator('[data-id="bcra-argentina-date"] .fx-v')).toHaveText('1,470');
+  const url = new URL(requestedUrl);
+  expect(url.searchParams.get('fechaDesde')).toBe('2026-11-09');
+  expect(url.searchParams.get('fechaHasta')).toBe('2026-12-10');
+});
+
 test('BCRA rejects a response row without the requested USD quote', async ({ page }) => {
   const config = JSON.stringify({
     night: { enabled: false }, rules: [], shortcuts: [],
