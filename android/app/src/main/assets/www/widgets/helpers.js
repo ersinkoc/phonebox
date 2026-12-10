@@ -37,14 +37,19 @@ export function cached(key, url, maxAgeMs) {
 export function cachedText(key, url, maxAgeMs, validate = null) {
   const cacheKey = 'nc:' + key;
   let c = store.get(cacheKey, null);
-  if (typeof c?.data?.text === 'string' && validate) {
-    try { validate(c.data.text); }
+  // Accept the previous raw-string cache as stale fallback, but never as a fresh hit.
+  let cachedData = typeof c?.data?.text === 'string' ? c.data
+    : typeof c?.data === 'string' ? { text: c.data } : null;
+  if (cachedData && validate) {
+    try { validate(cachedData.text); }
     catch (_) {
       try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
       c = null;
+      cachedData = null;
     }
   }
-  if (typeof c?.data?.text === 'string' && Date.now() - c.at < maxAgeMs) return Promise.resolve(c.data);
+  if (cachedData && c?.url === url && typeof c?.data?.text === 'string'
+      && Date.now() - c.at < maxAgeMs) return Promise.resolve(cachedData);
   if (inflight[key]) return inflight[key];
   const ctl = new AbortController();
   let timer;
@@ -58,15 +63,14 @@ export function cachedText(key, url, maxAgeMs, validate = null) {
       return { text };
     });
   inflight[key] = Promise.race([request, deadline])
-    .then((data) => { store.set(cacheKey, { at: Date.now(), data }); return data; })
+    .then((data) => { store.set(cacheKey, { at: Date.now(), url, data }); return data; })
     .catch((e) => {
-      if (typeof c?.data?.text === 'string') { staleAnswers.add(c.data); return c.data; }
+      if (cachedData) { staleAnswers.add(cachedData); return cachedData; }
       throw e;
     })
     .finally(() => { clearTimeout(timer); delete inflight[key]; });
   return inflight[key];
 }
-
 
 
 /** Fetches a provider history at most once per local calendar day after a successful response. */
