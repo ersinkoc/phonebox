@@ -742,7 +742,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.wifi.pair": "Wi-Fi 를 통해 전화기 연결",
       "s.wifi.newKey": "새로운 키 (페어링 해제 전화)",
       "s.localPort.title": "로컬 포트",
-      "s.localPort.lead": "이 페이지와 로컬 API의 주소: 이 포트의 127.0.0.1, 기본값은 8765입니다. 다른 프로그램이 8765를 써야 할 때만 바꾸세요. 새 포트는 다시 시작한 뒤 적용됩니다. 이 페이지는 새 주소로 열리고 설치된 AI 에이전트 훅도 함께 옮겨집니다. Spotify 리디렉션 주소에는 포트가 들어 있으므로 Spotify 앱에서도 바꾸세요. 휴대폰에는 영향이 없습니다.",
+      "s.localPort.lead": "이 페이지와 로컬 API의 주소: 이 포트의 127.0.0.1, 기본값은 8765입니다. 다른 프로그램이 8765를 써야 할 때만 바꾸세요. 새 포트는 다시 시작한 뒤 적용됩니다. 이 페이지는 새 주소로 열리고 설치된 AI 에이전트 훅도 함께 옮겨집니다. GitHub Copilot CLI 브리지는 옮겨지지 않으므로 PHONEBOX_URL을 새 주소로 직접 설정하세요. Spotify 리디렉션 주소에는 포트가 들어 있으므로 Spotify 앱에서도 바꾸세요. 휴대폰에는 영향이 없습니다.",
       "s.updates.title": "업데이트",
       "s.updates.auto": "새 릴리스 자동 설치",
       "s.updates.check": "지금 확인",
