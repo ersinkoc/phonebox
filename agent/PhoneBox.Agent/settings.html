@@ -2288,6 +2288,13 @@ function sendPreview() {
     const shown = pagePics.get(page.id)?.shown;
     if (shown) page.pictureRev = shown; else delete page.pictureRev;
   }
+  // and each key's picture the same way (the agent adds iconRev and iconUpload for the phone): without them the
+  // preview's keys keep their emoji while the phone shows the picture. A key added since the last save has none yet.
+  if (!deckUploads) deckUploadsKnown(); // none yet, or stale after an upload: the answer sends the preview again
+  for (const s of config.shortcuts || []) {
+    const pic = deckIcons?.get(s.id);
+    if (pic?.rev != null) { s.iconRev = pic.rev; s.iconUpload = pic.upload; }
+  }
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
   if (appearancePreviewFrame && appearancePreviewReady)
@@ -4924,7 +4931,10 @@ const deckPics = new Map(); // id -> { url } once it arrived, absent while in fl
 // Which shortcuts have an upload, from the agent's own answer (/api/config's iconUpload, the fact the phone's own keys
 // read): a shortcut without one is not asked for at all, so the browser logs no 404 for it on every load, save, Revert
 // and Apply JSON. Kept with the pictures, and dropped with them when the settings are re-read.
-let deckUploads = null; // promise of a Map id -> bool; undefined when the agent could not say, and every card asks
+let deckUploads = null; // promise of a Map id -> { upload, rev }; undefined when the agent could not say, and every card asks
+// The same Map once it arrived, for the live preview, which is sent at once and cannot wait for it. Kept when the list
+// goes stale (an upload changed) until the next answer replaces it, so the preview's keys don't flash back to emoji.
+let deckIcons = null;
 function forgetDeckPics() {
   for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
   deckPics.clear();
@@ -4938,14 +4948,21 @@ function forgetDeckPic(id) {
 }
 /** The agent's shortcuts that have an upload, asked for once per settings read. */
 function deckUploadsKnown() {
-  deckUploads ??= fetch('/api/config')
+  if (deckUploads) return deckUploads;
+  deckUploads = fetch('/api/config')
     .then(async (res) => {
       if (!res.ok) return undefined;
       const j = await res.json().catch(() => null);
       const list = j?.config?.shortcuts;
-      return Array.isArray(list) ? new Map(list.map((x) => [x.id, x.iconUpload === true])) : undefined;
+      return Array.isArray(list) ? new Map(list.map((x) => [x.id, { upload: x.iconUpload === true, rev: x.iconRev ?? null }])) : undefined;
     })
     .catch(() => undefined);
+  const asked = deckUploads; // once per request: every card asks for the list
+  asked.then((icons) => {
+    if (deckUploads !== asked || !icons) return; // a newer answer is on its way
+    deckIcons = icons;
+    queuePreview();
+  });
   return deckUploads;
 }
 /** Puts a card's uploaded picture in place, and the emoji back when the browser cannot decode what the agent sent: a
@@ -4980,7 +4997,7 @@ function paintDeckIcon(ki, s) {
   // the browser logs it, on every render. An agent that cannot say leaves the grid asking as it did before.
   deckUploadsKnown().then((uploads) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (uploads?.get(s.id) === false) { deckPics.set(s.id, { none: true }); return; }
+    if (uploads?.get(s.id)?.upload === false) { deckPics.set(s.id, { none: true }); return; }
     // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
     return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
       if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
