@@ -7,7 +7,10 @@ namespace PhoneBox.Agent;
 /// <param name="HwSerial">The phone's own serial number (ro.serialno): the same over USB and Wi-Fi, whatever port it uses.</param>
 /// <param name="Endpoint">The address and port it answered on last (as <see cref="WifiAdb.TryEndpoint"/> gives it).</param>
 /// <param name="Prefer">"auto" (USB while plugged in, else Wi-Fi), "usb" (never Wi-Fi) or "wifi" (Wi-Fi even when plugged in).</param>
-internal sealed record RememberedPhone(string HwSerial, string? Name, string Endpoint, bool AutoConnect = true, string Prefer = "auto");
+/// <param name="Disconnected">Settings › Disconnect was pressed: not connected again, across restarts too, until the next
+/// manual Connect or a change of the phone's settings.</param>
+internal sealed record RememberedPhone(string HwSerial, string? Name, string Endpoint, bool AutoConnect = true, string Prefer = "auto",
+    bool Disconnected = false);
 
 internal enum LinkState { Off, Connected, Discovering, Connecting, Reconnecting, AuthFailed, IdentityMismatch }
 
@@ -54,7 +57,6 @@ public sealed partial class AdbAutoConnect
         public int Failures;
         public long NextAt;
         public string? ErrorKind;
-        public bool Suppressed;
         public bool EverConnected;
         public string? BadEndpoint; // an address where another phone answered: not tried again
         public Task? InFlight;
@@ -84,17 +86,24 @@ public sealed partial class AdbAutoConnect
         }
     }
 
-    /// <summary>Writes <paramref name="phones"/> to the file; false (and logged) when that failed.</summary>
+    /// <summary>
+    /// Writes <paramref name="phones"/> to the file; false (and logged) when that failed. Written to an owner-only .tmp
+    /// first and then renamed over the file, so a write that fails halfway leaves the previous list as it was.
+    /// </summary>
     private bool Save(List<RememberedPhone>? phones = null)
     {
+        var tmp = StorePath + ".tmp";
         try
         {
-            AppPaths.WriteAllTextPrivate(StorePath, JsonSerializer.Serialize(phones ?? _phones, ConfigStore.WriteOpts));
+            AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(phones ?? _phones, ConfigStore.WriteOpts));
+            File.Move(tmp, StorePath, overwrite: true);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log.LogWarning("Wi-Fi ADB: could not save the remembered phones ({Message})", ex.Message);
+            try { File.Delete(tmp); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
             return false;
         }
     }
@@ -129,14 +138,13 @@ public sealed partial class AdbAutoConnect
         lock (_lock)
         {
             var i = _phones.FindIndex(p => p.HwSerial == hwSerial);
-            if (i >= 0) _phones[i] = _phones[i] with { Endpoint = address, Name = Clip(name) ?? _phones[i].Name };
+            if (i >= 0) _phones[i] = _phones[i] with { Endpoint = address, Name = Clip(name) ?? _phones[i].Name, Disconnected = false };
             else
             {
                 if (_phones.Count >= MaxPhones) _phones.RemoveAt(0);
                 _phones.Add(new RememberedPhone(hwSerial, Clip(name), address));
             }
             var live = LiveOf(hwSerial);
-            live.Suppressed = false;
             live.Failures = 0;
             live.NextAt = 0;
             live.ErrorKind = null;
@@ -146,7 +154,7 @@ public sealed partial class AdbAutoConnect
         _log.LogInformation("Wi-Fi ADB: remembered {Name} at {Address}", Clip(name) ?? hwSerial, address);
     }
 
-    internal enum ChangeResult { Done, NotRemembered, SaveFailed }
+    internal enum ChangeResult { Done, NotRemembered, SaveFailed, AdbFailed }
 
     /// <summary>
     /// Settings › Phone connection: the phone's own switch and its USB / Wi-Fi choice. Applied only once saved, so what the
@@ -160,12 +168,11 @@ public sealed partial class AdbAutoConnect
             if (i < 0) return ChangeResult.NotRemembered;
             var p = _phones[i];
             var changed = _phones.ToList();
-            changed[i] = p with { AutoConnect = autoConnect ?? p.AutoConnect, Prefer = prefer is null ? p.Prefer : NormalizePrefer(prefer) };
+            // a change is a fresh start: no waiting out an earlier failure, and a Disconnect is over
+            changed[i] = p with { AutoConnect = autoConnect ?? p.AutoConnect, Prefer = prefer is null ? p.Prefer : NormalizePrefer(prefer), Disconnected = false };
             if (!Save(changed)) return ChangeResult.SaveFailed;
             _phones[i] = changed[i];
             var live = LiveOf(hwSerial);
-            // a change is a fresh start: no waiting out an earlier failure, and a Disconnect is over
-            live.Suppressed = false;
             live.Failures = 0;
             live.NextAt = 0;
             if (_phones[i].AutoConnect == false) CancelLocked(live);
@@ -194,26 +201,33 @@ public sealed partial class AdbAutoConnect
 
     /// <summary>
     /// Settings › Disconnect: adb lets go of the phone's Wi-Fi connections, and the agent leaves it disconnected until the next
-    /// manual Connect, a change of its settings, or an agent restart. False when it isn't remembered.
+    /// manual Connect or a change of its settings, across restarts too. Like a change, only once saved: a Disconnect the next
+    /// start would undo changes nothing and says so. When adb could not be asked (it timed out or failed to start) the phone
+    /// is still left alone, but the answer says the connection may remain, so the page can offer Disconnect again.
     /// </summary>
-    internal async Task<bool> DisconnectAsync(string hwSerial, string adb, IEnumerable<string> networkSerials, CancellationToken ct)
+    internal async Task<ChangeResult> DisconnectAsync(string hwSerial, string adb, IEnumerable<string> networkSerials, CancellationToken ct)
     {
-        RememberedPhone? phone;
+        RememberedPhone phone;
         lock (_lock)
         {
-            phone = _phones.FirstOrDefault(p => p.HwSerial == hwSerial);
-            if (phone is null) return false;
+            var i = _phones.FindIndex(p => p.HwSerial == hwSerial);
+            if (i < 0) return ChangeResult.NotRemembered;
+            var changed = _phones.ToList();
+            changed[i] = changed[i] with { Disconnected = true };
+            if (!Save(changed)) return ChangeResult.SaveFailed;
+            phone = _phones[i] = changed[i];
             var live = LiveOf(hwSerial);
-            live.Suppressed = true;
             CancelLocked(live);
             SetState(phone, live, LinkState.Off, null);
         }
+        var failed = false;
+        // "no such device" for a name adb already dropped is no failure: only adb itself not answering is
         foreach (var serial in networkSerials.Append(phone.Endpoint).Distinct(StringComparer.Ordinal))
         {
             try { await Run(adb, ["disconnect", serial], ct); }
-            catch (Exception ex) when (ex is IOException or TimeoutException or System.ComponentModel.Win32Exception) { }
+            catch (Exception ex) when (ex is IOException or TimeoutException or System.ComponentModel.Win32Exception) { failed = true; }
         }
-        return true;
+        return failed ? ChangeResult.AdbFailed : ChangeResult.Done;
     }
 
     private static void CancelLocked(Live live)
@@ -231,7 +245,8 @@ public sealed partial class AdbAutoConnect
     /// </summary>
     internal void Tick(string adb, IReadOnlyList<(string Serial, string State)> attached, IReadOnlyDictionary<string, string> hw, CancellationToken ct)
     {
-        var autoOn = _cfg.Get().WifiAdb.AutoConnect;
+        var settings = _cfg.Get();
+        var autoOn = settings.WifiAdb.AutoConnect;
         var now = AdbReverse.Clock();
         lock (_lock)
         {
@@ -257,7 +272,8 @@ public sealed partial class AdbAutoConnect
                     SetState(phone, live, LinkState.AuthFailed, overUsb ? "USB" : null);
                     continue;
                 }
-                if (!autoOn || !phone.AutoConnect || live.Suppressed || phone.Prefer == "usb" || (overUsb && phone.Prefer == "auto"))
+                if (!autoOn || !phone.AutoConnect || phone.Disconnected || phone.Prefer == "usb" || (overUsb && phone.Prefer == "auto")
+                    || !Wanted(phone, settings, hw))
                 {
                     CancelLocked(live);
                     if (overUsb) live.ErrorKind = null;
@@ -279,6 +295,18 @@ public sealed partial class AdbAutoConnect
 
     private readonly HashSet<Task> _running = [];
 
+    /// <summary>
+    /// Whether the agent would use this phone at all: not ignored (by any serial it is known by), and, when "Phone to use"
+    /// names one, the phone it names. Anything else is never connected, so it can't become the panel over Wi-Fi.
+    /// </summary>
+    internal static bool Wanted(RememberedPhone phone, AgentConfig settings, IReadOnlyDictionary<string, string> hw)
+    {
+        bool Mine(string serial) => serial == phone.HwSerial || serial == phone.Endpoint
+            || (hw.TryGetValue(serial, out var h) && h == phone.HwSerial);
+        if (settings.IgnoredDeviceSerials.Any(Mine)) return false;
+        return string.IsNullOrEmpty(settings.DeviceSerial) || Mine(settings.DeviceSerial);
+    }
+
     /// <summary>One automatic attempt at a time: phones that are due wait their turn (a manual request does not).</summary>
     private readonly SemaphoreSlim _turn = new(1, 1);
 
@@ -294,9 +322,13 @@ public sealed partial class AdbAutoConnect
         var ct = cancel.Token;
         try { await _turn.WaitAsync(ct); }
         catch (OperationCanceledException) { return; }
-        // a manual Pair or Connect is running: this phone is tried on the next round instead (no failure counted)
-        if (!await WifiAdb.Gate.WaitAsync(0, CancellationToken.None)) { _turn.Release(); return; }
-        Volatile.Write(ref _holding, cancel);
+        // a manual Pair or Connect is running: this phone is tried on the next round instead (no failure counted). Taken and
+        // published together (see YieldToManual), so a manual request can't find it taken before _holding says by whom.
+        lock (_gateLock)
+        {
+            if (!WifiAdb.Gate.Wait(0)) { _turn.Release(); return; }
+            _holding = cancel;
+        }
         try
         {
             lock (_lock)
@@ -327,32 +359,39 @@ public sealed partial class AdbAutoConnect
         }
         finally
         {
-            Volatile.Write(ref _holding, null);
-            WifiAdb.Gate.Release();
+            lock (_gateLock)
+            {
+                _holding = null;
+                WifiAdb.Gate.Release();
+            }
             _turn.Release();
         }
     }
 
     private CancellationTokenSource? _holding;
+    private readonly object _gateLock = new();
 
     /// <summary>
     /// A manual Pair or Connect found the gate taken: if an automatic attempt holds it, that attempt is cancelled (it is
-    /// tried again on a later round) and true is returned, so the manual one waits for the gate instead of answering "busy".
+    /// tried again on a later round) and true is returned, so the manual one waits for the gate instead of answering "busy";
+    /// also true when the automatic attempt has let go meanwhile. False only while another manual request holds it.
     /// </summary>
     internal bool YieldToManual()
     {
-        var holding = Volatile.Read(ref _holding);
-        if (holding is null) return false;
-        try { holding.Cancel(); }
-        catch (ObjectDisposedException) { }
-        return true;
+        lock (_gateLock)
+        {
+            if (_holding is null) return WifiAdb.Gate.CurrentCount > 0;
+            try { _holding.Cancel(); }
+            catch (ObjectDisposedException) { }
+            return true;
+        }
     }
 
     /// <summary>The phone is still remembered as it was when the attempt started (not forgotten, not changed meanwhile).</summary>
     private bool Current(RememberedPhone phone, out Live live)
     {
         live = LiveOf(phone.HwSerial);
-        return _phones.Any(p => p.HwSerial == phone.HwSerial) && !live.Suppressed;
+        return _phones.Any(p => p.HwSerial == phone.HwSerial && !p.Disconnected);
     }
 
     /// <summary>Null when adb connected to <paramref name="endpoint"/> and the phone there is this one, else the kind of failure.</summary>
@@ -482,7 +521,7 @@ public sealed partial class AdbAutoConnect
                         prefer = p.Prefer,
                         state = StateName(live.State),
                         via = live.Via,
-                        suppressed = live.Suppressed,
+                        suppressed = p.Disconnected,
                         errorKind = live.ErrorKind,
                         retryInSeconds = live.NextAt > now && live.State is not LinkState.Connected and not LinkState.Off ? (live.NextAt - now + 999) / 1000 : 0,
                     };
@@ -518,10 +557,13 @@ public sealed partial class AdbAutoConnect
             HwOf(serial) is { } h ? phones.FirstOrDefault(p => p.HwSerial == h)
             : AgentConfig.IsNetworkSerial(serial) ? null : phones.FirstOrDefault(p => p.HwSerial == serial);
         var pinned = settings.DeviceSerial;
+        // a phone ignored by any of its serials (its serial number, its USB or a Wi-Fi one) is ignored on every transport,
+        // as before Wi-Fi ADB: an ignored phone must not come back as 192.168.x.y:port
+        var ignoredHw = settings.IgnoredDeviceSerials.Select(s => HwOf(s) ?? s).ToHashSet(StringComparer.Ordinal);
         // a transport that is ignored, or that "Phone to use" leaves out, is never used, so it must not push the phone's
         // other transport aside either: only the eligible ones are ranked
         bool Eligible(string serial, RememberedPhone phone) =>
-            !settings.IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal)
+            !settings.IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal) && !ignoredHw.Contains(phone.HwSerial)
             && (string.IsNullOrEmpty(pinned) || pinned == serial || pinned == phone.HwSerial);
         var chosen = new List<string>();
         foreach (var d in devices)
@@ -529,6 +571,9 @@ public sealed partial class AdbAutoConnect
             var phone = PhoneOf(d);
             if (phone is null) { if (settings.UsesUsbDevice(d)) chosen.Add(d); continue; }
             if (!Eligible(d, phone)) continue;
+            // "Phone to use" naming this very transport wins over the USB / Wi-Fi choice (its other transports aren't
+            // eligible); naming the serial number instead follows the phone, and the choice decides
+            if (pinned == d && pinned != phone.HwSerial) { chosen.Add(d); continue; }
             var net = AgentConfig.IsNetworkSerial(d);
             var same = devices.Where(x => x != d && PhoneOf(x)?.HwSerial == phone.HwSerial && Eligible(x, phone)).ToArray();
             var usbToo = same.Any(x => !AgentConfig.IsNetworkSerial(x));

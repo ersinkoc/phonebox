@@ -39,9 +39,14 @@ public sealed class AdbAutoConnectTests : IDisposable
 
     private string ConfigPath => Path.Combine(_dir, "config.json");
 
-    private AdbAutoConnect Make(bool autoConnect = true)
+    private AdbAutoConnect Make(bool autoConnect = true, string[]? ignored = null, string? pinned = null)
     {
-        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new { wifiAdb = new { autoConnect } }));
+        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new
+        {
+            wifiAdb = new { autoConnect },
+            ignoredDeviceSerials = ignored ?? [],
+            deviceSerial = pinned,
+        }));
         return new AdbAutoConnect(new ConfigStore(ConfigPath), NullLogger<AdbAutoConnect>.Instance)
         {
             Run = RunAsync,
@@ -266,7 +271,7 @@ public sealed class AdbAutoConnectTests : IDisposable
         Assert.True(auto.YieldToManual());
         await auto.Settled();
         Assert.Equal(1, WifiAdb.Gate.CurrentCount);
-        Assert.False(auto.YieldToManual()); // nothing automatic holds it now
+        Assert.True(auto.YieldToManual()); // nothing holds it now: the manual request just takes it, never "busy"
         // a cancelled attempt is no failure: the next round tries again without a wait
         _hold = null;
         _phones[Home] = Hw;
@@ -359,7 +364,7 @@ public sealed class AdbAutoConnectTests : IDisposable
         var auto = Make();
         auto.Remember(Hw, null, Home);
         _phones[Home] = Hw;
-        Assert.True(await auto.DisconnectAsync(Hw, "adb", ["adb-R58M12345-x._adb-tls-connect._tcp"], default));
+        Assert.Equal(AdbAutoConnect.ChangeResult.Done, await auto.DisconnectAsync(Hw, "adb", ["adb-R58M12345-x._adb-tls-connect._tcp"], default));
         Assert.Contains($"disconnect {Home}", _calls);
         Assert.Contains("disconnect adb-R58M12345-x._adb-tls-connect._tcp", _calls);
         await Round(auto);
@@ -369,6 +374,131 @@ public sealed class AdbAutoConnectTests : IDisposable
         auto.Remember(Hw, null, Home); // the manual Connect
         await Round(auto);
         Assert.Single(Connects);
+    }
+
+    [Fact]
+    public async Task ADisconnectedPhoneStaysDisconnectedAfterARestart()
+    {
+        var auto = Make();
+        auto.Remember(Hw, null, Home);
+        _phones[Home] = Hw;
+        Assert.Equal(AdbAutoConnect.ChangeResult.Done, await auto.DisconnectAsync(Hw, "adb", [], default));
+        var restarted = Make(); // the agent started again: only the file is left
+        Assert.True(Assert.Single(restarted.Phones).Disconnected);
+        await Round(restarted);
+        Assert.Empty(Connects);
+        Assert.Equal(AdbAutoConnect.ChangeResult.Done, restarted.Update(Hw, autoConnect: null, prefer: "auto")); // a change ends it
+        await Round(restarted);
+        Assert.Single(Connects);
+        Assert.False(Assert.Single(Make().Phones).Disconnected);
+    }
+
+    [Fact]
+    public async Task ADisconnectThatCannotBeSavedChangesNothingAndSaysSo()
+    {
+        var auto = Make();
+        auto.Remember(Hw, null, Home);
+        _phones[Home] = Hw;
+        File.Delete(auto.StorePath);
+        Directory.CreateDirectory(auto.StorePath);
+        Assert.Equal(AdbAutoConnect.ChangeResult.SaveFailed, await auto.DisconnectAsync(Hw, "adb", [], default));
+        Assert.DoesNotContain($"disconnect {Home}", _calls);
+        Assert.False(Assert.Single(auto.Phones).Disconnected);
+    }
+
+    [Fact]
+    public void AFailedSaveKeepsThePreviousFile()
+    {
+        var auto = Make();
+        auto.Remember(Hw, "Pixel", Home);
+        // the .tmp can't be created (a folder stands there): the list on disk is left whole
+        Directory.CreateDirectory(auto.StorePath + ".tmp");
+        Assert.Equal(AdbAutoConnect.ChangeResult.SaveFailed, auto.Forget(Hw));
+        Assert.Equal("Pixel", Assert.Single(Make().Phones).Name);
+    }
+
+    [Fact]
+    public async Task AnIgnoredPhoneIsNotConnectedOverWifi()
+    {
+        // ignored by its USB serial (which is its serial number): no adb connect to its Wi-Fi address
+        var auto = Make(ignored: [Hw]);
+        auto.Remember(Hw, null, Home);
+        _phones[Home] = Hw;
+        await Round(auto);
+        Assert.Empty(Connects);
+        // ignored by a USB serial that isn't the serial number, known from an earlier round
+        auto = Make(ignored: ["USB-0042"]);
+        await Round(auto, hw: new Dictionary<string, string> { ["USB-0042"] = Hw });
+        Assert.Empty(Connects);
+    }
+
+    [Fact]
+    public async Task OnlyThePhoneNamedByPhoneToUseIsConnected()
+    {
+        var auto = Make(pinned: "OTHER-PHONE");
+        auto.Remember(Hw, null, Home);
+        _phones[Home] = Hw;
+        await Round(auto);
+        Assert.Empty(Connects);
+        // named by its serial number: connected
+        auto = Make(pinned: Hw);
+        await Round(auto);
+        Assert.Single(Connects);
+    }
+
+    [Fact]
+    public void AMalformedSwitchReadsAsOff()
+    {
+        foreach (var (value, on) in new[] { ("true", true), ("false", false), ("\"yes\"", false), ("1", false), ("{}", false) })
+        {
+            File.WriteAllText(ConfigPath, $"{{ \"wifiAdb\": {{ \"autoConnect\": {value} }}, \"port\": 8765 }}");
+            Assert.Equal(on, new ConfigStore(ConfigPath).Get().WifiAdb.AutoConnect);
+        }
+    }
+
+    [Fact]
+    public async Task ADisconnectAdbDidNotAnswerSaysSoAndCanBePressedAgain()
+    {
+        var auto = new AdbAutoConnect(new ConfigStore(ConfigPath), NullLogger<AdbAutoConnect>.Instance)
+        {
+            Run = (_, args, _) => args[0] == "disconnect" ? throw new TimeoutException() : Task.FromResult(""),
+        };
+        File.WriteAllText(ConfigPath, "{}");
+        auto.Remember(Hw, null, Home);
+        Assert.Equal(AdbAutoConnect.ChangeResult.AdbFailed, await auto.DisconnectAsync(Hw, "adb", [], default));
+        Assert.True(Assert.Single(auto.Phones).Disconnected); // still left alone: not connected again meanwhile
+        Assert.Equal(AdbAutoConnect.ChangeResult.AdbFailed, await auto.DisconnectAsync(Hw, "adb", [], default)); // pressed again
+    }
+
+    [Fact]
+    public void AManualRequestWaitsForTheGateUnlessAnotherManualOneHoldsIt()
+    {
+        var auto = Make();
+        Assert.True(auto.YieldToManual()); // free: wait for it (an automatic attempt let go meanwhile)
+        Assert.True(WifiAdb.Gate.Wait(0)); // another manual request holds it
+        try { Assert.False(auto.YieldToManual()); }
+        finally { WifiAdb.Gate.Release(); }
+    }
+
+    [Fact]
+    public void AWifiPhoneOnANewPortIsStillDueForItsAppUpdate()
+    {
+        // the retry list keeps the serial number; the phone is now at another address
+        string IdOf(string serial) => serial.StartsWith("192.168.", StringComparison.Ordinal) ? Hw : serial;
+        Assert.Equal(["192.168.1.20:41000"], UpdateService.PhoneTargets(["192.168.1.20:41000", "USB1"], appCurrent: true, [Hw], IdOf));
+        Assert.Equal(["USB1"], UpdateService.PhoneTargets(["USB1", "USB2"], appCurrent: true, ["USB1"])); // others as before
+    }
+
+    [Fact]
+    public void ReconnectingIsOptIn()
+    {
+        Assert.False(new AgentConfig().WifiAdb.AutoConnect);
+        foreach (var name in new[] { "config.default.json", "config.default.macos.json", "config.default.linux.json" })
+        {
+            using var stream = AppPaths.Resource(name)!;
+            using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            Assert.False(doc.RootElement.GetProperty("wifiAdb").GetProperty("autoConnect").GetBoolean());
+        }
     }
 
     [Fact]
@@ -487,17 +617,40 @@ public sealed class AdbAutoConnectTests : IDisposable
     [Fact]
     public void ATransportThatCannotBeUsedLeavesThePhonesOtherOne()
     {
-        // the USB serial is ignored: its Wi-Fi connection is used, not pushed aside by a cable the agent leaves alone
-        Assert.Equal([Home], AdbAutoConnect.Choose([Hw, Home], new AgentConfig { IgnoredDeviceSerials = [Hw] }, BothWays, [Phone()]));
+        // the USB serial (its serial number) is ignored: the phone is ignored on Wi-Fi too, as before Wi-Fi ADB
+        Assert.Empty(AdbAutoConnect.Choose([Hw, Home], new AgentConfig { IgnoredDeviceSerials = [Hw] }, BothWays, [Phone()]));
+        Assert.Empty(AdbAutoConnect.Choose([Home], new AgentConfig { IgnoredDeviceSerials = [Hw] }, BothWays, [Phone("wifi")]));
+        // ignored by a USB serial that isn't the serial number: the same, through the serial number read for it
+        var other = new Dictionary<string, string> { ["USB-0042"] = Hw, [Home] = Hw };
+        Assert.Empty(AdbAutoConnect.Choose(["USB-0042", Home], new AgentConfig { IgnoredDeviceSerials = ["USB-0042"] }, other, [Phone()]));
+        // "Phone to use" names the Wi-Fi serial with USB plugged in too: the pin wins over the USB / Wi-Fi choice
+        Assert.Equal([Home], AdbAutoConnect.Choose([Hw, Home], new AgentConfig { DeviceSerial = Home }, BothWays, [Phone()]));
+        Assert.Equal([Home], AdbAutoConnect.Choose([Hw, Home], new AgentConfig { DeviceSerial = Home }, BothWays, [Phone("usb")]));
         // Wi-Fi preferred, but "Phone to use" names the USB adb serial (one that isn't the serial number, which would
         // follow the phone onto Wi-Fi): USB, since the Wi-Fi connection is out
         const string usb = "USB-0042";
         var split = new Dictionary<string, string> { [usb] = Hw, [Home] = Hw };
         Assert.Equal([usb], AdbAutoConnect.Choose([usb, Home], new AgentConfig { DeviceSerial = usb }, split, [Phone("wifi")]));
-        // the ignored one of two Wi-Fi serials is never the one picked
+        // ignoring one of its Wi-Fi serials ignores the phone as well
         const string mdns = "adb-R58M12345-AbCdEf._adb-tls-connect._tcp";
         var hw = new Dictionary<string, string> { [mdns] = Hw, [Home] = Hw };
-        Assert.Equal([mdns], AdbAutoConnect.Choose([mdns, Home], new AgentConfig { IgnoredDeviceSerials = [Home] }, hw, [Phone()]));
+        Assert.Empty(AdbAutoConnect.Choose([mdns, Home], new AgentConfig { IgnoredDeviceSerials = [Home] }, hw, [Phone()]));
+    }
+
+    [Fact]
+    public void ADeviceThatDoesNotSayItsSerialNumberIsAskedAgainLaterAndAnIgnoredOneNever()
+    {
+        var retry = new Dictionary<string, (int Failures, long NextAt)>();
+        var settings = new AgentConfig { IgnoredDeviceSerials = ["IGNORED"] };
+        Assert.False(AdbReverse.HwReadDue("IGNORED", settings, retry, 0));
+        Assert.True(AdbReverse.HwReadDue("SLOW", settings, retry, 0));
+        AdbReverse.HwReadFailed("SLOW", retry, 0);
+        Assert.False(AdbReverse.HwReadDue("SLOW", settings, retry, AdbAutoConnect.FirstRetryMs - 1)); // not every round
+        Assert.True(AdbReverse.HwReadDue("SLOW", settings, retry, AdbAutoConnect.FirstRetryMs));
+        AdbReverse.HwReadFailed("SLOW", retry, AdbAutoConnect.FirstRetryMs);
+        Assert.Equal(AdbAutoConnect.FirstRetryMs * 3, retry["SLOW"].NextAt); // the wait doubles
+        for (var i = 0; i < 20; i++) AdbReverse.HwReadFailed("SLOW", retry, 0);
+        Assert.Equal(AdbAutoConnect.MaxRetryMs, retry["SLOW"].NextAt); // at most 5 minutes
     }
 
     [Fact]
@@ -574,11 +727,11 @@ public sealed class AdbAutoConnectTests : IDisposable
     }
 
     [Fact]
-    public void TheSwitchIsOnByDefaultAndSurvivesANull()
+    public void TheSwitchIsOffByDefaultAndSurvivesANull()
     {
-        Assert.True(new AgentConfig().WifiAdb.AutoConnect);
+        Assert.False(new AgentConfig().WifiAdb.AutoConnect);
         File.WriteAllText(ConfigPath, "{ \"wifiAdb\": null }");
-        Assert.True(new ConfigStore(ConfigPath).Get().WifiAdb.AutoConnect);
+        Assert.False(new ConfigStore(ConfigPath).Get().WifiAdb.AutoConnect);
     }
 
     [Fact]

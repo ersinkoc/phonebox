@@ -1343,12 +1343,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label for="wifiAdbAddress" data-i18n="s.conn.wifiAddress">Connection IP address and port</label>
             <input type="text" id="wifiAdbAddress" placeholder="192.168.1.20:41000" autocomplete="off" spellcheck="false" maxlength="64">
             <div class="row" style="gap:10px"><button class="btn sm" type="button" id="wifiAdbConnect" data-i18n="s.conn.wifiConnect">Connect</button>
-              <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wifiAdbRemember" checked> <span data-i18n="s.conn.wifiRemember">Remember this phone</span></label></div>
+              <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wifiAdbRemember"> <span data-i18n="s.conn.wifiRemember">Remember this phone</span></label></div>
           </div>
         </div>
         <p class="hint" id="wifiAdbStatus" role="status" aria-live="polite"></p>
         <div class="row" style="margin:4px 0"><label class="switch"><input type="checkbox" data-bind="wifiAdb.autoConnect" aria-labelledby="wifiAdbAutoLabel"><span></span></label> <span id="wifiAdbAutoLabel" data-i18n="s.conn.wifiAuto">Reconnect remembered phones automatically</span></div>
-        <p class="hint" style="margin:0 0 8px" data-i18n="s.conn.wifiAutoHint">A phone connected here is remembered. When it drops off, or Wireless debugging picks a new port, the agent connects it again by itself, after checking its serial number.</p>
+        <p class="hint" style="margin:0 0 8px" data-i18n="s.conn.wifiAutoHint">A phone connected with “Remember this phone” ticked is remembered. When it drops off, or Wireless debugging picks a new port, the agent connects it again by itself, after checking its serial number.</p>
         <div class="field"><label data-i18n="s.conn.wifiPhones">Remembered phones</label><div id="wifiAdbPhones"><p class="hint" data-i18n="s.conn.wifiNone">No phone is remembered yet. Connect one above.</p></div></div>
         <p id="adbUnauthorized" hidden style="margin:10px 0 0;font-size:13px;color:var(--warn)"></p>
         <div class="field">
@@ -3547,39 +3547,52 @@ async function wifiAdb(pair) {
 // connected, its own switch, its USB / Wi-Fi choice, Disconnect and Forget. Built with text nodes only.
 const WIFI_ADB_STATES = ['connected', 'off', 'discovering', 'connecting', 'reconnecting', 'authFailed', 'identityMismatch'];
 async function wifiAdbPhoneAction(action, body) {
+  // the line shows this action's result: an earlier one's error is gone as soon as another action starts
+  const status = $('wifiAdbStatus');
+  status.textContent = '';
   try {
     const r = await fetch('/api/adb/wifi/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) {
+    if (r.ok) status.textContent = '';
+    else {
       const j = await r.json().catch(() => ({}));
-      $('wifiAdbStatus').textContent = t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(j.errorKind) ? j.errorKind : 'connectFailed'));
+      status.textContent = t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(j.errorKind) ? j.errorKind : 'connectFailed'));
     }
-  } catch { $('wifiAdbStatus').textContent = t('s.phoneMic.setupFailed'); }
+  } catch { status.textContent = t('s.phoneMic.setupFailed'); }
   loadInfo();
 }
 function renderWifiAdbPhones(info) {
   const box = $('wifiAdbPhones');
   if (box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // an open choice is not rebuilt under the user
   const phones = info?.phones || [];
+  // which control had focus (its phone and its role), so a rebuild after an action or a refresh puts it back there
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  const keep = focused?.dataset.hw ? { hw: focused.dataset.hw, role: focused.dataset.role } : null;
   if (!phones.length) { box.replaceChildren(h('p', { class: 'hint' }, t('s.conn.wifiNone'))); return; }
   box.replaceChildren(...phones.map((p) => {
     const state = WIFI_ADB_STATES.includes(p.state) ? p.state : 'off';
     let status = t('s.conn.wifiState.' + state) + (p.via ? ' · ' + p.via : '');
     if (p.retryInSeconds > 0) status += ' · ' + t('s.conn.wifiRetry', { n: p.retryInSeconds });
     const pill = h('span', { class: 'pill' + (state === 'connected' ? ' on' : '') }, h('i'), h('span', {}, status));
-    const toggle = h('input', { type: 'checkbox', checked: !!p.autoConnect, 'aria-label': t('s.conn.wifiPhoneAuto') });
+    const toggle = h('input', { type: 'checkbox', checked: !!p.autoConnect, 'aria-label': t('s.conn.wifiPhoneAuto'), 'data-hw': p.hwSerial, 'data-role': 'auto' });
     toggle.onchange = () => wifiAdbPhoneAction('phone', { hwSerial: p.hwSerial, autoConnect: toggle.checked });
-    const prefer = h('select', { 'aria-label': p.name || p.hwSerial },
+    const prefer = h('select', { 'aria-label': p.name || p.hwSerial, 'data-hw': p.hwSerial, 'data-role': 'prefer' },
       ...['auto', 'usb', 'wifi'].map((v) => h('option', { value: v, selected: p.prefer === v }, t('s.conn.wifiPrefer.' + v))));
     prefer.onchange = () => wifiAdbPhoneAction('phone', { hwSerial: p.hwSerial, prefer: prefer.value });
-    const disconnect = h('button', { class: 'btn sm', type: 'button', disabled: !!p.suppressed }, t('s.conn.wifiDisconnect'));
+    // pressable again while adb still holds the Wi-Fi connection (a Disconnect adb didn't answer)
+    const stillOnWifi = state === 'connected' && p.via === 'Wi-Fi';
+    const disconnect = h('button', { class: 'btn sm', type: 'button', disabled: !!p.suppressed && !stillOnWifi, 'data-hw': p.hwSerial, 'data-role': 'disconnect' }, t('s.conn.wifiDisconnect'));
     disconnect.onclick = () => wifiAdbPhoneAction('disconnect', { hwSerial: p.hwSerial });
-    const forget = h('button', { class: 'btn sm', type: 'button' }, t('s.conn.wifiForget'));
+    const forget = h('button', { class: 'btn sm', type: 'button', 'data-hw': p.hwSerial, 'data-role': 'forget' }, t('s.conn.wifiForget'));
     forget.onclick = () => wifiAdbPhoneAction('forget', { hwSerial: p.hwSerial });
     return h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap;margin:6px 0' },
       h('b', {}, p.name || p.hwSerial), h('span', { class: 'hint' }, p.hwSerial + ' · ' + p.endpoint), pill,
       h('span', { class: 'row', style: 'gap:6px;font-size:13px' }, h('label', { class: 'switch' }, toggle, h('span')), h('span', {}, t('s.conn.wifiPhoneAuto'))),
       prefer, disconnect, forget);
   }));
+  if (keep) {
+    const again = [...box.querySelectorAll('[data-hw]')].find((el) => el.dataset.hw === keep.hw && el.dataset.role === keep.role);
+    if (again && !again.disabled) again.focus();
+  }
 }
 $('wifiAdbPair').onclick = () => wifiAdb(true);
 $('wifiAdbConnect').onclick = () => wifiAdb(false);

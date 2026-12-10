@@ -385,9 +385,9 @@ This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which 
 3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
    click **Connect**. Pairing often connects by itself (by mDNS); then the phone is listed already.
 
-A phone you connect this way is **remembered** (untick **Remember this phone** next to **Connect** to skip that), and
-listed under **Remembered phones** with its status. While **Reconnect remembered phones automatically** is on (the
-default), the agent connects a remembered phone again by itself when it drops off: at once, then after 5 s, 10 s, 20 s
+A phone you connect this way with **Remember this phone** ticked (next to **Connect**; off by default) is
+**remembered**, and listed under **Remembered phones** with its status. While **Reconnect remembered phones
+automatically** is on (off by default: turn it on to use this), the agent connects a remembered phone again by itself when it drops off: at once, then after 5 s, 10 s, 20 s
 and so on, at most every 5 minutes, with a little randomness so several phones don't all try in the same second.
 When the phone has picked a new port (Wireless debugging was turned off and on), the agent finds it in adb's mDNS list
 and saves the new address. It keeps a connection only when the phone at that address reports the remembered serial
@@ -401,8 +401,11 @@ Each remembered phone has its own switch and a choice of connection:
 - **USB only**: never connected over Wi-Fi.
 - **Wi-Fi preferred**: Wi-Fi ADB even with the cable in (the cable then only charges), USB while Wi-Fi can't be reached.
 
-**Disconnect** lets go of the phone's Wi-Fi connection, and the agent leaves it disconnected until you connect it
-again, change its settings, or the agent restarts (turn its switch off to keep it off). **Forget** removes it.
+**Disconnect** lets go of the phone's Wi-Fi connection, and the agent leaves it disconnected, across restarts too,
+until you connect it again or change its settings. **Forget** removes it. A phone under **Ignored devices**, by any of
+its serials, is never connected or used over Wi-Fi either, and while **Phone to use** names a phone, no other
+remembered phone is connected. **Phone to use** naming a phone's Wi-Fi serial uses that connection even with the cable
+in.
 
 A remembered phone's Wi-Fi connection is used with **Phone to use** empty, like a USB phone. To use only that phone,
 choose it under **Phone to use** by its serial number (listed with its name): it is then followed across ports. A

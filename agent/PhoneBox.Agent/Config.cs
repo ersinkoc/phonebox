@@ -507,9 +507,11 @@ public sealed class WifiAdbConfig
 {
     /// <summary>
     /// Connect the phones remembered by a manual Wi-Fi ADB Connect again when they drop off, finding a changed port through
-    /// adb's mDNS list (see <see cref="AdbAutoConnect"/>). Does nothing until a phone is remembered.
+    /// adb's mDNS list (see <see cref="AdbAutoConnect"/>). Does nothing until a phone is remembered. Off by default, like
+    /// the other features that change what the agent does on the network; a malformed value reads as off.
     /// </summary>
-    public bool AutoConnect { get; set; } = true;
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool AutoConnect { get; set; }
 }
 
 public sealed class LanConfig

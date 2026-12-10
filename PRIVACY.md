@@ -127,10 +127,10 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the local adb process on standard input: PhoneBox does not save it, log it or send it anywhere else, and it is not in
   any command line. adb keeps the pairing itself (in your user's `.android` folder, as for USB debugging), and while
   mDNS discovery is on in adb (the default in current Platform Tools) it can reconnect to the paired phone by itself,
-  without another press of **Pair** or **Connect**. A phone you connect is remembered unless you untick **Remember this
-  phone**: its serial number, model name, last address and your two choices for it go into `wifi-adb-phones.json` next
+  without another press of **Pair** or **Connect**. A phone you connect is remembered only when you tick **Remember this
+  phone** (off by default): its serial number, model name, last address and your two choices for it go into `wifi-adb-phones.json` next
   to the config (readable only by your user on macOS and Linux; never sent anywhere). While **Reconnect remembered
-  phones automatically** is on, the agent runs `adb connect` again for a remembered phone that dropped off, asks adb for
+  phones automatically** is on (off by default), the agent runs `adb connect` again for a remembered phone that dropped off, asks adb for
   its mDNS list (`adb mdns services`) to find a new port, and reads the phone's serial number over adb to make sure it
   is the same phone; nothing else on the network is connected. The agent sets up and updates a remembered phone over
   Wi-Fi, and any other phone that adb reaches over the network only when **Settings › Phone connection › Phone to use**

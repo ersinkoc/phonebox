@@ -15,7 +15,7 @@ namespace PhoneBox.Agent;
 /// </summary>
 internal static partial class WifiAdb
 {
-    /// <param name="Remember">After a Connect: remember the phone, so the agent connects it again by itself (default yes).</param>
+    /// <param name="Remember">After a Connect: remember the phone, so the agent connects it again by itself (opt-in: default no).</param>
     internal sealed record Request(string? Address, string? Code = null, bool? Remember = null);
 
     /// <summary>Body of the remembered-phone actions: the phone's serial number, and for an update its switch and USB / Wi-Fi choice.</summary>
@@ -69,7 +69,7 @@ internal static partial class WifiAdb
             if (auto is null || request.HwSerial is not { } hw) return Results.NotFound();
             if (AdbReverse.SessionEnding || AdbReverse.FindAdb(cfg.Get().AdbPath) is not { } exe)
                 return Results.BadRequest(new { ok = false, errorKind = "adb", error = Messages["adb"] });
-            return await auto.DisconnectAsync(hw, exe, adb?.NetworkSerialsOf(hw) ?? [], ct) ? Results.Ok(new { ok = true }) : Results.NotFound();
+            return Changed(await auto.DisconnectAsync(hw, exe, adb?.NetworkSerialsOf(hw) ?? [], ct));
         });
     }
 
@@ -79,6 +79,8 @@ internal static partial class WifiAdb
         AdbAutoConnect.ChangeResult.Done => Results.Ok(new { ok = true }),
         AdbAutoConnect.ChangeResult.SaveFailed => Results.Json(new { ok = false, errorKind = "saveFailed", error = Messages["saveFailed"] },
             statusCode: StatusCodes.Status500InternalServerError),
+        // left alone, but adb may still hold the connection: an error, so the page shows it and Disconnect can be pressed again
+        AdbAutoConnect.ChangeResult.AdbFailed => Results.BadRequest(new { ok = false, errorKind = "adb", error = Messages["adb"] }),
         _ => Results.NotFound(),
     };
 
@@ -111,7 +113,7 @@ internal static partial class WifiAdb
             // adb's output is not logged: only the address and the kind of failure
             if (kind is null) log.LogInformation("Wi-Fi ADB: {Action} {Address}", pair ? "paired with" : "connected to", address);
             else log.LogWarning("Wi-Fi ADB: {Action} {Address} failed ({Kind})", pair ? "pairing with" : "connecting to", address, kind);
-            if (kind is null && !pair && auto is not null && request.Remember != false) await RememberAsync(exe, address, auto, ct);
+            if (kind is null && !pair && auto is not null && request.Remember == true) await RememberAsync(exe, address, auto, ct);
             return new(kind is null, kind);
         }
         finally

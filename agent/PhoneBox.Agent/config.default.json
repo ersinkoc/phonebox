@@ -13,7 +13,7 @@
   // Path to adb.exe (null = searched in PATH, the Android SDK and winget locations)
   "adbPath": null,
   // Wi-Fi ADB: connect the phones remembered by a manual Connect again when they drop off (their port may change)
-  "wifiAdb": { "autoConnect": true },
+  "wifiAdb": { "autoConnect": false },
 
   // Weather location (Open-Meteo, no API key required) and the temperature unit: "celsius" or "fahrenheit"
   "weather": { "city": "Tallinn", "lat": 59.437, "lon": 24.745, "unit": "celsius", "model": "" },

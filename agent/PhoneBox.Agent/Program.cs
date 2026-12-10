@@ -1435,7 +1435,10 @@ app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? for
 app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font) =>
 {
     var (settings, version) = cfg.GetLive();
-    var standby = req.HttpContext.Connection.LocalPort == usb.Port && usb.MatchesPhone(settings.DeviceSerial, req.Headers.Authorization);
+    // the phone the request came from (its tunnel key) is the one "Phone to use" names, also by a remembered phone's
+    // serial number while it is on Wi-Fi ADB
+    var standby = req.HttpContext.Connection.LocalPort == usb.Port && !string.IsNullOrEmpty(settings.DeviceSerial)
+        && adbReverse.PinnedAny(settings, usb.SerialsOf(req.Headers.Authorization));
     return Results.Json(new
     {
         version = version.ToString(CultureInfo.InvariantCulture),

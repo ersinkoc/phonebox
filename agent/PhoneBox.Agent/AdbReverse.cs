@@ -55,6 +55,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     // adb serial -> the adb transport id the serial number in _hw was read on: a new connection under the same adb serial
     // (replugged between two rounds, or another phone given the same Wi-Fi address) gets a new id, and is read again
     private readonly Dictionary<string, string> _hwTransport = [];
+    // adb serial -> failed serial-number reads in a row and when to ask again: a device that doesn't answer getprop (each
+    // try can take the whole adb timeout) must not stall every round
+    private readonly Dictionary<string, (int Failures, long NextAt)> _hwRetry = [];
     private volatile IReadOnlyDictionary<string, string> _hwView = new Dictionary<string, string>();
 
     public bool Connected => _devices.Length > 0;
@@ -87,6 +90,19 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     private bool Pinned(AgentConfig c, string device) =>
         !string.IsNullOrEmpty(c.DeviceSerial) && (c.DeviceSerial == device
             || (_hwView.TryGetValue(device, out var hw) && hw == c.DeviceSerial && (auto?.Phones.Any(p => p.HwSerial == hw) ?? false)));
+
+    /// <summary>
+    /// Whether "Phone to use" names the phone behind any of these adb serials (a tunnel request's, from
+    /// <see cref="UsbLink.SerialsOf"/>): by an adb serial, or by the serial number of the remembered phone it is.
+    /// </summary>
+    public bool PinnedAny(AgentConfig c, IEnumerable<string> serials) => serials.Any(s => Pinned(c, s));
+
+    /// <summary>
+    /// The name that stays with a phone across connections: a remembered phone's serial number (its Wi-Fi address and port
+    /// change), else the adb serial itself, as before. For what is kept about a phone between rounds.
+    /// </summary>
+    public string StableIdOf(string serial) =>
+        _hwView.TryGetValue(serial, out var hw) && (auto?.Phones.Any(p => p.HwSerial == hw) ?? false) ? hw : serial;
 
     /// <summary>The Wi-Fi ADB serials adb has for the phone with this serial number (to disconnect them).</summary>
     internal string[] NetworkSerialsOf(string hwSerial)
@@ -288,7 +304,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                     // Selected phones answer maintenance calls below; an empty or filtered cache must periodically prove the tracker still answers.
                     if (emptySnapshot || (Environment.TickCount64 >= validateTrackerAt
                         && !Connected
-                        && !DevicesOf(trackedDevices).Any(d => Originals.ContainsKey(d) && !StandbyOn(d))))
+                        && !DevicesOf(trackedDevices).Any(d => OriginalKey(d) is not null && !StandbyOn(d))))
                         await CloseTrackerAsync();
                     continue;
                 }
@@ -598,6 +614,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         _transport.Clear();
         _hw.Clear(); // for the same reason: a phone's serial number is read again on the new server's connection
         _hwTransport.Clear();
+        _hwRetry.Clear();
         _setHere.Clear();
         _pending.Clear();
         _restarted = true;
@@ -1009,29 +1026,38 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         }
     }
 
+    /// <summary>
+    /// The key the phone's saved stay_on_while_plugged_in is under, or null when none is saved: its stable name
+    /// (<see cref="StableIdOf"/>, so a Wi-Fi phone's backup follows it to a new address and port, and never goes to another
+    /// phone given its old address), else its adb serial, as backups were saved before.
+    /// </summary>
+    private string? OriginalKey(string d) =>
+        StableIdOf(d) is var id && Originals.ContainsKey(id) ? id : Originals.ContainsKey(d) ? d : null;
+
     private async Task<bool> RememberStayOn(string adb, string d, CancellationToken ct)
     {
-        if (Originals.ContainsKey(d)) return true;       // already recorded, safe to write 0
+        if (OriginalKey(d) is not null) return true;     // already recorded, safe to write 0
         var v = (await Adb(adb, ["-s", d, "shell", "settings", "get", "global", "stay_on_while_plugged_in"], ct, anyExit: true)).Trim();
         if (v != "null" && !int.TryParse(v, out _))
         {
             log.LogWarning("{Device}: could not read stay_on_while_plugged_in ({Value}); leaving it alone", d, v);
             return false;                                // an error text is not a value
         }
-        Originals[d] = v;
+        var key = StableIdOf(d);
+        Originals[key] = v;
 
         if (SaveOriginals())
             return true;
 
         // Don't leave an unsaved value looking like a durable backup.
-        Originals.Remove(d);
+        Originals.Remove(key);
 
         return false;
     }
 
     private async Task<bool> RestoreStayOn(string adb, string d, CancellationToken ct)
     {
-        if (!Originals.TryGetValue(d, out var v)) return true;
+        if (OriginalKey(d) is not { } key || !Originals.TryGetValue(key, out var v)) return true;
         _awakeSet.RemoveWhere(
             k => k.StartsWith(d + ":", StringComparison.Ordinal));
         try
@@ -1043,7 +1069,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         }
         catch (IOException) { return true; }   // keep the entry, try next round
         catch (TimeoutException) { return false; }
-        Originals.Remove(d);
+        Originals.Remove(key);
         SaveOriginals();
         log.LogInformation("{Device}: stay_on_while_plugged_in restored", d);
         return true;
@@ -1118,7 +1144,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
         // Restore every attached phone that is no longer in standby.
         // Use _all, not devices: devices has the selected-phone filter.
-        foreach (var d in _all.Where(d => Originals.ContainsKey(d) && !StandbyOn(d)))
+        foreach (var d in _all.Where(d => OriginalKey(d) is not null && !StandbyOn(d)))
             if (!await RestoreStayOn(adb, d, ct)) keepTracker = false;
 
         if (devices.Length == 0)
@@ -1386,30 +1412,48 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
     /// <summary>
     /// Reads the serial number of each newly attached device, only while Wi-Fi ADB phones are remembered (otherwise nothing
-    /// needs it, and the round runs no extra adb). A device that doesn't answer is asked again next round.
+    /// needs it, and the round runs no extra adb). Ignored devices are never asked; one that doesn't answer is asked again
+    /// after a growing wait (<see cref="HwReadDue"/>).
     /// </summary>
     private async Task ReadHwSerialsAsync(string adb, string[] devices, CancellationToken ct)
     {
         foreach (var gone in _hw.Keys.Except(devices).ToList()) { _hw.Remove(gone); _hwTransport.Remove(gone); }
+        foreach (var gone in _hwRetry.Keys.Except(devices).ToList()) _hwRetry.Remove(gone); // plugged in again: ask at once
         if (auto?.HasPhones == true && devices.Length > 0)
         {
             // adb serials stay the same across connections (a Wi-Fi address can even pass to another phone): what was read
             // on an earlier connection is dropped when adb reports another transport id (adb 1.0.40 and later say)
             var (transports, _) = await Transports(adb, ct); // timed out: an empty map, so nothing is dropped
             DropStaleHw(_hw, _hwTransport, transports);
-            foreach (var d in devices.Where(d => !_hw.ContainsKey(d)))
+            var settings = cfg.Get();
+            foreach (var d in devices.Where(d => !_hw.ContainsKey(d) && HwReadDue(d, settings, _hwRetry, Clock())))
             {
-                try
+                string serial;
+                try { serial = (await Adb(adb, ["-s", d, "shell", "getprop", "ro.serialno"], ct, anyExit: true)).Trim(); }
+                catch (Exception ex) when (ex is IOException or TimeoutException) { serial = ""; }
+                if (!AdbAutoConnect.IsHwSerial(serial))
                 {
-                    var serial = (await Adb(adb, ["-s", d, "shell", "getprop", "ro.serialno"], ct, anyExit: true)).Trim();
-                    if (!AdbAutoConnect.IsHwSerial(serial)) continue;
-                    _hw[d] = serial;
-                    if (transports.TryGetValue(d, out var id)) _hwTransport[d] = id;
+                    HwReadFailed(d, _hwRetry, Clock());
+                    continue;
                 }
-                catch (Exception ex) when (ex is IOException or TimeoutException) { }
+                _hwRetry.Remove(d);
+                _hw[d] = serial;
+                if (transports.TryGetValue(d, out var id)) _hwTransport[d] = id;
             }
         }
         _hwView = new Dictionary<string, string>(_hw);
+    }
+
+    /// <summary>Whether to ask this device for its serial number now: never when it is ignored, and not while it waits out a failure.</summary>
+    internal static bool HwReadDue(string serial, AgentConfig settings, IReadOnlyDictionary<string, (int Failures, long NextAt)> retry, long now) =>
+        !settings.IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal)
+        && (!retry.TryGetValue(serial, out var r) || now >= r.NextAt);
+
+    /// <summary>A read that failed or gave no serial number: the next one waits 5 s, doubling, at most 5 minutes.</summary>
+    internal static void HwReadFailed(string serial, Dictionary<string, (int Failures, long NextAt)> retry, long now)
+    {
+        var failures = (retry.TryGetValue(serial, out var r) ? r.Failures : 0) + 1;
+        retry[serial] = (failures, now + AdbAutoConnect.RetryMs(failures));
     }
 
     /// <summary>Drops the serial numbers read on an earlier connection than the one adb now reports for the same adb serial.</summary>
