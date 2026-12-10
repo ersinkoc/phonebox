@@ -384,7 +384,6 @@ W.exchange = {
         } catch (_) { ordinary.forEach((currency) => failures.add(currency)); retryNeeded = true; }
       }
       if (!alive) return false;
-      renderRows();
 
       if (currencies.includes('RUB') && useCbr) {
         try {
@@ -396,7 +395,6 @@ W.exchange = {
         } catch (_) { failures.add('RUB'); retryNeeded = true; }
       } else if (currencies.includes('RUB')) failures.add('RUB');
       if (!alive) return false;
-      renderRows();
 
       if (currencies.includes('ARS') && useBcra) {
         try {
@@ -408,7 +406,6 @@ W.exchange = {
         } catch (_) { failures.add('ARS'); retryNeeded = true; }
       } else if (currencies.includes('ARS')) failures.add('ARS');
       if (!alive) return false;
-      renderRows();
 
       if (currencies.includes('COP') && useBanrep) {
         try {
@@ -421,6 +418,8 @@ W.exchange = {
         } catch (_) { failures.add('COP'); retryNeeded = true; }
       } else if (currencies.includes('COP')) failures.add('COP');
       if (!alive) return false;
+      // Match the original Exchange widget: render once, after all requested rate sources have settled.
+      // Keep the previous DOM visible while providers load so optional currencies never flash as unavailable.
       renderRows();
 
       return !retryNeeded;
