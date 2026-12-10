@@ -462,6 +462,14 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
     if (PanelFiles.ContentType(file) is not { } type) return Results.NotFound();
     return AppPaths.Resource("www/" + file) is { } s ? Results.Stream(s, type) : Results.NotFound();
 });
+// The page that shares a browser tab with a Camera widget (Settings › General › Cameras › Share a tab); local port only
+app.MapGet("/cast", (HttpRequest req) =>
+{
+    if (req.HttpContext.Connection.LocalPort != Port) return Results.NotFound();
+    using var s = AppPaths.Resource("cast.html")!;
+    using var r = new StreamReader(s);
+    return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
+});
 app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Results.Stream(s, "image/x-icon") : Results.NotFound());
 
 // The version lets the settings page save only over what it loaded (X-Config-Version, see ConfigStore.Save).
@@ -812,6 +820,29 @@ app.MapGet("/api/camera", (string? widget, string? fresh, string? screen, HttpRe
     res.Headers["X-Content-Type-Options"] = "nosniff";
     if (status == 204) return Results.NoContent(); // no newer picture than the one this widget has
     return jpeg is null ? Results.Json(new { state }, statusCode: status) : Results.Bytes(jpeg, "image/jpeg");
+});
+// A browser tab shared as a camera: the /cast page on this computer sends its pictures here (a JPEG body), or an empty
+// body to ask whether a Camera widget wants that tab now. Local port only (not in Lan.AllowedOverLan): the pictures
+// come from this computer's own browser, where the user picked the tab in the browser's own sharing prompt
+app.MapPost("/api/camera/tab", async (string? id, HttpRequest req, CameraFeeds cameras, CancellationToken ct) =>
+{
+    if (req.HttpContext.Connection.LocalPort != Port) return Results.NotFound();
+    if (req.ContentLength > CameraFeeds.MaxTabFrame) return Results.StatusCode(413);
+    byte[]? jpeg = null;
+    if (req.ContentLength is null or > 0)
+    {
+        using var buf = new MemoryStream();
+        var chunk = new byte[64 * 1024];
+        int n;
+        while ((n = await req.Body.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buf.Length + n > CameraFeeds.MaxTabFrame) return Results.StatusCode(413);
+            buf.Write(chunk, 0, n);
+        }
+        if (buf.Length > 0) jpeg = buf.ToArray();
+    }
+    var (status, wanted) = cameras.PushTab(id, jpeg);
+    return Results.Json(new { wanted }, statusCode: status);
 });
 app.MapPost("/api/feeds/open", (string? id, FeedMonitor feeds) =>
     feeds.Open(id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
