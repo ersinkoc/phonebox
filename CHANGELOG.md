@@ -6,6 +6,12 @@
   System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
   and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
   another way there, and the container-unit fill-in also covers such fallbacks.
+- **Antigravity 2.39 quota card (#1535, [Asil2004](https://github.com/Asil2004))**: a quota group is always named, so
+  when the agy CLI reports only the Claude/GPT group the card shows **Weekly (Claude/GPT)** instead of a bare
+  **Weekly** that read as all Antigravity quota used; a bucket agy marks as disabled (the 5-hour one while the weekly
+  limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
+  in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
+  longer shows its token on the command line, is not fixed yet.
 
 ## 0.11.0 — 2026-12-09
 
