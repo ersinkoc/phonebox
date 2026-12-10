@@ -14,6 +14,19 @@ window.onHaVoiceSpeechChanged = (active) => {
   if (!playing) haVoiceSpeechOwner = null;
 };
 
+const haVoiceNativeRequests = new Map();
+let haVoiceNativeRequestId = 0;
+window.onHaVoiceResult = (result) => {
+  const requestId = Number(result?.requestId) || 0;
+  const entry = haVoiceNativeRequests.get(requestId);
+  if (!entry) return;
+  haVoiceNativeRequests.delete(requestId);
+  entry.resolve({
+    status: Number(result?.status) || 0,
+    body: String(result?.body || ''),
+  });
+};
+
 W['ha-voice'] = {
   needs: [],
   create(box, { o, page, w }) {
@@ -157,6 +170,7 @@ W['ha-voice'] = {
       processing = true;
       clearTemporaryResponse();
       mic.classList.add('processing');
+      mic.setAttribute('aria-busy', 'true');
       refreshWatch();
       const ctl = new AbortController();
       activeController = ctl;
@@ -170,14 +184,42 @@ W['ha-voice'] = {
       try {
         let r;
         if (bridge?.postHaVoice) {
-          const raw = bridge.postHaVoice(`/api/conversation/process?${wq}`, JSON.stringify({ text: clean }), VOICE_REQUEST_TIMEOUT_MS);
-          const native = raw ? JSON.parse(raw) : null;
-          const status = Number(native?.status) || 0;
+          const nativeRequestId = ++haVoiceNativeRequestId;
+          const native = await new Promise((resolve, reject) => {
+            const entry = {
+              resolve,
+              reject,
+              abort: () => {
+                haVoiceNativeRequests.delete(nativeRequestId);
+                bridge.cancelHaVoice?.(nativeRequestId);
+                reject(new DOMException('Aborted', 'AbortError'));
+              },
+            };
+            haVoiceNativeRequests.set(nativeRequestId, entry);
+            if (ctl.signal.aborted) entry.abort();
+            else ctl.signal.addEventListener('abort', entry.abort, { once: true });
+            let accepted = false;
+            try {
+              accepted = bridge.postHaVoice(
+                nativeRequestId,
+                `/api/conversation/process?${wq}`,
+                JSON.stringify({ text: clean }),
+                VOICE_REQUEST_TIMEOUT_MS,
+              ) === true;
+            } catch (_) {
+              accepted = false;
+            }
+            if (!accepted) {
+              haVoiceNativeRequests.delete(nativeRequestId);
+              reject(new Error('Native request could not be started'));
+            }
+          });
+          const status = native.status;
           r = {
             ok: status >= 200 && status < 300,
             status,
             json: async () => {
-              const text = String(native?.body || '').trim();
+              const text = native.body.trim();
               return text ? JSON.parse(text) : null;
             },
           };
@@ -231,7 +273,6 @@ W['ha-voice'] = {
           const errorCode = body?.errorCode;
           let message = '';
           if (e?.name === 'AbortError' && deadlineExpired) message = t('w.haVoice.timeout');
-          else if (errorCode === 'status') message = t('w.haVoice.status', { status: body?.status || responseStatus || '—' });
           else if (errorCode) {
             const key = ({
               widgetDisabled: 'w.haVoice.widgetDisabled',
@@ -269,6 +310,7 @@ W['ha-voice'] = {
       } finally {
         clearTimeout(timer);
         mic.classList.remove('processing');
+        mic.removeAttribute('aria-busy');
         if (activeController === ctl) activeController = null;
         if (generation === requestGeneration) {
           processing = false;

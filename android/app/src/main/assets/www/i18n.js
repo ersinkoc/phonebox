@@ -15631,9 +15631,39 @@
     ar: ['اضغط للتحدث مع Home Assistant', 'لم يقدّم Home Assistant ردًا منطوقًا', 'كان ذلك مطولًا جدًا. تحدث بأجزاء أقصر', 'حدّث PhoneBox لاستخدام صوت Home Assistant', 'مكوّن صوت Home Assistant غير مفعل', 'لم يتم التعرف على أي شيء', 'اضبط Home Assistant من الإعدادات › عام', 'ردّ Home Assistant بالحالة {status}', 'أعاد Home Assistant نصًا كثيرًا جدًا', 'لم يجب Home Assistant في الوقت المناسب', 'أعاد Home Assistant ردًا غير قابل للقراءة', 'لم يجب Home Assistant'],
     'zh-Hant': ['輕觸以與 Home Assistant 對話', 'Home Assistant 沒有提供語音回覆', '內容太長，請分成較短的幾段說', '更新 PhoneBox 以使用 Home Assistant 語音', 'Home Assistant 語音 Widget 未啟用', '沒有辨識到內容', '請在「設定 › 一般」中設定 Home Assistant', 'Home Assistant 回應了 {status}', 'Home Assistant 傳回了過多文字', 'Home Assistant 未及時回應', 'Home Assistant 傳回了無法讀取的回覆', 'Home Assistant 沒有回應'],
   };
-  const HA_VOICE_KEYS = ['w.haVoice.tap', 'w.haVoice.noReply', 'w.haVoice.tooLong', 'w.haVoice.update', 'w.haVoice.widgetDisabled', 'w.haVoice.nothingRecognized', 'w.haVoice.setupRequired', 'w.haVoice.status', 'w.haVoice.responseTooLarge', 'w.haVoice.timeout', 'w.haVoice.unreadable', 'w.haVoice.didNotAnswer'];
+  const HA_VOICE_KEYS = ['w.haVoice.tap', 'w.haVoice.noReply', 'w.haVoice.tooLong', 'w.haVoice.update', 'w.haVoice.widgetDisabled', 'w.haVoice.nothingRecognized', 'w.haVoice.setupRequired', 'w.haVoice.status', 'w.haVoice.responseTooLarge', 'w.haVoice.timeout', 'w.haVoice.unreadable', 'w.haVoice.didNotAnswer', 'w.haVoice.controlOff'];
   for (const [lang, values] of Object.entries(HA_VOICE_STRINGS)) {
     STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_VOICE_KEYS.map((key, index) => [key, values[index]])) };
+  }
+
+  const HA_VOICE_CONTROL_OFF = {
+    en: 'Turn on “Allow voice requests to Home Assistant from the phone” in this widget’s settings',
+    tr: 'Bu widget’ın ayarlarında “Telefon üzerinden Home Assistant’a sesli istek gönderme izni ver” seçeneğini açın',
+    de: 'Schalte „Sprachanfragen vom Telefon an Home Assistant erlauben“ in den Einstellungen dieses Widgets ein',
+    fr: 'Activez « Autoriser les requêtes vocales vers Home Assistant depuis le téléphone » dans les réglages de ce widget',
+    es: 'Activa «Permitir solicitudes de voz a Home Assistant desde el teléfono» en los ajustes de este widget',
+    it: 'Attiva «Consenti richieste vocali a Home Assistant dal telefono» nelle impostazioni di questo widget',
+    pt: 'Ative «Permitir pedidos de voz ao Home Assistant a partir do telefone» nas definições deste widget',
+    'pt-BR': 'Ative “Permitir solicitações de voz ao Home Assistant pelo telefone” nas configurações deste widget',
+    ro: 'Activează „Permite solicitările vocale către Home Assistant de pe telefon” în setările acestui widget',
+    nl: 'Zet „Spraakverzoeken aan Home Assistant vanaf de telefoon toestaan“ aan in de instellingen van deze widget',
+    pl: 'Włącz „Zezwalaj na głosowe żądania do Home Assistant z telefonu” w ustawieniach tego widżetu',
+    ru: 'Включите «Разрешить голосовые запросы к Home Assistant с телефона» в настройках этого виджета',
+    el: 'Ενεργοποίησε το «Να επιτρέπονται αιτήματα φωνής στο Home Assistant από το τηλέφωνο» στις ρυθμίσεις αυτού του widget',
+    vi: 'Hãy bật “Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại” trong cài đặt widget này',
+    zh: '请在此组件的设置中开启“允许通过手机向 Home Assistant 发起语音请求”',
+    ja: 'このウィジェットの設定で「スマートフォンから Home Assistant に音声リクエストを送信する」を有効にしてください',
+    ko: '이 위젯의 설정에서 “휴대전화에서 Home Assistant로 음성 요청 허용”을 켜세요',
+    id: 'Aktifkan “Izinkan permintaan suara ke Home Assistant dari ponsel” dalam pengaturan widget ini',
+    th: 'เปิด “อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์” ในการตั้งค่าของวิดเจ็ตนี้',
+    uk: 'Увімкніть «Дозволити голосові запити до Home Assistant із телефона» у налаштуваннях цього віджета',
+    hi: 'इस विजेट की सेटिंग में “फ़ोन से Home Assistant को वॉइस अनुरोध की अनुमति दें” चालू करें',
+    cs: 'V nastavení tohoto widgetu zapněte „Povolit hlasové požadavky na Home Assistant z telefonu“',
+    ar: 'فعّل «السماح بطلبات صوتية إلى Home Assistant من الهاتف» في إعدادات هذا المكوّن',
+    'zh-Hant': '請在此小工具的設定中開啟「允許透過手機向 Home Assistant 發送語音請求」',
+  };
+  for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_OFF)) {
+    STRINGS[lang] = { ...(STRINGS[lang] || {}), 'w.haVoice.controlOff': text };
   }
 
   const HA_SETTINGS_STRINGS = {
@@ -15696,6 +15726,36 @@
   const HA_VOICE_CATALOG_KEYS = ['Home Assistant voice', 'Tap to speak freely to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'];
   for (const [lang, values] of Object.entries(HA_VOICE_CATALOG)) {
     CATALOG[lang] = { ...(CATALOG[lang] || {}), ...Object.fromEntries(HA_VOICE_CATALOG_KEYS.map((key, index) => [key, values[index]])) };
+  }
+
+  const HA_VOICE_CONTROL_CATALOG = {
+    en: 'Allow voice requests to Home Assistant from the phone',
+    tr: 'Telefon üzerinden Home Assistant’a sesli istek gönderilmesine izin ver',
+    de: 'Sprachanfragen vom Telefon an Home Assistant erlauben',
+    fr: 'Autoriser les requêtes vocales vers Home Assistant depuis le téléphone',
+    es: 'Permitir solicitudes de voz a Home Assistant desde el teléfono',
+    it: 'Consenti richieste vocali a Home Assistant dal telefono',
+    pt: 'Permitir pedidos de voz ao Home Assistant a partir do telefone',
+    'pt-BR': 'Permitir solicitações de voz ao Home Assistant pelo telefone',
+    ro: 'Permite solicitările vocale către Home Assistant de pe telefon',
+    nl: 'Spraakverzoeken vanaf de telefoon naar Home Assistant toestaan',
+    pl: 'Zezwalaj na głosowe żądania do Home Assistant z telefonu',
+    ru: 'Разрешить голосовые запросы к Home Assistant с телефона',
+    el: 'Να επιτρέπονται αιτήματα φωνής στο Home Assistant από το τηλέφωνο',
+    vi: 'Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại',
+    zh: '允许通过手机向 Home Assistant 发起语音请求',
+    ja: 'スマートフォンから Home Assistant に音声リクエストを送信する',
+    ko: '휴대전화에서 Home Assistant로 음성 요청 허용',
+    id: 'Izinkan permintaan suara ke Home Assistant dari ponsel',
+    th: 'อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์',
+    uk: 'Дозволити голосові запити до Home Assistant із телефона',
+    hi: 'फ़ोन से Home Assistant को वॉइस अनुरोध की अनुमति दें',
+    cs: 'Povolit hlasové požadavky na Home Assistant z telefonu',
+    ar: 'السماح بطلبات صوتية إلى Home Assistant من الهاتف',
+    'zh-Hant': '允許透過手機向 Home Assistant 發送語音請求',
+  };
+  for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_CATALOG)) {
+    CATALOG[lang] = { ...(CATALOG[lang] || {}), 'Allow voice requests to Home Assistant from the phone': text };
   }
 
   const STOCK_CATALOG = {

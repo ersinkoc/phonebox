@@ -32,13 +32,17 @@ async function stubConversation(page, { status = 200, reply = null, error = null
   }, { status, reply, error, errorCode, delay, hold });
 }
 
-async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }) {
-  await page.addInitScript(() => {
+async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }, native = false) {
+  await page.addInitScript(({ native }) => {
     window.__haVoiceListen = [];
     window.__haVoiceTts = [];
     window.__haVoiceStopped = 0;
     window.__haVoiceCancelled = [];
     window.__haVoiceSessionIds = [];
+    window.__haVoiceNativeRequests = [];
+    window.__haVoiceNativeCancelled = [];
+    window.__haVoiceNativeReleases = [];
+    window.__haVoiceNativeHold = false;
     window.__haVoiceHoldSpeechFinal = false;
     window.__haVoiceFinalCallback = null;
     window.__haVoiceHold = false;
@@ -85,7 +89,26 @@ async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }) 
         window.onHaVoiceSpeechChanged(false);
       },
     };
-  });
+    if (native) {
+      window.Android.postHaVoice = (key, id, path, body, timeout) => {
+        const parsed = JSON.parse(body);
+        window.__haVoiceNativeRequests.push({ id, path, body: parsed, timeout });
+        const respond = (status = 200, reply = 'The kitchen light is on.') => {
+          window.onHaVoiceResult({
+            requestId: id,
+            status,
+            body: JSON.stringify({ ok: true, reply }),
+          });
+        };
+        if (window.__haVoiceNativeHold) window.__haVoiceNativeReleases.push(respond);
+        else setTimeout(() => respond(), 10);
+        return true;
+      };
+      window.Android.cancelHaVoice = (key, id) => {
+        window.__haVoiceNativeCancelled.push(id);
+      };
+    }
+  }, { native });
 
   await page.goto('/panel/');
   await page.evaluate(({ options, extraWidgets, size }) => {
@@ -234,6 +257,45 @@ test('HA voice sends the exact payload and shows listening, processing and reply
   expect(conversationRequest.method).toBe('POST');
   expect(conversationRequest.contentType).toBe('application/json');
   expect(conversationRequest.timeout).toBe('40000');
+});
+
+test('the native bridge keeps the WebView responsive and delivers the matching request', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: false }, [], { w: 12, h: 6 }, true);
+  await page.evaluate(() => {
+    window.__haVoiceNativeHold = true;
+    window.__haVoiceHoldSpeechFinal = true;
+  });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await expect(page.locator('.dc-mic')).toHaveClass(/processing/);
+
+  await page.evaluate(() => { window.__haVoiceResponsiveMarker = 'drawn'; });
+  await expect(page.locator('.dc-mic')).toHaveAttribute('aria-busy', 'true');
+  expect(await page.evaluate(() => window.__haVoiceResponsiveMarker)).toBe('drawn');
+
+  const request = await page.evaluate(() => window.__haVoiceNativeRequests[0]);
+  expect(request.body).toEqual({ text: 'turn on the kitchen light' });
+  expect(request.timeout).toBe(40000);
+  await page.evaluate(() => window.__haVoiceNativeReleases[0]?.());
+
+  await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('The kitchen light is on.');
+  await expect(page.locator('.dc-mic')).not.toHaveClass(/processing/);
+  await expect(page.locator('.dc-mic')).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('a native request is replaced by a new capture instead of submitted twice', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: false }, [], { w: 12, h: 6 }, true);
+  await page.evaluate(() => {
+    window.__haVoiceNativeHold = true;
+    window.__haVoiceHoldSpeechFinal = true;
+  });
+
+  await page.locator('.dc-mic').click();
+  await page.evaluate(() => window.__haVoiceFinalCallback?.());
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('.dc-mic')).toHaveClass(/on/);
+  expect(await page.evaluate(() => window.__haVoiceNativeRequests.length)).toBe(1);
 });
 
 test('HA voice cancels the previous response timer on a new request', async ({ page }) => {

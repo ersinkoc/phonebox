@@ -15,7 +15,7 @@ internal static class StackWidgets
             return raw.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object
                 && x.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
                 && type.GetString() is not ("stack" or "command")
-                && (Catalog.IsWidget(type.GetString()!) || type.GetString() == "ha-voice"))
+                && Catalog.IsWidget(type.GetString()!))
                 .Take(12)
                 .Select((x, index) => new Child(x.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
                     ? id.GetString()! : "card-" + index, x.GetProperty("type").GetString()!,
@@ -58,7 +58,7 @@ internal static class StackWidgets
                 continue;
             var typeName = type.GetString();
             if (typeName is null or "stack" or "command") continue;
-            if (!Catalog.IsWidget(typeName) && typeName != "ha-voice") continue;
+            if (!Catalog.IsWidget(typeName)) continue;
 
             var id = item.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.String
                 ? idElement.GetString()! : "card-" + index;

@@ -57,6 +57,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.Future
 import java.util.Locale
 
 /**
@@ -95,6 +96,25 @@ class MainActivity : Activity(), SensorEventListener {
     private val haVoiceTts by haVoiceTtsLazy
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
+    private val haVoiceRequestGate = Any()
+    private val haVoiceRequests = mutableMapOf<Int, Future<*>>()
+    private val haVoiceExecutor = Executors.newCachedThreadPool { r ->
+        Thread(r, "ha-voice-request").apply { isDaemon = true }
+    }
+
+    private fun cancelHaVoiceRequest(requestId: Int) {
+        if (requestId <= 0) return
+        synchronized(haVoiceRequestGate) {
+            haVoiceRequests.remove(requestId)?.cancel(true)
+        }
+    }
+
+    private fun cancelHaVoiceRequests() {
+        synchronized(haVoiceRequestGate) {
+            haVoiceRequests.values.forEach { it.cancel(true) }
+            haVoiceRequests.clear()
+        }
+    }
     @Volatile private var resumed = false
     @Volatile private var volumeKeysFlipPages = true
     private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager? }
@@ -938,6 +958,7 @@ class MainActivity : Activity(), SensorEventListener {
             resumed = false
             torch.set(false)
         }
+        cancelHaVoiceRequests()
         link.searchesAutomatically = false
         PhoneMediaMonitor.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
@@ -956,6 +977,8 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onDestroy() {
         destroyed = true
         resumed = false
+        cancelHaVoiceRequests()
+        haVoiceExecutor.shutdownNow()
         PhoneMediaMonitor.onChange = null
         standbyDestroyed = true
         standbyHandler.removeCallbacks(standbyTick)
@@ -1430,28 +1453,66 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
 
-        /** Feature-only JSON POST for the Home Assistant voice widget; the WebView proxy cannot read POST bodies. */
+        /**
+         * Starts a feature-only JSON POST for the Home Assistant voice widget and returns immediately.
+         * The result is delivered back to the panel with a unique request id after network I/O completes.
+         */
         @JavascriptInterface
-        fun postHaVoice(key: String, pathAndQuery: String, body: String, timeout: Int): String {
-            if (!ok(key) || destroyed || !resumed)
-                return JSONObject().put("status", 0).put("body", "").toString()
-            val reply = try {
-                link.request(
-                    "POST",
-                    pathAndQuery,
-                    body.toByteArray(Charsets.UTF_8),
-                    "application/json",
-                    timeout.coerceIn(4000, 40000),
-                )
-            } catch (_: Exception) {
-                return JSONObject().put("status", 0).put("body", "").toString()
+        fun postHaVoice(key: String, requestId: Int, pathAndQuery: String, body: String, timeout: Int): Boolean {
+            if (!ok(key) || destroyed || !resumed ||
+                !HaVoiceRequest.accepted(requestId, pathAndQuery, body, timeout)) return false
+
+            return try {
+                synchronized(haVoiceRequestGate) {
+                    val future = haVoiceExecutor.submit {
+                        try {
+                            val reply = link.request(
+                                "POST",
+                                pathAndQuery,
+                                body.toByteArray(Charsets.UTF_8),
+                                "application/json",
+                                timeout,
+                            )
+                            val text = try {
+                                reply.body.bufferedReader(Charsets.UTF_8).use { it.readText().take(64 * 1024) }
+                            } catch (_: Exception) {
+                                ""
+                            }
+
+                            val deliver = synchronized(haVoiceRequestGate) {
+                                haVoiceRequests.remove(requestId) != null
+                            }
+                            if (deliver && !destroyed && resumed) {
+                                val script = HaVoiceRequest.resultScript(requestId, reply.code, text)
+                                runOnUiThread {
+                                    if (!destroyed && resumed && hasWeb)
+                                        web.evaluateJavascript(script, null)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            val deliver = synchronized(haVoiceRequestGate) {
+                                haVoiceRequests.remove(requestId) != null
+                            }
+                            if (deliver && !destroyed && resumed) {
+                                val script = HaVoiceRequest.resultScript(requestId, 0, "")
+                                runOnUiThread {
+                                    if (!destroyed && resumed && hasWeb)
+                                        web.evaluateJavascript(script, null)
+                                }
+                            }
+                        }
+                    }
+                    haVoiceRequests[requestId] = future
+                }
+                true
+            } catch (_: RejectedExecutionException) {
+                false
             }
-            val text = try {
-                reply.body.bufferedReader(Charsets.UTF_8).use { it.readText().take(64 * 1024) }
-            } catch (_: Exception) {
-                ""
-            }
-            return JSONObject().put("status", reply.code).put("body", text).toString()
+        }
+
+        @JavascriptInterface
+        fun cancelHaVoice(key: String, requestId: Int) {
+            if (ok(key)) cancelHaVoiceRequest(requestId)
         }
 
         /** Optional TTS for the Home Assistant voice widget. No text is stored or logged. */

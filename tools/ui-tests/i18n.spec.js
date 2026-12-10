@@ -261,6 +261,43 @@ test('Home Assistant voice errors are translated (pt-BR)', async ({ page }) => {
   expect(out.timeout).toContain('não respondeu');
 });
 
+test('Home Assistant voice control strings exist in every locale', async ({ page }) => {
+  await page.goto('/panel/');
+  const out = await page.evaluate(async () => {
+    const I18n = window.PhoneBoxI18n;
+    const controlKey = 'w.haVoice.controlOff';
+    const controlLabel = 'Allow voice requests to Home Assistant from the phone';
+    const missingStrings = I18n.LANGUAGES.filter(({ code }) =>
+      code !== 'en' && (
+      typeof I18n.STRINGS[code]?.[controlKey] !== 'string' ||
+      !I18n.STRINGS[code][controlKey].trim() ||
+      I18n.STRINGS[code][controlKey] === I18n.STRINGS.en[controlKey]
+      )
+    ).map(({ code }) => code);
+    const missingCatalog = I18n.LANGUAGES.filter(({ code }) =>
+      code !== 'en' && (!I18n.CATALOG[code]?.[controlLabel]?.trim() ||
+        I18n.CATALOG[code][controlLabel] === controlLabel)
+    ).map(({ code }) => code);
+    const special = {};
+    for (const code of ['pt-BR', 'vi', 'el']) {
+      I18n.setLang(code);
+      special[code] = {
+        message: I18n.t(controlKey),
+        label: I18n.tc(controlLabel),
+      };
+    }
+    return { missingStrings, missingCatalog, special };
+  });
+  expect(out.missingStrings).toEqual([]);
+  expect(out.missingCatalog).toEqual([]);
+  expect(out.special['pt-BR'].message).not.toContain('Turn on');
+  expect(out.special['pt-BR'].label).not.toBe('Allow voice requests to Home Assistant from the phone');
+  expect(out.special.vi.message).not.toContain('Turn on');
+  expect(out.special.vi.label).not.toBe('Allow voice requests to Home Assistant from the phone');
+  expect(out.special.el.message).not.toContain('Turn on');
+  expect(out.special.el.label).not.toBe('Allow voice requests to Home Assistant from the phone');
+});
+
 // A JavaScript object literal keeps the last of two equal keys without a warning, so a key defined twice in one
 // language silently replaces the first text (s.ha.hint once showed the token setup paragraph in the entity picker).
 test('i18n.js defines every key once per language', () => {
