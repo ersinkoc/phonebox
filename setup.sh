@@ -716,6 +716,7 @@ main() {
       if [ -n "$installed" ]; then
         info "Installed AI agent hooks follow the port when PhoneBox starts. Spotify's redirect address contains"
         info 'the port: if you use Spotify, change it in your Spotify app too.'
+        info 'The GitHub Copilot CLI bridge does not follow: set its PHONEBOX_URL yourself (docs/COPILOT-CLI.md).'
       fi
     else
       local_port="$port_saved"

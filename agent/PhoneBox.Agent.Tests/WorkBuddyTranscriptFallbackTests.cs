@@ -108,6 +108,114 @@ public sealed class WorkBuddyTranscriptFallbackTests : IDisposable
         Assert.Equal("named", row.Project);
     }
 
+    /// <summary>The status row's chat is titled by its own transcript before the sidebar snapshot:
+    /// both files describe the same chat, and the snapshot catches up on its own save cadence, so
+    /// reading it first would name the row with a word the transcript has already replaced. The
+    /// status file stays authoritative for the pid and the state; only the name comes from the
+    /// fresher source. The cwd here names no workspace display name, or that would win outright.</summary>
+    [Fact]
+    public void AStatusRowIsNamedByItsTranscriptTitleBeforeTheSnapshot()
+    {
+        var id = "66666666-7777-8888-9999-aaaaaaaaaaaa";
+        var sessions = Directory.CreateDirectory(Path.Combine(_home, ".workbuddy", "sessions"));
+        File.WriteAllText(Path.Combine(sessions.FullName, "4343.json"),
+            $$"""{"pid":4343,"kind":"interactive","sessionId":"{{id}}","cwd":"D:/work/titled","startedAt":1,"lastHeartbeat":{{_now}}}""");
+        // the snapshot still holds the previous title, as it does until its next save
+        var snapshotDir = Path.Combine(_home, ".workbuddy", "6081763b-0ce3-4c1a-b3ae-fa4369c2c3df");
+        Directory.CreateDirectory(snapshotDir);
+        var snapshot = Path.Combine(snapshotDir, "sidebar-list-snapshot.json");
+        File.WriteAllText(snapshot, JsonSerializer.Serialize(new
+        {
+            version = 3, savedAt = 1L,
+            items = new[] { new { id, title = "Old title", kind = "task", state = "idle" } },
+        }));
+        File.SetLastWriteTimeUtc(snapshot, DateTimeOffset.FromUnixTimeMilliseconds(_now - 60_000).UtcDateTime);
+        Write("d-work-titled", id, _now - 10_000,
+            Record("message", "D:/work/titled"),
+            $$"""{"type":"ai-title","aiTitle":"New title","timestamp":2,"cwd":"D:/work/titled"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, pid => pid == 4343, nowMs: _now, titles: true));
+        Assert.Equal("New title", row.Name);
+        Assert.Equal(4343, row.Pid);
+    }
+
+    /// <summary>A chat WorkBuddy titled is still named by its workspace folder when you do not
+    /// share session titles: the title is the chat's own words, generated from your prompts, so it
+    /// must not reach `/api/stream` or `/api/work` on a switch that is off. The rest of the row is
+    /// untouched — the same id, the same state — only the name it carries differs.</summary>
+    [Fact]
+    public void ATitledChatWithTheSwitchOffIsStillNamedByItsFolder()
+    {
+        var id = "77777777-8888-9999-aaaa-bbbbbbbbbbbb";
+        var sessions = Directory.CreateDirectory(Path.Combine(_home, ".workbuddy", "sessions"));
+        File.WriteAllText(Path.Combine(sessions.FullName, "4545.json"),
+            $$"""{"pid":4545,"kind":"interactive","sessionId":"{{id}}","cwd":"D:/work/untitled","startedAt":1,"lastHeartbeat":{{_now}}}""");
+        // both title sources are present and both would answer, so only the switch can keep them out
+        var snapshotDir = Path.Combine(_home, ".workbuddy", "6081763b-0ce3-4c1a-b3ae-fa4369c2c3df");
+        Directory.CreateDirectory(snapshotDir);
+        var snapshot = Path.Combine(snapshotDir, "sidebar-list-snapshot.json");
+        File.WriteAllText(snapshot, JsonSerializer.Serialize(new
+        {
+            version = 3, savedAt = 1L,
+            items = new[] { new { id, title = "Snapshot title", kind = "task", state = "idle" } },
+        }));
+        Write("d-work-untitled", id, _now - 10_000,
+            Record("message", "D:/work/untitled"),
+            $$"""{"type":"ai-title","aiTitle":"Transcript title","timestamp":2,"cwd":"D:/work/untitled"}""");
+
+        // the switch off is the default: no titles argument at all
+        var off = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, pid => pid == 4545, nowMs: _now));
+        Assert.Equal("untitled", off.Name);
+        Assert.Equal("untitled", off.Project);
+        Assert.Equal("workbuddy:" + id, off.Id);
+
+        // and with it on, the chat's own title is what the row carries
+        var on = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, pid => pid == 4545, nowMs: _now, titles: true));
+        Assert.Equal("Transcript title", on.Name);
+        Assert.Equal("Transcript title", on.Project);
+    }
+
+    /// <summary>A transcript row (no status file) with a title is named by it only while titles
+    /// are shared, and by its workspace folder when they are not — the same rule the status row
+    /// follows, on the other reader.</summary>
+    [Fact]
+    public void ATranscriptRowsTitleRidesTheSameSwitch()
+    {
+        var id = "88888888-9999-aaaa-bbbb-cccccccccccc";
+        Write("d-work-tail-title", id, _now - 10 * 60 * 1000,
+            Record("message", "D:/work/tail-title"),
+            $$"""{"type":"ai-title","aiTitle":"Tail title","timestamp":2,"cwd":"D:/work/tail-title"}""");
+
+        var off = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("tail-title", off.Name);
+
+        var on = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now, titles: true));
+        Assert.Equal("Tail title", on.Name);
+    }
+
+    /// <summary>With no transcript title to be found, the status row still falls back to the
+    /// snapshot and then to the folder — the new precedence must not cost those the row's name.</summary>
+    [Fact]
+    public void AStatusRowWithoutATranscriptTitleStillFallsBackToTheSnapshot()
+    {
+        var id = "bbbbbbbb-cccc-dddd-eeee-ffffffffffff";
+        var sessions = Directory.CreateDirectory(Path.Combine(_home, ".workbuddy", "sessions"));
+        File.WriteAllText(Path.Combine(sessions.FullName, "4444.json"),
+            $$"""{"pid":4444,"kind":"interactive","sessionId":"{{id}}","cwd":"D:/work/snapshot","startedAt":1,"lastHeartbeat":{{_now}}}""");
+        var snapshotDir = Path.Combine(_home, ".workbuddy", "6081763b-0ce3-4c1a-b3ae-fa4369c2c3df");
+        Directory.CreateDirectory(snapshotDir);
+        var snapshot = Path.Combine(snapshotDir, "sidebar-list-snapshot.json");
+        File.WriteAllText(snapshot, JsonSerializer.Serialize(new
+        {
+            version = 3, savedAt = 1L,
+            items = new[] { new { id, title = "Snapshot title", kind = "task", state = "idle" } },
+        }));
+        File.SetLastWriteTimeUtc(snapshot, DateTimeOffset.FromUnixTimeMilliseconds(_now - 60_000).UtcDateTime);
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, pid => pid == 4444, nowMs: _now, titles: true));
+        Assert.Equal("Snapshot title", row.Name);
+    }
+
     /// <summary>An old chat is history, not a session: WorkBuddy's projects folder holds hundreds of them, and listing
     /// them all would put a week of finished work on the phone.</summary>
     [Fact]
@@ -300,6 +408,182 @@ public sealed class WorkBuddyTranscriptFallbackTests : IDisposable
         var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
         Assert.Equal("Quarterly report", row.Name);
         Assert.Equal("Quarterly report", row.Project);
+    }
+
+    // ---- the turn's own state, read from the transcript's end ----
+
+    /// <summary>A terminal record at the end (WorkBuddy writes an acp-terminal-state after every
+    /// turn it sees through) is a finished turn: the row reads completed, its Since is the turn's
+    /// end, and the outcome says completed — so a chat that answered ten minutes ago shows what it
+    /// is instead of "working" until its transcript ages out of the window.</summary>
+    [Fact]
+    public void ATranscriptEndingInATerminalRecordReadsCompleted()
+    {
+        var endedAt = _now - 10 * 60 * 1000;
+        Write("d-work-done", "aaaa0000-0000-0000-0000-000000000001", _now - 10 * 60 * 1000,
+            Record("message", "D:/work/done"),
+            """{"type":"message","role":"assistant","status":"completed","timestamp":1,"cwd":"D:/work/done"}""",
+            $$"""{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":{{endedAt}},"cwd":"D:/work/done"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("completed", row.Status);
+        Assert.Equal("completed", row.Outcome);
+        Assert.Equal(endedAt, row.Since);
+    }
+
+    /// <summary>The transcript's <c>timestamp</c> is written in Unix milliseconds, but nothing in
+    /// the record pins the unit, so a transcript whose terminal record carries the same instant in
+    /// <em>seconds</em> must still land the row's age in this window and not in 1970. Read as
+    /// milliseconds, the value is a 1970 date that passes every "not in the future" test, and the
+    /// phone would show a chat as decades stale the moment it answered. The file is written 60 s
+    /// after the finish so that the expected age can only come from scaling the stamp: without it,
+    /// the unscaled value falls outside the window and Since silently falls back to the file's
+    /// write time, and this test would pass with the normalisation removed.</summary>
+    [Fact]
+    public void ASecondsSizedTimestampIsReadAsSecondsNotMilliseconds()
+    {
+        var endedAt = _now - 10 * 60 * 1000;
+        Write("d-work-seconds", "aaaa0000-0000-0000-0000-000000000006", endedAt + 60_000,
+            Record("message", "D:/work/seconds"),
+            $$"""{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":{{endedAt / 1000}},"cwd":"D:/work/seconds"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("completed", row.Status);
+        // the scaled value is the instant the record meant, so the age shown is the finish's age
+        Assert.Equal(endedAt, row.Since);
+    }
+
+    /// <summary>A finish whose stamp falls outside the window the row stands on keeps its word — the
+    /// chat did finish, so it must not go back to reading busy — but the age is not a time this
+    /// transcript can vouch for, so it falls back to the file's own write. An upper bound alone would
+    /// accept a 1970 stamp and show a chat finished decades ago; dropping the finish instead would
+    /// tell the phone a finished chat is still working, the lie this reader exists to stop.</summary>
+    [Fact]
+    public void AFinishOutsideTheWindowKeepsItsStateButNotItsAge()
+    {
+        // the file went quiet ten minutes ago, so it is past the 90 s a live append needs
+        var written = _now - 10 * 60 * 1000;
+        Write("d-work-stale", "aaaa0000-0000-0000-0000-000000000007", written,
+            Record("message", "D:/work/stale"),
+            $$"""{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":{{_now - 5 * 60 * 60 * 1000}},"cwd":"D:/work/stale"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("completed", row.Status);
+        Assert.Equal("completed", row.Outcome);
+        // the stamp cannot stand behind this age, so the file's own write does
+        Assert.Equal(written, row.Since);
+    }
+
+    /// <summary>A turn that died on a provider error leaves no terminal record: its last word is an
+    /// assistant message marked incomplete. That, too, is a finish the row can stand on — a turn
+    /// that cannot go on is not one still working — but it is not the news a turn WorkBuddy saw
+    /// through carries. The status-file path calls this one failed, so this path has to as well:
+    /// a provider error reported as completed gives the phone a success label and rings a finish
+    /// chime for a turn that never answered.</summary>
+    [Fact]
+    public void AnIncompleteAssistantMessageIsAFinishThatFailed()
+    {
+        var endedAt = _now - 10 * 60 * 1000;
+        Write("d-work-died", "aaaa0000-0000-0000-0000-000000000002", endedAt,
+            Record("function_call", "D:/work/died"),
+            $$"""{"type":"message","role":"assistant","status":"incomplete","timestamp":{{endedAt}},"cwd":"D:/work/died"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("failed", row.Status);
+        Assert.Equal("failed", row.Outcome);
+        // the turn that failed is still the turn whose end the row's age is
+        Assert.Equal(endedAt, row.Since);
+    }
+
+    /// <summary>A real WorkBuddy transcript ends a failed turn with an acp-terminal-state whose
+    /// stopReason is "error" (not an incomplete message), and its timestamp is a 13-digit Unix
+    /// millisecond value. That is still a finish, still failed — the status-file path's word —
+    /// and its age is the turn's own end, read in the unit the real record writes.</summary>
+    [Fact]
+    public void ATerminalStateWithErrorStopReasonIsAFinishThatFailed()
+    {
+        var endedAt = _now - 10 * 60 * 1000;
+        Write("d-work-terminal-error", "aaaa0000-0000-0000-0000-000000000003", endedAt,
+            Record("function_call", "D:/work/error"),
+            $$"""{"type":"acp-terminal-state","stopReason":"error","timestamp":{{endedAt}},"cwd":"D:/work/error"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("failed", row.Status);
+        Assert.Equal("failed", row.Outcome);
+        Assert.Equal(endedAt, row.Since);
+    }
+
+    /// <summary>An open tool call at the end is a chat mid-answer, as before: the row stays busy
+    /// with no outcome, terminal or not earlier in the file — the newest turn decides.</summary>
+    [Fact]
+    public void AnOpenToolCallKeepsTheRowBusy()
+    {
+        Write("d-work-open", "aaaa0000-0000-0000-0000-000000000003", _now - 10 * 60 * 1000,
+            Record("message", "D:/work/open"),
+            """{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":5,"cwd":"D:/work/open"}""",
+            Record("user_prompt", "D:/work/open"),
+            Record("function_call", "D:/work/open"));
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("busy", row.Status);
+        Assert.Null(row.Outcome);
+        // the busy row's age is the file's last write, the only time it speaks of
+        Assert.Equal(_now - 10 * 60 * 1000, row.Since);
+    }
+
+    /// <summary>A transcript written seconds ago stays busy whatever its end says: the next
+    /// turn's records may not have been flushed yet, and a finish announced before the file
+    /// settled would ring the panel's chime and go quiet again a frame later.</summary>
+    [Fact]
+    public void AVeryFreshTranscriptStaysBusyEvenWithATerminalRecord()
+    {
+        Write("d-work-fresh", "aaaa0000-0000-0000-0000-000000000004", _now - 5_000,
+            Record("message", "D:/work/fresh"),
+            """{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":5,"cwd":"D:/work/fresh"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("busy", row.Status);
+        Assert.Null(row.Outcome);
+        // the busy row's age is the file's last write, never the terminal record's older time
+        Assert.Equal(_now - 5_000, row.Since);
+    }
+
+    /// <summary>A terminal record older than the bookkeeping write that kept the row busy must not
+    /// lend the row its age: the turn ended ten minutes ago, but the file was written five seconds
+    /// ago, so the chat is busy now and its Since is now — the phone would otherwise show the age
+    /// of an earlier finish while the row reads working.</summary>
+    [Fact]
+    public void ABusyRowTakesItsSinceFromTheLatestWriteNotAnEarlierFinish()
+    {
+        Write("d-work-again", "aaaa0000-0000-0000-0000-000000000005", _now - 5_000,
+            Record("message", "D:/work/again"),
+            $$"""{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":{{_now - 10 * 60 * 1000}},"cwd":"D:/work/again"}""",
+            Record("context_usage", "D:/work/again"));
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("busy", row.Status);
+        Assert.Null(row.Outcome);
+        Assert.Equal(_now - 5_000, row.Since);
+    }
+
+    /// <summary>A terminal whose stamp is a string (WorkBuddy sometimes writes an ISO time where the
+    /// records around it carry a Unix number) still says this turn ended, but gives no time the row
+    /// can stand behind: the row stays busy, with no outcome and the file's own write as its age. The
+    /// reverse scan has to stop at this last word — an older numeric terminal from the previous turn
+    /// must not lend its finish, or a chat that just announced its end reads as long finished.</summary>
+    [Fact]
+    public void ATerminalWithAnUnreadableStampKeepsTheTurnBusy()
+    {
+        var written = _now - 10 * 60 * 1000;
+        Write("d-work-unstamped", "aaaa0000-0000-0000-0000-000000000008", written,
+            $$"""{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":{{_now - 20 * 60 * 1000}},"cwd":"D:/work/unstamped"}""",
+            """{"type":"acp-terminal-state","stopReason":"end_turn","timestamp":"2026-12-09T00:00:00Z","cwd":"D:/work/unstamped"}""");
+
+        var row = Assert.Single(SessionMonitor.ReadWorkBuddy(_home, _ => false, nowMs: _now));
+        Assert.Equal("busy", row.Status);
+        Assert.Null(row.Outcome);
+        // the unusable finish vouches for no age, so the file's write does — not the older terminal
+        Assert.Equal(written, row.Since);
     }
 
     public void Dispose()

@@ -184,10 +184,11 @@ The settings are at <http://127.0.0.1:8765>, on Windows also from the tray icon.
 If another program needs port 8765, choose another one under *Settings › System › Local port*, click **Save**, then
 **Restart to apply**: the settings page then opens at the new address, and the AI agent hooks you installed (Claude
 Code, Codex, Cursor, WorkBuddy, Pi) are moved to it when the agent starts. Hooks in a WSL distro that is not running
-then stay on the old port: start the distro, then restart the agent. Spotify's redirect address contains the
-port, so change it in your Spotify app too. The phones are not affected: over USB the phone keeps its own port 8765,
-and Wi-Fi has its own port. The port must be between 1024 and 65535 and not one browsers refuse to open (such as
-6000), and **Save** refuses a port another program already holds.
+then stay on the old port: start the distro, then restart the agent. The
+[GitHub Copilot CLI bridge](COPILOT-CLI.md#3-connect-it-to-phonebox) is not moved: set its `PHONEBOX_URL` to the new
+address yourself. Spotify's redirect address contains the port, so change it in your Spotify app too. The phones are
+not affected: over USB the phone keeps its own port 8765, and Wi-Fi has its own port. The port must be between 1024 and
+65535 and not one browsers refuse to open (such as 6000), and **Save** refuses a port another program already holds.
 
 Setup does the same: when another program has the saved port, it offers a free one (with `-Yes` / `--yes` it takes
 it), and `-Port <port>` / `--port <port>` saves the one you choose. Running setup again keeps the saved port. The
@@ -323,10 +324,13 @@ PhoneBox reads LibreHardwareMonitor's sensor list from `http://127.0.0.1:8085/da
    up to 30 seconds.
 4. To keep it running: **Options › Start Minimized**, **Minimize To Tray** and **Run On Windows Startup**.
 
-PhoneBox reads NVIDIA cards with `nvidia-smi` as well, one long-running process. If your screens go black for a moment
-while PhoneBox runs (some drivers do that while `nvidia-smi` asks the card), turn off **Read NVIDIA cards with
-nvidia-smi** in the same section: `nvidia-smi` is then never started, and LibreHardwareMonitor, or Windows' own GPU
-counters, supply the GPU readings.
+PhoneBox reads NVIDIA cards with `nvidia-smi` as well, one long-running process, only while a panel shows GPU data (a GPU
+metric or chart, the GPU, Meters or Pet widget on an enabled page). Every `nvidia-smi` query wakes a laptop's discrete GPU,
+so on Linux, where the kernel tells a sleeping GPU from an awake one without waking it, PhoneBox asks only while the GPU is
+awake anyway: after ten seconds at 0 % it stops asking and lets the GPU sleep, and while it sleeps the panel shows it at
+0 %. If your screens go black for a moment while PhoneBox runs (some drivers do that while `nvidia-smi` asks the card),
+turn off **Read NVIDIA cards with nvidia-smi** in the same section: `nvidia-smi` is then never started, and
+LibreHardwareMonitor, or Windows' own GPU counters, supply the GPU readings.
 
 The web server answers on every network the PC is on. If Windows Firewall asks, PhoneBox only needs it on this
 computer, so you can leave the network access unchecked. Menu names are those of recent LibreHardwareMonitor versions

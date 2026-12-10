@@ -538,6 +538,7 @@ function Install-PhoneBox {
                 if ($installed) {
                     Write-Info 'Installed AI agent hooks follow the port when PhoneBox starts. Spotify''s redirect address contains'
                     Write-Info 'the port: if you use Spotify, change it in your Spotify app too.'
+                    Write-Info 'The GitHub Copilot CLI bridge does not follow: set its PHONEBOX_URL yourself (docs/COPILOT-CLI.md).'
                 }
             }
         }
