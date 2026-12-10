@@ -3417,7 +3417,7 @@ $('installApp').onclick = async () => {
 };
 // Settings › Phone connection › Wi-Fi ADB (#1213): pair with Wireless debugging, or connect adb to it. The agent answers
 // with a kind of error, never adb's own text; the fields stay disabled until it answers (it runs one adb at a time).
-const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed', 'identityMismatch'];
+const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed', 'identityMismatch', 'saveFailed'];
 async function wifiAdb(pair) {
   const controls = [...$('wifiAdb').querySelectorAll('input, button')];
   if (controls.some((c) => c.disabled)) return;

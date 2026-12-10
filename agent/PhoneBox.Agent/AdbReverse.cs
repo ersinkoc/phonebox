@@ -49,6 +49,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     // adb serial -> the phone's own serial number (ro.serialno), read once per connection, only while phones are
     // remembered for Wi-Fi ADB (see AdbAutoConnect): it ties a phone's USB and Wi-Fi serials together
     private readonly Dictionary<string, string> _hw = [];
+    // adb serial -> the adb transport id the serial number in _hw was read on: a new connection under the same adb serial
+    // (replugged between two rounds, or another phone given the same Wi-Fi address) gets a new id, and is read again
+    private readonly Dictionary<string, string> _hwTransport = [];
     private volatile IReadOnlyDictionary<string, string> _hwView = new Dictionary<string, string>();
 
     public bool Connected => _devices.Length > 0;
@@ -62,6 +65,25 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     public string[] AllDevices => _all;
     /// <summary>Attached devices that haven't accepted this computer's adb key yet ("unauthorized"), for the settings page.</summary>
     public string[] Unauthorized => _unauthorized;
+
+    /// <summary>
+    /// Whether the agent uses this attached device now, by the same rule as its own round (<see cref="AdbAutoConnect.Choose"/>):
+    /// "Phone to use" naming a remembered phone's serial number, its USB / Wi-Fi choice and its Wi-Fi connection all count.
+    /// For whoever acts on a phone outside the round (installing and updating the app), checked again just before acting.
+    /// </summary>
+    public bool UsesDevice(string serial) => Uses(serial, _all, cfg.Get(), _hwView, auto?.Phones ?? []);
+
+    internal static bool Uses(string serial, string[] all, AgentConfig settings, IReadOnlyDictionary<string, string> hw,
+        IReadOnlyList<RememberedPhone> phones)
+    {
+        if (!all.Contains(serial, StringComparer.Ordinal)) all = [.. all, serial];
+        return AdbAutoConnect.Choose(all, settings, hw, phones).Contains(serial, StringComparer.Ordinal);
+    }
+
+    /// <summary>"Phone to use" names this device: by its adb serial, or by the serial number of the remembered phone it is.</summary>
+    private bool Pinned(AgentConfig c, string device) =>
+        !string.IsNullOrEmpty(c.DeviceSerial) && (c.DeviceSerial == device
+            || (_hwView.TryGetValue(device, out var hw) && hw == c.DeviceSerial && (auto?.Phones.Any(p => p.HwSerial == hw) ?? false)));
 
     /// <summary>The Wi-Fi ADB serials adb has for the phone with this serial number (to disconnect them).</summary>
     internal string[] NetworkSerialsOf(string hwSerial)
@@ -295,6 +317,8 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         // id can come back unchanged: on Android 5 and 6 nothing else would tell that the remembered rule is gone.
         _reverseSet.Clear();
         _transport.Clear();
+        _hw.Clear(); // for the same reason: a phone's serial number is read again on the new server's connection
+        _hwTransport.Clear();
         _setHere.Clear();
         _pending.Clear();
         _restarted = true;
@@ -581,7 +605,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     private bool StandbyOn(string device)
     {
         var c = cfg.Get();
-        return c.Display.Standby != "off" && c.DeviceSerial == device && c.UsesUsbDevice(device);
+        return c.Display.Standby != "off" && Pinned(c, device) && UsesDevice(device);
     }
 
     private async Task ApplyScreenAsync(string device, bool locked, CancellationToken ct)
@@ -1032,20 +1056,37 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     /// </summary>
     private async Task ReadHwSerialsAsync(string adb, string[] devices, CancellationToken ct)
     {
-        foreach (var gone in _hw.Keys.Except(devices).ToList()) _hw.Remove(gone);
-        if (auto?.HasPhones == true)
+        foreach (var gone in _hw.Keys.Except(devices).ToList()) { _hw.Remove(gone); _hwTransport.Remove(gone); }
+        if (auto?.HasPhones == true && devices.Length > 0)
         {
+            // adb serials stay the same across connections (a Wi-Fi address can even pass to another phone): what was read
+            // on an earlier connection is dropped when adb reports another transport id (adb 1.0.40 and later say)
+            var transports = await Transports(adb, ct);
+            DropStaleHw(_hw, _hwTransport, transports);
             foreach (var d in devices.Where(d => !_hw.ContainsKey(d)))
             {
                 try
                 {
                     var serial = (await Adb(adb, ["-s", d, "shell", "getprop", "ro.serialno"], ct, anyExit: true)).Trim();
-                    if (AdbAutoConnect.IsHwSerial(serial)) _hw[d] = serial;
+                    if (!AdbAutoConnect.IsHwSerial(serial)) continue;
+                    _hw[d] = serial;
+                    if (transports.TryGetValue(d, out var id)) _hwTransport[d] = id;
                 }
                 catch (Exception ex) when (ex is IOException or TimeoutException) { }
             }
         }
         _hwView = new Dictionary<string, string>(_hw);
+    }
+
+    /// <summary>Drops the serial numbers read on an earlier connection than the one adb now reports for the same adb serial.</summary>
+    internal static void DropStaleHw(Dictionary<string, string> hw, Dictionary<string, string> readOn, IReadOnlyDictionary<string, string> transports)
+    {
+        foreach (var (serial, then) in readOn.ToList())
+            if (transports.TryGetValue(serial, out var now) && now != then)
+            {
+                hw.Remove(serial);
+                readOn.Remove(serial);
+            }
     }
 
     private void Report(string state)

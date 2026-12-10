@@ -305,14 +305,14 @@ public sealed class AdbAutoConnectTests : IDisposable
         var auto = Make();
         auto.Remember(Hw, null, Home);
         _phones[Home] = Hw;
-        Assert.True(auto.Update(Hw, autoConnect: false, prefer: null));
+        Assert.Equal(AdbAutoConnect.ChangeResult.Done, auto.Update(Hw, autoConnect: false, prefer: null));
         await Round(auto);
         Assert.Empty(Connects);
         Assert.False(Assert.Single(Make().Phones).AutoConnect); // saved
-        Assert.True(auto.Update(Hw, autoConnect: true, prefer: null));
+        Assert.Equal(AdbAutoConnect.ChangeResult.Done, auto.Update(Hw, autoConnect: true, prefer: null));
         await Round(auto);
         Assert.Single(Connects);
-        Assert.False(auto.Update("NOTREMEMBERED", true, null));
+        Assert.Equal(AdbAutoConnect.ChangeResult.NotRemembered, auto.Update("NOTREMEMBERED", true, null));
     }
 
     [Fact]
@@ -323,7 +323,7 @@ public sealed class AdbAutoConnectTests : IDisposable
         _hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         auto.Tick("adb", [], new Dictionary<string, string>(), default);
         await WaitFor(() => Connects.Length == 1);
-        Assert.True(auto.Forget(Hw));
+        Assert.Equal(AdbAutoConnect.ChangeResult.Done, auto.Forget(Hw));
         await auto.Settled();
         Assert.Equal(1, WifiAdb.Gate.CurrentCount);
         _hold = null;
@@ -332,7 +332,25 @@ public sealed class AdbAutoConnectTests : IDisposable
         Assert.Single(Connects);
         Assert.Empty(auto.Phones);
         Assert.Empty(Make().Phones);
-        Assert.False(auto.Forget(Hw));
+        Assert.Equal(AdbAutoConnect.ChangeResult.NotRemembered, auto.Forget(Hw));
+    }
+
+    [Fact]
+    public async Task AForgetOrChangeThatCannotBeSavedChangesNothingAndSaysSo()
+    {
+        var auto = Make();
+        auto.Remember(Hw, null, Home);
+        _phones[Home] = Hw;
+        // the file can't be written: a folder stands where it goes
+        File.Delete(auto.StorePath);
+        Directory.CreateDirectory(auto.StorePath);
+        Assert.Equal(AdbAutoConnect.ChangeResult.SaveFailed, auto.Forget(Hw));
+        Assert.Equal(AdbAutoConnect.ChangeResult.SaveFailed, auto.Update(Hw, autoConnect: false, prefer: "usb"));
+        var phone = Assert.Single(auto.Phones); // still remembered, unchanged, and still reconnected
+        Assert.True(phone.AutoConnect);
+        Assert.Equal("auto", phone.Prefer);
+        await Round(auto);
+        Assert.Single(Connects);
     }
 
     [Fact]
@@ -464,6 +482,50 @@ public sealed class AdbAutoConnectTests : IDisposable
         Assert.Equal([moved], AdbAutoConnect.Choose([moved, "OTHER"], new AgentConfig { DeviceSerial = Hw }, hw, [Phone()]));
         Assert.Equal(["OTHER"], AdbAutoConnect.Choose([moved, "OTHER"], new AgentConfig { DeviceSerial = "OTHER" }, hw, [Phone()]));
         Assert.Empty(AdbAutoConnect.Choose([moved], new AgentConfig { IgnoredDeviceSerials = [moved] }, hw, [Phone()]));
+    }
+
+    [Fact]
+    public void ATransportThatCannotBeUsedLeavesThePhonesOtherOne()
+    {
+        // the USB serial is ignored: its Wi-Fi connection is used, not pushed aside by a cable the agent leaves alone
+        Assert.Equal([Home], AdbAutoConnect.Choose([Hw, Home], new AgentConfig { IgnoredDeviceSerials = [Hw] }, BothWays, [Phone()]));
+        // Wi-Fi preferred, but "Phone to use" names the USB adb serial (one that isn't the serial number, which would
+        // follow the phone onto Wi-Fi): USB, since the Wi-Fi connection is out
+        const string usb = "USB-0042";
+        var split = new Dictionary<string, string> { [usb] = Hw, [Home] = Hw };
+        Assert.Equal([usb], AdbAutoConnect.Choose([usb, Home], new AgentConfig { DeviceSerial = usb }, split, [Phone("wifi")]));
+        // the ignored one of two Wi-Fi serials is never the one picked
+        const string mdns = "adb-R58M12345-AbCdEf._adb-tls-connect._tcp";
+        var hw = new Dictionary<string, string> { [mdns] = Hw, [Home] = Hw };
+        Assert.Equal([mdns], AdbAutoConnect.Choose([mdns, Home], new AgentConfig { IgnoredDeviceSerials = [Home] }, hw, [Phone()]));
+    }
+
+    [Fact]
+    public void AppInstallsAndUpdatesUseTheSameChoiceAsTheRound()
+    {
+        // a remembered phone's Wi-Fi connection with "all phones", and "Phone to use" naming its serial number: both used
+        Assert.True(AdbReverse.Uses(Home, [Home], new AgentConfig(), BothWays, [Phone()]));
+        Assert.True(AdbReverse.Uses(Home, [Home], new AgentConfig { DeviceSerial = Hw }, BothWays, [Phone()]));
+        Assert.False(new AgentConfig().UsesUsbDevice(Home)); // what the updater asked before
+        // the transport the USB / Wi-Fi choice leaves out is not installed to either
+        Assert.False(AdbReverse.Uses(Home, [Hw, Home], new AgentConfig(), BothWays, [Phone("usb")]));
+        // nothing remembered: as before
+        Assert.Equal(new AgentConfig().UsesUsbDevice("USB1"), AdbReverse.Uses("USB1", [], new AgentConfig(), new Dictionary<string, string>(), []));
+        Assert.False(AdbReverse.Uses(Home, [Home], new AgentConfig(), new Dictionary<string, string>(), []));
+    }
+
+    [Fact]
+    public void ASerialNumberReadOnAnEarlierConnectionIsReadAgain()
+    {
+        var hw = new Dictionary<string, string> { [Home] = Hw, ["USB1"] = "USB1" };
+        var readOn = new Dictionary<string, string> { [Home] = "3", ["USB1"] = "4" };
+        // the Wi-Fi address now belongs to another connection (another phone, or the same one connected again)
+        AdbReverse.DropStaleHw(hw, readOn, new Dictionary<string, string> { [Home] = "7", ["USB1"] = "4" });
+        Assert.Equal(["USB1"], hw.Keys);
+        Assert.Equal(["USB1"], readOn.Keys);
+        // adb that doesn't report transport ids: kept
+        AdbReverse.DropStaleHw(hw, readOn, new Dictionary<string, string>());
+        Assert.Equal(["USB1"], hw.Keys);
     }
 
     [Fact]

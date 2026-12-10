@@ -84,12 +84,18 @@ public sealed partial class AdbAutoConnect
         }
     }
 
-    private void Save()
+    /// <summary>Writes <paramref name="phones"/> to the file; false (and logged) when that failed.</summary>
+    private bool Save(List<RememberedPhone>? phones = null)
     {
-        try { AppPaths.WriteAllTextPrivate(StorePath, JsonSerializer.Serialize(_phones, ConfigStore.WriteOpts)); }
+        try
+        {
+            AppPaths.WriteAllTextPrivate(StorePath, JsonSerializer.Serialize(phones ?? _phones, ConfigStore.WriteOpts));
+            return true;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log.LogWarning("Wi-Fi ADB: could not save the remembered phones ({Message})", ex.Message);
+            return false;
         }
     }
 
@@ -140,37 +146,50 @@ public sealed partial class AdbAutoConnect
         _log.LogInformation("Wi-Fi ADB: remembered {Name} at {Address}", Clip(name) ?? hwSerial, address);
     }
 
-    /// <summary>Settings › Phone connection: the phone's own switch and its USB / Wi-Fi choice. False when it isn't remembered.</summary>
-    internal bool Update(string hwSerial, bool? autoConnect, string? prefer)
+    internal enum ChangeResult { Done, NotRemembered, SaveFailed }
+
+    /// <summary>
+    /// Settings › Phone connection: the phone's own switch and its USB / Wi-Fi choice. Applied only once saved, so what the
+    /// page shows is what the next start uses.
+    /// </summary>
+    internal ChangeResult Update(string hwSerial, bool? autoConnect, string? prefer)
     {
         lock (_lock)
         {
             var i = _phones.FindIndex(p => p.HwSerial == hwSerial);
-            if (i < 0) return false;
+            if (i < 0) return ChangeResult.NotRemembered;
             var p = _phones[i];
-            _phones[i] = p with { AutoConnect = autoConnect ?? p.AutoConnect, Prefer = prefer is null ? p.Prefer : NormalizePrefer(prefer) };
+            var changed = _phones.ToList();
+            changed[i] = p with { AutoConnect = autoConnect ?? p.AutoConnect, Prefer = prefer is null ? p.Prefer : NormalizePrefer(prefer) };
+            if (!Save(changed)) return ChangeResult.SaveFailed;
+            _phones[i] = changed[i];
             var live = LiveOf(hwSerial);
             // a change is a fresh start: no waiting out an earlier failure, and a Disconnect is over
             live.Suppressed = false;
             live.Failures = 0;
             live.NextAt = 0;
             if (_phones[i].AutoConnect == false) CancelLocked(live);
-            Save();
-            return true;
+            return ChangeResult.Done;
         }
     }
 
-    /// <summary>Forgets the phone: no more retries, and its pending one is cancelled. False when it wasn't remembered.</summary>
-    internal bool Forget(string hwSerial)
+    /// <summary>
+    /// Forgets the phone: no more retries, and its pending one is cancelled. Only once the file no longer lists it: a
+    /// Forget that could not be saved would bring the phone back at the next start, so it changes nothing and says so.
+    /// </summary>
+    internal ChangeResult Forget(string hwSerial)
     {
         lock (_lock)
         {
-            if (_phones.RemoveAll(p => p.HwSerial == hwSerial) == 0) return false;
+            if (!_phones.Any(p => p.HwSerial == hwSerial)) return ChangeResult.NotRemembered;
+            var rest = _phones.Where(p => p.HwSerial != hwSerial).ToList();
+            if (!Save(rest)) return ChangeResult.SaveFailed;
+            _phones.Clear();
+            _phones.AddRange(rest);
             if (_live.Remove(hwSerial, out var live)) CancelLocked(live);
-            Save();
         }
         _log.LogInformation("Wi-Fi ADB: forgot {Serial}", hwSerial);
-        return true;
+        return ChangeResult.Done;
     }
 
     /// <summary>
@@ -498,16 +517,20 @@ public sealed partial class AdbAutoConnect
         RememberedPhone? PhoneOf(string serial) =>
             HwOf(serial) is { } h ? phones.FirstOrDefault(p => p.HwSerial == h)
             : AgentConfig.IsNetworkSerial(serial) ? null : phones.FirstOrDefault(p => p.HwSerial == serial);
+        var pinned = settings.DeviceSerial;
+        // a transport that is ignored, or that "Phone to use" leaves out, is never used, so it must not push the phone's
+        // other transport aside either: only the eligible ones are ranked
+        bool Eligible(string serial, RememberedPhone phone) =>
+            !settings.IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal)
+            && (string.IsNullOrEmpty(pinned) || pinned == serial || pinned == phone.HwSerial);
         var chosen = new List<string>();
         foreach (var d in devices)
         {
             var phone = PhoneOf(d);
             if (phone is null) { if (settings.UsesUsbDevice(d)) chosen.Add(d); continue; }
-            if (settings.IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)) continue;
-            var pinned = settings.DeviceSerial;
-            if (!string.IsNullOrEmpty(pinned) && pinned != d && pinned != phone.HwSerial) continue;
+            if (!Eligible(d, phone)) continue;
             var net = AgentConfig.IsNetworkSerial(d);
-            var same = devices.Where(x => x != d && PhoneOf(x)?.HwSerial == phone.HwSerial).ToArray();
+            var same = devices.Where(x => x != d && PhoneOf(x)?.HwSerial == phone.HwSerial && Eligible(x, phone)).ToArray();
             var usbToo = same.Any(x => !AgentConfig.IsNetworkSerial(x));
             var wifiToo = same.Any(AgentConfig.IsNetworkSerial);
             if (net && (phone.Prefer == "usb" || (phone.Prefer == "auto" && usbToo))) continue;
@@ -515,7 +538,7 @@ public sealed partial class AdbAutoConnect
             // adb may list one Wi-Fi connection twice (by address and by its mDNS name): the remembered address, else the first
             if (net)
             {
-                var nets = devices.Where(x => AgentConfig.IsNetworkSerial(x) && PhoneOf(x)?.HwSerial == phone.HwSerial).ToArray();
+                var nets = devices.Where(x => AgentConfig.IsNetworkSerial(x) && PhoneOf(x)?.HwSerial == phone.HwSerial && Eligible(x, phone)).ToArray();
                 if (d != (nets.Contains(phone.Endpoint) ? phone.Endpoint : nets[0])) continue;
             }
             chosen.Add(d);

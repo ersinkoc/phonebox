@@ -40,6 +40,7 @@ internal static partial class WifiAdb
         ["pairFailed"] = "ADB pairing failed. Open a new pairing code on the phone and check the pairing port.",
         ["connectFailed"] = "ADB connection failed. Check the address and port on the main Wireless debugging screen.",
         ["identityMismatch"] = "Another device answered at the remembered address. Connect to the phone again.",
+        ["saveFailed"] = "The change could not be saved, so nothing changed. Check that the PhoneBox settings folder can be written.",
     };
 
     /// <summary>
@@ -59,9 +60,9 @@ internal static partial class WifiAdb
             Answer(await RunAsync(cfg, request, pair: false, logs.CreateLogger("PhoneBox.Agent.WifiAdb"), ct, auto)));
         // the remembered phones (Settings › Phone connection): local only too, like the two above
         app.MapPost("/api/adb/wifi/phone", ([FromServices] AdbAutoConnect? auto, PhoneRequest request) =>
-            request.HwSerial is { } hw && auto?.Update(hw, request.AutoConnect, request.Prefer) == true ? Results.Ok(new { ok = true }) : Results.NotFound());
+            Changed(auto is not null && request.HwSerial is { } hw ? auto.Update(hw, request.AutoConnect, request.Prefer) : AdbAutoConnect.ChangeResult.NotRemembered));
         app.MapPost("/api/adb/wifi/forget", ([FromServices] AdbAutoConnect? auto, PhoneRequest request) =>
-            request.HwSerial is { } hw && auto?.Forget(hw) == true ? Results.Ok(new { ok = true }) : Results.NotFound());
+            Changed(auto is not null && request.HwSerial is { } hw ? auto.Forget(hw) : AdbAutoConnect.ChangeResult.NotRemembered));
         app.MapPost("/api/adb/wifi/disconnect", async (ConfigStore cfg, [FromServices] AdbAutoConnect? auto, [FromServices] AdbReverse? adb,
             PhoneRequest request, CancellationToken ct) =>
         {
@@ -71,6 +72,15 @@ internal static partial class WifiAdb
             return await auto.DisconnectAsync(hw, exe, adb?.NetworkSerialsOf(hw) ?? [], ct) ? Results.Ok(new { ok = true }) : Results.NotFound();
         });
     }
+
+    /// <summary>A failed save is an error the page shows, never an "ok" for a change that the next start would undo.</summary>
+    private static IResult Changed(AdbAutoConnect.ChangeResult result) => result switch
+    {
+        AdbAutoConnect.ChangeResult.Done => Results.Ok(new { ok = true }),
+        AdbAutoConnect.ChangeResult.SaveFailed => Results.Json(new { ok = false, errorKind = "saveFailed", error = Messages["saveFailed"] },
+            statusCode: StatusCodes.Status500InternalServerError),
+        _ => Results.NotFound(),
+    };
 
     private static IResult Answer(Outcome outcome) => outcome.Ok
         ? Results.Ok(new { ok = true })

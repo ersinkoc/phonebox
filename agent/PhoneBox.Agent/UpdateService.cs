@@ -83,7 +83,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     /// <summary>A phone whose app update to the latest release failed has not had a successful retry yet.</summary>
     private bool PhoneRetryPending => _latest?.Version is { } latest && _phoneRetryFor == latest
-        && _phoneRetry.Any(cfg.Get().UsesUsbDevice);
+        && _phoneRetry.Any(adb.UsesDevice);
 
     public UpdateStatus Status(bool includeAndroid = true)
     {
@@ -224,7 +224,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// </summary>
     public async Task<string?> InstallAppAsync(CancellationToken ct = default)
     {
-        var targets = adb.MissingApp.Where(cfg.Get().UsesUsbDevice).ToArray();
+        var targets = adb.MissingApp.Where(adb.UsesDevice).ToArray();
         if (targets.Length == 0) return "no connected phone is missing the app";
         if (!await _gate.WaitAsync(0, ct)) return "an update is already running";
         try
@@ -240,7 +240,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             {
                 try
                 {
-                    if (!cfg.Get().UsesUsbDevice(serial)) continue;
+                    if (!adb.UsesDevice(serial)) continue;
                     attempted = true;
                     // for the user on the screen only, not every user and profile on the phone (#960)
                     if (await ForegroundUserAsync(adbExe, serial, ct) is not { } user)
@@ -436,7 +436,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
         foreach (var serial in targets)
         {
-            if (!cfg.Get().UsesUsbDevice(serial)) continue;
+            if (!adb.UsesDevice(serial)) continue;
             string output;
             try
             {
@@ -444,7 +444,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 // Only for the user on the screen: an app in Dual Messenger or Secure Folder alone is left alone (#960).
                 var user = await ForegroundUserAsync(adbExe, serial, ct);
                 var dump = user is null ? "" : await InstalledDumpAsync(adbExe, serial, ct);
-                if (!cfg.Get().UsesUsbDevice(serial)) continue;
+                if (!adb.UsesDevice(serial)) continue;
                 var installed = user is { } u ? AppInstalledFor(dump, u) : null;
                 // no answer from the phone: not installed on a guess, and it stays pending, so the next round asks again
                 if (installed is null)
