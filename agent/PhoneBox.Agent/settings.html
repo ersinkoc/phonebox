@@ -1242,6 +1242,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="claude.replyOnStop"> <span data-i18n="s.claude.replyOnStop">Reply from the phone when Claude Code finishes a turn. A reply is an instruction Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal. The session waits until you answer, tap Done or the time runs out.</span></label>
         <label class="check"><input type="checkbox" data-bind="claude.answerQuestions"> <span data-i18n="s.claude.answerQuestions">Answer Claude Code's questions on the phone: a question with one set of choices shows them as buttons, and your pick goes back to Claude Code. Other questions are answered on the PC.</span></label>
         <label class="check" id="claudeTypedAnswers" hidden><input type="checkbox" data-bind="claude.typedAnswers"> <span data-i18n="s.claude.typedAnswers">Also type your own answer on the phone. A typed answer is text Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal.</span></label>
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px" data-i18n="s.pet.hook">Pet widget</b><button class="btn" id="petHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="petHookState"></span></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pet.hookHint">Lets the Pet widget react to what Claude Code does (reading, editing, running tests…). Claude Code then runs one short extra command for each tool it uses; the agent reads it on this computer only to pick that state and keeps nothing of it. Off until you install it.</p>
         <div class="row" style="margin:14px 0 8px"><b style="min-width:92px" data-i18n="s.approvals.cursor">Cursor</b><button class="btn" id="cursorHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="cursorHookState"></span></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.cursor.approvalsHint">Cursor's hook runs before every shell command and MCP tool call of its agent, also the ones it would run by itself. While a phone is connected, each one waits for Allow or Deny there; without a phone, or with no answer, Cursor goes on as usual. With "Also watch Cursor in WSL" on, the hook is installed in the running distros too (projects opened over Remote - WSL run their hooks there).</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cursor.phoneApprovals" aria-labelledby="cursorAskOnPhoneLabel"><span></span></label> <span id="cursorAskOnPhoneLabel" data-i18n="s.cursor.askOnPhone">Ask on the phone for Cursor</span></div>
@@ -1382,6 +1384,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
       </div>
+      <div class="card" data-area="system">
+        <h3 data-i18n="s.localPort.title">Local port</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.localPort.lead">The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. The GitHub Copilot CLI bridge does not: set its PHONEBOX_URL to the new address yourself. Spotify's redirect address contains the port: change it in your Spotify app too. Phones are not affected. A WSL distro that is not running keeps its hooks on the old port: start it, then restart the agent.</p>
+        <div class="grid2">
+          <div class="field"><label for="localPort" data-i18n="s.wifi.port">Port</label><input type="number" id="localPort" min="1024" max="65535" data-bind="port" data-type="int"></div>
+        </div>
+      </div>
       <div class="card" data-status="updates.auto" data-area="system">
         <h3 data-i18n="s.updates.title">Updates</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
@@ -1477,6 +1486,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
 <script src="../panel/locale-zz-microphone-mute.js"></script>
+<script src="../panel/locale-zz-discord-bar.js"></script>
 <script src="../panel/locale-zz-pet.js"></script>
 <script src="../panel/locale-zz-spotify.js"></script>
 <script src="../panel/locale-zz-phone-oled.js"></script>
@@ -2296,6 +2306,15 @@ function sendPreview() {
     if (page.photoBg?.source === 'image' && known.has(page.id) && pagePictureStale(page.id)) refreshPagePicture(page.id);
     const shown = pagePics.get(page.id)?.shown;
     if (shown) page.pictureRev = shown; else delete page.pictureRev;
+  }
+  // and each key's picture the same way (the agent adds iconRev and iconUpload for the phone): without them the
+  // preview's keys keep their emoji while the phone shows the picture. A key added since the last save has none yet.
+  // none yet, stale after an upload, or a failed one due for another try: the answer sends the preview again
+  if (deckUploadsRetry && Date.now() >= deckUploadsRetry) deckUploads = null;
+  if (!deckUploads) deckUploadsKnown();
+  for (const s of config.shortcuts || []) {
+    const pic = deckIcons?.get(s.id);
+    if (pic?.rev != null) { s.iconRev = pic.rev; s.iconUpload = pic.upload; }
   }
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
@@ -4988,7 +5007,14 @@ const deckPics = new Map(); // id -> { url } once it arrived, absent while in fl
 // Which shortcuts have an upload, from the agent's own answer (/api/config's iconUpload, the fact the phone's own keys
 // read): a shortcut without one is not asked for at all, so the browser logs no 404 for it on every load, save, Revert
 // and Apply JSON. Kept with the pictures, and dropped with them when the settings are re-read.
-let deckUploads = null; // promise of a Map id -> bool; undefined when the agent could not say, and every card asks
+let deckUploads = null; // promise of a Map id -> { upload, rev }; undefined when the agent could not say, and every card asks
+// The same Map once it arrived, for the live preview, which is sent at once and cannot wait for it. Kept when the list
+// goes stale (an upload changed) until the next answer replaces it, so the preview's keys don't flash back to emoji.
+let deckIcons = null;
+// When a list the agent could not give (an error, a timeout) may be asked for again; 0 while the last one arrived. The
+// preview asks again only after this, so an agent that keeps failing is not asked on every edit.
+let deckUploadsRetry = 0;
+const DECK_UPLOADS_RETRY_MS = 10000;
 function forgetDeckPics() {
   for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
   deckPics.clear();
@@ -5002,14 +5028,23 @@ function forgetDeckPic(id) {
 }
 /** The agent's shortcuts that have an upload, asked for once per settings read. */
 function deckUploadsKnown() {
-  deckUploads ??= fetch('/api/config')
+  if (deckUploads) return deckUploads;
+  deckUploadsRetry = 0;
+  deckUploads = fetch('/api/config')
     .then(async (res) => {
       if (!res.ok) return undefined;
       const j = await res.json().catch(() => null);
       const list = j?.config?.shortcuts;
-      return Array.isArray(list) ? new Map(list.map((x) => [x.id, x.iconUpload === true])) : undefined;
+      return Array.isArray(list) ? new Map(list.map((x) => [x.id, { upload: x.iconUpload === true, rev: x.iconRev ?? null }])) : undefined;
     })
     .catch(() => undefined);
+  const asked = deckUploads; // once per request: every card asks for the list
+  asked.then((icons) => {
+    if (deckUploads !== asked) return; // a newer answer is on its way
+    if (!icons) { deckUploadsRetry = Date.now() + DECK_UPLOADS_RETRY_MS; return; } // kept: the grid asks each card
+    deckIcons = icons;
+    queuePreview();
+  });
   return deckUploads;
 }
 /** Puts a card's uploaded picture in place, and the emoji back when the browser cannot decode what the agent sent: a
@@ -5044,7 +5079,7 @@ function paintDeckIcon(ki, s) {
   // the browser logs it, on every render. An agent that cannot say leaves the grid asking as it did before.
   deckUploadsKnown().then((uploads) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (uploads?.get(s.id) === false) { deckPics.set(s.id, { none: true }); return; }
+    if (uploads?.get(s.id)?.upload === false) { deckPics.set(s.id, { none: true }); return; }
     // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
     return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
       if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
@@ -6090,22 +6125,23 @@ async function loadInfo() {
       : tc('No LAN or Tailscale address found');
     lanInfo = lan;
     renderLanStatus();
-    $('restartBtn').hidden = !lan.restartNeeded;
+    $('restartBtn').hidden = !lan.restartNeeded && !lan.localPortRestart;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
-    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
+    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook, petHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
       fetch('/api/cursor/hook').then((r) => r.json()),
       fetch('/api/workbuddy/hook').then((r) => r.json()),
       fetch('/api/pi/hook').then((r) => r.json()),
+      fetch('/api/pet/hook').then((r) => r.json()),
     ]);
     // Cursor's hook can sit in several places (Windows and each running WSL distro): list the ones that have it
     cursorHook.path = (cursorHook.paths || []).filter((p) => p.installed).map((p) => p.path).join(', ');
     renderClaudeHookTargets(claudeHook.paths || []);
     // with other accounts, "Installed in" names the files that have it, like Cursor's
     if ((claudeHook.paths || []).length > 1) claudeHook.path = claudeHook.paths.filter((p) => p.installed).map((p) => p.path).join(', ');
-    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook]]) {
+    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook], ['pet', petHook]]) {
       $(`${name}HookState`).textContent = hk.installed ? t('s.claude.installedIn', { path: hk.path }) : t('s.claude.notInstalled');
       const btn = $(`${name}HookBtn`);
       btn.dataset.i18n = hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
@@ -6417,16 +6453,30 @@ $('lanRegen').onclick = () => {
 };
 $('restartBtn').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  // asked now: the status on the page can be from before the last save. Without an answer the agent is not restarted:
+  // the page would not know whether it comes back at another port, and would wait for it at the wrong address
+  let moved;
+  try {
+    const r = await fetch('/api/lan', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    moved = (await r.json()).localPortRestart;
+  } catch (_) { toast(t('s.js.couldNotRun'), true); return; }
   toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
   const started = Date.now();
+  // a new local port: the agent comes back at another address, another origin, so only whether it answers is asked
+  // (the save refused a port another program held)
+  const next = moved ? `${location.protocol}//${location.hostname}:${moved}/` : null;
   const wait = async () => {
-    try { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    try {
+      if (next) { await fetch(next + 'api/info', { mode: 'no-cors', cache: 'no-store' }); location.href = next; }
+      else { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    }
     catch (_) { if (Date.now() - started < 30000) setTimeout(wait, 1000); else toast(t('s.js.agentGone'), true); }
   };
   setTimeout(wait, 1500);
 };
-for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
+for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi', 'pet']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
@@ -6434,7 +6484,7 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
   const successKey = remove ? 's.approvals.hookRemoved' : name === 'codex' ? 's.approvals.codexHookInstalled' : 's.approvals.hookInstalled';
-  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi' }[name] || 'Claude Code' }))
+  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi', pet: t('s.pet.hook') }[name] || 'Claude Code' }))
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };

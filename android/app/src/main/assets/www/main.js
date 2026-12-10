@@ -122,6 +122,7 @@ let configRequest = 0;
 let appliedConfigRequest = 0;
 let writeBarrier = 0; // config reads numbered below this started before the panel's own last write
 export let online = null;
+let offlineGeneration = 0;
 export let lastTouch = Date.now();
 export let lastUserTouch = 0;     // last real touch or key (rules wait a while after it)
 let lastFrameTouch = 0;           // Custom HTML touches also pause rotation, but don't defer rule switches
@@ -189,11 +190,16 @@ export async function safeFetch(url, opts = {}) {
 
 export async function api(path, method = 'GET', timeout = 2500) {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), timeout);
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body
   // that started arriving can leave the read pending after the signal fires, and a caller waiting on it never
   // reaches its own finally - that is what left the approval poll switched off for good.
-  const deadline = new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), timeout));
+  let timer;
+  const deadline = new Promise((_, fail) => {
+    timer = setTimeout(() => {
+      ctl.abort();
+      fail(new DOMException('timeout', 'AbortError'));
+    }, timeout);
+  });
   try {
     const work = (async () => {
       // the app's bridge waits as long as this call does (X-PhoneBox-Timeout), not its own 4 s (#720)
@@ -204,9 +210,8 @@ export async function api(path, method = 'GET', timeout = 2500) {
       // sent its headers and then stalled hold the caller for good, past its own deadline.
       return ct.includes('json') ? await r.json() : await r.text();
     })();
-    work.catch(() => {}); // whichever side loses the race must not surface as an unhandled rejection
     return await Promise.race([work, deadline]);
-  } finally { clearTimeout(t); }
+  } finally { clearTimeout(timer); }
 }
 
 export const haptic = () => { try { bridge && bridge.haptic(); } catch (_) {} };
@@ -1163,6 +1168,7 @@ function holdToRun(b, id) {
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or
  *  upload) and name; the key's own picture is taken off. Shown with the key's own shortcut it restores the key's face. */
 export function setKeyFace(b, s, cover = false) {
+  b._shortcutIconAttempt = null;
   b.dataset.face = s.id === b.dataset.id ? '' : s.id;
   b.querySelectorAll('.k-bg, .k-shade').forEach((n) => n.remove());
   b.classList.remove('k-cover', ...ICON_SIZE_CLASSES);
@@ -1180,29 +1186,67 @@ export function setKeyFace(b, s, cover = false) {
  *  with it. `upload`: the picture the agent serves is an upload, so the key's icon size applies to it (k-icon-up); a
  *  program's own icon is not resized. */
 function applyShortcutIcon(b, icon, id, rev, cover, upload) {
-  // a picture that arrives after the key changed face (a cycle key) is not the face any more: it is dropped
-  const current = () => (b.dataset.face || b.dataset.id) === id;
-  // the revision is part of the address (#1346): the WebView keeps every picture it decoded by its address for as long
-  // as the panel is open, without asking the agent again, so an upload replaced or removed on the computer would
-  // otherwise keep showing until the panel reloads. The agent ignores the parameter.
+  const request = appliedConfigRequest;
+  const offlineAtStart = online === false;
+  const offlineGenerationAtStart = offlineGeneration;
+  const attempt = { retry: null };
+  b._shortcutIconAttempt = attempt;
+  const current = () => b._shortcutIconAttempt === attempt;
+  const canRetry = () => b.isConnected && appliedConfigRequest > request;
+  const retry = () => applyShortcutIcon(b, icon, id, rev, cover, upload);
+  const interrupted = () => offlineAtStart || offlineGeneration !== offlineGenerationAtStart;
+  let failedBeforeState = false;
+  const retryAfterInterruption = () => {
+    // A request started offline may finish after the reconnect's settings read has already succeeded.
+    if (interrupted() && canRetry()) {
+      retry();
+      return true;
+    }
+    if (interrupted() || failedBeforeState) {
+      attempt.retry = () => {
+        // Keep a failed startup image eligible until the first state confirms whether there was an outage.
+        if (interrupted()) retry();
+        else if (online === true) attempt.retry = null;
+      };
+    }
+    return false;
+  };
+  // The WebView keeps decoded pictures by URL (#1346). The revision changes when settings replace or remove the picture.
   const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}&v=${encodeURIComponent(String(rev))}`;
-  const img = new Image();
-  if (cover) {
-    // the upload only: if it was removed since the config was read, the key falls back to the centred icon (the
-    // program's own, or the emoji) instead of the agent's next choice stretched across it
+  const load = (asCover) => {
+    const img = new Image();
     img.onload = () => {
       if (!current()) return;
-      img.className = 'k-bg';
-      img.alt = '';
-      b.prepend(img, h('span', 'k-shade'));
-      b.classList.add('k-cover');
+      // The fallback may finish after reconnect made the uploaded cover available again.
+      if (cover && !asCover && retryAfterInterruption()) return;
+      if (asCover) {
+        img.className = 'k-bg';
+        img.alt = '';
+        b.prepend(img, h('span', 'k-shade'));
+        b.classList.add('k-cover');
+      } else {
+        icon.replaceChildren(img);
+        icon.classList.add('k-icon-img');
+        icon.classList.toggle('k-icon-up', !cover && upload === true);
+      }
     };
-    img.onerror = () => applyShortcutIcon(b, icon, id, rev, false, false); // the upload is gone: what is served now is not one
-    img.src = url + '&upload=true'; // "true", not "1": the agent binds it as a bool and answers 400 to "1"
-    return;
-  }
-  img.onload = () => { if (!current()) return; icon.replaceChildren(img); icon.classList.add('k-icon-img'); icon.classList.toggle('k-icon-up', upload === true); };
-  img.src = url;
+    img.onerror = () => {
+      if (!current()) return;
+      if (online === null) failedBeforeState = true;
+      if (asCover) {
+        if (interrupted() && canRetry()) {
+          retry();
+          return;
+        }
+        // If the upload was removed after the config was read, the program icon must stay centred.
+        load(false);
+        return;
+      }
+      retryAfterInterruption();
+    };
+    img.src = url + (asCover ? '&upload=true' : '');
+  };
+  load(cover);
 }
 
 // ---------------------------------------------------------------- media (shared state, any number of widgets)
@@ -3869,6 +3913,55 @@ window.onAndroidSensor = (kind, value) => {
   }
 };
 
+// ---------------------------------------------------------------- collapsed cards (older WebViews)
+// Chromium 119 in an Android 7 tablet's WebView can lose the layout of a card's content when a tap re-renders it (the
+// first tap on a Discord or OBS card after the panel loads): everything inside then measures 0 x 0 and the card is
+// drawn empty while its buttons still answer taps. Reading offsetHeight does not bring it back; hiding the card for one
+// synchronous layout does. So the tapped card is measured before the tap and, for a few seconds after it, again after
+// each change to its content (a reply can take a round trip); a card that had something drawn and now has nothing gets
+// that fresh layout. Only cards that collapse after a tap are touched, so other browsers never see it.
+// A child with display: contents has no box of its own (the timer cards' .timer-layout below 3:2): look at its children.
+const drawn = (el) => {
+  for (const child of el.children) {
+    const r = child.getBoundingClientRect();
+    if (r.width || r.height) return true;
+    if (!child.getClientRects().length && getComputedStyle(child).display === 'contents' && drawn(child)) return true;
+  }
+  return false;
+};
+let collapseWatch = null;
+const stopCollapseWatch = () => {
+  if (!collapseWatch) return;
+  collapseWatch.observer.disconnect();
+  clearTimeout(collapseWatch.timer);
+  cancelAnimationFrame(collapseWatch.frame);
+  collapseWatch = null;
+};
+document.addEventListener('pointerdown', (e) => {
+  stopCollapseWatch();
+  const cards = [];
+  for (let card = e.target instanceof Element ? e.target.closest('.w') : null; card; card = card.parentElement?.closest('.w')) {
+    if (drawn(card)) cards.push(card);
+  }
+  if (!cards.length) return;
+  const check = () => {
+    if (!collapseWatch) return;
+    collapseWatch.frame = 0;
+    for (const card of cards) {
+      if (!card.isConnected || !card.children.length || drawn(card)) continue;
+      const display = card.style.display;
+      card.style.display = 'none';
+      void card.offsetHeight;
+      card.style.display = display;
+    }
+  };
+  const observer = new MutationObserver(() => {
+    if (collapseWatch && !collapseWatch.frame) collapseWatch.frame = requestAnimationFrame(check);
+  });
+  for (const card of cards) observer.observe(card, { childList: true, subtree: true });
+  collapseWatch = { observer, frame: 0, timer: setTimeout(stopCollapseWatch, 5000) };
+}, { capture: true, passive: true });
+
 // ---------------------------------------------------------------- OLED burn-in protection
 // Pixel shift (display.pixelShift): every 2 minutes the panel steps along a small loop, so
 // edges and text don't sit on the same pixels all day; the night clock, the most static thing on screen, drifts further.
@@ -4168,16 +4261,19 @@ export async function loadConfig() {
     cfg = { ...DEFAULT_CFG, ...r.config };
     cfgVersion = r.version;
     appliedConfigRequest = request;
-    if (first || JSON.stringify(cfg) !== before) {
+    const changed = JSON.stringify(cfg) !== before;
+    if (first || changed) {
       store.set('cfg', cfg);
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
-      if (JSON.stringify(cfg) !== before) {
+      if (changed) {
         nightBeforeBuild();
         buildLayout();
         applyDisplay();
       }
       loadWeather();
     }
+    // A settings change can leave the existing keys mounted with failed image requests.
+    pager.querySelectorAll('.key').forEach((key) => key._shortcutIconAttempt?.retry?.());
   } catch (_) {}
 }
 
@@ -4297,7 +4393,10 @@ export function setOnline(on) {
   wakeRender();
   if (on && online !== true) { loadConfig(); loadQuotas(); loadLlamaSwap(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
   const changed = online !== on;
-  if (!on && changed) unreachableSince = unreachableSince || Date.now();
+  if (!on && changed) {
+    offlineGeneration++;
+    unreachableSince = unreachableSince || Date.now();
+  }
   if (on && changed) unreachableSince = 0;
   online = on;
   reconcileUnreachableNight();

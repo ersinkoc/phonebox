@@ -718,6 +718,16 @@ installed with. A shorter time applies to the phone card at once; for a longer o
 again, or the hook gives up before the phone does. To have a reinstalled Cursor hook cover WSL as well, turn on **Also
 watch Cursor in WSL** and start the distro first: with the option off, *Install hook* writes only the Windows hook.
 
+**The Pet widget and Claude Code** (Settings › General › AI coding agent permission prompts › *Pet widget*; not
+installed by default, and apart from the approval hook): *Install hook* adds short `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, `UserPromptSubmit` and `Stop` hooks that post each tool call to the agent, on `127.0.0.1` only,
+so the Pet can show whether Claude Code is reading, searching, editing, running tests, or just got a test result or a
+failed tool. The agent reads the call on this computer only to pick one of those fixed states and keeps nothing of it;
+the phone gets the state on the session's row. Each hook gives up after a few seconds and never holds Claude Code up.
+*Remove hook* takes them out, and while they are not installed the agent ignores anything sent to that address. The
+same row shows whether they are installed, so a hook from an older PhoneBox is easy to spot. Codex, Antigravity and
+the other tools need no hook: the Pet reads their last tool from the sessions the agent already watches.
+
 **Reply from the phone when Claude Code finishes a turn** (Settings › General, next to the Claude Code options; off by
 default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next
 instruction: *Install hook* also adds a `Stop` hook, which answers with `{"decision":"block","reason":"<your reply>"}`,

@@ -215,8 +215,9 @@ your computer can imitate the settings page.
 
 ## Security & privacy
 
-The desktop settings server listens on `127.0.0.1:8765`. USB reaches the agent through `adb reverse` on a loopback
-port of its own, over TLS pinned like Wi-Fi, with a key the phone app makes and the agent reads over adb.
+The desktop settings server listens on `127.0.0.1:8765`, or on the port saved under **System → Local port**. USB
+reaches the agent through `adb reverse` on a loopback port of its own, over TLS pinned like Wi-Fi, with a key the
+phone app makes and the agent reads over adb.
 Optional Wi-Fi uses HTTPS on port 8766 with a pinned certificate and a paired key. Settings and pairing endpoints
 stay local. The phone requests configured actions by ID; commands and integration credentials stay on the computer.
 
