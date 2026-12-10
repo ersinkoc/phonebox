@@ -33,6 +33,41 @@ export function cached(key, url, maxAgeMs) {
 }
 
 
+/** Fetches and caches validated text responses for a bounded interval; stale data is marked for retry. */
+export function cachedText(key, url, maxAgeMs, validate = null) {
+  const cacheKey = 'nc:' + key;
+  let c = store.get(cacheKey, null);
+  if (typeof c?.data?.text === 'string' && validate) {
+    try { validate(c.data.text); }
+    catch (_) {
+      try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
+      c = null;
+    }
+  }
+  if (typeof c?.data?.text === 'string' && Date.now() - c.at < maxAgeMs) return Promise.resolve(c.data);
+  if (inflight[key]) return inflight[key];
+  const ctl = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, 35_000);
+  });
+  const request = safeFetch(url, { signal: ctl.signal })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then((text) => {
+      if (validate) validate(text);
+      return { text };
+    });
+  inflight[key] = Promise.race([request, deadline])
+    .then((data) => { store.set(cacheKey, { at: Date.now(), data }); return data; })
+    .catch((e) => {
+      if (typeof c?.data?.text === 'string') { staleAnswers.add(c.data); return c.data; }
+      throw e;
+    })
+    .finally(() => { clearTimeout(timer); delete inflight[key]; });
+  return inflight[key];
+}
+
+
 
 /** Fetches a provider history at most once per local calendar day after a successful response. */
 export function cachedDaily(key, url, responseType = 'json', validate = null) {
