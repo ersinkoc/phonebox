@@ -510,7 +510,7 @@ const ICONS = {
 export function icon(name, cls = '') {
   const t = document.createElement('template');
   const paths = (ICONS[name] || '').split('|').map((d) => `<path d="${d}"/>`).join('');
-  t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  t.innerHTML = `<svg viewBox="${window.PhoneBoxIconViewBox(name)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   const s = t.content.firstElementChild;
   s.setAttribute('class', 'ico' + (cls ? ' ' + cls : ''));
   s.dataset.icon = name;
@@ -541,8 +541,9 @@ export function rich(text) {
       continue;
     }
     if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(icon(EMOJI_ICON[m[1]], 'm'));
     last = m.index + m[0].length;
+    // Add text spacing only when something follows the icon.
+    frag.append(icon(EMOJI_ICON[m[1]], s.slice(last).trim() ? 'm' : ''));
   }
   if (last < s.length) frag.append(s.slice(last));
   return frag;
