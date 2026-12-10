@@ -82,6 +82,23 @@ public sealed class SharedFileTests : IDisposable
     }
 
     [Fact]
+    public void ReadAllBytesReadsTheLengthSeenAtTheStartLikeFileReadAllBytes()
+    {
+        // a file that got shorter while it was read: File.ReadAllBytes throws instead of returning a short array
+        Assert.Throws<EndOfStreamException>(() => SharedFile.ReadAllBytes(new LengthOf(10, [1, 2, 3])));
+        // one that grew: the bytes up to the length seen first
+        Assert.Equal([1, 2], SharedFile.ReadAllBytes(new LengthOf(2, [1, 2, 3])));
+        // no length (a /proc file): read to the end
+        Assert.Equal([1, 2, 3], SharedFile.ReadAllBytes(new LengthOf(0, [1, 2, 3])));
+    }
+
+    /// <summary>A stream whose length is what the file said when it was opened, not what it holds now.</summary>
+    private sealed class LengthOf(long length, byte[] bytes) : MemoryStream(bytes)
+    {
+        public override long Length => length;
+    }
+
+    [Fact]
     public void AMissingFileThrowsLikeFileReadAllText()
     {
         Assert.Throws<FileNotFoundException>(() => SharedFile.ReadAllText(Path.Combine(_dir, "none.json")));
@@ -168,6 +185,23 @@ public sealed class SharedFileTextCacheTests : IDisposable
         await Assert.ThrowsAsync<FileNotFoundException>(() => cache.ReadAllTextAsync(File1));
         Save("token-1", DateTime.UtcNow.AddMinutes(-10)); // back with the same time and length: read, not remembered
         Assert.Equal("token-1", await cache.ReadAllTextAsync(File1));
-        Assert.Equal(2, cache.Opens);
+        Assert.Equal(3, cache.Opens); // the failed read tried the file too
+    }
+
+    [Fact]
+    public async Task AMissingFolderThrowsDirectoryNotFoundLikeTheSharedRead()
+    {
+        var cache = new SharedFileTextCache();
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => cache.ReadAllTextAsync(Path.Combine(_dir, "no", ".credentials.json")));
+    }
+
+    [Fact]
+    public async Task ACancelledReadThrowsEvenWithARememberedText()
+    {
+        var cache = new SharedFileTextCache();
+        Save("token-1", DateTime.UtcNow.AddMinutes(-10));
+        await cache.ReadAllTextAsync(File1);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cache.ReadAllTextAsync(File1, new CancellationToken(canceled: true)));
+        Assert.Equal(1, cache.Opens);
     }
 }

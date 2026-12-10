@@ -39,9 +39,26 @@ internal static class SharedFile
     internal static byte[] ReadAllBytes(string path)
     {
         using var fs = OpenRead(path);
-        using var ms = new MemoryStream(fs.CanSeek && fs.Length is > 0 and <= int.MaxValue ? (int)fs.Length : 0);
-        fs.CopyTo(ms);
-        return ms.ToArray();
+        return ReadAllBytes(fs);
+    }
+
+    /// <summary>
+    /// Like File.ReadAllBytes: the length seen at the start is read, so a file that grows meanwhile gives that many bytes
+    /// and one that got shorter throws EndOfStreamException. A stream with no length (a /proc file) is read to its end.
+    /// </summary>
+    internal static byte[] ReadAllBytes(Stream stream)
+    {
+        var length = stream.CanSeek ? stream.Length : 0;
+        if (length > Array.MaxLength) throw new IOException($"The file is larger than {Array.MaxLength} bytes.");
+        if (length == 0)
+        {
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
+        }
+        var bytes = new byte[length];
+        stream.ReadExactly(bytes);
+        return bytes;
     }
 
     /// <summary>Like File.ReadAllLines: lines split on \r\n, \n or \r.</summary>
@@ -82,11 +99,14 @@ internal sealed class SharedFileTextCache
     /// <summary>Like SharedFile.ReadAllTextAsync, with the same exceptions, but an unchanged file is not opened.</summary>
     internal async Task<string> ReadAllTextAsync(string path, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested(); // a remembered text is no reason to finish a cancelled read
         var info = new FileInfo(path);
         if (!info.Exists)
         {
+            // forgotten, and the read itself says why (no file, no folder, no access), or reads one that just appeared
             lock (_gate) _texts.Remove(path);
-            throw new FileNotFoundException("The file is not there.", path);
+            Interlocked.Increment(ref Opens);
+            return await SharedFile.ReadAllTextAsync(path, ct);
         }
         var key = (info.LastWriteTimeUtc, info.Length);
         var now = UtcNow();
