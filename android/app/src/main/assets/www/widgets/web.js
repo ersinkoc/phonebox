@@ -312,7 +312,7 @@ W.exchange = {
           : h('span', 'chg', '—');
         const values = pairPoints;
         const canvas = h('canvas', 'fx-sp');
-        const row = h('div', 'fx-i', h('b', null, reverse ? `1 ${symbol} =` : symbol), h('span', 'fx-v', reverse ? `${fmtNum(last)} ${base}` : fmtNum(last)), change, canvas);
+        const row = h('div', 'fx-i', h('b', null, symbol), h('span', 'fx-v', fmtNum(last), change, canvas);
         const pairSources = [base, symbol].filter((currency) => sourceFor.has(currency) && sourceFor.get(currency) !== 'USD')
           .map((currency) => `${sourceFor.get(currency)} · ${observationDateFor.get(currency) || ''}`);
         const source = points.length ? [...new Set(pairSources)].join(' + ') : '';
