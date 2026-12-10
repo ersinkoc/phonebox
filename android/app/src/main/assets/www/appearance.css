@@ -2,7 +2,10 @@
 .w.has-widget-radius { border-radius: var(--widget-radius) !important; }
 .w.has-widget-padding { padding: var(--widget-padding) !important; }
 .w.has-widget-font,
-.w.has-widget-font :is(button, input, textarea, select, .cmd-o, .cmd-o.big, .qt-mark) {
+.w.has-widget-font :is(button, input, textarea, select, .cmd-o, .cmd-o.big, .qt-mark),
+/* Custom font: only once main.js has loaded the file (html[data-custom-font]) */
+html[data-custom-font] .w.has-custom-font,
+html[data-custom-font] .w.has-custom-font :is(button, input, textarea, select, .cmd-o, .cmd-o.big, .qt-mark) {
   font-family: var(--widget-font) !important;
 }
 .w.has-widget-font-scale {

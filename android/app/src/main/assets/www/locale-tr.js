@@ -1216,6 +1216,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Timer ID (shared across widgets)": "Zamanlayıcı kimliği (widget'lar arasında paylaşılır)",
       "Title": "Başlık",
       "Title (empty = from the data)": "Başlık (boş = veriden)",
+      "Initial value (shown when no data is available)": "Başlangıç değeri (veri yokken gösterilir)",
       "Title (empty = none)": "Başlık (boş = yok)",
       "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.": "Bu geceki ay evresiyle çizilmiş; ne kadarının aydınlık olduğu ve sıradaki dolunay veya yeni ay.",
       "Top processes": "En çok kaynak kullanan işlemler",

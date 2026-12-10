@@ -68,6 +68,12 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   default), each new item's sender and conversation names (never the text) go to every connected phone as a toast (two
   or more at once: one toast with their number, up to two sender names and the number of other senders), and the phone
   keeps its last 30 toasts.
+- **Trello key and token**: the API key and token for the Task board widget are stored in `config.json` on this computer.
+  They are write-only: the settings page never gets them back, and they are never sent to the phone, written to the log or
+  shown in an error. The cards the agent reads with them stay in memory only. The phone gets each card's id, title, due
+  date, whether it is done, and its board, list and label names and colours; never descriptions, comments, members,
+  attachments or links. The **a Trello card is due** rule's text, which the agent's log keeps and a push action can send,
+  is the number of cards due only, never a title.
 - **Game library**: the Game library widget reads Steam's own files on this computer (the installed games' manifests,
   `localconfig.vdf` for when each was last played, covers from Steam's library cache, and the game running now). On
   Windows it also reads what the Epic Games Launcher (its manifests), the EA app, GOG Galaxy, Ubisoft Connect and the
@@ -271,6 +277,19 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   on the computer's clipboard, and also pastes it into the window in front (Ctrl+V) only when that widget's own
   **paste** option is on, also off by default. Turning the option off, or removing or disabling the widget or its page,
   stops recording and clears the list; **Clear** on the widget clears it at once.
+- **Computer time** (Windows only, off by default; **Settings › General › Computer time**): while it is on, the agent
+  looks every 5 seconds at which program's window is in front and adds up the time, unless the computer is idle,
+  locked or was asleep. It keeps each program's process name, its display name and its seconds per day in
+  `computer-time.json` next to `config.json`, on this computer only. It never reads or keeps window titles, addresses
+  or documents, keeps no file paths, and writes none of this to the log. Only the last 30 days are kept; older ones
+  are deleted while the agent runs, also with recording off. An app on the **ignore** list is not recorded, and what
+  was recorded of it is deleted within seconds of saving the list. A phone whose own pages show a **Computer time**
+  widget gets, over the same USB / paired Wi-Fi link as other panel data, today's and the last 7 days' totals, the
+  total of each of those days (unless the chart is off) and the display names and times of that widget's top apps (5
+  by default, at most 12); a panel other people in the room may see shows them too. The phone cannot turn the
+  recording on. While it is off nothing is recorded and the phone gets nothing; what was recorded before stays on the
+  computer until its 30 days are over or you press **Clear recorded times** in Settings, which deletes the file
+  (if another program is holding it, Settings says so and the agent tries again while it runs).
 - **The phone's own music in Now playing** (Android, off by default; **Phone bridge › Show the phone's music in Now
   playing**): while it is on, the app reads the title, artist, album, position and cover picture of the song another app
   is playing on the phone (Android's media sessions, which needs Notification access to PhoneBox) and shows it in the
@@ -364,14 +383,23 @@ It sends no intake data to the desktop agent or an external service.
 
 WorkBuddy sessions and phone approvals are off by default. When enabled, WorkBuddy session cards use local status files,
 the chat transcripts beside them and workspace names. The status files are read first, and a chat whose status row is
-listed wins; a chat with no status row at all — WorkBuddy 5.12 answers chats without writing them, and a listed row is
-never replaced by its transcript — is looked for in
+listed wins — a listed row is never replaced by its transcript, but while chat-title sharing is on the row may be
+named from the chat's own title, which is read from the transcript beside it. A chat with no status row at all —
+WorkBuddy 5.12 answers chats without writing them — is looked for in
 `~/.workbuddy/projects/<workspace>/<sessionId>.jsonl`, where a window at the file's end (starting at 64 KiB and
 growing, only while no complete record is in it, up to an 8 MiB tail cap) is decoded into a temporary
-buffer, and only the file's own name, its write time and a workspace record's `cwd` are kept from it. The tail's
+buffer, and only the file's own name, its write time, a workspace record's `cwd`, the
+turn's own end, whether that turn succeeded and, when the window holds one, the chat's
+own title record are kept from it. The transcript tail cache is memory-only. When chat-title sharing and phone
+approvals are enabled, the local agent log can include the chat title as the approval name. Turning off
+chat-title sharing leaves earlier log entries in place. The tail's
 last record can hold message text or tool output, so that text is decoded in the temporary buffer as part of
 parsing the record — but only those fields leave it: the conversation is never shown, stored or sent, and a
-transcript older than three hours is not opened at all. When an enabled AI sessions widget allows
+transcript older than three hours is not opened at all. With chat-title sharing off the tail is still read to
+know the chat exists and how its last turn ended — the row keeps the workspace's own name, and no
+title is taken from the transcript: a title found in the tail is still held in that memory
+cache, but with sharing off it is never used as the row's name, and the row is never named
+by it. When an enabled AI sessions widget allows
 WorkBuddy phone approvals, the hook sends pending
 prompt details (session ID, workspace, working directory, tool, action details and any description) to the local
 agent. The paired phone receives the prompt and replies over USB or pinned TLS over Wi-Fi. Turn off **Ask on
@@ -392,10 +420,12 @@ switches guard them, and both start off:
 - **Task progress and change summaries** together are turned on by Settings › General › WorkBuddy › *Show task
   progress and what the last turn changed*, because they answer the same question about the same chat. While it is off,
   `~/.workbuddy/tasks` and `~/.workbuddy/changes-index` are not read at all.
-- **The words** in those two answers are turned on separately by *Show step and file names (they are read from your
-  chat)*, because they are sentences somebody typed into a chat: the subject of the step a chat is on ("Generating the
-  design") and the names of the files a turn touched. While that switch is off the counts still arrive — a row reads
-  "3/7" and "3 files · +127 −40" — and no subject and no file name is sent.
+- **The words** in those two answers are turned on separately by *Show step, file and chat names (they are read from
+  your chat)*, because they are sentences somebody typed into a chat: the subject of the step a chat is on ("Generating the
+  design"), the names of the files a turn touched, and the title WorkBuddy gave the chat itself. While that switch is
+  off the counts still arrive — a row reads
+  "3/7" and "3 files · +127 −40" — and no subject, no file name and no chat title is sent: a chat is named the way it
+  was before titles were read, by the display name you gave its workspace or by that workspace's folder.
 - **The step list** goes to the phone only when *Steps on the session row itself* is *Compact* or *Full* (it starts
   *Off*). Then each chat's frame carries up to 50 steps, each with its state (pending, in progress, completed) and,
   only while the names switch above is on, its subject. With it *Off* the phone gets what it gets without it: the
@@ -449,6 +479,7 @@ but only while a page shows it, and the Ollama quota check (below, off by defaul
 
 | What | Where | What is sent | How to turn it off |
 |---|---|---|---|
+| Local adb server subscription | The adb server on this computer's loopback address, port 5037 by default or the valid `ANDROID_ADB_SERVER_PORT` value (1–65535). It uses `::1` only when `ANDROID_ADB_SERVER_ADDRESS` is `::1` or `[::1]`, and `127.0.0.1` otherwise. The subscription is not used when `ADB_SERVER_SOCKET` is set or `ANDROID_ADB_SERVER_ADDRESS` names a non-loopback address | The agent sends `host:track-devices`; adb sends a new snapshot whenever devices change, containing the adb serial and connection state of every device it sees. The agent keeps the connection open and uses only devices whose state is `device` | Quit the PhoneBox agent; there is no separate switch. Disconnecting a phone changes the snapshot but does not stop the local subscription |
 | Update check | `api.github.com` (release info; `CHANGELOG.md` of the latest release only when you open **Settings › General › Updates › See changelog**), `github.com` (downloads, which it redirects to `release-assets.githubusercontent.com`; also the phone app for a phone that updates itself over the paired connection) | The repository name; with `gh` signed in and only when GitHub turns away an anonymous request, your GitHub CLI token, to `api.github.com` only | **Settings › General › Updates › Install new releases automatically** turns off installing. The check every 6 hours stays; it sends nothing about you. While a newer phone app is out, the agent also fetches its APK ahead (so a phone that updates over the paired connection gets it at once), with installing on or off; it stops once the phone runs the new version, and there is no separate switch for it |
 | Phone mic setup (Windows) | `github.com` (the scrcpy 5.0.1 release, `Genymobile/scrcpy`), which redirects the download to `release-assets.githubusercontent.com` | The request itself; nothing about you. Only when you press **Settings › General › Phone mic › Set up** and no official scrcpy-server 5.0.1 is found on this computer; the file is kept only if its SHA-256 matches the official release. The phone's audio itself never leaves this computer and its phone: it goes over the phone's adb connection to the agent (USB; over your own network only if you connected adb over Wi-Fi yourself) and into a playback device. Muting only silences it on the computer: while the phone mic is on, the phone keeps recording; turn the mic off to stop that | Don't press Set up, or put the file next to the settings file yourself |
 | Network latency (ping metric, "ping high" rule) | `1.1.1.1` (Cloudflare DNS) by default, an ICMP echo every 5 seconds | An empty ping packet | From 0.9.6: empty **Settings › General › Ping**, or enter another host. 0.9.5 and earlier: not switchable; block ICMP to `1.1.1.1` in your firewall |
@@ -470,6 +501,7 @@ but only while a page shows it, and the Ollama quota check (below, off by defaul
 | Steam friends and activity | `api.steampowered.com`, only while Steam is enabled and an enabled page contains either widget. Clear the API key, turn off Steam, or remove both widgets to stop requests | The API key in the request header; your SteamID64 for the friend-list request; your custom profile name as `vanityurl` only when you save it; and friend SteamIDs in player-summary batches. Steam returns names, avatars, presence and public game details. The activity list is built from successive polls and stays in memory only |
 | Steam avatars | `*.steamstatic.com` and `steamcdn-a.akamaihd.net`, only when the agent fetches an avatar shown by either widget. Clear the API key, turn off Steam, or remove both widgets to stop requests | A request to the avatar URL Steam returned (including its image hash); the Web API key and SteamID64 are not sent to these image hosts |
 | Slack widget | `slack.com/api/` only (redirects are not followed), once a minute while Slack is on in **Settings › General › Slack** and an enabled page has a Slack widget, and when the widget's ↻ is tapped (at most once every 30 seconds after the end of the last poll, and never during a rate-limit wait); after a failure 1 minute later, then 2, 4, 8 and 15 minutes while the failures continue; after a rate limit as long as Slack asks, up to an hour. After Slack refuses the token, nothing until the token changes or Slack or the widget is turned off and on again. Turn off Slack, clear the token or remove the widget to stop requests. The previous token stays in `config.json.bak` until the next save, so to retire a token, revoke it in Slack (remove the app or its token). See [docs/SLACK.md](docs/SLACK.md) | The user token of your own Slack app in the `Authorization` header; your Slack user id in the mention search; and the ids of the people, conversations and threads whose names and read positions are looked up (at most 10 people and 20 read positions per poll). Slack returns the matching messages, names and read positions. The phone gets, for each of the newest 50 unread mentions and direct messages, only the kind, the sender's and the conversation's names and the time, never ids, permalinks, pictures or files. With the widget's **Show message text** on (off by default) it also gets at most 140 characters of plain text, in which a link shows only as its host (or as `[link]`) unless its label is plain words; when the polls have failed for more than an hour, the text is left out until one succeeds. All of it is kept in memory only. With the widget's **Toast for new mentions and messages** on (off by default), a toast with the sender's and the conversation's names, never the text (also with **Show message text** on), goes to every connected phone for each new unread item (two or more at once: one toast with their number, up to two sender names and the number of other senders), and the phone keeps its last 30 toasts |
+| Task board (Trello, off by default) | `api.trello.com/1/` only, with GET requests (redirects are not followed): every 5 minutes while Trello is on in **Settings › General › Trello** and a Task board widget is on an enabled page or an enabled **a Trello card is due** rule uses it; after a failure 1 minute later, then 2, 4, 8 and 15 minutes while the failures continue. After Trello refuses the key or the token, nothing until the key or the token changes (or until Trello is seen turned off, then on again). Turn off Trello, clear the key or token, or remove the widget and the rule to stop requests. The previous key and token stay in `config.json.bak` until the next save, so to retire a token, revoke it in Trello. With the widget's **Open cards on the PC** on (off by default), a tap opens the card's `trello.com` link, the one Trello gave the agent for that card, in the computer's browser. See [docs/TRELLO.md](docs/TRELLO.md) | Your API key and token in the `Authorization` header. Trello returns your open cards (id, title, due date, whether it is done, board and list ids, labels and link) and your open boards with their lists (ids and names). The phone gets, for up to 200 cards, the id, title, due date, done state, board and list names and label names and colours; never descriptions, comments, members, attachments or links. All of it is kept in memory only |
 | Game library widget | `store.steampowered.com` (its public store search, no account or key) and `shared.steamstatic.com` (the store's art), off until you turn on a Game library widget's **Covers from the Steam store**. Then asked by the agent, one request at a time in the background, for each game found outside Steam that has no cover yet: its name is searched, and when a result has the same name its 600 × 900 art is downloaded and kept in `game-covers` next to the log. Each game is looked up once; one the store does not have is asked again after a week. After a failure nothing is asked for a while (1 minute, doubling up to 30, or as long as the store's Retry-After asks), and the game that failed is asked again only after an hour (doubling up to a day). The art and index entries of the games no longer found are deleted. The phone never contacts them. Turn the option off or remove the widget to stop the requests | The names of the games found on this computer outside Steam (a program's product name, a folder's name), and a `PhoneBox/<version> (+https://github.com/ersinkoc/phonebox)` user agent; nothing about you |
 | Synced lyrics widget | `lrclib.net` (LRCLIB, free and open, no account), off until you turn on a Synced lyrics widget's **Look up lyrics on LRCLIB** (per widget). Then asked by the agent when a song starts, only for a widget on an enabled page with the option on; the phone never contacts it. The exact lookup sends the title, artist, album and length; when it finds nothing (or the song is longer than an hour), a search sends the title and artist only. A song is asked again only once its answer has expired or was dropped from the 100. Answers are kept in memory only, never on disk: an answer is reused for 6 hours for a song that was found and 30 minutes for one that was not, at most 100 songs; an expired answer is dropped the next time any widget asks for lyrics, and all of them when the agent stops; after a failure nothing is asked for a while (1 minute, doubling up to 30, or as long as LRCLIB's Retry-After asks). Turn the option off or remove the widget to stop the requests | The title, artist, album and length of the track playing on this computer, and a `PhoneBox/<version> (+https://github.com/ersinkoc/phonebox)` user agent; nothing about you |
 | Stocks widget (phone) | `qt.gtimg.cn` (Tencent), and `proxy.finance.qq.com` for intraday charts. The agent requests data over HTTPS for the saved watchlist when a Stocks widget on an enabled page asks for it. Remove the widget to stop the requests | The watchlist codes you chose (e.g. `sh000001`); nothing about you |
