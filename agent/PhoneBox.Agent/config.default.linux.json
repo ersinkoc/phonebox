@@ -109,6 +109,10 @@
   // docs/TRELLO.md). "key" and "token" are write-only and never reach the phone; the cards are read only while a Task board
   // widget or an enabled rule uses them, every 5 minutes, with GET requests to api.trello.com only.
   "trello": { "enabled": false },
+  // Computer time (Windows; off by default; Settings › General › Computer time): records how long each app is in front, for
+  // the Computer time widget. The time stops after "idleMin" minutes without the keyboard or the mouse (1 to 60). "ignore":
+  // apps never recorded, such as "chrome" or "Google Chrome". Kept on this computer for 30 days.
+  "computerTime": { "enabled": false, "idleMin": 5, "ignore": [] },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
@@ -117,7 +121,7 @@
 
   // Clock seconds, return to the first page after N idle seconds (0 = never), vibrate on session events, a message when a session finishes,
   // switch pages with the phone's volume keys
-  "display": { "eInk": false, "noShadows": false, "widgetFill": 100, "showSeconds": true, "weekStart": "monday", "idleReturnSec": 90, "vibrate": true, "finishToast": true, "finishToastSec": 3, "finishSound": false, "approvalSound": false, "notifySound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "controlsTop": false, "controlsSide": "none", "tabletRows": false, "pageBar": "dots", "pageBarSide": "bottom", "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null },
+  "display": { "eInk": false, "noShadows": false, "widgetFill": 100, "showSeconds": true, "weekStart": "monday", "idleReturnSec": 90, "vibrate": true, "finishVibrationPattern": "default", "finishVibrationStrength": "default", "finishToast": true, "finishToastSec": 3, "finishSound": false, "approvalSound": false, "notifySound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "pixelShiftDistance": 2, "controlsTop": false, "controlsSide": "none", "tabletRows": false, "pageBar": "dots", "pageBarSide": "bottom", "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null },
 
   // Plex music control (Caldera Amp or another Plex Companion player): the server address and token, and the player address.
   // None of these go to the phone; the token is sent only to the server, never to the player.

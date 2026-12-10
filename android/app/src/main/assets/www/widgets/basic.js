@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -218,6 +218,7 @@ W.media = {
   create(box, { o }) {
     box.innerHTML = mediaHtml();
     box.classList.toggle('media-centered', o.align === 'center');
+    box.classList.toggle('media-artwork-fit', o.artworkFit === 'fit');
     const q = (s) => box.querySelector(s);
     const perApp = o.volume === true; // the app's own volume only when this widget opts in (off by default: master volume)
     const img = q('.art'), vol = q('.volr');
@@ -233,10 +234,11 @@ W.media = {
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
       haptic();
       const action = btn.dataset.media;
+      let hold = 0;
       if (action === 'playpause' && media) {
-        media.posMs = mediaPosMs(media);
-        media.playing = !media.playing; // optimistic update
-        media.at = performance.now();
+        // optimistic update: the player can report its old state for a moment after the toggle (Windows hears from
+        // Spotify or a browser a little later), and the readings until then must not switch the button back
+        hold = tapPlayPause();
         box.classList.toggle('playing', media.playing);
       }
       if (media?.phone) { phoneMediaControl(action); return; } // the phone's own song: its buttons drive the phone, and it tells the panel back
@@ -245,7 +247,11 @@ W.media = {
         if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
         invalidateDeckState();
         emit('tick');
-      } catch (_) {}
+      } catch (_) {
+        // the computer did not get it: show the state it last reported instead of holding the tapped one (unless a
+        // newer tap holds its own state by now)
+        endPlayHold(hold);
+      }
     }));
     // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
     // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.
@@ -335,8 +341,9 @@ W.media = {
       bar.classList.remove('scrubbing');
       if (!commit || !canScrub() || key !== trackKey()) return; // checked again: the song may have changed since it was held
       haptic();
-      // the bar stays where it was put until the agent has caught up: its next samples still hold the old position
-      media.posMs = ms; media.at = performance.now(); media.hold = performance.now() + 2500;
+      // the bar stays where it was put until the agent has caught up: its next samples still hold the old position (and
+      // a play/pause hold that is still pending ends at this position, not at the one reported before the seek)
+      seekMedia(ms);
       if (media.phone) phoneMediaControl('seek', ms);
       else api('/media/seek?ms=' + ms, 'POST').catch(() => {});
     };
@@ -2241,26 +2248,30 @@ W.push = {
   needs: ['push', 'tick'],
   create(box, { o }) {
     const key = o.key || '';
-    let shown; // the item drawn last, null for "no data yet"; two values can share a millisecond, so not its time
+    const initialValue = typeof o.initialValue === 'string' || typeof o.initialValue === 'number'
+      ? String(o.initialValue).trim() : '';
+    let shown; // the item drawn last, or null while missing; two values can share a millisecond, so not its time
     const render = () => {
-      const item = Object.prototype.hasOwnProperty.call(D.push, key) ? D.push[key] : null; // not Object.prototype for "__proto__"
-      if (!item) {
-        if (shown === null) return;
-        shown = null;
+      const item = Object.prototype.hasOwnProperty.call(D.push, key) ? (D.push[key] ?? null) : null; // not Object.prototype for "__proto__"
+      if (item === shown) {
+        const ageEl = box.querySelector('.push-age');
+        if (item && ageEl) ageEl.textContent = ago(item.at);
+        return;
+      }
+      shown = item;
+      if (!item && initialValue === '') {
         box.style.removeProperty('--c');
         box.replaceChildren(h('div', 'w-title', o.title || key), h('div', 'push-empty', t('w.noDataYet'), h('code', null, `POST /api/push/${key}`)));
         return;
       }
-      const ageEl = box.querySelector('.push-age');
-      if (item === shown) { if (ageEl) ageEl.textContent = ago(item.at); return; }
-      shown = item;
-      const v = pushView(item);
+      const v = item ? pushView(item) : { value: initialValue };
       const lvl = levelOf(v);
       const c = v.color || LEVEL_COLOR[lvl] || '';
       if (c) box.style.setProperty('--c', c); else box.style.removeProperty('--c');
       const unit = v.unit ?? o.unit ?? '';
       const style = o.style && o.style !== 'auto' ? o.style : v.items ? 'list' : 'big';
-      const title = h('div', 'w-title', v.icon ? rich(v.icon + ' ') : '', o.title || v.title || key, h('span', 'push-age w-sub', ago(item.at)));
+      const title = h('div', 'w-title', v.icon ? rich(v.icon + ' ') : '', o.title || v.title || key,
+        item ? h('span', 'push-age w-sub', ago(item.at)) : null);
       let body;
       if (style === 'list') {
         const items = v.items || (v.value != null ? [v.value] : []);

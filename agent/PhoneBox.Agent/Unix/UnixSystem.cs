@@ -110,10 +110,10 @@ public static partial class UnixSystem
         if (string.IsNullOrEmpty(text)) return (0, 0);
         double Bytes(string key)
         {
-            var m = Regex.Match(text, $@"{key}\s*=\s*([\d.]+)([KMGT])", RegexOptions.CultureInvariant);
+            var m = Regex.Match(text, $@"{key}\s*=\s*(\d+(?:[.,]\d+)?)([KMGT])", RegexOptions.CultureInvariant);
             if (!m.Success) return 0;
             var unit = m.Groups[2].Value[0] switch { 'K' => 1024d, 'M' => 1024d * 1024, 'G' => 1024d * 1024 * 1024, _ => 1024d * 1024 * 1024 * 1024 };
-            return double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * unit;
+            return double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture) * unit;
         }
         var total = Bytes("total");
         return total > 0 ? (Math.Min(Bytes("used"), total), total) : (0, 0);

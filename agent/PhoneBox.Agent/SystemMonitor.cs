@@ -60,6 +60,20 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     public PcSnapshot? Snapshot() => _snap;
 
+    // Environment.TickCount64 when a panel last read a sample; far enough back to read as "never" without overflowing
+    private long _lastRead = long.MinValue / 2;
+
+    /// <summary>The latest sample for a panel (the phone's state, the editor's live preview). Unlike <see cref="Snapshot"/>,
+    /// which the rules read, it counts as the GPU being read: nvidia-smi runs only while a panel reads it (#1474).</summary>
+    public PcSnapshot? Read()
+    {
+        Volatile.Write(ref _lastRead, Environment.TickCount64);
+        return _snap;
+    }
+
+    internal bool PanelReading =>
+        Environment.TickCount64 - Volatile.Read(ref _lastRead) < (long)NvidiaDemand.ReadWindow.TotalMilliseconds;
+
     internal void PublishSample(PcSnapshot sample) =>
         _snap = sample with { Seq = ++_seq, RunId = _runId };
 
@@ -130,23 +144,38 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         return NvidiaLoop(ct);
     }
 
-    // Keeps nvidia-smi running and reads one line per GPU per second, unless Settings turned it off (#716): then it is
-    // never started, and a running one is stopped within a second.
+    // Reads NVIDIA cards through nvidia-smi, one line per GPU per second, but only while a panel shows GPU data and, where
+    // the kernel puts the GPU to sleep (Linux runtime power management), only while the GPU is awake anyway (#1474):
+    // every nvidia-smi call wakes a sleeping laptop GPU, and the one-second stream used to keep it awake for good. While
+    // it sleeps the panel gets its name at 0 % from sysfs, which doesn't wake it. Settings can turn nvidia-smi off (#716):
+    // then it is never started, and a running one is stopped within a second.
     private async Task NvidiaLoop(CancellationToken ct)
     {
         bool Allowed() => config?.Get().NvidiaSmi != false;
+        bool Wanted() => Allowed() && PanelReading && (config is null || NvidiaDemand.WidgetShown(config.Get()));
+        var idle = new NvidiaIdle();
+        IReadOnlyList<GpuInfo>? last = null; // the last reading: the names to show while the cards sleep
         while (!ct.IsCancellationRequested)
         {
-            if (!Allowed())
+            if (!Wanted())
             {
                 _nvidia = null;
-                try { await Task.Delay(TimeSpan.FromSeconds(5), ct); } catch (OperationCanceledException) { return; }
+                try { await Task.Delay(TimeSpan.FromSeconds(1), ct); } catch (OperationCanceledException) { return; }
                 continue;
             }
+            var pm = NvidiaDemand.ReadPm();
+            var sleep = NvidiaDemand.SleepOf(pm);
+            if (sleep == GpuSleep.Asleep)
+            {
+                _nvidia = NvidiaDemand.Asleep(last, pm);
+                try { await Task.Delay(TimeSpan.FromSeconds(1), ct); } catch (OperationCanceledException) { return; }
+                continue;
+            }
+            var letSleep = false;
             try
             {
                 var names = Gpus.ParseNvidiaNames(await RunAsync("nvidia-smi", "--query-gpu=index,name,driver_version --format=csv,noheader", ct));
-                if (!Allowed()) continue; // turned off while the names were read: the stream is not started
+                if (!Wanted()) continue; // turned off, or nothing reads the GPU any more: the stream is not started
                 var psi = new ProcessStartInfo("nvidia-smi",
                     "--query-gpu=index,utilization.gpu,temperature.gpu,power.draw,power.limit,memory.used,memory.total,fan.speed,clocks.gr,clocks.mem " +
                     "--format=csv,noheader,nounits -lms 1000")
@@ -154,22 +183,52 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 using var p = Process.Start(psi)!;
                 JobObject.Track(p);
                 using var reg = ct.Register(() => { try { p.Kill(); } catch { } });
-                // turned off in Settings: stopped within a second even if nvidia-smi has gone quiet
-                using var watch = new System.Threading.Timer(_ => { if (!Allowed()) try { p.Kill(); } catch { } }, null, 1000, 1000);
+                // turned off in Settings or no longer read: stopped within a second even if nvidia-smi has gone quiet
+                using var watch = new System.Threading.Timer(_ => { if (!Wanted()) try { p.Kill(); } catch { } }, null, 1000, 1000);
+                idle.Restart();
                 var cards = new SortedDictionary<int, GpuInfo>();
                 while (await p.StandardOutput.ReadLineAsync(ct) is { } line)
                 {
-                    if (!Allowed()) { try { p.Kill(); } catch { } break; }
+                    if (!Wanted()) { try { p.Kill(); } catch { } break; }
                     if (Gpus.ParseNvidiaLine(line, names) is not { } row) continue;
                     cards[row.Index] = row.Gpu;
-                    _nvidia = cards.Values.ToList();
+                    _nvidia = last = cards.Values.ToList();
+                    // judged once a second, on the last card's line; only a GPU the kernel can put to sleep is let go
+                    if (sleep == GpuSleep.Awake && row.Index == cards.Keys.Max() && idle.Reading(cards.Values, Environment.TickCount64))
+                    {
+                        letSleep = true;
+                        try { p.Kill(); } catch { }
+                        break;
+                    }
                 }
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex) { log.LogDebug("nvidia-smi: {Msg}", ex.Message); }
+            if (letSleep)
+            {
+                // the idle reading stays on the panel meanwhile; one that stays awake is held by something else
+                if (!await FellAsleep(Wanted, ct) && Wanted()) idle.StayedAwake(Environment.TickCount64);
+                continue;
+            }
             _nvidia = null;
+            if (!Wanted()) continue; // stopped because nothing reads the GPU any more, not because nvidia-smi failed
             await Task.Delay(TimeSpan.FromSeconds(10), ct);
         }
+    }
+
+    /// <summary>
+    /// Waits, with nvidia-smi stopped, for the kernel to suspend the GPU: up to a minute, since the NVIDIA driver lets a GPU
+    /// go only after it has had no client for a while (about 20 s on a GeForce laptop GPU). False when it stays awake or
+    /// nothing reads the GPU any more.
+    /// </summary>
+    private static async Task<bool> FellAsleep(Func<bool> wanted, CancellationToken ct)
+    {
+        for (var i = 0; i < 60 && wanted(); i++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), ct);
+            if (NvidiaDemand.SleepOf(NvidiaDemand.ReadPm()) != GpuSleep.Awake) return true;
+        }
+        return false;
     }
 
     // Every vendor's GPU through the OS: Windows' graphics kernel and GPU counters, Linux sysfs (amdgpu, i915/xe).
