@@ -440,3 +440,35 @@ test('offline upgrade falls back to the legacy base-currency cache without chang
   await expect(rows.filter({ hasText: 'USD' }).locator('.fx-v')).toHaveText('1.060');
   await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.8500');
 });
+
+test('TRM history refreshes after one hour instead of remaining cached for the whole day', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'trm-hourly-refresh', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'USD', symbols: ['COP'], banrep: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, config);
+  let requests = 0;
+  await page.route('https://totoro.banrep.gov.co/sdmx/rest/data/**', route => {
+    requests++;
+    const latest = requests === 1 ? 4100 : 4200;
+    return route.fulfill({
+      contentType: 'application/vnd.sdmx.data+csv',
+      body: `TIME_PERIOD,OBS_VALUE\\n2026-11-12,4000\\n2026-11-13,${latest}\\n`,
+    });
+  });
+  await page.goto('/panel/');
+  const row = page.locator('[data-id="trm-hourly-refresh"] .fx-i');
+  await expect(row.locator('.fx-v')).toHaveText('4,100');
+  expect(requests).toBe(1);
+
+  await page.clock.setFixedTime(new Date('2026-11-14T13:01:00'));
+  await page.reload();
+  await expect(row.locator('.fx-v')).toHaveText('4,200');
+  expect(requests).toBe(2);
+});
