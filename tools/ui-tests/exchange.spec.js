@@ -472,3 +472,42 @@ test('TRM history refreshes after one hour instead of remaining cached for the w
   await expect(row.locator('.fx-v')).toHaveText('4,200');
   expect(requests).toBe(2);
 });
+
+test('exchange keeps its initial view until all requested rate sources have settled', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'atomic-exchange-render', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
+        options: { base: 'ARS', symbols: ['USD', 'EUR'], bcra: true } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+  }, config);
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({
+    json: { rates: { '2026-11-12': { EUR: 0.90 }, '2026-11-13': { EUR: 0.91 } } },
+  }));
+
+  let releaseBcra;
+  let signalBcraStarted;
+  const bcraGate = new Promise(resolve => { releaseBcra = resolve; });
+  const bcraStarted = new Promise(resolve => { signalBcraStarted = resolve; });
+  await page.route('https://api.bcra.gob.ar/**', async route => {
+    signalBcraStarted();
+    await bcraGate;
+    await route.fulfill({ json: { status: 200, results: [
+      { fecha: '2026-11-12', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1400 }] },
+      { fecha: '2026-11-13', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1470 }] },
+    ] } });
+  });
+
+  await page.goto('/panel/');
+  await bcraStarted;
+  const rows = page.locator('[data-id="atomic-exchange-render"] .fx-i');
+  await expect(rows).toHaveCount(0);
+  releaseBcra();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'USD' }).locator('.fx-v')).toHaveText('1,470');
+  await expect(rows.filter({ hasText: 'EUR' }).locator('.fx-v')).not.toHaveText('—');
+});
