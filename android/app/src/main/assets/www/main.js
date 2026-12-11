@@ -26,6 +26,7 @@ import './widgets/clipboard.js';
 import './widgets/prayer-times.js';
 import './widgets/slack.js';
 import './widgets/trello.js';
+import './widgets/mail.js';
 import './widgets/klipper.js';
 import './widgets/github-stars.js';
 import './widgets/bambu.js';
@@ -1969,11 +1970,24 @@ export function handleNotify(d) {
   }
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
   undim();
+  // the computer's summary of notifications held back by its burst limit, in this phone's language
+  if (d.source === 'computer' && Number.isInteger(d.more) && d.more > 0 && typeof d.app === 'string')
+    d = { ...d, title: t('computerNotifications.more', { n: d.more, app: d.app }) };
   toast(d.text || '', level, d.title || '', d.seconds || 5);
   if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
-  D.notes.unshift({ title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() });
-  D.notes = D.notes.slice(0, 30);
-  store.set('notes', D.notes);
+  const isComputer = d.source === 'computer';
+  const note = { title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() };
+  if (isComputer) note.transient = true;
+  D.notes.unshift(note);
+  // up to 30 saved notes and, apart from them, up to 30 of the computer's session-only ones
+  const result = [];
+  let kept = 0;
+  let keptTransient = 0;
+  for (const n of D.notes) {
+    if (n.transient ? keptTransient++ < 30 : kept++ < 30) result.push(n);
+  }
+  D.notes = result;
+  store.set('notes', D.notes.filter((n) => !n.transient));
   emit('notes');
   // the webhook body is passed through as sent; like every other countdown, this one is 0-30 s (or the default)
   // only a number or a numeric string: Number() of an object such as {"toString":null} throws, which would stop the
@@ -2421,7 +2435,7 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
+export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
   github: '🐙', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻', 'ha-voice': '🎙️',
   push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
@@ -2918,6 +2932,16 @@ let goingTo = null; // { page, until }
 /** A touch inside a Custom HTML widget's frame (#1015), which the panel's own listeners never see. Like the frame's
  *  phonebox.goto(), it only restarts the idle timer, so a widget's page can do no more with it than it already could. */
 export function noteFrameTouch() { lastTouch = lastFrameTouch = Date.now(); }
+/** A quick sideways swipe inside a Custom HTML widget's frame (dir 1: next page, -1: previous), which the pager never
+ *  sees: it turns the page as a swipe on the pager would, and wraps at either end like one. */
+export function frameSwipe(dir) {
+  if (pages.length < 2 || curPage < 0) return;
+  noteFrameTouch();
+  const i = curPage + dir;
+  if (i < 0) wrapTo(pages.length - 1, -1);
+  else if (i >= pages.length) wrapTo(0, 1);
+  else goPage(i);
+}
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -3694,7 +3718,22 @@ window.onAndroidKey = (k) => {
   if (k === 'next') goPage(curPage + 1 >= pages.length ? 0 : curPage + 1, true);
   else if (k === 'prev') goPage(curPage - 1 < 0 ? pages.length - 1 : curPage - 1, true);
 };
+// A TV remote or keyboard has no tap in AOD (#1321): an arrow, Enter (a remote's centre button) or Space shows the way
+// out and focuses it, so a second Enter ends AOD; Escape, Backspace or Back show it too and end AOD once it is showing.
+function aodKey(back) {
+  if (back && !$('nAodExit').hidden) { setAod(false); return; }
+  recordInteraction(); // in AOD it shows the way out instead of the page
+  $('nAodExit').focus();
+}
+const AOD_KEYS = ['Enter', ' ', 'Escape', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 document.addEventListener('keydown', (e) => {
+  // a permission prompt over AOD keeps its own keys: Enter on Deny must answer it, not move to the way out of AOD
+  if (aodOn && nightOn && $('approval').hidden && !e.altKey && !e.ctrlKey && !e.metaKey && AOD_KEYS.includes(e.key)) {
+    if (e.target === $('nAodExit') && (e.key === 'Enter' || e.key === ' ')) return; // the button's own click ends AOD
+    e.preventDefault();
+    aodKey(e.key === 'Escape' || e.key === 'Backspace');
+    return;
+  }
   if (e.key === 'Escape') {
     const noteEdit = document.querySelector('.note-edit');
     if (noteEdit) { e.preventDefault(); (noteEdit.close || noteEdit.remove).call(noteEdit); return; } // its own close: the editor's listeners go too
@@ -3711,6 +3750,7 @@ document.addEventListener('keydown', (e) => {
 });
 window.onAndroidBack = () => {
   if (!$('approval').hidden) return; // answer it (or let it time out); Back must not dismiss a permission prompt
+  if (aodOn && nightOn) { aodKey(true); return; }
   const noteEdit = document.querySelector('.note-edit');
   if (noteEdit) { (noteEdit.close || noteEdit.remove).call(noteEdit); return; }
   if (closeSessionDetails()) return;

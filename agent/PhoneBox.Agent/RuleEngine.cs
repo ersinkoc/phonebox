@@ -12,7 +12,7 @@ namespace PhoneBox.Agent;
 /// </summary>
 public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonitor sessions, MediaMonitor media, SystemMonitor system,
     PrivacyMonitor privacy, CalendarMonitor calendar, ObsMonitor obs, QuotaMonitor quotas, GitHubMonitor github, BatteryMonitor batteries,
-    PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log, WebsiteMonitor? websites = null, TrelloMonitor? trello = null) : BackgroundService
+    PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log, WebsiteMonitor? websites = null, TrelloMonitor? trello = null, MailMonitor? mail = null) : BackgroundService
 {
     /// <summary>CPU spikes are normal; the CPU rule waits this long unless the rule sets its own "for" time.</summary>
     private const int CpuSustainSec = 15;
@@ -357,6 +357,12 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 // number only: the detail is logged and can be pushed, and a card's title stays out of both
                 var due = trello?.Due(names) ?? [];
                 return due.Count == 0 ? (false, "") : (true, due.Count > 1 ? $"{due.Count} Trello cards due" : "1 Trello card due");
+            }
+            case "mail-unread":
+            {
+                // the number only: never a sender or a subject
+                var (unread, accounts) = mail?.Unread(names) ?? (0, []);
+                return unread == 0 ? (false, "") : (true, accounts.Count == 1 ? $"{accounts[0]}: {unread} unread" : $"{unread} unread");
             }
             case "website-down":
             {

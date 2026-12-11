@@ -918,6 +918,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
       </div>
 
+      <div class="card" data-status="mail.enabled" data-area="connections" id="mailCard">
+        <h3 data-i18n="s.mail.title">Mail</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mail.enabled" aria-labelledby="mailEnabledLabel"><span></span></label> <span id="mailEnabledLabel" data-i18n="s.mail.enable">Count unread mail (for the Mail widget and the "there is unread mail" rule)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.mail.hint">Counts only: the agent signs in to each IMAP account over TLS and asks the server how many messages are unread in each folder, only while a Mail widget or an enabled rule uses the account. It never opens a folder, reads a message or marks anything read. For Gmail and most providers, make an app password. The server, the user name and the password stay on this computer and never reach the phone or the log; the password is write-only. See docs/MAIL.md.</p>
+        <div class="field" style="max-width:220px"><label for="mailEvery" data-i18n="s.mail.every">Count every (seconds, at least 60)</label><input id="mailEvery" type="number" min="60" max="3600" data-bind="mail.everySec" data-type="int"></div>
+        <div id="mailAccounts"></div>
+        <button class="btn sm" id="mailAdd" data-i18n="s.mail.add">＋ Add an account</button>
+      </div>
+
       <div class="card" data-status="klipper.enabled" data-area="connections" id="klipperCard">
         <h3 data-i18n="s.klipper.title">Klipper printers</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="klipper.enabled" aria-labelledby="klipperEnabledLabel"><span></span></label> <span id="klipperEnabledLabel" data-i18n="s.klipper.enable">Read Klipper printers (for the Klipper printer widget)</span></div>
@@ -1259,6 +1268,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-top:8px"><button class="btn sm" id="bridgeTest" onclick="bridgeTest()" data-i18n="s.bridge.test">Send a test notification</button></div>
       </div>
 
+      <div class="card" data-area="device" id="computerNotificationsCard" style="display:none">
+        <h3 data-i18n="s.computerNotifications.title">Computer system notifications</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.computerNotifications.hint">Mirror the Linux desktop notifications from the applications you choose. The notifications are sent only to your paired phone over the PhoneBox link, shown for the session, and never stored on the phone. Turn on the switch below, then add the applications you want in the allow-list (one app name per line, exact match, case-insensitive).</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="computerNotifications.enabled" aria-labelledby="computerNotificationsLabel"><span></span></label> <span id="computerNotificationsLabel" data-i18n="s.computerNotifications.enable">Mirror notifications from this computer</span></div>
+        <div class="field" style="margin-bottom:12px"><label data-i18n="s.computerNotifications.apps" for="computerNotificationsApps">Allow-list (app names, one per line)</label><textarea id="computerNotificationsApps" data-bind="computerNotifications.apps" data-type="lines" placeholder="Firefox&#10;Thunderbird" spellcheck="false"></textarea></div>
+        <div class="row" style="margin-bottom:8px"><label class="check"><input type="checkbox" id="computerNotificationsTitleOnly" data-bind="computerNotifications.titleOnly"> <span data-i18n="s.computerNotifications.titleOnly">Title only (no message body)</span></label></div>
+      </div>
+
       <div class="card" data-area="ai">
         <h3 data-i18n="s.llamaswap.title">llama-swap stats</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.llamaswap.hint">Show the llama-swap router on a llama-swap widget: which models are loaded, the requests in flight with their elapsed time, requests and tokens for today, and the generation speed (off by default). Only counters, model names, the router version, the time of the last request, and the id and elapsed time of each in-flight request are sent to the phone — no prompts, requests or responses.</p>
@@ -1422,6 +1439,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.phones.title">Phones</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.phones.lead">Several phones (or a phone and a tablet) can use this computer at once, over USB or Wi-Fi. Give each one a name and choose the pages it shows; a phone shows all pages until you choose.</p>
         <div id="phoneList"><p class="hint" data-i18n="s.phones.empty">No phone has connected yet.</p></div>
+        <div id="blockedPhoneList" style="margin-top:12px" hidden></div>
       </div>
       <div class="card" data-status="lan.enabled" data-area="system">
         <h3 data-i18n="s.wifi.title">Wi-Fi &amp; Tailscale</h3>
@@ -1434,6 +1452,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="grid2">
           <div class="field"><label data-i18n="s.wifi.port">Port</label><input type="number" min="1024" max="65535" data-bind="lan.port" data-type="int"></div>
           <div class="field"><label data-i18n="s.wifi.addresses">Addresses offered to the phone</label><div id="lanHosts" class="hint">—</div></div>
+        </div>
+
+        <div class="field" style="margin-top:10px">
+            <label for="lanExtraHosts" data-i18n="s.wifi.extraHosts">Extra addresses</label>
+            <textarea id="lanExtraHosts" rows="3" data-bind="lan.extraHosts" data-type="extra-hosts" aria-describedby="lanExtraHostsHint" spellcheck="false" placeholder="192.168.1.100&#10;100.64.0.10"></textarea>
+            <p id="lanExtraHostsHint" class="hint" style="margin:6px 0 0" data-i18n="s.wifi.extraHostsHint">IPv4 addresses for a second router or NAT route, offered before the detected ones (up to 6, one per line). Only private LAN and Tailscale ranges are accepted.</p>
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
       </div>
@@ -1519,6 +1543,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-network-scale.js"></script>
 <script src="../panel/locale-zz-pixel-shift.js"></script>
 <script src="../panel/locale-zz-artwork-fit.js"></script>
+<script src="../panel/locale-zz-html-swipe.js"></script>
 <script src="../panel/locale-zz-music-visualizer.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
@@ -1527,6 +1552,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
 <script src="../panel/locale-zz-trello.js"></script>
+<script src="../panel/locale-zz-mail.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
@@ -1536,6 +1562,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-clipboard.js"></script>
 <script src="../panel/locale-zz-ghnotes.js"></script>
 <script src="../panel/locale-zz-phoneapps.js"></script>
+<script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
@@ -1547,6 +1574,9 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-screen-camera.js"></script>
 <script src="../panel/locale-zz-customfont.js"></script>
 <script src="../panel/locale-zz-tab-camera.js"></script>
+<script src="../panel/locale-zz-phone-access.js"></script>
+<script src="../panel/locale-zz-lan-extra-hosts.js"></script>
+<script src="../panel/locale-zz-stack-attention.js"></script>
 <script src="../panel/locale-zz-high-risk-tap.js"></script>
 <script src="../panel/locale-zz-media-artwork.js"></script>
 <script src="../panel/locale-zz-media-source.js"></script>
@@ -1825,12 +1855,15 @@ function setPath(o, p, v) {
   for (const k of ks.slice(0, -1)) a = a[k] ??= {};
   a[ks.at(-1)] = v;
 }
+// true while Disconnect or Allow waits for the agent: Revert is held off meanwhile, so it cannot put back a block list
+// that the agent has already changed (a later Save would then undo the Disconnect)
+let phoneActionPending = false;
 function changed() {
   const page = cfg.pages?.[selPage];
   if (page) fitLandscapeFallbacks(page);
   const dirty = JSON.stringify(cfg) !== saved;
   $('save').disabled = !dirty;
-  $('revert').disabled = !dirty && !picsBefore.size;
+  $('revert').disabled = phoneActionPending || (!dirty && !picsBefore.size);
   $('hdr').classList.toggle('is-dirty', dirty);
   $('json').value = JSON.stringify(cfg, null, 2);
   refreshIndexStatus();
@@ -2031,14 +2064,15 @@ function getStackItems(w, o) {
         id: String(item.id || `card-${index}`),
         type: String(item.type || '').trim(),
         enabled: item.enabled !== false && item.active !== false,
-        options: item.options || {}
+        options: item.options || {},
+        ...(item.attentionOnly === true ? { attentionOnly: true } : {})
       };
     }
     const str = String(item).trim();
     if (str.startsWith('{') && str.endsWith('}')) {
       try {
         const obj = JSON.parse(str);
-        if (obj.type) return { id: String(obj.id || `card-${index}`), type: String(obj.type).trim(), enabled: obj.enabled !== false && obj.active !== false, options: obj.options || {} };
+        if (obj.type) return { id: String(obj.id || `card-${index}`), type: String(obj.type).trim(), enabled: obj.enabled !== false && obj.active !== false, options: obj.options || {}, ...(obj.attentionOnly === true ? { attentionOnly: true } : {}) };
       } catch (_) {}
     }
     return { id: `card-${index}`, type: str, enabled: true, options: {} };
@@ -2745,11 +2779,17 @@ function renderInspector() {
             num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))])))
 }
 
+/** Card types that can ask a Smart Stack for attention (#1491). */
+const STACK_ATTENTION_TYPES = ['html'];
+// only a Custom HTML card with its own HTML can ask for attention today (phonebox.attention, #1491): a web page by
+// address gets no window.phonebox
+const stackCardCanAsk = (item) => STACK_ATTENTION_TYPES.includes(item.type) && !/^https?:\/\/[^\s]+$/i.test(String(item.options?.url || '').trim());
 function renderStackWidgetsOption(w, o) {
   const items = getStackItems(w, o);
   // typing in a child's option must not rebuild the inspector: the field would lose its focus after one character
   const save = (rerender = true) => {
-    setWOpt(w, o.key, items.map((it) => ({ id: it.id, type: it.type, enabled: it.enabled !== false, options: it.options || {} })));
+    setWOpt(w, o.key, items.map((it) => ({ id: it.id, type: it.type, enabled: it.enabled !== false, options: it.options || {},
+      ...(it.attentionOnly === true ? { attentionOnly: true } : {}) })));
     if (rerender) renderInspector();
   };
 
@@ -2858,11 +2898,29 @@ function renderStackWidgetsOption(w, o) {
     if (isOpen) {
       const subW = { type: item.type, options: item.options || {} };
       const subOptions = (d.options || []).filter((opt) => opt.key !== 'widgets');
+      // shown only while the card can ask: it hides at once when the card gets a web address
+      const attentionRows = STACK_ATTENTION_TYPES.includes(item.type) ? [
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', class: 'stack-attention-only', checked: item.attentionOnly === true,
+            onchange: (e) => { if (e.target.checked) item.attentionOnly = true; else delete item.attentionOnly; save(false); } }),
+          h('span', {}, tc('Only when it asks for attention'))),
+        h('p', { class: 'hint', style: { margin: '2px 0 8px', fontSize: '12px' } },
+          tc('Shown only while its page asks with phonebox.attention(true).')),
+      ] : [];
+      const syncAttentionRows = () => {
+        const can = stackCardCanAsk(item);
+        if (!can) delete item.attentionOnly;
+        for (const el of attentionRows) el.hidden = !can;
+        const box = attentionRows[0]?.querySelector('input');
+        if (box) box.checked = item.attentionOnly === true;
+      };
+      syncAttentionRows();
       const configBox = h('div', { class: 'stack-sub-config' },
         h('div', { class: 'stack-sub-header' },
           h('span', { style: { fontWeight: '600', fontSize: '12px', color: 'var(--accent)' } }, icon('settings', 'm'), rich(`${d.icon} ` + tcv('{name} settings', { name: tc(d.name) }))),
           h('button', { type: 'button', class: 'stack-btn-sm', title: t('panel.close'), onclick: (e) => { e.stopPropagation(); activeStackSubIdx = -1; renderInspector(); } }, icon('x'))
         ),
+        ...attentionRows,
         ...(subOptions.length > 0
           ? subOptions.filter((subO) => optionShown(subW, d, subO)).flatMap((subO) => [
               ...(subO.section ? [h('h4', { class: 'opt-section' }, subO.section)] : []),
@@ -2870,6 +2928,8 @@ function renderStackWidgetsOption(w, o) {
                 item.options = item.options || {};
                 if (val === undefined) delete item.options[key]; // e.g. Follow my AI providers: the card keeps no list
                 else item.options[key] = val;
+                // a card that turned into a web page by address can no longer ask: it must not stay hidden for good
+                syncAttentionRows();
                 save(false);
               }),
             ])
@@ -3483,11 +3543,93 @@ async function loadPhones(renderList = true) {
 setInterval(() => {
   if (stageMode === 'live' || appearancePreviewFrame?.parentElement?.hidden === false) loadPhones(false);
 }, 5000);
+async function setPhoneBlocked(id, blocked, btn) {
+  // Disconnect rotates the shared Wi-Fi key, so every other phone on Wi-Fi has to pair again
+  if (blocked && !confirm(t('s.phones.disconnectConfirm'))) return;
+  if (phoneActionPending) return;
+  phoneActionPending = true;
+  $('revert').disabled = true;
+  if (btn) btn.disabled = true;
+  // in the queue that Save, Revert and the picture changes share: a Save's reload of the settings that finished after
+  // this action would put the old Wi-Fi key and block list back on the page under the new version
+  await queuePicture(() => phoneAccessAction(id, blocked, btn));
+}
+async function phoneAccessAction(id, blocked, btn) {
+  try {
+    const headers = {};
+    if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+    const res = await fetch(`/api/phones/${encodeURIComponent(id)}/${blocked ? 'disconnect' : 'allow'}`, { method: 'POST', headers });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 409) {
+      toast(j.error || t('s.js.saveFirst'), true);
+      return;
+    }
+    if (!res.ok) { toast(j.error || t('s.phones.actionFailed'), true); return; }
+    if (blocked) {
+      // Disconnect rotated the shared Wi-Fi key: take on the new version only with the new key, so a later Save
+      // cannot write the old key back. If the key can't be read, reload the settings instead.
+      let token = null;
+      try {
+        const fresh = await fetch('/api/settings');
+        if (fresh.ok) token = (await fresh.json())?.lan?.token || null;
+      } catch (_) {}
+      if (!token) {
+        toast(t(j.warning ? 's.phones.usbBlockNotSaved' : 's.phones.disconnected'), !!j.warning);
+        await load({ keepView: true });
+        await loadPhones();
+        return;
+      }
+      cfg.lan = { ...(cfg.lan || {}), token };
+    }
+    if (j.version) cfgVersion = j.version;
+    cfg.blockedPhoneIds = Array.isArray(j.blockedPhoneIds) ? j.blockedPhoneIds : [];
+    if (blocked && Array.isArray(cfg.phones)) cfg.phones = cfg.phones.filter((x) => x.id !== id);
+    try {
+      const s = JSON.parse(saved);
+      s.blockedPhoneIds = cfg.blockedPhoneIds;
+      if (blocked && Array.isArray(s.phones)) s.phones = s.phones.filter((x) => x.id !== id);
+      if (blocked && cfg.lan?.token) s.lan = { ...(s.lan || {}), token: cfg.lan.token };
+      saved = JSON.stringify(s);
+    } catch (_) {}
+    changed();
+    await loadPhones();
+    loadInfo();
+    if (j.warning) toast(t('s.phones.usbBlockNotSaved'), true);
+    else toast(t(blocked ? 's.phones.disconnected' : 's.phones.allowed'));
+  } catch (_) {
+    toast(t('s.phones.actionFailed'), true);
+  } finally {
+    phoneActionPending = false;
+    if (btn) btn.disabled = false;
+    changed();
+  }
+}
+
+function renderBlockedPhones() {
+  const blocked = cfg.blockedPhoneIds || [];
+  const box = $('blockedPhoneList');
+  if (!box) return;
+  if (!blocked.length) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren(
+    h('div', { class: 'field' },
+      h('label', {}, t('s.phones.blockedTitle')),
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        ...blocked.map((id) => h('span', { class: 'row', style: { gap: '6px', padding: '4px 8px', border: '1px solid var(--border)', borderRadius: '8px' } },
+          h('code', { style: { fontSize: '12px' } }, id),
+          h('button', { type: 'button', class: 'btn sm', onclick: (e) => setPhoneBlocked(id, false, e.currentTarget) }, t('s.phones.allow'))))),
+      h('span', { class: 'hint' }, t('s.phones.blockedHint'))));
+}
+
 function renderPhones() {
   cfg.phones ??= [];
   const ago = (ms) => { if (!ms) return tc('not seen since the agent started'); const s = (Date.now() - ms) / 1000; return s < 15 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
   const list = phonesSeen.length ? phonesSeen : [];
-  if (!list.length) { $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty'))); return; }
+  if (!list.length) {
+    $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty')));
+    renderBlockedPhones();
+    return;
+  }
   const entry = (id) => { let e = cfg.phones.find((x) => x.id === id); if (!e) { e = { id, name: '', pages: null, homePage: null, idleDimMin: null, pixelShift: null }; cfg.phones.push(e); } return e; };
   $('phoneList').replaceChildren(...list.map((ph, idx) => {
     const conf = cfg.phones.find((x) => x.id === ph.id);
@@ -3498,7 +3640,8 @@ function renderPhones() {
     return h('div', { class: 'phone-row' },
       h('div', { class: 'row' },
         h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
-        h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`)),
+        h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`),
+        h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setPhoneBlocked(ph.id, true, e.currentTarget) }, t('s.phones.disconnect'))),
       ph.webviewProblem ? h('p', { class: 'hint', style: { margin: '6px 0 0', color: 'var(--warn)' } }, icon('warn', 'm'), ph.webviewProblem) : null,
       h('label', { class: 'check', style: { marginTop: '8px' } },
         h('input', { type: 'checkbox', checked: all, onchange: (e) => { entry(ph.id).pages = e.target.checked ? null : cfg.pages.map((p) => p.id).filter(Boolean); changed(); renderPhones(); } }),
@@ -3550,6 +3693,7 @@ function renderPhones() {
             h('option', { value: 'true', selected: conf?.pixelShift === true }, t('s.phones.on')),
             h('option', { value: 'false', selected: conf?.pixelShift === false }, t('s.phones.off'))))));
   }));
+  renderBlockedPhones();
 }
 
 // ---------------------------------------------------------------- import / export
@@ -3994,6 +4138,79 @@ async function renderSlackScopes() {
 setInterval(renderSlackScopes, 10000);
 // Klipper printers: one row per printer. The API key is write-only like the MQTT password ("apiKeySet" instead); Test asks
 // Moonraker's /server/info once, at the address typed in the row
+// Mail accounts: one row per account, as the Klipper printers. The password is write-only ("passwordSet" instead); Test
+// signs in once with the account typed in the row and counts its folders
+const MAIL_MAX = 4;
+// the agent keeps a saved password only for the server, port, STARTTLS and user name it was saved with
+// as the agent reads them: a port left out of the JSON is 993 (0 is the STARTTLS or TLS default), an IPv6 host without
+// its brackets
+const mailPort = (a) => (a.port == null ? 993 : Number(a.port) || (a.startTls ? 143 : 993));
+const mailHost = (a) => String(a.host ?? '').trim().replace(/^\[(.*)\]$/, '$1').toLowerCase();
+const mailId = (a) => JSON.stringify([mailHost(a), mailPort(a), !!a.startTls, String(a.username ?? '').trim()]);
+// the connections that have a saved password, as the agent last sent them: taken in load() before the first render, apart
+// from the dirty-check baseline, and kept across Apply JSON and Revert (which make the form's rows anew)
+let mailSaved = new Set();
+const mailSavedIds = () => mailSaved;
+const takeMailSaved = (c) => { mailSaved = new Set((c?.mail?.accounts || []).filter((s) => s?.passwordSet).map(mailId)); };
+const mailError = (kind) => t('w.mail.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'tls', 'folder'].includes(kind) ? kind : 'other'));
+function renderMail() {
+  const rows = cfg.mail.accounts ??= [];
+  $('mailAccounts').replaceChildren(...rows.map((a, i) => {
+    let testRun = 0;
+    // a saved password is kept only while the connection is one it was saved with: otherwise it has to be typed again
+    const kept = () => !!a.passwordSet && a.password !== '' && mailSavedIds().has(mailId(a));
+    const showKept = () => {
+      password.placeholder = kept() ? '••••••••' : t('s.mail.password');
+      if (removePassword) removePassword.hidden = !kept();
+      retype.hidden = !(a.passwordSet && a.password !== '' && !kept() && !a.password);
+    };
+    const edited = () => { testRun++; state.textContent = ''; showKept(); };
+    // drop: characters the field cannot hold (a name's "," and "|" separate names in a widget's and a rule's list)
+    const text = (key, label, flex, max, drop) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
+      oninput: (e) => { if (drop && drop.test(e.target.value)) e.target.value = e.target.value.replace(drop, ''); a[key] = e.target.value; edited(); changed(); } });
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: a.port ?? 993, placeholder: '993', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { a.port = Number(e.target.value) || (a.startTls ? 143 : 993); edited(); changed(); } });
+    const startTls = h('label', { class: 'row', style: { gap: '6px', alignItems: 'center' } },
+      h('input', { type: 'checkbox', checked: !!a.startTls, onchange: (e) => { a.startTls = e.target.checked; if (e.target.checked && (a.port ?? 993) === 993) { a.port = 143; port.value = 143; } else if (!e.target.checked && a.port === 143) { a.port = 993; port.value = 993; } edited(); changed(); } }),
+      h('span', {}, t('s.mail.startTls')));
+    // the saved password is never sent back: left out, the agent keeps it; "" (Remove the saved password) removes it
+    const saved = !!a.passwordSet && a.password !== '';
+    if (a.passwordSet && a.password === '') markRemoving(a);
+    const password = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 256, value: typeof a.password === 'string' ? a.password : '',
+      placeholder: saved ? '••••••••' : t('s.mail.password'), 'aria-label': t('s.mail.password'), style: { flex: '1 1 160px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) a.password = e.target.value; else if (a.passwordSet && a.removing) a.password = ''; else delete a.password; edited(); changed(); } });
+    const removePassword = saved ? h('button', { class: 'btn sm', onclick: () => { markRemoving(a); a.password = ''; renderMail(); changed(); } }, t('s.mail.removePassword')) : null;
+    const state = h('span', { class: 'hint mail-state', role: 'status' });
+    const retype = h('span', { class: 'hint mail-retype', hidden: true }, t('s.mail.retype'));
+    const runTest = async () => {
+      const run = ++testRun; // only the latest test of this row writes its answer
+      state.textContent = t('panel.connecting');
+      let answer;
+      try {
+        const { passwordSet, ...sent } = a; // a typed password goes along; otherwise the agent uses the stored one for this account
+        const r = await (await fetch('/api/mail/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        answer = r.ok ? t('s.mail.testOk', { n: (r.folders || []).reduce((n, f) => n + (f.unread || 0), 0) }) : mailError(r.errorKind);
+      } catch (_) { answer = mailError('other'); }
+      if (run === testRun) state.textContent = answer;
+    };
+    const row = h('div', { class: 'ha-row mail-account' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.mail.name'), '1 1 110px', 40, /[,|]/g), text('host', t('s.mail.host'), '1 1 160px', 253), port,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMail(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } }, text('username', t('s.mail.username'), '1 1 160px', 320), password, text('folders', t('s.mail.folders'), '1 1 160px', 400)),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, startTls, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removePassword, retype, state));
+    showKept();
+    return row;
+  }));
+  $('mailAdd').disabled = rows.length >= MAIL_MAX;
+}
+$('mailAdd').onclick = () => {
+  const rows = cfg.mail.accounts ??= [];
+  if (rows.length >= MAIL_MAX) return;
+  rows.push({ name: '', host: '', port: 993, username: '' });
+  renderMail();
+  $('mailAccounts').querySelector('.mail-account:last-child input')?.focus();
+  changed();
+};
 const KLIPPER_MAX = 4;
 const klipperError = (kind) => t('w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other'));
 const klipperTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
@@ -4823,6 +5040,7 @@ const TRIGGERS = {
   'ping-high': { label: 'the network is slow', value: 'ms (or unreachable)', def: 150 },
   'website-down': { label: 'a website is down', match: 'any site (or: home|blog)' },
   'trello-due': { label: 'a Trello card is due (today or overdue)', match: 'any board (or: work|home)' },
+  'mail-unread': { label: 'there is unread mail', match: 'any account (or: work|home)' },
   always: { label: 'always (use the days and hours below)' },
 };
 const ACTIONS = { goto: 'show the page', notify: 'show a notification', push: 'push a value', shortcut: 'run a shortcut', night: 'show the night screen' };
@@ -5094,6 +5312,12 @@ function renderBridge() {
   const on = !!(cfg.bridge && cfg.bridge.notifications);
   $('bridgeCopyCodes').disabled = !on;
   $('bridgeTest').disabled = !on;
+}
+// computer notifications: sub-controls are disabled when the main switch is off
+function renderComputerNotifications() {
+  const on = !!(cfg.computerNotifications && cfg.computerNotifications.enabled);
+  $('computerNotificationsApps').disabled = !on;
+  $('computerNotificationsTitleOnly').disabled = !on;
 }
 // the agent reads the saved settings, so a test of unsaved ones would test the old ones
 async function bridgeTest() {
@@ -6148,7 +6372,7 @@ function bindForm() {
     if (p === 'display.language') return;
     const v = getPath(cfg, p);
     if (el.type === 'checkbox') el.checked = !!v;
-    else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines') el.value = (Array.isArray(v) ? v : []).join('\n');
+    else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines' || type === 'extra-hosts') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
     else if (p === 'display.networkSpeedUnit') el.value = v === 'bits' ? 'bits' : 'bytes';
@@ -6160,6 +6384,7 @@ function bindForm() {
       if (type === 'int') val = parseInt(val || '0', 10);
       if (p === 'libreHardwareMonitorPort') val = el.valueAsNumber;
       if (type === 'device-serials' || type === 'lines') val = [...new Set(val.split('\n').map(s => s.trim()).filter(Boolean))];
+      if (type === 'extra-hosts') val = [...new Set(val.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'stock-symbols') val = [...new Set(val.toLowerCase().split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
@@ -6171,6 +6396,7 @@ function bindForm() {
       if (p === 'computerTime.ignore') renderComputerTimeApps();
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
+      if (p === 'computerNotifications.enabled') renderComputerNotifications();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
       if (p === 'display.controlsSide') renderControlsSide();
       if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`)) renderTones();
@@ -6184,6 +6410,7 @@ function bindForm() {
   renderBambu();
   renderOctoPrint();
   renderWebsites();
+  renderMail();
   renderJellyfin();
   renderComputerTimeApps();
   renderSlack();
@@ -6193,6 +6420,7 @@ function bindForm() {
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
+  renderComputerNotifications();
   renderClaudeAnswers();
   renderControlsSide();
   renderTones();
@@ -6278,6 +6506,7 @@ async function loadInfo() {
     $('computerTimeCard').hidden = osName !== 'windows'; // recording is Windows only for now
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
+    $('computerNotificationsCard').style.display = osName === 'linux' ? '' : 'none';
     refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
     // Platform detection can hide the open card or make the requested card available.
     const shown = document.body.classList.contains('solo') ? document.querySelector('#general .card:not(.solo-off)') : null;
@@ -6371,6 +6600,7 @@ function fillDefaults() {
   cfg.ollama ??= {};
   cfg.zai ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
+  cfg.mail ??= { enabled: false, everySec: 120, accounts: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
@@ -6389,8 +6619,12 @@ async function load({ keepView = false } = {}) {
   if (!gridLib) gridLib = await import('../panel/grid.js');
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
   const res = await fetch('/api/settings');
+  // the version only with a body that was read whole: a version kept over the old settings would let a later Save write
+  // them back over a newer save (a Disconnect's new Wi-Fi key and block list among them)
+  const fresh = await res.json();
   cfgVersion = res.headers.get('X-Config-Version');
-  cfg = await res.json();
+  cfg = fresh;
+  takeMailSaved(cfg); // before the Mail rows are drawn
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
@@ -6459,7 +6693,7 @@ async function doSave() {
 
 $('save').onclick = save;
 // one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
-$('revert').onclick = () => queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
+$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();

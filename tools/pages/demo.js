@@ -1155,6 +1155,21 @@
         card('d', 'Plan the garden', null, 'Home', 'Ideas'),
       ] } });
     }
+    // Mail: made-up unread counts for the accounts in the config (never a server or a user name)
+    if (path === '/api/mail/test' && method === 'POST') return json({ ok: true, errorKind: null, folders: [{ name: 'INBOX', unread: 3 }] });
+    if (path === '/api/mail') {
+      const c = (await config()).mail || { enabled: true, accounts: [{ name: 'Work', folders: 'INBOX, Clients' }, { name: 'Home' }] };
+      const made = [[3, 1], [0], [12]];
+      return json({ enabled: c.enabled === true, accounts: (c.accounts || []).slice(0, 4).map((a, i) => {
+        const name = String(a.name || '').trim() || 'Mail';
+        if (c.enabled !== true) return { name, state: 'off', errorKind: null, unread: 0, folders: [], checked: null };
+        const names = String(a.folders || '').split(',').map((f) => f.trim()).filter(Boolean);
+        // a folder called "Missing" is not found, as on a server that has no such folder: the others still count
+        const folders = (names.length ? names : ['INBOX']).map((f, j) => ({ name: f, unread: made[i % 3][j] ?? 0 })).filter((f) => f.name !== 'Missing');
+        const errorKind = names.includes('Missing') ? 'folder' : null;
+        return { name, state: folders.length || !errorKind ? 'ok' : 'error', errorKind, unread: folders.reduce((n, f) => n + f.unread, 0), folders, checked: now() - 30000 };
+      }) });
+    }
     if (path === '/api/websites') {
       const c = (await config()).websites || { enabled: true, sites: [{ name: 'Home Assistant' }, { name: 'Jellyfin' }, { name: 'Blog' }] };
       const made = [{ state: 'up', code: 200, ms: 84, errorKind: null }, { state: 'up', code: 200, ms: 142, errorKind: null },

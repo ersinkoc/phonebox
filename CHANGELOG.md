@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+- **Disconnect a phone (#1376, [braindead2408](https://github.com/braindead2408))**: Settings › System › Phones has a
+  **Disconnect** button for each phone. It asks first, then removes the phone, refuses its device id and its USB key
+  until **Allow** under **Disconnected phones**, and changes the Wi-Fi key, so other phones on Wi-Fi pair again. The
+  block on its USB key is kept across agent restarts. Phone requests now carry their device id, so the trackpad of a
+  phone app from an earlier release is refused until the app is updated.
+- **Extra Wi-Fi addresses (#1388, [constambeys](https://github.com/constambeys))**: Settings › Wi-Fi & Tailscale has
+  **Extra addresses**, private LAN or Tailscale IPv4 addresses for a PC behind a second router or NAT. They are offered
+  to the phone before the detected addresses, in pairing over USB and in the Wi-Fi pairing QR code; up to 6 are kept,
+  and the list stays within the 8 addresses the phone reads, so a detected address is always among them.
+- **Less idle work on macOS (#1555, [LorenzoAccettabile](https://github.com/LorenzoAccettabile))**: Mac
+  temperatures are read every 30 s instead of every 2 s unless a widget on an enabled page or an enabled rule needs
+  them, the audio check reads only the output device's id, a phone that refuses keep-awake `settings put` (ColorOS,
+  MIUI) is asked again only after 10 minutes, a setting change or a reconnect, and a hook status check for a tool that
+  isn't installed no longer throws. On the author's Mac the idle agent went from about 3.9 % to 2.8 % of one core.
+- **Linux notifications on the panel (#1550, [seguinGregory](https://github.com/seguinGregory))**: Settings ›
+  Computer notifications (Linux only, off by default) mirrors the desktop notifications of the apps on an allow-list
+  that starts empty, read with `dbus-monitor` without root, on the panel for the session only: never stored on the phone
+  and never logged by the agent. **Title only** leaves out the body, each app is limited to 10 notifications every 10
+  seconds with a summary for the held ones (a flood beyond the 50 queued notifications is dropped without one), and
+  within five seconds of the switch going off or the list emptying the reading stops and what was not sent is dropped.
+- **Smart Stack cards that ask for attention (#1510, [Rontaro](https://github.com/Rontaro))**: a Custom HTML card
+  in a Smart Stack can call `phonebox.attention(true)` to be shown, holding rotation, and `phonebox.attention(false)`
+  to let go; the card shown before comes back. A new card setting, **Only when it asks for attention**, keeps a card out
+  of the rotation, the swipes and the dots the rest of the time. Fixes #1491.
+- **Leave AOD with a TV remote or keyboard (#1370, [Kiddo4993](https://github.com/Kiddo4993))**: on the night
+  screen an arrow, Enter, Space, Escape or Backspace shows and focuses the **Exit AOD** pill, and a second Enter, Escape
+  or Android Back leaves AOD, instead of doing nothing or opening the overview behind it. Part of #1321.
+- **Spectrum bars follow the shown player on Linux (#1380, [mikicolmena](https://github.com/mikicolmena))**: the
+  **Sound** option **Only the app in Now playing** now works on Linux too. Before, Linux always showed everything the
+  computer plays. The agent reads the shown player's stream with `parec --monitor-stream` (PipeWire, behind Show sound
+  levels on Linux), found by the player's process name, so a program with a matching name (such as `spotifyd` while
+  Spotify is shown) can be read too. Discord, a game or a system sound no longer move the bars. The bars stay silent while
+  the player is paused, and follow a swipe to another player. The capture has the same guards as the output's: if the
+  stream goes away, it is never moved to a microphone. The option no longer says "Windows:" (24 languages).
+- **Custom HTML swipe (#1418, [cristian-giha-gc](https://github.com/cristian-giha-gc))**: with the widget's new **A sideways
+  swipe turns the page** (off by default), a quick sideways swipe inside its frame turns the page and wraps at either
+  end like a swipe on the pager, which never sees touches in the frame. A part of the page with its own `touch-action`,
+  a form control, a box that scrolls sideways or a gesture the page cancels keeps its swipe.
+- **Mail widget (#1459, #981, [Varucard](https://github.com/Varucard))**: a **Mail** widget (Web & data) and a **there
+  is unread mail** rule: the unread count of each IMAP account and folder (INBOX by default), set up in **Settings ›
+  General › Mail** with an app password that is write-only. Counts only: the agent signs in over TLS (always validated;
+  STARTTLS must succeed) and asks `STATUS … (UNSEEN)`, which never opens a folder, so nothing is marked read and no
+  message, header or body is read. It counts every 2 minutes by default (never less than 1), only while a widget or an
+  enabled rule uses the account, and stops asking after the server refuses the password until the account changes. The
+  phone gets account and folder names and counts, never the server, the user name or the password. Built on MailKitLite
+  4.18.1 (MIT), which adds about 1.9 MB to the agent. See docs/MAIL.md.
 - **Bambu Lab printer camera (#1554, #1553, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the Bambu Lab printer
   widget's new **Camera** option shows the printer's camera, a picture now and then or live pictures, for the printer
   the widget names. The agent pulls it on the local network only (the RTSP stream of the X1, H2, P2S and X2D series

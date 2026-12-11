@@ -1217,6 +1217,8 @@
       's.claude.shareSessionTitles': 'Show Claude Code chat titles on the phone (Claude Code often draws them from your first prompt)',
       's.battery.keepBetween': 'Keep the battery between',
       's.wifi.addresses': 'Addresses offered to the phone',
+      's.wifi.extraHosts': 'Extra addresses',
+      's.wifi.extraHostsHint': 'IPv4 addresses for a second router or NAT route, offered before the detected ones (up to 6, one per line). Only private LAN and Tailscale ranges are accepted.',
       's.js.saveAllPages': 'Save all pages to a file',
       's.js.loadPages': 'Load pages from a file',
       's.js.showOnPhone': 'Show this page on the phone',

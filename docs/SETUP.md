@@ -366,6 +366,10 @@ uses.
 
 - The phone and the PC need to be on the same network. If they are not (separate Wi-Fi networks, another
   building…), install [Tailscale](https://tailscale.com) on both: the agent offers its Tailscale address too.
+- If the PC is behind a second router or NAT, add its reachable IPv4 address under
+  **Settings › General › Wi-Fi & Tailscale › Extra addresses**. Save and restart. They are offered before the
+  detected addresses; up to 6 are kept, and the phone reads at most 8 addresses in all. Only private LAN and Tailscale
+  ranges are accepted; public addresses, host names and loopback addresses are ignored.
 - Windows Firewall asks once when Wi-Fi is turned on; allow it for the network types you use.
 - The screen stays on, so the phone still needs a charger — just not necessarily the PC.
 

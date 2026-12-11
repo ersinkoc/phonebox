@@ -2057,6 +2057,20 @@ button.tb-row { cursor: pointer; }
 .tb-done .tb-name { text-decoration: line-through; color: var(--muted); }
 .w-trello.tb-alert .w-sub { color: var(--err); font-weight: 600; }
 @container (max-height: 110px) { .w-trello .tb-where { display: none; } .w-trello .tb-list { gap: 3px; } }
+/* Mail: one row per account with its unread count; with several folders, a row for each under it */
+.w-mail { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.ml-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ml-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.ml-list::-webkit-scrollbar { display: none; }
+.ml-acct { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.ml-row { flex: none; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 13px; }
+.ml-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-count { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ml-new > .ml-count { color: var(--accent); font-weight: 700; }
+.ml-err > .ml-count { color: var(--err); font-size: 11px; font-weight: 600; }
+.ml-folder { padding-inline-start: 12px; font-size: 12px; }
+.w-mail.ml-has-new .w-sub { color: var(--accent); font-weight: 600; }
+@container (max-height: 90px) { .w-mail .ml-folder { display: none; } .w-mail .ml-list { gap: 2px; } }
 /* Website status: one row per site, a coloured dot, the name and the code or the response time */
 .w-websites { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .ws-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
