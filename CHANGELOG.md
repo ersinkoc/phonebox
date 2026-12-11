@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A widget with its own Providers list (Clock, AI quotas, CodexBar) and the Quota ring can now pick OpenCode, like
+  Settings › AI quotas already could (#1613, [v1r4t](https://github.com/v1r4t)).
 - **Bambu Lab printer camera (#1554, #1553, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the Bambu Lab printer
   widget's new **Camera** option shows the printer's camera, a picture now and then or live pictures, for the printer
   the widget names. The agent pulls it on the local network only (the RTSP stream of the X1, H2, P2S and X2D series
