@@ -66,6 +66,14 @@
   open file still fails on Windows, so the Claude and Grok sign-in files are now opened only when their time or size
   changed since the last read (and at least every 10 minutes), instead of on every quota check. Installing a hook still
   reads the settings file exclusively, so it never rewrites a half-saved one.
+- **Less idle CPU while a phone is connected (#1620, [kem1305](https://github.com/kem1305))**: with track-devices
+  running, the agent asks a phone for its adb reverse rules (`adb reverse --list`) once a minute instead of every 4 s,
+  and again at once when adb reports a device change, the tracker reconnects, the adb server restarts or the USB panel
+  stream drops; the remembered Wi-Fi ADB phones' `adb devices -l` follows the same rule. The adb path found is kept
+  until the adb path setting changes or the file is gone, instead of searching every PATH folder each round. Where
+  nvidia-smi is not installed, a GPU widget on screen tries it every 10 minutes instead of every 10 s (at once when an
+  NVIDIA adapter appears). The live stream leaves out a state frame that only repeats the last one, with one at least
+  every other second, and its settings version comes from the 500 ms stat cache.
 
 ## 0.11.0 — 2026-12-09
 
