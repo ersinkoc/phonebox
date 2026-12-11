@@ -15,6 +15,13 @@ internal static class MiniMaxQuota
     internal const string ChinaKeyVariable = "MINIMAX_CN_API_KEY";
     internal const string UsagePath = "/v1/token_plan/remains";
 
+    /// <summary>The <see cref="Reply.Error"/> of a reply whose status says the key was not accepted.</summary>
+    internal const string RefusedError = "refused";
+
+    /// <summary>The <c>base_resp.status_code</c> values MiniMax answers a key it does not accept with: 1004 (authorization
+    /// failed) and 2049 (invalid API key). They are handled like an HTTP 401: the key is checked again every minute.</summary>
+    private static readonly HashSet<double> RefusedCodes = [1004, 2049];
+
     /// <summary>The international hosts, in the order they are tried.</summary>
     internal static readonly string[] InternationalHosts = ["https://www.minimax.io", "https://api.minimax.io"];
 
@@ -54,8 +61,12 @@ internal static class MiniMaxQuota
     {
         var key = Environment.GetEnvironmentVariable(variable);
         if (string.IsNullOrWhiteSpace(key) && OperatingSystem.IsWindows())
-            key = Environment.GetEnvironmentVariable(variable, EnvironmentVariableTarget.User)
-                ?? Environment.GetEnvironmentVariable(variable, EnvironmentVariableTarget.Machine);
+        {
+            // a blank user variable is no key: the machine's is read then, not skipped
+            key = Environment.GetEnvironmentVariable(variable, EnvironmentVariableTarget.User);
+            if (string.IsNullOrWhiteSpace(key))
+                key = Environment.GetEnvironmentVariable(variable, EnvironmentVariableTarget.Machine);
+        }
         return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
     }
 
@@ -84,6 +95,7 @@ internal static class MiniMaxQuota
             var code = Num(status, "status_code");
             if (code is { } c && c != 0)
             {
+                if (RefusedCodes.Contains(c)) return new Reply(null, RefusedError);
                 var msg = Str(status, "status_msg");
                 return new Reply(null, msg is null || string.IsNullOrWhiteSpace(msg)
                     ? $"the usage endpoint answered with status {c}"
@@ -144,6 +156,17 @@ internal static class MiniMaxQuota
         var used = Math.Clamp(100 - remaining.Value, 0, 100);
         var label = prefix == "current_interval" ? "5-hour" : "Weekly";
         var resets = Num(model, endField);
+        // The interval of a model is not always five hours (a video model's is a day): its own bounds say how long it is.
+        if (prefix == "current_interval" && Num(model, "start_time") is { } start && resets is { } end && end > start)
+        {
+            var sec = (long)Math.Round((end - start) / 1000);
+            if (sec >= 60)
+            {
+                windowSec = sec;
+                label = sec % 86400 == 0 ? (sec == 86400 ? "Daily" : $"{sec / 86400}-day")
+                    : sec % 3600 == 0 ? $"{sec / 3600}-hour" : $"{Math.Max(1, sec / 60)}-minute";
+            }
+        }
         return new QuotaLimit(label, used, resets is > 0 ? (long)resets : null, windowSec,
             used >= 95 ? "critical" : used >= 80 ? "warning" : "normal");
     }

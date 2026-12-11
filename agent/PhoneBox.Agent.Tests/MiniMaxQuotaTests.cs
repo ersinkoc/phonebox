@@ -109,9 +109,51 @@ public sealed class MiniMaxQuotaTests : IDisposable
     [Fact]
     public void AnAnswerWithAnErrorIsNotAReading()
     {
-        var reply = MiniMaxQuota.Parse("""{"base_resp":{"status_code":1004,"status_msg":"invalid api key"}}""");
+        var reply = MiniMaxQuota.Parse("""{"base_resp":{"status_code":2013,"status_msg":"invalid params"}}""");
         Assert.Null(reply.Reading);
-        Assert.Contains("invalid api key", reply.Error!, StringComparison.Ordinal);
+        Assert.Contains("invalid params", reply.Error!, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1004)]
+    [InlineData(2049)]
+    public void AStatusThatRefusesTheKeyIsARefusal(int code)
+    {
+        var reply = MiniMaxQuota.Parse($$$"""{"base_resp":{"status_code":{{{code}}},"status_msg":"invalid api key"}}""");
+        Assert.Null(reply.Reading);
+        Assert.Equal(MiniMaxQuota.RefusedError, reply.Error);
+    }
+
+    [Fact]
+    public async Task ARefusalInsideAnOkReplyIsCheckedAgainLikeA401()
+    {
+        var (agent, http, _) = Agent();
+        http.Reply = _ => Json("""{"base_resp":{"status_code":1004,"status_msg":"invalid api key"}}""");
+        await agent.MiniMaxTickAsync(Now, default);
+        Assert.Contains("did not accept", Assert.Single(agent.Snapshot(Now), p => p.Id == "minimax").Error, StringComparison.Ordinal);
+        // not tried again on the second host, and not held for the 15 minutes of an unrecognized reply
+        Assert.Single(http.Urls);
+    }
+
+    [Fact]
+    public void TheIntervalTakesItsLengthFromItsOwnBounds()
+    {
+        var reply = MiniMaxQuota.Parse("""
+            {"base_resp":{"status_code":0},
+             "model_remains":[{"model_name":"video","current_interval_quota":10,"current_interval_remaining_percent":40,
+                               "start_time":1764806400000,"end_time":1764892800000}]}
+            """);
+        var day = Assert.Single(reply.Reading!.Value.Limits);
+        Assert.Equal("Daily", day.Label);
+        Assert.Equal(86400L, day.WindowSec);
+
+        // without the start, the five hours stay
+        var five = Assert.Single(MiniMaxQuota.Parse("""
+            {"base_resp":{"status_code":0},
+             "model_remains":[{"current_interval_quota":10,"current_interval_remaining_percent":40,"end_time":1764892800000}]}
+            """).Reading!.Value.Limits);
+        Assert.Equal("5-hour", five.Label);
+        Assert.Equal(5 * 3600L, five.WindowSec);
     }
 
     [Fact]

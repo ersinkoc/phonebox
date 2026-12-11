@@ -26,8 +26,8 @@
 - **MiniMax quota card (#1519, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: tick **MiniMax** in
   **Settings › General › AI quotas & CodexBar** (off by default) and paste a Token Plan key, or set `MINIMAX_API_KEY`
   (`MINIMAX_CN_API_KEY` for the China site); the card shows the plan, the model and the share of the 5-hour and weekly
-  windows used, with the reset times. The key goes to MiniMax only, every 3 minutes at most and only while a page shows
-  MiniMax quotas; it is never logged or sent to the phone.
+  windows used, with the reset times. The key goes to MiniMax only, every 3 minutes after a successful check (sooner
+  retries after a failure) and only while a page shows MiniMax quotas; it is never logged or sent to the phone.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as

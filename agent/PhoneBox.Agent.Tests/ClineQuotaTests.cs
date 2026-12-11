@@ -175,6 +175,29 @@ public sealed class ClineQuotaTests : IDisposable
     }
 
     [Fact]
+    public async Task ARefreshedTokenOfTheSameAccountKeepsThePlanAnotherAccountAsksAgain()
+    {
+        WriteSignIn();
+        var (agent, http, _) = Agent();
+        http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/plan", StringComparison.Ordinal)
+            ? Json("{\"success\":true,\"data\":{\"plan\":{\"displayName\":\"Pro\"}}}")
+            : Json("{\"success\":true,\"data\":{\"balance\":12400000}}");
+        await agent.ClineTickAsync(Now, default);
+        Assert.Single(http.Urls, u => u.EndsWith("/plan", StringComparison.Ordinal));
+
+        // the Cline CLI refreshed the token of the same account: the plan is not asked again within six hours
+        WriteSignIn(token: "fixture-cline-token-refreshed");
+        await agent.ClineTickAsync(Now + QuotaMonitor.ClineHealthyMs, default);
+        Assert.Single(http.Urls, u => u.EndsWith("/plan", StringComparison.Ordinal));
+        Assert.Equal("Pro", Assert.Single(agent.Snapshot(Now), p => p.Id == "cline").Extra);
+
+        // another account is asked at once
+        WriteSignIn(token: "fixture-cline-token-other", account: "usr-02OTHER");
+        await agent.ClineTickAsync(Now + 2 * QuotaMonitor.ClineHealthyMs, default);
+        Assert.Equal(2, http.Urls.Count(u => u.EndsWith("/plan", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task AnExpiredSignInIsNotSent()
     {
         WriteSignIn(expiresAt: At("2020-01-01T00:00:00Z"));

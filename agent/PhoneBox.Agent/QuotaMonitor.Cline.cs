@@ -10,13 +10,16 @@ public sealed partial class QuotaMonitor
     internal string ClineSettingsPath { get; init; } = ClineQuota.SettingsPath();
 
     private volatile QuotaProvider? _cline;
+    /// <summary>The card while no page shows Cline: put back when one does again before the next check is due, so a
+    /// reading (or a wait Cline asked for) does not vanish until then.</summary>
+    private QuotaProvider? _clineParked;
     private long _clineNextAt;
     private int _clineFailures;
     private int _clineOffline;
     private string? _clineRefused;
     private long _clineRefusedAt;
     private string? _clinePlan;
-    private string? _clinePlanPrint;
+    private string? _clinePlanAccount;
     private long _clinePlanAt;
 
     internal const long ClineHealthyMs = 300_000;
@@ -48,12 +51,19 @@ public sealed partial class QuotaMonitor
         // Only while an enabled page shows Cline quotas: otherwise the sign-in is not read and nothing is sent.
         if (!IsClineEnabled())
         {
+            if (_cline is { } shown) _clineParked = shown;
             _cline = null;
             return;
         }
         // A clock set back would otherwise hold the next check for as long as it moved.
         if (_clineNextAt - nowMs > ClineMaxWaitMs) _clineNextAt = nowMs + ClineMaxWaitMs;
-        if (nowMs < _clineNextAt) return;
+        if (nowMs < _clineNextAt)
+        {
+            if (_clineParked is { } parked) _cline ??= parked;
+            _clineParked = null;
+            return;
+        }
+        _clineParked = null;
 
         var credentials = ClineQuota.ReadCredentials(ClineSettingsPath);
         if (credentials is null)
@@ -140,7 +150,7 @@ public sealed partial class QuotaMonitor
                 return (ClineResult.Failed, null);
             }
             var body = await res.Content.ReadAsStringAsync(ct);
-            var plan = await ClinePlan(credentials.Token, nowMs, ct);
+            var plan = await ClinePlan(credentials.Token, account, nowMs, ct);
             var reply = ClineQuota.ParseBalance(body, plan);
             if (reply.Error == "failed")
             {
@@ -175,23 +185,23 @@ public sealed partial class QuotaMonitor
     }
 
     /// <summary>
-    /// The name of the plan, kept for a few hours: it rarely changes, and this halves the requests. Asked again for
-    /// another sign-in, and never once Cline is no longer shown (the setting can change mid-request).
+    /// The name of the plan, kept for a few hours: it rarely changes, and this halves the requests. It is kept per
+    /// account, so a token the Cline CLI refreshed for the same account does not ask again; another account is asked
+    /// at once. Never asked once Cline is no longer shown (the setting can change mid-request).
     /// </summary>
-    private async Task<string?> ClinePlan(string token, long nowMs, CancellationToken ct)
+    private async Task<string?> ClinePlan(string token, string account, long nowMs, CancellationToken ct)
     {
-        var print = Fingerprint(token);
-        if (_clinePlan is { } cached && print == _clinePlanPrint && nowMs - _clinePlanAt is >= 0 and < ClinePlanCacheMs)
+        if (_clinePlan is { } cached && account == _clinePlanAccount && nowMs - _clinePlanAt is >= 0 and < ClinePlanCacheMs)
             return cached;
-        if (!IsClineEnabled()) return print == _clinePlanPrint ? _clinePlan : null;
+        if (!IsClineEnabled()) return account == _clinePlanAccount ? _clinePlan : null;
         var plan = await PlanFromCline(token, ct);
         if (plan is not null)
         {
             _clinePlan = plan;
-            _clinePlanPrint = print;
+            _clinePlanAccount = account;
             _clinePlanAt = nowMs;
         }
-        return plan ?? (print == _clinePlanPrint ? _clinePlan : null);
+        return plan ?? (account == _clinePlanAccount ? _clinePlan : null);
     }
 
     /// <summary>The plan name is optional. Two seconds is the whole budget, so a stuck call cannot hold the balance we already have.</summary>

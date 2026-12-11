@@ -14,6 +14,9 @@ public sealed partial class QuotaMonitor
         MiniMaxQuota.PickKey(config?.Get().MiniMax.ApiKey, MiniMaxQuota.ReadInternationalKey, MiniMaxQuota.ReadChinaKey);
 
     private volatile QuotaProvider? _minimax;
+    /// <summary>The card while no page shows MiniMax: put back when one does again before the next check is due, so a
+    /// reading (or a wait MiniMax asked for) does not vanish until then.</summary>
+    private QuotaProvider? _minimaxParked;
     private long _minimaxNextAt;
     private int _minimaxFailures;
     private int _minimaxOffline;
@@ -49,12 +52,19 @@ public sealed partial class QuotaMonitor
         // Only while an enabled page shows MiniMax quotas: otherwise the key is not read and nothing is sent.
         if (!IsMiniMaxEnabled())
         {
+            if (_minimax is { } shown) _minimaxParked = shown;
             _minimax = null;
             return;
         }
         // A clock set back would otherwise hold the next check for as long as it moved.
         if (_minimaxNextAt - nowMs > MiniMaxMaxWaitMs) _minimaxNextAt = nowMs + MiniMaxMaxWaitMs;
-        if (nowMs < _minimaxNextAt) return;
+        if (nowMs < _minimaxNextAt)
+        {
+            if (_minimaxParked is { } parked) _minimax ??= parked;
+            _minimaxParked = null;
+            return;
+        }
+        _minimaxParked = null;
 
         var key = MiniMaxKeySource();
         if (key is null)
@@ -101,6 +111,7 @@ public sealed partial class QuotaMonitor
                 break;
             case MiniMaxResult.Disabled:
                 // Turned off while the pass was running: nothing is left on the card and nothing is asked again.
+                if (_minimax is { } shown) _minimaxParked = shown;
                 _minimax = null;
                 return;
             default:
@@ -148,6 +159,12 @@ public sealed partial class QuotaMonitor
                 }
                 var body = await res.Content.ReadAsStringAsync(ct);
                 var reply = MiniMaxQuota.Parse(body);
+                if (reply.Error == MiniMaxQuota.RefusedError)
+                {
+                    // an HTTP 200 whose status says the key is not accepted: the same as a 401
+                    _minimax = KeepMiniMax(MiniMaxRefusedMessage);
+                    return (MiniMaxResult.Refused, null, null);
+                }
                 if (reply.Reading is not { } reading)
                 {
                     log.LogDebug("minimax quota: {Msg}", reply.Error ?? "unrecognized reply");
