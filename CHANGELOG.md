@@ -7,6 +7,10 @@
   until **Allow** under **Disconnected phones**, and changes the Wi-Fi key, so other phones on Wi-Fi pair again. The
   block on its USB key is kept across agent restarts. Phone requests now carry their device id, so the trackpad of a
   phone app from an earlier release is refused until the app is updated.
+- **Extra Wi-Fi addresses (#1388, [constambeys](https://github.com/constambeys))**: Settings › Wi-Fi & Tailscale has
+  **Extra addresses**, private LAN or Tailscale IPv4 addresses for a PC behind a second router or NAT. They are offered
+  to the phone before the detected addresses, in pairing over USB and in the Wi-Fi pairing QR code; up to 6 are kept,
+  and the list stays within the 8 addresses the phone reads, so a detected address is always among them.
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the

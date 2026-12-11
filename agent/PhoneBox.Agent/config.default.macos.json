@@ -124,6 +124,8 @@
   // apps never recorded, such as "chrome" or "Google Chrome". Kept on this computer for 30 days.
   "computerTime": { "enabled": false, "idleMin": 5, "ignore": [] },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
+  // Wi-Fi/Tailscale listener and extra IPv4 routes. Extra addresses must be private LAN or Tailscale addresses.
+  "lan": { "enabled": false, "port": 8766, "extraHosts": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
   // torch: a flashlight icon on the night screen (off, flash or screen), turned off after torchMin minutes (1, 5 or 15).
