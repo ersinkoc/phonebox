@@ -17306,7 +17306,6 @@
   // Exchange-rate panel states are used by every locale, including locales whose other
   // panel entries are loaded later from locale data.
   const EXCHANGE_PANEL = {
-    en: ['Provider disabled or pair unavailable', 'No rate data'],
     tr: ['Sağlayıcı devre dışı veya döviz çifti kullanılamıyor', 'Kur verisi yok'],
     de: ['Anbieter deaktiviert oder Währungspaar nicht verfügbar', 'Keine Kursdaten'],
     fr: ['Fournisseur désactivé ou paire indisponible', 'Aucune donnée de taux'],
