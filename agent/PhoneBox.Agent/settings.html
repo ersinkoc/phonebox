@@ -1212,6 +1212,21 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-area="ai">
+        <h3 data-i18n="w.sessions">AI sessions</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="zcode.sessions" aria-labelledby="zcodeSessionsLabel"><span></span></label> <span id="zcodeSessionsLabel" data-i18n="s.zcode.sessions">Show zcode sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="zcode.shareSessionTitles"> <span data-i18n="s.zcode.shareSessionTitles">Show zcode session titles on the phone (zcode writes a title for each session)</span></label>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="minimaxCode.sessions" aria-labelledby="minimaxCodeSessionsLabel"><span></span></label> <span id="minimaxCodeSessionsLabel" data-i18n="s.minimaxCode.sessions">Show MiniMax Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="minimaxCode.shareSessionTitles"> <span data-i18n="s.minimaxCode.shareSessionTitles">Show MiniMax Code session titles on the phone (MiniMax Code writes a title for each session)</span></label>
+      </div>
+
+      <div class="card" data-status="commandCode.sessions" data-area="ai">
+        <h3 data-i18n="s.commandCode.title">Command Code sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.commandCode.hint">Show recent Command Code sessions on the AI sessions widget (off by default). Command Code keeps its session files under ~/.commandcode/projects. Only the session's id, working directory, status and times are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="commandCode.sessions" aria-labelledby="commandCodeSessionsLabel"><span></span></label> <span id="commandCodeSessionsLabel" data-i18n="s.commandCode.sessions">Show Command Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="commandCode.shareSessionTitles"> <span data-i18n="s.commandCode.shareSessionTitles">Show Command Code session titles on the phone (Command Code writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-status="cline.sessions" data-area="ai">
         <h3 data-i18n="s.cline.title">Cline sessions</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.cline.hint">Show recent Cline sessions on the AI sessions widget (off by default). Cline keeps its session records under ~/.cline/data/sessions (or CLINE_SESSION_DATA_DIR). Only the session's id, working directory, status, model, times and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>

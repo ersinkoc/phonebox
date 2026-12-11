@@ -74,6 +74,18 @@ public sealed class AgentConfig
     public AntigravityConfig Antigravity { get; set; } = new();
     /// <summary>Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
     public VibeConfig Vibe { get; set; } = new();
+    /// <summary>zcode sessions on the AI sessions widget (off by default). They are read from the agent folders under
+    /// ~/.zcode/cli/agents; nothing is asked of the network.</summary>
+    [JsonPropertyName("zcode")]
+    public ZcodeConfig Zcode { get; set; } = new();
+    /// <summary>MiniMax Code sessions on the AI sessions widget (off by default). They are read from the session folders
+    /// under ~/.minimax/v2/sessions; nothing is asked of the network.</summary>
+    [JsonPropertyName("minimaxCode")]
+    public MiniMaxCodeConfig MiniMaxCode { get; set; } = new();
+    /// <summary>Command Code sessions on the AI sessions widget (off by default). They are read from the session files
+    /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
+    [JsonPropertyName("commandCode")]
+    public CommandCodeConfig CommandCode { get; set; } = new();
     /// <summary>Cline sessions on the AI sessions widget (off by default). They are read from the session records
     /// Cline writes in its own data folder; nothing is asked of the network.</summary>
     [JsonPropertyName("cline")]
@@ -722,6 +734,33 @@ public sealed class AntigravityConfig
     /// <summary>Show recent Antigravity chats on the AI sessions widget (off by default).</summary>
     public bool Sessions { get; set; }
     /// <summary>Show each Antigravity chat's title from its local annotation file on the phone (off by default).</summary>
+    public bool ShareSessionTitles { get; set; }
+}
+
+public sealed class ZcodeConfig
+{
+    /// <summary>Show recent zcode sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each zcode session's title on the phone. The title is the agent's own description, so it stays off
+    /// the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    public bool ShareSessionTitles { get; set; }
+}
+
+public sealed class MiniMaxCodeConfig
+{
+    /// <summary>Show recent MiniMax Code sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each MiniMax Code session's title on the phone. The title is the one MiniMax Code wrote for the
+    /// session, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    public bool ShareSessionTitles { get; set; }
+}
+
+public sealed class CommandCodeConfig
+{
+    /// <summary>Show recent Command Code sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Command Code session's title on the phone. The title is the session's own name, or its first
+    /// question, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
     public bool ShareSessionTitles { get; set; }
 }
 
@@ -1611,8 +1650,11 @@ public sealed partial class ConfigStore(string path)
         c.GentleShell ??= new();
         c.Antigravity ??= new();
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
+        c.Zcode ??= new(); // a hand-edited "zcode": null must not break the session monitor
+        c.MiniMaxCode ??= new(); // a hand-edited "minimaxCode": null must not break the session monitor
         c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
+        c.CommandCode ??= new(); // a hand-edited "commandCode": null must not break the session monitor
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);

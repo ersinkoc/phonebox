@@ -33,12 +33,21 @@
   System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
   and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
   another way there, and the container-unit fill-in also covers such fallbacks.
+- **Command Code sessions (#1539, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the AI sessions widget can
+  show recent Command Code sessions (**Settings › General › Command Code sessions**, off by default), read from the
+  transcript files under `~/.commandcode/projects`: status, times and a short name, never prompts, replies or tool
+  arguments; titles only with **Show Command Code session titles on the phone**. Turning it off forgets what was read.
 - **Antigravity 2.39 quota card (#1535, [Asil2004](https://github.com/Asil2004))**: a quota group is always named, so
   when the agy CLI reports only the Claude/GPT group the card shows **Weekly (Claude/GPT)** instead of a bare
   **Weekly** that read as all Antigravity quota used; a bucket agy marks as disabled (the 5-hour one while the weekly
   limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
   in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
   longer shows its token on the command line, is not fixed yet.
+- **zcode and MiniMax Code sessions (#1523, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the AI sessions
+  widget can show recent zcode sessions (from `~/.zcode/cli/agents`) and MiniMax Code sessions (from
+  `~/.minimax/v2/sessions`), each behind its own switch in **Settings › General › AI sessions** (off by default):
+  status, times, tokens and a short name, never prompts, replies or tool arguments; titles only while their own
+  **Show … session titles on the phone** is on. Turning a switch off forgets what was read.
 - **Other tools' sign-in files stay free while read (#1559, [antoniocostajce-pixel](https://github.com/antoniocostajce-pixel))**:
   Claude Code's `.credentials.json` (also in WSL), Grok's `auth.json`, and the session and status files of Claude Code,
   Codex, Cursor, Pi, OpenCode, Vibe and WorkBuddy are opened with delete sharing and closed at once, so on

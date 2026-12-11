@@ -81,6 +81,29 @@ public sealed class ClineSessionTests : IDisposable
     }
 
     [Fact]
+    public void ARecordWithoutAStatusIsNotBusyOnceItsProcessIsGone()
+    {
+        var started = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        // no status written: a fresh record is busy while its process runs, and idle once it is gone
+        Record("session_1796490241005_6bqec", Body("session_1796490241005_6bqec", "/work/phonebox", started, ""));
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCline(SessionsRoot(), isAlive: _ => true)).Status);
+        Assert.Equal("idle", Assert.Single(_monitor.ReadCline(SessionsRoot(), isAlive: _ => false)).Status);
+    }
+
+    [Fact]
+    public void NoTitleIsKeptOnceTitlesAreNotShared()
+    {
+        var started = DateTimeOffset.UtcNow.AddMinutes(-20).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        var path = Record("session_1796490241005_6bqec", Body("session_1796490241005_6bqec", "/work/phonebox", started, "completed", "DSH Plugin Audit"));
+        Assert.Equal("DSH Plugin Audit", Assert.Single(_monitor.ReadCline(SessionsRoot(), titles: true, isAlive: _ => true)).Title);
+        Assert.True(_monitor.HasCachedClineRecord(path));
+        // the record falls out of the window, so it is not read again: its cached title must still go
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-5));
+        Assert.Empty(_monitor.ReadCline(SessionsRoot(), titles: false, isAlive: _ => true));
+        Assert.False(_monitor.HasCachedClineRecord(path));
+    }
+
+    [Fact]
     public void ATitleIsOnlyReadWhileItIsShared()
     {
         var now = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");

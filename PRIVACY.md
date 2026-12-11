@@ -215,6 +215,29 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   any conversation content are never shown, stored or sent. Titles are read only while **Show Vibe session titles on
   the phone** is also on, and with it off no title is kept or sent. Turning the setting off stops the
   scan and forgets what was read.
+- **zcode sessions** (off by default; **Settings › General › AI sessions › Show zcode sessions**): while enabled, the agent
+  scans the session folders under `~/.zcode/cli/agents` and reads the `metadata.json` of each session's own agent (the
+  subagents' own files are not read as sessions). Only the session id, working directory, status, times and token counters
+  are kept for the panel; the agent's description is read only while **Show zcode session titles on the phone** is also on,
+  and with it off no title is kept or sent. Prompts, replies and tool arguments are never shown, stored or sent. Nothing is
+  asked of the network. Turning the setting off stops the scan and forgets what was read.
+- **MiniMax Code sessions** (off by default; **Settings › General › AI sessions › Show MiniMax Code sessions**): while enabled,
+  the agent scans the dated session folders under `~/.minimax/v2/sessions` and reads each session's `manifest.json` and
+  `llm-call.json`, and the timestamps of its `messages.jsonl` (the last line for the last activity). Only the session id, status,
+  times and model are kept for the panel; the title MiniMax Code wrote for the session is read only while **Show MiniMax Code
+  session titles on the phone** is also on, and with it off no title is kept or sent. Prompts, replies and tool arguments are
+  never shown, stored or sent, and the first question of a session is never read. Nothing is
+  asked of the network. Turning the setting off stops the scan and forgets what was read.
+- **Command Code sessions** (off by default; **Settings › General › Command Code sessions**): while enabled, the
+  agent scans the session files under `~/.commandcode/projects` (one folder per working directory, about every 30 seconds
+  for discovery) and reads the first line of each session's transcript (`<id>.jsonl`) and its own metadata
+  (`<id>.meta.json`). The write time of each transcript is read on every pass (about every two seconds), so a session
+  that is resumed is shown as running at once. Only the session id, the status and the times are kept for the panel,
+  with the name of the working folder and a short id as the row's name; the working directory itself is sent only
+  while the title of the session is shared. The prompts, the replies and the tool arguments are never shown, stored
+  or sent, and the first question of a session is never read. Titles are read only while **Show Command Code session
+  titles on the phone** is also on, and with it off no title is kept or sent. Turning the setting off stops the scan
+  and forgets what was read.
 - **Cline sessions** (off by default; **Settings › General › Cline sessions**): while enabled, the
   agent scans the session records under `~/.cline/data/sessions` (or `CLINE_SESSION_DATA_DIR`) and reads each
   session's own file. Only the session id, the source, the status, the model, the times and the token counters are
