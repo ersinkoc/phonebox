@@ -56,6 +56,10 @@
   open file still fails on Windows, so the Claude and Grok sign-in files are now opened only when their time or size
   changed since the last read (and at least every 10 minutes), instead of on every quota check. Installing a hook still
   reads the settings file exclusively, so it never rewrites a half-saved one.
+- **Gitea widget (#1529, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: new widget (**AI & code**) for a Gitea
+  server: review requests, your own pull requests with their CI, and unread notifications. Set the server
+  and a read-only token in **Settings › General › Gitea**; the token is write-only, goes only to that server (plain
+  http only on this computer or the local network), is dropped when the address changes, and never reaches the phone.
 
 ## 0.11.0 — 2026-12-09
 
