@@ -419,8 +419,13 @@ for (const { label, options, track } of [
     await expect(remote.locator('.deck-inline-sources')).toHaveCount(0);
     const trackTitle = remote.locator('.deck-track');
     await expect(trackTitle).toHaveText(track);
-    const fitsOneLine = await trackTitle.evaluate(el => el.clientHeight + 1 >= parseFloat(getComputedStyle(el).lineHeight));
-    expect(fitsOneLine).toBe(true);
+    const { height, scrollHeight, lineHeight } = await trackTitle.evaluate(el => ({
+      height: el.getBoundingClientRect().height,
+      scrollHeight: el.scrollHeight,
+      lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(Math.abs(height - lineHeight)).toBeLessThanOrEqual(1);
+    expect(scrollHeight).toBeLessThanOrEqual(lineHeight + 1);
     for (const name of ['Previous track', 'Play or pause', 'Next track']) {
       const button = remote.getByRole('button', { name, exact: true });
       await expect(button).toBeEnabled();
