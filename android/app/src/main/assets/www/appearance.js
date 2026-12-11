@@ -147,5 +147,40 @@
       element.style.padding = [padding('top'), padding('right'), padding('bottom', 17), padding('left')].join(' ');
     } else element.style.padding = '';
   }
-  globalThis.PhoneBoxAppearance = Object.freeze({ presets, fonts, resolve, widget, page });
+  // A variable custom font's weights (Appearance › Font › Custom font, display.customFontWeights). The panel's CSS
+  // fixes its weights (400 for text, 600 and 700 for titles and figures); with a font whose weights run differently,
+  // the chosen normal and bold weights stand in for 400 and 700 and the rest follow in proportion up to the ends of
+  // the font's weight axis, so the hierarchy holds. Null keeps the font's own weights: nothing chosen, chosen for
+  // another font file, or a font without a weight axis.
+  function customFontWeights(font, weights) {
+    const axis = font && font.variable && font.weight;
+    if (!axis || !weights || weights.rev !== font.rev) return null;
+    const min = Number(axis.min), max = Number(axis.max);
+    if (!(min < max)) return null;
+    const pick = (value, fallback) => {
+      const n = value == null ? fallback : Number(value);
+      return Math.min(max, Math.max(min, isFinite(n) ? n : fallback));
+    };
+    const normal = pick(weights.normal, 400);
+    return { min, max, normal, bold: Math.max(normal, pick(weights.bold, 700)) };
+  }
+  // One face per step of 100: each covers a band of weights (100 is 1–149, 400 is 350–449, 1000 is 950–1000) and
+  // draws it at one value of the weight axis.
+  function customFontFaces(font, weights) {
+    const w = customFontWeights(font, weights);
+    if (!w) return null;
+    const points = [[1, w.min], [400, w.normal], [700, w.bold], [1000, w.max]];
+    const map = (weight) => {
+      for (let i = 1; i < points.length; i++) {
+        const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+        if (weight <= x1) return Math.round(y0 + (y1 - y0) * (weight - x0) / (x1 - x0));
+      }
+      return w.max;
+    };
+    const faces = [];
+    for (let weight = 100; weight <= 1000; weight += 100)
+      faces.push({ weight: (weight === 100 ? 1 : weight - 50) + ' ' + (weight === 1000 ? 1000 : weight + 49), wght: map(weight) });
+    return faces;
+  }
+  globalThis.PhoneBoxAppearance = Object.freeze({ presets, fonts, resolve, widget, page, customFontWeights, customFontFaces });
 })();

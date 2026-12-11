@@ -95,6 +95,10 @@ stacked avatars; with less room it drops sound, then chat, then screen. With scr
 and **Chat** open those views of a Discord widget on the first page that has one; while you share, **Screen** turns
 into **Stop sharing**.
 
+Turn on **Show only large Mute and Deafen buttons** to replace the channel bar with two large touch targets that
+show your current mute and deafen state. This option is off by default. Both layouts use the same Discord control
+permissions, so global Discord control can enable the buttons even when the widget's **Control** option is off.
+
 **Outside a voice channel it hides itself**, and the widgets right below it (or right above it) take its rows until
 you join again; turn **Hide outside a voice channel** off to keep it showing. After you leave, or while Discord
 reconnects, it waits three seconds before hiding, so the page doesn't jump for a blip. It doesn't hide in the settings'

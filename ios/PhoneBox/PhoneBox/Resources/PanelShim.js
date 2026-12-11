@@ -119,6 +119,10 @@
         if (bridgeAllowed(key) && typeof id === 'string') nativeMessage('selectPc', { id: id });
       },
       trackpad: trackpad,
+      // Kept current by PhoneBattery.swift: level and plugged only (iOS has no temperature or charger type).
+      battery: function (key) {
+        return bridgeAllowed(key) && bridgeState.battery ? JSON.stringify(bridgeState.battery) : '{}';
+      },
       version: function (key) { return bridgeAllowed(key) ? String(bridgeState.version || '') : ''; },
       is24Hour: function (key) { return bridgeAllowed(key) ? bridgeState.is24Hour === true : true; }
     };

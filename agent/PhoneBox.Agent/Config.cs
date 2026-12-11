@@ -32,6 +32,12 @@ public sealed class AgentConfig
     internal static bool IsNetworkSerial(string serial) =>
         serial.Contains(':') || serial.EndsWith("._tcp", StringComparison.OrdinalIgnoreCase);
     public string? AdbPath { get; set; }
+    /// <summary>
+    /// The local port of the settings page and the local API (#682), read once at start (AgentEndpoint.SavedPort), so a
+    /// change applies after a restart. Not for the phone: USB maps the phone's 8765 to the agent, Wi-Fi has its own port.
+    /// </summary>
+    [JsonConverter(typeof(LocalPortJsonConverter))]
+    public int Port { get; set; } = AgentEndpoint.DefaultPort;
     public int LibreHardwareMonitorPort { get; set; } = DefaultLibreHardwareMonitorPort;
     /// <summary>
     /// Read NVIDIA cards through nvidia-smi (on by default). Off, nvidia-smi is never started, and LibreHardwareMonitor
@@ -102,6 +108,9 @@ public sealed class AgentConfig
     public SlackConfig Slack { get; set; } = new();
     /// <summary>Ollama Cloud quotas: the API key is write-only and stays on this computer (OLLAMA_API_KEY is used without one).</summary>
     public OllamaConfig Ollama { get; set; } = new();
+
+    /// <summary>Z.ai (GLM Coding Plan) quotas: the API key is write-only and stays on this computer (ZAI_API_KEY is used without one).</summary>
+    public ZaiConfig Zai { get; set; } = new();
     /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
     public MqttConfig Mqtt { get; set; } = new();
     /// <summary>Klipper printers on the local network, read through Moonraker (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
@@ -151,11 +160,11 @@ public sealed class AgentConfig
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
     /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
     /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
-    /// <param name="customFont">The uploaded custom font's revision and whether it is a variable font (null without one).</param>
+    /// <param name="customFont">The uploaded custom font's revision, whether it is a variable font and its weight axis (null without one).</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
-        (long Revision, bool Variable)? customFont = null) => new
+        FontInfo? customFont = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,
@@ -187,7 +196,7 @@ public sealed class AgentConfig
         }),
         // cameras: only how often the Camera widget may ask for a picture, and whether it shows this computer's screen (the
         // panel then marks it); the addresses and names stay on this computer
-        cameras = Cameras.Sources.Select(c => new { c.Id, c.Fps, screen = c.Kind == CameraFeeds.DesktopKind }),
+        cameras = Cameras.Sources.Select(c => new { c.Id, c.Fps, screen = CameraFeeds.ShowsComputer(c.Kind) }),
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
@@ -251,6 +260,13 @@ public sealed class AgentConfig
     /// Ollama is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
     public bool ShowOllamaQuota() => ShowProviderQuota("ollama");
+
+    /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Z.ai quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include Z.ai, or a Quota ring set to Z.ai.
+    /// Z.ai is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowZaiQuota() => ShowProviderQuota("zai");
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
@@ -342,9 +358,35 @@ public sealed class WallpaperConfig
     public double CropZoom { get; set; } = 100;
 }
 
+/// <summary>
+/// The weights a variable custom font draws the panel's normal (400) and bold (700) text with (Appearance › Font ›
+/// Custom font); the weights in between follow in proportion. They are chosen for one font file: <see cref="Rev"/>
+/// is its revision, and the panel ignores them for any other, so a new font starts from its own weights.
+/// </summary>
+[JsonConverter(typeof(CustomFontWeightsJsonConverter))]
+public sealed class CustomFontWeightsConfig
+{
+    public string? Rev { get; set; }
+    public int? Normal { get; set; }
+    public int? Bold { get; set; }
+
+    /// <summary>Weights within CSS's 1–1000, bold never lighter than normal; null when nothing usable is left.</summary>
+    public CustomFontWeightsConfig? Normalized()
+    {
+        if (Rev is not { Length: > 0 and <= 24 } rev || !long.TryParse(rev, System.Globalization.NumberStyles.AllowLeadingSign,
+                System.Globalization.CultureInfo.InvariantCulture, out _)) return null;
+        int? normal = Normal is { } n ? Math.Clamp(n, 1, 1000) : null, bold = Bold is { } b ? Math.Clamp(b, 1, 1000) : null;
+        if (normal is null && bold is null) return null;
+        if (normal is { } low && bold < low) bold = low;
+        return new CustomFontWeightsConfig { Rev = rev, Normal = normal, Bold = bold };
+    }
+}
+
 public sealed class DisplayConfig
 {
     public AppearanceConfig? Appearance { get; set; }
+    /// <summary>The variable custom font's weights for normal and bold text; null keeps the font's own.</summary>
+    public CustomFontWeightsConfig? CustomFontWeights { get; set; }
     /// <summary>How the uploaded wallpaper (Settings › Display) is drawn behind the pages.</summary>
     public WallpaperConfig Wallpaper { get; set; } = new();
     /// <summary>UI language code ("auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "nl", "pl", "ru", "el", "vi", "zh").</summary>
@@ -1064,6 +1106,32 @@ public sealed class OllamaConfig
     }
 }
 
+public sealed class ZaiConfig
+{
+    /// <summary>
+    /// A Z.ai API key for the Z.ai quota card. Settings may write it but never read it.
+    /// Empty: the agent uses the ZAI_API_KEY environment variable instead.
+    /// </summary>
+    public string? ApiKey { get; set; }
+
+    /// <summary>The settings page's copy: "apiKeySet" instead of the key, as for the Ollama key.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["zai"] is not System.Text.Json.Nodes.JsonObject zai) return;
+        var set = zai["apiKey"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var k) && k.Length > 0;
+        zai.Remove("apiKey");
+        zai["apiKeySet"] = set;
+    }
+
+    /// <summary>A save without a key (the page never had it) keeps the stored one; "" clears it.</summary>
+    internal static bool KeepApiKey(AgentConfig? proposed, ZaiConfig stored)
+    {
+        if (proposed?.Zai is not { ApiKey: null } zai || stored.ApiKey is null) return false;
+        zai.ApiKey = stored.ApiKey;
+        return true;
+    }
+}
+
 public sealed class HomeAssistantConfig
 {
     public string? Url { get; set; }
@@ -1185,6 +1253,7 @@ public sealed partial class ConfigStore(string path)
         var kept = MqttConfig.KeepPassword(proposed, current.Mqtt);
         kept |= SlackConfig.KeepToken(proposed, current.Slack);
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
+        kept |= ZaiConfig.KeepApiKey(proposed, current.Zai);
         kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
         kept |= OctoPrintConfig.KeepApiKeys(proposed, current.OctoPrint);
@@ -1347,7 +1416,7 @@ public sealed partial class ConfigStore(string path)
             if (AppConsole.Validate(p) is { } consoleError) return consoleError;
         if (cfg.Cameras.Sources.Count > CameraFeeds.MaxCameras) return $"There are more than {CameraFeeds.MaxCameras} cameras";
         foreach (var cam in cfg.Cameras.Sources)
-            if (cam.Kind != CameraFeeds.DesktopKind && !CameraFeeds.ValidUrl(cam.Url))
+            if (cam.Kind == CameraFeeds.RtspKind && !CameraFeeds.ValidUrl(cam.Url))
                 return $"Camera '{(cam.Name.Length > 0 ? cam.Name : "(no name)")}': the address must start with rtsp:// or rtsps://";
         if (cfg.Weather.Lat is < -90 or > 90 || cfg.Weather.Lon is < -180 or > 180) return "Invalid weather location";
         if (!HhMm().IsMatch(cfg.Night.Start ?? "") || !HhMm().IsMatch(cfg.Night.End ?? "")) return "Night mode times must be in HH:MM format";
@@ -1373,8 +1442,9 @@ public sealed partial class ConfigStore(string path)
     }
 
     /// <summary>Fills in defaults: builds pages from templates, migrates old pages, generates unique ids.</summary>
-    private static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
+    internal static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
     {
+        if (!AgentEndpoint.Valid(c.Port)) c.Port = AgentEndpoint.DefaultPort;
         if (c.LibreHardwareMonitorPort is < 1 or > 65535)
             c.LibreHardwareMonitorPort = AgentConfig.DefaultLibreHardwareMonitorPort;
         c.Weather ??= new();
@@ -1382,8 +1452,8 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
-        // cb_opencode). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode").Distinct().ToArray();
+        // cb_opencode, cb_zai). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -1409,6 +1479,7 @@ public sealed partial class ConfigStore(string path)
         c.WorkBuddy.TimeoutSec = Math.Clamp(c.WorkBuddy.TimeoutSec, 10, 3600);
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
+        c.Display.CustomFontWeights = c.Display.CustomFontWeights?.Normalized();
         c.Display.WidgetFill = Math.Clamp(c.Display.WidgetFill, 0, 100);
         c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
@@ -1595,6 +1666,8 @@ public sealed partial class ConfigStore(string path)
         c.Slack.Token = string.IsNullOrWhiteSpace(c.Slack.Token) ? null : c.Slack.Token.Trim();
         c.Ollama ??= new();
         c.Ollama.ApiKey = string.IsNullOrWhiteSpace(c.Ollama.ApiKey) ? null : c.Ollama.ApiKey.Trim();
+        c.Zai ??= new();
+        c.Zai.ApiKey = string.IsNullOrWhiteSpace(c.Zai.ApiKey) ? null : c.Zai.ApiKey.Trim();
         if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = ObsConfig.DefaultUrl;
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
@@ -1643,15 +1716,15 @@ public sealed partial class ConfigStore(string path)
         // The screen has no address, and there is one screen: a second row for it is dropped
         var screens = 0;
         c.Cameras.Sources = (c.Cameras.Sources ?? []).Where(x => x is not null
-            && (x.Kind?.Trim() == CameraFeeds.DesktopKind ? screens++ == 0 : !string.IsNullOrWhiteSpace(x.Url))).Take(100).ToList();
+            && (x.Kind?.Trim() == CameraFeeds.DesktopKind ? screens++ == 0 : x.Kind?.Trim() == CameraFeeds.TabKind || !string.IsNullOrWhiteSpace(x.Url))).Take(100).ToList();
         var cameraIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var cam in c.Cameras.Sources)
         {
             var n = cam.Name?.Trim() ?? "";
             cam.Name = n.Length > 60 ? n[..60] : n;
-            cam.Kind = cam.Kind?.Trim() == CameraFeeds.DesktopKind ? CameraFeeds.DesktopKind : CameraFeeds.RtspKind;
+            cam.Kind = cam.Kind?.Trim() switch { CameraFeeds.DesktopKind => CameraFeeds.DesktopKind, CameraFeeds.TabKind => CameraFeeds.TabKind, _ => CameraFeeds.RtspKind };
             // nothing from the settings reaches ffmpeg as the screen's input (see CameraFeeds.Arguments)
-            if (cam.Kind == CameraFeeds.DesktopKind) cam.Url = "";
+            if (cam.Kind != CameraFeeds.RtspKind) cam.Url = "";
             cam.Url = (cam.Url ?? "").Trim() is { Length: > 2048 } longUrl ? longUrl[..2048] : (cam.Url ?? "").Trim();
             cam.Transport = string.Equals(cam.Transport?.Trim(), "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp";
             cam.Fps = cam.Fps is >= 1 and <= CameraFeeds.MaxFps ? cam.Fps : CameraFeeds.DefaultFps;
@@ -2027,6 +2100,42 @@ internal sealed class BatteriesSectionJsonConverter : JsonConverter<BatteriesCon
         JsonSerializer.Serialize(writer, value, options);
 }
 
+/// <summary>display.customFontWeights read field by field: a hand-edited value of the wrong kind (a weight given as text,
+/// a revision as a number) is left out instead of costing the rest of the file; Normalize drops what is left unusable.</summary>
+internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontWeightsConfig?>
+{
+    public override CustomFontWeightsConfig? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var doc = JsonDocument.ParseValue(ref reader);
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        // matched as the rest of the file is (case-insensitive in config.json), the last of repeated keys winning
+        var comparison = options.PropertyNameCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        bool Find(string name, out JsonElement found)
+        {
+            found = default;
+            var any = false;
+            foreach (var p in root.EnumerateObject())
+                if (string.Equals(p.Name, name, comparison)) { found = p.Value; any = true; }
+            return any;
+        }
+        string? Text(string name) => Find(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        int? Weight(string name) => Find(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d)
+            && double.IsFinite(d) ? (int)Math.Round(Math.Clamp(d, -1e6, 1e6)) : null;
+        return new CustomFontWeightsConfig { Rev = Text("rev"), Normal = Weight("normal"), Bold = Weight("bold") };
+    }
+
+    public override void Write(Utf8JsonWriter writer, CustomFontWeightsConfig? value, JsonSerializerOptions options)
+    {
+        if (value is null) { writer.WriteNullValue(); return; }
+        writer.WriteStartObject();
+        writer.WriteString("rev", value.Rev);
+        if (value.Normal is { } n) writer.WriteNumber("normal", n); else writer.WriteNull("normal");
+        if (value.Bold is { } b) writer.WriteNumber("bold", b); else writer.WriteNull("bold");
+        writer.WriteEndObject();
+    }
+}
+
 /// <summary>A string setting whose hand-edited non-string value (a number, a boolean, null) reads as empty.</summary>
 internal sealed class LenientStringJsonConverter : JsonConverter<string>
 {
@@ -2058,6 +2167,25 @@ internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>
 
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) =>
         writer.WriteNumberValue(value is 4 or 8 ? value : 2);
+}
+
+/// <summary>
+/// port (#682): a whole number is kept (Normalize makes one that is not <see cref="AgentEndpoint.Valid"/> 8765), and
+/// anything else (null, a string, a fraction) is 8765, as AgentEndpoint.SavedPort reads it - never an exception that
+/// would cost the rest of the file. PUT /api/settings refuses such a port before it gets here.
+/// </summary>
+internal sealed class LocalPortJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var n)) return n;
+        reader.Skip();
+        return AgentEndpoint.DefaultPort;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
 /// <summary>

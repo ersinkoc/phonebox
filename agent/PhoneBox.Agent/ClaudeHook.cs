@@ -15,7 +15,7 @@ namespace PhoneBox.Agent;
 /// (networkingMode=mirrored); otherwise curl fails, the hook ends with exit 0, and Claude Code goes on as usual. The
 /// files the hooks went to are remembered (<see cref="WslInstallsPath"/>, see <see cref="WslHookInstalls"/>).
 /// </summary>
-public static class ClaudeHook
+public static partial class ClaudeHook
 {
     public const string Endpoint = "/api/hooks/claude/permission";
     private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -567,7 +567,7 @@ public static class ClaudeHook
     {
         try
         {
-            var root = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            var root = JsonNode.Parse(SharedFile.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return root is JsonObject obj
                 && obj["hooks"] is JsonObject hooks
                 && Has(hooks, "PermissionRequest", endpoint)
@@ -588,18 +588,22 @@ public static class ClaudeHook
     /// Adds (or, with install = false, removes) the PhoneBox hooks in ~/.claude, in each extra config folder and, with
     /// WSL watching on, in the running distros where Claude Code has been used. Removing also takes them from every
     /// distro they were installed in, with WSL watching off now too. Keeps everything else and a backup; returns the
-    /// first error, or null.
+    /// first error, or null. With <paramref name="only"/> an install writes only the files it accepts (see
+    /// <see cref="WslHookInstalls.ConfigureAll"/>).
     /// </summary>
-    public static string? ConfigureAll(bool install, int port, ClaudeConfig c) =>
-        ConfigureAll(install, port, c.TimeoutSec, c.ExtraCredentialDirs, c.WatchWsl, SettingsPath, () => WslHomes.Running(), WslInstallsPath);
+    public static string? ConfigureAll(bool install, int port, ClaudeConfig c, Func<string, bool>? only = null) =>
+        ConfigureAll(install, port, c.TimeoutSec, c.ExtraCredentialDirs, c.WatchWsl, SettingsPath, () => WslHomes.Running(), WslInstallsPath,
+            only: only);
 
     internal static string? ConfigureAll(bool install, int port, int timeoutSec, IEnumerable<ClaudeCredentialDir>? extra, bool wsl,
-        string main, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath, Func<IReadOnlyList<string>, string?>? restrict = null) =>
+        string main, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath, Func<IReadOnlyList<string>, string?>? restrict = null,
+        Func<string, bool>? only = null) =>
         WslHookInstalls.ConfigureAll(install, wsl, running, installsPath, ".claude", "settings.json",
             // every file is tried, so one broken settings.json doesn't leave the others without the hook
-            native: () => SettingsPaths(extra, main).Select(p => Configure(install, port, timeoutSec, p)).ToList().FirstOrDefault(e => e is not null),
+            native: () => SettingsPaths(extra, main).Where(p => !install || only is null || only(p))
+                .Select(p => Configure(install, port, timeoutSec, p)).ToList().FirstOrDefault(e => e is not null),
             inDistro: (path, home, wrote) => Configure(install, port, timeoutSec, path, Endpoint, windows: false, reachable: home, wrote: wrote),
-            restrict: restrict);
+            restrict: restrict, only: only);
 
     internal static string? Configure(bool install, int port, int timeoutSec, string path)
         => Configure(install, port, timeoutSec, path, Endpoint);

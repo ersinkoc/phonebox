@@ -398,6 +398,48 @@ public class ConfigTests
         Assert.Equal(expected, config.Vibe.TimeoutSec);
     }
 
+    [Theory]
+    [InlineData("""{ "rev": "-42", "normal": 300, "bold": 800 }""", "-42", 300, 800)]
+    [InlineData("""{ "rev": "7", "normal": 0, "bold": 5000 }""", "7", 1, 1000)]       // CSS weights
+    [InlineData("""{ "rev": "7", "normal": 600, "bold": 500 }""", "7", 600, 600)]     // bold is never lighter
+    [InlineData("""{ "rev": "7", "normal": 350.6 }""", "7", 351, null)]
+    [InlineData("""{ "rev": "7", "normal": "heavy", "bold": 700 }""", "7", null, 700)]
+    public void CustomFontWeightsAreKeptWithinCssWeights(string weights, string rev, int? normal, int? bold)
+    {
+        var config = Load($$"""{ "display": { "customFontWeights": {{weights}}, "idleReturnSec": 30 } }""");
+        var w = config.Display.CustomFontWeights!;
+        Assert.Equal(rev, w.Rev);
+        Assert.Equal(normal, w.Normal);
+        Assert.Equal(bold, w.Bold);
+        Assert.Equal(30, config.Display.IdleReturnSec);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"bold\"")]
+    [InlineData("[400, 700]")]
+    [InlineData("""{ "normal": 300, "bold": 800 }""")]                  // for no font
+    [InlineData("""{ "rev": 7, "normal": 300 }""")]                     // a revision is text
+    [InlineData("""{ "rev": "not a revision", "normal": 300 }""")]
+    [InlineData("""{ "rev": "7" }""")]                                  // nothing chosen
+    public void UnusableCustomFontWeightsAreDroppedAndTheRestOfTheFileLoads(string weights)
+    {
+        var config = Load($$"""{ "display": { "customFontWeights": {{weights}}, "idleReturnSec": 30 } }""");
+        Assert.Null(config.Display.CustomFontWeights);
+        Assert.Equal(30, config.Display.IdleReturnSec);
+        Assert.Null(Load("{}").Display.CustomFontWeights);
+    }
+
+    [Fact]
+    public void CustomFontWeightsAreReadWhateverTheCaseOfTheirKeys()
+    {
+        var w = Load("""{ "display": { "customFontWeights": { "Rev": "7", "NORMAL": 500, "Bold": 800, "bold": 850 } } }""").Display.CustomFontWeights;
+        Assert.NotNull(w);
+        Assert.Equal("7", w!.Rev);
+        Assert.Equal(500, w.Normal);
+        Assert.Equal(850, w.Bold); // the last of repeated keys
+    }
+
     [Fact]
     public void DisplayApprovalSoundIsOffUntilTurnedOn()
     {

@@ -43,7 +43,8 @@ Setup installs the [latest release](https://github.com/ersinkoc/phonebox/release
    It adds a Start Menu shortcut on Windows, and asks whether to start PhoneBox at login: a Startup-folder shortcut
    on Windows, a systemd user service on Linux, a launchd agent on macOS.
 6. **Puts the app on the phone over USB**, if you want. It shows how to turn on USB debugging and waits for the phone.
-7. **Starts the agent** and opens its settings at <http://127.0.0.1:8765>.
+7. **Starts the agent** and opens its settings at <http://127.0.0.1:8765>. When another program has port 8765, setup
+   says which one (on Windows) and offers a free port instead; see [Another port than 8765](#another-port-than-8765).
 
 The agent installs for your user. System package managers may request administrator rights for missing dependencies;
 on Linux, setup asks before using `sudo`. Run it again
@@ -65,6 +66,7 @@ and changes nothing.
 | `-NoStart` | `--no-start` | Install only |
 | — | `--no-extras` | Do not offer the optional helpers |
 | `-Version 0.9.8` | `--version 0.9.8` | Install that release instead of the latest |
+| `-Port 8770` | `--port 8770` | Save that port for the settings page and the local API (1024–65535, not one browsers refuse such as 6000) instead of the saved one, 8765 unless changed |
 | `-DryRun` | `--dry-run` | Download and check, change nothing |
 
 To pass options:
@@ -176,6 +178,23 @@ Update a portable copy manually. Wi-Fi pairing below works without Android USB d
   [Wi-Fi & Tailscale](#wi-fi--tailscale)).
 
 The settings are at <http://127.0.0.1:8765>, on Windows also from the tray icon.
+
+#### Another port than 8765
+
+If another program needs port 8765, choose another one under *Settings › System › Local port*, click **Save**, then
+**Restart to apply**: the settings page then opens at the new address, and the AI agent hooks you installed (Claude
+Code, Codex, Cursor, WorkBuddy, Pi) are moved to it when the agent starts. Hooks in a WSL distro that is not running
+then stay on the old port: start the distro, then restart the agent. The
+[GitHub Copilot CLI bridge](COPILOT-CLI.md#3-connect-it-to-phonebox) is not moved: set its `PHONEBOX_URL` to the new
+address yourself. Spotify's redirect address contains the port, so change it in your Spotify app too. The phones are
+not affected: over USB the phone keeps its own port 8765, and Wi-Fi has its own port. The port must be between 1024 and
+65535 and not one browsers refuse to open (such as 6000), and **Save** refuses a port another program already holds.
+
+Setup does the same: when another program has the saved port, it offers a free one (with `-Yes` / `--yes` it takes
+it), and `-Port <port>` / `--port <port>` saves the one you choose. Running setup again keeps the saved port. The
+Start-with-Windows shortcut, the systemd service and the launchd agent start PhoneBox without a port: it reads the
+saved one. When the port is taken and the agent can't start to show its settings, you can also set `"port"` in
+`config.json` in the settings folder (see the table above) and start it again.
 
 ### Other ways to install
 

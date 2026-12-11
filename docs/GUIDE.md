@@ -58,7 +58,7 @@ output port. Missing integrations display their setup state. See the [setup and 
 
 ## Pages & templates
 
-Every page is a 12 × 6 grid. Start a page from one of the 31 templates (or from scratch) and change anything.
+Every page is a 12 × 6 grid. Start a page from one of the 32 templates (or from scratch) and change anything.
 
 | | |
 |---|---|
@@ -137,6 +137,15 @@ Camera widgets** in the same card, press **Add this computer’s screen**, and p
 whole desktop while the widget is on screen, at the rate set next to it, with a pulsing **Screen** sign on the panel:
 everything on the screen reaches the phone, so it is off by default. It goes over USB only unless **Also to a phone
 over Wi-Fi** is on. The sound keeps playing on the computer.
+
+To show **one browser tab** instead of the whole screen (a video playing behind other windows, for example), press
+**Add a browser tab** in the same card, save, and pick it in the widget. Then press **Share a tab…** on its row: a
+PhoneBox page opens in the browser, where **Choose a tab…** brings up the browser's own sharing prompt (Chrome or Edge,
+on any system). Drag over the preview to send only part of the tab, such as the video, or press **Use the whole tab**.
+Keep that page open; it can stay in the background. It sends pictures only while a Camera widget shows the tab (and
+for about 10 seconds after it leaves the phone's screen, like any camera), under the same switches and **Screen** sign
+as the screen, and the tab's sound keeps playing on the computer. Shared tabs run no ffmpeg, so they don't count
+toward the 4 cameras above; up to 4 tabs play at the same time, apart from them.
 
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds
@@ -264,7 +273,9 @@ still show up in the Sessions widget.
 **Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads the token in `~/.grok/auth.json`
 (`GROK_HOME` overrides that folder) and asks `cli-chat-proxy.grok.com` for the credit window, only while an enabled
 page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Grok). It does
-not refresh the token, start `grok`, or send the token to the phone. The bar is the weekly or monthly included credits. A prepaid
+not refresh the token, start `grok`, or send the token to the phone. When the file holds several sign-ins, a SuperGrok
+(`auth.x.ai`) sign-in comes before a legacy one, and among sign-ins of the same kind the one that expires last (the
+one the Grok CLI refreshed most recently) is used. The bar is the weekly or monthly included credits. A prepaid
 balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
 
 **Vibe quotas** use the Vibe CLI sign-in on this computer (`vibe --setup` or `MISTRAL_API_KEY`). PhoneBox reads that key from
@@ -285,6 +296,16 @@ Ollama quotas. Current plans show the share of the month's included credits alre
 the billing period, and the dollars left next to the name; legacy plans show their session and weekly limits. A purchased credit balance is shown in dollars
 when there is one. The key is never written to the log or sent to the phone. The local Ollama server
 has no quota and is not asked.
+
+**Z.ai quotas** are off by default. Create an API key at [z.ai](https://z.ai), tick **Z.ai** in
+**Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in **Z.ai API key** below it.
+The key is write-only: the page never shows it again, and **Remove the saved key** clears it. Without a saved key
+PhoneBox uses the `ZAI_API_KEY` environment variable (on Windows, `setx ZAI_API_KEY "<key>"` is enough: the agent also
+reads the variable saved for your user, without a restart, unless the agent itself started with `ZAI_API_KEY` set; then
+restart it after changing or removing the key). PhoneBox asks
+[`api.z.ai/api/monitor/usage/quota/limit`](https://docs.z.ai) every 3 minutes, only while an enabled page shows Z.ai
+quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
@@ -480,6 +501,7 @@ section.
 - **Pages**: add pages from templates, reorder, show/hide, export and import them as files, choose how long each page
   may stay before the panel goes home; arrange widgets on a phone-sized canvas (drag to move, drag
   the corner to resize) and set their options. The widget palette is grouped by category and searchable.
+  Drop a widget onto another of the same size to swap their positions.
   **Landscape** and **Upright** switch the canvas between the two ways the phone can be held. Upright, a page is
   packed automatically from its landscape layout, as the panel does it; move or resize a widget there and the page
   gets an upright layout of its own (6 × 12), which a phone or tablet held upright uses as it is. In a custom
@@ -707,6 +729,16 @@ away from the keyboard for a minute. Each hook (Claude Code, Codex and Cursor) k
 installed with. A shorter time applies to the phone card at once; for a longer one, remove the hook and install it
 again, or the hook gives up before the phone does. To have a reinstalled Cursor hook cover WSL as well, turn on **Also
 watch Cursor in WSL** and start the distro first: with the option off, *Install hook* writes only the Windows hook.
+
+**The Pet widget and Claude Code** (Settings › General › AI coding agent permission prompts › *Pet widget*; not
+installed by default, and apart from the approval hook): *Install hook* adds short `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, `UserPromptSubmit` and `Stop` hooks that post each tool call to the agent, on `127.0.0.1` only,
+so the Pet can show whether Claude Code is reading, searching, editing, running tests, or just got a test result or a
+failed tool. The agent reads the call on this computer only to pick one of those fixed states and keeps nothing of it;
+the phone gets the state on the session's row. Each hook gives up after a few seconds and never holds Claude Code up.
+*Remove hook* takes them out, and while they are not installed the agent ignores anything sent to that address. The
+same row shows whether they are installed, so a hook from an older PhoneBox is easy to spot. Codex, Antigravity and
+the other tools need no hook: the Pet reads their last tool from the sessions the agent already watches.
 
 **Reply from the phone when Claude Code finishes a turn** (Settings › General, next to the Claude Code options; off by
 default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next
