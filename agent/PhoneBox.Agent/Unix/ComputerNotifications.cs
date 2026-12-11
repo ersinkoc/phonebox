@@ -34,6 +34,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     private CancellationTokenSource? _stop;
     private Task? _worker;
     private long _droppedCount;
+    private long _seenVersion = long.MinValue;
 
     public ComputerNotifications(ConfigStore config, PushStore push, ILogger<ComputerNotifications> log)
     {
@@ -56,8 +57,11 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     {
         _stop?.Cancel();
         _listener?.Stop();
-        if (_worker is not null) await _worker;
-        _worker = null;
+        // the worker may be stuck reading an icon on a stalled mount: shutdown does not wait for it past its own deadline
+        if (_worker is not null)
+            try { await _worker.WaitAsync(cancellationToken); } catch (OperationCanceledException) { }
+        // and a worker that was past its check when the stop came may have started the listener again
+        _listener?.Stop();
     }
 
     private async Task WorkerAsync()
@@ -67,7 +71,15 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         {
             while (!_stop?.Token.IsCancellationRequested == true)
             {
-                if (ShouldListen(_config.Get().ComputerNotifications))
+                // any save since the last check may have turned mirroring off and on again in between: what was read
+                // before it is dropped, so a notification read while off is never sent once it is on again
+                var (live, version) = _config.GetLive();
+                if (version != _seenVersion)
+                {
+                    if (_seenVersion != long.MinValue) Discard();
+                    _seenVersion = version;
+                }
+                if (ShouldListen(live.ComputerNotifications))
                 {
                     // Ensure listener is running only when enabled
                     EnsureListenerRunning();
@@ -156,7 +168,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             if (!Allows(config, pending.App)) continue;
             lock (_gate)
             {
-                if (!CanForwardInternal(pending.App, pending.Key, pending.ReplacesId)) continue;
+                if (!CanForwardInternal(pending.App, pending.Key, pending.ReplacesId, HashCode.Combine(pending.Title, pending.Text))) continue;
 
                 var summary = pending.Title; // Already capped at enqueue
                 var body = config.TitleOnly ? "" : pending.Text; // Already capped at enqueue
@@ -209,12 +221,13 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         }
     }
 
-    private bool CanForwardInternal(string app, string key, uint replacesId)
+    private bool CanForwardInternal(string app, string key, uint replacesId, int content)
     {
-        // Check dedup
+        // Check dedup. replaces_id names the notification an app updates (Desktop Notifications 1.3, 9.1.2): only a call
+        // that repeats its content is a duplicate, an update with new content ("Building" to "Build failed") is sent
         if (replacesId != 0)
         {
-            var dedupKey = $"{app}-{replacesId}";
+            var dedupKey = $"{app}-{replacesId}-{content}";
             if (_dedupKeys.Contains(dedupKey)) return false;
             _dedupKeys.Add(dedupKey);
             while (_dedupKeys.Count > MaxQueued) _dedupKeys.Remove(_dedupKeys.First());

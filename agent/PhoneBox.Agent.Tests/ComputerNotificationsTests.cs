@@ -275,6 +275,35 @@ public class ComputerNotificationsTests
     }
 
     [Fact]
+    public async Task ANotificationReadBeforeASettingsSaveIsNotSent()
+    {
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"App\"]}}";
+        var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, configText);
+        var config = new ConfigStore(configPath);
+        var push = new PushStore(new MockLogger<PushStore>(), Path.Combine(Path.GetTempPath(), $"phonebox-push-{Guid.NewGuid():N}.json"));
+        var cn = new ComputerNotifications(config, push, _logMock);
+        await cn.StartAsync(CancellationToken.None);
+        try
+        {
+            // the worker has seen the settings once (its first round runs at start)
+            await Task.Delay(300);
+            foreach (var line in new[]
+            {
+                "method call time=1 sender=:1.2 -> destination=org.freedesktop.Notifications serial=1 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
+                "    string \"App\"", "    uint32 0", "    string \"\"", "    string \"Read while off\"", "    string \"x\"",
+                "    array:byte[]", "    dict:string:variant[]", "    int32 -1",
+            }) cn.OnDbusLine(line);
+            // switched off and on again between two of the worker's checks: a new save, the same settings
+            File.WriteAllText(configPath, configText + " ");
+            File.SetLastWriteTimeUtc(configPath, DateTime.UtcNow.AddSeconds(5));
+            await Task.Delay(5_600);
+            Assert.DoesNotContain(push.Since(0), e => e.Kind == "notify");
+        }
+        finally { await cn.StopAsync(CancellationToken.None); cn.Dispose(); }
+    }
+
+    [Fact]
     public void ReplacesIdNonZero_GeneratesDedupKey()
     {
         var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"App\", \"TestApp\"]}}";
@@ -315,13 +344,16 @@ public class ComputerNotificationsTests
             "    int32 -1"
         };
         foreach (var line in lines2) cn.OnDbusLine(line);
+        // the same update again: a duplicate
+        foreach (var line in lines2) cn.OnDbusLine(line);
 
         cn.GetType().GetMethod("ProcessQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.Invoke(cn, null);
         
         var events = push.Since(0);
-        // Second should be deduplicated
-        Assert.Single(events);
+        // the update with new content is sent; its repeat is not
+        Assert.Equal(2, events.Count);
         Assert.Equal("Title", events[0].Data!.Value.GetProperty("title").GetString());
+        Assert.Equal("Title2", events[1].Data!.Value.GetProperty("title").GetString());
     }
 
     [Fact]

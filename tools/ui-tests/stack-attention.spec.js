@@ -199,3 +199,14 @@ test('dropping a widget onto the stack keeps the attention-only mark of the othe
   });
   expect(cards).toEqual([['html', true], ['clock', undefined]]);
 });
+
+test('a card whose page reloads lets go of its attention', async ({ page }) => {
+  await layout(page, [{ id: 'cpu', type: 'stat', options: { metric: 'cpu' } }, html('alert')]);
+  await expect(active(page).locator('.w-stat')).toHaveCount(1);
+  const alert = await card(page, 0);
+  await alert.evaluate(() => phonebox.attention(true));
+  await expect(active(page).locator('.w-html')).toHaveCount(1);
+  // the new document has not asked: the card shown before comes back
+  await alert.evaluate(() => location.reload());
+  await expect(active(page).locator('.w-stat')).toHaveCount(1);
+});
