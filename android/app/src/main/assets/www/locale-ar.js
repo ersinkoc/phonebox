@@ -84,7 +84,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.commandCode.hint": "إظهار أحدث جلسات Command Code في أداة جلسات الذكاء الاصطناعي (معطّل افتراضيًا). يحفظ Command Code ملفات جلساته في ~/.commandcode/projects. لا يُحتفظ إلا بمعرّف الجلسة ومجلد العمل والحالة والأوقات؛ لا تُعرض الطلبات ولا الردود ولا وسائط الأدوات أبدًا ولا تُحفظ ولا تُرسل.",
       "s.commandCode.sessions": "إظهار جلسات Command Code",
       "s.commandCode.shareSessionTitles": "إظهار عناوين جلسات Command Code على الهاتف (يكتب Command Code عنوانًا لكل جلسة)",
-      "s.hermes.title": "جلسات Hermes",
+      "s.hermes.title": "Hermes",
       "s.hermes.hint": "يعرض جلسات Hermes Agent الحديثة في أداة جلسات الذكاء الاصطناعي (متوقف افتراضيًا). يحفظ Hermes جلساته في مخزن SQLite ($HERMES_HOME/state.db، و%LOCALAPPDATA%\\hermes على Windows)، ويُقرأ للقراءة فقط ما دام هذا الخيار مفعّلًا. لا يُحتفظ سوى ببيانات الجلسة الوصفية وعدّادات الرموز؛ لا تُعرض الرسائل والمطالبات والردود ومعاملات الأدوات أو تُخزَّن أو تُرسَل أبدًا.",
       "s.hermes.sessions": "إظهار جلسات Hermes",
       "s.hermes.shareSessionTitles": "إظهار عناوين جلسات Hermes على الهاتف (يكتب Hermes عنوانًا لكل جلسة)",

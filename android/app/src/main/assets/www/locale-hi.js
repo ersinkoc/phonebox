@@ -84,7 +84,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.commandCode.hint": "AI सत्र विजेट में हाल के Command Code सत्र दिखाएँ (डिफ़ॉल्ट रूप से बंद)। Command Code अपनी सत्र फ़ाइलें ~/.commandcode/projects में रखता है। केवल सत्र की id, कार्य निर्देशिका, स्थिति और समय रखा जाता है; प्रॉम्प्ट, उत्तर और टूल तर्क कभी नहीं दिखाए जाते, संग्रहित नहीं होते और न ही भेजे जाते हैं।",
       "s.commandCode.sessions": "Command Code सत्र दिखाएँ",
       "s.commandCode.shareSessionTitles": "फ़ोन पर Command Code सत्र के शीर्षक दिखाएँ (Command Code हर सत्र के लिए एक शीर्षक लिखता है)",
-      "s.hermes.title": "Hermes सत्र",
+      "s.hermes.title": "Hermes",
       "s.hermes.hint": "AI सत्र विजेट में हाल के Hermes Agent सत्र दिखाएँ (डिफ़ॉल्ट रूप से बंद)। Hermes अपने सत्र SQLite संग्रह ($HERMES_HOME/state.db, Windows पर %LOCALAPPDATA%\\hermes) में रखता है, जिसे यह सेटिंग चालू रहने पर केवल-पढ़ने के लिए पढ़ा जाता है। केवल सत्र मेटाडेटा और टोकन काउंटर रखे जाते हैं; संदेश, प्रॉम्प्ट, उत्तर और टूल आर्ग्युमेंट कभी दिखाए, संग्रहीत या भेजे नहीं जाते।",
       "s.hermes.sessions": "Hermes सत्र दिखाएँ",
       "s.hermes.shareSessionTitles": "फ़ोन पर Hermes सत्र शीर्षक दिखाएँ (Hermes हर सत्र के लिए शीर्षक लिखता है)",

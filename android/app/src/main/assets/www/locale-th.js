@@ -84,7 +84,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.commandCode.hint": "แสดงเซสชัน Command Code ล่าสุดในวิดเก็ตเซสชัน AI (ปิดไว้โดยค่าเริ่มต้น) Command Code เก็บไฟล์เซสชันไว้ที่ ~/.commandcode/projects เก็บเฉพาะ id ของเซสชัน ไดเรกทอรีทำงาน สถานะ และเวลา ไม่มีการแสดง บันทึก หรือส่ง prompt คำตอบ และอาร์กิวเมนต์ของเครื่องมือ",
       "s.commandCode.sessions": "แสดงเซสชัน Command Code",
       "s.commandCode.shareSessionTitles": "แสดงชื่อเซสชัน Command Code บนโทรศัพท์ (Command Code เขียนชื่อสำหรับแต่ละเซสชัน)",
-      "s.hermes.title": "เซสชัน Hermes",
+      "s.hermes.title": "Hermes",
       "s.hermes.hint": "แสดงเซสชัน Hermes Agent ล่าสุดในวิดเจ็ตเซสชัน AI (ปิดไว้โดยค่าเริ่มต้น) Hermes เก็บเซสชันไว้ในที่เก็บ SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes บน Windows) ซึ่งจะถูกอ่านแบบอ่านอย่างเดียวขณะเปิดตัวเลือกนี้ เก็บไว้เฉพาะข้อมูลเมตาของเซสชันและตัวนับโทเค็นเท่านั้น ข้อความ พรอมต์ คำตอบ และอาร์กิวเมนต์ของเครื่องมือจะไม่ถูกแสดง จัดเก็บ หรือส่งเลย",
       "s.hermes.sessions": "แสดงเซสชัน Hermes",
       "s.hermes.shareSessionTitles": "แสดงชื่อเซสชัน Hermes บนโทรศัพท์ (Hermes เขียนชื่อให้แต่ละเซสชัน)",

@@ -84,7 +84,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.commandCode.hint": "AI セッションウィジェットに最近の Command Code のセッションを表示します（既定ではオフ）。Command Code はセッションファイルを ~/.commandcode/projects に保存します。保持されるのはセッション id、作業ディレクトリ、状態、時刻のみで、プロンプト、返信、ツールの引数は一切表示、保存、送信されません。",
       "s.commandCode.sessions": "Command Code のセッションを表示",
       "s.commandCode.shareSessionTitles": "Command Code のセッションタイトルを電話に表示（Command Code は各セッションにタイトルを記録します）",
-      "s.hermes.title": "Hermes セッション",
+      "s.hermes.title": "Hermes",
       "s.hermes.hint": "最近の Hermes Agent セッションを AI セッションウィジェットに表示します（既定でオフ）。Hermes はセッションを SQLite ストア（$HERMES_HOME/state.db、Windows では %LOCALAPPDATA%\\hermes）に保存し、この設定がオンの間は読み取り専用で参照されます。保持されるのはセッションのメタデータとトークン数だけです。メッセージ、プロンプト、応答、ツール引数は表示・保存・送信されません。",
       "s.hermes.sessions": "Hermes セッションを表示",
       "s.hermes.shareSessionTitles": "スマートフォンに Hermes セッションのタイトルを表示（Hermes が各セッションのタイトルを書き込みます）",

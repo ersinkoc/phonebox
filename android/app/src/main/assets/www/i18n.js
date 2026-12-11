@@ -9689,7 +9689,7 @@
       's.zcode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών zcode στο τηλέφωνο (το zcode γράφει έναν τίτλο για κάθε συνεδρία)',
       's.minimaxCode.sessions': 'Εμφάνιση συνεδριών MiniMax Code',
       's.minimaxCode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών MiniMax Code στο τηλέφωνο (το MiniMax Code γράφει έναν τίτλο για κάθε συνεδρία)',
-      's.hermes.title': 'Συνεδρίες Hermes',
+      's.hermes.title': 'Hermes',
       's.hermes.hint': 'Εμφανίζει πρόσφατες συνεδρίες του Hermes Agent στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Το Hermes αποθηκεύει τις συνεδρίες σε χώρο SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes στα Windows), που διαβάζεται μόνο για ανάγνωση όσο αυτό είναι ενεργό. Διατηρούνται μόνο τα μεταδεδομένα της συνεδρίας και οι μετρητές tokens· μηνύματα, prompts, απαντήσεις και ορίσματα εργαλείων δεν εμφανίζονται, αποθηκεύονται ή αποστέλλονται ποτέ.',
       's.hermes.sessions': 'Εμφάνιση συνεδριών Hermes',
       's.hermes.shareSessionTitles': 'Εμφάνιση τίτλων συνεδριών Hermes στο τηλέφωνο (το Hermes γράφει τίτλο για κάθε συνεδρία)',
