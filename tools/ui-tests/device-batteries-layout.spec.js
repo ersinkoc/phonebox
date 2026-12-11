@@ -59,6 +59,11 @@ test('a one-row battery tile shows a complete reading and scrolls to other devic
   await expect(list).toHaveCSS('touch-action', 'pan-x pan-y');
   await list.hover();
   await page.mouse.wheel(0, 120);
-  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  // The browser can round the maximum scroll offset to a whole CSS pixel.
+  await expect.poll(() => rows.last().evaluate(row => {
+    const { top, bottom } = row.getBoundingClientRect();
+    const scrollport = row.parentElement.getBoundingClientRect();
+    return Math.max(scrollport.top - top, bottom - scrollport.bottom);
+  })).toBeLessThanOrEqual(1);
   await expect(rows.last().locator('.bt-pct')).toHaveText('81%');
 });
