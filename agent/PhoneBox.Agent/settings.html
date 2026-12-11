@@ -2689,7 +2689,7 @@ function renderInspector() {
     h('div', { role: 'tabpanel', id: 'widget-panel-' + widgetTab, 'aria-labelledby': 'widget-tab-' + widgetTab },
       ...(widgetTab === 'appearance'
         ? [appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true)]
-        : [...widgetOptionFields(w, d),
+        : [...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
           h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
             num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))])))
 }
@@ -2883,24 +2883,6 @@ function renderStackWidgetsOption(w, o) {
     dropzone,
     quickSelect
   );
-}
-
-function widgetOptionFields(w, d) {
-  const visible = d.options.filter((o) => optionShown(w, d, o));
-  const rendered = [], emittedGroups = new Set();
-  for (const o of visible) {
-    if (o.displayGroup) {
-      if (emittedGroups.has(o.displayGroup)) continue;
-      emittedGroups.add(o.displayGroup);
-      const members = visible.filter((item) => item.displayGroup === o.displayGroup);
-      rendered.push(h('details', { class: 'field', style: { border: '1px solid var(--line)', borderRadius: '9px', padding: '9px 10px' } },
-        h('summary', { style: { cursor: 'pointer', fontWeight: '650', userSelect: 'none' } }, tc(o.displayGroup)),
-        ...members.map((item) => optionField(w, item))));
-      continue;
-    }
-    rendered.push(...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o));
-  }
-  return rendered;
 }
 
 function optionField(w, o, onValChange) {
@@ -5934,7 +5916,6 @@ function localizeCatalog() {
       if (o.label) o.label = tc(o.label);
       if (o.labelWhen?.label) o.labelWhen.label = tc(o.labelWhen.label);
       if (o.section) o.section = tc(o.section);
-      if (o.displayGroup) o.displayGroup = tc(o.displayGroup);
       for (const c of o.choices || []) if (c[1]) c[1] = tc(c[1]);
     }
   }
