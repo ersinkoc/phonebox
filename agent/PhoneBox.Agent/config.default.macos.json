@@ -12,6 +12,8 @@
   "nvidiaSmi": true,
   // Path to adb.exe (null = searched in PATH, the Android SDK and winget locations)
   "adbPath": null,
+  // Port of the settings page and the local API on 127.0.0.1 (used after a restart; phones are not affected)
+  "port": 8765,
 
   // Weather location (Open-Meteo, no API key required) and the temperature unit: "celsius" or "fahrenheit"
   "weather": { "city": "Tallinn", "lat": 59.437, "lon": 24.745, "unit": "celsius", "model": "" },
@@ -79,6 +81,9 @@
   // Ollama quotas: paste an API key (ollama.com/settings/keys) in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the OLLAMA_API_KEY environment variable
   "ollama": { "apiKey": null },
+  // Z.ai (GLM Coding Plan) quotas: paste an API key (z.ai) in Settings › General › AI quotas & CodexBar, write-only there;
+  // without one the agent uses the ZAI_API_KEY environment variable
+  "zai": { "apiKey": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
   // "transport" is "tcp" or "websocket" (then "webSocketPath"). A broker with its own certificate is trusted only through "caFile" or
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off

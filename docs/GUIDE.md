@@ -278,7 +278,9 @@ still show up in the Sessions widget.
 **Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads the token in `~/.grok/auth.json`
 (`GROK_HOME` overrides that folder) and asks `cli-chat-proxy.grok.com` for the credit window, only while an enabled
 page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Grok). It does
-not refresh the token, start `grok`, or send the token to the phone. The bar is the weekly or monthly included credits. A prepaid
+not refresh the token, start `grok`, or send the token to the phone. When the file holds several sign-ins, a SuperGrok
+(`auth.x.ai`) sign-in comes before a legacy one, and among sign-ins of the same kind the one that expires last (the
+one the Grok CLI refreshed most recently) is used. The bar is the weekly or monthly included credits. A prepaid
 balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
 
 **Vibe quotas** use the Vibe CLI sign-in on this computer (`vibe --setup` or `MISTRAL_API_KEY`). PhoneBox reads that key from
@@ -299,6 +301,16 @@ Ollama quotas. Current plans show the share of the month's included credits alre
 the billing period, and the dollars left next to the name; legacy plans show their session and weekly limits. A purchased credit balance is shown in dollars
 when there is one. The key is never written to the log or sent to the phone. The local Ollama server
 has no quota and is not asked.
+
+**Z.ai quotas** are off by default. Create an API key at [z.ai](https://z.ai), tick **Z.ai** in
+**Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in **Z.ai API key** below it.
+The key is write-only: the page never shows it again, and **Remove the saved key** clears it. Without a saved key
+PhoneBox uses the `ZAI_API_KEY` environment variable (on Windows, `setx ZAI_API_KEY "<key>"` is enough: the agent also
+reads the variable saved for your user, without a restart, unless the agent itself started with `ZAI_API_KEY` set; then
+restart it after changing or removing the key). PhoneBox asks
+[`api.z.ai/api/monitor/usage/quota/limit`](https://docs.z.ai) every 3 minutes, only while an enabled page shows Z.ai
+quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
@@ -722,6 +734,16 @@ away from the keyboard for a minute. Each hook (Claude Code, Codex and Cursor) k
 installed with. A shorter time applies to the phone card at once; for a longer one, remove the hook and install it
 again, or the hook gives up before the phone does. To have a reinstalled Cursor hook cover WSL as well, turn on **Also
 watch Cursor in WSL** and start the distro first: with the option off, *Install hook* writes only the Windows hook.
+
+**The Pet widget and Claude Code** (Settings › General › AI coding agent permission prompts › *Pet widget*; not
+installed by default, and apart from the approval hook): *Install hook* adds short `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, `UserPromptSubmit` and `Stop` hooks that post each tool call to the agent, on `127.0.0.1` only,
+so the Pet can show whether Claude Code is reading, searching, editing, running tests, or just got a test result or a
+failed tool. The agent reads the call on this computer only to pick one of those fixed states and keeps nothing of it;
+the phone gets the state on the session's row. Each hook gives up after a few seconds and never holds Claude Code up.
+*Remove hook* takes them out, and while they are not installed the agent ignores anything sent to that address. The
+same row shows whether they are installed, so a hook from an older PhoneBox is easy to spot. Codex, Antigravity and
+the other tools need no hook: the Pet reads their last tool from the sessions the agent already watches.
 
 **Reply from the phone when Claude Code finishes a turn** (Settings › General, next to the Claude Code options; off by
 default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next

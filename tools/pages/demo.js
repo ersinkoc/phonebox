@@ -165,7 +165,11 @@
     return shown.length ? shown : null;
   }
   function publicConfig(c) {
-    const options = (w) => w.type === 'command' ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval')) : w.options ?? null;
+    const options = (w) => w.type === 'command'
+      ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval'))
+      : w.type === 'ha-voice'
+        ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => ['control', 'language', 'offline', 'tts'].includes(k)))
+        : w.options ?? null;
     return {
       weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display,
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
@@ -469,6 +473,10 @@
       // off by default, so it shows only where a widget or the shared list picks Ollama
       { id: 'ollama', name: 'Ollama', plan: '$14.50 left', updatedAt: n - 150e3, extra: 'Purchased $25.00', error: null, codex: null, source: 'local', limits: [
         { label: 'Monthly', percent: 27.5, resetsAt: n + 18 * 86400e3, windowSec: 2592000 }] },
+      // off by default, so it shows only where a widget or the shared list picks Z.ai
+      { id: 'zai', name: 'Z.ai', plan: 'pro', updatedAt: n - 120e3, extra: null, error: null, codex: null, source: 'local', limits: [
+        { label: '5-hour', percent: 42.5, resetsAt: n + 3.4 * 3600e3, windowSec: 18000 },
+        { label: 'Weekly', percent: 8.1, resetsAt: n + 2.1 * 86400e3, windowSec: 604800 }] },
     ] };
   }
 
@@ -646,8 +654,11 @@
   }
   const spotifyId = (i) => 'spotify:track:' + String(i).padStart(22, '0');
   const spotifyTrack = (i) => ({ id: spotifyId(i), name: TRACKS[i][0], artist: TRACKS[i][1], image: 'https://i.scdn.co/image/demo' + i });
+  // the queue widget's player buttons: shuffle, repeat (off, context, track) and the songs liked in this demo
+  const spotifyModes = { shuffle: false, repeat: 'off', liked: new Set() };
   const deckSpotify = () => ({ connected: true, current: spotifyTrack(player.track), playing: player.playing,
-    queue: TRACKS.map((_, i) => i).filter((i) => i !== player.track).map(spotifyTrack) });
+    queue: TRACKS.map((_, i) => i).filter((i) => i !== player.track).map(spotifyTrack),
+    shuffle: spotifyModes.shuffle, repeat: spotifyModes.repeat, liked: spotifyModes.liked.has(player.track) });
   // Plex: queue item ids are digit strings, and a track carries no cover
   const plexId = (i) => String(9000 + i);
   const plexTrack = (i) => ({ id: plexId(i), name: TRACKS[i][0], artist: TRACKS[i][1] });
@@ -797,7 +808,14 @@
         const i = TRACKS.findIndex((_, n) => spotifyId(n) === q.get('id'));
         if (i < 0) return json({ ok: false, error: 'That item is no longer available; refresh the list' });
         Object.assign(player, { track: i, posMs: 0, at: now(), playing: true });
-      } else if (!['favorite', 'playlist', 'play-playlist'].includes(action)) return json({ ok: false, error: 'Unknown Spotify control' });
+      } else if (['play', 'pause', 'next', 'prev'].includes(action)) mediaAction(action);
+      else if (action === 'shuffle') spotifyModes.shuffle = q.get('id') === 'true';
+      else if (action === 'repeat') {
+        if (!['off', 'context', 'track'].includes(q.get('id'))) return json({ ok: false, error: 'Unknown Spotify control' });
+        spotifyModes.repeat = q.get('id');
+      } else if (action === 'favorite') spotifyModes.liked.add(player.track);
+      else if (action === 'unfavorite') spotifyModes.liked.delete(player.track);
+      else if (!['playlist', 'play-playlist'].includes(action)) return json({ ok: false, error: 'Unknown Spotify control' });
       return json({ ok: true });
     }
     if (path === '/api/controls/spotify/connect') return json({ error: 'Spotify sign-in needs the installed computer agent' }, 400);
@@ -1362,6 +1380,24 @@
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
     }
+    if (path === '/api/conversation/process' && method === 'POST') {
+      const w = panelWidget(await config(), q.get('widget'), 'ha-voice');
+      if (!w)
+        return json({ error: 'the Home Assistant voice widget is not enabled', errorCode: 'widgetDisabled' }, 403);
+      if (w.options?.control !== true)
+        return json({ error: 'voice control is turned off', errorCode: 'widgetDisabled' }, 403);
+      const cleanText = (value) => {
+        if (typeof value !== 'string') return '';
+        return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
+          .split(/\s+/).filter(Boolean).join(' ');
+      };
+      let requestBody = null;
+      try { requestBody = typeof body === 'string' ? JSON.parse(body) : body; } catch (_) {}
+      const recognized = cleanText(requestBody?.text || '');
+      if (!recognized) return json({ error: 'nothing was recognized', errorCode: 'nothingRecognized' }, 400);
+      if (recognized.length > 1000) return json({ error: 'the text is too long', errorCode: 'textTooLong' }, 413);
+      return json({ ok: true, reply: 'Demo: Home Assistant would answer your command.' });
+    }
     if (path === '/api/dictate' && method === 'POST') {
       if (panelWidget(await config(), q.get('widget'), 'dictate')?.options?.control !== true)
         return json({ error: 'typing is off: turn on "Type the text on the computer" in the dictation widget\'s settings' }, 403);
@@ -1533,6 +1569,8 @@
       return json({ error: 'code not in watchlist' }, 404);
     }
     if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json' });
+    // the Pet widget's own Claude Code hook (Settings › AI), off until installed
+    if (path === '/api/pet/hook') return json({ installed: false, path: '' });
     // what WorkBuddy's Allow always remembered (WorkBuddyAlways.ForSettings), with Forget (?key=) and Forget all
     if (path === '/api/workbuddy/always') {
       let list = store.get('pb-demo-wb-always', null) ?? [
@@ -1574,6 +1612,8 @@
     // the demo has no custom font: a config that sets customFont asks the network, where a test answers
     // (custom-font.spec.js) and the site has nothing, so the panel keeps the original font
     if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
+    // the Pet widget's characters are PNG frames on the computer: the demo has none, and the tests serve their own
+    if (url.pathname.slice(i).startsWith('/api/pets')) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
   };
 

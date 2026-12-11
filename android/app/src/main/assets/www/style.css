@@ -404,6 +404,8 @@ body.night #navCard, body.night #navChip { display: none; }
 /* the opened file list: a grid so every count lines up on the right however long the names are, and the toast widens
    to the widest name rather than ellipsing what the tap was meant to reveal */
 .toast.open { max-width: min(92vw, 460px); align-items: stretch; }
+.toast.reply-open { max-width: min(92vw, 460px); align-items: stretch; }
+.toast.reply-open .tmsg { white-space: pre-wrap; overflow: visible; text-overflow: clip; max-height: 40vh; overflow-y: auto; }
 .tchg { display: grid; gap: 1px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); text-align: start; }
 .tchg-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px; font-size: 12px; color: var(--text); }
 .tchg-a { font-style: normal; font-size: 10px; color: var(--dim); }
@@ -491,18 +493,27 @@ body.night #navCard, body.night #navChip { display: none; }
   background: linear-gradient(135deg, rgba(var(--ambient), .35), rgba(255, 255, 255, .04));
   box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
+/* Without aspect-ratio (Chromium before 88, so Android System WebView 87; Safari before 15) the cover has a height but
+   no width, and the picture inside is positioned absolutely: the box is 0 px wide and the cover vanishes (#1552). Give
+   it the same width as its height. cq-units.js fills in the units here too. */
+@supports not (aspect-ratio: 1) {
+  .art-wrap { width: min(58cqh, 34cqw); }
+}
 /* Without container units (Safari before 16, so iOS 15; Chrome before 105) every declaration above that uses
    cqh/cqw is dropped: the cover gets no height and vanishes, and the text sits against the edge. Size them from the
    viewport there instead. */
 @supports not (height: 1cqh) {
   .w-media { padding: 12px 14px; }
   .m-top { gap: 12px; }
-  .art-wrap { height: clamp(56px, 20vh, 160px); border-radius: 12px; }
+  .art-wrap { height: clamp(56px, 20vh, 160px); width: clamp(56px, 20vh, 160px); border-radius: 12px; }
 }
 .art-wrap img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
 .media-artwork-fit .art-wrap img { object-fit: contain; }
 .art-wrap img.on { opacity: 1; }
-.art-ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 34px; color: rgba(255, 255, 255, .5); }
+.art-ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 34px; color: rgba(255, 255, 255, .5); transition: opacity .5s; }
+/* the placeholder comes after the cover, so it would be drawn over it: it fades out as the cover fades in, on the
+   cover's own transition, so an interrupted fade reverses both together */
+.art-wrap img.on + .art-ph { opacity: 0; }
 .m-text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .m-app { display: flex; align-items: center; gap: 5px; font-size: clamp(9px, 4.5cqh, 13px); letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--ambient)); font-weight: 600; }
 .m-swap { position: absolute; top: clamp(6px, 3cqh, 12px); inset-inline-end: clamp(8px, 2.5cqw, 14px); z-index: 1; display: inline-flex; font-size: 12px; padding: 2px; gap: 2px; border: 1px solid rgba(var(--ambient), .45); border-radius: 999px; background: rgba(255,255,255,.06); color: rgb(var(--ambient)); cursor: pointer; }
@@ -1192,6 +1203,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .br-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; }
 .br-ball { width: min(84cqh, 84cqw); aspect-ratio: 1; border-radius: 50%; grid-area: 1 / 1;
   background: radial-gradient(circle at 40% 35%, rgba(var(--ambient), .55), rgba(var(--ambient), .12) 70%); box-shadow: 0 0 40px rgba(var(--ambient), .25); }
+/* without aspect-ratio the empty ball has no height (#1552) */
+@supports not (aspect-ratio: 1) { .br-ball { height: min(84cqh, 84cqw); } }
 .br-txt { grid-area: 1 / 1; text-align: center; z-index: 1; }
 .br-w { font-size: clamp(13px, 9cqh, 26px); font-weight: 600; }
 .br-c { font-size: clamp(18px, 16cqh, 52px); font-weight: 300; }
@@ -1602,6 +1615,17 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
   .dcb-btns { flex-wrap: wrap; }
   .dcb-btn.leave { flex-basis: 100%; }
 }
+
+.dcb-call-buttons {
+  height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px;
+}
+.dcb-call-buttons .dcb-btn {
+  display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; padding: 0 4px; overflow: hidden; border-radius: 10px;
+}
+.dcb-call-buttons .ico { width: 26px; height: 26px; width: clamp(22px, 25cqmin, 48px); height: clamp(22px, 25cqmin, 48px); }
+.dcb-call-buttons .dcb-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container (max-height: 52px) { .dcb-call-buttons { padding-block: 0; } }
+@container (min-width: 220px) { .dcb-call-buttons .dcb-l { display: inline; } }
 
 /* Discord quick view (discord-chat): glanceable channel messages and optional Open in Discord */
 .w-discord-chat { padding: 10px 12px; display: flex; flex-direction: column; overflow: hidden; transition: border-color .25s ease, box-shadow .25s ease; }
@@ -2188,6 +2212,8 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 /* ---------- battery care ---------- */
 .cc-body { flex: 1; min-height: 0; display: grid; place-items: center; }
 .cc-wrap { position: relative; height: 100%; aspect-ratio: 1; max-width: 100%; display: grid; place-items: center; }
+/* without aspect-ratio the box is as narrow as its text; at full width the ring (a square viewBox) still draws round (#1552) */
+@supports not (aspect-ratio: 1) { .cc-wrap { width: 100%; } }
 .cc-ring { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .cc-ring circle { fill: none; stroke-width: 8; }
 .cc-bg { stroke: rgba(255, 255, 255, .07); }
@@ -2405,6 +2431,18 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .dc-mic .ico { width: 38px; height: 38px; }
 .dc-mic.on { background: var(--err, #ef4444); border-color: transparent; color: #fff; }
 html.beat-3 .dc-mic.on { opacity: .7; }
+.w.ha-voice { container-type: size; padding: 0; overflow: hidden; }
+.w.ha-voice .dc-mic.success { background: var(--ok, #22c55e); border-color: transparent; color: #fff; }
+.w.ha-voice .dc-mic.processing { opacity: .72; }
+.w.ha-voice .dc-mic { width: min(84px, 80cqw, 80cqh); height: min(84px, 80cqw, 80cqh); }
+.w.ha-voice .dc-mic .ico { width: 45%; height: 45%; }
+.w.ha-voice .dc-text { width: calc(100% - 20px); margin-inline: 10px; max-height: 28cqh; }
+.w.ha-voice .dc-note { max-height: 18cqh; overflow: hidden; }
+@container (max-height: 120px) {
+  .w.ha-voice .dc-mic { width: min(84px, 64cqw, 64cqh); height: min(84px, 64cqw, 64cqh); }
+  .w.ha-voice .dc-text { max-height: 22cqh; margin-top: 2px; font-size: 11px; }
+  .w.ha-voice .dc-note { max-height: 16cqh; margin-top: 2px; font-size: 11px; }
+}
 .dc-text { margin-top: 10px; font-size: 16px; max-width: 100%; max-height: 4.2em; overflow-y: auto; touch-action: pan-y; word-break: break-word; }
 .dc-text:empty { display: none; }
 .dc-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
@@ -2487,6 +2525,14 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
   -webkit-tap-highlight-color: transparent; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .w-pet .pet-svg:focus-visible { outline: 2px solid var(--accent, #38bdf8); outline-offset: -2px; border-radius: 12px; }
 .w-pet .pt-zzz { font-family: system-ui, sans-serif; font-weight: 700; }
+/* a character from PNG frames instead of the slime (widgets/pet-sprites.js): it fills the card, a caption on top */
+.w-pet.pet-sprite { position: relative; }
+.w-pet .pet-canvas { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.w-pet .pet-canvas:focus-visible { outline: 2px solid var(--accent, #38bdf8); outline-offset: -2px; border-radius: 12px; }
+.w-pet .pet-caption { position: absolute; left: 0; right: 0; top: 8px; text-align: center; pointer-events: none;
+  font-size: clamp(12px, 4.5vmin, 20px); opacity: .8; letter-spacing: .02em; text-shadow: 0 1px 4px #000; }
+.w-pet .pet-caption:empty { display: none; }
 
 
 /* Note editor (tap a Note widget on the phone) */
@@ -2551,6 +2597,11 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
 .sl-tile.busy { opacity: .55; }
 .sl-cover { position: relative; width: 100%; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; display: grid; place-items: center;
   background: linear-gradient(160deg, #1e3a5f, #0f172a); border: 1px solid var(--line); }
+/* without aspect-ratio the cover is as tall as the initials: a spacer in the same grid cell makes it 2:3 (#1552) */
+@supports not (aspect-ratio: 1) {
+  .sl-cover::before { content: ''; grid-area: 1 / 1; padding-bottom: 150%; }
+  .sl-cover > .sl-initials { grid-area: 1 / 1; }
+}
 .sl-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
 .sl-cover.has-art img { opacity: 1; }
 /* your own game's picture is the icon uploaded for its shortcut, rarely a 2:3 cover: shown whole, not cut to the tile */

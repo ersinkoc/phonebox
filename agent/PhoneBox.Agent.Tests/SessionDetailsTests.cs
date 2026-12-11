@@ -32,6 +32,35 @@ public sealed class SessionDetailsTests : IDisposable
     }
 
     [Fact]
+    public void CodexUsesRecentRolloutEventsWhenTheFileTimeLags()
+    {
+        var file = Rollout();
+        var fileTime = DateTimeOffset.UtcNow.AddMinutes(-10);
+        void Append(object payload, DateTimeOffset? timestamp = null)
+        {
+            File.AppendAllText(file, Line("event_msg", payload, timestamp));
+            File.SetLastWriteTimeUtc(file, fileTime.UtcDateTime);
+        }
+
+        Append(new { type = "task_started", turn_id = "first" }, fileTime);
+        Assert.Equal("idle", Assert.Single(_monitor.ReadCodex(_root)).Status);
+
+        Append(new { type = "token_count" });
+        var active = Assert.Single(_monitor.ReadCodex(_root));
+        Assert.Equal("busy", active.Status);
+        Assert.Equal(fileTime.ToUnixTimeMilliseconds(), active.Since);
+
+        Append(new { type = "task_complete", turn_id = "first" });
+        var completed = Assert.Single(_monitor.ReadCodex(_root));
+        Assert.Equal("idle", completed.Status);
+        Assert.Equal("completed", completed.Outcome);
+
+        Append(new { type = "task_started", turn_id = "second" });
+        using var restarted = new SessionMonitor(NullLogger<SessionMonitor>.Instance);
+        Assert.Equal("busy", Assert.Single(restarted.ReadCodex(_root)).Status);
+    }
+
+    [Fact]
     public void FollowsAppendsAndCompletionWithoutSendingPromptsOrToolArguments()
     {
         var file = Rollout();

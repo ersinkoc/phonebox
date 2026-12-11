@@ -17,13 +17,19 @@ namespace PhoneBox.Agent;
 /// <param name="UntitledName">The name this row should use when no chat title is shared: a WorkBuddy
 /// workspace's display name or its folder. Kept even while titles are on, so the read-time projection can
 /// fall back to it the moment sharing is switched off, without waiting for the next two-second refresh.</param>
+/// <param name="Activity">What a Claude Code session is doing now, from its hooks (<see cref="AiActivity"/>): reading,
+/// searching, working, testing, thinking, or for a few seconds tests_ok, tests_fail or error. Null for other tools.</param>
+/// <param name="ActivityId">With a result in <paramref name="Activity"/>, a mark that tells one result from the next (only
+/// compared for equality, never read as a time). Null otherwise.</param>
 public sealed record AgentSession(string Id, string Tool, string Name, string Project, string Status,
     string? WaitingFor, long Since, long StartedAt, int? Pid = null,
     string? Model = null, string? Effort = null, long? TotalTokens = null, long? InputTokens = null,
     long? OutputTokens = null, long? CachedInputTokens = null, long? ReasoningTokens = null,
     long? LastInputTokens = null, long? ContextWindow = null, long? TurnStartedAt = null,
     string? Outcome = null, string? LastTool = null, string? Title = null,
-    long? Heartbeat = null, bool? Recent = null, long? CodexCompletedAt = null, string? UntitledName = null);
+    long? Heartbeat = null, bool? Recent = null, long? CodexCompletedAt = null, string? UntitledName = null,
+    string? Activity = null,
+    long? ActivityId = null);
 
 /// <summary>
 /// Watches running AI coding sessions (local and read-only):
@@ -339,7 +345,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             AgentSession? session = null;
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
                 var root = doc.RootElement;
                 if (!root.TryGetProperty("pid", out var id) || !id.TryGetInt32(out var pid) || pid <= 0)
                     continue;
@@ -876,7 +882,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             AgentSession? s = null;
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
                 var r = doc.RootElement;
                 var pid = r.TryGetProperty("pid", out var p) && p.TryGetInt32(out var pi) ? pi : 0;
                 if (pid == 0) continue;
@@ -1031,12 +1037,15 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                         appended ? cached.Details : null,
                         appended ? cached.Details.ReadOffset : 0);
                 _codexDetails[f.FullName] = (f.LastWriteTimeUtc, f.Length, details);
-                var age = DateTime.UtcNow - f.LastWriteTimeUtc;
-                var status = details.Lifecycle == "task_started" && age < TimeSpan.FromMinutes(3) ? "busy" : "idle";
+                // Windows can delay updating the file's write time while Codex appends to an open rollout.
+                var writtenAt = new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+                var activityAt = Math.Max(writtenAt, details.LastRecordAt);
+                var status = details.Lifecycle == "task_started" && activityAt > DateTimeOffset.UtcNow.AddMinutes(-3).ToUnixTimeMilliseconds()
+                    ? "busy" : "idle";
                 var project = Path.GetFileName(metadata.Cwd.TrimEnd('\\', '/'));
                 var id = f.Name.Length > 8 ? f.Name[^14..^6] : f.Name;
                 s = new AgentSession("codex:" + f.Name, "codex", $"{project.ToLowerInvariant()}-{id[..4]}", project,
-                    status, null, details.LastActivityAt ?? new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
+                    status, null, details.LastActivityAt ?? writtenAt,
                     new DateTimeOffset(f.CreationTimeUtc).ToUnixTimeMilliseconds(),
                     Model: details.Model, Effort: details.Effort, TotalTokens: details.TotalTokens,
                     InputTokens: details.InputTokens, OutputTokens: details.OutputTokens,
@@ -1092,7 +1101,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
 
     private sealed record CodexDetails(string? Model, string? Effort, long? TotalTokens, long? InputTokens,
         long? OutputTokens, long? CachedInputTokens, long? ReasoningTokens, long? LastInputTokens,
-        long? ContextWindow, long? LastActivityAt, long? TurnStartedAt, string? Lifecycle, string? LastTool,
+        long? ContextWindow, long? LastActivityAt, long LastRecordAt, long? TurnStartedAt, string? Lifecycle, string? LastTool,
         string? ActiveTurn, long CompletedAt, IReadOnlyList<string>? CompletedTurns, long ReadOffset);
 
     private const int MaxRecentCodexCompletions = 16;
@@ -1118,6 +1127,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var lifecycle = previous?.Lifecycle;
         var lastTool = previous?.LastTool;
         var lastActivityAt = previous?.LastActivityAt;
+        var lastRecordAt = previous?.LastRecordAt ?? 0;
         var turnStartedAt = previous?.TurnStartedAt;
         var totalTokens = previous?.TotalTokens;
         var inputTokens = previous?.InputTokens;
@@ -1143,6 +1153,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 var type = Str(root, "type");
                 var eventType = Str(payload, "type");
                 var ts = DateTimeOffset.TryParse(Str(root, "timestamp"), out var dt) ? dt.ToUnixTimeMilliseconds() : (long?)null;
+                lastRecordAt = Math.Max(lastRecordAt, ts ?? 0);
                 if (type == "event_msg")
                 {
                     if (eventType != "token_count") lastActivityAt = ts;
@@ -1202,7 +1213,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             catch (JsonException) { }
         });
         return new CodexDetails(model, effort, totalTokens, inputTokens, outputTokens, cachedInputTokens,
-            reasoningTokens, lastInputTokens, contextWindow, lastActivityAt, turnStartedAt, lifecycle, lastTool,
+            reasoningTokens, lastInputTokens, contextWindow, lastActivityAt, lastRecordAt, turnStartedAt, lifecycle, lastTool,
             activeTurn, completedAt, completedTurns ?? previous?.CompletedTurns, start + complete);
     }
 
@@ -1350,7 +1361,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                     if (!File.Exists(file)) continue;
                     try
                     {
-                        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                        using var doc = JsonDocument.Parse(SharedFile.ReadAllText(file));
                         if (!doc.RootElement.TryGetProperty("folder", out var folderEl)
                             || folderEl.ValueKind != JsonValueKind.String
                             || folderEl.GetString() is not { Length: > 0 } folder)
@@ -1516,7 +1527,7 @@ public static class WorkFeed
     {
         // one published read for both the rows and the progress keyed by them: two Snapshot() calls could answer
         // across a refresh, and a progress entry would then name a row this frame does not carry
-        var rows = sessions.Snapshot();
+        var rows = AiActivity.Annotate(sessions.Snapshot(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); // the Pet: what Claude Code does
         return new
         {
             sessions = rows,

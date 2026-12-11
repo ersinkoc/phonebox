@@ -115,7 +115,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 NetDownBps: Math.Round(down),
                 NetUpBps: Math.Round(up),
                 Disks: _disks,
-                UptimeSec: Environment.TickCount64 / 1000,
+                UptimeSec: UptimeSeconds(),
                 Gpus: gpus,
                 CpuPower: _cpuPower,
                 CpuCores: _cpuCores,
@@ -967,6 +967,9 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     // Windows' page file is commit charge, not swap in use: no honest figure from this call, so the panel shows none
     private static (double Used, double Total) Swap() => (0, 0);
 
+    // GetTickCount64 goes on while Windows sleeps or hibernates, unlike the clocks behind it on macOS and Linux
+    private static long UptimeSeconds() => Environment.TickCount64 / 1000;
+
     [StructLayout(LayoutKind.Sequential)]
     private struct MEMORYSTATUSEX
     {
@@ -983,5 +986,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private static (long Idle, long Total) CpuTimes() => UnixSystem.CpuTimes();
     private static (double Used, double Total) Memory() => UnixSystem.Memory();
     private static (double Used, double Total) Swap() => UnixSystem.Swap();
+    private static long UptimeSeconds() => UnixSystem.UptimeSeconds();
 #endif
 }
