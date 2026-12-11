@@ -203,6 +203,61 @@ public sealed class GiteaMonitorTests : IDisposable
     }
 
     [Fact]
+    public async Task ARefusedTokenStaysRefusedWhenGiteaIsTurnedOffAndOn()
+    {
+        var (store, monitor) = Start(Json());
+        _gitea.Status = HttpStatusCode.Unauthorized;
+        await monitor.Tick(CancellationToken.None);
+        var calls = _gitea.Calls.Count;
+
+        // off and on again, and the widget taken away and put back: the same token is not sent again
+        Save(store, Json(enabled: false));
+        await monitor.Tick(CancellationToken.None);
+        Save(store, Json(widget: false));
+        await monitor.Tick(CancellationToken.None);
+        Save(store, Json());
+        _time.Now += TimeSpan.FromHours(2);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(calls, _gitea.Calls.Count);
+    }
+
+    [Fact]
+    public async Task TurningGiteaOffWhileItReadsStopsTheRequests()
+    {
+        var (store, monitor) = Start(Json());
+        _gitea.Override = uri =>
+        {
+            if (uri.AbsolutePath == "/api/v1/user") Save(store, Json(enabled: false));
+            return null;
+        };
+        await monitor.Tick(CancellationToken.None);
+        // the account was asked, then nothing more with that token
+        Assert.Single(_gitea.Calls);
+        Assert.Empty(monitor.Snapshot().ReviewRequests);
+    }
+
+    [Fact]
+    public async Task ALimitedCiRequestKeepsTheLastReadingAndBacksOff()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal("SUCCESS", monitor.Snapshot().MyPrs[0].Ci);
+
+        _gitea.Override = uri => uri.AbsolutePath.Contains("/commits/") ? HttpStatusCode.TooManyRequests : null;
+        _time.Now += GiteaMonitor.PollEvery;
+        await monitor.Tick(CancellationToken.None);
+        var s = monitor.Snapshot();
+        Assert.Equal("SUCCESS", s.MyPrs[0].Ci); // the last good reading stays, CI states and all
+        Assert.Contains("rate limiting", s.Error);
+
+        // and the next reading waits: not again after the usual five minutes' worth of turns
+        var calls = _gitea.Calls.Count;
+        _time.Now += TimeSpan.FromSeconds(30);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(calls, _gitea.Calls.Count);
+    }
+
+    [Fact]
     public async Task AnOtherFailureKeepsTheLastPullRequestsAndBacksOff()
     {
         var (_, monitor) = Start(Json());
@@ -286,6 +341,18 @@ public sealed class GiteaMonitorTests : IDisposable
     }
 
     [Fact]
+    public void TheTokenIsKeptOnlyForTheSamePathInTheSameCase()
+    {
+        Assert.True(GiteaConfig.SameHost("https://Example.COM/gitea", "https://example.com/gitea/"));
+        Assert.False(GiteaConfig.SameHost("https://example.com/Gitea", "https://example.com/gitea"));
+
+        var stored = new GiteaConfig { Enabled = true, Host = "https://example.com/Gitea", Token = Token };
+        var proposed = new AgentConfig { Gitea = new GiteaConfig { Enabled = true, Host = "https://example.com/gitea" } };
+        Assert.False(GiteaConfig.KeepSecrets(proposed, stored));
+        Assert.Null(proposed.Gitea.Token);
+    }
+
+    [Fact]
     public void APublicAddressWithATrailingDotIsNotLocal()
     {
         // the dot of a fully written address does not turn a public address into a local one
@@ -326,6 +393,8 @@ public sealed class GiteaMonitorTests : IDisposable
     {
         public readonly List<(HttpMethod Method, Uri Uri, string? Auth)> Calls = [];
         public HttpStatusCode Status = HttpStatusCode.OK;
+        /// <summary>An answer of its own for some calls: a status for the call, or null for the usual answer.</summary>
+        public Func<Uri, HttpStatusCode?>? Override;
 
         /// <summary>The limit the monitor asked for, exactly ("limit=1" is not "limit=12").</summary>
         private static string? Limit(string query) =>
@@ -335,6 +404,8 @@ public sealed class GiteaMonitorTests : IDisposable
         {
             var uri = request.RequestUri!;
             lock (Calls) Calls.Add((request.Method, uri, request.Headers.TryGetValues("Authorization", out var a) ? a.Single() : null));
+            if (Override?.Invoke(uri) is { } own)
+                return Task.FromResult(new HttpResponseMessage(own) { Content = new StringContent("") });
             if (Status != HttpStatusCode.OK)
                 return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Status == HttpStatusCode.Unauthorized ? $"invalid token {Token}" : "") });
 

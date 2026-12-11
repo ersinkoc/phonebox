@@ -905,7 +905,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card" data-status="gitea.enabled" data-area="connections">
         <h3 data-i18n="s.gitea.title">Gitea</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gitea.enabled" aria-labelledby="giteaEnabledLabel"><span></span></label> <span id="giteaEnabledLabel" data-i18n="s.gitea.enable">Connect Gitea (for the Gitea widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.gitea.hint">Read-only: the agent reads your pull requests every 5 minutes, only while a Gitea widget is on an enabled page, and never changes anything. Paste the server's address and an access token; the token is write-only and never leaves this computer. Step by step: docs/GITEA.md.</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.gitea.hint">Read-only: the agent reads your pull requests every 5 minutes, only while a Gitea widget is on an enabled page, and never changes anything. Paste the server's address and an access token: it is write-only, stays on this computer and goes only to that server, never to the phone or the log. Step by step: docs/GITEA.md.</p>
         <div class="grid2">
           <div class="field"><label for="giteaHost" data-i18n="s.gitea.host">Server address</label><input id="giteaHost" type="text" autocomplete="off" spellcheck="false" placeholder="https://gitea.example.com"></div>
           <div class="field"><label for="giteaToken" data-i18n="s.gitea.token">Access token</label><input id="giteaToken" type="password" autocomplete="new-password" spellcheck="false">

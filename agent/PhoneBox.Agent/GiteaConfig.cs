@@ -93,7 +93,19 @@ public sealed partial class GiteaConfig
         return true;
     }
 
-    /// <summary>Whether the two addresses name the same server.</summary>
-    internal static bool SameHost(string? one, string? two) =>
-        string.Equals(CleanHost(one), CleanHost(two), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether the two addresses name the same server: the scheme and the host in any case, the path (a Gitea under a
+    /// subfolder) exactly, since a proxy may send /Gitea and /gitea to different servers.
+    /// </summary>
+    internal static bool SameHost(string? one, string? two)
+    {
+        var a = CleanHost(one);
+        var b = CleanHost(two);
+        if (a is null || b is null) return a is null && b is null;
+        var x = new Uri(a);
+        var y = new Uri(b);
+        return string.Equals(x.Scheme, y.Scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.Authority, y.Authority, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.AbsolutePath.TrimEnd('/'), y.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal);
+    }
 }

@@ -22,10 +22,12 @@ public sealed record GiteaSnapshot(string? User, int Notifications, IReadOnlyLis
 }
 
 /// <summary>An error from Gitea itself, with a message the phone can show and no secret in it.</summary>
-internal sealed class GiteaErrorException(string message, bool auth = false) : Exception(message)
+internal sealed class GiteaErrorException(string message, bool auth = false, bool retry = false) : Exception(message)
 {
     /// <summary>Gitea refused the token: nothing is asked until the token changes.</summary>
     public bool Auth { get; } = auth;
+    /// <summary>Gitea is limiting requests or failing: the reading is not used, and the next one waits longer.</summary>
+    public bool Retry { get; } = retry;
 }
 
 /// <summary>
@@ -56,7 +58,7 @@ public sealed class GiteaMonitor : BackgroundService
     private string? _account;
     private DateTimeOffset _nextPoll = DateTimeOffset.MinValue;
     private int _failures;
-    private volatile bool _rejected; // Gitea refused the token: no call until it changes or Gitea is off and on
+    private volatile string? _rejectedAccount; // the address and token Gitea refused: no call with them until either changes
 
     public GiteaMonitor(ConfigStore config, ILogger<GiteaMonitor> log)
         : this(config, log, new HttpClientHandler { AllowAutoRedirect = false }, TimeProvider.System) { }
@@ -122,7 +124,7 @@ public sealed class GiteaMonitor : BackgroundService
                 : "The Gitea address or access token does not look right. See docs/GITEA.md."), account);
             return;
         }
-        if (_rejected || _time.GetUtcNow() < _nextPoll) return;
+        if (_rejectedAccount == account || _time.GetUtcNow() < _nextPoll) return;
         try
         {
             var notes = NotesWanted(_config.Get());
@@ -142,7 +144,7 @@ public sealed class GiteaMonitor : BackgroundService
             if (ex is GiteaErrorException { Auth: true })
             {
                 Reset(account); // the pull requests leave the phone
-                _rejected = true;
+                _rejectedAccount = account;
             }
             _failures++;
             _nextPoll = end + SteamMonitor.RateLimitDelay(_failures, null);
@@ -153,10 +155,13 @@ public sealed class GiteaMonitor : BackgroundService
         }
     }
 
+    /// <summary>
+    /// The display starts over. A refused token stays refused (<see cref="_rejectedAccount"/>): turning Gitea off and on
+    /// or putting the widget back does not send it again, only another token or address does.
+    /// </summary>
     private void Reset(string? account)
     {
         _account = account;
-        _rejected = false;
         _failures = 0;
         _nextPoll = DateTimeOffset.MinValue;
         _published = new(Empty(null), account);
@@ -274,7 +279,9 @@ public sealed class GiteaMonitor : BackgroundService
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (GiteaErrorException ex) when (ex.Auth) { throw; } // a refused token is an error, not a blank icon
+        // a refused token is an error, not a blank icon; so is a server that limits or fails: the reading is not used
+        // and the next one backs off, instead of a good reading with the CI states blanked
+        catch (GiteaErrorException ex) when (ex.Auth || ex.Retry) { throw; }
         catch { return null; } // a pull request without a CI state shows a blank icon, not an error
     }
 
@@ -296,6 +303,10 @@ public sealed class GiteaMonitor : BackgroundService
     /// <summary>One GET to Gitea: the answer as JSON, and the number of results the server counted (Gitea's own header).</summary>
     private async Task<(JsonDocument Doc, long Total)> Get(string path, string host, string token, CancellationToken ct)
     {
+        // Gitea was turned off, the widget removed or the token changed since the reading began: nothing more is asked
+        // with the old token (the turn that started the reading sees it is no longer active and publishes nothing)
+        if (_account is not { } reading || !IsActive(_config.Get(), reading))
+            throw new GiteaErrorException("Gitea was turned off while it was being read.");
         using var request = new HttpRequestMessage(HttpMethod.Get, host + path);
         // in a header, never in the address: an address can end up in a proxy's or a crash report's log
         request.Headers.TryAddWithoutValidation("Authorization", "token " + token);
@@ -313,9 +324,9 @@ public sealed class GiteaMonitor : BackgroundService
         if (code is >= 300 and < 400)
             throw new GiteaErrorException("Gitea sent the request somewhere else. Use the address the server answers on.");
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            throw new GiteaErrorException("Gitea is rate limiting requests. The agent will retry automatically.");
+            throw new GiteaErrorException("Gitea is rate limiting requests. The agent will retry automatically.", retry: true);
         if (!response.IsSuccessStatusCode)
-            throw new GiteaErrorException($"Gitea is temporarily unavailable (HTTP {code}).");
+            throw new GiteaErrorException($"Gitea is temporarily unavailable (HTTP {code}).", retry: true);
         try { return (JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct)), total); }
         catch (JsonException) { throw new GiteaErrorException("Gitea returned an unreadable answer."); }
     }

@@ -21,7 +21,8 @@ works as well.
 
 ## What it reads, and what reaches the phone
 
-- Every 5 minutes, only while Gitea is on and a Gitea widget is on an enabled page, the agent asks your server's Gitea
+- Every 5 minutes after a good reading (after a failed one 1 minute later, then 2, 4, 8 and 15 minutes while the
+  failures go on), only while Gitea is on and a Gitea widget is on an enabled page, the agent asks your server's Gitea
   API (v1): who you are, the open pull requests waiting for your review, your own open pull requests and the unread
   notifications. For the newest pull requests it asks for the CI state as well. One reading serves every phone.
 - The token goes in the `Authorization` header, never in an address. It is write-only: the settings page never shows it
@@ -30,7 +31,10 @@ works as well.
 - The phone gets, for each pull request: the repository's name, its number, its title, its author, whether it is a
   draft, its CI state and when it changed. The unread notifications' titles come only with the widget's own option on.
   Never the server's address, the token, a branch name or a link.
-- After Gitea refuses the token, the pull requests are cleared and nothing is asked again until you change the token.
+- After Gitea refuses the token, the pull requests are cleared and nothing is asked again until you change the token or
+  the server address (or restart the agent); turning Gitea off and on, or removing the widget and adding it back, does
+  not send the refused token again. Turning Gitea off or removing the widget while a reading runs stops its remaining
+  requests.
 
 ## Widget options
 
@@ -39,5 +43,6 @@ works as well.
 
 ## Turning it off
 
-Turn off **Connect Gitea**, clear the token, or remove the widget. The previous token stays in `config.json.bak` until
-the next save, so to retire a token, delete it in Gitea too.
+Turn off **Connect Gitea**, clear the token, or remove the widget. Turning Gitea off or removing the widget stops the
+requests but keeps the token in `config.json`. To remove it from this computer, clear the token and save: the previous
+copy stays in `config.json.bak` until the save after that. To retire a token, delete it in Gitea too.
