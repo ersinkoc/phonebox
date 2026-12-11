@@ -6,6 +6,13 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Being built in-house
 
+- **Minor review notes left from the 2026-12-11 batches:** USB: no writes after the device map fails to load, and
+  the phone-side `/api/mail` exposure checked again ([#1615](https://github.com/ersinkoc/phonebox/pull/1615)); Linux notifications: the five-second stop limit while
+  the queue is being processed; Custom HTML swipe with a non-scrollable `pan-x` element; Mail: refused passwords stay
+  blocked when the interval changes; Cline: the plan retry deadline per account and no reading kept across an
+  account change ([#1614](https://github.com/ersinkoc/phonebox/pull/1614)); adb: a failed `adb devices` check doesn't count as fresh, and an NVIDIA adapter that
+  appears while the panel is idle ends the wait ([#1625](https://github.com/ersinkoc/phonebox/pull/1625)); the plane radar row names the fallback Overpass servers
+  ([#1626](https://github.com/ersinkoc/phonebox/pull/1626)); the Bambu camera's certificate is not pinned for the RTSP stream ([#1619](https://github.com/ersinkoc/phonebox/pull/1619)).
 - **Small follow-ups from the 2026-12-10/11 reviews:** a manual Wi-Fi Connect clears the address's bad mark, so
   automatic reconnect doesn't skip it after the next drop ([#1429](https://github.com/ersinkoc/phonebox/pull/1429)); Grok's account matched by the CLI's own
   scope if a report shows the newest entry isn't the one it uses ([#1562](https://github.com/ersinkoc/phonebox/pull/1562)); the minor review notes on the
@@ -261,6 +268,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Output Selection: an icon per output** ([#1622](https://github.com/ersinkoc/phonebox/issues/1622)): an optional icon for each output, from the built-in icon set
+  or an uploaded picture (the key pictures' upload, limits and storage), set in the widget's options, with today's
+  text as the fallback; strings in every language and a browser test.
 - **AI sessions: a Summary layout** ([#1580](https://github.com/ersinkoc/phonebox/issues/1580)): a third Layout value next to Grid and List, for every source:
   counts of running, finished and needs-input sessions, then only the rows that need action by name (needs input
   first, then finished, newest first, capped to what fits), names only under the existing title switches, counts
