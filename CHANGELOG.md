@@ -11,6 +11,11 @@
   **Extra addresses**, private LAN or Tailscale IPv4 addresses for a PC behind a second router or NAT. They are offered
   to the phone before the detected addresses, in pairing over USB and in the Wi-Fi pairing QR code; up to 6 are kept,
   and the list stays within the 8 addresses the phone reads, so a detected address is always among them.
+- **Less idle work on macOS (#1555, [LorenzoAccettabile](https://github.com/LorenzoAccettabile))**: Mac
+  temperatures are read every 30 s instead of every 2 s unless a widget on an enabled page or an enabled rule needs
+  them, the audio check reads only the output device's id, a phone that refuses keep-awake `settings put` (ColorOS,
+  MIUI) is asked again only after 10 minutes, a setting change or a reconnect, and a hook status check for a tool that
+  isn't installed no longer throws. On the author's Mac the idle agent went from about 3.9 % to 2.8 % of one core.
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
