@@ -43,6 +43,12 @@ test('battery bars share their width and leave a small gap before the charging r
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThanOrEqual(12);
 
+  await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+  const rtlBolt = await bolt.boundingBox();
+  const rtlGap = (await bars.nth(1).boundingBox()).x - (rtlBolt.x + rtlBolt.width);
+  expect(rtlGap).toBeGreaterThan(0);
+  expect(rtlGap).toBeLessThanOrEqual(12);
+
   const unplugged = await showBatteries(page, [mouse], 4, 2);
   await expect(unplugged.locator('.bt-pct svg')).toHaveCount(0);
   expect((await unplugged.locator('.bt-bar').boundingBox()).width).toBeGreaterThan(bounds[0].width);

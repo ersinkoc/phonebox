@@ -23,5 +23,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "hi": { "strings": { "s.wifi.extraHosts": "अतिरिक्त पते", "s.wifi.extraHostsHint": "दूसरे राउटर या NAT मार्ग के लिए IPv4 पते, पहचाने गए पतों से पहले दिए जाते हैं (अधिकतम 6, हर पंक्ति में एक)। केवल निजी LAN और Tailscale रेंज स्वीकार की जाती हैं।" } },
   "cs": { "strings": { "s.wifi.extraHosts": "Další adresy", "s.wifi.extraHostsHint": "Adresy IPv4 pro druhý router nebo trasu přes NAT, nabízené před zjištěnými (nejvýše 6, jedna na řádek). Přijímají se jen soukromé rozsahy LAN a Tailscale." } },
   "ar": { "strings": { "s.wifi.extraHosts": "عناوين إضافية", "s.wifi.extraHostsHint": "عناوين IPv4 لموجّه ثانٍ أو مسار NAT، تُعرض قبل العناوين المكتشفة (حتى 6، عنوان في كل سطر). تُقبل نطاقات الشبكة المحلية الخاصة وTailscale فقط." } },
+  "fa": {
+    "strings": {
+      "s.wifi.extraHosts": "نشانی‌های اضافی",
+      "s.wifi.extraHostsHint": "نشانی‌های IPv4 برای روتر دوم یا مسیر NAT، که پیش از نشانی‌های شناسایی‌شده پیشنهاد می‌شوند (حداکثر ۶، هر کدام در یک خط). فقط بازه‌های LAN خصوصی و Tailscale پذیرفته می‌شوند."
+    }
+  },
   "zh-Hant": { "strings": { "s.wifi.extraHosts": "額外位址", "s.wifi.extraHostsHint": "用於第二台路由器或 NAT 路由的 IPv4 位址，排在偵測到的位址之前（最多 6 個，每行一個）。僅接受私人區域網路與 Tailscale 位址範圍。" } }
 }));

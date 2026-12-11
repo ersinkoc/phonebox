@@ -39,7 +39,7 @@ header .ver { color: var(--muted); font-size: 12px; }
 .btn.sm { padding: 4px 9px; font-size: 12.5px; border-radius: 7px; }
 .icon-btn { border: 1px solid var(--line); background: var(--panel); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
 .ico { width: 1em; height: 1em; vertical-align: -0.15em; flex: none; }
-.ico.m { margin-right: 0.35em; }
+.ico.m { margin-inline-end: 0.35em; }
 .icon-btn:disabled { opacity: .3; cursor: default; }
 
 .layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 24px; max-width: 1400px; margin: 0 auto; padding: 24px; }
@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .ptab.off .pt-name, .ptab.off .pt-ico { opacity: .4; text-decoration: line-through; }
 .ptab.dragging { opacity: .4; }
 .ptab.over { outline: 2px dashed var(--accent); }
-.pt-num { width: 20px; color: var(--muted); font-size: 12px; text-align: right; }
+.pt-num { width: 20px; color: var(--muted); font-size: 12px; text-align: end; }
 .pt-ico { font-size: 16px; }
 .pt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-n { font-size: 11px; color: var(--muted); background: var(--panel-2); border-radius: 6px; padding: 0 6px; }
@@ -360,7 +360,11 @@ input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); bo
 [dir="rtl"] :is(#general, #shortcuts, #rules) input[type="range"],
 [dir="rtl"] :is(#general, #shortcuts, #rules) .technical-input,
 [dir="rtl"] #general :is(input[type="password"], input[data-bind$="url" i], input[data-bind$="path" i],
-                         input[data-bind$="host" i], input[data-bind$="key" i], input[data-bind$="id" i], input[data-bind^="mqtt." i]),
+                         input[data-bind$="folder" i], input[data-bind="cameras.ffmpeg"],
+                         input[data-bind$="host" i], input[data-bind$="key" i], input[data-bind$="id" i],
+                         input[data-bind="charge.entity"], input[data-bind^="mqtt." i],
+                         textarea#stockSymbols, textarea#computerTimeIgnore, textarea#ignoredDeviceSerials,
+                         #wifiAdbPairAddress, #wifiAdbCode, #wifiAdbAddress),
 [dir="rtl"] #general :is(#nbv, #appearanceSettings output),
 [dir="rtl"] #webhooks :is(.cmdline, .items td.val),
 [dir="rtl"] #advanced #info dd { direction: ltr; unicode-bidi: isolate; }
@@ -395,7 +399,7 @@ dd { margin: 0; word-break: break-all; }
 .upd-top { display: inline-flex; align-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); font-weight: 600; }
 .upd-top[hidden] { display: none; }
 .upd-top:disabled { opacity: .6; cursor: default; }
-@media (max-width: 700px) { .upd-top .lbl { display: none; } .upd-top .ico.m { margin-right: 0; } }
+@media (max-width: 700px) { .upd-top .lbl { display: none; } .upd-top .ico.m { margin-inline-end: 0; } }
 
 /* ---------------------------------------------------------------- feel: feedback, targets, focus, motion
    Fitts: bigger hit areas, nothing moves under the pointer. Doherty: every control answers within 100 ms
@@ -534,11 +538,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
 /* long intro text: two lines, one click opens it */
 .lead.clamp:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lead.long { cursor: pointer; position: relative; padding-right: 28px; border-radius: 6px; }
+.lead.long { cursor: pointer; position: relative; padding-inline-end: 28px; border-radius: 6px; }
 .lead.long::after { content: ""; position: absolute; right: 4px; top: 5px; width: 16px; height: 16px; background: var(--muted);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
   transition: transform .2s var(--ease); }
+[dir="rtl"] .lead.long::after { right: auto; left: 4px; }
 .lead.long.open::after { transform: rotate(180deg); }
 .lead.long:hover { color: var(--text); }
 
@@ -775,7 +780,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n="s.feeds.hint">RSS or Atom feeds for the News feeds widget. This computer fetches each one at most every 15 minutes, only while a page shows a News feeds widget; the addresses stay here.</p>
         <div id="feedList"></div>
         <button class="btn sm" id="feedAdd" data-i18n="s.feeds.add">＋ Add a feed</button>
-        <button class="btn sm" id="feedImport" style="margin-left:6px" data-i18n="s.feeds.import">＋ Import feeds (OPML / bulk)</button>
+        <button class="btn sm" id="feedImport" style="margin-inline-start:6px" data-i18n="s.feeds.import">＋ Import feeds (OPML / bulk)</button>
       </div>
 
       <div class="card" data-area="data" id="mediaArtworkCard" hidden>
@@ -1578,6 +1583,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-cs.js"></script>
 <script src="../panel/locale-ro.js"></script>
 <script src="../panel/locale-ar.js"></script>
+<script src="../panel/locale-fa.js"></script>
 <script src="../panel/locale-zh-Hant.js"></script>
 <script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
@@ -1624,6 +1630,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-high-risk-tap.js"></script>
 <script src="../panel/locale-zz-media-artwork.js"></script>
 <script src="../panel/locale-zz-media-source.js"></script>
+<script src="../panel/locale-zz-pc-look.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -4297,7 +4304,7 @@ function renderKlipper() {
     // answer of a test still running are not this row's (a save or Revert draws the rows again)
     const edited = () => { row.klipperEdited = true; testRun++; state.textContent = ''; };
     let testRun = 0;
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } }); // a renamed row is no longer the printer a running test asked for
+    const text = (key, label, flex, max) => h('input', { type: 'text', class: key === 'name' ? '' : 'technical-input', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } }); // a renamed row is no longer the printer a running test asked for
     const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 7125, placeholder: '7125', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
       oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
@@ -4361,7 +4368,7 @@ function renderOctoPrint() {
   $('octoprintPrinters').replaceChildren(...rows.map((p, i) => {
     const edited = () => { row.octoprintEdited = true; testRun++; state.textContent = ''; };
     let testRun = 0;
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } });
+    const text = (key, label, flex, max) => h('input', { type: 'text', class: key === 'name' ? '' : 'technical-input', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } });
     const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 80, placeholder: '80', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
       oninput: (e) => { p.port = Number(e.target.value) || 80; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
@@ -4429,7 +4436,7 @@ function renderWebsites() {
     if (!websiteBaselines.has(p)) websiteBaselines.set(p, { name: p.name, id: p.id });
     const { name: savedName, id: savedId } = websiteBaselines.get(p);
     const edited = () => { websiteEdits.set(p, true); testRun++; websitesTested.delete(p); state.textContent = ''; pin.hidden = true; };
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
+    const text = (key, label, flex, max) => h('input', { type: 'text', class: key === 'name' || key === 'contains' ? '' : 'technical-input', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
       oninput: (e) => { const v = e.target.value.trim() ? e.target.value : null; p[key] = v; if (key === 'name') { if (savedId && v === savedName) p.id = savedId; else delete p.id; } edited(); changed(); } }); // a renamed site gets a new id, but undoing the edit keeps the saved one
     const expect = h('input', { type: 'number', min: 100, max: 599, value: p.expectStatus ?? '', placeholder: t('s.websites.expect'), 'aria-label': t('s.websites.expect'), title: t('s.websites.expect'), style: { flex: '0 0 110px', minWidth: '0' },
       oninput: (e) => { p.expectStatus = Number(e.target.value) || null; edited(); changed(); } });
@@ -4603,7 +4610,7 @@ const bambuTested = new WeakMap(); // row → when its test answered, so the liv
 function renderBambu() {
   const rows = cfg.bambu.printers ??= [];
   $('bambuPrinters').replaceChildren(...rows.map((p, i) => {
-    const text = (key, label, flex, max, extra = {}) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; changed(); }, ...extra });
+    const text = (key, label, flex, max, extra = {}) => h('input', { type: 'text', class: key === 'name' ? '' : 'technical-input', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; changed(); }, ...extra });
     const saved = !!p.accessCodeSet && p.accessCode !== '';
     const code = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 64, value: typeof p.accessCode === 'string' ? p.accessCode : '',
       placeholder: saved ? '••••••••' : t('s.bambu.code'), 'aria-label': t('s.bambu.code'), style: { flex: '1 1 120px', minWidth: '0' },
@@ -4891,8 +4898,8 @@ function parseFeedsInput(text, defaultCategory = '') {
 function openFeedImportModal() {
   const fileInput = h('input', { type: 'file', accept: '.opml,.xml,.txt', style: 'display:none' });
   const fileBtn = h('button', { class: 'btn sm', onclick: () => fileInput.click() }, t('s.feeds.chooseFile'));
-  const fileLabel = h('span', { class: 'hint', style: 'margin-left:8px' }, t('s.feeds.noFileChosen'));
-  const countLabel = h('span', { class: 'hint', style: 'margin-left:auto;font-weight:500;' }, '');
+  const fileLabel = h('span', { class: 'hint', style: 'margin-inline-start:8px' }, t('s.feeds.noFileChosen'));
+  const countLabel = h('span', { class: 'hint', style: 'margin-inline-start:auto;font-weight:500;' }, '');
   const textarea = h('textarea', {
     placeholder: t('s.feeds.pastePlaceholder'),
     style: 'width:100%;height:140px;margin-top:8px;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:8px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:inherit;'
@@ -5061,7 +5068,7 @@ function renderClaudeHookTargets(targets) {
   const state = (x) => !x.exists ? t('s.claude.hookTargetMissing') : x.running === false ? t('s.claude.hookTargetStopped')
     : x.installed ? '✓' : t('s.claude.notInstalled');
   box.replaceChildren(h('div', {}, t('s.claude.hookTargets')),
-    h('ul', { style: 'margin:4px 0 6px;padding-left:18px' }, ...targets.map((x) => h('li', {},
+    h('ul', { style: 'margin:4px 0 6px;padding-inline-start:18px' }, ...targets.map((x) => h('li', {},
       x.label ? x.label + ' · ' : '', h('code', {}, x.path), ' — ', state(x)))),
     // the note is about the extra accounts; WSL distros' files are remembered, so Remove still finds them
     targets.some((x, i) => i > 0 && !x.wsl) ? h('div', {}, t('s.claude.hookRemoveFirst')) : '',

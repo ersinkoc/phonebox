@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Persian (#1534, [rafi-ghanbari](https://github.com/rafi-ghanbari))**: the panel, settings, tray menu and Android app
+  in Persian (`fa`, chosen automatically for `fa-IR`), right to left, with technical fields such as addresses, paths
+  and keys kept left to right.
 - **Disconnect a phone (#1376, [braindead2408](https://github.com/braindead2408))**: Settings › System › Phones has a
   **Disconnect** button for each phone. It asks first, then removes the phone, refuses its device id and its USB key
   until **Allow** under **Disconnected phones**, and changes the Wi-Fi key, so other phones on Wi-Fi pair again. The
