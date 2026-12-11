@@ -1391,6 +1391,10 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun pcs(key: String): String = if (ok(key)) link.pcsJson() else "[]"
 
+        /** Sets the icon and colour this phone shows for a paired computer; empty values go back to the default. */
+        @JavascriptInterface
+        fun setPcLook(key: String, id: String, icon: String, color: String): Boolean = ok(key) && link.setLook(id, icon, color)
+
         /** Opens the connection settings: the computer's address on this network, typed or searched for. */
         @JavascriptInterface
         fun connectionSettings(key: String) {

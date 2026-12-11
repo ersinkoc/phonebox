@@ -374,7 +374,7 @@ uses.
 - The screen stays on, so the phone still needs a charger — just not necessarily the PC.
 
 With several computers (each paired once over USB), the page overview on the phone lists them and switches between
-them over Wi-Fi.
+them over Wi-Fi. Hold one there to give it an icon and a colour; the phone keeps them with its paired computers.
 
 ## Updates
 
