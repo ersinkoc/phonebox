@@ -75,6 +75,75 @@ public class PhonesTests
     }
 
     [Fact]
+    public void AnOlderAppStillRefreshesItsWiFiPairingOverUsbWithoutADeviceId()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-legacy-{Guid.NewGuid():N}.json");
+        var id = "phone" + Guid.NewGuid().ToString("N")[..12];
+        File.WriteAllText(path, JsonSerializer.Serialize(new { lan = new { enabled = true, token = "secret-lan-token" } }));
+        try
+        {
+            var store = new ConfigStore(path);
+            const string key = "Bearer usb-key-a-0123456789abcdef0123456789abcd";
+            var usb = new UsbLink(8767, "unused");
+            usb.SetKey("serial-a", key["Bearer ".Length..]);
+            var gate = new RequestGate(8765, [], usb, 8766, store, _ => false, NullLogger.Instance);
+
+            // a key no phone has spoken for yet: the refresh waits for the app's other requests
+            Assert.False(gate.PhoneAllowed(8767, true, "GET", "/api/pair", "", key, null));
+            Assert.True(gate.PhoneAllowed(8767, true, "GET", "/api/state", "", key, id)); // names the phone
+            Assert.True(gate.PhoneAllowed(8767, true, "GET", "/api/pair", "", key, null));
+            // only that request: anything else still needs the id, and Wi-Fi always does
+            Assert.False(gate.PhoneAllowed(8767, true, "GET", "/api/state", "", key, null));
+            Assert.False(gate.PhoneAllowed(8767, true, "POST", "/api/pair", "", key, null));
+            Assert.False(gate.PhoneAllowed(8766, true, "GET", "/api/pair", "", "Bearer secret-lan-token", null));
+            Assert.False(gate.PhoneAllowed(8767, true, "GET", "/api/pair", "", "Bearer some-other-key-0123456789abcdef01234567", null));
+
+            // a disconnected phone gets no new Wi-Fi key this way, and its serial is refused from then on
+            store.Save(JsonSerializer.Serialize(new { lan = new { enabled = true, token = "secret-lan-token" }, blockedPhoneIds = new[] { id } }), null, out _);
+            Assert.False(gate.PhoneAllowed(8767, true, "GET", "/api/pair", "", key, null));
+            Assert.True(usb.IsSerialBlocked("serial-a"));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AChangedDeviceIdDoesNotHideTheSerialFromDisconnect()
+    {
+        const string key = "usb-key-a-0123456789abcdef0123456789abcd";
+        var usb = new UsbLink(8767, "unused");
+        usb.SetKey("serial-a", key);
+        usb.RememberDevice($"Bearer {key}", "phoneA1");
+        usb.RememberDevice($"Bearer {key}", "phoneB2"); // the same key, another header
+        Assert.Equal(["phoneA1", "phoneB2"], usb.DevicesOf($"Bearer {key}"));
+        Assert.True(usb.ForgetDevice("phoneA1"));
+        Assert.True(usb.IsSerialBlocked("serial-a"));
+        Assert.False(usb.HasKey("serial-a"));
+    }
+
+    [Fact]
+    public void WhichPhoneASerialBelongsToSurvivesAnAgentRestart()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"phonebox-usb-phones-{Guid.NewGuid():N}.json");
+        const string key = "usb-key-a-0123456789abcdef0123456789abcd";
+        try
+        {
+            var usb = new UsbLink(8767, "unused");
+            usb.UseDevicesFile(file);
+            usb.SetKey("serial-a", key);
+            usb.RememberDevice($"Bearer {key}", "phoneA1");
+
+            // after a restart adb registers the key before the phone has asked anything: Disconnect still finds it
+            var restarted = new UsbLink(8767, "unused");
+            restarted.UseDevicesFile(file);
+            restarted.SetKey("serial-a", key);
+            Assert.True(restarted.ForgetDevice("phoneA1"));
+            Assert.True(restarted.IsSerialBlocked("serial-a"));
+            Assert.False(restarted.HasKey("serial-a"));
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public void DisconnectBlocksPhoneAndRemovesFromRegistryAndConfig()
     {
         var path = Path.Combine(Path.GetTempPath(), $"phonebox-block-{Guid.NewGuid():N}.json");

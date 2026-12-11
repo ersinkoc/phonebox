@@ -69,6 +69,8 @@ var usbPort = UsbLink.FreeLoopbackPort();
 // a saved port in the system's ephemeral range could come back here once in a long while (it is not bound yet)
 while (usbPort == Port) usbPort = UsbLink.FreeLoopbackPort();
 var usb = new UsbLink(usbPort, Lan.Fingerprint(usbCert));
+// which phone each USB serial belongs to, so Disconnect finds a phone's serial after a restart too
+usb.UseDevicesFile(Path.Combine(configDir, "usb-phones.json"));
 // USB serials of disconnected phones stay refused across restarts (Allow in Settings clears them)
 usb.UseBlockedFile(Path.Combine(configDir, "blocked-usb.json"), id => configStore.Get().IsPhoneBlocked(id));
 

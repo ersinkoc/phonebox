@@ -6519,8 +6519,11 @@ async function load({ keepView = false } = {}) {
   if (!gridLib) gridLib = await import('../panel/grid.js');
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
   const res = await fetch('/api/settings');
+  // the version only with a body that was read whole: a version kept over the old settings would let a later Save write
+  // them back over a newer save (a Disconnect's new Wi-Fi key and block list among them)
+  const fresh = await res.json();
   cfgVersion = res.headers.get('X-Config-Version');
-  cfg = await res.json();
+  cfg = fresh;
   takeMailSaved(cfg); // before the Mail rows are drawn
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser

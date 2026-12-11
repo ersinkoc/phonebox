@@ -198,6 +198,16 @@ public sealed class MailMonitorTests : IDisposable
         Assert.Equal(1, _imap.Logins);
     }
 
+    [Theory]
+    [InlineData(new[] { "LOGIN", "PLAIN" }, "PLAIN")]
+    [InlineData(new[] { "SCRAM-SHA-256" }, "SCRAM-SHA-256")] // a server with LOGINDISABLED keeps its only mechanism
+    [InlineData(new[] { "XOAUTH2", "LOGIN" }, "LOGIN")]
+    [InlineData(new[] { "CRAM-MD5" }, "CRAM-MD5")]
+    [InlineData(new[] { "XOAUTH2" }, null)]
+    [InlineData(new string[0], null)]
+    public void ACountSignsInWithOneMechanismTheServerOffers(string[] offered, string? expected) =>
+        Assert.Equal(expected, MailMonitor.OneMechanism(offered));
+
     [Fact]
     public async Task AServerThatOffersSaslGetsOneSignInAttempt()
     {

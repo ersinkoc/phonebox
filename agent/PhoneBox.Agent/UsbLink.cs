@@ -32,7 +32,15 @@ public sealed partial class UsbLink(int port, string pin)
     public const string PinUri = "content://net.oxog.phonebox.deskpanel.usb/pin";
 
     private readonly ConcurrentDictionary<string, string> _keys = new(); // adb serial -> the key its app made
-    private readonly ConcurrentDictionary<string, string> _deviceBySerial = new(); // adb serial -> X-PhoneBox-Device
+    /// <summary>
+    /// adb serial -> every X-PhoneBox-Device its key came with (oldest first). A request header can change, so a new id is
+    /// added and never replaces an earlier one: Disconnect of any of them still finds the serial. Kept on disk (see
+    /// <see cref="UseDevicesFile"/>), so the serial is known after an agent restart too, before the phone asks anything.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, string[]> _devicesBySerial = new(StringComparer.Ordinal);
+    internal const int MaxDevicesPerSerial = 16, MaxSerials = 64;
+    private readonly Lock _devicesLock = new();
+    private string? _devicesFile;
     private readonly ConcurrentDictionary<string, string> _blockedSerials = new(); // adb serial -> blocked X-PhoneBox-Device
     /// <summary>
     /// Network (Wireless debugging) serial -> its key, kept while adb still lists that serial, even after "Phone to use"
@@ -96,8 +104,56 @@ public sealed partial class UsbLink(int port, string pin)
     public void RememberDevice(string? authorization, string deviceId)
     {
         if (string.IsNullOrEmpty(authorization) || !PhoneRegistry.IsValidId(deviceId)) return;
-        foreach (var serial in SerialsOf(authorization))
-            _deviceBySerial[serial] = deviceId;
+        var added = false;
+        lock (_devicesLock)
+            foreach (var serial in SerialsOf(authorization))
+            {
+                var ids = _devicesBySerial.GetValueOrDefault(serial) ?? [];
+                if (ids.Contains(deviceId, StringComparer.Ordinal)) continue;
+                // the first ids stay: a header that keeps changing cannot push out the one a Disconnect needs
+                if (ids.Length >= MaxDevicesPerSerial || (ids.Length == 0 && _devicesBySerial.Count >= MaxSerials)) continue;
+                _devicesBySerial[serial] = [.. ids, deviceId];
+                added = true;
+            }
+        if (added) SaveDevices();
+    }
+
+    /// <summary>Every device id that a USB key matching <paramref name="authorization"/> has come with.</summary>
+    internal IReadOnlyList<string> DevicesOf(string? authorization) =>
+        string.IsNullOrEmpty(authorization) ? [] :
+        SerialsOf(authorization).SelectMany(s => _devicesBySerial.GetValueOrDefault(s) ?? []).Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>Keeps which device ids each USB serial came with in <paramref name="path"/>, across agent restarts.</summary>
+    public void UseDevicesFile(string path)
+    {
+        _devicesFile = path;
+        try
+        {
+            if (File.Exists(path)
+                && System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path)) is { } saved)
+                lock (_devicesLock)
+                    foreach (var (serial, ids) in saved.Take(MaxSerials))
+                        if (!string.IsNullOrWhiteSpace(serial) && ids is not null
+                            && ids.Where(PhoneRegistry.IsValidId).Distinct(StringComparer.Ordinal).Take(MaxDevicesPerSerial).ToArray() is { Length: > 0 } valid)
+                            _devicesBySerial[serial] = valid;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+    }
+
+    private void SaveDevices()
+    {
+        if (_devicesFile is not { } path) return;
+        try
+        {
+            lock (_devicesLock)
+            {
+                var tmp = path + ".tmp";
+                AppPaths.WriteAllTextPrivate(tmp, System.Text.Json.JsonSerializer.Serialize(
+                    _devicesBySerial.ToDictionary(k => k.Key, k => k.Value, StringComparer.Ordinal)));
+                File.Move(tmp, path, overwrite: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private bool BlockSerial(string serial, string deviceId)
@@ -171,8 +227,8 @@ public sealed partial class UsbLink(int port, string pin)
     {
         if (!PhoneRegistry.IsValidId(deviceId)) return true;
         var saved = true;
-        foreach (var (serial, id) in _deviceBySerial)
-            if (string.Equals(id, deviceId, StringComparison.Ordinal))
+        foreach (var (serial, ids) in _devicesBySerial)
+            if (ids.Contains(deviceId, StringComparer.Ordinal))
                 saved &= BlockSerial(serial, deviceId);
         return saved;
     }

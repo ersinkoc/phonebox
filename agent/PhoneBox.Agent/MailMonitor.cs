@@ -215,11 +215,11 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
             await client.ConnectAsync(a.Host!, a.Port, a.StartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect, deadline.Token);
             // one sign-in attempt: given a user name and a password, MailKit tries each SASL mechanism the server offers and
             // then LOGIN, so one wrong password could count as three failures towards the server's lockout
-            if (client.AuthenticationMechanisms.Contains("PLAIN"))
-                await client.AuthenticateAsync(new SaslMechanismPlain(a.Username!, a.Password), deadline.Token);
+            if (OneMechanism(client.AuthenticationMechanisms) is { } mechanism)
+                await client.AuthenticateAsync(SaslMechanism.Create(mechanism, new System.Net.NetworkCredential(a.Username!, a.Password)), deadline.Token);
             else
             {
-                client.AuthenticationMechanisms.Clear(); // LOGIN alone
+                client.AuthenticationMechanisms.Clear(); // the LOGIN command alone
                 await client.AuthenticateAsync(a.Username!, a.Password, deadline.Token);
             }
             string? folderError = null;
@@ -245,6 +245,19 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
         {
             return (false, deadline.IsCancellationRequested ? "timeout" : ErrorKind(e), folders);
         }
+    }
+
+    /// <summary>
+    /// The one SASL mechanism a count signs in with: PLAIN, else SCRAM, else LOGIN when the server offers one of them, else
+    /// any other password mechanism it offers that MailKit has (a server with LOGINDISABLED and only, say, CRAM-MD5). Null
+    /// when it offers none: then the LOGIN command.
+    /// </summary>
+    internal static string? OneMechanism(IEnumerable<string> offered)
+    {
+        var list = offered.Select(m => m.ToUpperInvariant()).ToList();
+        string[] preferred = ["PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-1", "LOGIN"];
+        return preferred.FirstOrDefault(list.Contains)
+            ?? list.FirstOrDefault(m => m is not ("XOAUTH2" or "OAUTHBEARER" or "ANONYMOUS" or "EXTERNAL") && SaslMechanism.IsSupported(m));
     }
 
     /// <summary>The kind of a failure, for the phone and the settings page; never its text, which can name the server or the user.</summary>

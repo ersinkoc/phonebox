@@ -55,7 +55,9 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
     {
         if (!isHttps) return false;
         var id = deviceId?.Trim();
-        if (!PhoneRegistry.IsValidId(id)) return false;
+        if (!PhoneRegistry.IsValidId(id))
+            return port == usb.Port && isHttps && usb.Authorize(method, path, origin, authorization) == UsbLink.Access.Allowed
+                && LegacyPairRefresh(port, method, path, id, authorization);
         if (config.Get().IsPhoneBlocked(id))
         {
             if (port == usb.Port) usb.ForgetAuthorization(authorization, id!);
@@ -70,6 +72,25 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         if (lanPort is { } wifi && port == wifi)
             return Lan.AuthorizeRequest(config.Get().Lan, method, path, origin, authorization, null) == Lan.LanAccess.Phone;
         return false;
+    }
+
+    /// <summary>
+    /// An app from before #1376 refreshes its Wi-Fi pairing over USB (GET /api/pair, about once a minute) without
+    /// X-PhoneBox-Device. That one request is let through without an id, for a USB key that has come with device ids before
+    /// and none of them blocked: a key no phone has spoken for yet waits until the app's other requests have named it.
+    /// </summary>
+    internal bool LegacyPairRefresh(int port, string method, PathString path, string? deviceId, string? authorization)
+    {
+        if (port != usb.Port || !string.IsNullOrEmpty(deviceId) || !HttpMethods.IsGet(method) || path != "/api/pair") return false;
+        var ids = usb.DevicesOf(authorization);
+        if (ids.Count == 0) return false;
+        var cfg = config.Get();
+        if (ids.FirstOrDefault(cfg.IsPhoneBlocked) is { } blocked)
+        {
+            usb.ForgetAuthorization(authorization, blocked);
+            return false;
+        }
+        return true;
     }
 
     public async Task InvokeAsync(HttpContext ctx, Func<Task> next)
@@ -135,17 +156,21 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         {
             if (!PhoneRegistry.IsValidId(deviceId))
             {
-                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return;
+                if (!LegacyPairRefresh(ctx.Connection.LocalPort, ctx.Request.Method, ctx.Request.Path, deviceId, ctx.Request.Headers.Authorization))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
+                deviceId = null; // an app that names no device registers none
             }
-            if (config.Get().IsPhoneBlocked(deviceId))
+            else if (config.Get().IsPhoneBlocked(deviceId))
             {
                 if (ctx.Connection.LocalPort == usb.Port)
                     usb.ForgetAuthorization(ctx.Request.Headers.Authorization, deviceId!);
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
-            if (ctx.Connection.LocalPort == usb.Port)
+            else if (ctx.Connection.LocalPort == usb.Port)
                 usb.RememberDevice(ctx.Request.Headers.Authorization, deviceId!);
         }
         // any request from the app shows the phone is there, not only a state poll: an app on the live stream polls

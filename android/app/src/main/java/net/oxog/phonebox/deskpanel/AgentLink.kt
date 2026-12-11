@@ -553,6 +553,9 @@ class AgentLink(private val context: Context) {
             sslSocketFactory = f
             hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
             setRequestProperty("Authorization", "Bearer ${UsbKey.get(context)}")
+            // the agent refuses a phone request that names no device (#1376); the pairing refresh does not go through
+            // exchange(), which sets it for every other request
+            setRequestProperty("X-PhoneBox-Device", deviceId)
         }
     }
 

@@ -86,6 +86,9 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   page never gets it back, and it is never sent to the phone, written to the log or shown in an error. The server and the
   user name are never sent to the phone or written to the log either. The phone gets each account's name, its folders'
   names and unread counts, the kind of a failure and when it was counted. No message, header or body is read.
+- **Phones on USB**: for **Disconnect** in Settings › System › Phones, the agent keeps in `usb-phones.json`, next to
+  `config.json` and readable only by you, each phone's adb serial with the PhoneBox device ids its app has sent over
+  USB, and in `blocked-usb.json` the serials of disconnected phones until **Allow**. Neither file leaves this computer.
 - **Game library**: the Game library widget reads Steam's own files on this computer (the installed games' manifests,
   `localconfig.vdf` for when each was last played, covers from Steam's library cache, and the game running now). On
   Windows it also reads what the Epic Games Launcher (its manifests), the EA app, GOG Galaxy, Ubisoft Connect and the
