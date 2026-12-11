@@ -710,6 +710,11 @@ switch, and press **Play** to hear it at the set volume before saving. The tone 
 sound is on. A sound that is left alone keeps the tone it always had: Rising when a session finishes, Two beeps for a
 permission prompt and a notification.
 
+A request the agent marks as high risk shows a warning banner and a countdown, and **Allow**, **Always allow** or an
+approve option on it needs a second tap. To answer it with one tap, turn off **Confirm high-risk Allow with a second
+tap** (on by default) in **Settings › General › AI coding agent permission prompts**: only the second tap goes, the
+banner and the countdown stay, and the switch covers every agent.
+
 When Codex asks for permission (run a command, edit a file, use an MCP tool…), the phone shows the project, tool and
 operation with **Allow** and **Deny**. Turn it on in **Settings › General › AI coding agent permission prompts** and
 install the Codex hook. PhoneBox adds a `PermissionRequest` command hook to `~/.codex/hooks.json`, preserving other
