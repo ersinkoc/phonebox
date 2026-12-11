@@ -107,6 +107,15 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
+            if (extension)
+            {
+                // a listed extension is not the phone: its headers must not mark a phone as connected, register a device
+                // or set the app version, whatever it sends
+                ctx.Response.Headers.CacheControl = "no-store";
+                ctx.Response.Headers["X-Frame-Options"] = "DENY";
+                await next();
+                return;
+            }
         }
         // any request from the app shows the phone is there, not only a state poll: an app on the live stream polls
         // nothing, and a stream that is not yet (or no longer) open must not hide the phone from a permission prompt (#497)

@@ -161,6 +161,21 @@ public sealed class TabExtensionGateTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AListedExtensionIsNotTakenForThePhone()
+    {
+        // an extension may send any header: the app's must not register a device or mark a phone as connected
+        var device = "ext" + Guid.NewGuid().ToString("N")[..20];
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{_local}/api/camera/tabs");
+        req.Headers.TryAddWithoutValidation("Origin", Listed);
+        req.Headers.TryAddWithoutValidation("Sec-Fetch-Site", "none");
+        req.Headers.TryAddWithoutValidation("X-PhoneBox-App", "0.0.1");
+        req.Headers.TryAddWithoutValidation("X-PhoneBox-Device", device);
+        using var res = await _http!.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.DoesNotContain(PhoneRegistry.All(), p => p.Id == device);
+    }
+
+    [Fact]
     public async Task ClearingTheListShutsItOutAtOnce()
     {
         Assert.Equal(HttpStatusCode.OK, await Send(HttpMethod.Post, "/api/camera/tab?id=x", Listed));
