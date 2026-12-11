@@ -3370,11 +3370,22 @@ function renderOverviewPcs() {
   row.hidden = pcs.length < 2;
   row.replaceChildren(...(row.hidden ? [] : pcs.map((pc) => {
     const b = pcButton(pc);
-    let timer = 0, held = false;
+    let timer = 0, held = false, down = false;
     if (!PREVIEW && bridge?.setPcLook) {
-      b.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(() => { held = true; editPcLook(pc); }, HOLD_MS); });
-      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => clearTimeout(timer));
-      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      b.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        held = false; down = true; clearTimeout(timer);
+        timer = setTimeout(() => { held = true; editPcLook(pc); }, HOLD_MS);
+      });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { down = false; clearTimeout(timer); });
+      // the Menu key or Shift+F10 opens it from the keyboard (and a right click); a press that already opened it doesn't again
+      b.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (held) return;
+        clearTimeout(timer);
+        if (down) held = true; // the click that ends this press must not switch
+        editPcLook(pc);
+      });
     }
     b.addEventListener('click', (e) => { e.stopPropagation(); if (held) held = false; else switchPc(pc); });
     return b;
@@ -3384,6 +3395,7 @@ function renderOverviewPcs() {
 /** A computer's button: the icon picked on this phone (else a monitor) and its name; a picked colour replaces the accent. */
 function pcButton(pc) {
   const b = h('button', 'ov-pc' + (pc.active ? ' on' : ''), pc.icon ? emo(pc.icon, 'm') : icon('monitor', 'm'), pc.name || t('panel.computer'));
+  b.dataset.id = pc.id;
   if (/^#[0-9a-f]{6}$/i.test(pc.color || '')) {
     b.style.setProperty('--ambient', [1, 3, 5].map((i) => parseInt(pc.color.slice(i, i + 2), 16)).join(', '));
     b.classList.add('pc-tint');
@@ -3402,14 +3414,15 @@ function editPcLook(pc) {
   const back = h('div', 'session-backdrop'), panel = h('div', 'session-panel pc-look');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
-  const close = () => { back.remove(); pcLookClose = null; };
-  const render = () => {
+  // focus goes back to the computer's button, which renderOverviewPcs has replaced by then
+  const close = () => { back.remove(); pcLookClose = null; [...$('ovPcs').children].find((b) => b.dataset.id === pc.id)?.focus(); };
+  const render = (row = 0) => {
     const now = pairedPcs().find((p) => p.id === pc.id) || pc;
     const choice = (label, on, kids, save) => {
       const b = h('button', 'ov-pc' + (on ? ' on' : ''), ...kids);
       b.setAttribute('aria-label', label);
       b.setAttribute('aria-pressed', String(on));
-      b.addEventListener('click', () => { haptic(); save(); render(); renderOverviewPcs(); });
+      b.addEventListener('click', () => { haptic(); save(); renderOverviewPcs(); render(b.parentNode === panel.children[2] ? 1 : 0); });
       return b;
     };
     const set = (ic, col) => bridge.setPcLook(pc.id, ic, col);
@@ -3422,11 +3435,13 @@ function editPcLook(pc) {
         if (c) dot.style.background = c;
         return choice(c ? `${t('panel.pcLook.color')} ${i}` : t('panel.pcLook.default'), (now.color || '') === c, [dot], () => set(now.icon || '', c));
       })));
+    // the chosen icon on opening, else the choice just made (each render replaces the buttons)
+    panel.children[row + 1].querySelector('[aria-pressed="true"]')?.focus();
   };
   back.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === back) close(); });
   back.append(panel);
-  render();
   document.body.append(back);
+  render();
   pcLookClose = close;
 }
 

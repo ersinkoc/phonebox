@@ -89,6 +89,30 @@ test('holding a computer picks its icon and colour, saved by the app on each tap
   await expect(page.locator('#overview')).toBeVisible();
 });
 
+test('the picker opens from the keyboard and keeps focus inside it, then gives it back', async ({ page }) => {
+  await openOverview(page);
+  const laptop = page.locator('#ovPcs .ov-pc').nth(1);
+  await laptop.focus();
+  await laptop.dispatchEvent('contextmenu'); // the Menu key or Shift+F10
+  const picker = page.locator('.pc-look');
+  await expect(picker).toBeVisible();
+  expect(await page.evaluate(() => window.__selected)).toEqual([]);
+  expect(await page.evaluate(() => document.activeElement.getAttribute('aria-label'))).toBe('Default'); // the chosen icon
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // the next icon, 💻
+  expect(await page.evaluate(() => document.activeElement.getAttribute('aria-label'))).toBe('💻');
+  await picker.locator('[aria-label="Colour 2"]').click();
+  expect(await page.evaluate(() => document.activeElement.getAttribute('aria-label'))).toBe('Colour 2');
+
+  await page.keyboard.press('Escape'); // closes the picker only
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator('#overview')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement.dataset.id)).toBe('b');
+  await page.keyboard.press('Enter'); // a plain activation still switches
+  await expect.poll(() => page.evaluate(() => window.__selected)).toEqual(['b']);
+});
+
 test('an app without setPcLook keeps the larger buttons, and a hold is just a tap', async ({ page }) => {
   await openOverview(page, { look: false });
   const pcs = page.locator('#ovPcs .ov-pc');
