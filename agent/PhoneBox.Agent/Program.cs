@@ -142,6 +142,13 @@ if (OperatingSystem.IsMacOS())
 #if !WINDOWS
 // Linux: the session's display variables, for an agent the user manager started before the desktop session was up
 if (OperatingSystem.IsLinux()) builder.Services.AddHostedService<SessionEnvironment>();
+// Linux: D-Bus notifications listener (forward system notifications to the panel)
+if (OperatingSystem.IsLinux())
+{
+    // DesktopNotifications is created by ComputerNotifications to avoid circular dependency
+    builder.Services.AddSingleton<ComputerNotifications>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<ComputerNotifications>());
+}
 #endif
 builder.Services.AddSingleton<CommandRunner>();
 builder.Services.AddSingleton<ApprovalStore>();
@@ -745,6 +752,8 @@ app.MapPost("/api/notify", async (HttpRequest req, PushStore push) =>
     var d = data!.Value;
     var payload = d.ValueKind == JsonValueKind.Object ? d : JsonSerializer.SerializeToElement(new { text = d.ToString() });
     if (!payload.TryGetProperty("text", out _) && !payload.TryGetProperty("title", out _)) return Results.BadRequest(new { error = "give a text or a title" });
+    // Remove source property to prevent spoofing - source is set by the agent for computer notifications
+    payload = PushStore.ScrubSource(payload);
     return Results.Json(push.Emit("notify", payload));
 });
 

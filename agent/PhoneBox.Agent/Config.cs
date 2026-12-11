@@ -62,6 +62,9 @@ public sealed class AgentConfig
     public CursorConfig Cursor { get; set; } = new();
     /// <summary>Clipboard sharing with the paired phone (macOS only; off by default).</summary>
     public BridgeConfig Bridge { get; set; } = new();
+    /// <summary>Linux system notifications forwarded to the panel (off by default).</summary>
+    [JsonConverter(typeof(ComputerNotificationsSectionJsonConverter))]
+    public ComputerNotificationsConfig ComputerNotifications { get; set; } = new();
     /// <summary>Optional sources of the Device batteries widget.</summary>
     [JsonConverter(typeof(BatteriesSectionJsonConverter))]
     public BatteriesConfig Batteries { get; set; } = new();
@@ -864,6 +867,32 @@ public sealed class BridgeConfig
     public static bool PlatformHasBridge => OperatingSystem.IsMacOS();
 }
 
+/// <summary>
+/// Computer notifications: mirror system notifications from Linux apps on the panel (off by default).
+/// Text is held in memory only and never logged; it is shown on paired phones only, and never persisted on them.
+/// </summary>
+public sealed class ComputerNotificationsConfig
+{
+    /// <summary>Enable forwarding Linux system notifications to the panel. Anything but true reads as off.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Allow-list of app names (exact, case-insensitive match), one per line, no wildcards. Empty by default, and while
+    /// it is empty nothing is read. A hand-edited value that is not an array reads as empty, so the file still loads.
+    /// </summary>
+    [JsonConverter(typeof(AppListJsonConverter))]
+    public List<string> Apps { get; set; } = [];
+
+    /// <summary>Show only the title (app + summary), without the body text. Anything but true reads as off.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool TitleOnly { get; set; } = false;
+
+    /// <summary>The longest app name the allow-list keeps; a longer one is dropped rather than shortened, which would
+    /// allow a different app.</summary>
+    public const int MaxAppName = 100;
+}
+
 public sealed class PageConfig
 {
     public AppearanceConfig? Appearance { get; set; }
@@ -1578,6 +1607,15 @@ public sealed partial class ConfigStore(string path)
         c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
+        c.ComputerNotifications ??= new();
+        // Normalize computerNotifications: trim app names, drop empty and overlong ones (shortening one would allow a
+        // different app), deduplicate (case-insensitive), cap list at 200; a null list reads as empty
+        c.ComputerNotifications.Apps = (c.ComputerNotifications.Apps ?? [])
+            .Select(a => (a ?? "").Trim())
+            .Where(a => a.Length is > 0 and <= ComputerNotificationsConfig.MaxAppName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);
@@ -2126,6 +2164,49 @@ internal sealed class LlamaSwapSectionJsonConverter : JsonConverter<LlamaSwapCon
     }
 
     public override void Write(Utf8JsonWriter writer, LlamaSwapConfig value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>A hand-edited "computerNotifications" that is not an object (false, a number, a string) reads as the defaults,
+/// off with an empty allow-list; the rest of the file still loads, so an edit that turns mirroring off is not lost.</summary>
+internal sealed class ComputerNotificationsSectionJsonConverter : JsonConverter<ComputerNotificationsConfig>
+{
+    public override bool HandleNull => true;
+
+    public override ComputerNotificationsConfig Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject)
+            return JsonSerializer.Deserialize<ComputerNotificationsConfig>(ref reader, options) ?? new();
+        reader.Skip();
+        return new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, ComputerNotificationsConfig value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>A list of app names: a value that is not an array reads as empty, and an entry that is not a string is left out.</summary>
+internal sealed class AppListJsonConverter : JsonConverter<List<string>>
+{
+    public override bool HandleNull => true;
+
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var list = new List<string>();
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            reader.Skip();
+            return list;
+        }
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) list.Add(reader.GetString() ?? "");
+            else reader.Skip();
+        }
+        return list;
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options) =>
         JsonSerializer.Serialize(writer, value, options);
 }
 

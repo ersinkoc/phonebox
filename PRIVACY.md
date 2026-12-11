@@ -408,6 +408,18 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   screen, and removing the widget or turning its page off turns it off. On Linux it reads the default output's monitor with `parec` (PipeWire only, never a
   microphone: the capture is never moved or first linked to another source), and KDE Plasma's tray shows it as
   microphone use while it runs; with the switch off nothing is read.
+- **Linux system notifications on the panel** (Settings › Computer notifications, Linux only; off by default): when the
+  switch is on and the allow-list names at least one app (it starts empty; matching is exact and case-insensitive on the
+  app name, one per line, no wildcards), the agent runs `dbus-monitor` on the D-Bus session bus for
+  `org.freedesktop.Notifications.Notify` calls. While it runs it receives every app's Notify calls and drops, in memory,
+  those of apps not on the list. For an allowed app it sends the notification's title, text and app name, plus the
+  app's icon when the notification names a small PNG file on this computer, only to paired phones over USB or the paired
+  Wi-Fi link, marked as coming from the computer. The agent never stores the title or text in a file or in its log; the
+  log keeps only counts and error types. The phone shows them for the session only and never persists them. The **Title
+  only** switch omits the body text entirely, and burst limiting caps each app to 10 notifications every 10 seconds (with
+  a summary for held ones). Turning the switch off, or removing the last app from the allow-list, stops `dbus-monitor`
+  within five seconds and drops anything read but not yet sent, held summaries included; an app removed from the list
+  gets no summary either.
 - **Mouse control for the Trackpad widget**: touches and scroll gestures from the Android or iOS app are sent directly
   to the agent on your computer (over USB or pinned-TLS Wi-Fi) to control the cursor and scroll. No mouse or gesture data is ever
   recorded, stored or sent outside your local connection. It is active only while an enabled page contains the Trackpad

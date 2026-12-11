@@ -16,6 +16,12 @@
   them, the audio check reads only the output device's id, a phone that refuses keep-awake `settings put` (ColorOS,
   MIUI) is asked again only after 10 minutes, a setting change or a reconnect, and a hook status check for a tool that
   isn't installed no longer throws. On the author's Mac the idle agent went from about 3.9 % to 2.8 % of one core.
+- **Linux notifications on the panel (#1550, [seguinGregory](https://github.com/seguinGregory))**: Settings ›
+  Computer notifications (Linux only, off by default) mirrors the desktop notifications of the apps on an allow-list
+  that starts empty, read with `dbus-monitor` without root, on the panel for the session only: never stored on the phone
+  and never logged by the agent. **Title only** leaves out the body, each app is limited to 10 notifications every 10
+  seconds with a summary for the held ones (a flood beyond the 50 queued notifications is dropped without one), and
+  within five seconds of the switch going off or the list emptying the reading stops and what was not sent is dropped.
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the

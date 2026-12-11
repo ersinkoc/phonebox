@@ -1229,6 +1229,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-top:8px"><button class="btn sm" id="bridgeTest" onclick="bridgeTest()" data-i18n="s.bridge.test">Send a test notification</button></div>
       </div>
 
+      <div class="card" data-area="device" id="computerNotificationsCard" style="display:none">
+        <h3 data-i18n="s.computerNotifications.title">Computer system notifications</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.computerNotifications.hint">Mirror the Linux desktop notifications from the applications you choose. The notifications are sent only to your paired phone over the PhoneBox link, shown for the session, and never stored on the phone. Turn on the switch below, then add the applications you want in the allow-list (one app name per line, exact match, case-insensitive).</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="computerNotifications.enabled" aria-labelledby="computerNotificationsLabel"><span></span></label> <span id="computerNotificationsLabel" data-i18n="s.computerNotifications.enable">Mirror notifications from this computer</span></div>
+        <div class="field" style="margin-bottom:12px"><label data-i18n="s.computerNotifications.apps" for="computerNotificationsApps">Allow-list (app names, one per line)</label><textarea id="computerNotificationsApps" data-bind="computerNotifications.apps" data-type="lines" placeholder="e.g. Firefox, Thunderbird" spellcheck="false"></textarea></div>
+        <div class="row" style="margin-bottom:8px"><label class="check"><input type="checkbox" id="computerNotificationsTitleOnly" data-bind="computerNotifications.titleOnly"> <span data-i18n="s.computerNotifications.titleOnly">Title only (no message body)</span></label></div>
+      </div>
+
       <div class="card" data-area="ai">
         <h3 data-i18n="s.llamaswap.title">llama-swap stats</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.llamaswap.hint">Show the llama-swap router on a llama-swap widget: which models are loaded, the requests in flight with their elapsed time, requests and tokens for today, and the generation speed (off by default). Only counters, model names, the router version, the time of the last request, and the id and elapsed time of each in-flight request are sent to the phone — no prompts, requests or responses.</p>
@@ -1512,6 +1520,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-clipboard.js"></script>
 <script src="../panel/locale-zz-ghnotes.js"></script>
 <script src="../panel/locale-zz-phoneapps.js"></script>
+<script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
@@ -5089,6 +5098,12 @@ function renderBridge() {
   $('bridgeCopyCodes').disabled = !on;
   $('bridgeTest').disabled = !on;
 }
+// computer notifications: sub-controls are disabled when the main switch is off
+function renderComputerNotifications() {
+  const on = !!(cfg.computerNotifications && cfg.computerNotifications.enabled);
+  $('computerNotificationsApps').disabled = !on;
+  $('computerNotificationsTitleOnly').disabled = !on;
+}
 // the agent reads the saved settings, so a test of unsaved ones would test the old ones
 async function bridgeTest() {
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveThenTest'), true); return; }
@@ -6165,6 +6180,7 @@ function bindForm() {
       if (p === 'computerTime.ignore') renderComputerTimeApps();
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
+      if (p === 'computerNotifications.enabled') renderComputerNotifications();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
       if (p === 'display.controlsSide') renderControlsSide();
       if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`)) renderTones();
@@ -6186,6 +6202,7 @@ function bindForm() {
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
+  renderComputerNotifications();
   renderClaudeAnswers();
   renderControlsSide();
   renderTones();
@@ -6270,6 +6287,7 @@ async function loadInfo() {
     $('computerTimeCard').hidden = osName !== 'windows'; // recording is Windows only for now
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
+    $('computerNotificationsCard').style.display = osName === 'linux' ? '' : 'none';
     refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
     // a setting that turned out not to exist here (the page opened it a moment ago, before detection) leaves an empty
     // pane: open the first one its area does have, once, instead of on every refresh of this loop

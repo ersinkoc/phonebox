@@ -1909,9 +1909,19 @@ export function handleNotify(d) {
   undim();
   toast(d.text || '', level, d.title || '', d.seconds || 5);
   if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
-  D.notes.unshift({ title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() });
-  D.notes = D.notes.slice(0, 30);
-  store.set('notes', D.notes);
+  const isComputer = d.source === 'computer';
+  const note = { title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() };
+  if (isComputer) note.transient = true;
+  D.notes.unshift(note);
+  // up to 30 saved notes and, apart from them, up to 30 of the computer's session-only ones
+  const result = [];
+  let kept = 0;
+  let keptTransient = 0;
+  for (const n of D.notes) {
+    if (n.transient ? keptTransient++ < 30 : kept++ < 30) result.push(n);
+  }
+  D.notes = result;
+  store.set('notes', D.notes.filter((n) => !n.transient));
   emit('notes');
   // the webhook body is passed through as sent; like every other countdown, this one is 0-30 s (or the default)
   // only a number or a numeric string: Number() of an object such as {"toString":null} throws, which would stop the
