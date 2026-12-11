@@ -14403,6 +14403,8 @@
 
   const PANEL = {
     'pt-BR': {
+      'Provider disabled or pair unavailable': 'Provedor desativado ou par indisponível',
+      'No rate data': 'Não há dados de cotação',
       // Control Deck buttons, trackpad hint, moon phases and GPU chips
       'Hold: sleep': 'Segure: repouso',
       'Hold: restart': 'Segure: reiniciar',
