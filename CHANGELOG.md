@@ -6,6 +6,8 @@
   camera over the whole page on a tap; a second tap, Back or Escape puts the page back as it was. While it is enlarged
   the other Camera widgets on the page stop asking for pictures and start again afterwards, so the 4-camera limit and
   the computer's CPU are not affected. Asked in #1628 by [renatoxrey](https://github.com/renatoxrey).
+- A widget with its own Providers list (Clock, AI quotas, CodexBar) and the Quota ring can now pick OpenCode, like
+  Settings › AI quotas already could (#1613, [v1r4t](https://github.com/v1r4t)).
 - **Persian (#1534, [rafi-ghanbari](https://github.com/rafi-ghanbari))**: the panel, settings, tray menu and Android app
   in Persian (`fa`, chosen automatically for `fa-IR`), right to left, with technical fields such as addresses, paths
   and keys kept left to right.
