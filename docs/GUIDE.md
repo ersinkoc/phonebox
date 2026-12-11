@@ -259,6 +259,15 @@ use its picker. Reorder cards, open their settings, or disable individual cards.
 change cards; horizontal swipes still change pages. Focused controls pause rotation. Command widgets belong directly
 on a page rather than inside a stack.
 
+A Custom HTML card with its own HTML can ask the stack to show it while it has something to say: its page calls
+`phonebox.attention(true)`, and `phonebox.attention(false)` when it is done. The stack shows the first asking card in
+stack order and holds its rotation. A swipe or a dot still shows another card, until a different card becomes the one
+shown for attention. When the last card lets go, the card shown before comes back and rotation goes on. Tick **Only
+when it asks for attention** in the card's settings to leave it out of the rotation, the swipes and the dots the rest
+of the time, for example a reminder that should replace a CPU stat only while something is missing. A card that
+shows a web page by address gets no `phonebox` object, so it cannot ask, and its settings do not offer the option.
+Outside a stack, the call does nothing.
+
 **CodexBar** is an optional source: install its `codexbar` CLI on the computer and the agent reads `usage --json`.
 The CodexBar template and quota widget can show every provider reported by the CLI, with configurable provider rotation.
 An optional cost overview shows the last 30 days of spend and tokens; it is off by default.
@@ -360,8 +369,9 @@ the account allowance. Prompt/response text and tool arguments are not included 
 **Custom HTML** runs your own HTML, CSS and JavaScript in a sandbox. It cannot reach the panel, the agent or the
 phone; it gets their data through `window.phonebox`: `phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn)`
 calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.goto('page')` switches the page,
-`phonebox.run('shortcut-id')` runs a shortcut, and `phonebox.run('shortcut-id', 37)` sends it a number, for a key
-that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)).
+`phonebox.run('shortcut-id')` runs a shortcut, `phonebox.run('shortcut-id', 37)` sends it a number, for a key
+that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)), and in a Smart Stack `phonebox.attention(true)`
+asks the stack to show the card and `phonebox.attention(false)` lets it go (see **Smart Stack** above).
 [WATCH-NOTIFICATIONS.md](WATCH-NOTIFICATIONS.md) has a ready-made example: notifications shown full screen like on a
 smartwatch, from a pushed value.
 

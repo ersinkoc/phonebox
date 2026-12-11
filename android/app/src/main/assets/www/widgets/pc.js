@@ -23,7 +23,8 @@ run:function(id,v){id=String(id);if(v===undefined||v===null)return post({phonebo
 var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Math.max(performance.timeOrigin+now,last+0.001);if(q.timer)return;var wait=q.at+${VALUE_GAP}-now;
 if(wait<=0){q.at=now;return post({phonebox:'run',id:id,value:v,asked:q.asked})}
 q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'run',id:id,value:q.v,asked:q.asked})},wait)},
-goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')}};
+goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')},
+attention:function(on){post({phonebox:'attention',on:on===true})}};
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
 addEventListener('pagehide',function(){for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
@@ -94,7 +95,7 @@ function pumpValue(id, st) {
 
 W.html = {
   needs: HTML_KINDS,
-  create(box, { o, page }) {
+  create(box, { o, page, attention }) {
     if (o.transparent) box.classList.add('bare-html');
     const url = httpUrl(o.url);
     if (url) {
@@ -121,6 +122,8 @@ W.html = {
         else if (typeof m.value === 'number' && Number.isFinite(m.value)) runValue(m.id, m.value, m.asked);
       }
       if (m.phonebox === 'goto') gotoPageRef(m.page);
+      // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
+      if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
       if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
     };

@@ -22,6 +22,10 @@
   and never logged by the agent. **Title only** leaves out the body, each app is limited to 10 notifications every 10
   seconds with a summary for the held ones (a flood beyond the 50 queued notifications is dropped without one), and
   within five seconds of the switch going off or the list emptying the reading stops and what was not sent is dropped.
+- **Smart Stack cards that ask for attention (#1510, [Rontaro](https://github.com/Rontaro))**: a Custom HTML card
+  in a Smart Stack can call `phonebox.attention(true)` to be shown, holding rotation, and `phonebox.attention(false)`
+  to let go; the card shown before comes back. A new card setting, **Only when it asks for attention**, keeps a card out
+  of the rotation, the swipes and the dots the rest of the time. Fixes #1491.
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
