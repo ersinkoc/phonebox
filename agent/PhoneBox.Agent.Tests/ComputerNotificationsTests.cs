@@ -394,6 +394,8 @@ public class ComputerNotificationsTests
         // Process the queue to ensure any logging happens
         cn.GetType().GetMethod("ProcessQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.Invoke(cn, null);
 
+        // the forwarding path ran: the notification was sent, so its logging is what is checked below
+        Assert.Single(push.Since(0), e => e.Kind == "notify");
         // The mock logger should not have any log messages containing the notification text
         Assert.All(mockLog.Messages, m =>
         {

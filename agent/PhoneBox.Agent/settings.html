@@ -3517,6 +3517,11 @@ async function setPhoneBlocked(id, blocked, btn) {
   phoneActionPending = true;
   $('revert').disabled = true;
   if (btn) btn.disabled = true;
+  // in the queue that Save, Revert and the picture changes share: a Save's reload of the settings that finished after
+  // this action would put the old Wi-Fi key and block list back on the page under the new version
+  await queuePicture(() => phoneAccessAction(id, blocked, btn));
+}
+async function phoneAccessAction(id, blocked, btn) {
   try {
     const headers = {};
     if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
@@ -3536,7 +3541,7 @@ async function setPhoneBlocked(id, blocked, btn) {
         if (fresh.ok) token = (await fresh.json())?.lan?.token || null;
       } catch (_) {}
       if (!token) {
-        toast(t('s.phones.disconnected'));
+        toast(t(j.warning ? 's.phones.usbBlockNotSaved' : 's.phones.disconnected'), !!j.warning);
         await load({ keepView: true });
         await loadPhones();
         return;
@@ -3556,7 +3561,8 @@ async function setPhoneBlocked(id, blocked, btn) {
     changed();
     await loadPhones();
     loadInfo();
-    toast(t(blocked ? 's.phones.disconnected' : 's.phones.allowed'));
+    if (j.warning) toast(t('s.phones.usbBlockNotSaved'), true);
+    else toast(t(blocked ? 's.phones.disconnected' : 's.phones.allowed'));
   } catch (_) {
     toast(t('s.phones.actionFailed'), true);
   } finally {
@@ -4103,7 +4109,11 @@ setInterval(renderSlackScopes, 10000);
 // signs in once with the account typed in the row and counts its folders
 const MAIL_MAX = 4;
 // the agent keeps a saved password only for the server, port, STARTTLS and user name it was saved with
-const mailId = (a) => JSON.stringify([String(a.host ?? '').trim().toLowerCase(), Number(a.port) || (a.startTls ? 143 : 993), !!a.startTls, String(a.username ?? '').trim()]);
+// as the agent reads them: a port left out of the JSON is 993 (0 is the STARTTLS or TLS default), an IPv6 host without
+// its brackets
+const mailPort = (a) => (a.port == null ? 993 : Number(a.port) || (a.startTls ? 143 : 993));
+const mailHost = (a) => String(a.host ?? '').trim().replace(/^\[(.*)\]$/, '$1').toLowerCase();
+const mailId = (a) => JSON.stringify([mailHost(a), mailPort(a), !!a.startTls, String(a.username ?? '').trim()]);
 // the connections that have a saved password, as the agent last sent them: taken in load() before the first render, apart
 // from the dirty-check baseline, and kept across Apply JSON and Revert (which make the form's rows anew)
 let mailSaved = new Set();

@@ -15,6 +15,9 @@ public static class PhoneAccess
     // and then paused must not block the USB serial after a later Allow already cleared it.
     private static readonly Lock Gate = new();
 
+    /// <summary>The warning of a Disconnect whose USB block could not be written to disk.</summary>
+    public const string UsbBlockNotSaved = "usb-block-not-saved";
+
     public static Result SetBlocked(ConfigStore cfg, string id, bool blocked, long? expectedVersion = null, UsbLink? usb = null)
     {
         if (!PhoneRegistry.IsValidId(id)) return new(400, "invalid phone id");
@@ -55,10 +58,11 @@ public static class PhoneAccess
         if (err == ConfigStore.Conflict) return new(409, err);
         if (err is not null) return new(400, err);
 
+        var durable = true;
         if (blocked)
         {
             PhoneRegistry.Remove(id);
-            usb?.ForgetDevice(id);
+            durable = usb?.ForgetDevice(id) ?? true;
             StateSignal.Poke();
         }
         else
@@ -67,6 +71,7 @@ public static class PhoneAccess
         }
 
         // the lists of the commit that produced savedVersion, not a later read that another write may have changed
-        return new(200, null, savedVersion.ToString(CultureInfo.InvariantCulture), copy.BlockedPhoneIds, copy.Phones);
+        // the phone is disconnected either way; the page says when its USB key would be accepted again after a restart
+        return new(200, durable ? null : UsbBlockNotSaved, savedVersion.ToString(CultureInfo.InvariantCulture), copy.BlockedPhoneIds, copy.Phones);
     }
 }

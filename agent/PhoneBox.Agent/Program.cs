@@ -1628,7 +1628,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
 
 static IResult PhoneAccessResponse(PhoneAccess.Result r, ConfigStore cfg) => r.Status switch
 {
-    200 => Results.Json(new { ok = true, version = r.Version, blockedPhoneIds = r.BlockedPhoneIds, phones = r.Phones }),
+    200 => Results.Json(new { ok = true, warning = r.Error, version = r.Version, blockedPhoneIds = r.BlockedPhoneIds, phones = r.Phones }),
     409 => Results.Json(new { error = r.Error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict),
     _ => Results.BadRequest(new { error = r.Error }),
 };

@@ -257,6 +257,12 @@ public static class TrackpadHandler
             {
                 using var mem = new MemoryStream();
                 await ctx.Request.Body.CopyToAsync(mem, ctx.RequestAborted);
+                // checked again once the body has arrived: a phone disconnected while it was sending gets no click
+                if (stillAuthorized is not null && !stillAuthorized())
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
                 ProcessPayload(mem.ToArray(), config, log);
             }
             ctx.Response.StatusCode = StatusCodes.Status200OK;

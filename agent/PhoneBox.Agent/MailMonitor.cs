@@ -48,6 +48,12 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
     }
 
     private readonly ConcurrentDictionary<string, Link> _links = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Accounts whose password the server refused, with the settings it refused and the status shown since. Kept apart from
+    /// the counts in use, so a widget's page turned off and on again does not try the same password again: only a change
+    /// of the account does.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, (string Signature, MailAccountStatus Status)> _refused = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>For tests: how often the settings are read again, and a count interval below the settings' minimum.</summary>
     internal TimeSpan ConfigCheck { get; init; } = TimeSpan.FromSeconds(1);
@@ -64,7 +70,8 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
         var link = cfg.Enabled ? _links.GetValueOrDefault(a.Name!) : null;
         if (link is null) return new MailAccountStatus(a.Name!, Off, null, 0, [], null);
         if (link.Signature != Signature(a, cfg) || link.Last is not { } last) return new MailAccountStatus(a.Name!, Checking, null, 0, [], null);
-        return last;
+        // the name as the settings have it now: a change of its letter case alone keeps the count
+        return last with { Name = a.Name! };
     }).ToList();
 
     /// <summary>
@@ -125,11 +132,23 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                     }
                 // a settings edit replaces a count only once the old one has stopped: never two sessions for one account
                 if (finished.Count > 0) await Task.WhenAll(finished);
+                // a refusal is forgotten once its account changes or goes away
+                foreach (var (name, refused) in _refused)
+                    if (cfg.Accounts.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } now
+                        || Signature(now, cfg) != refused.Signature)
+                        _refused.TryRemove(name, out _);
                 foreach (var (name, a) in wanted)
                 {
                     if (_links.ContainsKey(name)) continue;
                     var link = new Link { Signature = Signature(a, cfg), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct) };
                     _links[name] = link;
+                    if (_refused.TryGetValue(name, out var refusal) && refusal.Signature == link.Signature)
+                    {
+                        // the same password the server refused: shown as refused, never sent again
+                        link.Last = refusal.Status;
+                        link.End();
+                        continue;
+                    }
                     var token = link.Stop.Token;
                     var every = CheckEvery ?? TimeSpan.FromSeconds(cfg.EverySec);
                     link.Work = Task.Run(async () =>
@@ -161,7 +180,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 log.LogInformation("mail {Name}: {State} {Kind}", a.Name, status.State, status.ErrorKind ?? ""); // never the server or the user
             link.Last = status;
             // a refused password is not tried again until the settings change: a server may lock an account that keeps trying
-            if (status.ErrorKind == "auth") return;
+            if (status.ErrorKind == "auth") { _refused[a.Name!] = (link.Signature, status); return; }
             failures = status.State == Error ? failures + 1 : 0;
             // after a failure: 60 s, then twice as long each time, up to the account's interval; never under the minimum
             var wait = failures == 0 ? every
@@ -194,7 +213,15 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
             if (string.IsNullOrEmpty(a.Password)) return (false, "auth", folders);
             // TLS from the start, or STARTTLS that must succeed: never a plain connection
             await client.ConnectAsync(a.Host!, a.Port, a.StartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect, deadline.Token);
-            await client.AuthenticateAsync(a.Username!, a.Password, deadline.Token);
+            // one sign-in attempt: given a user name and a password, MailKit tries each SASL mechanism the server offers and
+            // then LOGIN, so one wrong password could count as three failures towards the server's lockout
+            if (client.AuthenticationMechanisms.Contains("PLAIN"))
+                await client.AuthenticateAsync(new SaslMechanismPlain(a.Username!, a.Password), deadline.Token);
+            else
+            {
+                client.AuthenticationMechanisms.Clear(); // LOGIN alone
+                await client.AuthenticateAsync(a.Username!, a.Password, deadline.Token);
+            }
             string? folderError = null;
             foreach (var name in MailConfig.FoldersOf(a))
             {
@@ -209,6 +236,9 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 catch (ImapCommandException) { folderError ??= "folder"; }
             }
             try { await client.DisconnectAsync(true, deadline.Token); } catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { }
+            // a sign-out that ran into the deadline swallows the cancellation: the count took too long all the same
+            ct.ThrowIfCancellationRequested();
+            if (deadline.IsCancellationRequested) return (false, "timeout", folders);
             return folderError is null ? (true, null, folders) : (folders.Count > 0, folderError, folders);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)

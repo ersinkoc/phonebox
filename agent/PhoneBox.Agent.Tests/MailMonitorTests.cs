@@ -177,6 +177,27 @@ public sealed class MailMonitorTests : IDisposable
         Assert.Equal("ok", s.State);
     }
 
+    [Fact]
+    public async Task ARefusedPasswordIsNotTriedAgainWhenItsWidgetComesBack()
+    {
+        _imap.Password = "another";
+        var store = Store(Json([Account()]));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        await Until(monitor.Snapshot, l => l[0].ErrorKind == "auth");
+        Assert.Equal(1, _imap.Logins);
+
+        // the widget's page turned off and on again: the account did not change, so the refusal stands
+        Save(store, Json([Account()], pageEnabled: false));
+        await Until(monitor.Snapshot, l => l[0].State == "off");
+        Save(store, Json([Account()]));
+        var s = (await Until(monitor.Snapshot, l => l[0].State == "error"))[0];
+        await Task.Delay(500);
+        await monitor.StopAsync(CancellationToken.None);
+        Assert.Equal("auth", s.ErrorKind);
+        Assert.Equal(1, _imap.Logins);
+    }
+
     // ---------------------------------------------------------------- the password
 
     [Fact]

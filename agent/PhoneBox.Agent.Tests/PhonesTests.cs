@@ -170,6 +170,54 @@ public class PhonesTests
     }
 
     [Fact]
+    public void APhoneUnpluggedBeforeDisconnectHasItsSerialBlockedAllTheSame()
+    {
+        const string key = "usb-key-a-0123456789abcdef0123456789abcd";
+        var usb = new UsbLink(8767, "unused");
+        usb.SetKey("serial-a", key);
+        usb.RememberDevice($"Bearer {key}", "phoneA1");
+        usb.Retain([]); // unplugged: its key is forgotten
+        Assert.True(usb.ForgetDevice("phoneA1"));
+        Assert.True(usb.IsSerialBlocked("serial-a"));
+        usb.SetKey("serial-a", key); // plugged in again
+        Assert.False(usb.HasKey("serial-a"));
+    }
+
+    [Fact]
+    public void AnUnreadableBlockFileIsLeftAsItIs()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"phonebox-blocked-usb-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(file, "{not json");
+            new UsbLink(8767, "unused").UseBlockedFile(file, _ => true);
+            Assert.Equal("{not json", File.ReadAllText(file));
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void ADisconnectWhoseUsbBlockCannotBeWrittenSaysSo()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"phonebox-blocked-dir-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // the file's place is taken by a folder: the block holds in memory and the caller learns it was not saved
+            var file = Path.Combine(dir, "blocked-usb.json");
+            var usb = new UsbLink(8767, "unused");
+            usb.UseBlockedFile(file, _ => true);
+            Directory.CreateDirectory(file);
+            const string key = "usb-key-a-0123456789abcdef0123456789abcd";
+            usb.SetKey("serial-a", key);
+            usb.RememberDevice($"Bearer {key}", "phoneA1");
+            Assert.False(usb.ForgetDevice("phoneA1"));
+            Assert.True(usb.IsSerialBlocked("serial-a"));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void BlockedUsbSerialsSurviveAnAgentRestartUntilAllowed()
     {
         var file = Path.Combine(Path.GetTempPath(), $"phonebox-blocked-usb-{Guid.NewGuid():N}.json");

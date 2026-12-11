@@ -86,11 +86,11 @@ public sealed partial class UsbLink(int port, string pin)
             if (!serials.Contains(serial)) _wireless.TryRemove(serial, out _);
     }
 
-    public void Forget(string serial)
-    {
-        _keys.TryRemove(serial, out _);
-        _deviceBySerial.TryRemove(serial, out _);
-    }
+    /// <summary>
+    /// Forgets the key of <paramref name="serial"/>. Which phone the serial belonged to is kept: Disconnect of a phone
+    /// unplugged before it must still block its serial, or the same key could come back with a fresh device id.
+    /// </summary>
+    public void Forget(string serial) => _keys.TryRemove(serial, out _);
 
     /// <summary>Associates the attached USB serials matching <paramref name="authorization"/> with <paramref name="deviceId"/>.</summary>
     public void RememberDevice(string? authorization, string deviceId)
@@ -100,7 +100,7 @@ public sealed partial class UsbLink(int port, string pin)
             _deviceBySerial[serial] = deviceId;
     }
 
-    private void BlockSerial(string serial, string deviceId)
+    private bool BlockSerial(string serial, string deviceId)
     {
         lock (_registration)
         {
@@ -108,7 +108,7 @@ public sealed partial class UsbLink(int port, string pin)
             _wireless.TryRemove(serial, out _);
             Forget(serial);
         }
-        SaveBlocked();
+        return SaveBlocked();
     }
 
     private string? _blockedFile;
@@ -122,6 +122,7 @@ public sealed partial class UsbLink(int port, string pin)
     public void UseBlockedFile(string path, Func<string, bool> stillBlocked)
     {
         _blockedFile = path;
+        var loaded = false;
         try
         {
             if (File.Exists(path)
@@ -129,37 +130,46 @@ public sealed partial class UsbLink(int port, string pin)
                 foreach (var (serial, id) in saved)
                     if (!string.IsNullOrWhiteSpace(serial) && PhoneRegistry.IsValidId(id) && stillBlocked(id))
                         _blockedSerials[serial] = id;
+            loaded = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
-        SaveBlocked();
+        // a file that could not be read is left as it is: writing what was loaded (nothing) would delete its blocks
+        if (loaded) SaveBlocked();
     }
 
     internal bool IsSerialBlocked(string serial) => _blockedSerials.ContainsKey(serial);
 
-    private void SaveBlocked()
+    /// <summary>Writes the blocked serials; false when the file could not be written (the block then holds until a restart).</summary>
+    private bool SaveBlocked()
     {
-        if (_blockedFile is not { } path) return;
+        if (_blockedFile is not { } path) return true;
         try
         {
             lock (_blockedFileLock)
             {
                 var snapshot = _blockedSerials.ToDictionary(k => k.Key, k => k.Value, StringComparer.Ordinal);
-                if (snapshot.Count == 0) { if (File.Exists(path)) File.Delete(path); return; }
+                if (snapshot.Count == 0) { if (File.Exists(path)) File.Delete(path); return true; }
                 var tmp = path + ".tmp";
                 AppPaths.WriteAllTextPrivate(tmp, System.Text.Json.JsonSerializer.Serialize(snapshot));
                 File.Move(tmp, path, overwrite: true);
+                return true;
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    /// <summary>Forgets and blocks any USB serial known to belong to <paramref name="deviceId"/> until re-allowed.</summary>
-    public void ForgetDevice(string deviceId)
+    /// <summary>
+    /// Forgets and blocks any USB serial known to belong to <paramref name="deviceId"/> until re-allowed. False when the
+    /// block could not be written to disk: it holds in memory, but not across a restart.
+    /// </summary>
+    public bool ForgetDevice(string deviceId)
     {
-        if (!PhoneRegistry.IsValidId(deviceId)) return;
+        if (!PhoneRegistry.IsValidId(deviceId)) return true;
+        var saved = true;
         foreach (var (serial, id) in _deviceBySerial)
             if (string.Equals(id, deviceId, StringComparison.Ordinal))
-                BlockSerial(serial, deviceId);
+                saved &= BlockSerial(serial, deviceId);
+        return saved;
     }
 
     /// <summary>Forgets and blocks any USB serial matching <paramref name="authorization"/> for a blocked device.</summary>
