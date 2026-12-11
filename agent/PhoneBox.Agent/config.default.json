@@ -12,6 +12,8 @@
   "nvidiaSmi": true,
   // Path to adb.exe (null = searched in PATH, the Android SDK and winget locations)
   "adbPath": null,
+  // Wi-Fi ADB: connect the phones remembered by a manual Connect again when they drop off (their port may change)
+  "wifiAdb": { "autoConnect": false },
   // Port of the settings page and the local API on 127.0.0.1 (used after a restart; phones are not affected)
   "port": 8765,
 
@@ -44,6 +46,8 @@
   // Antigravity chats on the AI sessions widget (off by default)
   "antigravity": { "sessions": false, "shareSessionTitles": false },
   "vibe": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false, "timeoutSec": 90 },
+  // Cline sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
+  "cline": { "sessions": false, "shareSessionTitles": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)
   "codexBar": { "providers": ["claude", "codex", "antigravity", "grok", "vibe"], "codexLiveQuota": false },
   // llama-swap (the local LLM router) stats on the phone: its address (empty = off) and the poll interval in seconds
