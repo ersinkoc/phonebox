@@ -2,8 +2,33 @@
 
 ## Unreleased
 
-- **Exchange rates: optional CBR, BCRA and Colombian TRM providers**: retain ECB/Frankfurter for ordinary currencies and add opt-in (off by default) official reference-rate sources for RUB (Bank of Russia), ARS (BCRA) and COP (Banco de la República TRM). Cross-rates are calculated through USD; the widget supports reverse pairs, daily provider caching, historical trends, daily changes and source/observation-date labels. Provider requests are made only when the displayed currency list needs that currency and its provider is enabled. The settings remain on the desktop, not in the compact phone widget. The feed proxy allowlist and privacy disclosure include the three hosts.
+- **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
+  sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
+  before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
+  **Free**) and usage.
+- **Now Playing cover on old WebViews (#1552, [rhkdgus3817-byte](https://github.com/rhkdgus3817-byte))**: on Android
+  System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
+  and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
+  another way there, and the container-unit fill-in also covers such fallbacks.
+- **Antigravity 2.39 quota card (#1535, [Asil2004](https://github.com/Asil2004))**: a quota group is always named, so
+  when the agy CLI reports only the Claude/GPT group the card shows **Weekly (Claude/GPT)** instead of a bare
+  **Weekly** that read as all Antigravity quota used; a bucket agy marks as disabled (the 5-hour one while the weekly
+  limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
+  in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
+  longer shows its token on the command line, is not fixed yet.
+- **Other tools' sign-in files stay free while read (#1559, [antoniocostajce-pixel](https://github.com/antoniocostajce-pixel))**:
+  Claude Code's `.credentials.json` (also in WSL), Grok's `auth.json`, and the session and status files of Claude Code,
+  Codex, Cursor, Pi, OpenCode, Vibe and WorkBuddy are opened with delete sharing and closed at once, so on
+  Windows the owner can delete the file and move a new one in while PhoneBox reads it. Before, that delete failed, and a
+  save through a temp file could leave Claude Code's renewed token behind and sign it out later. A plain rename over an
+  open file still fails on Windows, so the Claude and Grok sign-in files are now opened only when their time or size
+  changed since the last read (and at least every 10 minutes), instead of on every quota check. Installing a hook still
+  reads the settings file exclusively, so it never rewrites a half-saved one.
 
+## 0.11.0 — 2026-12-09
+
+- **Custom fonts (#1405, #1495, [enesoglu](https://github.com/enesoglu))**: upload a TTF, OTF or WOFF2 file up to 4 MB
+  in **Settings › Appearance** and use it at the panel, page or widget level.
 - **Task board** widget (Web & data) and an **a Trello card is due** rule: the open Trello cards assigned to you by due
   date, overdue in red and today's in the accent colour, with their board, list and labels; optionally only some
   boards, done cards and cards without a due date. Read-only, with an API key and a read-only token kept write-only in
@@ -21,12 +46,39 @@
   quiet connection no longer fills the graph.
 - **macOS: lighter system readings (#1428, #1432, [oa1mgo](https://github.com/oa1mgo))**: GPU, memory, swap and network
   counters are read in-process instead of starting `ioreg`, `vm_stat` and `sysctl`.
+- **macOS swap (#1506)**: read swap usage correctly when macOS reports fractional values with a decimal comma.
 - **Antigravity discovery backs off (#1428, #1436, [oa1mgo](https://github.com/oa1mgo))**: while Antigravity isn't
   installed, the quota card looks for it every 5 minutes instead of every 30 s; a refresh still looks at once.
 - **Microphone icon in the widget picker (#1449, [metergames](https://github.com/metergames))**: the Microphone widget
   has its icon again in Settings, and a missing icon falls back to a generic one instead of an empty box.
 - **Neumorphism and Disable shadows (#1466, [wesley-prado](https://github.com/wesley-prado))**: a transparent Custom
   HTML widget gets no hairline border.
+- **Computer time** widget (System) (#1435, #1478, [Rontaro](https://github.com/Rontaro)): the time spent in each app
+  today and over the last 7 days, Windows first. Off by default in **Settings › General › Computer time**; it records
+  only app names and minutes (no window titles or paths), keeps 30 days on the computer, has an ignore list and a
+  Clear button, and stores nothing while off. See PRIVACY.md.
+- **Depth theme (#1453, [Aatif70](https://github.com/Aatif70))**: the panel as smoked-glass cards floating over a room
+  lit by the accent or the playing album, with the most-used cards a layer nearer; while you swipe, the pages in view
+  step back. Available in **Settings › Display › Theme**; Disable shadows, e-ink and reduced motion are respected.
+- **Pixel shift distance (#986, #1447, [metergames](https://github.com/metergames))**: OLED burn-in protection can move
+  the widgets 2, 4 or 8 px. 2 px stays the default and moves the whole panel as before; at 4 and 8 px only the widgets
+  move, inside the page margins, and the page dots and approval buttons stay in place.
+- **Pushed value initial value (#1419, #1443, [enesoglu](https://github.com/enesoglu))**: a Pushed value widget can show
+  a value of your choice, in its chosen style, until the first value arrives, and again after a DELETE.
+- **Media play/pause (#1427, [rshd123](https://github.com/rshd123))**: the button keeps the state you tapped until the
+  player reports it (if it never does, the button goes back after a short wait), instead of flipping back for a
+  second or two; a seek's position holds the same way.
+- **nvidia-smi only while needed (#1474, #1486, [betoavila92389-oss](https://github.com/betoavila92389-oss))**:
+  `nvidia-smi` runs only while a panel is reading and an enabled page shows GPU data. On Linux it also lets a laptop's
+  discrete GPU sleep where the kernel's runtime power management is on: after ten seconds at 0 % it stops asking, and while the GPU sleeps the panel shows it at 0 %
+  without waking it.
+- **WorkBuddy sessions (#1396, #1397, #1502)**: show the chat's own title when title sharing is enabled, mark finished
+  chats complete in Session Monitor, and keep chat titles out of new approval log entries while sharing is off.
+- **Now Playing artwork (#1484)**: choose whether to fit the full album cover in the widget.
+- **Session completion vibration (#1476)**: choose the vibration used by the Android app when an AI session finishes.
+- **Settings Revert (#1433)**: restore the previous image when discarding a replacement or removal.
+- **USB device discovery (#1428, #1441)**: listen for ADB device changes instead of polling continuously.
+- **Configuration reads (#1428, #1440)**: cache file metadata checks for frequently accessed settings.
 
 ## 0.10.20 — 2026-12-08
 

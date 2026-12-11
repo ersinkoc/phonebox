@@ -9,7 +9,7 @@ Open **General → Appearance** for global defaults. Choose a surface preset, th
 
 | Setting | Range | Scope |
 |---|---|---|
-| Font | Original / sans / rounded / condensed / serif / mono | Global, page, widget |
+| Font | Original / sans / rounded / condensed / serif / mono / custom | Global, page, widget |
 | Font size | 50–200% | Global, page, widget |
 | Corner radius | 0–32 CSS pixels | Global, page, widget |
 | Widget spacing | 0–24 CSS pixels | Global, page |
@@ -117,6 +117,43 @@ page. With **e-ink** on, every shadow is replaced by a plain border.
 
 The screenshots use the web demo's sample data.
 
+## Depth theme
+
+**Settings › Display › Theme › Depth** turns the panel into frosted layers floating over a softly lit room. The room is
+near black (`#0c0e11`), lit by the accent colour or, with **Tint the background with the album art** on, by the album
+that is playing. Cards are smoked glass with a sheen from the top, a light top rim and a soft shadow under them. The
+light stays soft and the cards dark enough that grey text keeps a contrast of at least 4.5:1, even under a white
+accent.
+
+![Depth theme: clock, media and PC stats](screenshots/depth-theme-home.png)
+
+- **Two layers:** the cards you look at most (Now playing, Clock, Sessions, Calendar, Agenda and GitHub) sit a layer
+  nearer than the rest. They are a little lighter and have a deeper shadow.
+- **Moving between pages:** while you swipe, the page you leave steps back and the next one comes forward. Only the
+  pages in view move: pages out of sight, and every page once the pager has settled, keep their real size, and a
+  rotation or a new layout doesn't move anything. With **Reduce motion** on the phone, or with e-ink, the pages don't
+  move.
+- **Glass without live blur:** as with the **Glass** appearance, cards don't blur what is behind them, which keeps
+  swipes smooth on small phones. Only overlays that open over a still panel blur: the permission prompt, the page
+  overview and the sheets.
+- **Keys, process rows and AI quota cards** get the glass too, and keys keep a hint of their own colour. Metric colours
+  and a session waiting for you (red) keep their meaning.
+- **Page dots** sit in a small glass capsule, and the page grid leaves 32px under the cards for it. **Page edge
+  padding** in Appearance still wins.
+
+A radius, border or shadow chosen in Appearance still wins over the theme. With the shadow switched off, a card keeps
+its rim so that it doesn't lose its edge. Widgets with their own surface (Flat, Content only, Glass) keep it. With
+**Disable shadows** on (Settings › Display), cards get a hairline instead of the rim. With **E-ink screen** on, the
+glass, sheen and shadows are replaced by a solid card with a plain border.
+
+| Gauges and shortcut keys | System |
+|---|---|
+| ![Gauges and shortcut keys in the Depth theme](screenshots/depth-theme-dashboard.png) | ![CPU, GPU, memory and network charts in the Depth theme](screenshots/depth-theme-system.png) |
+| **Permission prompt** | |
+| ![A Claude Code permission prompt in the Depth theme](screenshots/depth-theme-approval.png) | |
+
+The screenshots use the web demo's sample data.
+
 ## Wallpaper
 
 **Settings › Display › Wallpaper** puts a picture of your own (JPEG, PNG or WEBP, up to 4 MB) behind every page.
@@ -190,6 +227,41 @@ The same optional object is supported at `display.appearance`, `pages[].appearan
 ```
 
 Supported style values are `default`, `cards`, `flat`, `borderless`, `seamless` and `glass`. Supported font values are
-`default`, `sans`, `rounded`, `condensed`, `serif` and `mono`, and `fontScale` is clamped between `50` and `200`.
+`default`, `sans`, `rounded`, `condensed`, `serif`, `mono` and `custom`, and `fontScale` is clamped between `50` and `200`.
 Omitted/null properties inherit. Zero and false are explicit choices. Imported numeric values are bounded;
 unknown style or font names are discarded, and appearance does not accept arbitrary CSS.
+
+### A font of your own
+
+The built-in fonts are the ones the phone already has. For any other typeface, set **Font** to **Custom font** under
+Appearance (or for one page or widget) and press **Choose a font file…** right below it: a TTF, OTF or WOFF2
+file, up to 4 MB, not a font collection. There is one file, shared by every place that uses Custom font. It is kept
+next to `config.json` as `custom-font.<ext>`, is saved at once like the wallpaper, and reaches the phone over USB and
+over paired Wi-Fi.
+
+In Chrome and Edge, **Installed fonts…** next to it lists the fonts installed on the computer instead, each drawn in
+itself, with a search box (the browser asks for permission first; Firefox has no such list, so there the file button
+is the way). Choosing a family sends one of its files the same way: a variable font whole, otherwise the regular
+face, or the upright face nearest to it when there is none (Medium, then the lighter weights, then the bolder ones;
+an italic only when the family has nothing else). Families marked **Variable** bring all their weights; font collections (`.ttc`) and files over 4 MB are greyed
+out. The chosen font file is copied to the agent and to the phone, like an uploaded one: some installed fonts are
+licensed for that computer only, so check the font's licence first.
+
+With a variable font that has a weight axis, two sliders follow: **Normal text weight** and **Bold text weight**.
+The panel's styles ask for fixed weights (400 for text, 600 and 700 for titles and figures), which suit some fonts
+better than others; the sliders choose which of the font's own weights stand in for 400 and 700, in whole numbers.
+The panel draws the font in ten bands of weight (1–149, 150–249, … 950–1000), each at one value of the font's axis,
+found on a line through the axis minimum, the normal weight, the bold weight and the axis maximum; so 600 lands
+between the two chosen weights, and a title is only as much heavier than text as the bold weight is above the normal
+one. They are saved with the other settings as `display.customFontWeights`, together with the revision of the font
+file they were chosen for: a new font starts from its own weights. There is no weight per page or widget.
+
+Weight mapping requires support for `FontFace.variationSettings` on the device displaying the panel. Panels on iPhone,
+iPad and older Android WebViews draw the custom font at its own weights.
+
+- A variable font brings all its weights. With a single-weight file the phone draws bold itself, from that one weight.
+- Until the font has loaded, every widget keeps its own font and the theme's. Characters the font lacks use the
+  theme's font (the terminal theme's monospace) or the panel's.
+- The phone downloads the file only while a widget on a shown page uses Custom font.
+- It applies to widgets. The night clock and the panel's own overlays keep the theme's font.
+- Without an uploaded file, **Custom font** looks like the original font.

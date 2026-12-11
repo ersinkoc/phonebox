@@ -64,6 +64,14 @@ public sealed class UnixSystemTests
     }
 
     [Fact]
+    public void MacSwapComparisonAcceptsDecimalCommas()
+    {
+        const double mib = 1024 * 1024;
+        const string sample = "total = 18432,00M  used = 17545,38M  free = 886,62M  (encrypted)";
+        Assert.Null(MacSwapFailure([new(sample, true, (17545.38 * mib, 18432 * mib), sample)]));
+    }
+
+    [Fact]
     public void MacSwapComparisonRejectsMissingReads()
     {
         const string zero = "total = 0.00M used = 0.00M";
@@ -153,8 +161,8 @@ public sealed class UnixSystemTests
     {
         swap = default;
         if (string.IsNullOrWhiteSpace(text)
-            || !Regex.IsMatch(text, @"\btotal\s*=\s*\d+(?:\.\d+)?[KMGT]\b", RegexOptions.CultureInvariant)
-            || !Regex.IsMatch(text, @"\bused\s*=\s*\d+(?:\.\d+)?[KMGT]\b", RegexOptions.CultureInvariant))
+            || !Regex.IsMatch(text, @"\btotal\s*=\s*\d+(?:[.,]\d+)?[KMGT]\b", RegexOptions.CultureInvariant)
+            || !Regex.IsMatch(text, @"\bused\s*=\s*\d+(?:[.,]\d+)?[KMGT]\b", RegexOptions.CultureInvariant))
             return false;
         swap = UnixSystem.ParseMacSwap(text);
         return double.IsFinite(swap.Used) && double.IsFinite(swap.Total)

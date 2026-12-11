@@ -110,10 +110,10 @@ public static partial class UnixSystem
         if (string.IsNullOrEmpty(text)) return (0, 0);
         double Bytes(string key)
         {
-            var m = Regex.Match(text, $@"{key}\s*=\s*([\d.]+)([KMGT])", RegexOptions.CultureInvariant);
+            var m = Regex.Match(text, $@"{key}\s*=\s*(\d+(?:[.,]\d+)?)([KMGT])", RegexOptions.CultureInvariant);
             if (!m.Success) return 0;
             var unit = m.Groups[2].Value[0] switch { 'K' => 1024d, 'M' => 1024d * 1024, 'G' => 1024d * 1024 * 1024, _ => 1024d * 1024 * 1024 * 1024 };
-            return double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * unit;
+            return double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture) * unit;
         }
         var total = Bytes("total");
         return total > 0 ? (Math.Min(Bytes("used"), total), total) : (0, 0);
@@ -134,6 +134,27 @@ public static partial class UnixSystem
         if (sysctlbyname("hw.memsize", out ulong total, ref size, IntPtr.Zero, 0) == 0 && size == sizeof(ulong) && total > 0)
             return _macMemTotal = total;
         return double.TryParse(Sh.Run("sysctl", "-n", "hw.memsize")?.Trim(), out var fallback) ? fallback : 0;
+    }
+
+    /// <summary>
+    /// Seconds since the computer started, with the time it spent asleep, as uptime(1) counts them.
+    /// Environment.TickCount64 stops during sleep on macOS (CLOCK_UPTIME_RAW) and during suspend on Linux
+    /// (CLOCK_MONOTONIC), so a laptop that sleeps showed only the time it was awake: days instead of weeks.
+    /// </summary>
+    public static long UptimeSeconds()
+    {
+        // macOS: CLOCK_MONOTONIC is the time since kern.boottime and goes on while the Mac sleeps
+        if (OperatingSystem.IsMacOS())
+            return clock_gettime(6 /* CLOCK_MONOTONIC */, out var since) == 0 && since.Seconds > 0 ? since.Seconds : Environment.TickCount64 / 1000;
+        return ParseLinuxUptime(Sh.ReadFile("/proc/uptime")) ?? Environment.TickCount64 / 1000;
+    }
+
+    /// <summary>Linux: the first figure of /proc/uptime ("351735.47 234388.90"), seconds since boot with suspend.</summary>
+    internal static long? ParseLinuxUptime(string? text)
+    {
+        var first = text?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds >= 0 && seconds < long.MaxValue
+            ? (long)seconds : null;
     }
 
     public static string CpuName()
@@ -180,6 +201,10 @@ public static partial class UnixSystem
     private static extern int sysctlbyname(string name, out ulong oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
     [DllImport("/usr/lib/libSystem.dylib", SetLastError = true)]
     private static extern int sysctlbyname(string name, out XswUsage oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
+    [DllImport("/usr/lib/libSystem.dylib")] private static extern int clock_gettime(int clock, out Timespec time);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Timespec { public long Seconds, Nanoseconds; }
 
     [GeneratedRegex(@"page size of (\d+) bytes")] private static partial Regex PageSizeRe();
 }
