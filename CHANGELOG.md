@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Disconnect a phone (#1376, [braindead2408](https://github.com/braindead2408))**: Settings › System › Phones has a
+  **Disconnect** button for each phone. It asks first, then removes the phone, refuses its device id and its USB key
+  until **Allow** under **Disconnected phones**, and changes the Wi-Fi key, so other phones on Wi-Fi pair again. The
+  block on its USB key is kept across agent restarts. Phone requests now carry their device id, so the trackpad of a
+  phone app from an earlier release is refused until the app is updated.
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the

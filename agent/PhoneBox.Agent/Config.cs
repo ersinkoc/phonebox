@@ -90,6 +90,13 @@ public sealed class AgentConfig
     public ChargeConfig Charge { get; set; } = new();
     /// <summary>Per-phone settings when several phones use this agent: name, pages, home page, and screen-protection overrides.</summary>
     public List<PhoneConfig> Phones { get; set; } = [];
+    internal const int MaxBlockedPhones = 50;
+    /// <summary>Device ids (X-PhoneBox-Device) disconnected and blocked from connecting until re-allowed.</summary>
+    [JsonConverter(typeof(LenientStringListJsonConverter))]
+    public List<string> BlockedPhoneIds { get; set; } = [];
+
+    internal bool IsPhoneBlocked(string? deviceId) =>
+        !string.IsNullOrWhiteSpace(deviceId) && BlockedPhoneIds.Contains(deviceId, StringComparer.Ordinal);
     /// <summary>iCalendar feeds for the Agenda widget; the URLs are secrets and never go to the phone.</summary>
     public List<CalendarSource> Calendars { get; set; } = [];
     /// <summary>RSS and Atom feeds for the Feeds widget; like the calendars, the addresses never go to the phone.</summary>
@@ -1501,6 +1508,8 @@ public sealed partial class ConfigStore(string path)
             ? Cap(plexToken, 256) : null;
         c.IgnoredDeviceSerials = (c.IgnoredDeviceSerials ?? []).Select(s => s?.Trim())
             .OfType<string>().Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        c.BlockedPhoneIds = (c.BlockedPhoneIds ?? []).Select(s => s?.Trim())
+            .Where(PhoneRegistry.IsValidId).Cast<string>().Distinct(StringComparer.Ordinal).Take(AgentConfig.MaxBlockedPhones).ToList();
         c.Stocks = (c.Stocks ?? []).Select(StockService.NormalizeCode).OfType<string>()
             .Distinct(StringComparer.Ordinal).Take(20).ToList();
         c.WorkBuddy ??= new();
@@ -1959,7 +1968,7 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
-    private static string NewToken() =>
+    internal static string NewToken() =>
         Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Makes sure the generated Wi-Fi token is written to disk so it stays stable across restarts.</summary>
@@ -2184,6 +2193,38 @@ internal sealed class LenientStringJsonConverter : JsonConverter<string>
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+/// <summary>
+/// A list of strings that keeps its string entries and skips anything else (a hand-edited number, object or null), and
+/// reads any other value as an empty list, so one bad entry doesn't make the whole config fail to load.
+/// </summary>
+internal sealed class LenientStringListJsonConverter : JsonConverter<List<string>>
+{
+    public override bool HandleNull => true;
+
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var list = new List<string>();
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            if (reader.TokenType is JsonTokenType.StartObject) reader.Skip();
+            return list;
+        }
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) { if (reader.GetString() is { } s) list.Add(s); }
+            else if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray) reader.Skip();
+        }
+        return list;
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var s in value ?? []) writer.WriteStringValue(s);
+        writer.WriteEndArray();
+    }
 }
 
 internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>

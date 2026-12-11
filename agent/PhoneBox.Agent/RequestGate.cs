@@ -51,10 +51,22 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
     /// same ones <see cref="InvokeAsync"/> makes. A stream that stays open asks again with what its request carried, so a
     /// key that is revoked (a new Wi-Fi key, Wi-Fi turned off, a phone unplugged) ends it. Never true for the local port.
     /// </summary>
-    public bool PhoneAllowed(int port, bool isHttps, string method, PathString path, string origin, string? authorization)
+    public bool PhoneAllowed(int port, bool isHttps, string method, PathString path, string origin, string? authorization, string? deviceId)
     {
         if (!isHttps) return false;
-        if (port == usb.Port) return usb.Authorize(method, path, origin, authorization) == UsbLink.Access.Allowed;
+        var id = deviceId?.Trim();
+        if (!PhoneRegistry.IsValidId(id)) return false;
+        if (config.Get().IsPhoneBlocked(id))
+        {
+            if (port == usb.Port) usb.ForgetAuthorization(authorization, id!);
+            return false;
+        }
+        if (port == usb.Port)
+        {
+            if (usb.Authorize(method, path, origin, authorization) != UsbLink.Access.Allowed) return false;
+            usb.RememberDevice(authorization, id!);
+            return true;
+        }
         if (lanPort is { } wifi && port == wifi)
             return Lan.AuthorizeRequest(config.Get().Lan, method, path, origin, authorization, null) == Lan.LanAccess.Phone;
         return false;
@@ -117,13 +129,32 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                 return;
             }
         }
+        var deviceId = ctx.Request.Headers.TryGetValue("X-PhoneBox-Device", out var device) ? device.ToString().Trim() : null;
+        var fromPhonePort = ctx.Connection.LocalPort == usb.Port || (lanPort is { } phoneLan && ctx.Connection.LocalPort == phoneLan);
+        if (fromPhonePort)
+        {
+            if (!PhoneRegistry.IsValidId(deviceId))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+            if (config.Get().IsPhoneBlocked(deviceId))
+            {
+                if (ctx.Connection.LocalPort == usb.Port)
+                    usb.ForgetAuthorization(ctx.Request.Headers.Authorization, deviceId!);
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+            if (ctx.Connection.LocalPort == usb.Port)
+                usb.RememberDevice(ctx.Request.Headers.Authorization, deviceId!);
+        }
         // any request from the app shows the phone is there, not only a state poll: an app on the live stream polls
         // nothing, and a stream that is not yet (or no longer) open must not hide the phone from a permission prompt (#497)
         if (ctx.Request.Headers.ContainsKey("X-PhoneBox-App"))
             Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        if (ctx.Request.Headers.TryGetValue("X-PhoneBox-Device", out var device))
+        if (deviceId is not null)
         {
-            var problem = PhoneRegistry.Touch(device.ToString(), ctx.Request.Headers["X-PhoneBox-Model"].ToString(),
+            var problem = PhoneRegistry.Touch(deviceId, ctx.Request.Headers["X-PhoneBox-Model"].ToString(),
                 ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == localPort ? "local" : "Wi-Fi", ctx.Request.Headers["X-PhoneBox-WebView"].ToString(),
                 ctx.Request.Headers["X-PhoneBox-WebView-Engine"].ToString());
             if (problem is not null) log.LogWarning("WebView: {Problem}", problem);

@@ -69,6 +69,8 @@ var usbPort = UsbLink.FreeLoopbackPort();
 // a saved port in the system's ephemeral range could come back here once in a long while (it is not bound yet)
 while (usbPort == Port) usbPort = UsbLink.FreeLoopbackPort();
 var usb = new UsbLink(usbPort, Lan.Fingerprint(usbCert));
+// USB serials of disconnected phones stay refused across restarts (Allow in Settings clears them)
+usb.UseBlockedFile(Path.Combine(configDir, "blocked-usb.json"), id => configStore.Get().IsPhoneBlocked(id));
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -366,29 +368,19 @@ app.UseWebSockets();
 app.UseRouting();
 app.Use(gate.InvokeAsync);
 
-app.Map("/api/trackpad", TrackpadHandler.HandleEndpoint);
+app.Map("/api/trackpad", (HttpContext ctx, IHostApplicationLifetime life) =>
+{
+    var (port, https, method, path, origin, auth, deviceId) = (
+        ctx.Connection.LocalPort, ctx.Request.IsHttps, ctx.Request.Method, ctx.Request.Path,
+        ctx.Request.Headers.Origin.ToString(), ctx.Request.Headers.Authorization.ToString(),
+        ctx.Request.Headers["X-PhoneBox-Device"].ToString());
+    bool StillAuthorized() => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, deviceId);
+    return TrackpadHandler.HandleEndpoint(ctx, StillAuthorized, life.ApplicationStopping);
+});
 
 // ---------------------------------------------------------------- Wi-Fi pairing (local / USB only)
 // The phone calls this through the USB tunnel and stores everything it needs to connect over Wi-Fi.
-app.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) =>
-{
-    var connection = req.HttpContext.Connection;
-    if (connection.LocalPort != usb.Port ||
-        !gate.PhoneAllowed(connection.LocalPort, req.IsHttps, req.Method, req.Path, req.Headers.Origin.ToString(), req.Headers.Authorization))
-        return Results.StatusCode(StatusCodes.Status403Forbidden);
-    var lan = cfg.Get().Lan;
-    if (!lan.Enabled || lanCert is null) return Results.Json(new { enabled = false, pc = Environment.MachineName });
-    return Results.Json(new
-    {
-        enabled = true,
-        pc = Environment.MachineName,
-        port = lanCfg.Port,
-        token = lan.Token,
-        fingerprint = Lan.Fingerprint(lanCert),
-        hosts = Lan.Addresses(),
-        macs = WakeOnLan.LocalMacs(),
-    });
-});
+app.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) => PairData(req, cfg, gate, usb.Port, lanCert, lanCfg.Port));
 
 // The MAC addresses of this computer's LAN adapters: the phone keeps them to wake this PC while the agent is not running.
 app.MapGet("/api/wake/macs", () => Results.Json(new { macs = WakeOnLan.LocalMacs() }));
@@ -1258,6 +1250,11 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     // before it lets a restart, an update or Quit finish.
     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
     var ct = linked.Token;
+    var (streamPort, streamHttps, streamMethod, streamPath, streamOrigin, streamAuth, streamDeviceId) = (
+        ctx.Connection.LocalPort, ctx.Request.IsHttps, ctx.Request.Method, ctx.Request.Path,
+        ctx.Request.Headers.Origin.ToString(), ctx.Request.Headers.Authorization.ToString(),
+        ctx.Request.Headers["X-PhoneBox-Device"].ToString());
+    bool StillAuthorized() => streamPort == Port || gate.PhoneAllowed(streamPort, streamHttps, streamMethod, streamPath, streamOrigin, streamAuth, streamDeviceId);
     var isPhone = ctx.Request.Headers.ContainsKey("X-PhoneBox-App");
     var device = ctx.Request.Headers["X-PhoneBox-Device"].ToString();
     var frames = RequestGate.IsIosApp(ctx.Request.Headers) ? iosStateFrames : stateFrames;
@@ -1275,7 +1272,14 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     var poked = 0;
     void OnEmit() { try { wake.Release(); } catch (ObjectDisposedException) { } }
     // something the phone shows just changed (see StateSignal): send a state now, not at the next whole second
-    void OnPoke() { Volatile.Write(ref poked, 1); OnEmit(); }
+    void OnPoke()
+    {
+        Volatile.Write(ref poked, 1);
+        // a Disconnect (or a new Wi-Fi key) pokes: end a phone's stream at once, even one waiting in a write to a phone
+        // that stopped reading; the check between rounds alone would miss that. The local port is never cut off.
+        if (!StillAuthorized()) try { linked.Cancel(); } catch (ObjectDisposedException) { }
+        OnEmit();
+    }
     push.Emitted += OnEmit;
     StateSignal.Changed += OnPoke;
     try
@@ -1286,7 +1290,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
         var lastSpec = 0L;
         var lastState = 0L;
         var tick = 0;
-        while (!ct.IsCancellationRequested)
+        while (!ct.IsCancellationRequested && StillAuthorized())
         {
             foreach (var e in push.Since(seq)) { if (e.Reaches(device)) await Send("event", e); seq = e.Seq; }
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -1580,7 +1584,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
 {
     var c = cfg.Get();
     var seen = PhoneRegistry.All().ToDictionary(p => p.Id);
-    var ids = seen.Keys.Union(c.Phones.Select(p => p.Id));
+    var ids = seen.Keys.Union(c.Phones.Select(p => p.Id)).Where(id => !c.IsPhoneBlocked(id));
     return Results.Json(ids.Select(id => new
     {
         id,
@@ -1594,6 +1598,25 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         name = c.Phones.FirstOrDefault(p => p.Id == id)?.Name,
         pages = c.Phones.FirstOrDefault(p => p.Id == id)?.Pages,
     }).OrderByDescending(p => p.lastSeen ?? 0));
+});
+
+static IResult PhoneAccessResponse(PhoneAccess.Result r, ConfigStore cfg) => r.Status switch
+{
+    200 => Results.Json(new { ok = true, version = r.Version, blockedPhoneIds = r.BlockedPhoneIds, phones = r.Phones }),
+    409 => Results.Json(new { error = r.Error, version = cfg.VersionText }, statusCode: StatusCodes.Status409Conflict),
+    _ => Results.BadRequest(new { error = r.Error }),
+};
+
+app.MapPost("/api/phones/{id}/disconnect", (string id, HttpRequest req, ConfigStore cfg, UsbLink usbLink) =>
+{
+    long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null;
+    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: true, expected, usbLink), cfg);
+});
+
+app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore cfg, UsbLink usbLink) =>
+{
+    long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null;
+    return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
 app.MapGet("/api/art", (MediaMonitor media) =>
@@ -2091,6 +2114,30 @@ public partial class Program
     /// settings save. Taken before the icon store's own lock, never inside it (its cleanup reads the settings).
     /// </summary>
     internal static readonly Lock IconCommit = new();
+
+    internal static IResult PairData(HttpRequest req, ConfigStore cfg, RequestGate gate, int usbPort,
+        System.Security.Cryptography.X509Certificates.X509Certificate2? lanCert, int lanPort)
+    {
+        var connection = req.HttpContext.Connection;
+        // the Wi-Fi settings are read before the request is checked: a Disconnect that commits after the check must not
+        // hand this request the replacement key (a phone that is still allowed gets it on its next try)
+        var lan = cfg.Get().Lan;
+        if (connection.LocalPort != usbPort ||
+            !gate.PhoneAllowed(connection.LocalPort, req.IsHttps, req.Method, req.Path,
+                req.Headers.Origin.ToString(), req.Headers.Authorization, req.Headers["X-PhoneBox-Device"].ToString()))
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if (!lan.Enabled || lanCert is null) return Results.Json(new { enabled = false, pc = Environment.MachineName });
+        return Results.Json(new
+        {
+            enabled = true,
+            pc = Environment.MachineName,
+            port = lanPort,
+            token = lan.Token,
+            fingerprint = Lan.Fingerprint(lanCert),
+            hosts = Lan.Addresses(),
+            macs = WakeOnLan.LocalMacs(),
+        });
+    }
 
     /// <summary>
     /// POST /api/pair/claim. Wi-Fi is checked again once the body has arrived, with the settings that answer the claim:

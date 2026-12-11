@@ -1392,6 +1392,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.phones.title">Phones</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.phones.lead">Several phones (or a phone and a tablet) can use this computer at once, over USB or Wi-Fi. Give each one a name and choose the pages it shows; a phone shows all pages until you choose.</p>
         <div id="phoneList"><p class="hint" data-i18n="s.phones.empty">No phone has connected yet.</p></div>
+        <div id="blockedPhoneList" style="margin-top:12px" hidden></div>
       </div>
       <div class="card" data-status="lan.enabled" data-area="system">
         <h3 data-i18n="s.wifi.title">Wi-Fi &amp; Tailscale</h3>
@@ -1516,6 +1517,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-screen-camera.js"></script>
 <script src="../panel/locale-zz-customfont.js"></script>
 <script src="../panel/locale-zz-tab-camera.js"></script>
+<script src="../panel/locale-zz-phone-access.js"></script>
 <script src="../panel/locale-zz-high-risk-tap.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -1792,12 +1794,15 @@ function setPath(o, p, v) {
   for (const k of ks.slice(0, -1)) a = a[k] ??= {};
   a[ks.at(-1)] = v;
 }
+// true while Disconnect or Allow waits for the agent: Revert is held off meanwhile, so it cannot put back a block list
+// that the agent has already changed (a later Save would then undo the Disconnect)
+let phoneActionPending = false;
 function changed() {
   const page = cfg.pages?.[selPage];
   if (page) fitLandscapeFallbacks(page);
   const dirty = JSON.stringify(cfg) !== saved;
   $('save').disabled = !dirty;
-  $('revert').disabled = !dirty && !picsBefore.size;
+  $('revert').disabled = phoneActionPending || (!dirty && !picsBefore.size);
   $('hdr').classList.toggle('is-dirty', dirty);
   $('json').value = JSON.stringify(cfg, null, 2);
   refreshIndexStatus();
@@ -3450,11 +3455,87 @@ async function loadPhones(renderList = true) {
 setInterval(() => {
   if (stageMode === 'live' || appearancePreviewFrame?.parentElement?.hidden === false) loadPhones(false);
 }, 5000);
+async function setPhoneBlocked(id, blocked, btn) {
+  // Disconnect rotates the shared Wi-Fi key, so every other phone on Wi-Fi has to pair again
+  if (blocked && !confirm(t('s.phones.disconnectConfirm'))) return;
+  if (phoneActionPending) return;
+  phoneActionPending = true;
+  $('revert').disabled = true;
+  if (btn) btn.disabled = true;
+  try {
+    const headers = {};
+    if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+    const res = await fetch(`/api/phones/${encodeURIComponent(id)}/${blocked ? 'disconnect' : 'allow'}`, { method: 'POST', headers });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 409) {
+      toast(j.error || t('s.js.saveFirst'), true);
+      return;
+    }
+    if (!res.ok) { toast(j.error || t('s.phones.actionFailed'), true); return; }
+    if (blocked) {
+      // Disconnect rotated the shared Wi-Fi key: take on the new version only with the new key, so a later Save
+      // cannot write the old key back. If the key can't be read, reload the settings instead.
+      let token = null;
+      try {
+        const fresh = await fetch('/api/settings');
+        if (fresh.ok) token = (await fresh.json())?.lan?.token || null;
+      } catch (_) {}
+      if (!token) {
+        toast(t('s.phones.disconnected'));
+        await load({ keepView: true });
+        await loadPhones();
+        return;
+      }
+      cfg.lan = { ...(cfg.lan || {}), token };
+    }
+    if (j.version) cfgVersion = j.version;
+    cfg.blockedPhoneIds = Array.isArray(j.blockedPhoneIds) ? j.blockedPhoneIds : [];
+    if (blocked && Array.isArray(cfg.phones)) cfg.phones = cfg.phones.filter((x) => x.id !== id);
+    try {
+      const s = JSON.parse(saved);
+      s.blockedPhoneIds = cfg.blockedPhoneIds;
+      if (blocked && Array.isArray(s.phones)) s.phones = s.phones.filter((x) => x.id !== id);
+      if (blocked && cfg.lan?.token) s.lan = { ...(s.lan || {}), token: cfg.lan.token };
+      saved = JSON.stringify(s);
+    } catch (_) {}
+    changed();
+    await loadPhones();
+    loadInfo();
+    toast(t(blocked ? 's.phones.disconnected' : 's.phones.allowed'));
+  } catch (_) {
+    toast(t('s.phones.actionFailed'), true);
+  } finally {
+    phoneActionPending = false;
+    if (btn) btn.disabled = false;
+    changed();
+  }
+}
+
+function renderBlockedPhones() {
+  const blocked = cfg.blockedPhoneIds || [];
+  const box = $('blockedPhoneList');
+  if (!box) return;
+  if (!blocked.length) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren(
+    h('div', { class: 'field' },
+      h('label', {}, t('s.phones.blockedTitle')),
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        ...blocked.map((id) => h('span', { class: 'row', style: { gap: '6px', padding: '4px 8px', border: '1px solid var(--border)', borderRadius: '8px' } },
+          h('code', { style: { fontSize: '12px' } }, id),
+          h('button', { type: 'button', class: 'btn sm', onclick: (e) => setPhoneBlocked(id, false, e.currentTarget) }, t('s.phones.allow'))))),
+      h('span', { class: 'hint' }, t('s.phones.blockedHint'))));
+}
+
 function renderPhones() {
   cfg.phones ??= [];
   const ago = (ms) => { if (!ms) return tc('not seen since the agent started'); const s = (Date.now() - ms) / 1000; return s < 15 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
   const list = phonesSeen.length ? phonesSeen : [];
-  if (!list.length) { $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty'))); return; }
+  if (!list.length) {
+    $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty')));
+    renderBlockedPhones();
+    return;
+  }
   const entry = (id) => { let e = cfg.phones.find((x) => x.id === id); if (!e) { e = { id, name: '', pages: null, homePage: null, idleDimMin: null, pixelShift: null }; cfg.phones.push(e); } return e; };
   $('phoneList').replaceChildren(...list.map((ph, idx) => {
     const conf = cfg.phones.find((x) => x.id === ph.id);
@@ -3465,7 +3546,8 @@ function renderPhones() {
     return h('div', { class: 'phone-row' },
       h('div', { class: 'row' },
         h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
-        h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`)),
+        h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`),
+        h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setPhoneBlocked(ph.id, true, e.currentTarget) }, t('s.phones.disconnect'))),
       ph.webviewProblem ? h('p', { class: 'hint', style: { margin: '6px 0 0', color: 'var(--warn)' } }, icon('warn', 'm'), ph.webviewProblem) : null,
       h('label', { class: 'check', style: { marginTop: '8px' } },
         h('input', { type: 'checkbox', checked: all, onchange: (e) => { entry(ph.id).pages = e.target.checked ? null : cfg.pages.map((p) => p.id).filter(Boolean); changed(); renderPhones(); } }),
@@ -3517,6 +3599,7 @@ function renderPhones() {
             h('option', { value: 'true', selected: conf?.pixelShift === true }, t('s.phones.on')),
             h('option', { value: 'false', selected: conf?.pixelShift === false }, t('s.phones.off'))))));
   }));
+  renderBlockedPhones();
 }
 
 // ---------------------------------------------------------------- import / export
@@ -6351,7 +6434,7 @@ async function doSave() {
 
 $('save').onclick = save;
 // one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
-$('revert').onclick = () => queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
+$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
