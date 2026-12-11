@@ -373,8 +373,13 @@ W.exchange = {
             if (base === 'USD') data = legacy.data;
             else {
               const rates = {};
+              // A widget that lists neither USD nor a central-bank currency cached no USD quote. Its pairs are all
+              // between the base and the ordinary currencies, so the base stands in for USD: the ratios between them,
+              // which are all the rows show, come out the same. Nothing USD-relative is made up for any other case.
+              const baseBridge = !currencies.includes('USD') && ordinary.length === required.length;
               for (const date of Object.keys(legacyRates).sort()) {
-                const usdPerBase = Number(legacyRates[date]?.USD);
+                const quoted = Number(legacyRates[date]?.USD);
+                const usdPerBase = Number.isFinite(quoted) && quoted > 0 ? quoted : baseBridge ? 1 : NaN;
                 if (!Number.isFinite(usdPerBase) || usdPerBase <= 0) continue;
                 const dayRates = {};
                 for (const currency of ordinary) {

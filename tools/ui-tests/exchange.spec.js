@@ -415,6 +415,28 @@ test('offline upgrade falls back to the legacy base-currency cache without chang
   await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.8500');
 });
 
+test('offline upgrade keeps a legacy cache that has no USD quote', async ({ page }) => {
+  const config = JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [],
+    pages: [{ id: 'legacy-gbp-cache', title: 'Exchange', widgets: [
+      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6, options: { base: 'EUR', symbols: ['GBP'] } },
+    ] }],
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem('cfg', value);
+    localStorage.setItem('pb-demo-config', value);
+    localStorage.setItem('nc:fx:EUR:GBP', JSON.stringify({
+      at: Date.now() - 2 * 60 * 60_000,
+      data: { rates: { '2026-11-12': { GBP: 0.84 }, '2026-11-13': { GBP: 0.85 } } },
+    }));
+  }, config);
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({ status: 503, body: 'offline' }));
+  await page.goto('/panel/');
+  const rows = page.locator('[data-id="legacy-gbp-cache"] .fx-i');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'GBP' }).locator('.fx-v')).toHaveText('0.8500');
+});
+
 test('TRM history refreshes after one hour instead of remaining cached for the whole day', async ({ page }) => {
   const config = JSON.stringify({
     night: { enabled: false }, rules: [], shortcuts: [],
