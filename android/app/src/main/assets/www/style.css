@@ -1276,16 +1276,27 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cam-cap { position: absolute; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .html-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
-.w-batteries { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.w-batteries { padding: 6px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-batteries .w-title { color: #4ade80; }
-.bt-list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; }
-.bt-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(40px, 30%) 46px; align-items: center; gap: 8px; font-size: 14px; flex-shrink: 0; }
-.bt-ico { font-size: 17px; text-align: center; }
+.bt-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-x pan-y; overscroll-behavior-y: contain; scrollbar-width: thin; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; }
+.bt-list.has-charging { --bt-charge-width: calc(1em + 2px); }
+.bt-row {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(24px, 1fr) calc(3ch + .8em + var(--bt-charge-width, 0px));
+  align-items: center; gap: 5px; font-size: 14px; flex-shrink: 0;
+}
+.bt-ico { font-size: 17px; text-align: center; line-height: 1; }
 .bt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bt-bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .bt-bar i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--c); border-radius: 4px; }
-.bt-pct { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.bt-pct { display: flex; align-items: center; justify-content: flex-end; gap: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
 .bt-row.low .bt-pct { color: #fca5a5; }
+@container (max-height: 44px) {
+  .w-batteries > .w-title { font-size: 10px; line-height: 1.1; }
+  .bt-row { font-size: 12px; line-height: 1.2; }
+  .bt-ico { font-size: 14px; }
+  .bt-bar { height: 5px; }
+  .bt-pct { font-size: inherit; }
+}
 .w-obs { padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; }
 .obs-top { display: flex; gap: 6px; }
 .obs-pill { flex: 1; display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .07); min-width: 0; }
