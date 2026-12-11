@@ -1373,6 +1373,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   },
   "fa": {
     "strings": {
+      "w.bambu.cameraAuth": "چاپگر کد دسترسی را برای دوربین نپذیرفت. آن را روی صفحه چاپگر بررسی کنید.",
+      "w.bambu.cameraLiveview": "دوربین چاپگر خاموش است. LAN Mode Liveview را روی چاپگر روشن کنید (Settings › Network).",
       "s.bambu.title": "چاپگرهای Bambu Lab",
       "s.bambu.enable": "اتصال به چاپگرهای Bambu Lab (برای ویجت چاپگر Bambu Lab)",
       "s.bambu.hint": "ایجنت گزارش هر چاپگر را از طریق شبکه محلی شما می‌خواند. هرگز چاپی را شروع، متوقف یا تغییر نمی‌دهد و چیزی به ابر Bambu فرستاده نمی‌شود. نشانی IP، شماره سریال و کد دسترسی LAN را از صفحه چاپگر وارد کنید و «آزمایش» را بزنید تا گواهی چاپگر سنجاق شود. کد دسترسی هرگز به گوشی نمی‌رسد. ببینید: docs/BAMBU.md.",
@@ -1415,6 +1417,9 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.err.other": "اتصال ناموفق بود. در میان‌افزارهای جدید، حالت LAN Only و Developer Mode را روشن کنید."
     },
     "catalog": {
+      "No camera": "بدون دوربین",
+      "A picture now and then": "هر از گاهی یک تصویر",
+      "Live pictures": "تصویر زنده",
       "Bambu Lab printer": "چاپگر Bambu Lab",
       "Bambu Lab printers on your network: progress, time left and finish time, layer and temperatures. Set them up in Settings › General › Bambu Lab printers (see docs/BAMBU.md).": "چاپگرهای Bambu Lab در شبکه شما: پیشرفت، زمان باقی‌مانده و زمان پایان، لایه و دماها. آن‌ها را در تنظیمات › عمومی › چاپگرهای Bambu Lab تنظیم کنید (ببینید docs/BAMBU.md).",
       "Printer name (empty = all printers)": "نام چاپگر (خالی = همه چاپگرها)",

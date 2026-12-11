@@ -846,6 +846,43 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "any account (or: work|home)": "أي حساب (أو: عمل|منزل)"
     }
   },
+  "fa": {
+    "strings": {
+      "s.mail.title": "ایمیل",
+      "s.mail.enable": "شمارش ایمیل‌های خوانده‌نشده (برای ویجت ایمیل و قاعده «ایمیل خوانده‌نشده هست»)",
+      "s.mail.hint": "فقط شمارش: ایجنت با TLS وارد هر حساب IMAP می‌شود و از سرور می‌پرسد در هر پوشه چند پیام خوانده‌نشده هست، فقط تا وقتی یک ویجت ایمیل یا قاعده‌ای فعال از آن حساب استفاده می‌کند. هرگز پوشه‌ای را باز نمی‌کند، پیامی را نمی‌خواند و چیزی را خوانده‌شده علامت نمی‌زند. برای Gmail و بیشتر سرویس‌دهنده‌ها یک گذرواژه برنامه بسازید. سرور، نام کاربری و گذرواژه روی همین رایانه می‌مانند و هرگز به گوشی یا گزارش‌ها نمی‌رسند؛ گذرواژه فقط‌نوشتنی است. docs/MAIL.md را ببینید.",
+      "s.mail.every": "شمارش هر (ثانیه، دست‌کم ۶۰)",
+      "s.mail.add": "＋ افزودن حساب",
+      "s.mail.name": "نام",
+      "s.mail.host": "سرور IMAP",
+      "s.mail.username": "نام کاربری",
+      "s.mail.password": "گذرواژه (گذرواژه برنامه)",
+      "s.mail.folders": "پوشه‌ها (جداشده با ویرگول؛ اگر خالی باشد INBOX)",
+      "s.mail.startTls": "STARTTLS (درگاه 143)",
+      "s.mail.removePassword": "حذف گذرواژه ذخیره‌شده",
+      "s.mail.testOk": "وارد شد: {n} خوانده‌نشده",
+      "w.mail.turnOn": "ایمیل را در تنظیمات › عمومی روشن کنید",
+      "w.mail.none": "حسابی نیست. آن‌ها را در تنظیمات › عمومی › ایمیل اضافه کنید",
+      "w.mail.notUsed": "شمرده نمی‌شود",
+      "w.mail.unread": "{n} خوانده‌نشده",
+      "w.mail.err.auth": "ورود رد شد",
+      "w.mail.err.tls": "اتصال امن برقرار نشد",
+      "w.mail.err.network": "سرور در دسترس نیست",
+      "w.mail.err.folder": "پوشه پیدا نشد",
+      "w.mail.err.other": "ناموفق",
+      "w.mail.title": "ایمیل",
+      "w.mail.noMatch": "هیچ حسابی نام‌های تنظیم‌شده در این ویجت را ندارد",
+      "s.mail.retype": "اتصال تغییر کرد: گذرواژه را دوباره وارد کنید"
+    },
+    "catalog": {
+      "Mail": "ایمیل",
+      "Unread mail in your IMAP accounts: a count for each account and folder, read by the computer without opening or marking anything (counts only; set the accounts up in Settings › General › Mail, see docs/MAIL.md).": "ایمیل‌های خوانده‌نشده در حساب‌های IMAP شما: یک شمارش برای هر حساب و پوشه، که رایانه بدون باز کردن یا علامت زدن چیزی می‌خواند (فقط شمارش؛ حساب‌ها را در تنظیمات › عمومی › ایمیل تنظیم کنید، docs/MAIL.md را ببینید).",
+      "Accounts to show, by name, separated by commas (empty = all)": "حساب‌های قابل نمایش، با نام، جداشده با ویرگول (خالی = همه)",
+      "Show each folder's count": "نمایش شمارش هر پوشه",
+      "there is unread mail": "ایمیل خوانده‌نشده هست",
+      "any account (or: work|home)": "هر حسابی (یا: work|home)"
+    }
+  },
   "zh-Hant": {
     "strings": {
       "s.mail.title": "郵件",

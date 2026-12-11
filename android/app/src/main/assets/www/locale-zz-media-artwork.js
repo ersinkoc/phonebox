@@ -148,6 +148,13 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.mediaArt.hint": "اسمح لـ PhoneBox بجلب الأغلفة التي يحددها المشغّل من هذا الخادم. أدخل البروتوكول واسم المضيف والمنفذ. اترك الحقل فارغًا للسماح بمصادر HTTP(S) العامة فقط."
     }
   },
+  "fa": {
+    "strings": {
+      "s.mediaArt.title": "تصویر آهنگ در حال پخش",
+      "s.mediaArt.origin": "سرور مورد اعتماد تصویر",
+      "s.mediaArt.hint": "به PhoneBox اجازه می‌دهد تصویری را که پخش‌کننده شما گزارش می‌کند از این سرور بگیرد. طرح (scheme)، میزبان و درگاه آن را وارد کنید. برای اجازه دادن فقط به منابع عمومی HTTP(S) خالی بگذارید."
+    }
+  },
   "zh-Hant": {
     "strings": {
       "s.mediaArt.title": "目前播放的封面",

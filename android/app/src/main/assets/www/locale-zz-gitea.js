@@ -371,6 +371,22 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Review requests, your pull requests with CI and unread notifications from your own Gitea server (read-only; needs a server address and an access token, see docs/GITEA.md).": "طلبات مراجعة، وطلبات السحب مع CI، والإشعارات غير المقروءة من خادم Gitea الخاص بك (قراءة فقط؛ يحتاج عنوان خادم ورمز وصول، راجع docs/GITEA.md)."
     }
   },
+  "fa": {
+    "strings": {
+      "s.gitea.title": "Gitea",
+      "s.gitea.enable": "اتصال Gitea (برای ویجت Gitea)",
+      "s.gitea.hint": "فقط‌خواندنی: ایجنت هر ۵ دقیقه درخواست‌های ادغام شما را می‌خواند، فقط تا وقتی ویجت Gitea روی یک صفحه فعال است، و هرگز چیزی را تغییر نمی‌دهد. نشانی سرور و یک توکن دسترسی را بچسبانید: توکن فقط‌نوشتنی است، روی همین رایانه می‌ماند و فقط به همان سرور می‌رود، هرگز به گوشی یا گزارش‌ها. راهنمای گام‌به‌گام: docs/GITEA.md.",
+      "s.gitea.host": "نشانی سرور",
+      "s.gitea.token": "توکن دسترسی",
+      "s.gitea.removeToken": "حذف توکن ذخیره‌شده",
+      "w.gitea.title": "Gitea",
+      "w.gitea.turnOn": "Gitea را در تنظیمات › عمومی روشن کنید"
+    },
+    "catalog": {
+      "Gitea": "Gitea",
+      "Review requests, your pull requests with CI and unread notifications from your own Gitea server (read-only; needs a server address and an access token, see docs/GITEA.md).": "درخواست‌های بازبینی، درخواست‌های ادغام شما با وضعیت CI و اعلان‌های خوانده‌نشده از سرور Gitea خودتان (فقط‌خواندنی؛ به نشانی سرور و توکن دسترسی نیاز دارد، docs/GITEA.md را ببینید)."
+    }
+  },
   "zh-Hant": {
     "strings": {
       "s.gitea.title": "Gitea",

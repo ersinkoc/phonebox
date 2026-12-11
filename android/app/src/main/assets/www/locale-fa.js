@@ -2,6 +2,17 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "fa": {
     "strings": {
+      "s.zcode.sessions": "نمایش نشست‌های zcode",
+      "s.zcode.shareSessionTitles": "نمایش عنوان نشست‌های zcode روی گوشی (zcode برای هر نشست عنوان می‌نویسد)",
+      "s.minimaxCode.sessions": "نمایش نشست‌های MiniMax Code",
+      "s.minimaxCode.shareSessionTitles": "نمایش عنوان نشست‌های MiniMax Code روی گوشی (MiniMax Code برای هر نشست عنوان می‌نویسد)",
+      "s.commandCode.title": "نشست‌های Command Code",
+      "s.commandCode.hint": "نشست‌های اخیر Command Code را روی ویجت نشست‌های هوش مصنوعی نشان می‌دهد (به‌صورت پیش‌فرض خاموش). Command Code فایل‌های نشست خود را در ‎~/.commandcode/projects نگه می‌دارد. فقط شناسه نشست، پوشه کاری، وضعیت و زمان‌ها نگه داشته می‌شوند؛ پرامپت‌ها، پاسخ‌ها و آرگومان‌های ابزار هرگز نمایش داده، ذخیره یا ارسال نمی‌شوند.",
+      "s.commandCode.sessions": "نمایش نشست‌های Command Code",
+      "s.commandCode.shareSessionTitles": "نمایش عنوان نشست‌های Command Code روی گوشی (Command Code برای هر نشست عنوان می‌نویسد)",
+      "s.hermes.title": "Hermes",
+      "s.hermes.sessions": "نمایش نشست‌های Hermes",
+      "s.hermes.shareSessionTitles": "نمایش عنوان نشست‌های Hermes روی گوشی (Hermes برای هر نشست عنوان می‌نویسد)",
       "s.ap.widgetSettingsTab": "تنظیمات",
       "s.ap.widgetAppearanceTab": "ظاهر",
       "s.ap.useGlobalFill": "استفاده از شفافیت سراسری ویجت",

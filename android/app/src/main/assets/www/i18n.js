@@ -17561,6 +17561,7 @@
     hi: ['MiniMax (डिफ़ॉल्ट रूप से बंद) को API कुंजी चाहिए: platform.minimax.io (Token Plan) पर बनाकर नीचे चिपकाएँ, या MINIMAX_API_KEY एनवायरनमेंट वेरिएबल सेट करें। कुंजी केवल लिखी जा सकती है: यह पेज उसे फिर कभी नहीं दिखाता। PhoneBox minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) से केवल तब पूछता है जब कोई सक्षम पेज MiniMax कोटा दिखा रहा हो, और कुंजी कभी फ़ोन या लॉग में नहीं भेजता।', 'MiniMax API कुंजी', 'सहेजी गई कुंजी हटाएँ'],
     cs: ['MiniMax (ve výchozím stavu vypnutá) potřebuje klíč API: vytvořte ho na platform.minimax.io (Token Plan) a vložte níže, nebo nastavte proměnnou prostředí MINIMAX_API_KEY. Klíč lze jen zapsat: tato stránka ho už nikdy nezobrazí. PhoneBox se minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) ptá jen tehdy, když aktivní stránka zobrazuje kvóty MiniMax, a klíč nikdy neposílá do telefonu ani do protokolu.', 'Klíč API MiniMax', 'Odebrat uložený klíč'],
     ar: ['يحتاج MiniMax (متوقف افتراضيًا) إلى مفتاح API: أنشئ مفتاحًا من platform.minimax.io (Token Plan) والصقه أدناه، أو عيّن متغير البيئة MINIMAX_API_KEY. المفتاح للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. لا يتصل PhoneBox بـ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) إلا عندما تعرض صفحة مفعّلة حصص MiniMax، ولا يرسل المفتاح إلى الهاتف أو السجل أبدًا.', 'مفتاح API لـ MiniMax', 'إزالة المفتاح المحفوظ'],
+    fa: ['MiniMax (به‌صورت پیش‌فرض خاموش) به کلید اشتراک Token Plan نیاز دارد (کلید API پرداخت به‌ازای مصرف پذیرفته نمی‌شود): آن را در platform.minimax.io بسازید و در زیر بچسبانید، یا متغیر محیطی MINIMAX_API_KEY را تنظیم کنید (برای سایت چین MINIMAX_CN_API_KEY). کلید فقط‌نوشتنی است: این صفحه دیگر آن را نشان نمی‌دهد. PhoneBox فقط وقتی یک صفحه فعال سهمیه‌های MiniMax را نشان می‌دهد از minimax.io (برای کلید چین از minimaxi.com) می‌پرسد، و هرگز کلید را به گوشی یا گزارش‌ها نمی‌فرستد.', 'کلید API برای MiniMax', 'حذف کلید ذخیره‌شده'],
     'zh-Hant': ['MiniMax（預設關閉）需要 API 金鑰：在 platform.minimax.io (Token Plan) 建立後貼到下方，或設定環境變數 MINIMAX_API_KEY。金鑰只能寫入：此頁面不會再顯示它。PhoneBox 只在已啟用的頁面顯示 MiniMax 配額時才查詢 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且絕不會把金鑰傳送到手機或寫入記錄檔。', 'MiniMax API 金鑰', '移除已儲存的金鑰'],
   };
 
@@ -17645,6 +17646,7 @@
     hi: ['नेटवर्क गति की इकाई', 'बाइट प्रति सेकंड', 'बिट प्रति सेकंड'],
     cs: ['Jednotka rychlosti sítě', 'Bajty za sekundu', 'Bity za sekundu'],
     ar: ['وحدة سرعة الشبكة', 'بايت في الثانية', 'بت في الثانية'],
+    fa: ['واحد سرعت شبکه', 'بایت بر ثانیه', 'بیت بر ثانیه'],
     'zh-Hant': ['網路速度單位', '位元組／秒', '位元／秒'],
   };
   for (const [lang, [label, bytes, bits]] of Object.entries(networkSpeedUnits)) {
@@ -17678,6 +17680,7 @@
     hi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
     cs: ['Kbps', 'Mbps', 'Gbps', 'bps'],
     ar: ['Kbit/ث', 'Mbit/ث', 'Gbit/ث', 'bit/ث'],
+    fa: ['Kbps', 'Mbps', 'Gbps', 'bps'],
     'zh-Hant': ['Kbps', 'Mbps', 'Gbps', 'bps'],
   };
   for (const [lang, [kilo, mega, giga, bit]] of Object.entries(networkBitUnits)) {
@@ -17876,6 +17879,7 @@
     'hi': 'Cline (डिफ़ॉल्ट रूप से बंद) इस कंप्यूटर पर Cline CLI के साइन-इन (cline auth) का उपयोग करता है। PhoneBox उस टोकन को ताज़ा किए बिना पढ़ता है, और api.cline.bot से तभी पूछता है जब कोई सक्षम पेज Cline कोटा दिखा रहा हो।',
     'cs': 'Cline (ve výchozím stavu vypnutý) používá přihlášení Cline CLI na tomto počítači (cline auth). PhoneBox ten token čte, ale neobnovuje, a ptá se api.cline.bot jen tehdy, když aktivní stránka zobrazuje kvóty Cline.',
     'ar': 'يستخدم Cline (متوقف افتراضيًا) تسجيل دخول Cline CLI على هذا الجهاز (cline auth). يقرأ PhoneBox هذا الرمز دون تجديده، ولا يتصل بـ api.cline.bot إلا عندما تعرض صفحة مفعّلة حصص Cline.',
+    'fa': 'Cline (به‌صورت پیش‌فرض خاموش) از ورود Cline CLI روی همین رایانه استفاده می‌کند (cline auth). PhoneBox آن توکن را بدون تازه‌سازی می‌خواند، و فقط وقتی یک صفحه فعال سهمیه‌های Cline را نشان می‌دهد از api.cline.bot می‌پرسد.',
     'zh-Hant': 'Cline（預設關閉）使用本機上的 Cline CLI 登入（cline auth）。PhoneBox 會讀取該權杖但不更新它，並且只在已啟用的頁面顯示 Cline 配額時才查詢 api.cline.bot。',
   };
 
