@@ -70,6 +70,14 @@
   members or links; **Open cards on the PC** (off by default, checked for the widget that asks) opens a card in the
   computer's browser by its id. See
   docs/TRELLO.md (#980, [Varucard](https://github.com/Varucard)).
+- **Mail** widget (Web & data) and a **there is unread mail** rule: the unread count of each IMAP account and folder
+  (INBOX by default), set up in **Settings › General › Mail** with an app password that is write-only. Counts only: the
+  agent signs in over TLS (always validated; STARTTLS must succeed) and asks `STATUS … (UNSEEN)`, which never opens a
+  folder, so nothing is marked read and no message, header or body is read. It counts every 2 minutes by default (never
+  less than 1), only while a widget or an enabled rule uses the account, and stops asking after the server refuses the
+  password until the account changes. The phone gets account and folder names and counts, never the server, the user
+  name or the password. Built on MailKitLite 4.18.1 (MIT), which adds about 1.9 MB to the agent. See docs/MAIL.md
+  (#981, [Varucard](https://github.com/Varucard)).
 - **Wallpaper crop (#1399, #1400, [Rontaro](https://github.com/Rontaro))**: click the wallpaper's thumbnail in
   **Settings › Display** to choose which part of the picture is shown and how far it is zoomed, like a page's own
   picture; the crop dialog now frames a blurred picture the way the panel does, and a malformed crop value in

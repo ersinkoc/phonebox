@@ -902,6 +902,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
       </div>
 
+      <div class="card" data-status="mail.enabled" data-area="connections" id="mailCard">
+        <h3 data-i18n="s.mail.title">Mail</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mail.enabled" aria-labelledby="mailEnabledLabel"><span></span></label> <span id="mailEnabledLabel" data-i18n="s.mail.enable">Count unread mail (for the Mail widget and the "there is unread mail" rule)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.mail.hint">Counts only: the agent signs in to each IMAP account over TLS and asks the server how many messages are unread in each folder, only while a Mail widget or an enabled rule uses the account. It never opens a folder, reads a message or marks anything read. For Gmail and most providers, make an app password. The server, the user name and the password stay on this computer and never reach the phone or the log; the password is write-only. See docs/MAIL.md.</p>
+        <div class="field" style="max-width:220px"><label for="mailEvery" data-i18n="s.mail.every">Count every (seconds, at least 60)</label><input id="mailEvery" type="number" min="60" max="3600" data-bind="mail.everySec" data-type="int"></div>
+        <div id="mailAccounts"></div>
+        <button class="btn sm" id="mailAdd" data-i18n="s.mail.add">＋ Add an account</button>
+      </div>
+
       <div class="card" data-status="klipper.enabled" data-area="connections" id="klipperCard">
         <h3 data-i18n="s.klipper.title">Klipper printers</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="klipper.enabled" aria-labelledby="klipperEnabledLabel"><span></span></label> <span id="klipperEnabledLabel" data-i18n="s.klipper.enable">Read Klipper printers (for the Klipper printer widget)</span></div>
@@ -1512,6 +1521,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
 <script src="../panel/locale-zz-trello.js"></script>
+<script src="../panel/locale-zz-mail.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
@@ -4060,6 +4070,75 @@ async function renderSlackScopes() {
 setInterval(renderSlackScopes, 10000);
 // Klipper printers: one row per printer. The API key is write-only like the MQTT password ("apiKeySet" instead); Test asks
 // Moonraker's /server/info once, at the address typed in the row
+// Mail accounts: one row per account, as the Klipper printers. The password is write-only ("passwordSet" instead); Test
+// signs in once with the account typed in the row and counts its folders
+const MAIL_MAX = 4;
+// the agent keeps a saved password only for the server, port, STARTTLS and user name it was saved with
+const mailId = (a) => JSON.stringify([String(a.host ?? '').trim().toLowerCase(), Number(a.port) || (a.startTls ? 143 : 993), !!a.startTls, String(a.username ?? '').trim()]);
+// the connections that have a saved password, as the agent last sent them: taken in load() before the first render, apart
+// from the dirty-check baseline, and kept across Apply JSON and Revert (which make the form's rows anew)
+let mailSaved = new Set();
+const mailSavedIds = () => mailSaved;
+const takeMailSaved = (c) => { mailSaved = new Set((c?.mail?.accounts || []).filter((s) => s?.passwordSet).map(mailId)); };
+const mailError = (kind) => t('w.mail.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'tls', 'folder'].includes(kind) ? kind : 'other'));
+function renderMail() {
+  const rows = cfg.mail.accounts ??= [];
+  $('mailAccounts').replaceChildren(...rows.map((a, i) => {
+    let testRun = 0;
+    // a saved password is kept only while the connection is one it was saved with: otherwise it has to be typed again
+    const kept = () => !!a.passwordSet && a.password !== '' && mailSavedIds().has(mailId(a));
+    const showKept = () => {
+      password.placeholder = kept() ? '••••••••' : t('s.mail.password');
+      if (removePassword) removePassword.hidden = !kept();
+      retype.hidden = !(a.passwordSet && a.password !== '' && !kept() && !a.password);
+    };
+    const edited = () => { testRun++; state.textContent = ''; showKept(); };
+    // drop: characters the field cannot hold (a name's "," and "|" separate names in a widget's and a rule's list)
+    const text = (key, label, flex, max, drop) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
+      oninput: (e) => { if (drop && drop.test(e.target.value)) e.target.value = e.target.value.replace(drop, ''); a[key] = e.target.value; edited(); changed(); } });
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: a.port ?? 993, placeholder: '993', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { a.port = Number(e.target.value) || (a.startTls ? 143 : 993); edited(); changed(); } });
+    const startTls = h('label', { class: 'row', style: { gap: '6px', alignItems: 'center' } },
+      h('input', { type: 'checkbox', checked: !!a.startTls, onchange: (e) => { a.startTls = e.target.checked; if (e.target.checked && (a.port ?? 993) === 993) { a.port = 143; port.value = 143; } else if (!e.target.checked && a.port === 143) { a.port = 993; port.value = 993; } edited(); changed(); } }),
+      h('span', {}, t('s.mail.startTls')));
+    // the saved password is never sent back: left out, the agent keeps it; "" (Remove the saved password) removes it
+    const saved = !!a.passwordSet && a.password !== '';
+    if (a.passwordSet && a.password === '') markRemoving(a);
+    const password = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 256, value: typeof a.password === 'string' ? a.password : '',
+      placeholder: saved ? '••••••••' : t('s.mail.password'), 'aria-label': t('s.mail.password'), style: { flex: '1 1 160px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) a.password = e.target.value; else if (a.passwordSet && a.removing) a.password = ''; else delete a.password; edited(); changed(); } });
+    const removePassword = saved ? h('button', { class: 'btn sm', onclick: () => { markRemoving(a); a.password = ''; renderMail(); changed(); } }, t('s.mail.removePassword')) : null;
+    const state = h('span', { class: 'hint mail-state', role: 'status' });
+    const retype = h('span', { class: 'hint mail-retype', hidden: true }, t('s.mail.retype'));
+    const runTest = async () => {
+      const run = ++testRun; // only the latest test of this row writes its answer
+      state.textContent = t('panel.connecting');
+      let answer;
+      try {
+        const { passwordSet, ...sent } = a; // a typed password goes along; otherwise the agent uses the stored one for this account
+        const r = await (await fetch('/api/mail/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        answer = r.ok ? t('s.mail.testOk', { n: (r.folders || []).reduce((n, f) => n + (f.unread || 0), 0) }) : mailError(r.errorKind);
+      } catch (_) { answer = mailError('other'); }
+      if (run === testRun) state.textContent = answer;
+    };
+    const row = h('div', { class: 'ha-row mail-account' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.mail.name'), '1 1 110px', 40, /[,|]/g), text('host', t('s.mail.host'), '1 1 160px', 253), port,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMail(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } }, text('username', t('s.mail.username'), '1 1 160px', 320), password, text('folders', t('s.mail.folders'), '1 1 160px', 400)),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, startTls, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removePassword, retype, state));
+    showKept();
+    return row;
+  }));
+  $('mailAdd').disabled = rows.length >= MAIL_MAX;
+}
+$('mailAdd').onclick = () => {
+  const rows = cfg.mail.accounts ??= [];
+  if (rows.length >= MAIL_MAX) return;
+  rows.push({ name: '', host: '', port: 993, username: '' });
+  renderMail();
+  $('mailAccounts').querySelector('.mail-account:last-child input')?.focus();
+  changed();
+};
 const KLIPPER_MAX = 4;
 const klipperError = (kind) => t('w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other'));
 const klipperTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
@@ -4826,6 +4905,7 @@ const TRIGGERS = {
   'ping-high': { label: 'the network is slow', value: 'ms (or unreachable)', def: 150 },
   'website-down': { label: 'a website is down', match: 'any site (or: home|blog)' },
   'trello-due': { label: 'a Trello card is due (today or overdue)', match: 'any board (or: work|home)' },
+  'mail-unread': { label: 'there is unread mail', match: 'any account (or: work|home)' },
   always: { label: 'always (use the days and hours below)' },
 };
 const ACTIONS = { goto: 'show the page', notify: 'show a notification', push: 'push a value', shortcut: 'run a shortcut', night: 'show the night screen' };
@@ -6194,6 +6274,7 @@ function bindForm() {
   renderBambu();
   renderOctoPrint();
   renderWebsites();
+  renderMail();
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
@@ -6381,6 +6462,7 @@ function fillDefaults() {
   cfg.ollama ??= {};
   cfg.zai ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
+  cfg.mail ??= { enabled: false, everySec: 120, accounts: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
@@ -6400,6 +6482,7 @@ async function load({ keepView = false } = {}) {
   const res = await fetch('/api/settings');
   cfgVersion = res.headers.get('X-Config-Version');
   cfg = await res.json();
+  takeMailSaved(cfg); // before the Mail rows are drawn
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them

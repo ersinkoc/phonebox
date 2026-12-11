@@ -1,7 +1,8 @@
 PhoneBox agent: third-party software
 
-The release agent is self-contained: it includes the .NET runtime and ASP.NET Core, QRCoder, MQTTnet, and on Windows also
-Windows Forms, the C#/WinRT projection (WinRT.Runtime, Microsoft.Windows.SDK.NET) and NAudio.
+The release agent is self-contained: it includes the .NET runtime and ASP.NET Core, QRCoder, MQTTnet, MailKitLite and
+MimeKitLite, and on Windows also Windows Forms, the C#/WinRT projection (WinRT.Runtime, Microsoft.Windows.SDK.NET) and
+NAudio.
 
 .NET runtime, ASP.NET Core, Windows Forms, C#/WinRT
 https://github.com/dotnet/runtime  https://github.com/dotnet/aspnetcore  https://github.com/dotnet/winforms
@@ -20,6 +21,20 @@ MIT License, Copyright (c) 2013-2025 Raffael Herrmann; Copyright (c) 2024-2025 S
 
 MQTTnet 5.2.0.1603
 https://github.com/dotnet/MQTTnet
+MIT License, Copyright (c) .NET Foundation and Contributors
+(the same MIT terms as below)
+
+--------------------------------------------------------------------------------
+
+MailKitLite 4.18.1
+https://github.com/jstedfast/MailKit
+MIT License, Copyright (c) .NET Foundation and Contributors
+(the same MIT terms as below)
+
+--------------------------------------------------------------------------------
+
+MimeKitLite 4.18.1 (a dependency of MailKitLite)
+https://github.com/jstedfast/MimeKit
 MIT License, Copyright (c) .NET Foundation and Contributors
 (the same MIT terms as below)
 
