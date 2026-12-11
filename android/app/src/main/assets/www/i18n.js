@@ -17534,6 +17534,8 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.zaiHint': hint, 's.quotas.zaiKey': key, 's.quotas.zaiRemoveKey': removeKey });
     CATALOG[lang] = { ...CATALOG[lang], 'Z.ai': 'Z.ai' };
   }
+  // OpenCode in the widgets' Providers lists (#1613): a product name, the same in every language.
+  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = { ...CATALOG[lang], OpenCode: 'OpenCode' };
 
   // MiniMax quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
