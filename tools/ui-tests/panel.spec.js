@@ -416,12 +416,14 @@ test('a high-risk prompt needs a second tap on Allow, and Always asks twice too'
 
 test('turning off confirmHighRiskSecondTap allows high-risk Allow on the first tap', async ({ page }) => {
   await page.goto('/panel/');
-  await expect(page.locator('.w').first()).toBeVisible();
-  // the setting rides on display; off removes only the second tap (#1379)
-  await page.evaluate(async () => {
-    const { cfg } = await import('/panel/main.js');
-    cfg.display = { ...cfg.display, confirmHighRiskSecondTap: false };
+  // the setting rides on display; off removes only the second tap (#1379). It goes into the demo's saved config and
+  // the page loads again, so a config read that finishes late cannot bring the default back.
+  await page.evaluate(() => {
+    const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || '{}');
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, display: { ...(cfg.display || {}), confirmHighRiskSecondTap: false } }));
   });
+  await page.reload();
+  await expect(page.locator('.w').first()).toBeVisible();
   const prompt = page.locator('#approval');
   await page.evaluate(() => window.PhoneBoxDemo.ask({
     tool: 'Write a file', detail: 'src/config/quota.json\n\n{ "weeklyCap": 10_000 }',
