@@ -1279,6 +1279,10 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .w.cam { padding: 0; overflow: hidden; background: #000; }
 .cam-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; visibility: hidden; }
 .cam-img.on { visibility: visible; }
+/* Tap to enlarge (#1628): one camera over the whole page, under the night screen and the permission prompt */
+.w.cam.cam-tap { cursor: zoom-in; }
+.cam-big { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: #000; cursor: zoom-out; }
+.cam-big .cam-img { object-fit: contain !important; }
 .cam-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .cam-note[hidden] { display: none; }
 /* the computer's screen is on show (#1131): a sign above the picture, never hidden by the caption */
