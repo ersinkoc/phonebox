@@ -23,7 +23,8 @@ public static class WidgetFeedProxy
     };
 
     // The central-bank rate sources answer slowly (their histories take several seconds to build); every other feed
-    // keeps the 10 s limit. The panel's own wait (20 s) stays above the longer one.
+    // keeps the 10 s limit. The longer one stays under the phone's USB wait: the panel asks for 20 s, and the app gives
+    // USB that minus 4 s (AgentLink.usbReadTimeout), so a source still answering at 15 s reaches the phone over USB too.
     private static readonly HashSet<string> SlowHosts = new(StringComparer.OrdinalIgnoreCase)
     {
         "www.cbr.ru",
@@ -32,7 +33,7 @@ public static class WidgetFeedProxy
     };
 
     internal static TimeSpan TimeoutFor(Uri target) =>
-        TimeSpan.FromSeconds(SlowHosts.Contains(target.Host) ? 18 : 10);
+        TimeSpan.FromSeconds(SlowHosts.Contains(target.Host) ? 15 : 10);
 
     private static readonly HttpClient SharedClient = CreateHttpClient();
 
