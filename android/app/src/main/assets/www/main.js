@@ -3375,7 +3375,7 @@ function renderOverviewPcs() {
       b.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         held = false; down = true; clearTimeout(timer);
-        timer = setTimeout(() => { held = true; editPcLook(pc); }, HOLD_MS);
+        timer = setTimeout(() => { held = true; editPcLook(pc, () => { held = false; }); }, HOLD_MS);
       });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { down = false; clearTimeout(timer); });
       // the Menu key or Shift+F10 opens it from the keyboard (and a right click); a press that already opened it doesn't again
@@ -3384,7 +3384,7 @@ function renderOverviewPcs() {
         if (held) return;
         clearTimeout(timer);
         if (down) held = true; // the click that ends this press must not switch
-        editPcLook(pc);
+        editPcLook(pc, () => { held = false; }); // a release over the picker never clicks the button, so closing it ends this
       });
     }
     b.addEventListener('click', (e) => { e.stopPropagation(); if (held) held = false; else switchPc(pc); });
@@ -3407,15 +3407,15 @@ const PC_ICONS = ['', '💻', '🎮', '💾', '🏠', '📺', '🎧', '🛠'];
 const PC_COLORS = ['', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
 let pcLookClose = null;
 
-/** Picks a computer's icon and colour; each tap is saved by the app at once. */
-function editPcLook(pc) {
+/** Picks a computer's icon and colour; each tap is saved by the app at once. [done] runs when it closes. */
+function editPcLook(pc, done) {
   haptic();
   pcLookClose?.();
   const back = h('div', 'session-backdrop'), panel = h('div', 'session-panel pc-look');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
   // focus goes back to the computer's button, which renderOverviewPcs has replaced by then
-  const close = () => { back.remove(); pcLookClose = null; [...$('ovPcs').children].find((b) => b.dataset.id === pc.id)?.focus(); };
+  const close = () => { back.remove(); pcLookClose = null; done?.(); [...$('ovPcs').children].find((b) => b.dataset.id === pc.id)?.focus(); };
   const render = (row = 0) => {
     const now = pairedPcs().find((p) => p.id === pc.id) || pc;
     const choice = (label, on, kids, save) => {

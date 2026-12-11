@@ -113,6 +113,21 @@ test('the picker opens from the keyboard and keeps focus inside it, then gives i
   await expect.poll(() => page.evaluate(() => window.__selected)).toEqual(['b']);
 });
 
+test('closing the picker without a choice leaves the computer usable from the keyboard', async ({ page }) => {
+  await openOverview(page);
+  const laptop = page.locator('#ovPcs .ov-pc').nth(1);
+  await hold(page, laptop); // released over the picker, so the button never gets its click
+  await expect(page.locator('.pc-look')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pc-look')).toHaveCount(0);
+  await laptop.focus();
+  await laptop.dispatchEvent('contextmenu'); // the Menu key still opens the picker
+  await expect(page.locator('.pc-look')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter'); // and Enter switches
+  await expect.poll(() => page.evaluate(() => window.__selected)).toEqual(['b']);
+});
+
 test('an app without setPcLook keeps the larger buttons, and a hold is just a tap', async ({ page }) => {
   await openOverview(page, { look: false });
   const pcs = page.locator('#ovPcs .ov-pc');
