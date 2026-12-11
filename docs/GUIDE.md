@@ -13,8 +13,10 @@ Existing layouts keep their original appearance. See the [appearance guide](APPE
 
 **OLED burn-in protection** (since 0.9.9), under **Settings → General → OLED burn-in protection**:
 
-- move the panel by a few pixels every 2 minutes (and the night clock around the screen);
-- dim the panel after a set time without a touch. The touch that brightens it again does not press anything.
+- Turn on pixel shift to move the panel every two minutes. **Pixel shift distance** defaults to **2 px** and moves the whole panel.
+  Choose **4 px** or **8 px** to move the widgets farther while keeping the page navigation and approval buttons in place.
+  The night clock keeps its usual drift at all three distances.
+- Dim the panel after a set time without a touch. The touch that brightens it again does not press anything.
 
 The AMOLED black theme and the night screen help too.
 
@@ -56,7 +58,7 @@ output port. Missing integrations display their setup state. See the [setup and 
 
 ## Pages & templates
 
-Every page is a 12 × 6 grid. Start a page from one of the 31 templates (or from scratch) and change anything.
+Every page is a 12 × 6 grid. Start a page from one of the 32 templates (or from scratch) and change anything.
 
 | | |
 |---|---|
@@ -105,7 +107,7 @@ kept on the phone and survives a reload of the panel.
 |---|---|
 | **Time** | Clock (with status line and weather) · Analog clock (any time zone) · **Word clock** · World clocks · Calendar · **Next up** · Time progress (day / week / month / year) · Countdown · **Prayer times** (offline daily Islamic prayer times with live countdown) · Pomodoro · **Focus history** · Quick timer · Stopwatch · **Next alarm** (the phone's next alarm, the one in the status bar, with a countdown; tap to open it in the app that set it; phone app only) |
 | **Weather & sky** | Weather · Forecast (hourly / 7 days) · Sun & moon (daylight left, UV, moon phase) · **Moon** · Air quality (European AQI, PM2.5, PM10, O₃, NO₂) |
-| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
+| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · **Computer time** (Windows: time per app today and over the last 7 days, off until you [turn it on](#computer-time)) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
 | **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell; side by side, or with its **Layout** option set to List, one per row with room for the whole title) · GitHub · **GitHub stars** (the star counts of public repositories you list, with the change since yesterday and over a week; see [below](#github-stars)) · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily; ✎ in its header adds, renames and removes items from the phone, for every phone) · Counter · Breathe · Quote · Title · Phone battery · **Apps (this device)** (the apps installed on the phone or tablet that runs the panel, with search, or only the ones named in **Apps to show**; tap one to open it; phone app only) · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
 | **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer and the temperatures of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **Website status** (whether your websites are up, from a plain HTTP check the computer makes; it can hide itself while every site is up; see [below](#website-status) and [WEBSITES.md](WEBSITES.md)) · **Task board** (your Trello cards by due date, read-only; see [below](#task-board-trello) and [TRELLO.md](TRELLO.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
@@ -135,6 +137,15 @@ Camera widgets** in the same card, press **Add this computer’s screen**, and p
 whole desktop while the widget is on screen, at the rate set next to it, with a pulsing **Screen** sign on the panel:
 everything on the screen reaches the phone, so it is off by default. It goes over USB only unless **Also to a phone
 over Wi-Fi** is on. The sound keeps playing on the computer.
+
+To show **one browser tab** instead of the whole screen (a video playing behind other windows, for example), press
+**Add a browser tab** in the same card, save, and pick it in the widget. Then press **Share a tab…** on its row: a
+PhoneBox page opens in the browser, where **Choose a tab…** brings up the browser's own sharing prompt (Chrome or Edge,
+on any system). Drag over the preview to send only part of the tab, such as the video, or press **Use the whole tab**.
+Keep that page open; it can stay in the background. It sends pictures only while a Camera widget shows the tab (and
+for about 10 seconds after it leaves the phone's screen, like any camera), under the same switches and **Screen** sign
+as the screen, and the tab's sound keeps playing on the computer. Shared tabs run no ffmpeg, so they don't count
+toward the 4 cameras above; up to 4 tabs play at the same time, apart from them.
 
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds
@@ -262,7 +273,9 @@ still show up in the Sessions widget.
 **Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads the token in `~/.grok/auth.json`
 (`GROK_HOME` overrides that folder) and asks `cli-chat-proxy.grok.com` for the credit window, only while an enabled
 page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Grok). It does
-not refresh the token, start `grok`, or send the token to the phone. The bar is the weekly or monthly included credits. A prepaid
+not refresh the token, start `grok`, or send the token to the phone. When the file holds several sign-ins, a SuperGrok
+(`auth.x.ai`) sign-in comes before a legacy one, and among sign-ins of the same kind the one that expires last (the
+one the Grok CLI refreshed most recently) is used. The bar is the weekly or monthly included credits. A prepaid
 balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
 
 **Vibe quotas** use the Vibe CLI sign-in on this computer (`vibe --setup` or `MISTRAL_API_KEY`). PhoneBox reads that key from
@@ -283,6 +296,16 @@ Ollama quotas. Current plans show the share of the month's included credits alre
 the billing period, and the dollars left next to the name; legacy plans show their session and weekly limits. A purchased credit balance is shown in dollars
 when there is one. The key is never written to the log or sent to the phone. The local Ollama server
 has no quota and is not asked.
+
+**Z.ai quotas** are off by default. Create an API key at [z.ai](https://z.ai), tick **Z.ai** in
+**Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in **Z.ai API key** below it.
+The key is write-only: the page never shows it again, and **Remove the saved key** clears it. Without a saved key
+PhoneBox uses the `ZAI_API_KEY` environment variable (on Windows, `setx ZAI_API_KEY "<key>"` is enough: the agent also
+reads the variable saved for your user, without a restart, unless the agent itself started with `ZAI_API_KEY` set; then
+restart it after changing or removing the key). PhoneBox asks
+[`api.z.ai/api/monitor/usage/quota/limit`](https://docs.z.ai) every 3 minutes, only while an enabled page shows Z.ai
+quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query
@@ -404,6 +427,17 @@ anything in Trello. The phone gets each card's id, title, due date, done state, 
 colours, never descriptions, comments, members or links. With **Open cards on the PC** on, a tap opens the card
 in the computer's browser. More in [TRELLO.md](TRELLO.md).
 
+### Computer time
+
+The **Computer time** widget shows how long you used each app on the computer: today's total, the top apps as bars and a
+chart of the last 7 days. Tap the period in its header to switch between today and the last 7 days. Recording is off
+until you turn it on in **Settings › General › Computer time** (Windows only for now; the phone can't turn it on). An
+app's time counts while its window is in front and the computer is in use: not while it is locked or asleep, and not
+after 5 minutes without the keyboard or the mouse. Playing with a game controller or watching a video looks like that
+too, so raise that time (up to 60 minutes) if you do a lot of it. Windows' own window for choosing a file is not counted.
+The times stay on the computer for 30 days. In Settings you can also choose apps to ignore and clear what was recorded.
+[PRIVACY.md](../PRIVACY.md) lists what is kept.
+
 ### Website status
 
 The **Website status** widget shows whether your websites are up. Enter each site's name and address in **Settings ›
@@ -467,6 +501,7 @@ section.
 - **Pages**: add pages from templates, reorder, show/hide, export and import them as files, choose how long each page
   may stay before the panel goes home; arrange widgets on a phone-sized canvas (drag to move, drag
   the corner to resize) and set their options. The widget palette is grouped by category and searchable.
+  Drop a widget onto another of the same size to swap their positions.
   **Landscape** and **Upright** switch the canvas between the two ways the phone can be held. Upright, a page is
   packed automatically from its landscape layout, as the panel does it; move or resize a widget there and the page
   gets an upright layout of its own (6 × 12), which a phone or tablet held upright uses as it is. In a custom
@@ -499,7 +534,9 @@ section.
 - **General**: weather location search, the temperature unit (°C or °F) and the forecast model; calendars (ICS links from Google, Outlook or iCloud), Home Assistant, OBS, [MQTT](MQTT.md), [Bambu Lab printers](BAMBU.md), [Klipper printers](KLIPPER.md), [OctoPrint printers](OCTOPRINT.md) and [Website status](WEBSITES.md), [Trello](TRELLO.md)
   connections; night mode, with an optional flashlight icon on the night screen (the phone's flash, or a white screen when
   it has none; a tap, the chosen 1, 5 or 15 minutes, or leaving the app turns it off); theme and accent colour, orientation (landscape, portrait or follow the phone; how a page looks upright is set in **Pages**), clock seconds,
-  vibration, the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), volume-key paging and the phone's sensors (brightness that follows the room, the night screen when the
+  vibration, including the **Completion vibration pattern** and **Completion vibration strength** in Display.
+  Android phones can play the selected pattern at their normal strength, with adjustable strength on compatible models.
+  Display also controls the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), volume-key paging and the phone's sensors (brightness that follows the room, the night screen when the
   room goes dark, wave to wake it); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
   kiosk options (screen pinning, the panel as the phone's home screen so it starts after a reboot, keep the phone
   awake on the charger (or let it sleep when the computer is gone: [power standby](#power-standby)), open the
@@ -692,6 +729,16 @@ away from the keyboard for a minute. Each hook (Claude Code, Codex and Cursor) k
 installed with. A shorter time applies to the phone card at once; for a longer one, remove the hook and install it
 again, or the hook gives up before the phone does. To have a reinstalled Cursor hook cover WSL as well, turn on **Also
 watch Cursor in WSL** and start the distro first: with the option off, *Install hook* writes only the Windows hook.
+
+**The Pet widget and Claude Code** (Settings › General › AI coding agent permission prompts › *Pet widget*; not
+installed by default, and apart from the approval hook): *Install hook* adds short `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, `UserPromptSubmit` and `Stop` hooks that post each tool call to the agent, on `127.0.0.1` only,
+so the Pet can show whether Claude Code is reading, searching, editing, running tests, or just got a test result or a
+failed tool. The agent reads the call on this computer only to pick one of those fixed states and keeps nothing of it;
+the phone gets the state on the session's row. Each hook gives up after a few seconds and never holds Claude Code up.
+*Remove hook* takes them out, and while they are not installed the agent ignores anything sent to that address. The
+same row shows whether they are installed, so a hook from an older PhoneBox is easy to spot. Codex, Antigravity and
+the other tools need no hook: the Pet reads their last tool from the sessions the agent already watches.
 
 **Reply from the phone when Claude Code finishes a turn** (Settings › General, next to the Claude Code options; off by
 default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next

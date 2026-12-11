@@ -8,8 +8,9 @@ the usage totals file — and never asks WorkBuddy for anything, never opens
 
 It is off by default. Two switches live under **Settings › General › WorkBuddy**: **Show WorkBuddy sessions**
 turns the rows on, and **Show task progress and what the last turn changed** adds the progress and
-change summary. A separate **Show step and file names (they are read from your chat)** switch shares the running
-step's subject and the names of the files a turn changed; without it, only the counts go out. **Steps on the session
+change summary. A separate **Show step, file and chat names (they are read from your chat)** switch shares the running
+step's subject, the names of the files a turn changed and the title WorkBuddy gave the chat; without it, only the counts
+go out and each chat is named by its workspace's display name or folder. **Steps on the session
 row itself** chooses how much of a chat's step list the row draws: *Off* (the default: the count and the running step),
 *Compact* (a bar with one segment per step in its state) or *Full* (every step with its state and, with the names
 switch on, its name, under the row); with either of the last two the details panel lists the steps too. **Show token
@@ -83,7 +84,9 @@ until someone answers it. PhoneBox can show such a form on the phone: turn on **
 phone** (Settings › General › WorkBuddy, next to **Ask on the phone**; both switches must be on) and add the hook
 to `~/.workbuddy/settings.json` by hand — a `command` hook under the event name `"Elicitation"` that posts to
 `http://127.0.0.1:<agent port>/api/hooks/workbuddy/elicitation`. The hook is not installed for you: the shape of an
-Elicitation entry in the settings file has no documented sample, so PhoneBox does not write one.
+Elicitation entry in the settings file has no documented sample, so PhoneBox does not write one. For the same
+reason it does not move that hook when the local port changes (Settings › System › Local port): change the port in
+its URL by hand. The agent's log names the file when the hook still posts to an earlier port.
 
 The shapes PhoneBox reads and prints are taken from the WorkBuddy 5.12.3 bundled engine — the
 `executeElicitationHooks` step in `versions/5.12.3/resources/app.asar.unpacked/cli/dist/codebuddy-lite-wb.mjs` —

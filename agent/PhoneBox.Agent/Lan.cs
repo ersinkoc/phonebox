@@ -154,8 +154,15 @@ public static class Lan
         || path.StartsWithSegments("/api/media") || path.StartsWithSegments("/api/volume") || path.StartsWithSegments("/api/quotas")
         || path == "/api/stocks" || path == "/api/stocks/minutes"
         || path == "/api/guba"
+        // Home Assistant voice is a paired-phone action. The URL and token stay on this computer; recognized speech
+        // is sent as free text to the local Agent and then to this user's Home Assistant conversation API. /api/ha/test
+        // stays local; this is the paired phone operation that needs the allow-list entry.
+        || path == "/api/conversation/process"
         // the Synced lyrics widget: the playing track's lyrics (LRCLIB is asked only for a widget with its lookup on)
-        || path == "/api/lyrics" || path == "/api/wallpaper" || path == "/api/llamaswap"
+        || path == "/api/lyrics" || path == "/api/wallpaper" || path == "/api/font" || path == "/api/llamaswap"
+        // the Pet widget's characters: a character's frame list and its PNG frames (read-only, <config dir>/pets); the
+        // list of characters (/api/pets itself) stays local
+        || (path.StartsWithSegments("/api/pets") && path != "/api/pets" && path != "/api/pets/")
         // the MQTT widget: the connection's state, the time of its last message and a kind of error, nothing else (never the
         // broker, the user name or a topic), and its actions, sent by id (the topics and payloads are set on this computer;
         // the agent runs an action only for a widget that lists it with its control option on). The values come through the
@@ -174,6 +181,9 @@ public static class Lan
         // the Task board widget: card titles, due dates, board, list and label names (read-only; never the key, the token or a
         // link), and opening a card on the PC by id, which the agent checks against the widget's own option and its own list
         || path == "/api/trello" || path == "/api/trello/open"
+        // the Computer time widget: the totals and the top apps' names that one widget shows (read-only; off unless switched
+        // on in Settings). The list of all recorded apps and Clear, /api/computer-time/apps and /clear, stay local
+        || path == "/api/computer-time"
         // the phone app's own update for a phone without a USB data connection (#1274): the APK of the latest release, as
         // checked against its SHA256SUMS, only for an Android app older than it. No parameters, so nothing else is served
         || path == "/api/app/apk"
