@@ -219,6 +219,8 @@ public sealed class GiteaMonitorTests : IDisposable
         _time.Now += TimeSpan.FromHours(2);
         await monitor.Tick(CancellationToken.None);
         Assert.Equal(calls, _gitea.Calls.Count);
+        // the widget still says why it is empty
+        Assert.Contains("refused", monitor.Snapshot().Error);
     }
 
     [Fact]

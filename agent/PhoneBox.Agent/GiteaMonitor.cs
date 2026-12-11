@@ -75,6 +75,9 @@ public sealed class GiteaMonitor : BackgroundService
 
     internal static GiteaSnapshot Empty(string? error) => new(null, 0, [], [], null, error);
 
+    private const string RefusedMessage =
+        "Gitea refused the access token. Make a new one in Gitea (Settings › Applications) and paste it in Settings › General › Gitea.";
+
     /// <summary>A Gitea widget on an enabled page.</summary>
     internal static bool Wanted(AgentConfig c) =>
         c.Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType);
@@ -124,7 +127,13 @@ public sealed class GiteaMonitor : BackgroundService
                 : "The Gitea address or access token does not look right. See docs/GITEA.md."), account);
             return;
         }
-        if (_rejectedAccount == account || _time.GetUtcNow() < _nextPoll) return;
+        if (_rejectedAccount == account)
+        {
+            // still refused (Gitea was turned off and on, or the widget came back): say so instead of an empty list
+            if (_published.Value.Error is null) _published = new(Empty(RefusedMessage), account);
+            return;
+        }
+        if (_time.GetUtcNow() < _nextPoll) return;
         try
         {
             var notes = NotesWanted(_config.Get());
@@ -316,7 +325,7 @@ public sealed class GiteaMonitor : BackgroundService
         if (response.Headers.TryGetValues("X-Total-Count", out var counts) && long.TryParse(counts.FirstOrDefault(), out var n)) total = n;
         var code = (int)response.StatusCode;
         if (response.StatusCode == HttpStatusCode.Unauthorized)
-            throw new GiteaErrorException("Gitea refused the access token. Make a new one in Gitea (Settings › Applications) and paste it in Settings › General › Gitea.", auth: true);
+            throw new GiteaErrorException(RefusedMessage, auth: true);
         if (response.StatusCode == HttpStatusCode.Forbidden)
             throw new GiteaErrorException("Gitea refused the request. The token may not have the read permission.");
         if (response.StatusCode == HttpStatusCode.NotFound)
