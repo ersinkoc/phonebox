@@ -304,7 +304,17 @@ body.controls-top .battery-reminder { top: 84px; }
   display: flex; flex-direction: column; gap: 5px; padding: 7px; border-radius: 14px; min-height: 0;
   background: #10141a; border: 1px solid var(--line); text-align: start;
 }
-#ovPcs { margin-inline-start: auto; display: flex; gap: 6px; }
+/* The paired computers (#340): a row of their own, with larger buttons than the header's */
+.ov-head small { flex: 1; }
+.ov-pcs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ov-pcs[hidden] { display: none; }
+.ov-pcs .ov-pc { font-size: 15px; padding: 10px 18px; }
+.ov-pcs .pc-tint .ico { color: rgb(var(--ambient)); }
+.pc-look-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.pc-look-row .ov-pc { padding: 9px 12px; font-size: 18px; }
+.pc-look-row .ico { display: block; }
+.pc-dot { display: block; width: 18px; height: 18px; border-radius: 50%; border: 2px dashed var(--muted); }
+.pc-dot[style] { border: 0; }
 .ov-pc { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; }
 .ov-pc.on { border-color: rgba(var(--ambient), .8); background: rgba(var(--ambient), .16); font-weight: 600; }
 #ovConn { white-space: nowrap; flex: none; }

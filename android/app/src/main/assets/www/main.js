@@ -83,7 +83,7 @@ export const ROWS = 6;
 export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
-const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
+const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
   'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
@@ -3355,19 +3355,82 @@ export function openOverview() {
   const oc = $('ovConn');
   oc.hidden = PREVIEW || !bridge?.connectionSettings;
   oc.replaceChildren(icon('wifi', 'm'), t('status.wiFi'));
-  // several paired computers: switch between them here (a USB cable always wins)
-  const pcs = pairedPcs();
-  $('ovPcs').replaceChildren(...(pcs.length > 1 ? pcs.map((pc) => {
-    const b = h('button', 'ov-pc' + (pc.active ? ' on' : ''), icon('monitor', 'm'), pc.name || t('panel.computer'));
-    b.addEventListener('click', (e) => { e.stopPropagation(); switchPc(pc); });
-    return b;
-  }) : []));
+  renderOverviewPcs();
   $('ovGrid').style.setProperty('--n', Math.min(4, Math.ceil(Math.sqrt(pages.length * 1.6))));
   ov.hidden = false;
 }
 window.openOverview = openOverview;
 
-/** The computers this phone is paired with over Wi-Fi: [{ id, name, active }] (empty outside the app). */
+/**
+ * Several paired computers: switch between them here, in a row of their own (a USB cable always wins). Holding one
+ * picks its icon and colour, which this phone keeps for each computer it is paired with (#340).
+ */
+function renderOverviewPcs() {
+  const row = $('ovPcs'), pcs = pairedPcs();
+  row.hidden = pcs.length < 2;
+  row.replaceChildren(...(row.hidden ? [] : pcs.map((pc) => {
+    const b = pcButton(pc);
+    let timer = 0, held = false;
+    if (!PREVIEW && bridge?.setPcLook) {
+      b.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(() => { held = true; editPcLook(pc); }, HOLD_MS); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => clearTimeout(timer));
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (held) held = false; else switchPc(pc); });
+    return b;
+  })));
+}
+
+/** A computer's button: the icon picked on this phone (else a monitor) and its name; a picked colour replaces the accent. */
+function pcButton(pc) {
+  const b = h('button', 'ov-pc' + (pc.active ? ' on' : ''), pc.icon ? emo(pc.icon, 'm') : icon('monitor', 'm'), pc.name || t('panel.computer'));
+  if (/^#[0-9a-f]{6}$/i.test(pc.color || '')) {
+    b.style.setProperty('--ambient', [1, 3, 5].map((i) => parseInt(pc.color.slice(i, i + 2), 16)).join(', '));
+    b.classList.add('pc-tint');
+  }
+  return b;
+}
+
+const PC_ICONS = ['', '💻', '🎮', '💾', '🏠', '📺', '🎧', '🛠'];
+const PC_COLORS = ['', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
+let pcLookClose = null;
+
+/** Picks a computer's icon and colour; each tap is saved by the app at once. */
+function editPcLook(pc) {
+  haptic();
+  pcLookClose?.();
+  const back = h('div', 'session-backdrop'), panel = h('div', 'session-panel pc-look');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  const close = () => { back.remove(); pcLookClose = null; };
+  const render = () => {
+    const now = pairedPcs().find((p) => p.id === pc.id) || pc;
+    const choice = (label, on, kids, save) => {
+      const b = h('button', 'ov-pc' + (on ? ' on' : ''), ...kids);
+      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', () => { haptic(); save(); render(); renderOverviewPcs(); });
+      return b;
+    };
+    const set = (ic, col) => bridge.setPcLook(pc.id, ic, col);
+    panel.replaceChildren(
+      h('h2', null, `${t('panel.pcLook.title')} · ${now.name || t('panel.computer')}`),
+      h('div', 'pc-look-row', ...PC_ICONS.map((e) => choice(e || t('panel.pcLook.default'), (now.icon || '') === e,
+        [e ? emo(e) : icon('monitor')], () => set(e, now.color || '')))),
+      h('div', 'pc-look-row', ...PC_COLORS.map((c, i) => {
+        const dot = h('span', 'pc-dot');
+        if (c) dot.style.background = c;
+        return choice(c ? `${t('panel.pcLook.color')} ${i}` : t('panel.pcLook.default'), (now.color || '') === c, [dot], () => set(now.icon || '', c));
+      })));
+  };
+  back.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === back) close(); });
+  back.append(panel);
+  render();
+  document.body.append(back);
+  pcLookClose = close;
+}
+
+/** The computers this phone is paired with over Wi-Fi: [{ id, name, active, icon?, color? }] (empty outside the app). */
 export function pairedPcs() {
   try { return bridge?.pcs ? JSON.parse(bridge.pcs()) : []; } catch (_) { return []; }
 }
@@ -3377,7 +3440,7 @@ export function switchPc(pc) {
   haptic(); toast(t('panel.switchingPc', { name: pc.name || t('panel.otherComputer') }));
   setTimeout(() => bridge.selectPc(pc.id), 300);
 }
-export function closeOverview() { $('overview').hidden = true; }
+export function closeOverview() { pcLookClose?.(); $('overview').hidden = true; }
 $('overview').addEventListener('click', closeOverview);
 $('ovRules').addEventListener('click', (e) => { e.stopPropagation(); toggleRulesPause(); });
 $('ovAod').addEventListener('click', (e) => { e.stopPropagation(); haptic(); setAod(!aodOn); });

@@ -97,17 +97,52 @@ class AgentLink(private val context: Context) {
         pcs = list
         activeId = active
         val edit = prefs.edit().putString("pcs", JSONArray().apply { list.forEach { put(it.json()) } }.toString()).putString("active", active)
-        gone.forEach { edit.remove(manualKey(it)).remove(foundKey(it)) }
+        gone.forEach { edit.remove(manualKey(it)).remove(foundKey(it)).remove(lookKey(it)) }
         edit.apply()
     }
 
     internal fun activePc(): Pc? = pcs.firstOrNull { it.id == activeId } ?: pcs.firstOrNull()
     internal fun getPinnedFactory(pin: String): SSLSocketFactory = pinnedFactory(pin)
 
-    /** The paired computers for the panel: [{"id", "name", "active"}]. */
+    /** The paired computers for the panel: [{"id", "name", "active"}], with "icon" and "color" when set on this phone. */
     fun pcsJson(): String {
         val active = activePc()?.id
-        return JSONArray().apply { pcs.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("active", it.id == active)) } }.toString()
+        return JSONArray().apply {
+            pcs.forEach { pc ->
+                val o = JSONObject().put("id", pc.id).put("name", pc.name).put("active", pc.id == active)
+                look(pc.id)?.let { l -> lookIcon(l.optString("icon"))?.let { o.put("icon", it) }; lookColor(l.optString("color"))?.let { o.put("color", it) } }
+                put(o)
+            }
+        }.toString()
+    }
+
+    // ---------------------------------------------------------------- the icon and colour set on this phone (#340)
+    // Kept apart from the pairing, like the typed addresses, so a USB re-pairing (which rewrites the computer's entry)
+    // keeps them; they leave with the computer when it is forgotten.
+
+    private fun lookKey(id: String) = "look_$id"
+
+    private fun look(id: String): JSONObject? = prefs.getString(lookKey(id), null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
+    /** An emoji of at most 16 characters (a flag or a joined emoji takes several) with no control characters, else null. */
+    private fun lookIcon(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 16 && it.none(Char::isISOControl) }
+
+    /** A colour as lowercase `#rrggbb`, else null. */
+    private fun lookColor(raw: String?): String? = raw?.trim()?.takeIf { Regex("^#[0-9a-fA-F]{6}$").matches(it) }?.lowercase()
+
+    /**
+     * Sets the icon (an emoji) and colour (`#rrggbb`) shown for computer [id]; an empty or invalid value goes back to the
+     * default. False when that computer is no longer paired.
+     */
+    fun setLook(id: String, icon: String?, color: String?): Boolean = synchronized(pcsLock) {
+        if (closed || !stillPaired(id)) return false
+        val i = lookIcon(icon)
+        val c = lookColor(color)
+        val edit = prefs.edit()
+        if (i == null && c == null) edit.remove(lookKey(id))
+        else edit.putString(lookKey(id), JSONObject().apply { i?.let { put("icon", it) }; c?.let { put("color", it) } }.toString())
+        edit.apply()
+        return true
     }
 
     /** Makes another paired computer the one used over Wi-Fi. */
@@ -124,7 +159,7 @@ class AgentLink(private val context: Context) {
         val rest = pcs.filter { it.id != id }
         savePcs(rest, if (activeId == id) rest.firstOrNull()?.id else activeId)
         // also when this instance's list no longer had it (another instance forgot it first)
-        prefs.edit().remove(manualKey(id)).remove(foundKey(id)).apply()
+        prefs.edit().remove(manualKey(id)).remove(foundKey(id)).remove(lookKey(id)).apply()
         trackpadSocket.close()
     }
 
