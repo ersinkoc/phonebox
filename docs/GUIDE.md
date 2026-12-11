@@ -118,8 +118,7 @@ public APIs ([Open-Meteo](https://open-meteo.com), [Frankfurter](https://frankfu
 [Banco de la República](https://www.banrep.gov.co/)) on the phone, without API keys, and keep their last data when offline.
 The Exchange rates widget uses ECB/Frankfurter for ordinary currencies. Optional provider switches (off by default) add
 Bank of Russia rates for RUB, BCRA rates for ARS and Banco de la República's TRM for COP; they are requested only when
-the widget needs the corresponding currency. Cross-rates are calculated through USD, and the reverse-pair option
-changes the displayed direction. If the phone has no internet, supported HTTPS feeds can fall back through the agent over USB.
+the widget needs the corresponding currency. Cross-rates are calculated through USD. If the phone has no internet, supported HTTPS feeds can fall back through the agent over USB.
 The feed proxy is not available over Wi-Fi. See [PRIVACY.md](../PRIVACY.md) for the services contacted.
 
 **Now playing on Linux** reads the players through `playerctl` (MPRIS). Firefox's own player gives no length or

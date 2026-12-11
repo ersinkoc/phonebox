@@ -275,32 +275,6 @@ test('cross rates work with ARS as base and two central-bank currencies as quote
 });
 
 
-test('reverse currency pair inverts the quote and calculates the inverse percentage change', async ({ page }) => {
-  const config = JSON.stringify({
-    night: { enabled: false }, rules: [], shortcuts: [],
-    pages: [{ id: 'reverse-fx', title: 'Exchange', widgets: [
-      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
-        options: { base: 'USD', symbols: ['ARS'], bcra: true, reverse: true } },
-    ] }],
-  });
-  await page.addInitScript((value) => {
-    localStorage.setItem('cfg', value);
-    localStorage.setItem('pb-demo-config', value);
-  }, config);
-  await page.route('https://api.bcra.gob.ar/**', route => route.fulfill({
-    json: { status: 200, results: [
-      { fecha: '2026-11-12', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1400 }] },
-      { fecha: '2026-11-13', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1470 }] },
-    ] },
-  }));
-  await page.goto('/panel/');
-  const row = page.locator('[data-id="reverse-fx"] .fx-i');
-  await expect(page.locator('[data-id="reverse-fx"] .w-title')).toContainText('1 USD');
-  await expect(page.locator('[data-id="reverse-fx"] .fx-reverse')).toHaveText('⇄');
-  await expect(row.locator('b')).toHaveText('ARS');
-  await expect(row.locator('.fx-v')).toHaveText('0.0006803');
-  await expect(row.locator('.chg')).toContainText('▼ 4.76%');
-});
 test('USD stays available for cached provider observations older than the current request window', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T12:00:00'));
   const config = JSON.stringify({

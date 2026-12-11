@@ -131,11 +131,10 @@ W.exchange = {
     const useCbr = o.cbr === true;
     const useBcra = o.bcra === true;
     const useBanrep = o.banrep === true;
-    const reverse = o.reverse === true;
     let alive = true;
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
     const subtitle = h('span', 'w-sub', '');
-    box.append(h('div', 'w-title', h('span', null, `1 ${base}`), reverse ? h('span', 'fx-reverse', '⇄') : null, subtitle), list);
+    box.append(h('div', 'w-title', `1 ${base}`, subtitle), list);
 
     const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const dateRange = () => ({ fromDate: isoDate(new Date(Date.now() - 31 * 864e5)), toDate: isoDate(new Date()) });
@@ -306,8 +305,7 @@ W.exchange = {
             const baseUsd = valueAt(baseMap, date);
             const quoteUsd = valueAt(quoteMap, date);
             if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
-              const rate = reverse ? quoteUsd / baseUsd : baseUsd / quoteUsd;
-              points.push({ date, rate });
+              points.push({ date, rate: baseUsd / quoteUsd });
             }
           }
         }
@@ -331,7 +329,7 @@ W.exchange = {
           const baseUsd = valueAt(baseMap, date);
           const quoteUsd = valueAt(quoteMap, date);
           if (Number.isFinite(baseUsd) && baseUsd > 0 && Number.isFinite(quoteUsd) && quoteUsd > 0) {
-            pairPoints.push(reverse ? quoteUsd / baseUsd : baseUsd / quoteUsd);
+            pairPoints.push(baseUsd / quoteUsd);
           }
         }
         const pairLast = pairPoints[pairPoints.length - 1];
