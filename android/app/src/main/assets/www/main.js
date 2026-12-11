@@ -26,9 +26,11 @@ import './widgets/clipboard.js';
 import './widgets/prayer-times.js';
 import './widgets/slack.js';
 import './widgets/trello.js';
+import './widgets/gitea.js';
 import './widgets/mail.js';
 import './widgets/klipper.js';
 import './widgets/github-stars.js';
+import './widgets/hermes.js';
 import './widgets/bambu.js';
 import './widgets/octoprint.js';
 import './widgets/websites.js';
@@ -1614,6 +1616,8 @@ export const Q_STYLE = {
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
   ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
   zai: { color: '#4ade80', light: '#166534', logo: '◇' },
+  minimax: { color: '#f472b6', light: '#831843', logo: '◆' },
+  cline: { color: '#7dd3fc', light: '#075985', logo: '⬡' },
   vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },
 };
 
@@ -2435,8 +2439,8 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
-  github: '🐙', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻', 'ha-voice': '🎙️',
+export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
+  github: '🐙', gitea: '🍵', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻', 'ha-voice': '🎙️',
   push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
 

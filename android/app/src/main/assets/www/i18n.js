@@ -736,6 +736,21 @@
       's.vibe.hint': 'Show recent Mistral Vibe sessions on the AI sessions widget (off by default). Vibe keeps its sessions under ~/.vibe/logs/session (or $VIBE_HOME/logs/session). Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.',
       's.vibe.sessions': 'Show Vibe sessions',
       's.vibe.shareSessionTitles': 'Show Vibe session titles on the phone (Vibe writes a title for each session)',
+      's.zcode.sessions': 'Show zcode sessions',
+      's.zcode.shareSessionTitles': 'Show zcode session titles on the phone (zcode writes a title for each session)',
+      's.minimaxCode.sessions': 'Show MiniMax Code sessions',
+      's.minimaxCode.shareSessionTitles': 'Show MiniMax Code session titles on the phone (MiniMax Code writes a title for each session)',
+      's.commandCode.title': 'Command Code sessions',
+      's.commandCode.hint': 'Show recent Command Code sessions on the AI sessions widget (off by default). Command Code keeps its session files under ~/.commandcode/projects. Only the session\'s id, working directory, status and times are kept; prompts, replies and tool arguments are never shown, stored or sent.',
+      's.commandCode.sessions': 'Show Command Code sessions',
+      's.commandCode.shareSessionTitles': 'Show Command Code session titles on the phone (Command Code writes a title for each session)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Show Hermes Agent on the phone (off by default). The agent reads Hermes\' local SQLite stores read-only while a switch here is on: session metadata and token counters for the AI sessions widget, and per-profile state plus the kanban board for the Office widget. Stores: $HERMES_HOME/state.db (%LOCALAPPDATA%\\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Messages, prompts, replies, tool arguments and task bodies are never read, stored or sent.',
+      's.hermes.sessions': 'Show Hermes sessions',
+      's.hermes.shareSessionTitles': 'Show Hermes session titles on the phone (Hermes writes a title for each session)',
+      's.hermes.office': 'Show the Hermes Office (agents and kanban)',
+      's.hermes.shareTaskTitles': 'Show kanban task titles on the phone (off by default; counts are shown either way)',
+      's.hermes.taskLimit': 'Kanban tasks sent per board (1-200; higher values send more data to the phone)',
       's.cline.title': 'Cline sessions',
       's.cline.hint': 'Show recent Cline sessions on the AI sessions widget (off by default). Cline keeps its session records under ~/.cline/data/sessions (or CLINE_SESSION_DATA_DIR). Only the session\'s id, working directory, status, model, times and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.',
       's.cline.sessions': 'Show Cline sessions',
@@ -6387,6 +6402,10 @@
       's.pi.hint': 'Mostra sessões recentes do agente Pi no widget de sessões de IA (desativado por padrão). Só os metadados das sessões e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, armazenados ou enviados.',
       's.pi.sessions': 'Mostrar sessões do Pi',
       's.pi.shareSessionTitles': 'Mostrar os títulos das sessões do Pi no telefone (o Pi cria um título para cada sessão)',
+      's.commandCode.title': 'Sessões do Command Code',
+      's.commandCode.hint': 'Mostrar as sessões recentes do Command Code no widget de sessões de IA (desativado por padrão). O Command Code guarda os arquivos de sessão em ~/.commandcode/projects. Só o id da sessão, o diretório de trabalho, o estado e os horários são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, guardados ou enviados.',
+      's.commandCode.sessions': 'Mostrar sessões do Command Code',
+      's.commandCode.shareSessionTitles': 'Mostrar os títulos das sessões do Command Code no celular (o Command Code grava um título para cada sessão)',
       's.cline.title': 'Sessões do Cline',
       's.cline.hint': 'Mostrar as sessões recentes do Cline no widget de sessões de IA (desativado por padrão). O Cline guarda os registros de sessão em ~/.cline/data/sessions (ou CLINE_SESSION_DATA_DIR). Só o id da sessão, o diretório de trabalho, o estado, o modelo, os horários e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, guardados ou enviados.',
       's.cline.sessions': 'Mostrar sessões do Cline',
@@ -6395,6 +6414,16 @@
       's.vibe.hint': 'Mostra as sessões recentes do Mistral Vibe no widget de sessões de IA (desativado por padrão). Apenas os metadados da sessão e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, armazenados ou enviados.',
       's.vibe.sessions': 'Mostrar sessões do Vibe',
       's.vibe.shareSessionTitles': 'Mostrar os títulos das sessões do Vibe no telefone (o Vibe cria um título para cada sessão)',
+      's.zcode.sessions': 'Mostrar sessões do zcode',
+      's.zcode.shareSessionTitles': 'Mostrar os títulos das sessões do zcode no telefone (o zcode cria um título para cada sessão)',
+      's.minimaxCode.sessions': 'Mostrar sessões do MiniMax Code',
+      's.minimaxCode.shareSessionTitles': 'Mostrar os títulos das sessões do MiniMax Code no telefone (o MiniMax Code cria um título para cada sessão)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Mostra as sessões recentes do Hermes Agent no widget de sessões de IA (desativado por padrão). O Hermes mantém suas sessões em um armazenamento SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes no Windows), lido somente para leitura enquanto isto está ativado. Apenas os metadados da sessão e os contadores de tokens são mantidos; mensagens, prompts, respostas e argumentos de ferramentas nunca são exibidos, armazenados ou enviados.',
+      's.hermes.sessions': 'Mostrar sessões do Hermes',
+      's.hermes.shareSessionTitles': 'Mostrar os títulos das sessões do Hermes no telefone (o Hermes cria um título para cada sessão)',
+      's.hermes.office': 'Mostrar o Hermes Office (agentes e kanban)',
+      's.hermes.shareTaskTitles': 'Mostrar os títulos das tarefas do kanban no telefone (desativado por padrão; as contagens aparecem mesmo assim)',
       's.vibe.approvalsHint': 'Os pedidos de aprovação do Mistral Vibe chegam ao telefone pela ligação de loopback do agente ao servidor de aplicação Vibe local. Desativado até o ativar aqui. Aplica-se a mesma permissão por widget das outras aprovações.',
       's.vibe.askOnPhone': 'Pedir no telefone para o Vibe',
       's.vibe.timeout': 'Segundos para responder antes de o terminal assumir',
@@ -9649,6 +9678,10 @@
       's.antigravity.hint': 'Εμφάνιση των πρόσφατων συνομιλιών του Antigravity στο widget Συνεδρίες AI (απενεργοποιημένο από προεπιλογή). Κρατιούνται μόνο τα μεταδεδομένα βημάτων και οι μετρητές token· οι εντολές, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται και δεν στέλνονται ποτέ.',
       's.antigravity.sessions': 'Εμφάνιση συνεδριών Antigravity',
       's.antigravity.shareSessionTitles': 'Εμφάνιση των τίτλων συνομιλιών του Antigravity στο τηλέφωνο (το Antigravity τους βγάζει από τη συνομιλία)',
+      's.commandCode.title': 'Συνεδρίες Command Code',
+      's.commandCode.hint': 'Εμφάνιση πρόσφατων συνεδριών Command Code στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Το Command Code φυλάει τα αρχεία συνεδριών του στο ~/.commandcode/projects. Κρατούνται μόνο το αναγνωριστικό της συνεδρίας, ο κατάλογος εργασίας, η κατάσταση και οι χρόνοι· τα μηνύματα, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται ούτε αποστέλλονται ποτέ.',
+      's.commandCode.sessions': 'Εμφάνιση συνεδριών Command Code',
+      's.commandCode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών Command Code στο τηλέφωνο (το Command Code γράφει έναν τίτλο για κάθε συνεδρία)',
       's.cline.title': 'Συνεδρίες Cline',
       's.cline.hint': 'Εμφάνιση πρόσφατων συνεδριών Cline στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Το Cline φυλάει τα αρχεία των συνεδριών του στο ~/.cline/data/sessions (ή CLINE_SESSION_DATA_DIR). Κρατούνται μόνο το αναγνωριστικό της συνεδρίας, ο κατάλογος εργασίας, η κατάσταση, το μοντέλο, οι χρόνοι και οι μετρητές token· τα μηνύματα, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται ούτε αποστέλλονται ποτέ.',
       's.cline.sessions': 'Εμφάνιση συνεδριών Cline',
@@ -9661,6 +9694,16 @@
       's.vibe.hint': 'Εμφάνιση πρόσφατων συνεδριών Mistral Vibe στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Κρατούνται μόνο τα μεταδεδομένα της συνεδρίας και οι μετρητές token· τα μηνύματα, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται ούτε αποστέλλονται ποτέ.',
       's.vibe.sessions': 'Εμφάνιση συνεδριών Vibe',
       's.vibe.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών Vibe στο τηλέφωνο (το Vibe γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.zcode.sessions': 'Εμφάνιση συνεδριών zcode',
+      's.zcode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών zcode στο τηλέφωνο (το zcode γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.minimaxCode.sessions': 'Εμφάνιση συνεδριών MiniMax Code',
+      's.minimaxCode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών MiniMax Code στο τηλέφωνο (το MiniMax Code γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Εμφανίζει πρόσφατες συνεδρίες του Hermes Agent στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Το Hermes αποθηκεύει τις συνεδρίες σε χώρο SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes στα Windows), που διαβάζεται μόνο για ανάγνωση όσο αυτό είναι ενεργό. Διατηρούνται μόνο τα μεταδεδομένα της συνεδρίας και οι μετρητές tokens· μηνύματα, prompts, απαντήσεις και ορίσματα εργαλείων δεν εμφανίζονται, αποθηκεύονται ή αποστέλλονται ποτέ.',
+      's.hermes.sessions': 'Εμφάνιση συνεδριών Hermes',
+      's.hermes.shareSessionTitles': 'Εμφάνιση τίτλων συνεδριών Hermes στο τηλέφωνο (το Hermes γράφει τίτλο για κάθε συνεδρία)',
+      's.hermes.office': 'Εμφάνιση Hermes Office (πράκτορες και kanban)',
+      's.hermes.shareTaskTitles': 'Εμφάνιση τίτλων εργασιών kanban στο τηλέφωνο (ανενεργό από προεπιλογή· οι μετρήσεις εμφανίζονται πάντα)',
       's.vibe.approvalsHint': 'Τα μηνύματα έγκρισης του Mistral Vibe φτάνουν στο τηλέφωνο μέσω της σύνδεσης loopback του agent στον τοπικό διακομιστή εφαρμογής Vibe. Ανενεργό μέχρι να το ενεργοποιήσετε εδώ. Ισχύει η ίδια άδεια ανά widget με τις άλλες εγκρίσεις.',
       's.vibe.askOnPhone': 'Να ζητείται στο τηλέφωνο για το Vibe',
       's.vibe.timeout': 'Δευτερόλεπτα για απάντηση πριν αναλάβει το τερματικό',
@@ -10377,6 +10420,10 @@
       's.llamaswap.title': 'Thống kê llama-swap',
       's.llamaswap.hint': 'Hiển thị bộ định tuyến llama-swap trên một widget llama-swap: những mô hình nào đang được tải, các yêu cầu đang xử lý kèm thời gian đã trôi qua, số yêu cầu và token của hôm nay, và tốc độ sinh văn bản (mặc định tắt). Chỉ các bộ đếm, tên mô hình, phiên bản của bộ định tuyến, thời điểm của yêu cầu gần nhất, cùng id và thời gian đã trôi qua của mỗi yêu cầu đang xử lý được gửi tới điện thoại — không có prompt, yêu cầu hay phản hồi nào.',
       's.llamaswap.url': 'Địa chỉ máy chủ (để trống = tắt)',
+      's.commandCode.title': 'Phiên Command Code',
+      's.commandCode.hint': 'Hiện các phiên Command Code gần đây trong widget phiên AI (tắt theo mặc định). Command Code lưu các tệp phiên của nó dưới ~/.commandcode/projects. Chỉ giữ id của phiên, thư mục làm việc, trạng thái và thời gian; lời nhắc, câu trả lời và đối số công cụ không bao giờ hiển thị, lưu trữ hay gửi đi.',
+      's.commandCode.sessions': 'Hiện phiên Command Code',
+      's.commandCode.shareSessionTitles': 'Hiện tiêu đề phiên Command Code trên điện thoại (Command Code viết một tiêu đề cho mỗi phiên)',
       's.cline.title': 'Phiên Cline',
       's.cline.hint': 'Hiện các phiên Cline gần đây trong widget phiên AI (tắt theo mặc định). Cline lưu các bản ghi phiên của nó dưới ~/.cline/data/sessions (hoặc CLINE_SESSION_DATA_DIR). Chỉ giữ id của phiên, thư mục làm việc, trạng thái, mô hình, thời gian và bộ đếm token; lời nhắc, câu trả lời và đối số công cụ không bao giờ hiển thị, lưu trữ hay gửi đi.',
       's.cline.sessions': 'Hiện phiên Cline',
@@ -10393,6 +10440,16 @@
       's.vibe.hint': 'Hiện các phiên Mistral Vibe gần đây trong widget phiên AI (tắt theo mặc định). Chỉ giữ siêu dữ liệu phiên và bộ đếm token; không bao giờ hiển thị, lưu trữ hay gửi lời nhắc, câu trả lời và đối số công cụ.',
       's.vibe.sessions': 'Hiện phiên Vibe',
       's.vibe.shareSessionTitles': 'Hiện tiêu đề phiên Vibe trên điện thoại (Vibe tạo tiêu đề cho từng phiên)',
+      's.zcode.sessions': 'Hiện phiên zcode',
+      's.zcode.shareSessionTitles': 'Hiện tiêu đề phiên zcode trên điện thoại (zcode tạo tiêu đề cho từng phiên)',
+      's.minimaxCode.sessions': 'Hiện phiên MiniMax Code',
+      's.minimaxCode.shareSessionTitles': 'Hiện tiêu đề phiên MiniMax Code trên điện thoại (MiniMax Code tạo tiêu đề cho từng phiên)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Hiển thị các phiên Hermes Agent gần đây trong widget phiên AI (tắt theo mặc định). Hermes lưu các phiên trong kho SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes trên Windows), chỉ được đọc khi tùy chọn này bật. Chỉ siêu dữ liệu phiên và bộ đếm token được giữ; tin nhắn, lời nhắc, câu trả lời và đối số công cụ không bao giờ được hiển thị, lưu trữ hay gửi đi.',
+      's.hermes.sessions': 'Hiển thị phiên Hermes',
+      's.hermes.shareSessionTitles': 'Hiển thị tiêu đề phiên Hermes trên điện thoại (Hermes tạo tiêu đề cho từng phiên)',
+      's.hermes.office': 'Hiển thị Hermes Office (agent và kanban)',
+      's.hermes.shareTaskTitles': 'Hiển thị tiêu đề tác vụ kanban trên điện thoại (tắt theo mặc định; vẫn hiển thị số lượng)',
       's.vibe.approvalsHint': 'Lời nhắc phê duyệt Mistral Vibe sẽ đến điện thoại thông qua kết nối vòng lặp của tác nhân đến máy chủ ứng dụng Vibe cục bộ. Tắt cho đến khi bạn bật tại đây. Cơ chế giới hạn theo từng widget giống các phê duyệt khác cũng được áp dụng.',
       's.vibe.askOnPhone': 'Yêu cầu trên điện thoại cho Vibe',
       's.vibe.timeout': 'Giây trước khi terminal tiếp quản',
@@ -17477,6 +17534,41 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.zaiHint': hint, 's.quotas.zaiKey': key, 's.quotas.zaiRemoveKey': removeKey });
     CATALOG[lang] = { ...CATALOG[lang], 'Z.ai': 'Z.ai' };
   }
+
+  // MiniMax quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const minimaxHint = {
+    en: ['MiniMax (off by default) needs a Token Plan subscription key (a pay-as-you-go API key is refused): create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site). The key is write-only: this page never shows it again. PhoneBox asks minimax.io (minimaxi.com for a China key) only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.', 'MiniMax API key', 'Remove the saved key'],
+    tr: ['MiniMax (varsayılan olarak kapalı) bir Token Plan abonelik anahtarı gerektirir (kullandıkça öde API anahtarı reddedilir): platform.minimax.io adresinde oluşturup aşağıya yapıştırın veya MINIMAX_API_KEY ortam değişkenini ayarlayın (Çin sitesi için MINIMAX_CN_API_KEY). Anahtar yalnızca yazılabilir: bu sayfa onu bir daha göstermez. PhoneBox, minimax.io’ya (Çin anahtarıyla minimaxi.com’a) yalnızca etkin bir sayfa MiniMax kotalarını gösterirken sorar ve anahtarı asla telefona veya günlüğe göndermez.', 'MiniMax API anahtarı', 'Kayıtlı anahtarı kaldır'],
+    de: ['MiniMax (standardmäßig aus) braucht einen API-Schlüssel: Erstelle einen unter platform.minimax.io (Token Plan) und füge ihn unten ein, oder setze die Umgebungsvariable MINIMAX_API_KEY. Der Schlüssel ist nur schreibbar: Diese Seite zeigt ihn nie wieder an. PhoneBox fragt minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) nur, solange eine aktive Seite MiniMax-Kontingente zeigt, und sendet den Schlüssel nie an das Telefon oder ins Protokoll.', 'MiniMax-API-Schlüssel', 'Gespeicherten Schlüssel entfernen'],
+    fr: ['MiniMax (désactivé par défaut) a besoin d’une clé API : créez-en une sur platform.minimax.io (Token Plan) et collez-la ci-dessous, ou définissez la variable d’environnement MINIMAX_API_KEY. La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) que lorsqu’une page active affiche les quotas MiniMax, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API MiniMax', 'Supprimer la clé enregistrée'],
+    es: ['MiniMax (desactivado por defecto) necesita una clave de API: créala en platform.minimax.io (Token Plan) y pégala abajo, o define la variable de entorno MINIMAX_API_KEY. La clave es de solo escritura: esta página no vuelve a mostrarla. PhoneBox solo consulta minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) mientras una página activa muestra cuotas de MiniMax y nunca envía la clave al teléfono ni al registro.', 'Clave de API de MiniMax', 'Quitar la clave guardada'],
+    it: ['MiniMax (disattivato per impostazione predefinita) richiede una chiave API: creala su platform.minimax.io (Token Plan) e incollala qui sotto, oppure imposta la variabile d’ambiente MINIMAX_API_KEY. La chiave è di sola scrittura: questa pagina non la mostra più. PhoneBox interroga minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) solo mentre una pagina attiva mostra le quote di MiniMax e non invia mai la chiave al telefono né al registro.', 'Chiave API di MiniMax', 'Rimuovi la chiave salvata'],
+    pt: ['O MiniMax (desativado por predefinição) precisa de uma chave de API: crie uma em platform.minimax.io (Token Plan) e cole-a abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é só de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) enquanto uma página ativa mostra quotas do MiniMax e nunca envia a chave para o telemóvel nem para o registo.', 'Chave de API do MiniMax', 'Remover a chave guardada'],
+    'pt-BR': ['O MiniMax (desativado por padrão) precisa de uma chave de API: crie uma em platform.minimax.io (Token Plan) e cole abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é somente de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) enquanto uma página ativa mostra cotas do MiniMax e nunca envia a chave para o celular nem para o log.', 'Chave de API do MiniMax', 'Remover a chave salva'],
+    ro: ['MiniMax (dezactivat implicit) are nevoie de o cheie API: creați una la platform.minimax.io (Token Plan) și lipiți-o mai jos, sau setați variabila de mediu MINIMAX_API_KEY. Cheia poate fi doar scrisă: această pagină nu o mai afișează niciodată. PhoneBox interoghează minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) doar cât timp o pagină activă afișează cotele MiniMax și nu trimite niciodată cheia pe telefon sau în jurnal.', 'Cheie API MiniMax', 'Elimină cheia salvată'],
+    nl: ['MiniMax (standaard uit) heeft een API-sleutel nodig: maak er een aan op platform.minimax.io (Token Plan) en plak die hieronder, of stel de omgevingsvariabele MINIMAX_API_KEY in. De sleutel is alleen-schrijven: deze pagina toont hem nooit meer. PhoneBox vraagt minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) alleen zolang een actieve pagina MiniMax-quota toont, en stuurt de sleutel nooit naar de telefoon of het logboek.', 'MiniMax-API-sleutel', 'Opgeslagen sleutel verwijderen'],
+    pl: ['MiniMax (domyślnie wyłączona) wymaga klucza API: utwórz go na platform.minimax.io (Token Plan) i wklej poniżej albo ustaw zmienną środowiskową MINIMAX_API_KEY. Klucz można tylko zapisać: ta strona nigdy więcej go nie pokaże. PhoneBox odpytuje minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) tylko wtedy, gdy aktywna strona pokazuje limity MiniMax, i nigdy nie wysyła klucza na telefon ani do dziennika.', 'Klucz API MiniMax', 'Usuń zapisany klucz'],
+    ru: ['MiniMax (по умолчанию выключена) требует API-ключ: создайте его на platform.minimax.io (Token Plan) и вставьте ниже или задайте переменную окружения MINIMAX_API_KEY. Ключ доступен только для записи: эта страница больше его не покажет. PhoneBox обращается к minimax.io (MINIMAX_CN_API_KEY: minimaxi.com), только пока активная страница показывает лимиты MiniMax, и никогда не отправляет ключ на телефон или в журнал.', 'API-ключ MiniMax', 'Удалить сохранённый ключ'],
+    el: ['Το MiniMax (ανενεργό από προεπιλογή) χρειάζεται κλειδί API: δημιούργησε ένα στο platform.minimax.io (Token Plan) και επικόλλησέ το παρακάτω ή όρισε τη μεταβλητή περιβάλλοντος MINIMAX_API_KEY. Το κλειδί είναι μόνο για εγγραφή: αυτή η σελίδα δεν το ξαναδείχνει. Το PhoneBox ρωτά το minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) μόνο όσο μια ενεργή σελίδα δείχνει όρια του MiniMax και δεν στέλνει ποτέ το κλειδί στο τηλέφωνο ή στο αρχείο καταγραφής.', 'Κλειδί API του MiniMax', 'Αφαίρεση αποθηκευμένου κλειδιού'],
+    vi: ['MiniMax (tắt theo mặc định) cần một khóa API: tạo khóa tại platform.minimax.io (Token Plan) rồi dán vào bên dưới, hoặc đặt biến môi trường MINIMAX_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) khi một trang đang bật hiển thị hạn mức MiniMax, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API MiniMax', 'Xóa khóa đã lưu'],
+    zh: ['MiniMax（默认关闭）需要 API 密钥：在 platform.minimax.io (Token Plan) 创建后粘贴到下方，或设置环境变量 MINIMAX_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 MiniMax 配额时才查询 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且从不把密钥发送到手机或写入日志。', 'MiniMax API 密钥', '删除已保存的密钥'],
+    ja: ['MiniMax（既定ではオフ）には API キーが必要です。platform.minimax.io (Token Plan) で作成して下に貼り付けるか、環境変数 MINIMAX_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが MiniMax のクォータを表示している間だけ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'MiniMax API キー', '保存したキーを削除'],
+    ko: ['MiniMax(기본값은 꺼짐)에는 API 키가 필요합니다. platform.minimax.io (Token Plan)에서 만든 뒤 아래에 붙여 넣거나 환경 변수 MINIMAX_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 MiniMax 할당량이 표시될 때만 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'MiniMax API 키', '저장된 키 삭제'],
+    id: ['MiniMax (nonaktif secara bawaan) memerlukan kunci API: buat di platform.minimax.io (Token Plan) lalu tempel di bawah, atau atur variabel lingkungan MINIMAX_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) selama halaman aktif menampilkan kuota MiniMax, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API MiniMax', 'Hapus kunci tersimpan'],
+    th: ['MiniMax (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ platform.minimax.io (Token Plan) แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม MINIMAX_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา MiniMax เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ MiniMax', 'ลบคีย์ที่บันทึกไว้'],
+    uk: ['MiniMax (типово вимкнено) потребує API-ключа: створіть його на platform.minimax.io (Token Plan) і вставте нижче або задайте змінну середовища MINIMAX_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до minimax.io (MINIMAX_CN_API_KEY: minimaxi.com), лише поки активна сторінка показує ліміти MiniMax, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ MiniMax', 'Видалити збережений ключ'],
+    hi: ['MiniMax (डिफ़ॉल्ट रूप से बंद) को API कुंजी चाहिए: platform.minimax.io (Token Plan) पर बनाकर नीचे चिपकाएँ, या MINIMAX_API_KEY एनवायरनमेंट वेरिएबल सेट करें। कुंजी केवल लिखी जा सकती है: यह पेज उसे फिर कभी नहीं दिखाता। PhoneBox minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) से केवल तब पूछता है जब कोई सक्षम पेज MiniMax कोटा दिखा रहा हो, और कुंजी कभी फ़ोन या लॉग में नहीं भेजता।', 'MiniMax API कुंजी', 'सहेजी गई कुंजी हटाएँ'],
+    cs: ['MiniMax (ve výchozím stavu vypnutá) potřebuje klíč API: vytvořte ho na platform.minimax.io (Token Plan) a vložte níže, nebo nastavte proměnnou prostředí MINIMAX_API_KEY. Klíč lze jen zapsat: tato stránka ho už nikdy nezobrazí. PhoneBox se minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) ptá jen tehdy, když aktivní stránka zobrazuje kvóty MiniMax, a klíč nikdy neposílá do telefonu ani do protokolu.', 'Klíč API MiniMax', 'Odebrat uložený klíč'],
+    ar: ['يحتاج MiniMax (متوقف افتراضيًا) إلى مفتاح API: أنشئ مفتاحًا من platform.minimax.io (Token Plan) والصقه أدناه، أو عيّن متغير البيئة MINIMAX_API_KEY. المفتاح للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. لا يتصل PhoneBox بـ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) إلا عندما تعرض صفحة مفعّلة حصص MiniMax، ولا يرسل المفتاح إلى الهاتف أو السجل أبدًا.', 'مفتاح API لـ MiniMax', 'إزالة المفتاح المحفوظ'],
+    'zh-Hant': ['MiniMax（預設關閉）需要 API 金鑰：在 platform.minimax.io (Token Plan) 建立後貼到下方，或設定環境變數 MINIMAX_API_KEY。金鑰只能寫入：此頁面不會再顯示它。PhoneBox 只在已啟用的頁面顯示 MiniMax 配額時才查詢 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且絕不會把金鑰傳送到手機或寫入記錄檔。', 'MiniMax API 金鑰', '移除已儲存的金鑰'],
+  };
+
+  for (const [lang, [hint, key, removeKey]] of Object.entries(minimaxHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.minimaxHint': hint, 's.quotas.minimaxKey': key, 's.quotas.minimaxRemoveKey': removeKey });
+    CATALOG[lang] = { ...CATALOG[lang], MiniMax: 'MiniMax' };
+  }
+
   // Command Code quotas: the provider's name in the widget catalog (a product name, the same in every language).
   for (const lang of Object.keys(STRINGS)) {
     CATALOG[lang] = { ...CATALOG[lang], 'Command Code': 'Command Code' };
@@ -17757,6 +17849,40 @@
 
   active = resolveLang(pref);
   applyLanguageAttributes();
+
+  // Cline quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const clineHint = {
+    'en': 'Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.',
+    'tr': 'Cline (varsayılan olarak kapalı) bu bilgisayardaki Cline CLI oturumunu kullanır (cline auth). PhoneBox bu belirteci yenilemeden okur ve yalnızca etkin bir sayfa Cline kotalarını gösterirken api.cline.bot adresine sorar.',
+    'de': 'Cline (standardmäßig aus) nutzt die Anmeldung der Cline CLI auf diesem Computer (cline auth). PhoneBox liest dieses Token, ohne es zu erneuern, und fragt api.cline.bot nur, solange eine aktive Seite Cline-Kontingente zeigt.',
+    'fr': 'Cline (désactivé par défaut) utilise la connexion du CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
+    'es': 'Cline (desactivado por defecto) usa el inicio de sesión del CLI de Cline en este equipo (cline auth). PhoneBox lee ese token sin renovarlo y solo consulta api.cline.bot mientras una página activa muestra cuotas de Cline.',
+    'it': 'Cline (disattivato per impostazione predefinita) usa l’accesso della CLI di Cline su questo computer (cline auth). PhoneBox legge quel token senza rinnovarlo e interroga api.cline.bot solo mentre una pagina attiva mostra le quote di Cline.',
+    'pt': 'O Cline (desativado por predefinição) usa a sessão iniciada da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem o renovar e só consulta api.cline.bot enquanto uma página ativa mostra quotas do Cline.',
+    'pt-BR': 'O Cline (desativado por padrão) usa o login da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem renová-lo e só consulta api.cline.bot enquanto uma página ativa mostra cotas do Cline.',
+    'ro': 'Cline (dezactivat implicit) folosește autentificarea CLI-ului Cline de pe acest computer (cline auth). PhoneBox citește acel token fără a-l reînnoi și întreabă api.cline.bot doar cât timp o pagină activă afișează cotele Cline.',
+    'nl': 'Cline (standaard uit) gebruikt de aanmelding van de Cline CLI op deze computer (cline auth). PhoneBox leest dat token zonder het te vernieuwen en vraagt api.cline.bot alleen zolang een actieve pagina Cline-quota toont.',
+    'pl': 'Cline (domyślnie wyłączony) korzysta z logowania CLI Cline na tym komputerze (cline auth). PhoneBox odczytuje ten token bez jego odnawiania i pyta api.cline.bot tylko wtedy, gdy aktywna strona pokazuje limity Cline.',
+    'ru': 'Cline (по умолчанию выключен) использует вход Cline CLI на этом компьютере (cline auth). PhoneBox читает этот токен, не обновляя его, и обращается к api.cline.bot, только пока активная страница показывает лимиты Cline.',
+    'el': 'Το Cline (απενεργοποιημένο από προεπιλογή) χρησιμοποιεί τη σύνδεση του Cline CLI σε αυτόν τον υπολογιστή (cline auth). Το PhoneBox διαβάζει αυτό το token χωρίς να το ανανεώνει και ρωτά το api.cline.bot μόνο όσο μια ενεργή σελίδα δείχνει όρια Cline.',
+    'vi': 'Cline (tắt theo mặc định) dùng đăng nhập của Cline CLI trên máy này (cline auth). PhoneBox đọc token đó mà không làm mới nó, và chỉ hỏi api.cline.bot khi một trang đang bật hiển thị hạn mức Cline.',
+    'zh': 'Cline（默认关闭）使用本机上 Cline CLI 的登录（cline auth）。PhoneBox 读取该令牌但不刷新它，并且只在已启用的页面显示 Cline 配额时才查询 api.cline.bot。',
+    'ja': 'Cline（既定ではオフ）は、このコンピューター の Cline CLI のサインイン（cline auth）を使います。PhoneBox はそのトークンを更新せずに読み取り、有効なページが Cline のクォータを表示している間だけ api.cline.bot に問い合わせます。',
+    'ko': 'Cline(기본값은 꺼짐)은 이 컴퓨터의 Cline CLI 로그인(cline auth)을 사용합니다. PhoneBox는 그 토큰을 갱신하지 않고 읽으며, 활성화된 페이지가 Cline 할당량을 표시할 때만 api.cline.bot에 요청합니다.',
+    'id': 'Cline (nonaktif secara bawaan) memakai login Cline CLI di komputer ini (cline auth). PhoneBox membaca token itu tanpa memperbaruinya, dan hanya menghubungi api.cline.bot selama halaman aktif menampilkan kuota Cline.',
+    'th': 'Cline (ปิดไว้โดยค่าเริ่มต้น) ใช้การเข้าสู่ระบบของ Cline CLI บนเครื่องนี้ (cline auth) PhoneBox อ่านโทเคนนั้นโดยไม่ต่ออายุ และจะสอบถาม api.cline.bot เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Cline เท่านั้น',
+    'uk': 'Cline (типово вимкнено) використовує вхід Cline CLI на цьому комп’ютері (cline auth). PhoneBox читає цей токен, не оновлюючи його, і звертається до api.cline.bot, лише поки активна сторінка показує ліміти Cline.',
+    'hi': 'Cline (डिफ़ॉल्ट रूप से बंद) इस कंप्यूटर पर Cline CLI के साइन-इन (cline auth) का उपयोग करता है। PhoneBox उस टोकन को ताज़ा किए बिना पढ़ता है, और api.cline.bot से तभी पूछता है जब कोई सक्षम पेज Cline कोटा दिखा रहा हो।',
+    'cs': 'Cline (ve výchozím stavu vypnutý) používá přihlášení Cline CLI na tomto počítači (cline auth). PhoneBox ten token čte, ale neobnovuje, a ptá se api.cline.bot jen tehdy, když aktivní stránka zobrazuje kvóty Cline.',
+    'ar': 'يستخدم Cline (متوقف افتراضيًا) تسجيل دخول Cline CLI على هذا الجهاز (cline auth). يقرأ PhoneBox هذا الرمز دون تجديده، ولا يتصل بـ api.cline.bot إلا عندما تعرض صفحة مفعّلة حصص Cline.',
+    'zh-Hant': 'Cline（預設關閉）使用本機上的 Cline CLI 登入（cline auth）。PhoneBox 會讀取該權杖但不更新它，並且只在已啟用的頁面顯示 Cline 配額時才查詢 api.cline.bot。',
+  };
+
+  for (const [lang, hint] of Object.entries(clineHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.clineHint': hint });
+    CATALOG[lang] = { ...CATALOG[lang], Cline: 'Cline' };
+  }
 
   window.PhoneBoxI18n = Object.freeze({
     LANGUAGES,

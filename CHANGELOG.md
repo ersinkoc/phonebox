@@ -84,6 +84,14 @@
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
   countdown stay, and it covers every agent (#1379).
+- **Hermes office widget (#1483, [d0blon](https://github.com/d0blon))**: a new **Hermes office** widget (AI & code)
+  shows the Hermes gateway, your profiles as agents and their kanban boards: who is working, tokens and cost, and
+  tasks by Backlog, Blocked, Running and Done. It is off by default and reads Hermes' stores read-only; task titles
+  reach the phone only with "Show kanban task titles on the phone" on.
+- **Hermes Agent sessions (#1373, [d0blon](https://github.com/d0blon))**: the AI sessions widget can list recent
+  Hermes Agent sessions (Settings › Hermes, off by default). The agent opens Hermes' SQLite stores read-only
+  and keeps only session metadata and token counters; titles reach the phone only with "Show Hermes session titles"
+  on, and messages, prompts, replies and tool arguments are never shown, stored or sent.
 - **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget
   can add the Bank of Russia's rate for RUB, BCRA's for ARS and Banco de la República's TRM for COP, currencies the ECB
   feed lacks. Each source has its own switch, off by default, and is asked only while a widget on the shown page or
@@ -93,20 +101,39 @@
   A listed extension may send pictures for browser-tab cameras and read their list, on this computer's own port only,
   under the same rules as the **Share a tab** page and with no sharing bar in the browser; clearing the list or turning
   the screen switch off shuts it out at once. PhoneBox ships no extension and trusts none by itself (#1570).
+- **MiniMax quota card (#1519, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: tick **MiniMax** in
+  **Settings › General › AI quotas & CodexBar** (off by default) and paste a Token Plan key, or set `MINIMAX_API_KEY`
+  (`MINIMAX_CN_API_KEY` for the China site); the card shows the plan, the model and the share of the 5-hour and weekly
+  windows used, with the reset times. The key goes to MiniMax only, every 3 minutes after a successful check (sooner
+  retries after a failure) and only while a page shows MiniMax quotas; it is never logged or sent to the phone.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
   **Free**) and usage.
+- **Cline balance card (#1547, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: tick **Cline** in
+  **Settings › General › AI quotas & CodexBar** (off by default) to show the Cline account balance and plan on a Quotas
+  or CodexBar card. PhoneBox uses the Cline CLI's own sign-in (`cline auth`) and sends it only to `api.cline.bot`, only
+  while a page shows Cline; the token is never refreshed, logged or sent to the phone, and the CLI is never blocked while
+  it writes it.
 - **Now Playing cover on old WebViews (#1552, [rhkdgus3817-byte](https://github.com/rhkdgus3817-byte))**: on Android
   System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
   and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size
   another way there, and the container-unit fill-in also covers such fallbacks.
+- **Command Code sessions (#1539, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the AI sessions widget can
+  show recent Command Code sessions (**Settings › General › Command Code sessions**, off by default), read from the
+  transcript files under `~/.commandcode/projects`: status, times and a short name, never prompts, replies or tool
+  arguments; titles only with **Show Command Code session titles on the phone**. Turning it off forgets what was read.
 - **Antigravity 2.39 quota card (#1535, [Asil2004](https://github.com/Asil2004))**: a quota group is always named, so
   when the agy CLI reports only the Claude/GPT group the card shows **Weekly (Claude/GPT)** instead of a bare
   **Weekly** that read as all Antigravity quota used; a bucket agy marks as disabled (the 5-hour one while the weekly
   limit is reached) is left out instead of showing 0 %; and a valid usage reply is no longer reported as **Not signed
   in to Antigravity CLI** because of sign-in wording on stderr. Reading the IDE's own quotas, whose language server no
   longer shows its token on the command line, is not fixed yet.
+- **zcode and MiniMax Code sessions (#1523, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: the AI sessions
+  widget can show recent zcode sessions (from `~/.zcode/cli/agents`) and MiniMax Code sessions (from
+  `~/.minimax/v2/sessions`), each behind its own switch in **Settings › General › AI sessions** (off by default):
+  status, times, tokens and a short name, never prompts, replies or tool arguments; titles only while their own
+  **Show … session titles on the phone** is on. Turning a switch off forgets what was read.
 - **Other tools' sign-in files stay free while read (#1559, [antoniocostajce-pixel](https://github.com/antoniocostajce-pixel))**:
   Claude Code's `.credentials.json` (also in WSL), Grok's `auth.json`, and the session and status files of Claude Code,
   Codex, Cursor, Pi, OpenCode, Vibe and WorkBuddy are opened with delete sharing and closed at once, so on
@@ -115,6 +142,10 @@
   open file still fails on Windows, so the Claude and Grok sign-in files are now opened only when their time or size
   changed since the last read (and at least every 10 minutes), instead of on every quota check. Installing a hook still
   reads the settings file exclusively, so it never rewrites a half-saved one.
+- **Gitea widget (#1529, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: new widget (**AI & code**) for a Gitea
+  server: review requests, your own pull requests with their CI, and unread notifications. Set the server
+  and a read-only token in **Settings › General › Gitea**; the token is write-only, goes only to that server (plain
+  http only on this computer or the local network), is dropped when the address changes, and never reaches the phone.
 - **Less idle CPU while a phone is connected (#1620, [kem1305](https://github.com/kem1305))**: with track-devices
   running, the agent asks a phone for its adb reverse rules (`adb reverse --list`) once a minute instead of every 4 s,
   and again at once when adb reports a device change, the tracker reconnects, the adb server restarts or the USB panel

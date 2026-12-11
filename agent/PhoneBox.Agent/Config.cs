@@ -79,6 +79,24 @@ public sealed class AgentConfig
     public AntigravityConfig Antigravity { get; set; } = new();
     /// <summary>Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
     public VibeConfig Vibe { get; set; } = new();
+    /// <summary>zcode sessions on the AI sessions widget (off by default). They are read from the agent folders under
+    /// ~/.zcode/cli/agents; nothing is asked of the network.</summary>
+    [JsonPropertyName("zcode")]
+    [JsonConverter(typeof(LenientSectionJsonConverter<ZcodeConfig>))]
+    public ZcodeConfig Zcode { get; set; } = new();
+    /// <summary>MiniMax Code sessions on the AI sessions widget (off by default). They are read from the session folders
+    /// under ~/.minimax/v2/sessions; nothing is asked of the network.</summary>
+    [JsonPropertyName("minimaxCode")]
+    [JsonConverter(typeof(LenientSectionJsonConverter<MiniMaxCodeConfig>))]
+    public MiniMaxCodeConfig MiniMaxCode { get; set; } = new();
+    /// <summary>Command Code sessions on the AI sessions widget (off by default). They are read from the session files
+    /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
+    [JsonPropertyName("commandCode")]
+    [JsonConverter(typeof(LenientSectionJsonConverter<CommandCodeConfig>))]
+    public CommandCodeConfig CommandCode { get; set; } = new();
+    /// <summary>Hermes Agent sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(HermesSectionJsonConverter))]
+    public HermesConfig Hermes { get; set; } = new();
     /// <summary>Cline sessions on the AI sessions widget (off by default). They are read from the session records
     /// Cline writes in its own data folder; nothing is asked of the network.</summary>
     [JsonPropertyName("cline")]
@@ -124,9 +142,12 @@ public sealed class AgentConfig
     public SlackConfig Slack { get; set; } = new();
     /// <summary>Ollama Cloud quotas: the API key is write-only and stays on this computer (OLLAMA_API_KEY is used without one).</summary>
     public OllamaConfig Ollama { get; set; } = new();
-
     /// <summary>Z.ai (GLM Coding Plan) quotas: the API key is write-only and stays on this computer (ZAI_API_KEY is used without one).</summary>
     public ZaiConfig Zai { get; set; } = new();
+
+    /// <summary>MiniMax Token Plan quotas: the subscription key is write-only and stays on this computer (MINIMAX_API_KEY is used without one).</summary>
+    [JsonPropertyName("minimax")]
+    public MiniMaxConfig MiniMax { get; set; } = new();
     /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
     public MqttConfig Mqtt { get; set; } = new();
     /// <summary>Klipper printers on the local network, read through Moonraker (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
@@ -140,6 +161,8 @@ public sealed class AgentConfig
 
     /// <summary>Trello for the Task board widget and the "a Trello card is due" rule (off by default). The key and the token are write-only and never reach the phone.</summary>
     public TrelloConfig Trello { get; set; } = new();
+    /// <summary>The user's own Gitea server for the Gitea widget (off by default). The address and the access token stay on this computer.</summary>
+    public GiteaConfig Gitea { get; set; } = new();
 
     /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts only.</summary>
     public MailConfig Mail { get; set; } = new();
@@ -289,11 +312,27 @@ public sealed class AgentConfig
     /// </summary>
     public bool ShowZaiQuota() => ShowProviderQuota("zai");
 
+    /// True when an enabled page (including enabled Smart Stack children) shows MiniMax quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include MiniMax, or a Quota ring set to MiniMax.
+    /// MiniMax is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowMiniMaxQuota() => ShowProviderQuota("minimax");
+
+    /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Command Code quotas: a Quotas or CodexBar
     /// widget, or a Clock with its status line, whose providers include Command Code, or a Quota ring set to Command Code.
     /// Command Code is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
     public bool ShowCommandCodeQuota() => ShowProviderQuota("commandcode");
+
+    /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Cline quotas: a Quotas or CodexBar
+    /// widget whose providers include Cline. Cline has no limits, so it shows on no quota ring and on no clock's
+    /// status line, and nothing is asked for those.
+    /// Cline is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowClineQuota() => Widgets(enabledPagesOnly: true)
+        .Any(w => w.Type is "codexbar" or "quotas" && WidgetIncludesProvider(w, "cline"));
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
@@ -728,6 +767,39 @@ public sealed class AntigravityConfig
     public bool ShareSessionTitles { get; set; }
 }
 
+public sealed class ZcodeConfig
+{
+    /// <summary>Show recent zcode sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sessions { get; set; }
+    /// <summary>Show each zcode session's title on the phone. The title is the agent's own description, so it stays off
+    /// the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
+}
+
+public sealed class MiniMaxCodeConfig
+{
+    /// <summary>Show recent MiniMax Code sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sessions { get; set; }
+    /// <summary>Show each MiniMax Code session's title on the phone. The title is the one MiniMax Code wrote for the
+    /// session, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
+}
+
+public sealed class CommandCodeConfig
+{
+    /// <summary>Show recent Command Code sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sessions { get; set; }
+    /// <summary>Show each Command Code session's title on the phone. The title is the session's own name, or its first
+    /// question, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
+}
+
 public sealed class VibeConfig
 {
     /// <summary>Show recent Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
@@ -744,6 +816,30 @@ public sealed class VibeConfig
     /// A value that is not a number reads as 90 instead of failing the whole file.</summary>
     [JsonConverter(typeof(VibeTimeoutSecJsonConverter))]
     public int TimeoutSec { get; set; } = 90;
+}
+
+public sealed class HermesConfig
+{
+    /// <summary>Show recent Hermes Agent sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sessions { get; set; }
+    /// <summary>Show each Hermes session's title on the phone. The title is the session name Hermes wrote, so it
+    /// stays off the phone until you turn it on, like Pi's and Vibe's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
+    /// <summary>Read the Hermes office for the office widget: one row per profile (state, tokens, cost) and the
+    /// kanban boards under the Hermes home. Read read-only, and nothing is read while it is off (off by default,
+    /// like the sessions).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Office { get; set; }
+    /// <summary>Show kanban task titles on the phone. A task title is a sentence someone wrote about their work, so
+    /// it stays off the phone until this is on; the board's counts travel either way. Off by default.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareTaskTitles { get; set; }
+    /// <summary>Maximum kanban tasks sent per board (1-200). Higher values send more data to the phone; off-by-default-ish
+    /// small cap keeps a big board from flooding a panel. Defaults to 24.</summary>
+    [JsonConverter(typeof(HermesTaskLimitJsonConverter))]
+    public int TaskLimit { get; set; } = 24;
 }
 
 public sealed class ClineConfig
@@ -1204,6 +1300,33 @@ public sealed class ZaiConfig
     }
 }
 
+public sealed class MiniMaxConfig
+{
+    /// <summary>
+    /// A MiniMax Token Plan key (a subscription key, not a pay-as-you-go API key) for the MiniMax quota card. Settings
+    /// may write it but never read it. Empty: the agent uses the MINIMAX_API_KEY environment variable instead (or
+    /// MINIMAX_CN_API_KEY for the China site).
+    /// </summary>
+    public string? ApiKey { get; set; }
+
+    /// <summary>The settings page's copy: "apiKeySet" instead of the key, as for the Ollama key.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["minimax"] is not System.Text.Json.Nodes.JsonObject minimax) return;
+        var set = minimax["apiKey"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var k) && k.Length > 0;
+        minimax.Remove("apiKey");
+        minimax["apiKeySet"] = set;
+    }
+
+    /// <summary>A save without a key (the page never had it) keeps the stored one; "" clears it.</summary>
+    internal static bool KeepApiKey(AgentConfig? proposed, MiniMaxConfig stored)
+    {
+        if (proposed?.MiniMax is not { ApiKey: null } minimax || stored.ApiKey is null) return false;
+        minimax.ApiKey = stored.ApiKey;
+        return true;
+    }
+}
+
 public sealed class HomeAssistantConfig
 {
     public string? Url { get; set; }
@@ -1317,7 +1440,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama and Jellyfin API keys, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the Trello key and token and the mail accounts' passwords. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the Trello key and token the mail accounts' passwords and the Gitea access token. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -1326,10 +1449,12 @@ public sealed partial class ConfigStore(string path)
         kept |= SlackConfig.KeepToken(proposed, current.Slack);
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
         kept |= ZaiConfig.KeepApiKey(proposed, current.Zai);
+        kept |= MiniMaxConfig.KeepApiKey(proposed, current.MiniMax);
         kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
         kept |= OctoPrintConfig.KeepApiKeys(proposed, current.OctoPrint);
         kept |= TrelloConfig.KeepSecrets(proposed, current.Trello);
+        kept |= GiteaConfig.KeepSecrets(proposed, current.Gitea);
         kept |= MailConfig.KeepPasswords(proposed, current.Mail);
         kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
         return kept;
@@ -1552,8 +1677,8 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
-        // cb_opencode, cb_zai, cb_commandcode). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "commandcode").Distinct().ToArray();
+        // cb_opencode, cb_zai, cb_minimax, cb_commandcode, cb_cline). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "minimax" or "commandcode" or "cline").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -1639,8 +1764,12 @@ public sealed partial class ConfigStore(string path)
         c.GentleShell ??= new();
         c.Antigravity ??= new();
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
+        c.Zcode ??= new(); // a hand-edited "zcode": null must not break the session monitor
+        c.MiniMaxCode ??= new(); // a hand-edited "minimaxCode": null must not break the session monitor
+        c.Hermes ??= new(); // a hand-edited "hermes": null must not break the sessions read
         c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
+        c.CommandCode ??= new(); // a hand-edited "commandCode": null must not break the session monitor
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.ComputerNotifications ??= new();
         // Normalize computerNotifications: trim app names, drop empty and overlong ones (shortening one would allow a
@@ -1761,6 +1890,7 @@ public sealed partial class ConfigStore(string path)
         c.OctoPrint = OctoPrintConfig.Normalized(c.OctoPrint);
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
+        c.Gitea = GiteaConfig.Normalized(c.Gitea);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
         c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
@@ -1784,6 +1914,8 @@ public sealed partial class ConfigStore(string path)
         c.Ollama.ApiKey = string.IsNullOrWhiteSpace(c.Ollama.ApiKey) ? null : c.Ollama.ApiKey.Trim();
         c.Zai ??= new();
         c.Zai.ApiKey = string.IsNullOrWhiteSpace(c.Zai.ApiKey) ? null : c.Zai.ApiKey.Trim();
+        c.MiniMax ??= new();
+        c.MiniMax.ApiKey = string.IsNullOrWhiteSpace(c.MiniMax.ApiKey) ? null : c.MiniMax.ApiKey.Trim();
         if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = ObsConfig.DefaultUrl;
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
@@ -2305,6 +2437,57 @@ internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontW
         if (value.Bold is { } b) writer.WriteNumber("bold", b); else writer.WriteNull("bold");
         writer.WriteEndObject();
     }
+}
+
+/// <summary>Reads the Hermes kanban task cap (1-200); a malformed value falls back to 24.</summary>
+internal sealed class HermesTaskLimitJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return (int)Math.Clamp(Math.Round(d), 1, 200);
+        reader.Skip();
+        return 24;
+    }
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
+/// <summary>A hand-edited "hermes" that is not an object (a number, a string, null) reads as the defaults; the rest of the file still loads.</summary>
+internal sealed class HermesSectionJsonConverter : JsonConverter<HermesConfig>
+{
+    public override bool HandleNull => true;
+
+    public override HermesConfig Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject)
+            return JsonSerializer.Deserialize<HermesConfig>(ref reader, options) ?? new();
+        reader.Skip();
+        return new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, HermesConfig value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>
+/// A settings section whose hand-edited value that is not an object (false, a number, a string, null) reads as the
+/// section's defaults, every switch off, instead of failing the whole file and keeping the switches of the last load.
+/// </summary>
+internal sealed class LenientSectionJsonConverter<T> : JsonConverter<T> where T : class, new()
+{
+    public override bool HandleNull => true;
+
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject)
+            return JsonSerializer.Deserialize<T>(ref reader, options) ?? new();
+        reader.Skip();
+        return new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
 }
 
 /// <summary>A string setting whose hand-edited non-string value (a number, a boolean, null) reads as empty.</summary>

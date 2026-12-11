@@ -15,6 +15,7 @@ async function load(page) {
 
 const setWork = (page, sessions) => page.evaluate(async (list) => {
   const { D, emit, agentClock } = await import('/panel/main.js');
+  window.onAppPause(true); // the demo's own feed stays out of it: its next poll would replace these rows
   const now = agentClock();
   D.work = {
     sessions: list.map((s) => ({ ...s, since: now - 60_000, startedAt: now - 120_000 })),

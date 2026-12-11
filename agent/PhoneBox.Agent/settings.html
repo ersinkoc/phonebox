@@ -923,6 +923,17 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
       </div>
 
+      <div class="card" data-status="gitea.enabled" data-area="connections">
+        <h3 data-i18n="s.gitea.title">Gitea</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gitea.enabled" aria-labelledby="giteaEnabledLabel"><span></span></label> <span id="giteaEnabledLabel" data-i18n="s.gitea.enable">Connect Gitea (for the Gitea widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.gitea.hint">Read-only: the agent reads your pull requests every 5 minutes, only while a Gitea widget is on an enabled page, and never changes anything. Paste the server's address and an access token: it is write-only, stays on this computer and goes only to that server, never to the phone or the log. Step by step: docs/GITEA.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="giteaHost" data-i18n="s.gitea.host">Server address</label><input id="giteaHost" type="text" autocomplete="off" spellcheck="false" placeholder="https://gitea.example.com"></div>
+          <div class="field"><label for="giteaToken" data-i18n="s.gitea.token">Access token</label><input id="giteaToken" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="giteaTokenRemove" data-i18n="s.gitea.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+      </div>
+
       <div class="card" data-status="mail.enabled" data-area="connections" id="mailCard">
         <h3 data-i18n="s.mail.title">Mail</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mail.enabled" aria-labelledby="mailEnabledLabel"><span></span></label> <span id="mailEnabledLabel" data-i18n="s.mail.enable">Count unread mail (for the Mail widget and the "there is unread mail" rule)</span></div>
@@ -1256,6 +1267,31 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-area="ai" data-keywords="zcode MiniMax Code">
+        <h3 data-i18n="w.sessions">AI sessions</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="zcode.sessions" aria-labelledby="zcodeSessionsLabel"><span></span></label> <span id="zcodeSessionsLabel" data-i18n="s.zcode.sessions">Show zcode sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="zcode.shareSessionTitles"> <span data-i18n="s.zcode.shareSessionTitles">Show zcode session titles on the phone (zcode writes a title for each session)</span></label>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="minimaxCode.sessions" aria-labelledby="minimaxCodeSessionsLabel"><span></span></label> <span id="minimaxCodeSessionsLabel" data-i18n="s.minimaxCode.sessions">Show MiniMax Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="minimaxCode.shareSessionTitles"> <span data-i18n="s.minimaxCode.shareSessionTitles">Show MiniMax Code session titles on the phone (MiniMax Code writes a title for each session)</span></label>
+      </div>
+
+      <div class="card" data-status="commandCode.sessions" data-area="ai">
+        <h3 data-i18n="s.commandCode.title">Command Code sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.commandCode.hint">Show recent Command Code sessions on the AI sessions widget (off by default). Command Code keeps its session files under ~/.commandcode/projects. Only the session's id, working directory, status and times are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="commandCode.sessions" aria-labelledby="commandCodeSessionsLabel"><span></span></label> <span id="commandCodeSessionsLabel" data-i18n="s.commandCode.sessions">Show Command Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="commandCode.shareSessionTitles"> <span data-i18n="s.commandCode.shareSessionTitles">Show Command Code session titles on the phone (Command Code writes a title for each session)</span></label>
+      </div>
+
+      <div class="card" data-status="hermes.sessions" data-area="ai">
+        <h3 data-i18n="s.hermes.title">Hermes</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.hermes.hint">Show Hermes Agent on the phone (off by default). The agent reads Hermes' local SQLite stores read-only while a switch here is on: session metadata and token counters for the AI sessions widget, and per-profile state plus the kanban board for the Office widget. Stores: $HERMES_HOME/state.db (%LOCALAPPDATA%\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Messages, prompts, replies, tool arguments and task bodies are never read, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="hermes.sessions" aria-labelledby="hermesSessionsLabel"><span></span></label> <span id="hermesSessionsLabel" data-i18n="s.hermes.sessions">Show Hermes sessions</span></div>
+        <label class="check" style="margin-bottom:14px"><input type="checkbox" data-bind="hermes.shareSessionTitles"> <span data-i18n="s.hermes.shareSessionTitles">Show Hermes session titles on the phone (Hermes writes a title for each session)</span></label>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="hermes.office" aria-labelledby="hermesOfficeLabel"><span></span></label> <span id="hermesOfficeLabel" data-i18n="s.hermes.office">Show the Hermes Office (agents and kanban)</span></div>
+        <label class="check"><input type="checkbox" data-bind="hermes.shareTaskTitles"> <span data-i18n="s.hermes.shareTaskTitles">Show kanban task titles on the phone (off by default; counts are shown either way)</span></label>
+        <div class="field" style="margin-top:8px"><label for="hermesTaskLimit" data-i18n="s.hermes.taskLimit">Kanban tasks per board (1-200)</label><input id="hermesTaskLimit" type="number" min="1" max="200" data-bind="hermes.taskLimit" data-type="int"></div>
+      </div>
+
       <div class="card" data-status="cline.sessions" data-area="ai">
         <h3 data-i18n="s.cline.title">Cline sessions</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.cline.hint">Show recent Cline sessions on the AI sessions widget (off by default). Cline keeps its session records under ~/.cline/data/sessions (or CLINE_SESSION_DATA_DIR). Only the session's id, working directory, status, model, times and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
@@ -1371,19 +1407,25 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_vibe" checked> Mistral Vibe</label>
             <label class="check"><input type="checkbox" id="cb_opencode"> OpenCode</label>
             <label class="check"><input type="checkbox" id="cb_zai"> Z.ai</label>
+            <label class="check"><input type="checkbox" id="cb_minimax"> MiniMax</label>
             <label class="check"><input type="checkbox" id="cb_commandcode"> Command Code</label>
+            <label class="check"><input type="checkbox" id="cb_cline"> Cline</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
           <span class="hint" data-i18n="s.quotas.vibeHint">Mistral Vibe uses the Vibe CLI sign-in on this computer (vibe --setup or MISTRAL_API_KEY). PhoneBox reads that key without refreshing it, and asks api.mistral.ai only while an enabled page shows Vibe quotas.</span>
+          <span class="hint" data-i18n="s.quotas.clineHint">Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.</span>
           <span class="hint" data-i18n="s.quotas.ollamaHint">Ollama (off by default) needs an API key: create one at ollama.com/settings/keys and paste it below, or set the OLLAMA_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks ollama.com only while an enabled page shows Ollama quotas, and never sends the key to the phone or the log.</span>
           <span class="hint" data-i18n="s.quotas.zaiHint">Z.ai (off by default) needs an API key: create one at z.ai and paste it below, or set the ZAI_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks api.z.ai only while an enabled page shows Z.ai quotas, and never sends the key to the phone or the log.</span>
+          <span class="hint" data-i18n="s.quotas.minimaxHint">MiniMax (off by default) needs a Token Plan subscription key (a pay-as-you-go API key is refused): create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site). The key is write-only: this page never shows it again. PhoneBox asks minimax.io (minimaxi.com for a China key) only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.</span>
         </div>
         <div class="grid2" style="margin-top:8px">
           <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="ollamaKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
           <div class="field"><label for="zaiKey" data-i18n="s.quotas.zaiKey">Z.ai API key</label><input id="zaiKey" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="zaiKeyRemove" data-i18n="s.quotas.zaiRemoveKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="minimaxKey" data-i18n="s.quotas.minimaxKey">MiniMax API key</label><input id="minimaxKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="minimaxKeyRemove" data-i18n="s.quotas.minimaxRemoveKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -1558,12 +1600,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
 <script src="../panel/locale-zz-trello.js"></script>
+<script src="../panel/locale-zz-gitea.js"></script>
 <script src="../panel/locale-zz-mail.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
+<script src="../panel/locale-zz-hermes.js"></script>
 <script src="../panel/locale-zz-spectrum-source.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
 <script src="../panel/locale-zz-ghnotes.js"></script>
@@ -2014,7 +2058,7 @@ const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
 // The providers ticked when nothing is saved yet. Ollama and OpenCode are known but not among them: Ollama needs an API key,
 // and OpenCode needs an active session, so they are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'zai', 'commandcode'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'zai', 'minimax', 'commandcode', 'cline'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -4100,6 +4144,23 @@ for (const [field, flag, id] of [['key', 'keySet', 'trelloKey'], ['token', 'toke
     cfg.trello[field] = ''; $(id).value = ''; renderTrello(); changed();
   };
 }
+// Gitea: the access token is write-only like the Slack token ("tokenSet" instead); "Remove" sends an empty one
+function renderGitea() {
+  const saved = !!cfg.gitea.tokenSet && cfg.gitea.token !== '';
+  $('giteaHost').value = typeof cfg.gitea.host === 'string' ? cfg.gitea.host : '';
+  $('giteaToken').value = typeof cfg.gitea.token === 'string' ? cfg.gitea.token : '';
+  $('giteaToken').placeholder = saved ? '••••••••' : '';
+  $('giteaTokenRemove').hidden = !saved;
+}
+$('giteaHost').oninput = () => { cfg.gitea.host = $('giteaHost').value; changed(); };
+$('giteaToken').oninput = () => {
+  if ($('giteaToken').value) cfg.gitea.token = $('giteaToken').value;
+  // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
+  else if (cfg.gitea.tokenSet && cfg.gitea.removing) cfg.gitea.token = '';
+  else delete cfg.gitea.token;
+  changed();
+};
+$('giteaTokenRemove').onclick = () => { markRemoving(cfg.gitea); cfg.gitea.token = ''; $('giteaToken').value = ''; renderGitea(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -4133,6 +4194,21 @@ $('zaiKey').oninput = () => {
   changed();
 };
 $('zaiKeyRemove').onclick = () => { markRemoving(cfg.zai); cfg.zai.apiKey = ''; $('zaiKey').value = ''; renderZaiKey(); changed(); };
+// MiniMax: the subscription key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
+function renderMinimaxKey() {
+  const saved = !!cfg.minimax.apiKeySet && cfg.minimax.apiKey !== '';
+  $('minimaxKey').value = typeof cfg.minimax.apiKey === 'string' ? cfg.minimax.apiKey : '';
+  $('minimaxKey').placeholder = saved ? '••••••••' : '';
+  $('minimaxKeyRemove').hidden = !saved;
+}
+$('minimaxKey').oninput = () => {
+  if ($('minimaxKey').value) cfg.minimax.apiKey = $('minimaxKey').value;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.minimax.apiKeySet && cfg.minimax.removing) cfg.minimax.apiKey = '';
+  else delete cfg.minimax.apiKey;
+  changed();
+};
+$('minimaxKeyRemove').onclick = () => { markRemoving(cfg.minimax); cfg.minimax.apiKey = ''; $('minimaxKey').value = ''; renderMinimaxKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -6421,8 +6497,10 @@ function bindForm() {
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
+  renderGitea();
   renderOllamaKey();
   renderZaiKey();
+  renderMinimaxKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
@@ -6603,8 +6681,10 @@ function fillDefaults() {
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
+  cfg.gitea ??= { enabled: false };
   cfg.ollama ??= {};
   cfg.zai ??= {};
+  cfg.minimax ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.mail ??= { enabled: false, everySec: 120, accounts: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
@@ -7687,7 +7767,10 @@ function buildIndex({ keepView = false } = {}) {
       for (const id of LAYOUT_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
     } else {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
-        items.append(indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card)));
+        const row = indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card));
+        // names a card's heading leaves out (the tools a shared card covers) still find it
+        if (card.dataset.keywords) row.dataset.keywords = card.dataset.keywords.toLowerCase();
+        items.append(row);
       }
     }
     host.append(group);
@@ -7762,7 +7845,8 @@ function filterIndex(query) {
     const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle));
+      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
+        || (a.dataset.keywords || '').includes(needle));
       a.hidden = !hit;
       if (hit) visible++;
     });
