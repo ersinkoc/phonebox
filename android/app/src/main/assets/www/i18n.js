@@ -14760,6 +14760,8 @@
       '{n} sessions': '{n} sesiuni',
     },
     vi: {
+      'Provider disabled or pair unavailable': 'Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng',
+      'No rate data': 'Không có dữ liệu tỷ giá',
       'A microphone could not be muted; retrying': 'Không tắt tiếng được một micrô; đang thử lại',
       'No microphone could be muted': 'Không tắt tiếng được micrô nào',
       'OBS virtual camera stopped': 'Đã dừng camera ảo OBS',
