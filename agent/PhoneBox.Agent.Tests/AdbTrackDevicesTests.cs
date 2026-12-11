@@ -258,7 +258,16 @@ public sealed class AdbTrackDevicesTests : IDisposable
         var other = Path.Combine(_dir, "other-" + Path.GetFileName(first));
         File.Copy(first, other);
         var path = Path.Combine(_dir, "config.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath = first }));
+        // ConfigStore reads the file again only when its write time changes: two writes within one tick of the file
+        // system's clock (seen on a win-arm64 runner) would leave the first setting in place, so each write gets its own
+        var stamp = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        void Settings(string adbPath)
+        {
+            File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath }));
+            stamp = stamp.AddSeconds(1);
+            File.SetLastWriteTimeUtc(path, stamp);
+        }
+        Settings(first);
         var lookups = new List<string?>();
         using var adb = new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance)
         {
@@ -270,7 +279,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
         Assert.Equal(first, adb.ResolveAdb());
         Assert.Single(lookups);
 
-        File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath = other })); // Settings › adb path changed
+        Settings(other); // Settings › adb path changed
         Assert.Equal(other, adb.ResolveAdb());
         Assert.Equal(2, lookups.Count);
 
