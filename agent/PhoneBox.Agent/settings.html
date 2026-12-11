@@ -1236,6 +1236,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n="s.commandCode.hint">Show recent Command Code sessions on the AI sessions widget (off by default). Command Code keeps its session files under ~/.commandcode/projects. Only the session's id, working directory, status and times are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="commandCode.sessions" aria-labelledby="commandCodeSessionsLabel"><span></span></label> <span id="commandCodeSessionsLabel" data-i18n="s.commandCode.sessions">Show Command Code sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="commandCode.shareSessionTitles"> <span data-i18n="s.commandCode.shareSessionTitles">Show Command Code session titles on the phone (Command Code writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-status="hermes.sessions" data-area="ai">
         <h3 data-i18n="s.hermes.title">Hermes</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.hermes.hint">Show Hermes Agent on the phone (off by default). The agent reads Hermes' local SQLite stores read-only while a switch here is on: session metadata and token counters for the AI sessions widget, and per-profile state plus the kanban board for the Office widget. Stores: $HERMES_HOME/state.db (%LOCALAPPDATA%\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Messages, prompts, replies, tool arguments and task bodies are never read, stored or sent.</p>
