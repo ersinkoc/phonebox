@@ -14744,6 +14744,8 @@
       'Up ': 'Ligado há ',
     },
     ro: {
+      'Provider disabled or pair unavailable': 'Furnizor dezactivat sau pereche indisponibilă',
+      'No rate data': 'Nu există date despre cursuri',
       'WorkBuddy check': 'Verificare WorkBuddy',
       'Hook': 'Hook',
       'Agent setting': 'Setare agent',
