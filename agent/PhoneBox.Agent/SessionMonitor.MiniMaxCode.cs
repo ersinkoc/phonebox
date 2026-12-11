@@ -17,9 +17,10 @@ public sealed partial class SessionMonitor
     /// <summary>
     /// Recent MiniMax Code sessions, from <paramref name="sessionsRoot"/> (or ~/.minimax/v2/sessions). Every session
     /// has a folder there, named after the day it was started, with the session's manifest, its model and its
-    /// messages. Only the metadata is read: the messages are read for their timestamps, and the title MiniMax Code
-    /// wrote for the session only while the titles are shared. Prompts, replies and tool arguments never leave the
-    /// file, and the first question of a session is never read.
+    /// messages. The manifest and the model file are parsed; of the message log only the tail is read, for the last
+    /// timestamp (a short log is read whole, but only the timestamp of a record is looked at). The title MiniMax Code
+    /// wrote for the session is kept only while the titles are shared. Prompts, replies and tool arguments are never
+    /// kept or sent, and the first question of a session is never used for the row.
     /// </summary>
     internal IEnumerable<AgentSession> ReadMiniMaxCode(string? sessionsRoot = null, bool titles = false)
     {
@@ -87,11 +88,8 @@ public sealed partial class SessionMonitor
     private static long? MiniMaxCodeSince(string dir, DateTime cutoffTime)
     {
         var messages = Path.Combine(dir, "messages.jsonl");
-        if (File.Exists(messages) && MiniMaxCodeFresh(messages, cutoffTime))
-        {
-            var line = MiniMaxCodeLastLine(messages);
-            if (line is not null && MiniMaxCodeTimestamp(line) is { } stamp) return stamp;
-        }
+        if (File.Exists(messages) && MiniMaxCodeFresh(messages, cutoffTime) && MiniMaxCodeLastStamp(messages) is { } stamp)
+            return stamp;
         var manifest = Path.Combine(dir, "manifest.json");
         if (!File.Exists(manifest) || !MiniMaxCodeFresh(manifest, cutoffTime)) return null;
         using var doc = JsonDocument.Parse(File.ReadAllText(manifest));
@@ -167,8 +165,13 @@ public sealed partial class SessionMonitor
         return trimmed.Length > MiniMaxCodeMaxTitle ? trimmed[..MiniMaxCodeMaxTitle].TrimEnd() + "\u2026" : trimmed;
     }
 
-    /// <summary>The last complete line of the message log.</summary>
-    private static string? MiniMaxCodeLastLine(string path)
+    /// <summary>
+    /// The timestamp of the last complete record of the message log. The tail is looked at first: a record that does not
+    /// parse (one being written, or a piece of one) is passed over for the one before it. Only when the tail holds no
+    /// whole record is the record it starts in read from its own start, and only if it is no longer than the cap: the
+    /// search for its start stops at the cap too, so a huge record is not read back every pass.
+    /// </summary>
+    private static long? MiniMaxCodeLastStamp(string path)
     {
         try
         {
@@ -176,32 +179,35 @@ public sealed partial class SessionMonitor
             var length = fs.Length;
             var take = (int)Math.Min(length, MiniMaxCodeTailBytes);
             var start = length - take;
-            var clipped = false;
-            if (length > take)
-            {
-                // The tail starts in the middle of a record. That record is read from its own start, so a clipped piece
-                // is never read as a whole record; a record longer than the cap is left alone.
-                var from = MiniMaxCodeRecordStart(fs, start);
-                if (from is { } at && length - at <= MiniMaxCodeMaxRecordBytes)
-                {
-                    start = at;
-                    take = (int)(length - start);
-                }
-                else clipped = true;
-            }
-            fs.Seek(start, SeekOrigin.Begin);
-            var buffer = new byte[take];
-            fs.ReadExactly(buffer);
-            var text = Encoding.UTF8.GetString(buffer);
-            var lines = text.Split('\n');
-            for (var i = lines.Length - 1; i >= (clipped ? 1 : 0); i--)
-            {
-                var line = lines[i].Trim();
-                if (line.Length > 0 && line.EndsWith('}')) return line;
-            }
+            var lines = MiniMaxCodeRead(fs, start, take).Split('\n');
+            // the first line of a tail that starts mid-file is a piece of a record, not a record
+            for (var i = lines.Length - 1; i >= (start > 0 ? 1 : 0); i--)
+                if (MiniMaxCodeStampOf(lines[i]) is { } stamp) return stamp;
+            if (start == 0) return null;
+
+            var from = MiniMaxCodeRecordStart(fs, start, MiniMaxCodeMaxRecordBytes);
+            if (from is not { } at || length - at > MiniMaxCodeMaxRecordBytes) return null;
+            // the tail had no whole record, so the record it starts in is the last one: read from its start
+            var whole = MiniMaxCodeRead(fs, at, (int)(length - at)).Split('\n');
+            for (var i = whole.Length - 1; i >= 0; i--)
+                if (MiniMaxCodeStampOf(whole[i]) is { } stamp) return stamp;
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static string MiniMaxCodeRead(FileStream fs, long start, int count)
+    {
+        fs.Seek(start, SeekOrigin.Begin);
+        var buffer = new byte[count];
+        fs.ReadExactly(buffer);
+        return Encoding.UTF8.GetString(buffer);
+    }
+
+    private static long? MiniMaxCodeStampOf(string line)
+    {
+        var trimmed = line.Trim();
+        return trimmed.Length > 0 && trimmed.EndsWith('}') ? MiniMaxCodeTimestamp(trimmed) : null;
     }
 
     /// <summary>The timestamp of a message line, in milliseconds.</summary>
@@ -216,14 +222,18 @@ public sealed partial class SessionMonitor
         catch (JsonException) { return null; }
     }
 
-    /// <summary>Where the record that is cut at <paramref name="at"/> begins: the newline before it.</summary>
-    private static long? MiniMaxCodeRecordStart(FileStream fs, long at)
+    /// <summary>
+    /// Where the record that is cut at <paramref name="at"/> begins: the newline before it, looked for at most
+    /// <paramref name="limit"/> bytes back (null beyond that).
+    /// </summary>
+    private static long? MiniMaxCodeRecordStart(FileStream fs, long at, long limit)
     {
         const int chunk = 4096;
         var pos = at;
         var buffer = new byte[chunk];
         while (pos > 0)
         {
+            if (at - pos >= limit) return null;
             var read = (int)Math.Min(chunk, pos);
             pos -= read;
             fs.Seek(pos, SeekOrigin.Begin);

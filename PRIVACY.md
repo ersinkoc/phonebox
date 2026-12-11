@@ -223,17 +223,19 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the phone** is also on, and with it off no title is kept or sent. Turning the setting off stops the
   scan and forgets what was read.
 - **zcode sessions** (off by default; **Settings › General › AI sessions › Show zcode sessions**): while enabled, the agent
-  scans the session folders under `~/.zcode/cli/agents` and reads the `metadata.json` of each session's own agent (the
-  subagents' own files are not read as sessions). Only the session id, working directory, status, times and token counters
-  are kept for the panel; the agent's description is read only while **Show zcode session titles on the phone** is also on,
-  and with it off no title is kept or sent. Prompts, replies and tool arguments are never shown, stored or sent. Nothing is
+  scans the session folders under `~/.zcode/cli/agents` and reads the `metadata.json` of each session's own agent. To tell
+  it apart, every `metadata.json` in the folder written in the last 3 hours is parsed, the subagents' too, but a subagent's
+  file is only checked for the session it belongs to and is never shown as a session. Only the session id, working
+  directory, status, times and token counters are kept for the panel; the agent's description is kept only while **Show
+  zcode session titles on the phone** is also on, and with it off no title is kept or sent. Prompts, replies and tool arguments are never shown, stored or sent. Nothing is
   asked of the network. Turning the setting off stops the scan and forgets what was read.
 - **MiniMax Code sessions** (off by default; **Settings › General › AI sessions › Show MiniMax Code sessions**): while enabled,
   the agent scans the dated session folders under `~/.minimax/v2/sessions` and reads each session's `manifest.json` and
-  `llm-call.json`, and the timestamps of its `messages.jsonl` (the last line for the last activity). Only the session id, status,
-  times and model are kept for the panel; the title MiniMax Code wrote for the session is read only while **Show MiniMax Code
-  session titles on the phone** is also on, and with it off no title is kept or sent. Prompts, replies and tool arguments are
-  never shown, stored or sent, and the first question of a session is never read. Nothing is
+  `llm-call.json`, and the end of its `messages.jsonl` for the time of the last message (a short log is read whole on
+  this computer, but only the timestamp of a record is looked at). Only the session id, status, times and model are kept
+  for the panel; the manifest is parsed every time, but the title MiniMax Code wrote in it is kept only while **Show
+  MiniMax Code session titles on the phone** is also on, and with it off no title is kept or sent. Prompts, replies and
+  tool arguments are never shown, stored or sent, and the first question of a session is never used for the row. Nothing is
   asked of the network. Turning the setting off stops the scan and forgets what was read.
 - **Command Code sessions** (off by default; **Settings › General › Command Code sessions**): while enabled, the
   agent scans the session files under `~/.commandcode/projects` (one folder per working directory, about every 30 seconds

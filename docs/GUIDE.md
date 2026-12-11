@@ -913,7 +913,7 @@ MiniMax Code sessions (opt-in: **Settings › General › AI sessions › Show M
 recent local MiniMax Code sessions from `~/.minimax/v2/sessions`: the model, the status and the times of each session
 (prompts, replies and tool arguments are never retained or sent). The title MiniMax Code wrote for the session is its
 title; it reaches the phone only when **Show MiniMax Code session titles on the phone** is also on. The first question of a
-session is never read, so a session without a title of its own keeps its short name.
+session is never used as its title, so a session without a title of its own keeps its short name.
 
 Pi sessions (opt-in: **Settings › General › Pi sessions**, off by default) show recent local [Pi](https://github.com/earendil-works/pi)
 agent sessions from `~/.pi/agent/sessions` (or `$PI_CODING_AGENT_DIR/sessions`; a leading `~` there is expanded the

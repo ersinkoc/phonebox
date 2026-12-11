@@ -1223,7 +1223,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
-      <div class="card" data-area="ai">
+      <div class="card" data-area="ai" data-keywords="zcode MiniMax Code">
         <h3 data-i18n="w.sessions">AI sessions</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="zcode.sessions" aria-labelledby="zcodeSessionsLabel"><span></span></label> <span id="zcodeSessionsLabel" data-i18n="s.zcode.sessions">Show zcode sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="zcode.shareSessionTitles"> <span data-i18n="s.zcode.shareSessionTitles">Show zcode session titles on the phone (zcode writes a title for each session)</span></label>
@@ -7419,7 +7419,10 @@ function buildIndex({ keepView = false } = {}) {
       for (const id of LAYOUT_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
     } else {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
-        items.append(indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card)));
+        const row = indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card));
+        // names a card's heading leaves out (the tools a shared card covers) still find it
+        if (card.dataset.keywords) row.dataset.keywords = card.dataset.keywords.toLowerCase();
+        items.append(row);
       }
     }
     host.append(group);
@@ -7494,7 +7497,8 @@ function filterIndex(query) {
     const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle));
+      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
+        || (a.dataset.keywords || '').includes(needle));
       a.hidden = !hit;
       if (hit) visible++;
     });
