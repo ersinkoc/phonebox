@@ -260,14 +260,15 @@ public sealed partial class CameraFeeds : IDisposable
     }
 
     /// <summary>The browser-tab cameras a listed extension may send to (local port only): whether the screen switch is on,
-    /// and each tab camera's id, name and pictures a second. No address: a tab has none.</summary>
+    /// and each tab camera's id, name and pictures a second. No address: a tab has none. With the screen switch off the
+    /// list is empty: the switch shuts the extension out of the names as well as the pictures.</summary>
     public object TabSources()
     {
         var cameras = _config.Get().Cameras;
         return new
         {
             on = cameras.Desktop,
-            tabs = cameras.Sources.Where(s => s.Kind == TabKind).Select(s => new { s.Id, s.Name, s.Fps }),
+            tabs = cameras.Desktop ? cameras.Sources.Where(s => s.Kind == TabKind).Select(s => new { s.Id, s.Name, s.Fps }).ToList() : [],
         };
     }
 
