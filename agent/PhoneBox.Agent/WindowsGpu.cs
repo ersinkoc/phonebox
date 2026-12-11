@@ -20,9 +20,14 @@ internal sealed partial class WindowsGpu : IDisposable
         double? DedicatedGb, double? SharedGb, string? Driver, double? TempMax, bool HasFan);
 
     private List<Adapter> _adapters = [];
+    private readonly PresentMonFpsReader _presentMon = new();
+    private readonly AfterburnerFpsReader _afterburner = new();
+    private readonly RtssFpsReader _rtss = new();
     private long _enumeratedAt = -1;
     private IntPtr _query, _engine, _dedicated, _shared;
     private bool _primed;
+
+    public ActiveAppFpsInfo? ActiveAppFps => _presentMon.Read() ?? _rtss.Read() ?? _afterburner.Read();
 
     public WindowsGpu()
     {
@@ -243,6 +248,9 @@ internal sealed partial class WindowsGpu : IDisposable
 
     public void Dispose()
     {
+        _presentMon.Dispose();
+        _afterburner.Dispose();
+        _rtss.Dispose();
         CloseAdapters();
         if (_query != IntPtr.Zero) PdhCloseQuery(_query);
         _query = IntPtr.Zero;

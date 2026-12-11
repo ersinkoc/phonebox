@@ -39,6 +39,7 @@
 
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
     <Compile Remove="Unix/**" />
+    <Content Include="Tools/PresentMon-2.6.1-x64.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">

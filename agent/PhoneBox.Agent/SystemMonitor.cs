@@ -23,11 +23,14 @@ public sealed record DiskInfo(string Name, double UsedGb, double TotalGb);
 
 public sealed record CpuCoreReading(int Number, double? Temperature, double? ClockMhz, double? Load);
 
+public sealed record ActiveAppFpsInfo(double Fps, string? Process, double? OnePercentLow = null);
+
 public sealed record PcSnapshot(double? Cpu, double? CpuTemp, string CpuName, double RamUsedGb, double RamTotalGb,
     GpuInfo? Gpu, double NetDownBps, double NetUpBps, IReadOnlyList<DiskInfo> Disks, long UptimeSec,
     IReadOnlyList<GpuInfo>? Gpus = null, double? CpuPower = null, long Seq = 0, string? RunId = null,
     IReadOnlyList<CpuCoreReading>? CpuCores = null, double? CpuCoreMaxLoad = null,
-    double? CpuCoreVoltage = null, double? CpuCoresPower = null, double? SwapUsedGb = null, double? SwapTotalGb = null);
+    double? CpuCoreVoltage = null, double? CpuCoresPower = null, double? SwapUsedGb = null, double? SwapTotalGb = null,
+    double? ActiveFps = null, string? ActiveApp = null, double? ActiveFps1Low = null, double? CpuClockMhz = null);
 
 /// <summary>Samples CPU, RAM, network, disk and GPU metrics once a second.</summary>
 public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStore? config = null) : BackgroundService
@@ -39,6 +42,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private volatile PcSnapshot? _snap;
     // GPU sources, highest priority first: nvidia-smi, LibreHardwareMonitor, the OS (D3DKMT + counters / sysfs / ioreg)
     private volatile IReadOnlyList<GpuInfo>? _nvidia, _lhmGpus, _osGpus;
+    private volatile ActiveAppFpsInfo? _activeAppFps;
     private double? _cpuTemp;
     private double? _cpuPower; // package watts: LibreHardwareMonitor on Windows, RAPL on Linux; none on macOS
     private IReadOnlyList<CpuCoreReading>? _cpuCores;
@@ -79,6 +83,9 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+#if WINDOWS
+        using var cpuFrequency = new WindowsCpuFrequencyReader();
+#endif
         _ = Task.Run(() => GpuLoop(ct), ct);
         _ = Task.Run(() => CpuTempLoop(ct), ct);
 
@@ -104,6 +111,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             var (swapUsed, swapTotal) = Swap();
             const double Gb = 1024d * 1024 * 1024;
             var gpus = Gpus.Compose(_nvidia, _lhmGpus, _osGpus);
+            double? cpuClockMhz = _cpuCores?.Where(core => core.ClockMhz is > 0).Select(core => core.ClockMhz).Max();
+#if WINDOWS
+            cpuClockMhz = cpuFrequency.Read() ?? cpuClockMhz;
+#endif
 
             PublishSample(new PcSnapshot(
                 Cpu: cpu is { } c ? Math.Round(c, 1) : null,
@@ -123,7 +134,11 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 CpuCoreVoltage: _cpuCoreVoltage,
                 CpuCoresPower: _cpuCoresPower,
                 SwapUsedGb: SwapGb(swapUsed, swapTotal).Used,
-                SwapTotalGb: SwapGb(swapUsed, swapTotal).Total));
+                SwapTotalGb: SwapGb(swapUsed, swapTotal).Total,
+                ActiveFps: _activeAppFps?.Fps,
+                ActiveApp: _activeAppFps?.Process,
+                ActiveFps1Low: _activeAppFps?.OnePercentLow,
+                CpuClockMhz: cpuClockMhz));
         }
     }
 
@@ -244,6 +259,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             {
 #if WINDOWS
                 _osGpus = win.Sample();
+                _activeAppFps = win.ActiveAppFps;
 #else
                 _osGpus = Gpus.ReadSysfs();
 #endif
@@ -253,6 +269,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             {
                 if (failures++ == 0) log.LogWarning("gpu: {Msg}", ex.Message);
                 _osGpus = null;
+                _activeAppFps = null;
             }
             // nothing to read (no GPU driver, a VM): look again now and then
             await Task.Delay(_osGpus is { Count: > 0 } ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(60), ct);
