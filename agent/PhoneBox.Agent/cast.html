@@ -78,9 +78,11 @@ const ASK_MS = 1000;      // how often to ask while no widget wants the tab
 const MAX_WIDTH = 1280;   // the same cap as a camera's pictures (CameraFeeds.Arguments)
 const SEND_MS = 5000;     // a request to the agent that takes longer is given up, so the next one can go
 const RATE_MS = 5000;     // how often a share looks again at this camera's pictures a second in the settings
+const MAX_FPS = 10;       // the most a camera sends (CameraFeeds.MaxFps): the tab is captured at this, whatever the rate
 let fps = 5, stream = null, track = null, grabber = null, label = '';
 let wanted = false, busy = false, lastAsk = 0, problem = '';
-let lastRate = 0, reading = false, pace = 0; // pace: the ticker's interval now (0 = stopped)
+let lastRate = 0, pace = 0; // pace: the ticker's interval now (0 = stopped)
+let rateRead = null; // the rate read on its way (one at a time), cancelled by Stop
 // one number per share: a picture or an answer that belongs to an earlier share (stopped meanwhile) is dropped
 let session = 0;
 let pending = null; // the request on its way, cancelled by Stop
@@ -105,9 +107,9 @@ function say() {
 }
 
 // this camera's pictures a second, from the panel's own view of the settings
-async function readRate() {
+async function readRate(signal) {
   try {
-    const r = await fetch('/api/config', { cache: 'no-store' });
+    const r = await fetch('/api/config', { cache: 'no-store', signal });
     const cam = ((await r.json()).config?.cameras || []).find((c) => c.id === id);
     if (cam?.fps) fps = Math.min(10, Math.max(1, cam.fps));
   } catch (_) {}
@@ -160,13 +162,23 @@ function tick(ms) {
   ticker.postMessage(ms);
 }
 
-// Reads the rate again while a share goes on, so a change saved in the settings is followed without choosing again
+// The current rate for the share is the worker's pace only: the track is always captured at MAX_FPS, because Chrome
+// doesn't give a tab track fresher frames again once it was asked for fewer (applyConstraints included)
+function useRate() {
+  tick(Math.round(1000 / fps));
+}
+
+// Reads the rate again while a share goes on, so a change saved in the settings is followed without choosing again.
+// A read that takes longer than SEND_MS is given up, so one stuck request can't stop the rate being followed.
 function followRate(mine) {
-  if (reading) return;
-  reading = true; lastRate = Date.now();
-  readRate().finally(() => {
-    reading = false;
-    if (mine === session && track) tick(Math.round(1000 / fps));
+  if (rateRead) return;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), SEND_MS);
+  rateRead = abort; lastRate = Date.now();
+  readRate(abort.signal).finally(() => {
+    clearTimeout(timer);
+    if (rateRead === abort) rateRead = null; // a newer share's read stays its own
+    if (mine === session && track) useRate();
   });
 }
 
@@ -201,6 +213,7 @@ function stop() {
   session++;
   tick(0);
   pending?.abort(); pending = null; busy = false; // a request still on its way must not hold up the next share
+  rateRead?.abort(); rateRead = null; // nor a rate read: the next share starts its own at once
   stream?.getTracks().forEach((x) => x.stop());
   stream = track = grabber = null; wanted = false; label = '';
   $('preview').srcObject = null; $('stage').hidden = $('cropRow').hidden = true;
@@ -214,7 +227,7 @@ $('choose').onclick = async () => {
   let next;
   try {
     next = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: 'browser', frameRate: { ideal: fps, max: 10 } },
+      video: { displaySurface: 'browser', frameRate: { ideal: MAX_FPS, max: MAX_FPS } },
       audio: false, // the tab's sound keeps playing on this computer
       preferCurrentTab: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'exclude',
     });
