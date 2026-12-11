@@ -77,14 +77,17 @@ public sealed class AgentConfig
     /// <summary>zcode sessions on the AI sessions widget (off by default). They are read from the agent folders under
     /// ~/.zcode/cli/agents; nothing is asked of the network.</summary>
     [JsonPropertyName("zcode")]
+    [JsonConverter(typeof(LenientSectionJsonConverter<ZcodeConfig>))]
     public ZcodeConfig Zcode { get; set; } = new();
     /// <summary>MiniMax Code sessions on the AI sessions widget (off by default). They are read from the session folders
     /// under ~/.minimax/v2/sessions; nothing is asked of the network.</summary>
     [JsonPropertyName("minimaxCode")]
+    [JsonConverter(typeof(LenientSectionJsonConverter<MiniMaxCodeConfig>))]
     public MiniMaxCodeConfig MiniMaxCode { get; set; } = new();
     /// <summary>Command Code sessions on the AI sessions widget (off by default). They are read from the session files
     /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
     [JsonPropertyName("commandCode")]
+    [JsonConverter(typeof(LenientSectionJsonConverter<CommandCodeConfig>))]
     public CommandCodeConfig CommandCode { get; set; } = new();
     /// <summary>Hermes Agent sessions on the AI sessions widget (off by default).</summary>
     [JsonConverter(typeof(HermesSectionJsonConverter))]
@@ -2321,6 +2324,26 @@ internal sealed class HermesSectionJsonConverter : JsonConverter<HermesConfig>
     }
 
     public override void Write(Utf8JsonWriter writer, HermesConfig value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>
+/// A settings section whose hand-edited value that is not an object (false, a number, a string, null) reads as the
+/// section's defaults, every switch off, instead of failing the whole file and keeping the switches of the last load.
+/// </summary>
+internal sealed class LenientSectionJsonConverter<T> : JsonConverter<T> where T : class, new()
+{
+    public override bool HandleNull => true;
+
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject)
+            return JsonSerializer.Deserialize<T>(ref reader, options) ?? new();
+        reader.Skip();
+        return new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
         JsonSerializer.Serialize(writer, value, options);
 }
 

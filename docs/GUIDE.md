@@ -936,9 +936,9 @@ and only as Gentle Shell, never twice.
 
 Command Code sessions (opt-in: **Settings › General › Command Code sessions**, off by default) show recent local
 Command Code sessions from `~/.commandcode/projects`, one folder per working directory: the session id, the status
-and the times of each session (prompts, replies and tool arguments are never retained or sent). The row is named after the
-working folder and a short id, so two sessions of the same folder do not look alike; the working directory itself is
-shown only while a title is shared. The title Command Code wrote for the session reaches the phone only when **Show
+and the times of each session (prompts, replies and tool arguments are never retained or sent). A row without a shared
+title is named after the working folder and a short id, so two sessions of the same folder do not look alike; a shared
+title takes that place, and the working directory itself is shown only while a title is shared. The title Command Code wrote for the session reaches the phone only when **Show
 Command Code session titles on the phone** is also on; the first question is never used for the row.
 
 Hermes sessions (opt-in: **Settings › General › Hermes sessions**, off by default) show recent Hermes Agent sessions
@@ -1161,7 +1161,9 @@ disconnected and come back, or the receiver has been plugged in again.
   sessions**) come from the same kind of files under `~/.gentle-shell/agent/sessions`, read by the same reader and
   listed separately. Command Code sessions (opt-in in **Settings › General › Command Code sessions**) come from
   recent transcript files under `~/.commandcode/projects`; only the session id, the status and the times are kept
-  (with the name of the working folder and a short id as the row's name), never prompts, replies or tool arguments.
+  (with the name of the working folder and a short id as the row's name), plus the title and the working directory
+  while **Show Command Code session titles on the phone** is on and the session has a title, never prompts, replies
+  or tool arguments.
   Hermes sessions (opt-in in **Settings › General › Hermes sessions**) come from Hermes Agent's
   SQLite store (`$HERMES_HOME/state.db`; `%LOCALAPPDATA%\hermes` on Windows when it exists, `~/.hermes` otherwise, plus
   one store per named profile), opened read-only: only the session id,

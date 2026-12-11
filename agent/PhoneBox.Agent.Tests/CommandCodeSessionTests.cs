@@ -229,6 +229,26 @@ public sealed class CommandCodeSessionTests : IDisposable
         Assert.False(config.CommandCode.Sessions);
     }
 
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    [InlineData("1")]
+    [InlineData("\"on\"")]
+    public void ASectionThatIsNotAnObjectReadsAsOffAndKeepsTheRestOfTheFile(string value)
+    {
+        var path = Path.Combine(_root, "config.json");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, "{\"commandCode\": " + value + ", \"zcode\": " + value + ", \"minimaxCode\": " + value
+            + ", \"cline\": {\"sessions\": true}}");
+
+        var config = new ConfigStore(path).Get();
+        Assert.False(config.CommandCode.Sessions);
+        Assert.False(config.CommandCode.ShareSessionTitles);
+        Assert.False(config.Zcode.Sessions);
+        Assert.False(config.MiniMaxCode.Sessions);
+        Assert.True(config.Cline.Sessions); // the rest of the file is read
+    }
+
     [Fact]
     public void BothSwitchesAreOffByDefault()
     {
