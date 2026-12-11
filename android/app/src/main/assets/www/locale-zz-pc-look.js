@@ -23,5 +23,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "hi": { "strings": {"panel.pcLook.title": "प्रतीक और रंग", "panel.pcLook.color": "रंग", "panel.pcLook.default": "डिफ़ॉल्ट"} },
   "cs": { "strings": {"panel.pcLook.title": "Ikona a barva", "panel.pcLook.color": "Barva", "panel.pcLook.default": "Výchozí"} },
   "ar": { "strings": {"panel.pcLook.title": "الأيقونة واللون", "panel.pcLook.color": "اللون", "panel.pcLook.default": "افتراضي"} },
+  "fa": { "strings": {"panel.pcLook.title": "نماد و رنگ", "panel.pcLook.color": "رنگ", "panel.pcLook.default": "پیش‌فرض"} },
   "zh-Hant": { "strings": {"panel.pcLook.title": "圖示與顏色", "panel.pcLook.color": "顏色", "panel.pcLook.default": "預設"} }
 }));
