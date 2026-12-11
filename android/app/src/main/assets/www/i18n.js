@@ -17303,6 +17303,40 @@
     return dict[text];
   }
 
+  // Exchange-rate panel states are used by every locale, including locales whose other
+  // panel entries are loaded later from locale data.
+  const EXCHANGE_PANEL = {
+    en: ['Provider disabled or pair unavailable', 'No rate data'],
+    tr: ['Sağlayıcı devre dışı veya döviz çifti kullanılamıyor', 'Kur verisi yok'],
+    de: ['Anbieter deaktiviert oder Währungspaar nicht verfügbar', 'Keine Kursdaten'],
+    fr: ['Fournisseur désactivé ou paire indisponible', 'Aucune donnée de taux'],
+    es: ['Proveedor desactivado o par no disponible', 'No hay datos de cambio'],
+    it: ['Fornitore disattivato o coppia non disponibile', 'Nessun dato sui tassi'],
+    pt: ['Provedor desativado ou par indisponível', 'Sem dados de câmbio'],
+    'pt-BR': ['Provedor desativado ou par indisponível', 'Não há dados de cotação'],
+    ro: ['Furnizor dezactivat sau pereche indisponibilă', 'Nu există date despre cursuri'],
+    nl: ['Provider uitgeschakeld of valutapaar niet beschikbaar', 'Geen koersgegevens'],
+    pl: ['Dostawca wyłączony lub para niedostępna', 'Brak danych o kursach'],
+    ru: ['Источник отключён или валютная пара недоступна', 'Нет данных о курсах'],
+    el: ['Ο πάροχος είναι απενεργοποιημένος ή το ζεύγος δεν είναι διαθέσιμο', 'Δεν υπάρχουν δεδομένα ισοτιμιών'],
+    vi: ['Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng', 'Không có dữ liệu tỷ giá'],
+    zh: ['提供方已停用或货币对不可用', '没有汇率数据'],
+    ja: ['プロバイダーが無効か、通貨ペアを利用できません', '為替データがありません'],
+    ko: ['제공업체가 비활성화되었거나 통화 쌍을 사용할 수 없습니다', '환율 데이터가 없습니다'],
+    id: ['Penyedia dinonaktifkan atau pasangan tidak tersedia', 'Tidak ada data nilai tukar'],
+    th: ['ผู้ให้บริการถูกปิดใช้งานหรือไม่มีคู่สกุลเงินนี้', 'ไม่มีข้อมูลอัตราแลกเปลี่ยน'],
+    uk: ['Постачальник вимкнено або валютна пара недоступна', 'Немає даних про курси'],
+    hi: ['प्रदाता अक्षम है या मुद्रा जोड़ी उपलब्ध नहीं है', 'विनिमय दर का कोई डेटा नहीं है'],
+    cs: ['Poskytovatel je vypnutý nebo měnový pár není dostupný', 'Nejsou k dispozici žádné údaje o kurzu'],
+    ar: ['المزوّد معطّل أو زوج العملات غير متاح', 'لا توجد بيانات لأسعار الصرف'],
+    'zh-Hant': ['提供者已停用或貨幣對無法使用', '沒有匯率資料'],
+  };
+  for (const [lang, [unavailable, noData]] of Object.entries(EXCHANGE_PANEL)) {
+    if (!PANEL[lang]) PANEL[lang] = {};
+    PANEL[lang]['Provider disabled or pair unavailable'] = unavailable;
+    PANEL[lang]['No rate data'] = noData;
+  }
+
   /** Translate a panel literal by its English text (see PANEL); anything missing stays English. */
   function tp(text) {
     if (!text) return text;
