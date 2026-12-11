@@ -24,5 +24,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "hi": {"catalog": {"Show only large Mute and Deafen buttons": "केवल माइक्रोफ़ोन और आवाज़ बंद करने के बड़े बटन दिखाएँ", "Discord bar background": "Discord बार की पृष्ठभूमि", "Discord blue": "Discord का नीला रंग", "Theme tile": "थीम की टाइल की पृष्ठभूमि", "Custom colour": "कस्टम रंग", "Tile background colour": "टाइल की पृष्ठभूमि का रंग"}},
   "cs": {"catalog": {"Show only large Mute and Deafen buttons": "Zobrazit pouze velká tlačítka pro ztlumení mikrofonu a zvuku", "Discord bar background": "Pozadí panelu Discord", "Discord blue": "Modrá Discordu", "Theme tile": "Pozadí dlaždice podle motivu", "Custom colour": "Vlastní barva", "Tile background colour": "Barva pozadí dlaždice"}},
   "ar": {"catalog": {"Show only large Mute and Deafen buttons": "عرض الزرّين الكبيرين لكتم الميكروفون والصوت فقط", "Discord bar background": "خلفية شريط Discord", "Discord blue": "أزرق Discord", "Theme tile": "خلفية المربع من السمة", "Custom colour": "لون مخصص", "Tile background colour": "لون خلفية المربع"}},
+  "fa": {
+    "catalog": {
+      "Discord bar background": "پس‌زمینه نوار Discord",
+      "Discord blue": "آبی Discord",
+      "Theme tile": "کاشی پوسته",
+      "Custom colour": "رنگ دلخواه",
+      "Tile background colour": "رنگ پس‌زمینه کاشی"
+    }
+  },
   "zh-Hant": {"catalog": {"Show only large Mute and Deafen buttons": "僅顯示大型麥克風靜音和耳機靜音按鈕", "Discord bar background": "Discord 列背景", "Discord blue": "Discord 藍", "Theme tile": "主題卡片背景", "Custom colour": "自訂顏色", "Tile background colour": "卡片背景顏色"}}
 }));

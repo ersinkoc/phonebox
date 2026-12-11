@@ -19,7 +19,7 @@ test('the index groups every general setting under its area', async ({ page }) =
   expect(await cardCount(page)).toBeGreaterThanOrEqual(44);
   await expect(generalCards(page)).toHaveCount(await cardCount(page));
   // One row per card in the DOM, and each row sits in the area its card declares.
-  await expect(page.locator('#nav .idx-group[data-area="device"] a[data-slug]')).toHaveCount(9);
+  await expect(page.locator('#nav .idx-group[data-area="device"] a[data-slug]')).toHaveCount(10);
   await expect(page.locator('#nav a[data-slug="night"]')).toBeVisible();
   await expect(page.locator('#nav .idx-group[data-area="system"] a[data-slug="localPort"]')).toHaveCount(1);
 });
@@ -222,6 +222,26 @@ test('the index reads in Arabic and stays inside the window at phone width', asy
   await page.setViewportSize({ width: 512, height: 720 });
   await page.goto('/settings/#s/device/display');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(card(page, 'display')).toBeVisible();
+  await expect(page.locator('#crumb')).toContainText('›');
+  await expect(page.locator('#nav')).not.toContainText('s.area.');
+  await expect(page.locator('#nav')).not.toContainText('s.idx.');
+  const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(spill).toBeLessThanOrEqual(0);
+});
+
+test('the index reads in Persian and stays inside the window at phone width', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.evaluate(async () => {
+    const cfg = await (await fetch('/api/settings')).json();
+    cfg.display = { ...cfg.display, language: 'fa' };
+    await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+  });
+  await page.reload();
+  await page.setViewportSize({ width: 512, height: 720 });
+  await page.goto('/settings/#s/device/display');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(card(page, 'display')).toBeVisible();
   await expect(page.locator('#crumb')).toContainText('›');
   await expect(page.locator('#nav')).not.toContainText('s.area.');

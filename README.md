@@ -26,6 +26,7 @@
   <a href="docs/README.hi.md">हिन्दी</a> ·
   <a href="docs/README.cs.md">Čeština</a> ·
   <a href="docs/README.ar.md">العربية</a> ·
+  <a href="docs/README.fa.md">فارسی</a> ·
   <a href="docs/README.zh-Hant.md">中文（繁體）</a>
 </p>
 
@@ -51,7 +52,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 <sub>Example layouts with demo data.</sub></p>
 
 PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
-visual editor: **159 widgets**, **32 templates**, multiple pages and a live preview. Connect several phones with
+visual editor: **162 widgets**, **33 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.
 
 ## What you can do
@@ -59,7 +60,7 @@ their own layouts, or switch one phone between paired computers.
 | Use it for | What appears on the phone |
 |---|---|
 | **PC monitoring** | CPU, GPU, RAM, disks, network and ping; charts, GPU details and process controls |
-| **AI coding** | Claude, Codex, Grok, Antigravity and Mistral Vibe quotas, reset times and burn-rate forecasts; local Claude Code, Codex, OpenCode and Cursor sessions (native and inside WSL), plus Grok, Antigravity, Pi, Gentle Shell, WorkBuddy and Vibe sessions; GitHub reviews and CI status; a local LLM router (llama-swap) |
+| **AI coding** | Claude, Codex, Grok, Antigravity and Mistral Vibe quotas, reset times and burn-rate forecasts; local Claude Code, Codex, OpenCode and Cursor sessions (native and inside WSL), plus Grok, Antigravity, Pi, Gentle Shell, WorkBuddy, Vibe, Cline and Hermes sessions; GitHub reviews and CI status; a local LLM router (llama-swap) |
 | **Touch controls** | App and URL shortcuts, key combinations and macros; application audio, microphone, media, OBS and system controls through [Control Deck](docs/CONTROL-DECK.md) |
 | **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
 | **Automation** | Webhook values and notifications, MQTT, Home Assistant controls and dashboards, and rules that react to activity on the computer |
@@ -215,6 +216,7 @@ your computer can imitate the settings page.
 | [PhoneBox FGO](https://github.com/Rontaro/phonebox-fgo) | A Fate/Grand Order (NA or JP) page and Home tile: the running events and campaigns, summon banners with a gallery of the featured servants, the daily reset and the weekly master missions. Two Custom HTML widgets that read the public Atlas Academy API from the phone; the optional installer adds one page, one tile and one shortcut | Nothing from the PC; the phone asks `api.atlasacademy.io` for game data and `static.atlasacademy.io` for pictures, the same requests for everyone, with no account or key. Small banners and pictures go through the public image resizer `wsrv.nl`, whose URL holds the Atlas Academy picture address (`--no-proxy` turns it off) |
 | [PhoneBox CYD](https://github.com/mattabott/phonebox-cyd) (ESP32 "Cheap Yellow Display", Linux tested) | The panel on a 2.8" ESP32-2432S028R touchscreen connected by USB: seven fixed pages (Home, AI quotas, sessions and GitHub, system, processes, shortcuts, music) in English or Italian. Firmware for the board plus a Python bridge that reads the agent's local API on `127.0.0.1` and sends it over the serial port; touches control media, volume, mute and the shortcuts in your settings. The bridge reads PhoneBox's `config.json` directly and uses only the shortcuts, weather location and language from it (that file also holds your integration keys), and opens a local control port on `127.0.0.1:8781` for taps, toasts, backlight and screenshots on the display. It uses internal agent endpoints and was tested with 0.11.0 | The weather for the coordinates in PhoneBox's weather settings, from `api.open-meteo.com` every 10 minutes, a minute later after a failed request, or sooner when PhoneBox's settings change; nothing else. The display has no network access |
 | [Polvo](https://github.com/FabioCastilho/phonebox-pet-polvo) (any system) | A character for the Pet widget: a pixel-art octopus who reads, types, runs tests and celebrates along with your AI coding sessions. Only PNG frames and a `pet.json` to copy into the `pets` folder (see [docs/PET-CHARACTERS.md](docs/PET-CHARACTERS.md)); no code runs | Nothing; the agent serves the frames to your paired panels only |
+| [PhoneBox plane radar](https://github.com/christophe034/phonebox-plane-radar) (Windows, Linux, macOS; Python) | Plane radar page: live aircraft around your place on a map, with routes, filters and notifications for low passes, helicopters, rare or military aircraft; plus an animated rain radar page | Your place's coordinates to adsb.lol (or adsb.fi) every 15 s, nearby callsigns to adsbdb.com, rain tiles from RainViewer (optional); the place name and map area to OpenStreetMap once, at install |
 
 ## Security & privacy
 

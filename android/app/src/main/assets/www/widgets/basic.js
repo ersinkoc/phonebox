@@ -992,6 +992,7 @@ W.sessions = {
     // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
     // that cannot see the computer would claim "all clear" about work it knows nothing about.
     const light = cfg.workBuddy?.sessions === true && cfg.workBuddy.showProgress === true ? h('span', 'wb-light') : null;
+    let openDetail = null;
     if (light) light.hidden = true;
     // The last colour written, not the dataset's: the first paint must name itself to a screen reader even when it is
     // green, which is also the colour a fresh span would carry — a comparison against the DOM would skip that write.
@@ -1005,13 +1006,13 @@ W.sessions = {
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
     // The tool each session comes from: one glyph in the list, a glyph and a name in the details panel.
-    const toolIcon = (tool) => tool === 'claude' ? '✳' : tool === 'codex' ? '◎' : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'workbuddy' ? '❖' : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : tool === 'cline' ? '⌬' : '◎';
-    const toolTitle = (tool) => tool === 'claude' ? 'Claude Code' : tool === 'codex' ? 'Codex' : tool === 'cursor' ? 'Cursor' : tool === 'opencode' ? 'OpenCode' : tool === 'antigravity' ? 'Antigravity' : tool === 'grok' ? 'Grok' : tool === 'workbuddy' ? 'WorkBuddy' : tool === 'pi' ? 'Pi' : tool === 'gentle-shell' ? 'Gentle Shell' : tool === 'vibe' ? 'Mistral Vibe' : tool === 'cline' ? 'Cline' : 'Codex';
+    const toolIcon = (tool) => tool === 'claude' ? '✳' : tool === 'codex' ? '◎' : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'workbuddy' ? '❖' : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : tool === 'zcode' ? '⬡' : tool === 'minimax-code' ? '✻' : tool === 'commandcode' ? '⌘' : tool === 'hermes' ? '☿' : tool === 'cline' ? '⌬' : '◎';
+    const toolTitle = (tool) => tool === 'claude' ? 'Claude Code' : tool === 'codex' ? 'Codex' : tool === 'cursor' ? 'Cursor' : tool === 'opencode' ? 'OpenCode' : tool === 'antigravity' ? 'Antigravity' : tool === 'grok' ? 'Grok' : tool === 'workbuddy' ? 'WorkBuddy' : tool === 'pi' ? 'Pi' : tool === 'gentle-shell' ? 'Gentle Shell' : tool === 'vibe' ? 'Mistral Vibe' : tool === 'zcode' ? 'zcode' : tool === 'minimax-code' ? 'MiniMax Code' : tool === 'commandcode' ? 'Command Code' : tool === 'hermes' ? 'Hermes' : tool === 'cline' ? 'Cline' : 'Codex';
     const ageText = (since) => Date.now() - since < 60_000 ? 'just now' : shortDur(Date.now() - since) + ' ago';
     // A session's title is the main label and the project folder goes under it: Claude Code sends it only while
     // Settings › Claude Code › "Show session titles on the phone" is on, OpenCode only while "Show OpenCode session
-    // titles" is on, and Antigravity only while "Show Antigravity chat titles on the phone" is on; without a title
-    // the folder is the label, as before.
+    // titles" is on, Antigravity only while "Show Antigravity chat titles on the phone" is on, and Hermes only while
+    // "Show Hermes session titles" is on; without a title the folder is the label, as before.
     const titleOf = (s) => s.title || s.project || s.name;
     const folderOf = (s) => (s.title ? s.project : '');
     // A Claude Code chat's recent steps, last exchange and message list. The agent sends them only when Settings › Claude Code
@@ -1171,6 +1172,7 @@ W.sessions = {
     };
     const openDetails = (s) => {
       haptic();
+      if (openDetail) { const prev = openDetail; openDetail = null; prev.dismiss(); }
       const backdrop = h('div', 'session-backdrop');
       const panel = h('div', 'session-panel');
       panel.setAttribute('role', 'dialog');
@@ -1181,7 +1183,7 @@ W.sessions = {
       let stopConversation = () => {};
       let stopUsage = () => {}; // the usage block's frame follower, stopped with the panel
       const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
-      const dismiss = () => { stopConversation(); stopUsage(); backdrop.remove(); document.removeEventListener('keydown', onKey); };
+      const dismiss = () => { stopConversation(); stopUsage(); backdrop.remove(); document.removeEventListener('keydown', onKey); if (openDetail && openDetail.dismiss === dismiss) openDetail = null; };
       close.addEventListener('click', dismiss);
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
       panel.append(h('div', 'session-panel-head', h('span', null, toolIcon(s.tool) + ' ' + toolTitle(s.tool)), close), title);
@@ -1206,7 +1208,7 @@ W.sessions = {
       // a small label over each value, four to a row: the facts take one line instead of four
       panel.append(h('div', 'session-grid', rows.filter(([, value]) => value != null)
         .map(([label, value]) => h('div', 'session-cell', h('span', null, tp(label)), h('strong', null, value)))));
-      if (s.tool === 'codex' || s.tool === 'grok' || s.tool === 'vibe' || (s.tool === 'antigravity' && s.totalTokens != null) || ((s.tool === 'pi' || s.tool === 'gentle-shell') && s.totalTokens != null)) panel.append(h('p', 'session-note', tp('Token totals are for this local session, not your account allowance.')));
+      if (s.tool === 'codex' || s.tool === 'grok' || s.tool === 'vibe' || (s.tool === 'antigravity' && s.totalTokens != null) || ((s.tool === 'pi' || s.tool === 'gentle-shell' || s.tool === 'hermes') && s.totalTokens != null)) panel.append(h('p', 'session-note', tp('Token totals are for this local session, not your account allowance.')));
       if (s.tool === 'workbuddy') {
         stopConversation = workbuddyCheck(panel, s);
         // the usage block under the check card, from the same frames the check follows
@@ -1230,6 +1232,7 @@ W.sessions = {
       document.body.append(backdrop);
       close.focus();
       document.addEventListener('keydown', onKey);
+      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, dismiss };
     };
     return {
       update() {
@@ -1314,6 +1317,14 @@ W.sessions = {
           return row;
         }) : [h('div', 'empty', t('w.noAiSessions'))];
         list.replaceChildren(...rows);
+        // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
+        // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
+        // from a frame leaves the dialog open, as before: it may have just ended while it is being read.
+        if (openDetail) {
+          const s = sessions.find((x) => x.id === openDetail.id);
+          if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
+          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
+        }
       },
     };
   },
@@ -1703,11 +1714,15 @@ W.calendar = {
         const grid = h('div', 'cal', cells);
         grid.style.gridTemplateRows = `auto repeat(${total / 7 - 1}, 1fr)`;
         const prev = h('button', 'cal-nav', '‹'), next = h('button', 'cal-nav', '›');
-        // each arrow is named by the month it shows, which Intl words in every language
-        const monthName = (d) => new Date(y, m + d, 1).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
+        // Each arrow is named by the month it shows, which Intl words in every language.
+        // Locales whose default calendar uses non-Gregorian month boundaries (e.g. Persian Solar Hijri)
+        // must use the Gregorian month name to match the Gregorian day grid above.
+        const defaultCal = new Intl.DateTimeFormat(LOCALE).resolvedOptions().calendar;
+        const calOpt = /^(?:persian|islamic|hebrew|chinese|dangi)/.test(defaultCal) ? { calendar: 'gregory' } : {};
+        const monthName = (d) => new Date(y, m + d, 1).toLocaleDateString(LOCALE, { ...calOpt, month: 'long', year: 'numeric' });
         prev.setAttribute('aria-label', monthName(-1));
         next.setAttribute('aria-label', monthName(1));
-        const name = h('span', 'cal-month' + (offset ? ' away' : ''), month.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }));
+        const name = h('span', 'cal-month' + (offset ? ' away' : ''), monthName(0));
         prev.addEventListener('click', (e) => { e.stopPropagation(); browse(offset - 1); });
         next.addEventListener('click', (e) => { e.stopPropagation(); browse(offset + 1); });
         name.addEventListener('click', (e) => { if (offset) { e.stopPropagation(); browse(0); } });

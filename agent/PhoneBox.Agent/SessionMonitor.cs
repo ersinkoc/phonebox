@@ -43,6 +43,10 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 ///  - Gentle Shell (opt-in): recent sessions from the JSONL files under ~/.gentle-shell/agent/sessions (Gentle Shell
 ///    is Pi with its own agent folder, so it is read by the same reader and shown as its own tool)
 ///  - Vibe (opt-in): recent sessions from Mistral Vibe's unified session store ($VIBE_HOME/logs/session/unified/ or ~/.vibe/logs/session/unified/)
+///  - zcode (opt-in): recent sessions from the agent folders under ~/.zcode/cli/agents
+///  - MiniMax Code (opt-in): recent sessions from the dated session folders under ~/.minimax/v2/sessions
+///  - Command Code (opt-in): recent sessions from the transcript files under ~/.commandcode/projects
+///  - Hermes (opt-in): recent sessions from Hermes Agent's read-only SQLite store ($HERMES_HOME/state.db, %LOCALAPPDATA%\hermes on Windows)
 ///  - Cline (opt-in): recent sessions from Cline's own session store (CLINE_SESSION_DATA_DIR or ~/.cline/data/sessions)
 /// </summary>
 public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigStore? config = null) : BackgroundService
@@ -100,8 +104,12 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var pi = config?.Get().Pi.ShareSessionTitles ?? false;
         var gentleShell = config?.Get().GentleShell.ShareSessionTitles ?? false;
         var vibe = config?.Get().Vibe.ShareSessionTitles ?? false;
+        var zcode = config?.Get().Zcode.ShareSessionTitles ?? false;
+        var minimaxCode = config?.Get().MiniMaxCode.ShareSessionTitles ?? false;
+        var commandCode = config?.Get().CommandCode.ShareSessionTitles ?? false;
+        var hermes = config?.Get().Hermes.ShareSessionTitles ?? false;
         var cline = config?.Get().Cline.ShareSessionTitles ?? false;
-        if (claude && opencode && antigravity && pi && gentleShell && vibe && cline && workbuddy) return all;
+        if (claude && opencode && antigravity && pi && gentleShell && vibe && zcode && minimaxCode && commandCode && cline && workbuddy && hermes) return all;
         return all.Select(s => s.Tool switch
         {
             "claude" when !claude => s with { Title = null },
@@ -110,8 +118,12 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             "pi" when !pi => s with { Title = null },
             "gentle-shell" when !gentleShell => s with { Title = null },
             "vibe" when !vibe => s with { Title = null },
+            "zcode" when !zcode => s with { Title = null, Name = s.UntitledName ?? s.Name },
+            "minimax-code" when !minimaxCode => s with { Title = null, Name = s.UntitledName ?? s.Name },
+            "commandcode" when !commandCode => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             "cline" when !cline => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             "workbuddy" when !workbuddy => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
+            "hermes" when !hermes => s with { Title = null },
             _ => s,
         }).ToList();
     }
@@ -189,6 +201,41 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             else
             {
                 ClearVibeCache();
+            }
+            // zcode sessions are off until Settings > General > zcode sessions is enabled.
+            if (config?.Get().Zcode.Sessions == true)
+            {
+                try { list.AddRange(ReadZcode(titles: config!.Get().Zcode.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("zcode sessions: {Msg}", ex.Message); }
+            }
+            else
+            {
+                // the switch is off: what was found is forgotten, as the privacy page promises
+                ClearZcodeCache();
+            }
+            // MiniMax Code sessions are off until Settings > General > MiniMax Code sessions is enabled.
+            if (config?.Get().MiniMaxCode.Sessions == true)
+            {
+                try { list.AddRange(ReadMiniMaxCode(titles: config!.Get().MiniMaxCode.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("minimax code sessions: {Msg}", ex.Message); }
+            }
+            // Command Code sessions are off until Settings › General › Command Code sessions is enabled.
+            if (config?.Get().CommandCode.Sessions == true)
+            {
+                try { list.AddRange(ReadCommandCode(titles: config!.Get().CommandCode.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("command code sessions: {Msg}", ex.Message); }
+            }
+            else
+            {
+                // the switch is off: the store is not walked at all, so what was read is forgotten
+                ClearCommandCodeCache();
+            }
+            // Hermes sessions are off until Settings › General › Hermes sessions is enabled. Its SQLite store is read
+            // read-only, only while the switch is on, so turning it off stops the read entirely.
+            if (config?.Get().Hermes.Sessions == true)
+            {
+                try { list.AddRange(ReadHermes(titles: config!.Get().Hermes.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("hermes sessions: {Msg}", ex.Message); }
             }
             // Cline sessions are off until Settings › General › Cline sessions is enabled.
             if (config?.Get().Cline.Sessions == true)
@@ -1537,7 +1584,7 @@ public static class WorkFeed
     // again; the config file itself never leaves this computer). WorkBuddy rows are only sent
     // while sessions are shared, so the switches ride along every "work" frame for the card to read.
     public static object Build(SessionMonitor sessions, GitHubMonitor gh, WorkBuddyConfig? workbuddy = null,
-        bool hookInstalled = false, string? homeDir = null)
+        bool hookInstalled = false, string? homeDir = null, HermesConfig? hermes = null)
     {
         // one published read for both the rows and the progress keyed by them: two Snapshot() calls could answer
         // across a refresh, and a progress entry would then name a row this frame does not carry
@@ -1546,6 +1593,8 @@ public static class WorkFeed
         {
             sessions = rows,
             github = gh.Snapshot(),
+            // null while the office is off: the widget draws nothing instead of an empty "no agents" claim.
+            hermes = hermes is null ? null : HermesOffice.Build(hermes),
             workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions,
                 // how far the session row itself draws a chat's steps; the panel reads it from this frame
                 progressDetail = workbuddy.ProgressDetail.ToString().ToLowerInvariant(),

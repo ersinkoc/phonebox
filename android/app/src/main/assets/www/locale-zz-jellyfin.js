@@ -869,6 +869,44 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Posters in each section": "عدد الملصقات في كل قسم"
     }
   },
+  "fa": {
+    "strings": {
+      "s.jellyfin.title": "Jellyfin",
+      "s.jellyfin.enable": "خواندن از یک سرور Jellyfin (برای ویجت Jellyfin)",
+      "s.jellyfin.hint": "فقط‌خواندنی. یک کلید API در Jellyfin › Dashboard › API Keys بسازید. نشانی و کلید روی همین رایانه می‌مانند و هرگز به گوشی نمی‌رسند، و این صفحه دیگر کلید را نشان نمی‌دهد. از سرور فقط وقتی پرسیده می‌شود که یک صفحه فعال ویجت را نشان می‌دهد. از https استفاده کنید، یا http برای سروری در شبکه محلی. docs/JELLYFIN.md را ببینید.",
+      "s.jellyfin.url": "نشانی سرور",
+      "s.jellyfin.user": "کاربر برای «ادامه تماشا» و «تازه‌ترین افزوده‌ها»",
+      "s.jellyfin.connect": "اتصال و بارگذاری کاربران",
+      "s.jellyfin.choose": "یک کاربر انتخاب کنید",
+      "s.jellyfin.connected": "متصل شد. کاربران: {n}",
+      "s.jellyfin.keyAgain": "نشانی تغییر کرد: کلید API این سرور را وارد کنید.",
+      "s.jellyfin.err.config": "نشانی‌ای وارد کنید که با https://‎ شروع شود، یا با http://‎ برای سروری در شبکه محلی",
+      "s.jellyfin.err.noKey": "کلید API را وارد کنید",
+      "w.jellyfin.resume": "ادامه تماشا",
+      "w.jellyfin.latest": "تازه‌ترین افزوده‌ها",
+      "w.jellyfin.next": "بعدی",
+      "w.jellyfin.turnOn": "Jellyfin را در تنظیمات › عمومی روشن کنید",
+      "w.jellyfin.setup": "نشانی سرور و کلید API را در تنظیمات › عمومی › Jellyfin وارد کنید",
+      "w.jellyfin.noUser": "یک کاربر در تنظیمات › عمومی › Jellyfin انتخاب کنید",
+      "w.jellyfin.unknownUser": "سرور کاربر انتخاب‌شده را نمی‌شناسد. دوباره در تنظیمات › عمومی › Jellyfin انتخاب کنید",
+      "w.jellyfin.nothing": "هنوز چیزی برای نمایش نیست",
+      "w.jellyfin.err.auth": "Jellyfin کلید API را نپذیرفت",
+      "w.jellyfin.err.notJellyfin": "این نشانی مثل یک سرور Jellyfin پاسخ نمی‌دهد",
+      "w.jellyfin.err.notLocal": "http فقط در شبکه محلی کار می‌کند. از https استفاده کنید",
+      "w.jellyfin.err.redirect": "سرور به نشانی دیگری هدایت می‌کند. همان را وارد کنید",
+      "w.jellyfin.err.tls": "گواهی سرور Jellyfin معتبر شناخته نمی‌شود",
+      "w.jellyfin.err.network": "سرور Jellyfin در دسترس نیست",
+      "w.jellyfin.err.other": "خواندن Jellyfin ممکن نشد"
+    },
+    "catalog": {
+      "Jellyfin": "Jellyfin",
+      "Your Jellyfin server: what is playing, what you can continue watching and what was added last, with posters. Read-only. Set it up in Settings › General › Jellyfin (see docs/JELLYFIN.md).": "سرور Jellyfin شما: آنچه در حال پخش است، آنچه می‌توانید ادامه دهید و آخرین افزوده‌ها، با پوستر. فقط‌خواندنی. آن را در تنظیمات › عمومی › Jellyfin تنظیم کنید (docs/JELLYFIN.md را ببینید).",
+      "Show what is playing now": "نمایش آنچه اکنون پخش می‌شود",
+      "Show Continue watching": "نمایش «ادامه تماشا»",
+      "Show the latest additions": "نمایش تازه‌ترین افزوده‌ها",
+      "Posters in each section": "تعداد پوستر در هر بخش"
+    }
+  },
   "zh-Hant": {
     "strings": {
       "s.jellyfin.title": "Jellyfin",
