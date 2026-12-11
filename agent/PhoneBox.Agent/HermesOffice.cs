@@ -201,7 +201,8 @@ public static class HermesOffice
                         SELECT id, status, {(titles ? "title" : "NULL")}, assignee, priority
                         FROM tasks
                         ORDER BY CASE status WHEN 'blocked' THEN 0 WHEN 'todo' THEN 1 WHEN 'ready' THEN 2
-                                             WHEN 'doing' THEN 3 WHEN 'in_progress' THEN 3 WHEN 'review' THEN 4
+                                             WHEN 'doing' THEN 3 WHEN 'in_progress' THEN 3 WHEN 'running' THEN 3
+                                             WHEN 'review' THEN 4
                                              ELSE 5 END,
                                  priority DESC, COALESCE(completed_at, started_at, created_at) DESC
                         LIMIT {Math.Clamp(taskLimit <= 0 ? DefaultTaskLimit : taskLimit, 1, 200)};

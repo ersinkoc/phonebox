@@ -42,9 +42,16 @@ internal static class ClineQuota
         return Path.Combine(home, "data");
     }
 
-    /// <summary>The CLI's own settings file, where it keeps the sign-in.</summary>
-    internal static string SettingsPath(string? dataDir = null) =>
-        Path.Combine(dataDir ?? DataDir(), "settings", "providers.json");
+    /// <summary>
+    /// The CLI's own settings file, where it keeps the sign-in: CLINE_PROVIDER_SETTINGS_PATH when it is set (the CLI
+    /// gives it precedence too, in resolveProviderSettingsPath), else providers.json in the data folder.
+    /// </summary>
+    internal static string SettingsPath(string? dataDir = null)
+    {
+        var explicitPath = dataDir is null ? Environment.GetEnvironmentVariable("CLINE_PROVIDER_SETTINGS_PATH")?.Trim() : null;
+        return !string.IsNullOrWhiteSpace(explicitPath) ? explicitPath
+            : Path.Combine(dataDir ?? DataDir(), "settings", "providers.json");
+    }
 
     /// <summary>
     /// The settings file, opened so that the CLI is never blocked while it writes its token: the file is the CLI's

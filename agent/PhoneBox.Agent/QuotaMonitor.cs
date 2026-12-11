@@ -294,18 +294,6 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     }
 
     /// <summary>
-    /// Like <see cref="GrokSelect"/>; when CodexBar's fresh reading wins, the model the native reading named stays on
-    /// the card, since CodexBar's MiniMax output does not name it.
-    /// </summary>
-    internal static QuotaProvider? MiniMaxSelect(QuotaProvider? local, QuotaProvider? external, long now)
-    {
-        var picked = GrokSelect(local, external, now);
-        return picked is not null && !ReferenceEquals(picked, local) && picked.Extra is null && local?.Extra is { } model
-            ? picked with { Extra = model }
-            : picked;
-    }
-
-    /// <summary>
     /// Like <see cref="CodexBar.Select"/>, but keeps a healthy native Antigravity reading when CodexBar's fresh
     /// Antigravity output omits Gemini limits (for example when CodexBar's OAuth probe only returns Claude/GPT windows),
     /// while preserving richer plan or credit metadata from CodexBar when the native CLI lacks it.
@@ -345,10 +333,10 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 "vibe" => GrokSelect(_vibe, external.FirstOrDefault(p => p.Id == id), now),
                 // the same rule as Grok: a reading with credits but no window is a good reading
                 "zai" => GrokSelect(_zai, external.FirstOrDefault(p => p.Id == id), now),
-                "minimax" => MiniMaxSelect(_minimax, external.FirstOrDefault(p => p.Id == id), now),
+                "minimax" => GrokSelect(IsMiniMaxEnabled() ? _minimax : null, external.FirstOrDefault(p => p.Id == id), now),
                 "commandcode" => GrokSelect(_commandCode, external.FirstOrDefault(p => p.Id == id), now),
                 // a balance with no windows is a good reading, like Ollama and Grok
-                "cline" => GrokSelect(_cline, external.FirstOrDefault(p => p.Id == id), now),
+                "cline" => GrokSelect(IsClineEnabled() ? _cline : null, external.FirstOrDefault(p => p.Id == id), now),
                 "antigravity" => AntigravitySelect(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
                 _ => CodexBar.Select(null, external.FirstOrDefault(p => p.Id == id), now),
             })

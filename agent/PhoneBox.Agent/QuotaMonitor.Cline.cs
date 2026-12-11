@@ -20,6 +20,8 @@ public sealed partial class QuotaMonitor
     private long _clineRefusedAt;
     private string? _clinePlan;
     private string? _clinePlanAccount;
+    /// <summary>When the plan may be asked again after a lookup that failed (Unix ms).</summary>
+    private long _clinePlanRetryAt;
     private long _clinePlanAt;
 
     internal const long ClineHealthyMs = 300_000;
@@ -30,6 +32,8 @@ public sealed partial class QuotaMonitor
     private const long ClineUnrecognizedMs = 900_000;
     private const long ClineMaxWaitMs = 3_605_000;
     internal const long ClinePlanCacheMs = 6 * 3_600_000;
+    /// <summary>After a plan lookup that failed, the plan is not asked again for this long (longer if Cline asks).</summary>
+    internal const long ClinePlanRetryMs = 30 * 60_000;
     private const string ClineName = "Cline";
     internal const string ClineNoLoginMessage = "Not signed in to Cline on this computer";
     internal const string ClineExpiredMessage = "The Cline sign-in has expired; sign in again with the Cline CLI";
@@ -57,13 +61,10 @@ public sealed partial class QuotaMonitor
         }
         // A clock set back would otherwise hold the next check for as long as it moved.
         if (_clineNextAt - nowMs > ClineMaxWaitMs) _clineNextAt = nowMs + ClineMaxWaitMs;
-        if (nowMs < _clineNextAt)
-        {
-            if (_clineParked is { } parked) _cline ??= parked;
-            _clineParked = null;
-            return;
-        }
+        // shown again: the parked card comes back first, so a check that fails now keeps its balance beside the error
+        if (_clineParked is { } parked) _cline ??= parked;
         _clineParked = null;
+        if (nowMs < _clineNextAt) return;
 
         var credentials = ClineQuota.ReadCredentials(ClineSettingsPath);
         if (credentials is null)
@@ -150,8 +151,10 @@ public sealed partial class QuotaMonitor
                 return (ClineResult.Failed, null);
             }
             var body = await res.Content.ReadAsStringAsync(ct);
-            var plan = await ClinePlan(credentials.Token, account, nowMs, ct);
-            var reply = ClineQuota.ParseBalance(body, plan);
+            // the balance is checked first: the plan is asked only for a reply that holds a balance
+            var reply = ClineQuota.ParseBalance(body);
+            if (reply.Reading is not null)
+                reply = ClineQuota.ParseBalance(body, await ClinePlan(credentials.Token, account, nowMs, ct));
             if (reply.Error == "failed")
             {
                 // Cline answered, but with "success": false: an error from Cline, not a reply this version misreads
@@ -193,19 +196,28 @@ public sealed partial class QuotaMonitor
     {
         if (_clinePlan is { } cached && account == _clinePlanAccount && nowMs - _clinePlanAt is >= 0 and < ClinePlanCacheMs)
             return cached;
-        if (!IsClineEnabled()) return account == _clinePlanAccount ? _clinePlan : null;
-        var plan = await PlanFromCline(token, ct);
+        var known = account == _clinePlanAccount ? _clinePlan : null;
+        if (!IsClineEnabled()) return known;
+        // a lookup that failed is not repeated at every balance check: it waits half an hour, or as long as Cline asks
+        if (account == _clinePlanAccount && nowMs < _clinePlanRetryAt && _clinePlanRetryAt - nowMs <= ClinePlanCacheMs)
+            return known;
+        var (plan, retryAfter) = await PlanFromCline(token, ct);
+        _clinePlanAccount = account;
         if (plan is not null)
         {
             _clinePlan = plan;
-            _clinePlanAccount = account;
             _clinePlanAt = nowMs;
+            _clinePlanRetryAt = 0;
+            return plan;
         }
-        return plan ?? (account == _clinePlanAccount ? _clinePlan : null);
+        if (known is null) _clinePlan = null;
+        var wait = Math.Clamp((long)(retryAfter?.TotalMilliseconds ?? 0), ClinePlanRetryMs, ClinePlanCacheMs);
+        _clinePlanRetryAt = nowMs + wait;
+        return known;
     }
 
     /// <summary>The plan name is optional. Two seconds is the whole budget, so a stuck call cannot hold the balance we already have.</summary>
-    private async Task<string?> PlanFromCline(string token, CancellationToken ct)
+    private async Task<(string? Plan, TimeSpan? RetryAfter)> PlanFromCline(string token, CancellationToken ct)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(2));
@@ -213,15 +225,15 @@ public sealed partial class QuotaMonitor
         {
             using var req = ClineRequest(ClineQuota.ApiBase + ClineQuota.PlanPath, token);
             using var res = await Http.SendAsync(req, budget.Token);
-            if (!res.IsSuccessStatusCode) return null;
+            if (!res.IsSuccessStatusCode) return (null, RetryAfter(res.Headers.RetryAfter));
             var body = await res.Content.ReadAsStringAsync(budget.Token);
-            return ClineQuota.ParsePlanName(body);
+            return (ClineQuota.ParsePlanName(body), null);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, null); }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException)
         {
             log.LogDebug("cline plan: {Msg}", ex.Message);
-            return null;
+            return (null, null);
         }
     }
 

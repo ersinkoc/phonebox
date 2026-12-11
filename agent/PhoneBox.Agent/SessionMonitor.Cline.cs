@@ -35,6 +35,13 @@ public sealed partial class SessionMonitor
     /// Cline was killed, so the process itself decides whether the session is busy.</param>
     internal IEnumerable<AgentSession> ReadCline(string? sessionsRoot = null, bool titles = false, Func<int, bool>? isAlive = null)
     {
+        // With titles not shared, no title is kept either: a record that was read while they were shared, and is not
+        // among the rows read again below, would otherwise keep its title in memory. This comes before the store is
+        // looked for, so a store that is gone does not keep the titles either.
+        if (!titles)
+            foreach (var (file, entry) in _clineParsed)
+                if (entry.Parsed.Title is not null) _clineParsed.TryRemove(file, out _);
+
         var root = sessionsRoot ?? ClineSessionsRoot();
         if (!Directory.Exists(root)) yield break;
 
@@ -42,11 +49,6 @@ public sealed partial class SessionMonitor
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var cutoff = now - (long)ClineWindow.TotalMilliseconds;
         var cutoffTime = DateTimeOffset.FromUnixTimeMilliseconds(cutoff).UtcDateTime;
-        // With titles not shared, no title is kept either: a record that was read while they were shared, and is not
-        // among the rows read again below, would otherwise keep its title in memory.
-        if (!titles)
-            foreach (var (file, entry) in _clineParsed)
-                if (entry.Parsed.Title is not null) _clineParsed.TryRemove(file, out _);
 
         // The write time of a record comes from the record's own file, not from the walk of the store: that walk is
         // cached for 30 seconds, and a session written to a moment ago must not look half a minute old.

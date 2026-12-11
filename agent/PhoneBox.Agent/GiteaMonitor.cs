@@ -148,6 +148,8 @@ public sealed class GiteaMonitor : BackgroundService
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
+            // a refusal counts even when Gitea was turned off meanwhile: turning it on again must not resend that token
+            if (ex is GiteaErrorException { Auth: true }) _rejectedAccount = account;
             if (!IsActive(_config.Get(), account)) return;
             var end = _time.GetUtcNow();
             if (ex is GiteaErrorException { Auth: true })

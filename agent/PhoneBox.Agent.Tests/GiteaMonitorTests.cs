@@ -224,6 +224,27 @@ public sealed class GiteaMonitorTests : IDisposable
     }
 
     [Fact]
+    public async Task ARefusalThatLandsAfterGiteaWasTurnedOffStillCounts()
+    {
+        var (store, monitor) = Start(Json());
+        _gitea.Override = uri =>
+        {
+            if (uri.AbsolutePath != "/api/v1/user") return null;
+            Save(store, Json(enabled: false)); // turned off while the request is under way
+            return HttpStatusCode.Unauthorized;
+        };
+        await monitor.Tick(CancellationToken.None);
+        var calls = _gitea.Calls.Count;
+
+        _gitea.Override = null;
+        Save(store, Json());
+        _time.Now += TimeSpan.FromHours(1);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(calls, _gitea.Calls.Count);
+        Assert.Contains("refused", monitor.Snapshot().Error);
+    }
+
+    [Fact]
     public async Task TurningGiteaOffWhileItReadsStopsTheRequests()
     {
         var (store, monitor) = Start(Json());

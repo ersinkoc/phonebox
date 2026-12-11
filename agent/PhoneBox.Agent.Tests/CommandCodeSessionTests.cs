@@ -249,6 +249,26 @@ public sealed class CommandCodeSessionTests : IDisposable
         Assert.True(config.Cline.Sessions); // the rest of the file is read
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("\"yes\"")]
+    [InlineData("null")]
+    public void ASwitchThatIsNotABooleanReadsAsOff(string value)
+    {
+        var path = Path.Combine(_root, "config.json");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, "{\"commandCode\": {\"sessions\": " + value + ", \"shareSessionTitles\": " + value
+            + "}, \"zcode\": {\"sessions\": " + value + "}, \"minimaxCode\": {\"shareSessionTitles\": " + value
+            + "}, \"cline\": {\"sessions\": true}}");
+
+        var config = new ConfigStore(path).Get();
+        Assert.False(config.CommandCode.Sessions);
+        Assert.False(config.CommandCode.ShareSessionTitles);
+        Assert.False(config.Zcode.Sessions);
+        Assert.False(config.MiniMaxCode.ShareSessionTitles);
+        Assert.True(config.Cline.Sessions); // the file was read, not kept from before
+    }
+
     [Fact]
     public void BothSwitchesAreOffByDefault()
     {

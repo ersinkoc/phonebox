@@ -748,27 +748,33 @@ public sealed class AntigravityConfig
 public sealed class ZcodeConfig
 {
     /// <summary>Show recent zcode sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Sessions { get; set; }
     /// <summary>Show each zcode session's title on the phone. The title is the agent's own description, so it stays off
     /// the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
 }
 
 public sealed class MiniMaxCodeConfig
 {
     /// <summary>Show recent MiniMax Code sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Sessions { get; set; }
     /// <summary>Show each MiniMax Code session's title on the phone. The title is the one MiniMax Code wrote for the
     /// session, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
 }
 
 public sealed class CommandCodeConfig
 {
     /// <summary>Show recent Command Code sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Sessions { get; set; }
     /// <summary>Show each Command Code session's title on the phone. The title is the session's own name, or its first
     /// question, so it stays off the phone until you turn it on, like Vibe's and Antigravity's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
 }
 

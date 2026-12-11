@@ -198,6 +198,34 @@ public sealed class ClineQuotaTests : IDisposable
     }
 
     [Fact]
+    public async Task ThePlanIsAskedOnlyForABalanceAndAFailedLookupWaits()
+    {
+        WriteSignIn();
+        var (agent, http, _) = Agent();
+        http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/plan", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            : Json("{\"success\":false}");
+        // a reply without a balance: no plan request at all
+        await agent.ClineTickAsync(Now, default);
+        Assert.DoesNotContain(http.Urls, u => u.EndsWith("/plan", StringComparison.Ordinal));
+
+        http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/plan", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            : Json("{\"success\":true,\"data\":{\"balance\":12400000}}");
+        var at = Now + 60 * 60_000;
+        await agent.ClineTickAsync(at, default);
+        Assert.Single(http.Urls, u => u.EndsWith("/plan", StringComparison.Ordinal));
+        Assert.Equal("$12.40 left", Assert.Single(agent.Snapshot(at), p => p.Id == "cline").Plan);
+
+        // the next balance checks within half an hour do not ask for the plan again
+        await agent.ClineTickAsync(at + QuotaMonitor.ClineHealthyMs, default);
+        await agent.ClineTickAsync(at + 2 * QuotaMonitor.ClineHealthyMs, default);
+        Assert.Single(http.Urls, u => u.EndsWith("/plan", StringComparison.Ordinal));
+        await agent.ClineTickAsync(at + QuotaMonitor.ClinePlanRetryMs + QuotaMonitor.ClineHealthyMs, default);
+        Assert.Equal(2, http.Urls.Count(u => u.EndsWith("/plan", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task AnExpiredSignInIsNotSent()
     {
         WriteSignIn(expiresAt: At("2020-01-01T00:00:00Z"));

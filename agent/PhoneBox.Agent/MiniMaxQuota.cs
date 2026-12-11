@@ -143,6 +143,8 @@ internal static class MiniMaxQuota
     {
         var quota = Num(model, prefix + "_quota") ?? (otherQuota is null ? null : Num(model, otherQuota)) ?? Num(model, "quota");
         if (quota is { } q && q <= 0) return null;
+        // status 3: the plan has no such window (MiniMax still sends 100 % left for it)
+        if (Num(model, prefix + "_status") is 3) return null;
 
         var remaining = Num(model, prefix + "_remaining_percent");
         if (remaining is null)

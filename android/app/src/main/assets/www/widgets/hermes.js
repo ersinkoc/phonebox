@@ -28,9 +28,12 @@ const compact = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M'
 const cost = (c) => c == null || c === 0 ? '—' : '$' + c.toFixed(2);
 const count = (n) => (n ?? 0).toLocaleString(LOCALE);
 
+// the boards option as a list: an array, or the lines of a string (a hand-edited or imported config)
+const boardList = (o) => (Array.isArray(o.boards) ? o.boards : (o.boards ? String(o.boards).split(/\n/) : []))
+  .map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+
 function wantedBoards(o, boards) {
-  const wanted = (Array.isArray(o.boards) ? o.boards : (o.boards ? String(o.boards).split(/\n/) : []))
-    .map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+  const wanted = boardList(o);
   if (!wanted.length) return boards;
   const out = [];
   for (const b of boards) {
@@ -143,14 +146,15 @@ W['hermes-office'] = {
       // The minute is part of the key so the relative ages ("3 min ago") refresh on the tick even when nothing else
       // changed, and `hasFrame` so "Loading" gives way once the first frame lands.
       const minute = Math.floor(Date.now() / 60000);
-      const key = JSON.stringify([hasFrame, f, w, hg, o.show, o.view, o.tasks, o.rows, (o.boards || []).join(','), minute]);
+      const key = JSON.stringify([hasFrame, f, w, hg, o.show, o.view, o.tasks, o.rows, boardList(o).join(','), minute]);
       if (key === lastKey) return;
       lastKey = key;
 
       sum.textContent = '';
 
       if (!hasFrame) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
-      if (!f) { box.replaceChildren(); return; }
+      // the office switch is off: say so rather than show an empty card
+      if (!f) { box.replaceChildren(h('div', 'empty', t('w.hermes.officeOff'))); return; }
 
       box.replaceChildren(head, body);
       body.replaceChildren();

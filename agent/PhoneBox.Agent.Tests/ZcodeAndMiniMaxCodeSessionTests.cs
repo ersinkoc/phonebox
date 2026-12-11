@@ -356,6 +356,22 @@ public sealed class ZcodeAndMiniMaxCodeSessionTests : IDisposable
     }
 
     [Fact]
+    public void ALongLastRecordStillBeingWrittenGivesWayToTheOneBefore()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var dir = MiniMaxSessionDir();
+        Write(Path.Combine(dir, "manifest.json"),
+            "{\"sessionId\":\"mvs_abc\",\"createdAtMs\":" + (now - 600_000) + ",\"updatedAtMs\":" + (now - 600_000) + "}");
+        // the last record is longer than the tail and not finished: the complete one before it gives the time
+        var unfinished = "{\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"" + new string('x', 33 * 1024) + "\"}]}";
+        Write(Path.Combine(dir, "messages.jsonl"), MiniMaxLine("assistant", "done", now - 5_000) + NL + unfinished);
+
+        var session = Assert.Single(_monitor.ReadMiniMaxCode(MiniMaxRoot()));
+        Assert.Equal(now - 5_000, session.Since);
+        Assert.Equal("busy", session.Status);
+    }
+
+    [Fact]
     public void AHandEditedNullSectionDoesNotBreakTheMonitor()
     {
         var path = Path.Combine(_root, "config.json");

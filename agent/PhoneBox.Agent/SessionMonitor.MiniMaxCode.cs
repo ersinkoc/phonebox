@@ -191,7 +191,13 @@ public sealed partial class SessionMonitor
             var whole = MiniMaxCodeRead(fs, at, (int)(length - at)).Split('\n');
             for (var i = whole.Length - 1; i >= 0; i--)
                 if (MiniMaxCodeStampOf(whole[i]) is { } stamp) return stamp;
-            return null;
+            // the last record is still being written: the one before it is the last complete one, within what is left
+            // of the cap
+            var budget = MiniMaxCodeMaxRecordBytes - (length - at);
+            if (at == 0 || budget <= 0) return null;
+            var before = MiniMaxCodeRecordStart(fs, at - 1, budget);
+            if (before is not { } from2) return null;
+            return MiniMaxCodeStampOf(MiniMaxCodeRead(fs, from2, (int)(at - from2)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }

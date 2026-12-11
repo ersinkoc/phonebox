@@ -58,13 +58,10 @@ public sealed partial class QuotaMonitor
         }
         // A clock set back would otherwise hold the next check for as long as it moved.
         if (_minimaxNextAt - nowMs > MiniMaxMaxWaitMs) _minimaxNextAt = nowMs + MiniMaxMaxWaitMs;
-        if (nowMs < _minimaxNextAt)
-        {
-            if (_minimaxParked is { } parked) _minimax ??= parked;
-            _minimaxParked = null;
-            return;
-        }
+        // shown again: the parked card comes back first, so a check that fails now keeps its limits beside the error
+        if (_minimaxParked is { } parked) _minimax ??= parked;
         _minimaxParked = null;
+        if (nowMs < _minimaxNextAt) return;
 
         var key = MiniMaxKeySource();
         if (key is null)
