@@ -22,6 +22,8 @@ public sealed partial class QuotaMonitor
     private string? _clinePlanAccount;
     /// <summary>When the plan may be asked again after a lookup that failed (Unix ms).</summary>
     private long _clinePlanRetryAt;
+    /// <summary>When the current pass began (Environment.TickCount64), so a deadline counts from an answer, not the pass.</summary>
+    private long _clineTickStarted;
     private long _clinePlanAt;
 
     internal const long ClineHealthyMs = 300_000;
@@ -52,6 +54,7 @@ public sealed partial class QuotaMonitor
     internal async Task ClineTickAsync(long nowMs, CancellationToken ct)
     {
         var started = Environment.TickCount64;
+        _clineTickStarted = started;
         // Only while an enabled page shows Cline quotas: otherwise the sign-in is not read and nothing is sent.
         if (!IsClineEnabled())
         {
@@ -212,7 +215,8 @@ public sealed partial class QuotaMonitor
         }
         if (known is null) _clinePlan = null;
         var wait = Math.Clamp((long)(retryAfter?.TotalMilliseconds ?? 0), ClinePlanRetryMs, ClinePlanCacheMs);
-        _clinePlanRetryAt = nowMs + wait;
+        // counted from the plan's answer, not from the start of the pass (the balance request came first)
+        _clinePlanRetryAt = nowMs + Math.Max(0, Environment.TickCount64 - _clineTickStarted) + wait;
         return known;
     }
 
