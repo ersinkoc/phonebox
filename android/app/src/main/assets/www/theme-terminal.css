@@ -51,6 +51,8 @@ html[data-theme="terminal"] {
 }
 
 /* ---------- type ---------- */
+/* what a custom font falls back to for the characters it lacks (appearance.js) */
+html[data-theme="terminal"] { --theme-font: "PB Term", "Cascadia Mono", Consolas, monospace; }
 html[data-theme="terminal"] body,
 html[data-theme="terminal"] .w,
 html[data-theme="terminal"] .w.has-widget-font,

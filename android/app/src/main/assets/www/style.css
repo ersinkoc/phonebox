@@ -69,12 +69,15 @@ body::before {
 }
 
 /* the wallpaper (Settings › Display): behind the pages, darkened by --wp-dim and blurred by --wp-blur; a blurred
-   picture reaches past the screen's edges so the blur does not fade them out */
+   picture reaches past the screen's edges so the blur does not fade them out. --wp-crop and --wp-zoom are its crop; the
+   zoom would enlarge the blur too, so the blur is divided by it */
 #wallpaper {
   position: fixed;
   inset: calc(-2 * var(--wp-blur, 0px));
-  background: center / cover no-repeat;
-  filter: blur(var(--wp-blur, 0px));
+  background: var(--wp-crop, 50% 50%) / cover no-repeat;
+  transform: scale(var(--wp-zoom, 1));
+  transform-origin: var(--wp-crop, 50% 50%);
+  filter: blur(calc(var(--wp-blur, 0px) / var(--wp-zoom, 1)));
   pointer-events: none;
 }
 #wallpaper::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--wp-dim, .45)); }
@@ -85,9 +88,11 @@ body.has-wallpaper::before { display: none; }
    widgets; the two layers crossfade like the Photo frame widget, and the grid paints above them */
 .page-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 /* --pb-blur (0-20 px) softens the picture; the picture reaches past the page by twice the blur, like the wallpaper,
-   so the blurred edges stay out of sight (.page-bg clips them) */
+   so the blurred edges stay out of sight (.page-bg clips them). --pb-crop and --pb-zoom are the crop of a page's own
+   picture; the zoom would enlarge the blur too, so the blur is divided by it */
 .page-bg-img { position: absolute; inset: calc(-2 * var(--pb-blur, 0px)); width: calc(100% + 4 * var(--pb-blur, 0px)); height: calc(100% + 4 * var(--pb-blur, 0px));
-  object-fit: cover; opacity: 0; transition: opacity 1s ease; filter: blur(var(--pb-blur, 0px)); }
+  object-fit: cover; object-position: var(--pb-crop, 50% 50%); transform: scale(var(--pb-zoom, 1)); transform-origin: var(--pb-crop, 50% 50%);
+  opacity: 0; transition: opacity 1s ease; filter: blur(calc(var(--pb-blur, 0px) / var(--pb-zoom, 1))); }
 .page-bg-img.on { opacity: 1; }
 .page-bg-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, var(--pb-dim, .45)); }
 .grid { position: relative; z-index: 1; }
@@ -118,7 +123,8 @@ button { font: inherit; color: inherit; background: none; border: 0; }
   position: relative;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  padding: 10px var(--pad-r) 17px var(--pad-l);
+  padding: max(10px, var(--shift-clear-top, 0px)) var(--pad-r)
+    max(17px, var(--shift-clear-bottom, 0px)) var(--pad-l);
 }
 .grid {
   height: 100%;
@@ -494,6 +500,7 @@ body.night #navCard, body.night #navChip { display: none; }
   .art-wrap { height: clamp(56px, 20vh, 160px); border-radius: 12px; }
 }
 .art-wrap img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
+.media-artwork-fit .art-wrap img { object-fit: contain; }
 .art-wrap img.on { opacity: 1; }
 .art-ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 34px; color: rgba(255, 255, 255, .5); }
 .m-text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
@@ -591,6 +598,12 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .t-val small { font-size: clamp(10px, 14cqh, 15px); color: var(--muted); margin-left: 2px; }
 .t-sub { position: relative; font-size: clamp(9.5px, 13cqh, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-height: 60px) { .w-stat .t-sub { display: none; } }
+@container (max-height: 60px) {
+  /* The RAM capacity line is the only place that shows the amount used. */
+  .stat-ram :is(.t-label, .t-val) { display: inline-block; line-height: 1; }
+  .stat-ram .t-label { margin-inline-end: 5px; }
+  .w-stat.stat-ram .t-sub { display: block; }
+}
 
 /* ---------- gauge (also pomodoro and pushed gauges) ---------- */
 .w-gauge, .w-pomodoro { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px; gap: 1px; }
@@ -622,6 +635,9 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .w-chart, .w-meters { padding: 9px 12px 0; display: flex; flex-direction: column; }
 .w-meters { padding-bottom: 10px; }
 .s-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.meters-gpu-picker { max-width: 42%; min-width: 74px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 5px;
+  color: var(--muted); background: var(--card-bg, transparent); font: inherit; font-size: 10px; }
+.meters-gpu-picker[hidden] { display: none; }
 .s-label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--c); white-space: nowrap; }
 .s-name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-main { display: flex; align-items: baseline; gap: 3px; margin-top: 1px; min-width: 0; }
@@ -715,7 +731,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
    second on a 120 Hz phone) for as long as it is on screen. main.js flips beat-2 .. beat-4 on <html> instead, from its 250 ms tick
    and only while something that pulses is shown, so the panel draws a frame only when a pulse changes. The beat has two
    steps, a little less smooth than a fade and far cheaper. */
-html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiting .st, html.beat-2 .ls-dot.on { opacity: .35; }
+html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiting .st, html.beat-2 .ls-dot.on, html.beat-2 .cam-live.on .cam-dot { opacity: .35; }
 .sess .tl { font-size: 12px; width: 14px; text-align: center; flex: 0 0 14px; }
 .sess .tl.claude { color: #d97757; }
 .sess .tl.codex { color: #e5e7eb; }
@@ -767,6 +783,14 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .session-detail-row strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .session-note { margin: 12px 0 0; color: var(--dim); font-size: 11px; }
 .session-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.cpu-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cpu-detail-grid .session-cell span { white-space: normal; }
+.cpu-cores-title { margin: 16px 0 6px; color: var(--muted); font-size: 12px; }
+.cpu-core-list { max-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.cpu-core-row { display: grid; grid-template-columns: .6fr 1fr 1fr .7fr; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); font-size: 11px; }
+.cpu-core-row:first-child { border-top: 0; }
+.cpu-core-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpu-core-header { position: sticky; top: 0; background: #1b1f26; color: var(--muted); font-weight: 600; }
 .session-cell { min-width: 0; padding: 6px 9px; box-shadow: 0 0 0 .5px var(--line); }
 .session-cell span { display: block; color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session-cell strong { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
@@ -1203,6 +1227,10 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cam-img.on { visibility: visible; }
 .cam-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .cam-note[hidden] { display: none; }
+/* the computer's screen is on show (#1131): a sign above the picture, never hidden by the caption */
+.cam-live { position: absolute; top: 6px; left: 8px; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; font-weight: 600; }
+.cam-live[hidden] { display: none; }
+.cam-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, .8); }
 .cam-cap { position: absolute; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .html-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
@@ -1928,6 +1956,24 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 /* a short tile: just the names and counts */
 @container (max-height: 90px) { .w-github-stars .gs-changes { display: none; } .w-github-stars .gs-list { gap: 2px; } }
 body[data-theme="white"] .gs-star { color: #8a5a00; }
+/* Task board: Trello cards, soonest due first; overdue in red, today in the accent colour */
+.w-trello { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.tb-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tb-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.tb-list::-webkit-scrollbar { display: none; }
+.tb-row { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; font: inherit; font-size: 13px; color: inherit; text-align: start; background: none; border: 0; padding: 0; }
+button.tb-row { cursor: pointer; }
+.tb-labels { flex: none; display: flex; flex-direction: column; gap: 2px; width: 4px; align-self: stretch; justify-content: center; }
+.tb-label { width: 4px; min-height: 6px; flex: 1; max-height: 14px; border-radius: 2px; background: var(--dim); }
+.tb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tb-name, .tb-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-where { font-size: 11px; color: var(--muted); }
+.tb-due { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tb-overdue .tb-due { color: var(--err); font-weight: 600; }
+.tb-today .tb-due { color: var(--accent); font-weight: 600; }
+.tb-done .tb-name { text-decoration: line-through; color: var(--muted); }
+.w-trello.tb-alert .w-sub { color: var(--err); font-weight: 600; }
+@container (max-height: 110px) { .w-trello .tb-where { display: none; } .w-trello .tb-list { gap: 3px; } }
 /* Website status: one row per site, a coloured dot, the name and the code or the response time */
 .w-websites { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .ws-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -1942,6 +1988,44 @@ body[data-theme="white"] .gs-star { color: #8a5a00; }
 .ws-down .ws-detail { color: var(--err); font-weight: 600; }
 .w-websites.ws-alert .w-sub { color: var(--err); font-weight: 600; }
 @container (max-height: 90px) { .w-websites .ws-list { gap: 2px; } .w-websites .ws-up .ws-detail { display: none; } .w-websites .ws-down .ws-detail { max-width: 100%; font-size: 10px; } }
+
+/* ---------- Computer time (widgets/computer-time.js): the total, the top apps as bars and the last 7 days as columns ---------- */
+.w-computer-time { --q: #60a5fa; padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.w-computer-time .w-title { align-items: center; }
+/* the title shortens itself; hidden overflow would let a tap on the period scroll the header */
+.w-computer-time .w-title { overflow: visible; }
+.cpt-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpt-period { flex: none; margin-block: -4px; margin-inline: auto -4px; padding: 4px 8px; border-radius: 8px; color: var(--q); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.cpt-period:active { background: rgba(255, 255, 255, .1); }
+.cpt-body { flex: 1; min-height: 0; display: grid; gap: 6px 14px; grid-template: "total" auto "list" minmax(0, 1fr) "chart" minmax(0, 34%) / minmax(0, 1fr); }
+.cpt-total { grid-area: total; font-size: clamp(14px, min(13cqh, 13cqw), 34px); font-weight: 500; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.cpt-list { grid-area: list; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.cpt-list::-webkit-scrollbar { display: none; }
+.cpt-row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; font-size: 12.5px; }
+.cpt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpt-time { font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cpt-bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.cpt-bar i { display: block; height: 100%; border-radius: inherit; background: var(--q); }
+.cpt-chart { grid-area: chart; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.cpt-day { min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; font-size: 10px; line-height: 1.2; color: var(--muted); }
+.cpt-col { flex: 1; min-height: 0; width: 100%; max-width: 26px; display: flex; align-items: flex-end; }
+.cpt-col i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--q); opacity: .45; }
+.cpt-day.today { color: var(--text); font-weight: 700; }
+.cpt-day.today .cpt-col i { opacity: 1; }
+.cpt-n { font-variant-numeric: tabular-nums; font-weight: 400; }
+.cpt-body.no-chart { grid-template: "total" auto "list" minmax(0, 1fr) / minmax(0, 1fr); }
+@container (min-width: 330px) {
+  .cpt-body { grid-template: "total list" auto "chart list" minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr); }
+}
+@container (max-width: 200px) { .cpt-n { display: none; } }
+/* a short tile: the total and the apps; one row high, only the total */
+@container (max-height: 120px) {
+  .cpt-chart { display: none; }
+  .cpt-body, .cpt-body.no-chart { grid-template: "total list" minmax(0, 1fr) / auto minmax(0, 1fr); }
+}
+@container (max-height: 70px) { .cpt-list { display: none; } }
+body[data-theme="white"] .w-computer-time { --q: #1d4ed8; }
+body[data-theme="white"] .cpt-bar { background: var(--line); }
 
 /* ---------- hacker news, exchange rates, crypto ---------- */
 .w-hackernews { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -2053,7 +2137,25 @@ body.torch-screen #torch { background: #fff; color: #9ca3af; }
 
 /* OLED burn-in protection (Settings › Display): with pixel shift the panel steps a few pixels every 2 minutes and the
    night clock drifts; with idle dim a dark layer covers the panel until it is touched. */
-body.shifted { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
+/* Default page padding is already large enough; custom page padding can be zero. */
+body.shifted:not(.shifted-grid) { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
+body.shifted-grid { --page-shift-margin: var(--shift-distance); }
+/* The dots stay fixed. Leave room for their hit targets plus the maximum travel towards them.
+   A docked bar already has a separate strip. The class and chained :not() work on older WebViews. */
+body.shifted-grid.has-page-dots:not(.pagebar-docked):not(.dots-hidden):not(.controls-top):not(.controls-left):not(.controls-right) {
+  --shift-clear-bottom: calc(30px + var(--page-shift-margin));
+}
+body.shifted-grid.has-page-dots.controls-top:not(.pagebar-docked):not(.dots-hidden) {
+  --shift-clear-top: calc(30px + var(--page-shift-margin));
+}
+body.shifted-grid.has-page-dots.controls-left:not(.pagebar-docked):not(.dots-hidden) {
+  --shift-clear-left: calc(env(safe-area-inset-left) + 28px + var(--page-shift-margin));
+}
+body.shifted-grid.has-page-dots.controls-right:not(.pagebar-docked):not(.dots-hidden) {
+  --shift-clear-right: calc(env(safe-area-inset-right) + 28px + var(--page-shift-margin));
+}
+/* Move widgets inside the page margins and keep the navigation and permission controls in place. */
+body.shifted-grid #pager > .page > .grid { transform: translate(var(--shift-x, 0px), var(--shift-y, 0px)); transition: transform 2s ease; }
 body.shifted #night > * { transform: translate(var(--night-x, 0), var(--night-y, 0)); transition: transform 3s ease; }
 body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 85; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s ease; }
 body.dimmed::after { opacity: .65; pointer-events: auto; }
@@ -2329,7 +2431,7 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 body.controls-top #dots { bottom: auto; top: 0; }
 body.controls-top #ptitle { top: 34px; }
 /* the space the dots need moves from the bottom to the top */
-body.controls-top .page { padding-top: 17px; padding-bottom: 10px; }
+body.controls-top .page { padding-top: max(17px, var(--shift-clear-top, 0px)); padding-bottom: 10px; }
 /* the header stays first; the buttons come right after it, above the request */
 body.controls-top .ap-head { order: -2; }
 body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
@@ -2348,8 +2450,8 @@ body.controls-right #dots.dots-vertical { left: auto; right: env(safe-area-inset
 #dots.dots-vertical .page-pause { margin: 0; }
 #dots.dots-vertical .page-pause::before { top: 0; right: -2px; bottom: -4px; left: -2px; }
 /* the space the dots need moves from the bottom to that side (a docked page bar has its own strip) */
-body.controls-left:not(.pagebar-docked):not(.dots-hidden) .page { padding-left: max(26px, calc(env(safe-area-inset-left) + 26px)); padding-bottom: 10px; }
-body.controls-right:not(.pagebar-docked):not(.dots-hidden) .page { padding-right: max(26px, calc(env(safe-area-inset-right) + 26px)); padding-bottom: 10px; }
+body.controls-left:not(.pagebar-docked):not(.dots-hidden) .page { padding-left: max(calc(env(safe-area-inset-left) + 26px), var(--shift-clear-left, 0px)); padding-bottom: 10px; }
+body.controls-right:not(.pagebar-docked):not(.dots-hidden) .page { padding-right: max(calc(env(safe-area-inset-right) + 26px), var(--shift-clear-right, 0px)); padding-bottom: 10px; }
 /* the prompt's buttons get a column of their own beside the request */
 body.controls-left .ap-card, body.controls-right .ap-card { --ap-col: clamp(88px, 24vw, 160px); position: relative; }
 body.controls-left .ap-card { padding-left: calc(var(--ap-col) + 30px); }
@@ -2712,7 +2814,7 @@ body.e-ink :is(.status .dot, .sess .st, .obs-pill .obs-led, .ls-dot) {
   background: transparent;
   box-shadow: none;
 }
-body.e-ink :is(.status .dot.on, .obs-pill.on .obs-led, .ls-dot.on) {
+body.e-ink :is(.status .dot.on, .obs-pill.on .obs-led, .ls-dot.on, .cam-live .cam-dot) {
   background: var(--text);
   box-shadow: none;
 }

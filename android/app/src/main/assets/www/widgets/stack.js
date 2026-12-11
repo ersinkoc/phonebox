@@ -290,6 +290,11 @@ W.stack = {
     return {
       needs: Array.from(collectedNeeds),
       always: children.some(child => child.always),
+      theme() {
+        for (const child of children) {
+          try { child.inst.theme?.(); } catch (e) { console.warn(child.item.type, e); }
+        }
+      },
       /**
        * Handles periodic tick and widget data updates for the stack and its children.
        */

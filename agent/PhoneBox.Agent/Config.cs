@@ -36,6 +36,7 @@ public sealed class AgentConfig
     /// <summary>
     /// Read NVIDIA cards through nvidia-smi (on by default). Off, nvidia-smi is never started, and LibreHardwareMonitor
     /// or the OS supply the GPU readings: on some drivers its queries make the screens go black for a moment (#716).
+    /// On, it still runs only while a panel shows GPU data, and on Linux only while the GPU is awake (#1474).
     /// </summary>
     public bool NvidiaSmi { get; set; } = true;
     public WeatherConfig Weather { get; set; } = new();
@@ -109,6 +110,11 @@ public sealed class AgentConfig
     public OctoPrintConfig OctoPrint { get; set; } = new();
     /// <summary>Websites checked with a plain GET for the Website status widget and the "a website is down" rule (off by default). The phone gets their names and results, never their addresses.</summary>
     public WebsiteConfig Websites { get; set; } = new();
+
+    /// <summary>Trello for the Task board widget and the "a Trello card is due" rule (off by default). The key and the token are write-only and never reach the phone.</summary>
+    public TrelloConfig Trello { get; set; } = new();
+    /// <summary>Time per app, recorded on this computer for the Computer time widget (Windows; off by default). The phone cannot change it and gets only the totals its widget shows.</summary>
+    public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -143,9 +149,11 @@ public sealed class AgentConfig
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
     /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
     /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
+    /// <param name="customFont">The uploaded custom font's revision and whether it is a variable font (null without one).</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
-        Func<string, long?>? pagePicture = null) => new
+        Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
+        (long Revision, bool Variable)? customFont = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,
@@ -154,6 +162,14 @@ public sealed class AgentConfig
         // this device's own home page (Settings › Phones), when it has one among the pages it shows
         homePage = HomePageFor(deviceId),
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        // the uploaded custom font (null without one), for the widgets whose appearance font is "custom"
+        customFont = Program.PublicFont(customFont),
+        soundRevs = soundRev is null ? null : new
+        {
+            finish = soundRev("finish")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            approval = soundRev("approval")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            notify = soundRev("notify")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        },
         pages = PagesFor(deviceId).Select(p => new
         {
             p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
@@ -167,8 +183,9 @@ public sealed class AgentConfig
                 options = StackWidgets.PublicOptions(w),
             }),
         }),
-        // cameras: only how often the Camera widget may ask for a picture; the addresses and names stay on this computer
-        cameras = Cameras.Sources.Select(c => new { c.Id, c.Fps }),
+        // cameras: only how often the Camera widget may ask for a picture, and whether it shows this computer's screen (the
+        // panel then marks it); the addresses and names stay on this computer
+        cameras = Cameras.Sources.Select(c => new { c.Id, c.Fps, screen = c.Kind == CameraFeeds.DesktopKind }),
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
@@ -232,6 +249,13 @@ public sealed class AgentConfig
     /// Ollama is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
     public bool ShowOllamaQuota() => ShowProviderQuota("ollama");
+
+    /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include Vibe, or a Quota ring set to Vibe.
+    /// Vibe is in the default provider list, so this is on by default when a page shows it.
+    /// </summary>
+    public bool ShowVibeQuota() => ShowProviderQuota("vibe");
 
     private bool ShowProviderQuota(string id) => Widgets(enabledPagesOnly: true)
         .Any(w => w.Type switch
@@ -307,6 +331,13 @@ public sealed class WallpaperConfig
     public int Dim { get; set; } = 45;
     /// <summary>Blur in pixels (0–20); a little blur keeps a busy picture from competing with the widgets.</summary>
     public int Blur { get; set; }
+    /// <summary>Which part of the picture is shown, and how far it is zoomed in, like <see cref="PhotoBgConfig.CropX"/>.</summary>
+    [JsonConverter(typeof(CropPlaceJsonConverter))]
+    public double CropX { get; set; } = 50;
+    [JsonConverter(typeof(CropPlaceJsonConverter))]
+    public double CropY { get; set; } = 50;
+    [JsonConverter(typeof(CropZoomJsonConverter))]
+    public double CropZoom { get; set; } = 100;
 }
 
 public sealed class DisplayConfig
@@ -328,6 +359,12 @@ public sealed class DisplayConfig
     public int IdleReturnSec { get; set; } = 90;
     /// <summary>Vibrate when a session finishes or needs input.</summary>
     public bool Vibrate { get; set; } = true;
+    /// <summary>Pattern for a finished session: default (two pulses), single or long.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string FinishVibrationPattern { get; set; } = "default";
+    /// <summary>Vibration strength for a finished session: default (phone setting), soft, medium or strong.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string FinishVibrationStrength { get; set; } = "default";
     /// <summary>Show a message when a session finishes. The "needs input" message always shows.</summary>
     public bool FinishToast { get; set; } = true;
     /// <summary>How long that message stays, in seconds (3-30); 0 keeps it until it is tapped (#1164).</summary>
@@ -387,7 +424,7 @@ public sealed class DisplayConfig
     /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
-    /// <summary>default, amoled, midnight, warm, graphite, white, instrument, terminal or system (white in a light system theme, default in a dark one).</summary>
+    /// <summary>default, amoled, midnight, warm, graphite, white, instrument, terminal, neumorphism, depth or system (white in a light system theme, default in a dark one).</summary>
     public string Theme { get; set; } = "default";
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
@@ -411,6 +448,9 @@ public sealed class DisplayConfig
     public bool ProximityWake { get; set; } = true;
     /// <summary>OLED burn-in protection: every 2 minutes the panel moves by a few pixels and the night clock drifts.</summary>
     public bool PixelShift { get; set; }
+    /// <summary>Maximum offset of the widgets on either axis in CSS pixels: 2 (default), 4 or 8.</summary>
+    [JsonConverter(typeof(PixelShiftDistanceJsonConverter))]
+    public int PixelShiftDistance { get; set; } = 2;
     /// <summary>The page dots and the permission prompt's Allow / Deny buttons at the top, for a panel whose bottom edge is hard to reach.</summary>
     public bool ControlsTop { get; set; }
     /// <summary>The same controls stacked down an edge instead: left or right (wins over <see cref="ControlsTop"/>), or none.</summary>
@@ -782,6 +822,16 @@ public sealed class PhotoBgConfig
     public int Blur { get; set; }
     /// <summary>"photos" (the Photo frame's pictures, the default) or "image" (this page's own uploaded picture).</summary>
     public string Source { get; set; } = PhotosSource;
+    /// <summary>Which part of the page's own picture is shown: from its left (0) to its right edge (100), in percent of
+    /// what doesn't fit on the page. The uploaded picture itself is never cut.</summary>
+    [JsonConverter(typeof(CropPlaceJsonConverter))]
+    public double CropX { get; set; } = 50;
+    /// <summary>The same from the picture's top (0) to its bottom edge (100).</summary>
+    [JsonConverter(typeof(CropPlaceJsonConverter))]
+    public double CropY { get; set; } = 50;
+    /// <summary>How far the page's own picture is zoomed in, 100–400 % (100: as large as it takes to fill the page).</summary>
+    [JsonConverter(typeof(CropZoomJsonConverter))]
+    public double CropZoom { get; set; } = 100;
 }
 
 public sealed class WidgetConfig
@@ -868,7 +918,7 @@ public sealed class RuleConfig
     public bool Sound { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
-        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "always"];
+        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "always"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
 
@@ -1095,6 +1145,8 @@ public sealed partial class ConfigStore(string path)
     /// <summary>Pages a fresh install (or an empty page list) starts with.</summary>
     public static readonly string[] DefaultPages = ["home", "ai", "work", "system", "procs", "deck"];
 
+    public static readonly TimeSpan DefaultStatInterval = TimeSpan.FromMilliseconds(500);
+
     public static readonly JsonSerializerOptions ReadOpts = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -1112,7 +1164,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama API key, the Klipper and OctoPrint printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
+    /// Ollama API key, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes and the Trello key and token. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -1123,13 +1175,27 @@ public sealed partial class ConfigStore(string path)
         kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
         kept |= OctoPrintConfig.KeepApiKeys(proposed, current.OctoPrint);
+        kept |= TrelloConfig.KeepSecrets(proposed, current.Trello);
         return kept;
     }
 
     private readonly Lock _lock = new();
+    private readonly TimeSpan _statInterval;
+    private readonly TimeProvider _timeProvider = TimeProvider.System;
     private AgentConfig _config = Normalize(new AgentConfig());
     private DateTime _stamp = DateTime.MinValue;
     private DateTime _seen = DateTime.MinValue; // write time of the file as last looked at, readable or not
+    private CacheSnapshot? _snapshot;
+
+    private sealed record CacheSnapshot(AgentConfig Config, long CheckedAtTimestamp);
+
+    public ConfigStore(string path, TimeSpan statInterval) : this(path, statInterval, TimeProvider.System) { }
+
+    public ConfigStore(string path, TimeSpan statInterval, TimeProvider timeProvider) : this(path)
+    {
+        _statInterval = statInterval;
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+    }
 
     public string Path => path;
 
@@ -1137,7 +1203,17 @@ public sealed partial class ConfigStore(string path)
     System.IO.Path.GetFullPath(path))!;
 
     /// <summary>Version stamp (file write time) so the phone can notice changes.</summary>
-    public long Version { get { Get(); return _seen.Ticks; } }
+    public long Version => GetLive().Version;
+
+    /// <summary>Current settings and their matching file-time version, read together without the short stat cache.</summary>
+    public (AgentConfig Config, long Version) GetLive()
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            return (_config, _seen.Ticks);
+        }
+    }
 
     /// <summary>
     /// <see cref="Version"/> for a JSON reply. File-time ticks (~6.4e17) are beyond what a JavaScript number holds
@@ -1146,26 +1222,50 @@ public sealed partial class ConfigStore(string path)
     /// </summary>
     public string VersionText => Version.ToString(CultureInfo.InvariantCulture);
 
-    public AgentConfig Get()
+    public AgentConfig Get() => Get(force: false);
+
+    private AgentConfig Get(bool force)
     {
+        if (!force && Cached() is { } cached) return cached;
         lock (_lock)
         {
-            try
-            {
-                var stamp = File.GetLastWriteTimeUtc(path);
-                _seen = stamp;
-                if (stamp != _stamp)
-                {
-                    _config = Normalize(JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), ReadOpts) ?? new());
-                    _stamp = stamp;
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"could not read config ({path}): {ex.Message}");
-            }
+            if (!force && Cached() is { } lockedCached) return lockedCached;
+            RefreshLocked();
             return _config;
         }
+    }
+
+    private AgentConfig? Cached()
+    {
+        if (_statInterval <= TimeSpan.Zero || Volatile.Read(ref _snapshot) is not { } snapshot) return null;
+        var elapsed = _timeProvider.GetElapsedTime(snapshot.CheckedAtTimestamp);
+        return elapsed >= TimeSpan.Zero && elapsed < _statInterval ? snapshot.Config : null;
+    }
+
+    private void RefreshLocked()
+    {
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(path);
+            _seen = stamp;
+            if (stamp != _stamp)
+            {
+                _config = Normalize(JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), ReadOpts) ?? new());
+                _stamp = stamp;
+            }
+            PublishSnapshotLocked();
+        }
+        catch (Exception ex)
+        {
+            Volatile.Write(ref _snapshot, null);
+            Console.Error.WriteLine($"could not read config ({path}): {ex.Message}");
+        }
+    }
+
+    private void PublishSnapshotLocked()
+    {
+        if (_statInterval > TimeSpan.Zero)
+            Volatile.Write(ref _snapshot, new CacheSnapshot(_config, _timeProvider.GetTimestamp()));
     }
 
     /// <summary>Save refused: the file changed after the caller loaded it (<see cref="Save"/> with an expected version).</summary>
@@ -1190,6 +1290,7 @@ public sealed partial class ConfigStore(string path)
                 Advance(before);
             }
             catch { }
+            finally { Volatile.Write(ref _snapshot, null); }
         }
     }
 
@@ -1218,21 +1319,22 @@ public sealed partial class ConfigStore(string path)
         try { cfg = JsonSerializer.Deserialize<AgentConfig>(json, ReadOpts) ?? throw new JsonException("empty"); }
         catch (JsonException ex) { return "Invalid JSON: " + ex.Message; }
 
-        var staleIds = Get().Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var staleIds = Get(force: true).Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         cfg = Normalize(cfg, staleIds);
         foreach (var s in cfg.Shortcuts)
         {
             if (string.IsNullOrWhiteSpace(s.Cmd)) return $"Shortcut '{s.Label}' has no command";
             if (s.Cmd == "builtin:wake" && WakeOnLan.ParseArgs(s.Args, out _, out _) is { } wakeError) return $"Shortcut '{s.Label}': {wakeError}";
-            // a toggle's off action runs through the same path while the toggle is on
-            if (s.OffCmd == "builtin:wake" && WakeOnLan.ParseArgs(s.OffArgs, out _, out _) is { } offWakeError) return $"Shortcut '{s.Label}' (off action): {offWakeError}";
+            // A toggle with separate off arguments can reuse its main command.
+            var offCmd = s.OffCmd ?? (s.Toggle && s.OffArgs is not null ? s.Cmd : null);
+            if (offCmd == "builtin:wake" && WakeOnLan.ParseArgs(s.OffArgs, out _, out _) is { } offWakeError) return $"Shortcut '{s.Label}' (off action): {offWakeError}";
         }
         if (cfg.Console.Profiles.Count > AppConsole.MaxProfiles) return $"The app console has more than {AppConsole.MaxProfiles} apps";
         foreach (var p in cfg.Console.Profiles)
             if (AppConsole.Validate(p) is { } consoleError) return consoleError;
         if (cfg.Cameras.Sources.Count > CameraFeeds.MaxCameras) return $"There are more than {CameraFeeds.MaxCameras} cameras";
         foreach (var cam in cfg.Cameras.Sources)
-            if (!CameraFeeds.ValidUrl(cam.Url))
+            if (cam.Kind != CameraFeeds.DesktopKind && !CameraFeeds.ValidUrl(cam.Url))
                 return $"Camera '{(cam.Name.Length > 0 ? cam.Name : "(no name)")}': the address must start with rtsp:// or rtsps://";
         if (cfg.Weather.Lat is < -90 or > 90 || cfg.Weather.Lon is < -180 or > 180) return "Invalid weather location";
         if (!HhMm().IsMatch(cfg.Night.Start ?? "") || !HhMm().IsMatch(cfg.Night.End ?? "")) return "Night mode times must be in HH:MM format";
@@ -1251,6 +1353,7 @@ public sealed partial class ConfigStore(string path)
             Advance(before);
             _config = cfg;
             _stamp = _seen = File.GetLastWriteTimeUtc(path);
+            PublishSnapshotLocked();
             savedVersion = _seen.Ticks;
         }
         return null;
@@ -1265,9 +1368,9 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Unit = WeatherUnitJsonConverter.Normalize(c.Weather.Unit);
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
-        // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama,
+        // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
         // cb_opencode). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "opencode").Distinct().ToArray();
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -1294,7 +1397,7 @@ public sealed partial class ConfigStore(string path)
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
         c.Display.WidgetFill = Math.Clamp(c.Display.WidgetFill, 0, 100);
-        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "system" ? c.Display.Theme : "default";
+        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" or "system" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
@@ -1305,6 +1408,9 @@ public sealed partial class ConfigStore(string path)
         c.Display.Wallpaper ??= new();
         c.Display.Wallpaper.Dim = Math.Clamp(c.Display.Wallpaper.Dim, 0, 90);
         c.Display.Wallpaper.Blur = Math.Clamp(c.Display.Wallpaper.Blur, 0, 20);
+        c.Display.Wallpaper.CropX = Math.Clamp(c.Display.Wallpaper.CropX, 0, 100);
+        c.Display.Wallpaper.CropY = Math.Clamp(c.Display.Wallpaper.CropY, 0, 100);
+        c.Display.Wallpaper.CropZoom = Math.Clamp(c.Display.Wallpaper.CropZoom, 100, 400);
         c.Display.UnreachableNightDelayMin = Math.Clamp(c.Display.UnreachableNightDelayMin, 1, 30);
         // a language the panel does not have falls back to following the phone / browser. Matched case-insensitively
         // so "PT-br" still resolves, but stored in its canonical casing: i18n.js looks pt-BR up by exact code.
@@ -1316,6 +1422,8 @@ public sealed partial class ConfigStore(string path)
         c.Display.HoldMaxMin = Math.Clamp(c.Display.HoldMaxMin, 0, 1440);
         c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
         c.Display.FinishToastSec = FinishToastSecJsonConverter.Snap(c.Display.FinishToastSec);
+        c.Display.FinishVibrationPattern = c.Display.FinishVibrationPattern is "single" or "long" ? c.Display.FinishVibrationPattern : "default";
+        c.Display.FinishVibrationStrength = c.Display.FinishVibrationStrength is "soft" or "medium" or "strong" ? c.Display.FinishVibrationStrength : "default";
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);
         c.Display.FinishTone = SoundTone.Snap(c.Display.FinishTone, SoundTone.Rising);
         c.Display.ApprovalTone = SoundTone.Snap(c.Display.ApprovalTone, SoundTone.Beeps);
@@ -1453,6 +1561,8 @@ public sealed partial class ConfigStore(string path)
         c.Bambu = BambuConfig.Normalized(c.Bambu);
         c.OctoPrint = OctoPrintConfig.Normalized(c.OctoPrint);
         c.Websites = WebsiteConfig.Normalized(c.Websites);
+        c.Trello = TrelloConfig.Normalized(c.Trello);
+        c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
         if (!ScrcpyAudio.MicSources.Contains(mic.Source)) mic.Source = "mic-camcorder";
@@ -1515,14 +1625,20 @@ public sealed partial class ConfigStore(string path)
         }
         c.Cameras ??= new();
         c.Cameras.Ffmpeg = (c.Cameras.Ffmpeg ?? "").Trim() is { Length: > 1024 } longFfmpeg ? longFfmpeg[..1024] : (c.Cameras.Ffmpeg ?? "").Trim();
-        // a row left empty in the editor is dropped; ids are random and kept, so widgets keep pointing at the same camera
-        c.Cameras.Sources = (c.Cameras.Sources ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Url)).Take(100).ToList();
+        // a row left empty in the editor is dropped; ids are random and kept, so widgets keep pointing at the same camera.
+        // The screen has no address, and there is one screen: a second row for it is dropped
+        var screens = 0;
+        c.Cameras.Sources = (c.Cameras.Sources ?? []).Where(x => x is not null
+            && (x.Kind?.Trim() == CameraFeeds.DesktopKind ? screens++ == 0 : !string.IsNullOrWhiteSpace(x.Url))).Take(100).ToList();
         var cameraIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var cam in c.Cameras.Sources)
         {
             var n = cam.Name?.Trim() ?? "";
             cam.Name = n.Length > 60 ? n[..60] : n;
-            cam.Url = cam.Url.Trim() is { Length: > 2048 } longUrl ? longUrl[..2048] : cam.Url.Trim();
+            cam.Kind = cam.Kind?.Trim() == CameraFeeds.DesktopKind ? CameraFeeds.DesktopKind : CameraFeeds.RtspKind;
+            // nothing from the settings reaches ffmpeg as the screen's input (see CameraFeeds.Arguments)
+            if (cam.Kind == CameraFeeds.DesktopKind) cam.Url = "";
+            cam.Url = (cam.Url ?? "").Trim() is { Length: > 2048 } longUrl ? longUrl[..2048] : (cam.Url ?? "").Trim();
             cam.Transport = string.Equals(cam.Transport?.Trim(), "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp";
             cam.Fps = cam.Fps is >= 1 and <= CameraFeeds.MaxFps ? cam.Fps : CameraFeeds.DefaultFps;
             var id = (cam.Id ?? "").Trim().ToLowerInvariant();
@@ -1590,12 +1706,15 @@ public sealed partial class ConfigStore(string path)
             p.Icon = IconText.Repair(p.Icon);
             p.Title = p.Title.Trim();
             if (p.IdleSec is { } idleSec) p.IdleSec = Math.Clamp(idleSec, 0, 86400);
-            // a photo background is off unless enabled; its dim and blur are bounded like the wallpaper's, and an unknown
-            // source reads as the Photo frame's pictures
+            // a photo background is off unless enabled; its dim and blur are bounded like the wallpaper's, its crop
+            // stays inside the picture, and an unknown source reads as the Photo frame's pictures
             if (p.PhotoBg is { } photoBg)
             {
                 photoBg.Dim = Math.Clamp(photoBg.Dim, 0, 90);
                 photoBg.Blur = Math.Clamp(photoBg.Blur, 0, 20);
+                photoBg.CropX = Math.Clamp(photoBg.CropX, 0, 100);
+                photoBg.CropY = Math.Clamp(photoBg.CropY, 0, 100);
+                photoBg.CropZoom = Math.Clamp(photoBg.CropZoom, 100, 400);
                 photoBg.Source = photoBg.Source == PhotoBgConfig.ImageSource ? PhotoBgConfig.ImageSource : PhotoBgConfig.PhotosSource;
                 // turned off, a page's own picture keeps its choice (its picture stays on disk), so turning it on brings it back
                 if (!photoBg.Enabled && photoBg.Source != PhotoBgConfig.ImageSource) p.PhotoBg = null;
@@ -1729,7 +1848,8 @@ public sealed partial class ConfigStore(string path)
         long version;
         lock (_lock)
         {
-            c = Get();
+            RefreshLocked();
+            c = _config;
             // The first save needs the missing-file stamp. For existing files, only overwrite a snapshot we read.
             version = (_stamp == DateTime.MinValue && !File.Exists(path) ? _seen : _stamp).Ticks;
         }
@@ -1901,11 +2021,29 @@ internal sealed class LenientStringJsonConverter : JsonConverter<string>
     public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.String) return reader.GetString() ?? "";
-        reader.Skip();
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            using (JsonDocument.ParseValue(ref reader)) { }
         return "";
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var distance) && distance is 4 or 8)
+            return (int)distance;
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            using (JsonDocument.ParseValue(ref reader)) { }
+        return 2;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(value is 4 or 8 ? value : 2);
 }
 
 /// <summary>
@@ -1976,7 +2114,7 @@ internal sealed class AlwaysCountdownSecJsonConverter : JsonConverter<int>
 public sealed class CodexBarConfig
 {
     // Ollama is left out: it needs an API key and asks an online service, so it is ticked by hand.
-    public string[] Providers { get; set; } = ["claude", "codex", "antigravity", "grok"];
+    public string[] Providers { get; set; } = ["claude", "codex", "antigravity", "grok", "vibe"];
     public bool Rotate { get; set; } = true;
     public int PageSize { get; set; } = 2;
     public int RotateInterval { get; set; } = 8;
@@ -2051,6 +2189,24 @@ internal sealed class Hour12JsonConverter : JsonConverter<string>
     }
 }
 
+/// <summary>A picture's crop: a hand-edited null, string or object reads as the default, so the rest of the file still
+/// loads; Normalize clamps the number.</summary>
+internal abstract class CropJsonConverter(double fallback) : JsonConverter<double>
+{
+    public override bool HandleNull => true;
+
+    public override double Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d)) return d;
+        reader.TrySkip(); // not Skip: see OptInBoolJsonConverter
+        return fallback;
+    }
+
+    public override void Write(Utf8JsonWriter writer, double value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+internal sealed class CropPlaceJsonConverter() : CropJsonConverter(50);
+internal sealed class CropZoomJsonConverter() : CropJsonConverter(100);
+
 /// <summary>Only a JSON true enables the setting. A malformed value keeps the setting off.</summary>
 internal sealed class OptInBoolJsonConverter : JsonConverter<bool>
 {
@@ -2059,7 +2215,10 @@ internal sealed class OptInBoolJsonConverter : JsonConverter<bool>
     public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.True) return true;
-        reader.Skip();
+        // TrySkip, not Skip: read from a stream, the reader's block is final only for the last buffer, and Skip throws on
+        // any other block, even for a plain false. The serializer has the whole value buffered for a converter, so
+        // TrySkip always gets past it.
+        reader.TrySkip();
         return false;
     }
 

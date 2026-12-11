@@ -143,10 +143,13 @@ test('every translated key is really translated, and the rest fall back to Engli
 test('microphone layouts are translated in every language', async ({ page }) => {
   await page.goto('/panel/');
   const gaps = await page.evaluate(() => {
-    const { LANGUAGES, CATALOG } = window.PhoneBoxI18n;
+    const { LANGUAGES, CATALOG, STRINGS } = window.PhoneBoxI18n;
     return LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) =>
-      ['Layout', 'Classic', 'Big'].filter(label => !CATALOG[code]?.[label] || (label !== 'Layout' && CATALOG[code][label] === label))
-        .map(label => `${code}:${label}`));
+      [
+        ...['Layout', 'Classic', 'Big', 'Mute only', 'Microphone gain, mute and live activity, with a Mute only layout.']
+          .filter(label => !CATALOG[code]?.[label] || (label !== 'Layout' && CATALOG[code][label] === label)),
+        ...['w.microphoneMuted', 'w.microphoneUnmuted'].filter(key => !STRINGS[code]?.[key] || STRINGS[code][key] === STRINGS.en[key]),
+      ].map(label => `${code}:${label}`));
   });
   expect(gaps).toEqual([]);
 });
