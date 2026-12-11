@@ -22,7 +22,8 @@ internal static partial class WifiAdb
     internal sealed record PhoneRequest(string? HwSerial, bool? AutoConnect = null, string? Prefer = null);
 
     /// <summary>What a request came to: <see cref="ErrorKind"/> is one of the fixed kinds below, never adb's text.</summary>
-    internal sealed record Outcome(bool Ok, string? ErrorKind = null)
+    /// <param name="Remembered">After a Connect: the phone is a remembered one now (just remembered, or remembered before).</param>
+    internal sealed record Outcome(bool Ok, string? ErrorKind = null, bool Remembered = false)
     {
         public string? Error => ErrorKind is { } kind ? Messages.GetValueOrDefault(kind) : null;
     }
@@ -85,7 +86,7 @@ internal static partial class WifiAdb
     };
 
     private static IResult Answer(Outcome outcome) => outcome.Ok
-        ? Results.Ok(new { ok = true })
+        ? Results.Ok(new { ok = true, remembered = outcome.Remembered })
         : Results.BadRequest(new { ok = false, errorKind = outcome.ErrorKind, error = outcome.Error });
 
     internal static async Task<Outcome> RunAsync(ConfigStore config, Request request, bool pair, ILogger log, CancellationToken ct,
@@ -113,8 +114,11 @@ internal static partial class WifiAdb
             // adb's output is not logged: only the address and the kind of failure
             if (kind is null) log.LogInformation("Wi-Fi ADB: {Action} {Address}", pair ? "paired with" : "connected to", address);
             else log.LogWarning("Wi-Fi ADB: {Action} {Address} failed ({Kind})", pair ? "pairing with" : "connecting to", address, kind);
-            if (kind is null && !pair && auto is not null && request.Remember == true) await RememberAsync(exe, address, auto, ct);
-            return new(kind is null, kind);
+            var remembered = false;
+            // remembered when asked; a phone remembered before is connected again too, which ends a Disconnect (box ticked or not)
+            if (kind is null && !pair && auto is not null && (request.Remember == true || auto.HasPhones))
+                remembered = await RememberAsync(exe, address, auto, request.Remember == true, ct);
+            return new(kind is null, kind, remembered);
         }
         finally
         {
@@ -124,17 +128,21 @@ internal static partial class WifiAdb
 
     /// <summary>
     /// The phone just connected at <paramref name="address"/>: its serial number and model, so the agent can find it again
-    /// whatever port it uses next. A phone that doesn't say (a slow answer) is simply not remembered this time.
+    /// whatever port it uses next (<paramref name="remember"/>), or, not asked to, only so a phone remembered before is
+    /// connected again (<see cref="AdbAutoConnect.Reconnected"/>). A phone that doesn't say (a slow answer) is simply not
+    /// remembered this time. True when it is a remembered phone now.
     /// </summary>
-    private static async Task RememberAsync(string exe, string address, AdbAutoConnect auto, CancellationToken ct)
+    private static async Task<bool> RememberAsync(string exe, string address, AdbAutoConnect auto, bool remember, CancellationToken ct)
     {
         try
         {
             var hw = (await auto.Run(exe, ["-s", address, "shell", "getprop", "ro.serialno"], ct)).Trim();
+            if (!remember) return auto.Reconnected(hw);
             var model = (await auto.Run(exe, ["-s", address, "shell", "getprop", "ro.product.model"], ct)).Trim();
             auto.Remember(hw, model, address);
+            return auto.Phones.Any(p => p.HwSerial == hw);
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception) { }
+        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception) { return false; }
     }
 
     /// <summary>

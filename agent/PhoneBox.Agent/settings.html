@@ -3528,7 +3528,8 @@ async function wifiAdb(pair) {
     });
     const answer = await response.json().catch(() => ({}));
     if (response.ok) {
-      status.textContent = t(pair ? 's.conn.wifiPaired' : 's.conn.wifiConnected');
+      // one message for each case: remembered (asked to, or known before) or not
+      status.textContent = t(pair ? 's.conn.wifiPaired' : answer.remembered ? 's.conn.wifiConnected' : 's.conn.wifiConnectedOnly');
       // the connection address has the same IP and another port: start it off with the IP
       const next = $('wifiAdbAddress');
       if (pair && !next.value.trim()) next.value = address.replace(/\d+$/, '');

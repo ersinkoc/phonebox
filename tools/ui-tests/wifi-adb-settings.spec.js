@@ -42,6 +42,7 @@ test('connecting sends the address alone, and every field waits for the answer',
   await open(page);
   await page.fill('#wifiAdbCode', '135799');
   await page.fill('#wifiAdbAddress', '192.168.1.20:41000');
+  await page.check('#wifiAdbRemember'); // remembering is opt-in
   await page.evaluate(() => { window.__hold = new Promise((resolve) => { window.__release = resolve; }); });
   await page.click('#wifiAdbConnect');
   await expect(page.locator('#wifiAdbStatus')).toHaveText('Waiting for ADB…');
@@ -141,14 +142,18 @@ test('remembered phones show how they are doing and send their changes', async (
   ]);
 });
 
-test('connect asks to remember the phone unless that is unticked', async ({ page }) => {
+test('connect asks to remember the phone only when that is ticked, and says which it did', async ({ page }) => {
   await open(page);
+  await expect(page.locator('#wifiAdbRemember')).not.toBeChecked(); // off by default
   await page.fill('#wifiAdbAddress', '192.168.1.20:41000');
+  await page.check('#wifiAdbRemember');
+  await page.evaluate(() => { window.__answer = { status: 200, body: { ok: true, remembered: true } }; });
   await page.click('#wifiAdbConnect');
-  await expect(page.locator('#wifiAdbStatus')).toHaveText(/^Connected\./);
+  await expect(page.locator('#wifiAdbStatus')).toHaveText(/^Connected\. It is remembered/);
   await page.uncheck('#wifiAdbRemember');
+  await page.evaluate(() => { window.__answer = { status: 200, body: { ok: true, remembered: false } }; });
   await page.click('#wifiAdbConnect');
-  await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(2);
+  await expect(page.locator('#wifiAdbStatus')).toHaveText(/^Connected\. It is not remembered/);
   expect(await page.evaluate(() => window.__sent.map((s) => s.body))).toEqual([
     { address: '192.168.1.20:41000', remember: true },
     { address: '192.168.1.20:41000', remember: false },

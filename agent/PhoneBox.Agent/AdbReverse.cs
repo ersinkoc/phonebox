@@ -1412,8 +1412,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
     /// <summary>
     /// Reads the serial number of each newly attached device, only while Wi-Fi ADB phones are remembered (otherwise nothing
-    /// needs it, and the round runs no extra adb). Ignored devices are never asked; one that doesn't answer is asked again
-    /// after a growing wait (<see cref="HwReadDue"/>).
+    /// needs it, and the round runs no extra adb). Read once per connection, ignored devices too (an ignored USB serial that
+    /// isn't the serial number must still tie the phone's Wi-Fi connection to it, or the phone could come back over Wi-Fi);
+    /// one that doesn't answer is asked again after a growing wait (<see cref="HwReadDue"/>), so it can't stall each round.
     /// </summary>
     private async Task ReadHwSerialsAsync(string adb, string[] devices, CancellationToken ct)
     {
@@ -1425,8 +1426,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             // on an earlier connection is dropped when adb reports another transport id (adb 1.0.40 and later say)
             var (transports, _) = await Transports(adb, ct); // timed out: an empty map, so nothing is dropped
             DropStaleHw(_hw, _hwTransport, transports);
-            var settings = cfg.Get();
-            foreach (var d in devices.Where(d => !_hw.ContainsKey(d) && HwReadDue(d, settings, _hwRetry, Clock())))
+            foreach (var d in devices.Where(d => !_hw.ContainsKey(d) && HwReadDue(d, _hwRetry, Clock())))
             {
                 string serial;
                 try { serial = (await Adb(adb, ["-s", d, "shell", "getprop", "ro.serialno"], ct, anyExit: true)).Trim(); }
@@ -1444,10 +1444,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         _hwView = new Dictionary<string, string>(_hw);
     }
 
-    /// <summary>Whether to ask this device for its serial number now: never when it is ignored, and not while it waits out a failure.</summary>
-    internal static bool HwReadDue(string serial, AgentConfig settings, IReadOnlyDictionary<string, (int Failures, long NextAt)> retry, long now) =>
-        !settings.IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal)
-        && (!retry.TryGetValue(serial, out var r) || now >= r.NextAt);
+    /// <summary>Whether to ask this device for its serial number now: not while it waits out a failure.</summary>
+    internal static bool HwReadDue(string serial, IReadOnlyDictionary<string, (int Failures, long NextAt)> retry, long now) =>
+        !retry.TryGetValue(serial, out var r) || now >= r.NextAt;
 
     /// <summary>A read that failed or gave no serial number: the next one waits 5 s, doubling, at most 5 minutes.</summary>
     internal static void HwReadFailed(string serial, Dictionary<string, (int Failures, long NextAt)> retry, long now)

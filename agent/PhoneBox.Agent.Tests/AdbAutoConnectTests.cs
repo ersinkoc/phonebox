@@ -394,6 +394,21 @@ public sealed class AdbAutoConnectTests : IDisposable
     }
 
     [Fact]
+    public async Task AConnectWithoutRememberingEndsTheDisconnectOfARememberedPhone()
+    {
+        var auto = Make();
+        auto.Remember(Hw, null, Home);
+        _phones[Home] = Hw;
+        Assert.Equal(AdbAutoConnect.ChangeResult.Done, await auto.DisconnectAsync(Hw, "adb", [], default));
+        Assert.True(auto.Reconnected(Hw)); // the manual Connect, "Remember this phone" unticked
+        Assert.False(Assert.Single(Make().Phones).Disconnected); // saved
+        await Round(auto);
+        Assert.Single(Connects);
+        Assert.False(auto.Reconnected("NOTREMEMBERED")); // a phone never remembered is not remembered by it
+        Assert.Single(auto.Phones);
+    }
+
+    [Fact]
     public async Task ADisconnectThatCannotBeSavedChangesNothingAndSaysSo()
     {
         var auto = Make();
@@ -638,15 +653,16 @@ public sealed class AdbAutoConnectTests : IDisposable
     }
 
     [Fact]
-    public void ADeviceThatDoesNotSayItsSerialNumberIsAskedAgainLaterAndAnIgnoredOneNever()
+    public void ADeviceThatDoesNotSayItsSerialNumberIsAskedAgainLater()
     {
         var retry = new Dictionary<string, (int Failures, long NextAt)>();
-        var settings = new AgentConfig { IgnoredDeviceSerials = ["IGNORED"] };
-        Assert.False(AdbReverse.HwReadDue("IGNORED", settings, retry, 0));
-        Assert.True(AdbReverse.HwReadDue("SLOW", settings, retry, 0));
+        // ignored devices are asked too (once per connection, with the same waits): their serial number ties the phone's
+        // Wi-Fi connection to the ignore list
+        Assert.True(AdbReverse.HwReadDue("IGNORED", retry, 0));
+        Assert.True(AdbReverse.HwReadDue("SLOW", retry, 0));
         AdbReverse.HwReadFailed("SLOW", retry, 0);
-        Assert.False(AdbReverse.HwReadDue("SLOW", settings, retry, AdbAutoConnect.FirstRetryMs - 1)); // not every round
-        Assert.True(AdbReverse.HwReadDue("SLOW", settings, retry, AdbAutoConnect.FirstRetryMs));
+        Assert.False(AdbReverse.HwReadDue("SLOW", retry, AdbAutoConnect.FirstRetryMs - 1)); // not every round
+        Assert.True(AdbReverse.HwReadDue("SLOW", retry, AdbAutoConnect.FirstRetryMs));
         AdbReverse.HwReadFailed("SLOW", retry, AdbAutoConnect.FirstRetryMs);
         Assert.Equal(AdbAutoConnect.FirstRetryMs * 3, retry["SLOW"].NextAt); // the wait doubles
         for (var i = 0; i < 20; i++) AdbReverse.HwReadFailed("SLOW", retry, 0);

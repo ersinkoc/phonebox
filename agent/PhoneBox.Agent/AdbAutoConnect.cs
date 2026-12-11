@@ -154,6 +154,29 @@ public sealed partial class AdbAutoConnect
         _log.LogInformation("Wi-Fi ADB: remembered {Name} at {Address}", Clip(name) ?? hwSerial, address);
     }
 
+    /// <summary>
+    /// A manual Connect without "Remember this phone" reached a phone remembered before: a Disconnect ends there too (as a
+    /// Connect with the box ticked does), and its retries start over. True when the phone is remembered.
+    /// </summary>
+    internal bool Reconnected(string hwSerial)
+    {
+        lock (_lock)
+        {
+            var i = _phones.FindIndex(p => p.HwSerial == hwSerial);
+            if (i < 0) return false;
+            var live = LiveOf(hwSerial);
+            live.Failures = 0;
+            live.NextAt = 0;
+            live.ErrorKind = null;
+            if (!_phones[i].Disconnected) return true;
+            var changed = _phones.ToList();
+            changed[i] = changed[i] with { Disconnected = false };
+            // not saved: the page still shows it disconnected, and the next start leaves it so; nothing half-done
+            if (Save(changed)) _phones[i] = changed[i];
+            return true;
+        }
+    }
+
     internal enum ChangeResult { Done, NotRemembered, SaveFailed, AdbFailed }
 
     /// <summary>
