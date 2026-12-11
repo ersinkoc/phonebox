@@ -71,6 +71,19 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         return _snap;
     }
 
+    /// <summary>
+    /// Widget types that can show the computer's temperatures (directly, in the CPU line's subtitle or a chart's history):
+    /// the stat, gauge and chart metrics, Meters, GPU, the Pet that reacts to the computer, and Custom HTML, which gets the
+    /// whole state. Anything else on the panel never reads them.
+    /// </summary>
+    internal static readonly HashSet<string> TempWidgetTypes = ["stat", "gauge", "chart", "meters", "gpu", "pet", "html"];
+
+    /// <summary>Whether a temperature is wanted at full rate: an enabled page shows a widget that can show it, or an enabled
+    /// rule watches the CPU temperature.</summary>
+    internal static bool TempWanted(AgentConfig cfg) =>
+        cfg.Rules.Any(r => r.Enabled && r.When == "cpu-temp-above")
+        || cfg.Widgets(enabledPagesOnly: true).Any(w => TempWidgetTypes.Contains(w.Type));
+
     internal bool PanelReading =>
         Environment.TickCount64 - Volatile.Read(ref _lastRead) < (long)NvidiaDemand.ReadWindow.TotalMilliseconds;
 
@@ -333,7 +346,15 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                     smc ??= AppleSmc.Open();
                     if (smc is null) { log.LogInformation("CPU temperature: no SMC temperature sensors on this Mac"); return; }
                     (_cpuTemp, _appleGpuTemp) = smc.Read();
-                    await Task.Delay(2000, ct);
+                    // each reading is a dozen SMC calls into the kernel: the most expensive thing the agent does every
+                    // two seconds. With nothing showing PC stats and no temperature rule it reads every 30 s instead,
+                    // but it looks every 2 s whether that changed: a rule turned on in between must not act on a reading
+                    // up to 30 s old.
+                    for (var waited = 0; ; waited += 2000)
+                    {
+                        await Task.Delay(2000, ct);
+                        if (waited + 2000 >= 30_000 || config is null || TempWanted(config.Get())) break;
+                    }
                 }
                 catch (OperationCanceledException) { return; }
                 catch (Exception ex)
@@ -832,8 +853,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             for (var i = 0; i < IfRow2Size; i += 8) Marshal.WriteInt64(row, i, 0);
             Marshal.WriteInt64(row, 0, (long)luid); // InterfaceLuid comes first: GetIfEntry2 looks the row up by it
             if (GetIfEntry2(row) != 0) return null;
-            var f = Marshal.ReadByte(row, IfRow2FlagsOffset);
-            return new IfFlags(Hardware: (f & 1) != 0, Filter: (f & 2) != 0, Connector: (f & 4) != 0);
+            return IfFlagsOf(Marshal.ReadByte(row, IfRow2FlagsOffset));
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
         finally { Marshal.FreeHGlobal(row); }
@@ -849,6 +869,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     // NetworkRateSampler, skips that reading (#1008)
     private static Dictionary<string, (long Rx, long Tx)> NetBytes(IReadOnlyList<string> chosen)
     {
+        if (OperatingSystem.IsWindows() && WindowsNetBytes(chosen) is { } windowsCounters) return windowsCounters;
 #if !WINDOWS
         if (OperatingSystem.IsMacOS() && MacNetwork.TryReadBytes(chosen, out var macCounters)) return macCounters;
 #endif

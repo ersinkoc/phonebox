@@ -19,6 +19,14 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     private const string HomeAlias = "net.oxog.phonebox.deskpanel/.HomeAlias";
     private readonly HashSet<string> _homeSet = [];
     private readonly HashSet<string> _awakeSet = [];
+    /// <summary>
+    /// Keep-awake writes a phone refused (applied-state key -> Clock time). Some ROMs (ColorOS, MIUI) refuse "settings
+    /// put" from adb unless a developer option allows it: adb exits 255 every time, and the round used to try again,
+    /// starting adb and throwing, every few seconds for as long as the phone stayed connected. A refusal is tried again
+    /// after <see cref="AwakeRetryMs"/>, at once when the setting (and so the key) changes, or when the phone reconnects.
+    /// </summary>
+    private readonly Dictionary<string, long> _awakeRefused = [];
+    internal const long AwakeRetryMs = 10 * 60_000;
     /// <summary>Phones this agent process has already woken since it started (see LightPanel).</summary>
     private readonly HashSet<string> _seen = [];
     private volatile string[] _missingApp = [];
@@ -1055,6 +1063,19 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         return false;
     }
 
+    /// <summary>Whether the keep-awake writes for <paramref name="key"/> were refused less than <see cref="AwakeRetryMs"/> ago.</summary>
+    internal bool AwakeRefused(string key) => _awakeRefused.TryGetValue(key, out var at) && Clock() - at < AwakeRetryMs;
+
+    private void NoteAwakeRefused(string key, string device, IOException ex)
+    {
+        var first = !_awakeRefused.ContainsKey(key);
+        _awakeRefused[key] = Clock();
+        // said once per phone and setting; the retries every ten minutes stay quiet
+        if (first)
+            log.LogWarning("{Device}: the phone refused the keep-awake settings ({Msg}); trying again every {Min} min. On ColorOS or MIUI, allow it in Developer options (Disable permission monitoring / USB debugging (Security settings))",
+                device, ex.Message, AwakeRetryMs / 60_000);
+    }
+
     private async Task<bool> RestoreStayOn(string adb, string d, CancellationToken ct)
     {
         if (OriginalKey(d) is not { } key || !Originals.TryGetValue(key, out var v)) return true;
@@ -1127,6 +1148,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         foreach (var d in ignored)
             if (await RemoveOwnedRuleAsync(adb, d, RememberedRule(d), ct)) ForgetRule(d);
         foreach (var gone in _keyTriedAt.Keys.Except(devices).ToList()) _keyTriedAt.Remove(gone); // plugged in again: ask at once
+        // A phone that left is asked again at once when it comes back, even if a later step of this round fails and
+        // skips the pruning at the end (the key starts with the serial; a Wi-Fi serial has a colon of its own).
+        foreach (var key in _awakeRefused.Keys.Where(k => !devices.Any(d => k.StartsWith(d + ":", StringComparison.Ordinal))).ToList()) _awakeRefused.Remove(key);
         _oldApp.IntersectWith(devices);
         // a request came with a key the agent doesn't know (the app was reinstalled, its data cleared): ask again
         var refreshKeys = usb?.TakeUnknownKey() ?? false;
@@ -1149,6 +1173,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
         if (devices.Length == 0)
         {
+            // the round ends here, before the keep-awake pass prunes refusals: a phone that left must be asked at once
+            // when it comes back (the user may have allowed the setting in the meantime), not after the back-off
+            _awakeRefused.Clear();
             Report("no phone connected, waiting...");
             return keepTracker;
         }
@@ -1290,17 +1317,21 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         // stay_on, and sharing one key would let that half-apply silence the screen-saver writes later
         if (keepAwake)
         {
-            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:on") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
+            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:on") && !AwakeRefused($"{d}:{stayOn}:on") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
             {
-                await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_enabled", "0"], ct);
-                await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_activate_on_dock", "0"], ct);
-                await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_activate_on_sleep", "0"], ct);
-                if (!standby || await RememberStayOn(adb, d, ct))
+                try
                 {
-                    await Adb(adb, ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", stayOn], ct);
-                    _awakeSet.Add($"{d}:{stayOn}:on");
-                    log.LogInformation("{Device}: screen saver off, stay_on_while_plugged_in={StayOn}", d, stayOn);
+                    await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_enabled", "0"], ct);
+                    await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_activate_on_dock", "0"], ct);
+                    await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_activate_on_sleep", "0"], ct);
+                    if (!standby || await RememberStayOn(adb, d, ct))
+                    {
+                        await Adb(adb, ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", stayOn], ct);
+                        _awakeSet.Add($"{d}:{stayOn}:on");
+                        log.LogInformation("{Device}: screen saver off, stay_on_while_plugged_in={StayOn}", d, stayOn);
+                    }
                 }
+                catch (IOException ex) { NoteAwakeRefused($"{d}:{stayOn}:on", d, ex); }
             }
         }
         else if (standby)
@@ -1311,18 +1342,25 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             // phone reports plugged, that system flag outvotes the app releasing its own hold even though
             // the app was never the one holding the screen on. The standby override therefore lands
             // independently of KeepAwake; the screen-saver writes stay the optional part.
-            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:off") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
+            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:off") && !AwakeRefused($"{d}:{stayOn}:off") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
             {
-                if (await RememberStayOn(adb, d, ct))
+                try
                 {
-                    await Adb(adb, ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", stayOn], ct);
-                    _awakeSet.Add($"{d}:{stayOn}:off");
-                    log.LogInformation("{Device}: standby cleared stay_on_while_plugged_in (keep awake off)", d);
+                    if (await RememberStayOn(adb, d, ct))
+                    {
+                        await Adb(adb, ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", stayOn], ct);
+                        _awakeSet.Add($"{d}:{stayOn}:off");
+                        log.LogInformation("{Device}: standby cleared stay_on_while_plugged_in (keep awake off)", d);
+                    }
                 }
+                catch (IOException ex) { NoteAwakeRefused($"{d}:{stayOn}:off", d, ex); }
             }
         }
         else _awakeSet.Clear();
         _awakeSet.IntersectWith(devices.Select(d => $"{d}:{stayOn}:{(keepAwake ? "on" : "off")}"));
+        // a phone that left (or a setting that changed the key) is asked again next time, not after the back-off
+        var current = devices.Select(d => $"{d}:{stayOn}:{(keepAwake ? "on" : "off")}").ToHashSet();
+        foreach (var key in _awakeRefused.Keys.Where(k => !current.Contains(k)).ToList()) _awakeRefused.Remove(key);
         Report($"phone connected: {Devices}");
         return keepTracker;
     }
