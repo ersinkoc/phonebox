@@ -1848,6 +1848,12 @@ function closeSessionDetails() {
   if (backdrop) backdrop.click(); // a click on the backdrop itself runs the dialog's own dismiss
   return !!backdrop;
 }
+// a camera enlarged over the page (#1628): a tap on it puts it back
+function closeCameraView() {
+  const view = document.querySelector('.cam-big');
+  if (view) view.click();
+  return !!view;
+}
 
 export async function loadSheet() {
   if (!sheet) return;
@@ -3820,6 +3826,7 @@ document.addEventListener('keydown', (e) => {
     const noteEdit = document.querySelector('.note-edit');
     if (noteEdit) { e.preventDefault(); (noteEdit.close || noteEdit.remove).call(noteEdit); return; } // its own close: the editor's listeners go too
     if (closeSessionDetails()) { e.preventDefault(); return; }
+    if (closeCameraView()) { e.preventDefault(); return; }
     if (sheet) { e.preventDefault(); closeSheet(); return; }
     $('overview').hidden ? openOverview() : closeOverview();
     return;
@@ -3836,6 +3843,7 @@ window.onAndroidBack = () => {
   const noteEdit = document.querySelector('.note-edit');
   if (noteEdit) { (noteEdit.close || noteEdit.remove).call(noteEdit); return; }
   if (closeSessionDetails()) return;
+  if (closeCameraView()) return;
   if (!$('overview').hidden) closeOverview();
   else if (sheet) closeSheet();
   else if (curPage !== homeIndex()) goPage(homeIndex(), true);

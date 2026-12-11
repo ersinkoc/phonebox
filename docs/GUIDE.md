@@ -138,6 +138,10 @@ PhoneBox afterwards so it finds ffmpeg in PATH, or enter ffmpeg's full path in t
 a Camera widget for it is on the phone's screen, at 5 frames a second by default; pick 1 to 10 next to the camera (smoother costs more CPU on the PC and more data to the phone), and expect a short delay. Choose
 **UDP** for a camera that doesn't stream over TCP. At most 4 cameras play at the same time.
 
+With the widget's **Tap to enlarge** option (off by default), a tap shows that camera over the whole page and a
+second tap, Back or Escape puts the page back as it was. While one camera is enlarged, the other Camera widgets on the
+page stop asking for pictures (the PC stops pulling them 10 seconds later) and start again afterwards.
+
 On Windows a Camera widget can also show **this computer's screen** (#1131): turn on **Show this computer’s screen in
 Camera widgets** in the same card, press **Add this computer’s screen**, and pick it in the widget. ffmpeg captures the
 whole desktop while the widget is on screen, at the rate set next to it, with a pulsing **Screen** sign on the panel:
