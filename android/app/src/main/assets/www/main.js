@@ -3636,7 +3636,22 @@ window.onAndroidKey = (k) => {
   if (k === 'next') goPage(curPage + 1 >= pages.length ? 0 : curPage + 1, true);
   else if (k === 'prev') goPage(curPage - 1 < 0 ? pages.length - 1 : curPage - 1, true);
 };
+// A TV remote or keyboard has no tap in AOD (#1321): an arrow, Enter (a remote's centre button) or Space shows the way
+// out and focuses it, so a second Enter ends AOD; Escape, Backspace or Back show it too and end AOD once it is showing.
+function aodKey(back) {
+  if (back && !$('nAodExit').hidden) { setAod(false); return; }
+  recordInteraction(); // in AOD it shows the way out instead of the page
+  $('nAodExit').focus();
+}
+const AOD_KEYS = ['Enter', ' ', 'Escape', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 document.addEventListener('keydown', (e) => {
+  // a permission prompt over AOD keeps its own keys: Enter on Deny must answer it, not move to the way out of AOD
+  if (aodOn && nightOn && $('approval').hidden && !e.altKey && !e.ctrlKey && !e.metaKey && AOD_KEYS.includes(e.key)) {
+    if (e.target === $('nAodExit') && (e.key === 'Enter' || e.key === ' ')) return; // the button's own click ends AOD
+    e.preventDefault();
+    aodKey(e.key === 'Escape' || e.key === 'Backspace');
+    return;
+  }
   if (e.key === 'Escape') {
     const noteEdit = document.querySelector('.note-edit');
     if (noteEdit) { e.preventDefault(); (noteEdit.close || noteEdit.remove).call(noteEdit); return; } // its own close: the editor's listeners go too
@@ -3653,6 +3668,7 @@ document.addEventListener('keydown', (e) => {
 });
 window.onAndroidBack = () => {
   if (!$('approval').hidden) return; // answer it (or let it time out); Back must not dismiss a permission prompt
+  if (aodOn && nightOn) { aodKey(true); return; }
   const noteEdit = document.querySelector('.note-edit');
   if (noteEdit) { (noteEdit.close || noteEdit.remove).call(noteEdit); return; }
   if (closeSessionDetails()) return;

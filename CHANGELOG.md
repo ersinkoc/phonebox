@@ -26,6 +26,9 @@
   in a Smart Stack can call `phonebox.attention(true)` to be shown, holding rotation, and `phonebox.attention(false)`
   to let go; the card shown before comes back. A new card setting, **Only when it asks for attention**, keeps a card out
   of the rotation, the swipes and the dots the rest of the time. Fixes #1491.
+- **Leave AOD with a TV remote or keyboard (#1370, [Kiddo4993](https://github.com/Kiddo4993))**: on the night
+  screen an arrow, Enter, Space, Escape or Backspace shows and focuses the **Exit AOD** pill, and a second Enter, Escape
+  or Android Back leaves AOD, instead of doing nothing or opening the overview behind it. Part of #1321.
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
