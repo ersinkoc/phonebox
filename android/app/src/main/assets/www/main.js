@@ -1908,6 +1908,9 @@ export function handleNotify(d) {
   }
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
   undim();
+  // the computer's summary of notifications held back by its burst limit, in this phone's language
+  if (d.source === 'computer' && Number.isInteger(d.more) && d.more > 0 && typeof d.app === 'string')
+    d = { ...d, title: t('computerNotifications.more', { n: d.more, app: d.app }) };
   toast(d.text || '', level, d.title || '', d.seconds || 5);
   if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
   const isComputer = d.source === 'computer';

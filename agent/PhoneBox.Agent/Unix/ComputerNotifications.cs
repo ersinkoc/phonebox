@@ -190,11 +190,13 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                 if (nowMs - window.HeldSince >= BurstWindowMs)
                 {
                     var summary = Cut(app, MaxApp);
+                    // "more" lets the phone say it in its own language; the English title is for a phone that predates it
                     var payload = new
                     {
                         title = $"{window.Held} more from {summary}",
                         text = "",
                         app = summary,
+                        more = window.Held,
                         source = "computer",
                         key = $"burst-{app}-{window.HeldSince}"
                     };

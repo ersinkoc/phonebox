@@ -8,13 +8,13 @@ import { canKillAnywhere, dialEl, every } from './helpers.js';
 // phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
 // give a value range, #677) or phonebox.goto(page). A touch inside the frame tells the panel, at most once a second, so
 // the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
-// inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a swipe
-// on the pager would when the widget's "A sideways swipe turns the page" is on (off by default, #1418, so a page whose
-// own sideways gestures don't say so keeps them): not one that starts on something that keeps sideways moves for itself (touch-action, as for the
-// pager, #487, a form control or editable text, or a box that scrolls sideways), and not one whose touchstart, touchmove
-// or touchend the page cancelled (preventDefault): that is read once the event has reached all of the page's own
-// listeners, those it adds to window after the prelude's included. The swipe is measured on the screen: the frame's own coordinates move with it when the swipe
-// drags the pager along.
+// inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a
+// swipe on the pager would when the widget's "A sideways swipe turns the page" is on (off by default, #1418, so a page
+// whose own sideways gestures don't say so keeps them): not one that starts on something that keeps sideways moves for
+// itself (touch-action, as for the pager, #487, a form control or editable text, or a box that scrolls sideways), and
+// not one whose touchstart, touchmove or touchend the page cancelled (preventDefault): that is read once the event has
+// reached all of the page's own listeners, those it adds to window after the prelude's included. The swipe is measured
+// on the screen: the frame's own coordinates move with it when the swipe drags the pager along.
 // A dragged slider calls run(id, value) for every move. The prelude sends one value per key at most every VALUE_GAP ms,
 // always the newest, and the last one when the moves stop, so the key ends where the slider did. The agent itself
 // refuses more than 4 values a second for one key (429). The pace runs on performance.now(), so a change of the wall

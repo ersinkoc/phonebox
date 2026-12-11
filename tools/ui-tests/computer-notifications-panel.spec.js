@@ -194,3 +194,19 @@ test('transient notes are not persisted', async ({ page }) => {
   expect(stored).toHaveLength(1);
   expect(stored[0].title).toBe('Persisted Note');
 });
+
+test('the summary of held-back computer notifications is in the panel language', async ({ page }) => {
+  await openPanel(page, [{ type: 'inbox' }]);
+  const inbox = page.locator('.w-inbox');
+  await page.evaluate(async () => {
+    const main = await import('/panel/main.js');
+    main.handleEvent({ kind: 'notify', data: { title: 'English fallback', text: '', app: 'Firefox', more: 3, source: 'computer' } });
+  });
+  await expect(inbox.locator('.ib-i b')).toHaveText('3 more from Firefox');
+  // a webhook can't ask for it: only the computer's own summary is rewritten
+  await page.evaluate(async () => {
+    const main = await import('/panel/main.js');
+    main.handleEvent({ kind: 'notify', data: { title: 'As sent', text: 'x', app: 'Firefox', more: 3 } });
+  });
+  await expect(inbox.locator('.ib-i b').first()).toHaveText('As sent');
+});
