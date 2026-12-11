@@ -56,6 +56,14 @@ public class ConfigTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void InvalidArtworkOriginDoesNotDiscardOtherSettings()
+    {
+        var config = Load("""{"mediaArtworkOrigin":false,"nvidiaSmi":false}""");
+        Assert.Null(config.MediaArtworkOrigin);
+        Assert.False(config.NvidiaSmi);
+    }
+
     [Theory]
     [InlineData("{}", 8085)]
     [InlineData("""{"libreHardwareMonitorPort": 18085}""", 18085)]
@@ -564,6 +572,16 @@ public class ConfigTests
     {
         Assert.Equal(3, Load("{}").Display.FinishToastSec);
         Assert.Equal(expected, Load($$"""{ "display": { "finishToastSec": {{value}} } }""").Display.FinishToastSec);
+    }
+
+    // #1379: high-risk second tap stays on by default and reaches the phone through ToPublic
+    [Fact]
+    public void ConfirmHighRiskSecondTapDefaultsOnAndIsPublic()
+    {
+        Assert.True(Load("{}").Display.ConfirmHighRiskSecondTap);
+        Assert.False(Load("""{ "display": { "confirmHighRiskSecondTap": false } }""").Display.ConfirmHighRiskSecondTap);
+        var display = JsonSerializer.SerializeToElement(Load("{}").ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
+        Assert.True(display.GetProperty("confirmHighRiskSecondTap").GetBoolean());
     }
 
     [Fact]
@@ -1204,6 +1222,27 @@ public class ConfigConcurrencyTests
             Thread.Sleep(20);
             Assert.Null(s.Save(With(s, c => c.Night.Start = "02:22"), null));        // scripts and backups send no version
             Assert.Equal("02:22", s.Get().Night.Start);
+        }
+        finally { File.Delete(path); File.Delete(path + ".bak"); }
+    }
+
+    [Theory]
+    [InlineData("{}", "bytes")]
+    [InlineData("""{"networkSpeedUnit":"bits"}""", "bits")]
+    [InlineData("""{"networkSpeedUnit":"bytes"}""", "bytes")]
+    [InlineData("""{"networkSpeedUnit":"unknown"}""", "bytes")]
+    [InlineData("""{"networkSpeedUnit":true}""", "bytes")]
+    [InlineData("""{"networkSpeedUnit":null}""", "bytes")]
+    public void NetworkSpeedUnitSurvivesSaveAndReachesThePanel(string display, string expected)
+    {
+        var (store, path) = NewStore();
+        try
+        {
+            Assert.Null(store.Save("{\"display\":" + display + "}"));
+            var saved = new ConfigStore(path).Get();
+            Assert.Equal(expected, saved.Display.NetworkSpeedUnit);
+            var publicConfig = JsonSerializer.SerializeToElement(saved.ToPublic(), ConfigStore.WriteOpts);
+            Assert.Equal(expected, publicConfig.GetProperty("display").GetProperty("networkSpeedUnit").GetString());
         }
         finally { File.Delete(path); File.Delete(path + ".bak"); }
     }

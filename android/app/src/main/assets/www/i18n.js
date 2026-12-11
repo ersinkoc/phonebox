@@ -211,6 +211,9 @@
       'w.spectrum.unavailable': 'Can’t capture PC audio (Windows, or Linux with Show sound levels on Linux turned on)',
       'w.spectrum.save': 'Save this page to see PC audio',
       's.photos.title': 'Photo frame',
+      's.mediaArt.title': 'Now playing artwork',
+      's.mediaArt.origin': 'Trusted artwork server',
+      's.mediaArt.hint': 'Allow PhoneBox to fetch the artwork your player reports from this server. Enter its scheme, host and port. Leave empty to allow only public HTTP(S) sources.',
       's.photos.hint': 'For the Photo frame widget: a folder of photos on this computer. A synced OneDrive, Dropbox or iCloud folder works too; photos that are only in the cloud are skipped. On Windows and macOS large photos are scaled down here before they go to the phone, and the path stays on this computer.',
       's.photos.folder': 'Photo folder (full path)',
       's.photos.subfolders': 'Include subfolders',
@@ -783,6 +786,7 @@
       's.opencode.shareSessionTitles': 'Show OpenCode session titles on the phone (OpenCode draws them from the conversation)',
       's.approvals.title': 'AI coding agent permission prompts',
       's.approvals.hint': 'When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.',
+      's.approvals.confirmHighRiskSecondTap': 'Confirm high-risk Allow with a second tap',
       's.approvals.codex': 'Codex',
       's.approvals.claude': 'Claude Code',
       's.approvals.hookInstalled': '{agent} hook installed — new sessions pick it up',
@@ -8005,6 +8009,9 @@
       'w.spectrum.unavailable': 'Не удаётся захватить звук ПК (Windows или Linux с включёнными уровнями звука)',
       'w.spectrum.save': 'Сохраните эту страницу, чтобы видеть звук ПК',
       's.photos.title': 'Фоторамка',
+      's.mediaArt.title': 'Обложки композиций',
+      's.mediaArt.origin': 'Доверенный сервер обложек',
+      's.mediaArt.hint': 'Разрешите PhoneBox загружать с этого сервера обложки, которые передаёт плеер. Укажите протокол, имя хоста и порт. Пустое поле разрешает загрузку по HTTP(S) только с публичных адресов.',
       's.photos.hint': 'Для виджета «Фоторамка»: папка с фотографиями на этом компьютере. Подойдёт и синхронизируемая папка OneDrive, Dropbox или iCloud; фото, которые есть только в облаке, пропускаются. В Windows и macOS большие фото уменьшаются здесь, прежде чем попасть на телефон, а путь остаётся на этом компьютере.',
       's.photos.folder': 'Папка с фото (полный путь)',
       's.photos.subfolders': 'Включая вложенные папки',
@@ -12157,6 +12164,7 @@
       'Download': 'Λήψη',
       'Ducked volume (% of original)': 'Ένταση όταν χαμηλώνει (% της αρχικής)',
       'ECB reference rates with the daily change and a 30-day trend.': 'Ισοτιμίες αναφοράς της ΕΚΤ με ημερήσια μεταβολή και τάση 30 ημερών.',
+      'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Ισοτιμίες ΕΚΤ με προαιρετικές ισοτιμίες αναφοράς από CBR, BCRA και TRM της Κολομβίας, ημερήσια μεταβολή και τάση 30 ημερών.',
       'Edge scroll bar': 'Γραμμή κύλισης στην άκρη',
       'Emergency mute': 'Άμεση σίγαση',
       'Entities': 'Οντότητες',
@@ -12887,6 +12895,7 @@
       'Download': 'Tải xuống',
       'Ducked volume (% of original)': 'Âm lượng khi giảm (% so với gốc)',
       'ECB reference rates with the daily change and a 30-day trend.': 'Tỉ giá tham chiếu ECB với thay đổi trong ngày và xu hướng 30 ngày.',
+      'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Tỷ giá ECB cùng các tỷ giá tham chiếu tùy chọn từ CBR, BCRA và TRM Colombia, biến động hằng ngày và xu hướng 30 ngày.',
       'Edge scroll bar': 'Thanh cuộn cạnh',
       'Emergency mute': 'Tắt tiếng khẩn cấp',
       'Entities': 'Entity',
@@ -13612,6 +13621,7 @@
       'Download': 'Baixar',
       'Ducked volume (% of original)': 'Volume atenuado (% do original)',
       'ECB reference rates with the daily change and a 30-day trend.': 'Taxas de referência do BCE com a variação diária e uma tendência de 30 dias.',
+      'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Taxas do BCE com taxas de referência opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.',
       'Edge scroll bar': 'Barra de rolagem na borda',
       'Emergency mute': 'Silenciar de emergência',
       'Entities': 'Entidades',
@@ -14195,8 +14205,231 @@
   // Panel text that the widgets write as English literals (titles, empty states, button names, metric labels). Like
   // the catalog it is keyed by the English text and `tp()` returns the English unchanged for a language that has no
   // entry, so a language can be filled in here without touching the widgets.
+  const FX_CATALOG = {
+    "en": {
+      "Unavailable currencies": "Unavailable currencies",
+      "Enable Bank of Russia rates (RUB)": "Enable Bank of Russia rates (RUB)",
+      "Enable BCRA rates (ARS)": "Enable BCRA rates (ARS)",
+      "Enable Banco de la República TRM (COP)": "Enable Banco de la República TRM (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.",
+      "Provider disabled or pair unavailable": "Provider disabled or pair unavailable",
+      "No rate data": "No rate data",
+    },
+    "tr": {
+      "Unavailable currencies": "Kullanılamayan para birimleri",
+      "Enable Bank of Russia rates (RUB)": "Rusya Merkez Bankası kurlarını etkinleştir (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA kurlarını etkinleştir (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República TRM kurlarını etkinleştir (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "İsteğe bağlı CBR, BCRA ve Kolombiya TRM referans kurları, günlük değişim ve 30 günlük trend ile ECB kurları.",
+      "Provider disabled or pair unavailable": "Sağlayıcı devre dışı veya kur çifti kullanılamıyor",
+      "No rate data": "Kur verisi yok",
+    },
+    "de": {
+      "Unavailable currencies": "Nicht verfügbare Währungen",
+      "Enable Bank of Russia rates (RUB)": "Kurse der Bank von Russland aktivieren (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA-Kurse aktivieren (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco-de-la-República-TRM aktivieren (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "EZB-Referenzkurse mit optionalen CBR-, BCRA- und kolumbianischen TRM-Kursen, Tagesänderung und 30-Tage-Trend.",
+      "Provider disabled or pair unavailable": "Anbieter deaktiviert oder Währungspaar nicht verfügbar",
+      "No rate data": "Keine Kursdaten",
+    },
+    "fr": {
+      "Unavailable currencies": "Devises indisponibles",
+      "Enable Bank of Russia rates (RUB)": "Activer les taux de la Banque de Russie (RUB)",
+      "Enable BCRA rates (ARS)": "Activer les taux de la BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Activer le taux TRM de Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taux de référence de la BCE avec taux CBR, BCRA et TRM colombien facultatifs, variation quotidienne et tendance sur 30 jours.",
+      "Provider disabled or pair unavailable": "Fournisseur désactivé ou paire indisponible",
+      "No rate data": "Aucune donnée de taux",
+    },
+    "es": {
+      "Unavailable currencies": "Monedas no disponibles",
+      "Enable Bank of Russia rates (RUB)": "Activar los tipos del Banco de Rusia (RUB)",
+      "Enable BCRA rates (ARS)": "Activar los tipos del BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Activar la TRM del Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tipos de referencia del BCE con tasas opcionales del CBR, BCRA y TRM colombiano, cambio diario y tendencia de 30 días.",
+      "Provider disabled or pair unavailable": "Proveedor desactivado o par no disponible",
+      "No rate data": "No hay datos de tipos",
+    },
+    "it": {
+      "Unavailable currencies": "Valute non disponibili",
+      "Enable Bank of Russia rates (RUB)": "Attiva i tassi della Banca di Russia (RUB)",
+      "Enable BCRA rates (ARS)": "Attiva i tassi BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Attiva il TRM del Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tassi di riferimento BCE con tassi opzionali CBR, BCRA e TRM colombiano, variazione giornaliera e andamento a 30 giorni.",
+      "Provider disabled or pair unavailable": "Provider disattivato o coppia non disponibile",
+      "No rate data": "Nessun dato sui tassi",
+    },
+    "pt": {
+      "Unavailable currencies": "Moedas indisponíveis",
+      "Enable Bank of Russia rates (RUB)": "Ativar taxas do Banco da Rússia (RUB)",
+      "Enable BCRA rates (ARS)": "Ativar taxas do BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Ativar a TRM do Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taxas de referência do BCE com taxas opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.",
+      "Provider disabled or pair unavailable": "Provedor desativado ou par indisponível",
+      "No rate data": "Sem dados de câmbio",
+    },
+    "pt-BR": {
+      "Unavailable currencies": "Moedas indisponíveis",
+      "Enable Bank of Russia rates (RUB)": "Ativar taxas do Banco da Rússia (RUB)",
+      "Enable BCRA rates (ARS)": "Ativar taxas do BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Ativar a TRM do Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taxas de referência do BCE com taxas opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.",
+      "Provider disabled or pair unavailable": "Provedor desativado ou par indisponível",
+      "No rate data": "Sem dados de câmbio",
+    },
+    "ro": {
+      "Unavailable currencies": "Valute indisponibile",
+      "Enable Bank of Russia rates (RUB)": "Activează cursurile Băncii Rusiei (RUB)",
+      "Enable BCRA rates (ARS)": "Activează cursurile BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Activează TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Cursuri de referință BCE cu rate opționale CBR, BCRA și TRM columbian, variație zilnică și tendință pe 30 de zile.",
+      "Provider disabled or pair unavailable": "Furnizor dezactivat sau pereche indisponibilă",
+      "No rate data": "Nu există date despre curs",
+    },
+    "nl": {
+      "Unavailable currencies": "Niet-beschikbare valuta",
+      "Enable Bank of Russia rates (RUB)": "Wisselkoersen van de Bank of Russia inschakelen (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA-wisselkoersen inschakelen (ARS)",
+      "Enable Banco de la República TRM (COP)": "TRM van Banco de la República inschakelen (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB-referentiekoersen met optionele CBR-, BCRA- en Colombiaanse TRM-koersen, dagelijkse wijziging en een trend van 30 dagen.",
+      "Provider disabled or pair unavailable": "Provider uitgeschakeld of valutapaar niet beschikbaar",
+      "No rate data": "Geen koersgegevens",
+    },
+    "pl": {
+      "Unavailable currencies": "Niedostępne waluty",
+      "Enable Bank of Russia rates (RUB)": "Włącz kursy Banku Rosji (RUB)",
+      "Enable BCRA rates (ARS)": "Włącz kursy BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Włącz kurs TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Kursy referencyjne EBC z opcjonalnymi kursami CBR, BCRA i kolumbijskim TRM, dzienną zmianą i trendem z 30 dni.",
+      "Provider disabled or pair unavailable": "Dostawca wyłączony lub para niedostępna",
+      "No rate data": "Brak danych o kursach",
+    },
+    "ru": {
+      "Unavailable currencies": "Недоступные валюты",
+      "Enable Bank of Russia rates (RUB)": "Включить курсы Банка России (RUB)",
+      "Enable BCRA rates (ARS)": "Включить курсы BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Включить TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Курсы ЕЦБ с дополнительными курсами ЦБ РФ, BCRA и колумбийским TRM, дневным изменением и графиком за 30 дней.",
+      "Provider disabled or pair unavailable": "Источник отключён или валютная пара недоступна",
+      "No rate data": "Нет данных о курсе",
+    },
+    "el": {
+      "Unavailable currencies": "Μη διαθέσιμα νομίσματα",
+      "Enable Bank of Russia rates (RUB)": "Ενεργοποίηση ισοτιμιών της Τράπεζας της Ρωσίας (RUB)",
+      "Enable BCRA rates (ARS)": "Ενεργοποίηση ισοτιμιών BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Ενεργοποίηση TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Ισοτιμίες αναφοράς ΕΚΤ με προαιρετικές ισοτιμίες CBR, BCRA και κολομβιανού TRM, ημερήσια μεταβολή και τάση 30 ημερών.",
+      "Provider disabled or pair unavailable": "Ο πάροχος είναι απενεργοποιημένος ή το ζεύγος δεν είναι διαθέσιμο",
+      "No rate data": "Δεν υπάρχουν δεδομένα ισοτιμιών",
+    },
+    "vi": {
+      "Unavailable currencies": "Tiền tệ không khả dụng",
+      "Enable Bank of Russia rates (RUB)": "Bật tỷ giá Ngân hàng Nga (RUB)",
+      "Enable BCRA rates (ARS)": "Bật tỷ giá BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Bật tỷ giá TRM của Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tỷ giá tham chiếu ECB cùng tỷ giá tùy chọn từ CBR, BCRA và TRM Colombia, biến động hằng ngày và xu hướng 30 ngày.",
+      "Provider disabled or pair unavailable": "Nhà cung cấp đã tắt hoặc cặp tiền không khả dụng",
+      "No rate data": "Không có dữ liệu tỷ giá",
+    },
+    "zh": {
+      "Unavailable currencies": "不可用货币",
+      "Enable Bank of Russia rates (RUB)": "启用俄罗斯银行汇率 (RUB)",
+      "Enable BCRA rates (ARS)": "启用 BCRA 汇率 (ARS)",
+      "Enable Banco de la República TRM (COP)": "启用哥伦比亚共和国银行 TRM 汇率 (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "欧洲央行参考汇率，可选使用俄罗斯央行、BCRA 和哥伦比亚 TRM 汇率，并显示每日变化和 30 天趋势。",
+      "Provider disabled or pair unavailable": "数据源已停用或货币对不可用",
+      "No rate data": "没有汇率数据",
+    },
+    "ja": {
+      "Unavailable currencies": "利用できない通貨",
+      "Enable Bank of Russia rates (RUB)": "ロシア銀行の為替レートを有効にする (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA の為替レートを有効にする (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República の TRM を有効にする (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB参考レートに、任意のロシア中銀・BCRA・コロンビアTRMレート、日次変動、30日間の推移を表示します。",
+      "Provider disabled or pair unavailable": "プロバイダーが無効か、通貨ペアを利用できません",
+      "No rate data": "為替データがありません",
+    },
+    "ko": {
+      "Unavailable currencies": "사용할 수 없는 통화",
+      "Enable Bank of Russia rates (RUB)": "러시아 중앙은행 환율 사용 (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA 환율 사용 (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República TRM 사용 (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB 기준 환율과 선택 가능한 러시아 중앙은행·BCRA·콜롬비아 TRM 환율, 일일 변동 및 30일 추세입니다.",
+      "Provider disabled or pair unavailable": "제공업체가 비활성화되었거나 통화쌍을 사용할 수 없습니다",
+      "No rate data": "환율 데이터가 없습니다",
+    },
+    "id": {
+      "Unavailable currencies": "Mata uang tidak tersedia",
+      "Enable Bank of Russia rates (RUB)": "Aktifkan kurs Bank Rusia (RUB)",
+      "Enable BCRA rates (ARS)": "Aktifkan kurs BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Aktifkan TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Kurs referensi ECB dengan kurs opsional CBR, BCRA, dan TRM Kolombia, perubahan harian, serta tren 30 hari.",
+      "Provider disabled or pair unavailable": "Penyedia dinonaktifkan atau pasangan mata uang tidak tersedia",
+      "No rate data": "Data kurs tidak tersedia",
+    },
+    "th": {
+      "Unavailable currencies": "สกุลเงินที่ไม่พร้อมใช้งาน",
+      "Enable Bank of Russia rates (RUB)": "เปิดใช้อัตราแลกเปลี่ยนธนาคารกลางรัสเซีย (RUB)",
+      "Enable BCRA rates (ARS)": "เปิดใช้อัตราแลกเปลี่ยน BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "เปิดใช้อัตรา TRM ของ Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "อัตราอ้างอิง ECB พร้อมอัตราเสริมจาก CBR, BCRA และ TRM โคลอมเบีย การเปลี่ยนแปลงรายวัน และแนวโน้ม 30 วัน",
+      "Provider disabled or pair unavailable": "ปิดใช้งานผู้ให้บริการหรือไม่มีคู่สกุลเงินนี้",
+      "No rate data": "ไม่มีข้อมูลอัตราแลกเปลี่ยน",
+    },
+    "uk": {
+      "Unavailable currencies": "Недоступні валюти",
+      "Enable Bank of Russia rates (RUB)": "Увімкнути курси Банку Росії (RUB)",
+      "Enable BCRA rates (ARS)": "Увімкнути курси BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Увімкнути TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Довідкові курси ЄЦБ з додатковими курсами ЦБ РФ, BCRA та колумбійським TRM, денною зміною і графіком за 30 днів.",
+      "Provider disabled or pair unavailable": "Джерело вимкнено або валютна пара недоступна",
+      "No rate data": "Немає даних про курс",
+    },
+    "hi": {
+      "Unavailable currencies": "अनुपलब्ध मुद्राएँ",
+      "Enable Bank of Russia rates (RUB)": "बैंक ऑफ़ रूस की दरें चालू करें (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA की दरें चालू करें (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República TRM चालू करें (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "वैकल्पिक CBR, BCRA और कोलंबियाई TRM संदर्भ दरों, दैनिक बदलाव और 30-दिन के रुझान के साथ ECB दरें।",
+      "Provider disabled or pair unavailable": "प्रदाता बंद है या मुद्रा जोड़ी उपलब्ध नहीं है",
+      "No rate data": "विनिमय दर का डेटा उपलब्ध नहीं है",
+    },
+    "cs": {
+      "Unavailable currencies": "Nedostupné měny",
+      "Enable Bank of Russia rates (RUB)": "Povolit kurzy Banky Ruska (RUB)",
+      "Enable BCRA rates (ARS)": "Povolit kurzy BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Povolit TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Referenční kurzy ECB s volitelnými kurzy CBR, BCRA a kolumbijského TRM, denní změnou a 30denním trendem.",
+      "Provider disabled or pair unavailable": "Poskytovatel je vypnutý nebo měnový pár není dostupný",
+      "No rate data": "Nejsou k dispozici žádné kurzové údaje",
+    },
+    "ar": {
+      "Unavailable currencies": "عملات غير متاحة",
+      "Enable Bank of Russia rates (RUB)": "تفعيل أسعار بنك روسيا (RUB)",
+      "Enable BCRA rates (ARS)": "تفعيل أسعار BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "تفعيل سعر TRM لبنك Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "أسعار مرجعية للبنك المركزي الأوروبي مع أسعار اختيارية من CBR وBCRA وTRM الكولومبي، والتغير اليومي واتجاه 30 يومًا.",
+      "Provider disabled or pair unavailable": "المزوّد معطّل أو زوج العملات غير متاح",
+      "No rate data": "لا توجد بيانات أسعار",
+    },
+    "zh-Hant": {
+      "Unavailable currencies": "無法使用的貨幣",
+      "Enable Bank of Russia rates (RUB)": "啟用俄羅斯銀行匯率 (RUB)",
+      "Enable BCRA rates (ARS)": "啟用 BCRA 匯率 (ARS)",
+      "Enable Banco de la República TRM (COP)": "啟用哥倫比亞共和國銀行 TRM 匯率 (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "歐洲央行參考匯率，可選用俄羅斯央行、BCRA 與哥倫比亞 TRM 匯率，並顯示每日變化及 30 天趨勢。",
+      "Provider disabled or pair unavailable": "資料來源已停用或貨幣對無法使用",
+      "No rate data": "沒有匯率資料",
+    },
+  };
+  for (const [lang, entries] of Object.entries(FX_CATALOG)) CATALOG[lang] = { ...CATALOG[lang], ...entries };
+
+
   const PANEL = {
     'pt-BR': {
+      'Provider disabled or pair unavailable': 'Provedor desativado ou par indisponível',
+      'No rate data': 'Não há dados de cotação',
       // Control Deck buttons, trackpad hint, moon phases and GPU chips
       'Hold: sleep': 'Segure: repouso',
       'Hold: restart': 'Segure: reiniciar',
@@ -14537,6 +14770,8 @@
       'Up ': 'Ligado há ',
     },
     ro: {
+      'Provider disabled or pair unavailable': 'Furnizor dezactivat sau pereche indisponibilă',
+      'No rate data': 'Nu există date despre cursuri',
       'WorkBuddy check': 'Verificare WorkBuddy',
       'Hook': 'Hook',
       'Agent setting': 'Setare agent',
@@ -14551,6 +14786,8 @@
       '{n} sessions': '{n} sesiuni',
     },
     vi: {
+      'Provider disabled or pair unavailable': 'Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng',
+      'No rate data': 'Không có dữ liệu tỷ giá',
       'A microphone could not be muted; retrying': 'Không tắt tiếng được một micrô; đang thử lại',
       'No microphone could be muted': 'Không tắt tiếng được micrô nào',
       'OBS virtual camera stopped': 'Đã dừng camera ảo OBS',
@@ -17209,6 +17446,69 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.openOnPhone.pick': pick, 's.openOnPhone.all': all });
   }
 
+  const networkSpeedUnits = {
+    en: ['Network speed units', 'Bytes per second', 'Bits per second'],
+    tr: ['Ağ hızı birimi', 'Saniyede bayt', 'Saniyede bit'],
+    de: ['Einheit für Netzwerkgeschwindigkeit', 'Byte pro Sekunde', 'Bit pro Sekunde'],
+    fr: ['Unité de débit réseau', 'Octets par seconde', 'Bits par seconde'],
+    es: ['Unidad de velocidad de red', 'Bytes por segundo', 'Bits por segundo'],
+    it: ['Unità di velocità della rete', 'Byte al secondo', 'Bit al secondo'],
+    pt: ['Unidade de velocidade da rede', 'Bytes por segundo', 'Bits por segundo'],
+    'pt-BR': ['Unidade de velocidade da rede', 'Bytes por segundo', 'Bits por segundo'],
+    ro: ['Unitatea pentru viteza rețelei', 'Octeți pe secundă', 'Biți pe secundă'],
+    nl: ['Eenheid voor netwerksnelheid', 'Bytes per seconde', 'Bits per seconde'],
+    pl: ['Jednostka szybkości sieci', 'Bajty na sekundę', 'Bity na sekundę'],
+    ru: ['Единица скорости сети', 'Байты в секунду', 'Биты в секунду'],
+    el: ['Μονάδα ταχύτητας δικτύου', 'Byte ανά δευτερόλεπτο', 'Bit ανά δευτερόλεπτο'],
+    vi: ['Đơn vị tốc độ mạng', 'Byte mỗi giây', 'Bit mỗi giây'],
+    zh: ['网速单位', '字节每秒', '比特每秒'],
+    ja: ['ネットワーク速度の単位', 'バイト毎秒', 'ビット毎秒'],
+    ko: ['네트워크 속도 단위', '초당 바이트', '초당 비트'],
+    id: ['Satuan kecepatan jaringan', 'Bita per detik', 'Bit per detik'],
+    th: ['หน่วยความเร็วเครือข่าย', 'ไบต์ต่อวินาที', 'บิตต่อวินาที'],
+    uk: ['Одиниця швидкості мережі', 'Байти за секунду', 'Біти за секунду'],
+    hi: ['नेटवर्क गति की इकाई', 'बाइट प्रति सेकंड', 'बिट प्रति सेकंड'],
+    cs: ['Jednotka rychlosti sítě', 'Bajty za sekundu', 'Bity za sekundu'],
+    ar: ['وحدة سرعة الشبكة', 'بايت في الثانية', 'بت في الثانية'],
+    'zh-Hant': ['網路速度單位', '位元組／秒', '位元／秒'],
+  };
+  for (const [lang, [label, bytes, bits]] of Object.entries(networkSpeedUnits)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, {
+      's.net.speedUnit': label, 's.net.speedUnit.bytes': bytes, 's.net.speedUnit.bits': bits,
+    });
+  }
+
+  // The panel's network rates in bits per second (fmtRate in main.js), in each language's usual spelling
+  // (English has no PANEL table: its literals are the text)
+  const networkBitUnits = {
+    tr: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    de: ['kbit/s', 'Mbit/s', 'Gbit/s', 'bit/s'],
+    fr: ['kbit/s', 'Mbit/s', 'Gbit/s', 'bit/s'],
+    es: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    it: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    pt: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    'pt-BR': ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ro: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    nl: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    pl: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ru: ['Кбит/с', 'Мбит/с', 'Гбит/с', 'бит/с'],
+    el: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    vi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    zh: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ja: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ko: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    id: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    th: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    uk: ['Кбіт/с', 'Мбіт/с', 'Гбіт/с', 'біт/с'],
+    hi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    cs: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ar: ['Kbit/ث', 'Mbit/ث', 'Gbit/ث', 'bit/ث'],
+    'zh-Hant': ['Kbps', 'Mbps', 'Gbps', 'bps'],
+  };
+  for (const [lang, [kilo, mega, giga, bit]] of Object.entries(networkBitUnits)) {
+    PANEL[lang] = { ...PANEL[lang], Kbps: kilo, Mbps: mega, Gbps: giga, bps: bit };
+  }
+
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';
@@ -17284,6 +17584,39 @@
     // own entries only: text such as "constructor" must not pick up Object's inherited members
     if (!dict || !Object.prototype.hasOwnProperty.call(dict, text)) return text;
     return dict[text];
+  }
+
+  // Exchange-rate panel states are used by every locale, including locales whose other
+  // panel entries are loaded later from locale data.
+  const EXCHANGE_PANEL = {
+    tr: ['Sağlayıcı devre dışı veya döviz çifti kullanılamıyor', 'Kur verisi yok'],
+    de: ['Anbieter deaktiviert oder Währungspaar nicht verfügbar', 'Keine Kursdaten'],
+    fr: ['Fournisseur désactivé ou paire indisponible', 'Aucune donnée de taux'],
+    es: ['Proveedor desactivado o par no disponible', 'No hay datos de cambio'],
+    it: ['Fornitore disattivato o coppia non disponibile', 'Nessun dato sui tassi'],
+    pt: ['Provedor desativado ou par indisponível', 'Sem dados de câmbio'],
+    'pt-BR': ['Provedor desativado ou par indisponível', 'Não há dados de cotação'],
+    ro: ['Furnizor dezactivat sau pereche indisponibilă', 'Nu există date despre cursuri'],
+    nl: ['Provider uitgeschakeld of valutapaar niet beschikbaar', 'Geen koersgegevens'],
+    pl: ['Dostawca wyłączony lub para niedostępna', 'Brak danych o kursach'],
+    ru: ['Источник отключён или валютная пара недоступна', 'Нет данных о курсах'],
+    el: ['Ο πάροχος είναι απενεργοποιημένος ή το ζεύγος δεν είναι διαθέσιμο', 'Δεν υπάρχουν δεδομένα ισοτιμιών'],
+    vi: ['Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng', 'Không có dữ liệu tỷ giá'],
+    zh: ['提供方已停用或货币对不可用', '没有汇率数据'],
+    ja: ['プロバイダーが無効か、通貨ペアを利用できません', '為替データがありません'],
+    ko: ['제공업체가 비활성화되었거나 통화 쌍을 사용할 수 없습니다', '환율 데이터가 없습니다'],
+    id: ['Penyedia dinonaktifkan atau pasangan tidak tersedia', 'Tidak ada data nilai tukar'],
+    th: ['ผู้ให้บริการถูกปิดใช้งานหรือไม่มีคู่สกุลเงินนี้', 'ไม่มีข้อมูลอัตราแลกเปลี่ยน'],
+    uk: ['Постачальник вимкнено або валютна пара недоступна', 'Немає даних про курси'],
+    hi: ['प्रदाता अक्षम है या मुद्रा जोड़ी उपलब्ध नहीं है', 'विनिमय दर का कोई डेटा नहीं है'],
+    cs: ['Poskytovatel je vypnutý nebo měnový pár není dostupný', 'Nejsou k dispozici žádné údaje o kurzu'],
+    ar: ['المزوّد معطّل أو زوج العملات غير متاح', 'لا توجد بيانات لأسعار الصرف'],
+    'zh-Hant': ['提供者已停用或貨幣對無法使用', '沒有匯率資料'],
+  };
+  for (const [lang, [unavailable, noData]] of Object.entries(EXCHANGE_PANEL)) {
+    if (!PANEL[lang]) PANEL[lang] = {};
+    PANEL[lang]['Provider disabled or pair unavailable'] = unavailable;
+    PANEL[lang]['No rate data'] = noData;
   }
 
   /** Translate a panel literal by its English text (see PANEL); anything missing stays English. */
