@@ -167,10 +167,12 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         bool Allowed() => config?.Get().NvidiaSmi != false;
         bool Wanted() => Allowed() && PanelReading && (config is null || NvidiaDemand.WidgetShown(config.Get()));
         var idle = new NvidiaIdle();
+        var retry = new NvidiaRetry();
         IReadOnlyList<GpuInfo>? last = null; // the last reading: the names to show while the cards sleep
         while (!ct.IsCancellationRequested)
         {
-            if (!Wanted())
+            // not wanted, or waiting out a failed start (10 s; 10 min when there is no nvidia-smi at all, #1620)
+            if (!Wanted() || !retry.Due(_osGpus?.Any(g => g.Vendor == "nvidia") == true))
             {
                 _nvidia = null;
                 try { await Task.Delay(TimeSpan.FromSeconds(1), ct); } catch (OperationCanceledException) { return; }
@@ -185,6 +187,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 continue;
             }
             var letSleep = false;
+            Exception? failure = null;
             try
             {
                 var names = Gpus.ParseNvidiaNames(await RunAsync("nvidia-smi", "--query-gpu=index,name,driver_version --format=csv,noheader", ct));
@@ -206,6 +209,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                     if (Gpus.ParseNvidiaLine(line, names) is not { } row) continue;
                     cards[row.Index] = row.Gpu;
                     _nvidia = last = cards.Values.ToList();
+                    retry.Succeeded();
                     // judged once a second, on the last card's line; only a GPU the kernel can put to sleep is let go
                     if (sleep == GpuSleep.Awake && row.Index == cards.Keys.Max() && idle.Reading(cards.Values, Environment.TickCount64))
                     {
@@ -216,7 +220,11 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 }
             }
             catch (OperationCanceledException) { return; }
-            catch (Exception ex) { log.LogDebug("nvidia-smi: {Msg}", ex.Message); }
+            catch (Exception ex)
+            {
+                failure = ex;
+                if (!NvidiaRetry.IsMissing(ex) || !retry.Missing) log.LogDebug("nvidia-smi: {Msg}", ex.Message);
+            }
             if (letSleep)
             {
                 // the idle reading stays on the panel meanwhile; one that stays awake is held by something else
@@ -225,7 +233,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             }
             _nvidia = null;
             if (!Wanted()) continue; // stopped because nothing reads the GPU any more, not because nvidia-smi failed
-            await Task.Delay(TimeSpan.FromSeconds(10), ct);
+            retry.Failed(failure); // the wait is served at the top of the loop, a second at a time
         }
     }
 
