@@ -6,6 +6,10 @@
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
   countdown stay, and it covers every agent (#1379).
+- **Hermes Agent sessions (#1373, [d0blon](https://github.com/d0blon))**: the AI sessions widget can list recent
+  Hermes Agent sessions (Settings › Hermes sessions, off by default). The agent opens Hermes' SQLite stores read-only
+  and keeps only session metadata and token counters; titles reach the phone only with "Show Hermes session titles"
+  on, and messages, prompts, replies and tool arguments are never shown, stored or sent.
 - **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget
   can add the Bank of Russia's rate for RUB, BCRA's for ARS and Banco de la República's TRM for COP, currencies the ECB
   feed lacks. Each source has its own switch, off by default, and is asked only while a widget on the shown page or

@@ -86,6 +86,9 @@ public sealed class AgentConfig
     /// under ~/.commandcode/projects; nothing is asked of the network.</summary>
     [JsonPropertyName("commandCode")]
     public CommandCodeConfig CommandCode { get; set; } = new();
+    /// <summary>Hermes Agent sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(HermesSectionJsonConverter))]
+    public HermesConfig Hermes { get; set; } = new();
     /// <summary>Cline sessions on the AI sessions widget (off by default). They are read from the session records
     /// Cline writes in its own data folder; nothing is asked of the network.</summary>
     [JsonPropertyName("cline")]
@@ -782,6 +785,17 @@ public sealed class VibeConfig
     /// A value that is not a number reads as 90 instead of failing the whole file.</summary>
     [JsonConverter(typeof(VibeTimeoutSecJsonConverter))]
     public int TimeoutSec { get; set; } = 90;
+}
+
+public sealed class HermesConfig
+{
+    /// <summary>Show recent Hermes Agent sessions on the AI sessions widget (off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sessions { get; set; }
+    /// <summary>Show each Hermes session's title on the phone. The title is the session name Hermes wrote, so it
+    /// stays off the phone until you turn it on, like Pi's and Vibe's.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
 }
 
 public sealed class ClineConfig
@@ -1655,6 +1669,7 @@ public sealed partial class ConfigStore(string path)
         c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
         c.Zcode ??= new(); // a hand-edited "zcode": null must not break the session monitor
         c.MiniMaxCode ??= new(); // a hand-edited "minimaxCode": null must not break the session monitor
+        c.Hermes ??= new(); // a hand-edited "hermes": null must not break the sessions read
         c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
         c.CommandCode ??= new(); // a hand-edited "commandCode": null must not break the session monitor
@@ -2263,6 +2278,23 @@ internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontW
         if (value.Bold is { } b) writer.WriteNumber("bold", b); else writer.WriteNull("bold");
         writer.WriteEndObject();
     }
+}
+
+/// <summary>A hand-edited "hermes" that is not an object (a number, a string, null) reads as the defaults; the rest of the file still loads.</summary>
+internal sealed class HermesSectionJsonConverter : JsonConverter<HermesConfig>
+{
+    public override bool HandleNull => true;
+
+    public override HermesConfig Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject)
+            return JsonSerializer.Deserialize<HermesConfig>(ref reader, options) ?? new();
+        reader.Skip();
+        return new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, HermesConfig value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
 }
 
 /// <summary>A string setting whose hand-edited non-string value (a number, a boolean, null) reads as empty.</summary>
