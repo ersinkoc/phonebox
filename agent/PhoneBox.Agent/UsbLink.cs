@@ -133,9 +133,13 @@ public sealed partial class UsbLink(int port, string pin)
             loaded = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
-        // a file that could not be read is left as it is: writing what was loaded (nothing) would delete its blocks
-        if (loaded) SaveBlocked();
+        // a file that could not be read is left as it is, and not written while this agent runs: writing what was loaded
+        // (nothing) would delete its blocks. A Disconnect then holds until a restart, and says so
+        _blockedFileUnreadable = !loaded && File.Exists(path);
+        if (!_blockedFileUnreadable) SaveBlocked();
     }
+
+    private bool _blockedFileUnreadable;
 
     internal bool IsSerialBlocked(string serial) => _blockedSerials.ContainsKey(serial);
 
@@ -143,6 +147,7 @@ public sealed partial class UsbLink(int port, string pin)
     private bool SaveBlocked()
     {
         if (_blockedFile is not { } path) return true;
+        if (_blockedFileUnreadable) return false;
         try
         {
             lock (_blockedFileLock)

@@ -198,6 +198,22 @@ public sealed class MailMonitorTests : IDisposable
         Assert.Equal(1, _imap.Logins);
     }
 
+    [Fact]
+    public async Task AServerThatOffersSaslGetsOneSignInAttempt()
+    {
+        _imap.Sasl = true;
+        var ok = await MailMonitor.TestAsync(Normalized(Account()), CancellationToken.None, _imap.TrustOnlyMe);
+        Assert.True(ok.Ok);
+        Assert.Contains(_imap.Commands, c => c.Contains("AUTHENTICATE PLAIN", StringComparison.OrdinalIgnoreCase));
+
+        _imap.Password = "another";
+        var before = _imap.Logins;
+        var refused = await MailMonitor.TestAsync(Normalized(Account()), CancellationToken.None, _imap.TrustOnlyMe);
+        Assert.False(refused.Ok);
+        Assert.Equal("auth", refused.ErrorKind); // so the monitor stops asking
+        Assert.Equal(before + 1, _imap.Logins); // not PLAIN, then LOGIN, then the LOGIN command
+    }
+
     // ---------------------------------------------------------------- the password
 
     [Fact]
@@ -318,6 +334,8 @@ public sealed class MailMonitorTests : IDisposable
         private int _connections, _logins;
         public readonly Dictionary<string, int> Unseen = new(StringComparer.OrdinalIgnoreCase) { ["INBOX"] = 0, ["Archive"] = 0 };
         public string Password = MailMonitorTests.Password;
+        /// <summary>Offer AUTH=PLAIN and AUTH=LOGIN once secure, as most real servers do.</summary>
+        public bool Sasl;
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
         public int Connections => Volatile.Read(ref _connections);
         public int Logins => Volatile.Read(ref _logins);
@@ -361,8 +379,9 @@ public sealed class MailMonitorTests : IDisposable
             {
                 if (_implicitTls) stream = await Tls(stream);
                 var caps = "IMAP4rev1" + (_startTls && !_implicitTls ? " STARTTLS" : "");
+                var secureCaps = "IMAP4rev1" + (Sasl ? " AUTH=PLAIN AUTH=LOGIN" : "");
                 var (reader, writer) = Wrap(stream);
-                await writer.WriteAsync($"* OK [CAPABILITY {caps}] fake ready\r\n");
+                await writer.WriteAsync($"* OK [CAPABILITY {(_implicitTls ? secureCaps : caps)}] fake ready\r\n");
                 var secure = _implicitTls;
                 while (await reader.ReadLineAsync() is { } line)
                 {
@@ -373,7 +392,7 @@ public sealed class MailMonitorTests : IDisposable
                     switch (verb)
                     {
                         case "CAPABILITY":
-                            await writer.WriteAsync($"* CAPABILITY {(secure ? "IMAP4rev1" : caps)}\r\n{tag} OK done\r\n");
+                            await writer.WriteAsync($"* CAPABILITY {(secure ? secureCaps : caps)}\r\n{tag} OK done\r\n");
                             break;
                         case "STARTTLS" when _startTls && !secure:
                             await writer.WriteAsync($"{tag} OK begin TLS\r\n");
@@ -387,6 +406,30 @@ public sealed class MailMonitorTests : IDisposable
                             await writer.WriteAsync(args.Count == 2 && args[0] == User && args[1] == Password
                                 ? $"{tag} OK [CAPABILITY IMAP4rev1] logged in\r\n" : $"{tag} NO [AUTHENTICATIONFAILED] invalid credentials\r\n");
                             break;
+                        case "AUTHENTICATE" when Sasl:
+                        {
+                            // every mechanism counts as a sign-in attempt; only PLAIN with the right password succeeds
+                            Interlocked.Increment(ref _logins);
+                            var mech = rest.Split(' ')[0].ToUpperInvariant();
+                            var initial = rest.Contains(' ') ? rest[(rest.IndexOf(' ') + 1)..] : null;
+                            if (initial is null)
+                            {
+                                await writer.WriteAsync("+ \r\n");
+                                initial = await reader.ReadLineAsync() ?? "";
+                            }
+                            var ok = false;
+                            if (mech == "PLAIN")
+                            {
+                                try
+                                {
+                                    var f = Encoding.UTF8.GetString(Convert.FromBase64String(initial)).Split('\0');
+                                    ok = f.Length == 3 && f[1] == User && f[2] == Password;
+                                }
+                                catch (FormatException) { }
+                            }
+                            await writer.WriteAsync(ok ? $"{tag} OK [CAPABILITY IMAP4rev1] logged in\r\n" : $"{tag} NO [AUTHENTICATIONFAILED] invalid credentials\r\n");
+                            break;
+                        }
                         case "LIST":
                             var name = Regex.Match(rest, "(?:\"([^\"]*)\"|(\\S+))\\s*$") is { Success: true } m ? (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value) : "";
                             if (name.Length == 0) await writer.WriteAsync("* LIST (\\Noselect) \"/\" \"\"\r\n");

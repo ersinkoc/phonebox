@@ -190,7 +190,15 @@ public class PhonesTests
         try
         {
             File.WriteAllText(file, "{not json");
-            new UsbLink(8767, "unused").UseBlockedFile(file, _ => true);
+            var usb = new UsbLink(8767, "unused");
+            usb.UseBlockedFile(file, _ => true);
+            Assert.Equal("{not json", File.ReadAllText(file));
+            // a later Disconnect does not write over it either, and says its block was not saved
+            const string key = "usb-key-a-0123456789abcdef0123456789abcd";
+            usb.SetKey("serial-a", key);
+            usb.RememberDevice($"Bearer {key}", "phoneA1");
+            Assert.False(usb.ForgetDevice("phoneA1"));
+            Assert.True(usb.IsSerialBlocked("serial-a"));
             Assert.Equal("{not json", File.ReadAllText(file));
         }
         finally { File.Delete(file); }
