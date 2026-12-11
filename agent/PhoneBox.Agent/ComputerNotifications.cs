@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32.SafeHandles;
 
 namespace PhoneBox.Agent;
 
@@ -70,8 +72,13 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                 }
                 else
                 {
-                    // Stop listener when disabled
+                    // Stop listener when disabled and clear buffers
                     _listener?.Stop();
+                    lock (_gate)
+                    {
+                        _queue.Clear();
+                        _lineBuffer.Clear();
+                    }
                 }
 
                 await Task.Delay(delay, _stop?.Token ?? CancellationToken.None);
@@ -84,16 +91,31 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         }
     }
 
-    private bool IsEnabled => _config.Get().ComputerNotifications.Enabled;
+    private bool IsEnabled
+    {
+        get
+        {
+            var cn = _config.Get().ComputerNotifications; // one snapshot, not two
+            return cn.Enabled && cn.Apps.Count > 0;
+        }
+    }
 
     private void EnsureListenerRunning()
     {
         if (_listener is null) return;
+        if (!IsEnabled) {
+            _listener.Stop();
+            return;
+        }
         if (!_listener.IsRunning) _listener.Start();
     }
 
     private void ProcessQueue()
     {
+        // Re-read config once at the start of processing
+        var config = _config.Get().ComputerNotifications;
+        if (!config.Enabled) return;
+
         // Collect items to process outside the lock
         PendingNotification[] toProcess;
         lock (_gate)
@@ -104,7 +126,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             {
                 var window = _burstWindows[app];
                 window.Times.RemoveAll(t => now - t >= BurstWindowMs);
-                if (window.Times.Count == 0) _burstWindows.Remove(app);
+                if (window.Times.Count == 0 && window.Held == 0) _burstWindows.Remove(app);
             }
 
             // Clean up old dedup keys (keep last MaxQueued)
@@ -118,11 +140,14 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         // Process notifications outside the lock (especially important for icon reading)
         foreach (var pending in toProcess)
         {
+            // Re-check allow-list with current config
+            if (config.Apps.Count == 0 || !config.Apps.Contains(pending.App, StringComparer.OrdinalIgnoreCase))
+                continue;
+
             // Load icon if needed - do this OUTSIDE the lock and off the dbus reader thread
             byte[]? iconBytes = null;
             if (!string.IsNullOrEmpty(pending.AppIcon))
             {
-                // The app was already allow-list checked at enqueue time
                 iconBytes = TryReadIcon(pending.AppIcon);
             }
 
@@ -132,7 +157,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                 if (!CanForwardInternal(pending.App, pending.Key, pending.ReplacesId)) continue;
 
                 var summary = pending.Title; // Already capped at enqueue
-                var body = pending.TitleOnly ? "" : pending.Text; // Already capped at enqueue
+                var body = config.TitleOnly ? "" : pending.Text; // Re-read TitleOnly from config
                 var app = pending.App; // Already capped at enqueue
 
                 // Build the notification payload
@@ -256,7 +281,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         if (!config.Enabled) return;
 
         // Check allow-list BEFORE doing any file I/O (security: prevent path traversal)
-        if (!config.AllApps && !config.Apps.Contains(data.AppName, StringComparer.OrdinalIgnoreCase))
+        if (config.Apps.Count == 0 || !config.Apps.Contains(data.AppName, StringComparer.OrdinalIgnoreCase))
             return;
 
         var key = data.ReplacesId != 0 ? $"{data.AppName}-{data.ReplacesId}" : Guid.NewGuid().ToString();
@@ -288,6 +313,8 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     /// Attempts to read and validate a notification icon from a file path.
     /// Only accepts existing regular PNG files that meet the size constraints.
     /// Theme icon names, file:// URIs, symlinks, FIFOs, devices, and image_data hints are skipped.
+    /// The file is opened without blocking (O_NONBLOCK) and its type is checked on the open handle
+    /// (fstat + S_ISREG), so a FIFO or device path can never stall the worker or StopAsync.
     /// </summary>
     private static byte[]? TryReadIcon(string path)
     {
@@ -297,40 +324,71 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             return null;
         if (!Path.IsPathRooted(path))
             return null; // Theme icon name, not a file path
+        if (!OperatingSystem.IsLinux())
+            return null; // the listener is Linux-only; the flags/offsets below are the Linux ones
+
+        // Linux-only code path; the flags are the Linux ones.
+        const int O_RDONLY = 0x0, O_NONBLOCK = 0x800, O_NOFOLLOW = 0x20000, O_CLOEXEC = 0x80000;
+        var fd = NativeOpen(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0)
+            return null; // missing, symlink (ELOOP), permission denied, ...
 
         try
         {
-            var fileInfo = new FileInfo(path);
-            
-            // Must be a regular file (not symlink, device, FIFO, etc.)
-            if (!fileInfo.Exists || (fileInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+            // Regular files only, checked on the open handle: FIFOs, devices and sockets are rejected.
+            if (!NativeFstatIsRegularFile(fd))
                 return null;
-            
-            // Check size before opening: prevent OOM from huge files or /dev/zero
-            if (fileInfo.Length > NotificationIcon.MaxBytes)
-                return null;
-            
-            // Read with a size limit, outside any lock
+
+            // Read with a size cap, outside any lock; on a regular file O_NONBLOCK changes nothing.
             var maxRead = NotificationIcon.MaxBytes + 1;
-            using (var stream = File.OpenRead(path))
-            {
-                var bytes = new byte[maxRead];
-                var bytesRead = stream.Read(bytes, 0, maxRead);
-                if (bytesRead < bytes.Length)
-                {
-                    var trimmed = new byte[bytesRead];
-                    Array.Copy(bytes, trimmed, bytesRead);
-                    bytes = trimmed;
-                }
-                
-                // Validate it's a small PNG
-                return NotificationIcon.IsSmallPng(bytes) ? bytes : null;
-            }
+            using var stream = new FileStream(new SafeFileHandle(fd, ownsHandle: true), FileAccess.Read, maxRead);
+            fd = -1; // the SafeFileHandle owns the fd from here on
+            var bytes = new byte[maxRead];
+            var bytesRead = stream.Read(bytes, 0, maxRead);
+            if (bytesRead >= maxRead)
+                return null; // larger than the cap
+            var trimmed = new byte[bytesRead];
+            Array.Copy(bytes, trimmed, bytesRead);
+            return NotificationIcon.IsSmallPng(trimmed) ? trimmed : null;
         }
         catch
         {
             return null;
         }
+        finally
+        {
+            if (fd >= 0) NativeClose(fd);
+        }
+    }
+
+    // libc open/fstat/close: the icon path comes from a D-Bus Notify call, so the open must not block
+    // (a FIFO opened O_RDONLY blocks until a writer appears) and symlinks must not be followed.
+    [DllImport("libc", EntryPoint = "open", SetLastError = true)]
+    private static extern int NativeOpen([MarshalAs(UnmanagedType.LPUTF8Str)] string pathname, int flags);
+
+    [DllImport("libc", EntryPoint = "fstat", SetLastError = true)]
+    private static extern int NativeFstat(int fd, [Out] byte[] statBuf);
+
+    [DllImport("libc", EntryPoint = "close")]
+    private static extern int NativeClose(int fd);
+
+    private static bool NativeFstatIsRegularFile(int fd)
+    {
+        var buf = new byte[256];
+        if (NativeFstat(fd, buf) != 0)
+            return false;
+        // st_mode offset in struct stat: x86_64 = 24, aarch64 = 16 (glibc and musl agree on both).
+        // Unknown architectures fail closed: the icon is rejected, never misread.
+        var offset = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.X64 => 24,
+            Architecture.Arm64 => 16,
+            _ => -1
+        };
+        if (offset < 0)
+            return false;
+        const uint S_IFMT = 0xF000, S_IFREG = 0x8000;
+        return (BitConverter.ToUInt32(buf, offset) & S_IFMT) == S_IFREG;
     }
 
     /// <summary>Called when the listener ends.</summary>

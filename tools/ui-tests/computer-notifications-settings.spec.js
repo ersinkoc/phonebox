@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 const config = (computerNotifications) => ({
   display: { language: 'en', theme: 'default' },
   pages: [],
-  computerNotifications: { enabled: false, allApps: false, apps: [], titleOnly: false, ...computerNotifications },
+  computerNotifications: { enabled: false, apps: [], titleOnly: false, ...computerNotifications },
 });
 
 async function open(page, cfg, os) {
@@ -42,38 +42,32 @@ test('the card is shown on Linux and hidden elsewhere', async ({ page }) => {
   await expect(page.locator('#computerNotificationsCard')).toBeVisible();
   // Check defaults
   await expect(page.locator('[data-bind="computerNotifications.enabled"]')).not.toBeChecked();
-  await expect(page.locator('[data-bind="computerNotifications.allApps"]')).not.toBeChecked();
   await expect(page.locator('[data-bind="computerNotifications.titleOnly"]')).not.toBeChecked();
   await expect(page.locator('#computerNotificationsApps')).toHaveValue('');
 });
 
 test('sub-controls are disabled when the main switch is off', async ({ page }) => {
   await open(page, config({}), 'linux');
-  await expect(page.locator('#computerNotificationsAllApps')).toBeDisabled();
   await expect(page.locator('#computerNotificationsApps')).toBeDisabled();
   await expect(page.locator('#computerNotificationsTitleOnly')).toBeDisabled();
 
   // Turn on the main switch
   await page.locator('label.switch', { has: page.locator('[data-bind="computerNotifications.enabled"]') }).click();
   await expect(page.locator('[data-bind="computerNotifications.enabled"]')).toBeChecked();
-  await expect(page.locator('#computerNotificationsAllApps')).toBeEnabled();
   await expect(page.locator('#computerNotificationsApps')).toBeEnabled();
   await expect(page.locator('#computerNotificationsTitleOnly')).toBeEnabled();
 
   // Turn it back off
   await page.locator('label.switch', { has: page.locator('[data-bind="computerNotifications.enabled"]') }).click();
-  await expect(page.locator('#computerNotificationsAllApps')).toBeDisabled();
   await expect(page.locator('#computerNotificationsApps')).toBeDisabled();
   await expect(page.locator('#computerNotificationsTitleOnly')).toBeDisabled();
 });
 
 test('saved settings come back on', async ({ page }) => {
-  await open(page, config({ enabled: true, allApps: true, apps: ['Firefox', 'Thunderbird'], titleOnly: true }), 'linux');
+  await open(page, config({ enabled: true, apps: ['Firefox', 'Thunderbird'], titleOnly: true }), 'linux');
   await expect(page.locator('[data-bind="computerNotifications.enabled"]')).toBeChecked();
-  await expect(page.locator('[data-bind="computerNotifications.allApps"]')).toBeChecked();
   await expect(page.locator('[data-bind="computerNotifications.titleOnly"]')).toBeChecked();
   await expect(page.locator('#computerNotificationsApps')).toHaveValue('Firefox\nThunderbird');
-  await expect(page.locator('#computerNotificationsAllApps')).toBeEnabled();
   await expect(page.locator('#computerNotificationsApps')).toBeEnabled();
   await expect(page.locator('#computerNotificationsTitleOnly')).toBeEnabled();
 });
@@ -81,7 +75,6 @@ test('saved settings come back on', async ({ page }) => {
 test('saving posts the computerNotifications section', async ({ page }) => {
   await open(page, config({}), 'linux');
   await page.locator('label.switch', { has: page.locator('[data-bind="computerNotifications.enabled"]') }).click();
-  await page.locator('label.switch', { has: page.locator('[data-bind="computerNotifications.allApps"]') }).click();
   await page.locator('#computerNotificationsApps').fill('Chrome\nFirefox');
   await page.locator('#computerNotificationsTitleOnly').check();
 
@@ -91,7 +84,6 @@ test('saving posts the computerNotifications section', async ({ page }) => {
   const saved = await page.evaluate(() => window.__saveCalls[0]);
   expect(saved.computerNotifications).toEqual({
     enabled: true,
-    allApps: true,
     apps: ['Chrome', 'Firefox'],
     titleOnly: true,
   });

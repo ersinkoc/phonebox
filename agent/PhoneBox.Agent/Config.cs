@@ -785,15 +785,14 @@ public sealed class BridgeConfig
 public sealed class ComputerNotificationsConfig
 {
     /// <summary>Enable forwarding Linux system notifications to the panel.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Enabled { get; set; } = false;
-
-    /// <summary>Forward notifications from all apps (overrides <see cref="Apps"/>).</summary>
-    public bool AllApps { get; set; } = false;
 
     /// <summary>Allow-list of app names (exact, case-insensitive match), one per line, no wildcards. Empty by default.</summary>
     public List<string> Apps { get; set; } = [];
 
     /// <summary>Show only the title (app + summary), without the body text.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool TitleOnly { get; set; } = false;
 }
 
@@ -1475,17 +1474,13 @@ public sealed partial class ConfigStore(string path)
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.ComputerNotifications ??= new();
-        // Normalize computerNotifications: trim app names, cap at 100 chars, deduplicate (case-insensitive), cap list at 200
-        if (c.ComputerNotifications.Apps is not null)
-        {
-            c.ComputerNotifications.Apps = c.ComputerNotifications.Apps
-                .Select(a => (a ?? "").Trim())
-                .Where(a => a.Length > 0)
-                .Select(a => a.Length > 100 ? a[..100] : a)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Take(200)
-                .ToList();
-        }
+        // Normalize computerNotifications: trim app names, drop if > 100 chars, deduplicate (case-insensitive), cap list at 200
+        c.ComputerNotifications.Apps = (c.ComputerNotifications.Apps ?? [])
+            .Select(a => (a ?? "").Trim())
+            .Where(a => a.Length > 0 && a.Length <= 100)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);

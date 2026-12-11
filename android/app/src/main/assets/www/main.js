@@ -1860,6 +1860,7 @@ export function handleNotify(d) {
   D.notes.unshift(note);
   const result = [];
   let nonTransientCount = 0;
+  let transientCount = 0;
   for (const n of D.notes) {
     if (!n.transient) {
       if (nonTransientCount < 30) {
@@ -1867,7 +1868,10 @@ export function handleNotify(d) {
         nonTransientCount++;
       }
     } else {
-      result.push(n);
+      if (transientCount < 30) {
+        result.push(n);
+        transientCount++;
+      }
     }
   }
   D.notes = result;

@@ -107,45 +107,6 @@ public class DesktopNotificationsTests
         Assert.Null(result);
     }
 
-    [Fact]
-    public void ParseNotifyCallHandlesEscapedQuotesInTitle()
-    {
-        var lines = new List<string>
-        {
-            "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"TestApp\"",
-            "    uint32 0",
-            "    string \"\"",
-            "    string \"Title with \\\"quotes\\\"\"",
-            "    string \"Body\"",
-            "    array:byte[]",
-            "    dict:string:variant[]",
-            "    int32 -1"
-        };
-        var result = DesktopNotifications.ParseNotifyCall(lines);
-        Assert.NotNull(result);
-        Assert.Equal("Title with \"quotes\"", result.Summary);
-    }
-
-    [Fact]
-    public void ParseNotifyCallHandlesBackslashes()
-    {
-        var lines = new List<string>
-        {
-            "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"TestApp\"",
-            "    uint32 0",
-            "    string \"\"",
-            "    string \"Path with \\\\backslash\\\\\"",
-            "    string \"Body\"",
-            "    array:byte[]",
-            "    dict:string:variant[]",
-            "    int32 -1"
-        };
-        var result = DesktopNotifications.ParseNotifyCall(lines);
-        Assert.NotNull(result);
-        Assert.Equal("Path with \\backslash\\", result.Summary);
-    }
 
     [Fact]
     public void ParseNotifyCallHandlesPartialCall()
@@ -161,17 +122,19 @@ public class DesktopNotificationsTests
         Assert.Null(result);
     }
 
+
     [Fact]
-    public void UnescapeStringHandlesMixedEscapesCorrectly()
+    public void ParseNotifyCallHandlesQuotesInSummary()
     {
-        // Test via ParseNotifyCall: D-Bus monitor output "a\\\"b\\\\c" should parse to "a"b\c"
+        // dbus-monitor does not escape quotes in strings, so "Hello \"Sam\"" appears as string "Hello "Sam""
+        // The content between the first and last quote should be: Hello "Sam"
         var lines = new List<string>
         {
             "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
             "    string \"TestApp\"",
             "    uint32 0",
             "    string \"\"",
-            "    string \"a\\\"b\\\\c\"",
+            "    string \"Hello \"Sam\"\"",
             "    string \"Body\"",
             "    array:byte[]",
             "    dict:string:variant[]",
@@ -179,6 +142,29 @@ public class DesktopNotificationsTests
         };
         var result = DesktopNotifications.ParseNotifyCall(lines);
         Assert.NotNull(result);
-        Assert.Equal("a\"b\\c", result.Summary);
+        Assert.Equal("Hello \"Sam\"", result.Summary);
+    }
+
+    [Fact]
+    public void ParseNotifyCallHandlesNewlinesInBody()
+    {
+        // dbus-monitor prints strings raw: a literal newline in the body splits the argument
+        // over two physical lines, with the closing quote on the last one.
+        var lines = new List<string>
+        {
+            "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
+            "    string \"TestApp\"",
+            "    uint32 0",
+            "    string \"\"",
+            "    string \"Summary\"",
+            "    string \"Line1",
+            "Line2\"",
+            "    array:byte[]",
+            "    dict:string:variant[]",
+            "    int32 -1"
+        };
+        var result = DesktopNotifications.ParseNotifyCall(lines);
+        Assert.NotNull(result);
+        Assert.Equal("Line1\nLine2", result.Body);
     }
 }

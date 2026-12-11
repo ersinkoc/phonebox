@@ -22,6 +22,7 @@ internal sealed partial class DesktopNotifications : IDisposable
     private readonly Lock _gate = new();
     private IDisposable? _watcher;
     private long _endedAt = long.MinValue / 2;
+    private long _watcherGeneration = 0;
 
     /// <summary>
     /// Tries to create a D-Bus notifications listener on Linux. Returns null on non-Linux or when dbus-monitor is not available.
@@ -60,7 +61,9 @@ internal sealed partial class DesktopNotifications : IDisposable
             var now = Environment.TickCount64;
             if (_watcher is null && now - _endedAt >= RetryMs)
             {
-                _watcher = _listen(_onLine, _onEnded);
+                _watcherGeneration++;
+                var generation = _watcherGeneration;
+                _watcher = _listen(_onLine, () => OnWatcherEnded(generation));
                 return _watcher is not null;
             }
             return _watcher is not null;
@@ -80,10 +83,20 @@ internal sealed partial class DesktopNotifications : IDisposable
     /// <summary>Called when the watcher ends (by itself or because we stopped it).</summary>
     internal void OnWatcherEnded()
     {
+        OnWatcherEnded(_watcherGeneration);
+    }
+
+    /// <summary>Called when the watcher ends with a specific generation.</summary>
+    private void OnWatcherEnded(long generation)
+    {
         lock (_gate)
         {
-            _endedAt = Environment.TickCount64;
-            _watcher = null;
+            // Only apply if this callback is for the current watcher
+            if (generation == _watcherGeneration)
+            {
+                _endedAt = Environment.TickCount64;
+                _watcher = null;
+            }
         }
     }
 
@@ -134,6 +147,7 @@ internal sealed partial class DesktopNotifications : IDisposable
     /// Parses a set of dbus-monitor lines for a Notify call and returns the app_name, replaces_id, app_icon, summary, body.
     /// dbus-monitor outputs each argument on a separate line after the method call header.
     /// Notify signature: string app_name, uint32 replaces_id, string app_icon, string summary, string body, array:byte actions, dict:hint, int32 expire_timeout
+    /// dbus-monitor does NOT escape strings - a summary containing quotes appears as: string "Hello "Sam""
     /// </summary>
     /// <param name="lines">All lines of the Notify call (header + arguments).</param>
     public static NotificationData? ParseNotifyCall(IReadOnlyList<string> lines)
@@ -152,13 +166,26 @@ internal sealed partial class DesktopNotifications : IDisposable
 
         for (int i = 1; i < lines.Count; i++)
         {
-            var line = lines[i].Trim();
-            if (line.StartsWith("string \""))
+            var line = lines[i];
+            if (line.TrimStart().StartsWith("string \""))
             {
-                var match = StringArgument().Match(line);
-                if (match.Success) stringArgs.Add(UnescapeString(match.Groups[1].Value));
+                // dbus-monitor prints strings raw (no escaping): a value containing quotes arrives as
+                // string "Hello "Sam"", and a value with a literal newline spans several physical lines.
+                // Join the continuation lines until the closing quote, then read the content between the
+                // first and the last quote of the combined text.
+                var combined = line;
+                while (!combined.TrimEnd().EndsWith('"') && i + 1 < lines.Count)
+                {
+                    i++;
+                    combined += "\n" + lines[i];
+                }
+                var content = ExtractStringContent(combined.Trim());
+                if (content != null)
+                {
+                    stringArgs.Add(content);
+                }
             }
-            else if (line.StartsWith("uint32 "))
+            else if (line.TrimStart().StartsWith("uint32 "))
             {
                 var match = UInt32Value().Match(line);
                 if (match.Success && uint.TryParse(match.Groups[1].Value, out var id))
@@ -173,20 +200,17 @@ internal sealed partial class DesktopNotifications : IDisposable
         return new NotificationData(stringArgs[0], replacesId, stringArgs[1], stringArgs[2], stringArgs[3]);
     }
 
-    /// <summary>Unescapes D-Bus string escapes: \\\\ -> \ and \\" -> ".</summary>
-    private static string UnescapeString(string value)
+    /// <summary>Extracts the raw string content from a dbus-monitor string line.
+    /// dbus-monitor does not escape strings, so the value is everything between the first "
+    /// and the last " of the (possibly multi-line) text.</summary>
+    private static string? ExtractStringContent(string line)
     {
-        // Use placeholder approach to handle \\ before \"
-        // First replace \\ with a placeholder, then \", then restore \ from placeholder
-        const char placeholder = '\x0001';
-        var temp = value.Replace("\\\\", placeholder.ToString());
-        temp = temp.Replace("\\\"", "\"");
-        temp = temp.Replace(placeholder.ToString(), "\\");
-        return temp;
+        int start = line.IndexOf('"');
+        if (start < 0) return null;
+        int end = line.LastIndexOf('"');
+        if (end <= start) return null;
+        return line.Substring(start + 1, end - start - 1);
     }
-
-    [GeneratedRegex("""^\s*string \"((?:[^\"\\]|\\.)*)"\s*$""")]
-    private static partial Regex StringArgument();
 
     [GeneratedRegex("""uint32\s+(\d+)""")]
     private static partial Regex UInt32Value();

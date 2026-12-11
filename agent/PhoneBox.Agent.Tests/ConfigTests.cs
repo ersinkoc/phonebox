@@ -923,7 +923,6 @@ public class ConfigTests
     {
         var config = Load("{}");
         Assert.False(config.ComputerNotifications.Enabled);
-        Assert.False(config.ComputerNotifications.AllApps);
         Assert.Empty(config.ComputerNotifications.Apps);
         Assert.False(config.ComputerNotifications.TitleOnly);
     }
@@ -933,7 +932,6 @@ public class ConfigTests
     {
         var config = Load("""{"computerNotifications": null}""");
         Assert.False(config.ComputerNotifications.Enabled);
-        Assert.False(config.ComputerNotifications.AllApps);
         Assert.Empty(config.ComputerNotifications.Apps);
         Assert.False(config.ComputerNotifications.TitleOnly);
     }
@@ -949,14 +947,13 @@ public class ConfigTests
     }
 
     [Fact]
-    public void ComputerNotificationsAppsAreCappedAt100Chars()
+    public void ComputerNotificationsAppsOver100CharsAreDropped()
     {
         var longName = new string('A', 150);
-        var json = "{\"computerNotifications\": {\"apps\": [\"" + longName + "\"]}}";
+        var json = "{\"computerNotifications\": {\"apps\": [\"" + longName + "\", \"ValidApp\"]}}";
         var config = Load(json);
         Assert.Single(config.ComputerNotifications.Apps);
-        Assert.Equal(100, config.ComputerNotifications.Apps[0].Length);
-        Assert.Equal(new string('A', 100), config.ComputerNotifications.Apps[0]);
+        Assert.Equal("ValidApp", config.ComputerNotifications.Apps[0]);
     }
 
     [Fact]
@@ -980,9 +977,32 @@ public class ConfigTests
     }
 
     [Fact]
+    public void ComputerNotificationsNullAppsListIsTreatedAsEmpty()
+    {
+        var config = Load("""{"computerNotifications": {"apps": null}}""");
+        Assert.Empty(config.ComputerNotifications.Apps);
+    }
+
+    [Fact]
+    public void ComputerNotificationsNullSwitchesReadAsDisabledWithoutBreakingTheFile()
+    {
+        // A hand-edited null must not make deserialization reject the whole config (which would keep
+        // the previous, possibly enabled, configuration active).
+        var off = Load("""{"computerNotifications": {"enabled": null, "titleOnly": null}, "lan": {"port": 9000}}""");
+        Assert.False(off.ComputerNotifications.Enabled);
+        Assert.False(off.ComputerNotifications.TitleOnly);
+        Assert.Equal(9000, off.Lan.Port); // the rest of the file still loads
+
+        var stillOn = Load("""{"computerNotifications": {"enabled": true, "titleOnly": null, "apps": ["App"]}}""");
+        Assert.True(stillOn.ComputerNotifications.Enabled); // enabled survives, titleOnly falls back to false
+        Assert.False(stillOn.ComputerNotifications.TitleOnly);
+        Assert.Equal(["App"], stillOn.ComputerNotifications.Apps);
+    }
+
+    [Fact]
     public void ComputerNotificationsSectionAbsentFromPublicConfig()
     {
-        var config = Load("""{"computerNotifications": {"enabled": true, "allApps": true, "apps": ["test"], "titleOnly": true}}""");
+        var config = Load("""{"computerNotifications": {"enabled": true, "apps": ["test"], "titleOnly": true}}""");
         var publicConfig = JsonSerializer.SerializeToElement(config.ToPublic(), ConfigStore.WriteOpts);
         Assert.False(publicConfig.TryGetProperty("computerNotifications", out _));
     }

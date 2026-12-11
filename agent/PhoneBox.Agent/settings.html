@@ -1216,8 +1216,6 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.computerNotifications.title">Computer system notifications</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.computerNotifications.hint">Mirror the Linux desktop notifications from the applications you choose. The notifications are sent only to your paired phone over the PhoneBox link, shown for the session, and never stored on the phone. Turn on the switch below, then add the applications you want in the allow-list (one app name per line, exact match, case-insensitive).</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="computerNotifications.enabled" aria-labelledby="computerNotificationsLabel"><span></span></label> <span id="computerNotificationsLabel" data-i18n="s.computerNotifications.enable">Mirror notifications from this computer</span></div>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" id="computerNotificationsAllApps" data-bind="computerNotifications.allApps" aria-labelledby="computerNotificationsAllAppsLabel"><span></span></label> <span id="computerNotificationsAllAppsLabel" data-i18n="s.computerNotifications.allApps">All applications</span></div>
-        <p class="hint" style="margin:0 0 12px;font-size:13px;color:var(--warn)" data-i18n="s.computerNotifications.allAppsWarning">Allowing all applications lets every app on this computer send its notifications to your phone. Use the allow-list below to restrict which apps can send notifications.</p>
         <div class="field" style="margin-bottom:12px"><label data-i18n="s.computerNotifications.apps" for="computerNotificationsApps">Allow-list (app names, one per line)</label><textarea id="computerNotificationsApps" data-bind="computerNotifications.apps" data-type="lines" placeholder="e.g. Firefox, Thunderbird" spellcheck="false"></textarea></div>
         <div class="row" style="margin-bottom:8px"><label class="check"><input type="checkbox" id="computerNotificationsTitleOnly" data-bind="computerNotifications.titleOnly"> <span data-i18n="s.computerNotifications.titleOnly">Title only (no message body)</span></label></div>
       </div>
@@ -4840,7 +4838,6 @@ function renderBridge() {
 // computer notifications: sub-controls are disabled when the main switch is off
 function renderComputerNotifications() {
   const on = !!(cfg.computerNotifications && cfg.computerNotifications.enabled);
-  $('computerNotificationsAllApps').disabled = !on;
   $('computerNotificationsApps').disabled = !on;
   $('computerNotificationsTitleOnly').disabled = !on;
 }

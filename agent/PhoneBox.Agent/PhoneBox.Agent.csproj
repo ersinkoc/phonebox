@@ -38,7 +38,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
-    <Compile Remove="Unix/**" />
+    <Compile Remove="Unix/**;ComputerNotifications.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">

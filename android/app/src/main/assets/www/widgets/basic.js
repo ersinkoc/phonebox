@@ -2472,7 +2472,7 @@ W.inbox = {
   create(box) {
     const list = h('div', 'inbox');
     const clear = h('button', 'mini-btn', tp('Clear'));
-    clear.addEventListener('click', () => { haptic(); D.notes = D.notes.filter((n) => n.transient); store.set('notes', []); emit('notes'); });
+    clear.addEventListener('click', () => { haptic(); D.notes = []; store.set('notes', []); emit('notes'); });
     box.append(h('div', 'w-title', en('Notifications'), clear), list);
     let shown = '';
     return {

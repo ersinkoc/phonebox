@@ -60,7 +60,7 @@ test('a computer-origin notification is shown but not stored', async ({ page }) 
   expect(stored[0].transient).toBeUndefined();
 });
 
-test('clearing the inbox removes only non-transient notifications from storage', async ({ page }) => {
+test('clearing the inbox removes all notifications including transient ones', async ({ page }) => {
   await openPanel(page, [{ type: 'inbox' }]);
 
   // Add a normal notification
@@ -78,11 +78,11 @@ test('clearing the inbox removes only non-transient notifications from storage',
   const clearBtn = page.locator('.w-inbox .mini-btn');
   await clearBtn.click();
 
-  // Only transient (computer) notification should remain in D.notes
+  // All notifications should be removed from D.notes
   await expect.poll(async () => page.evaluate(async () => {
     const main = await import('/panel/main.js');
-    return main.D.notes.map((n) => ({ title: n.title, transient: n.transient }));
-  })).toEqual([{ title: 'Computer', transient: true }]);
+    return main.D.notes.length;
+  })).toBe(0);
 
   // Storage should be empty (all non-transient notes cleared)
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('notes') || '[]'))).toEqual([]);
@@ -145,14 +145,19 @@ test('persisted notes are not evicted by computer notifications', async ({ page 
     return main.D.notes.map(n => ({ title: n.title, transient: n.transient }));
   });
   
-  // Should have up to 30 non-transient notes
+  // All 26 persisted notes should be in memory (not evicted by transient cap)
   const persistedInMemory = inMemoryNotes.filter(n => !n.transient);
-  expect(persistedInMemory.length).toBeLessThanOrEqual(30);
+  expect(persistedInMemory.length).toBe(26);
+  
+  // Verify all persisted note titles are present
+  const expectedPersistedTitles = Array.from({ length: 25 }, (_, i) => `Persisted ${i}`).concat(['Important Persisted']);
+  const actualPersistedTitles = persistedInMemory.map(n => n.title).sort();
+  expect(actualPersistedTitles).toEqual(expectedPersistedTitles.sort());
   
   // The important note should be in memory
   expect(persistedInMemory.find(n => n.title === 'Important Persisted')).toBeDefined();
   
-  // Computer notifications should be in memory (transient)
+  // Computer notifications should be in memory (transient, capped at 30)
   const transientInMemory = inMemoryNotes.filter(n => n.transient);
   expect(transientInMemory.length).toBe(10);
 });

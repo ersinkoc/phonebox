@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PhoneBox.Agent;
@@ -29,7 +30,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void WithEmptyAllowList_DoesNotForwardNotifications()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": false, \"apps\": []}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true,  \"apps\": []}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -63,7 +64,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void WithAppInAllowList_ForwardsNotification()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": false, \"apps\": [\"TestApp\"]}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true,  \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -103,7 +104,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void WithCaseInsensitiveAllowList_ForwardsNotification()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": false, \"apps\": [\"testapp\"]}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true,  \"apps\": [\"testapp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -135,45 +136,12 @@ public class ComputerNotificationsTests
         Assert.Equal("TestApp", data.GetProperty("app").GetString());
     }
 
-    [Fact]
-    public void WithAllAppsTrue_ForwardsAllNotifications()
-    {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true, \"apps\": []}}";
-        var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
-        File.WriteAllText(configPath, configText);
-        var config = new ConfigStore(configPath);
-        var pushPath = Path.Combine(Path.GetTempPath(), $"phonebox-push-{Guid.NewGuid():N}.json");
-        var push = new PushStore(new MockLogger<PushStore>(), pushPath);
 
-        var cn = new ComputerNotifications(config, push, _logMock);
-
-        var lines = new[]
-        {
-            "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"AnyApp\"",
-            "    uint32 0",
-            "    string \"\"",
-            "    string \"Title\"",
-            "    string \"Body\"",
-            "    array:byte[]",
-            "    dict:string:variant[]",
-            "    int32 -1"
-        };
-        foreach (var line in lines) cn.OnDbusLine(line);
-
-        cn.GetType().GetMethod("ProcessQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.Invoke(cn, null);
-        
-        var events = push.Since(0);
-        Assert.Single(events);
-        var data = events[0].Data!.Value;
-        Assert.Equal("Title", data.GetProperty("title").GetString());
-        Assert.Equal("AnyApp", data.GetProperty("app").GetString());
-    }
 
     [Fact]
     public void TitleOnlyMode_SendsEmptyText()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true, \"titleOnly\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true,  \"titleOnly\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -185,7 +153,7 @@ public class ComputerNotificationsTests
         var lines = new[]
         {
             "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"App\"",
+            "    string \"TestApp\"",
             "    uint32 0",
             "    string \"\"",
             "    string \"Title\"",
@@ -208,7 +176,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void LongTextIsCapped()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -221,7 +189,7 @@ public class ComputerNotificationsTests
         var lines = new[]
         {
             "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"App\"",
+            "    string \"TestApp\"",
             "    uint32 0",
             "    string \"\"",
             "    string \"Title\"",
@@ -243,7 +211,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void NotificationEmittedWithComputerSource()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -255,7 +223,7 @@ public class ComputerNotificationsTests
         var lines = new[]
         {
             "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"App\"",
+            "    string \"TestApp\"",
             "    uint32 0",
             "    string \"\"",
             "    string \"Title\"",
@@ -277,7 +245,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void ReplacesIdNonZero_GeneratesDedupKey()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -290,7 +258,7 @@ public class ComputerNotificationsTests
         var lines1 = new[]
         {
             "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"App\"",
+            "    string \"TestApp\"",
             "    uint32 1",
             "    string \"\"",
             "    string \"Title\"",
@@ -305,7 +273,7 @@ public class ComputerNotificationsTests
         var lines2 = new[]
         {
             "method call time=124.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=124 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"App\"",
+            "    string \"TestApp\"",
             "    uint32 1",
             "    string \"\"",
             "    string \"Title2\"",
@@ -327,7 +295,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void BurstLimit_QueuesSummaryAfterLimit()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -342,7 +310,7 @@ public class ComputerNotificationsTests
             var lines = new[]
             {
                 "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=" + i + " path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-                "    string \"App\"",
+                "    string \"TestApp\"",
                 "    uint32 0",
                 "    string \"\"",
                 "    string \"Title" + i + "\"",
@@ -365,7 +333,7 @@ public class ComputerNotificationsTests
     public void NothingLogged_ExceptCountsAndErrorTypes()
     {
         // This test verifies that notification text is not logged
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, }}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -380,7 +348,7 @@ public class ComputerNotificationsTests
         var lines = new[]
         {
             "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
-            "    string \"App\"",
+            "    string \"TestApp\"",
             "    uint32 0",
             "    string \"\"",
             $"    string \"{secretTitle}\"",
@@ -406,7 +374,7 @@ public class ComputerNotificationsTests
     public void AppNotInAllowList_IconFileNeverOpened()
     {
         // Test that icon file is never opened for apps not in allow-list
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": false, \"apps\": [\"AllowedApp\"]}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true,  \"apps\": [\"AllowedApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -444,7 +412,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void OversizedIconFile_Rejected()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -496,7 +464,7 @@ public class ComputerNotificationsTests
             return;
         }
 
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -521,12 +489,12 @@ public class ComputerNotificationsTests
             }
             try
             {
-                File.CreateSymbolicLink(realIconPath, symlinkPath);
+                File.CreateSymbolicLink(symlinkPath, realIconPath);
             }
             catch
             {
                 // Can't create symlink on this system (permissions, etc.)
-                return;
+                throw;
             }
 
             // Send notification with symlink icon path
@@ -565,7 +533,7 @@ public class ComputerNotificationsTests
     [Fact]
     public void ValidSmallPngIcon_IconPresent()
     {
-        var configText = "{\"computerNotifications\": {\"enabled\": true, \"allApps\": true}}";
+        var configText = "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"TestApp\"]}}";
         var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
         File.WriteAllText(configPath, configText);
         var config = new ConfigStore(configPath);
@@ -609,6 +577,32 @@ public class ComputerNotificationsTests
         // Cleanup
         try { File.Delete(iconPath); } catch { }
     }
+
+    [Fact]
+    public void FifoIconPath_IsRejectedWithoutBlocking()
+    {
+        if (!OperatingSystem.IsLinux()) return; // FIFO + the Linux-only open path
+
+        var fifoPath = Path.Combine(Path.GetTempPath(), $"phonebox-fifo-{Guid.NewGuid():N}");
+        Assert.Equal(0, mkfifo(fifoPath, 0x1a4)); // 0644
+        try
+        {
+            var method = typeof(ComputerNotifications).GetMethod("TryReadIcon",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(method);
+            // A plain File.OpenRead on a FIFO blocks until a writer appears; TryReadIcon must not.
+            var task = Task.Run(() => method!.Invoke(null, new object[] { fifoPath }));
+            Assert.True(task.Wait(TimeSpan.FromSeconds(5)), "TryReadIcon blocked on a FIFO");
+            Assert.Null(task.Result);
+        }
+        finally
+        {
+            try { File.Delete(fifoPath); } catch { }
+        }
+    }
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int mkfifo(string path, uint mode);
 
     private static byte[] CreateSmallPng()
     {

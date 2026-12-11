@@ -362,15 +362,16 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   screen, and removing the widget or turning its page off turns it off. On Linux it reads the default output's monitor with `parec` (PipeWire only, never a
   microphone: the capture is never moved or first linked to another source), and KDE Plasma's tray shows it as
   microphone use while it runs; with the switch off nothing is read.
-- **Linux system notifications on the panel** (Settings › Computer notifications, Linux only; off by default): when on, the agent listens to
+- **Linux system notifications on the panel** (Settings › Computer notifications, Linux only; off by default): when on and the allow-list is non-empty, the agent listens to
   `org.freedesktop.Notifications.Notify` calls on the D-Bus session bus for apps on the allow-list (empty by default;
-  matching is exact and case-insensitive on the app name, one per line, no wildcards), or for all apps when **All apps** is on.
-  The notification's title, text and app name are sent only to paired phones over USB or the paired Wi-Fi link, marked
+  matching is exact and case-insensitive on the app name, one per line, no wildcards). While the listener runs, the monitor sees every
+  `Notify` call on the session bus; notifications from apps not on the allow-list are discarded in memory, never stored and never sent.
+  The notification's title, text, app name and the bytes of a small PNG icon (if present) are sent only to paired phones over USB or the paired Wi-Fi link, marked
   as coming from the computer. The agent never stores the title or text in a file or in its log; the log keeps only counts
   and error types. The phone shows them for the session only and never persists them. The **Title only** switch omits
   the body text entirely, and burst limiting caps each app to 10 notifications every 10 seconds (with a summary for held
   ones). To stop reading notifications, turn the switch off or remove all apps from the allow-list; without the switch on
-  nothing is read at all.
+  or with an empty allow-list, nothing is read at all.
 - **Mouse control for the Trackpad widget**: touches and scroll gestures from the Android or iOS app are sent directly
   to the agent on your computer (over USB or pinned-TLS Wi-Fi) to control the cursor and scroll. No mouse or gesture data is ever
   recorded, stored or sent outside your local connection. It is active only while an enabled page contains the Trackpad

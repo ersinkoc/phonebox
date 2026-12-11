@@ -28,10 +28,9 @@
   // one-time code from a message on the clipboard.
   "bridge": { "clipboard": false, "notifications": false, "copyCodes": false },
   // Linux system notifications forwarded to the panel (off by default). Text is held in memory only and never logged;
-  // it is shown on paired phones only and never persisted on them. "allApps" forwards notifications from all apps;
-  // "apps" is an allow-list (exact, case-insensitive match, one per line, no wildcards) used when "allApps" is off;
+  // it is shown on paired phones only and never persisted on them. "apps" is an allow-list (exact, case-insensitive match, one per line, no wildcards);
   // "titleOnly" shows only the title, without the body text.
-  "computerNotifications": { "enabled": false, "allApps": false, "apps": [], "titleOnly": false },
+  "computerNotifications": { "enabled": false, "apps": [], "titleOnly": false },
 
   // Ping target for the ping metric and the "ping high" rule, every 5 s (empty = off)
   "ping": { "host": "1.1.1.1", "adapters": [] },
