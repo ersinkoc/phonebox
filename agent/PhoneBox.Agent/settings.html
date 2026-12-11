@@ -1237,10 +1237,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="commandCode.sessions" aria-labelledby="commandCodeSessionsLabel"><span></span></label> <span id="commandCodeSessionsLabel" data-i18n="s.commandCode.sessions">Show Command Code sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="commandCode.shareSessionTitles"> <span data-i18n="s.commandCode.shareSessionTitles">Show Command Code session titles on the phone (Command Code writes a title for each session)</span></label>
       <div class="card" data-status="hermes.sessions" data-area="ai">
-        <h3 data-i18n="s.hermes.title">Hermes sessions</h3>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.hermes.hint">Show recent Hermes Agent sessions on the AI sessions widget (off by default). Hermes keeps its sessions in SQLite stores opened read-only while this is on: $HERMES_HOME/state.db (%LOCALAPPDATA%\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Only session metadata and token counters are kept; messages, prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <h3 data-i18n="s.hermes.title">Hermes</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.hermes.hint">Show Hermes Agent on the phone (off by default). The agent reads Hermes' local SQLite stores read-only while a switch here is on: session metadata and token counters for the AI sessions widget, and per-profile state plus the kanban board for the Office widget. Stores: $HERMES_HOME/state.db (%LOCALAPPDATA%\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Messages, prompts, replies, tool arguments and task bodies are never read, stored or sent.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="hermes.sessions" aria-labelledby="hermesSessionsLabel"><span></span></label> <span id="hermesSessionsLabel" data-i18n="s.hermes.sessions">Show Hermes sessions</span></div>
-        <label class="check"><input type="checkbox" data-bind="hermes.shareSessionTitles"> <span data-i18n="s.hermes.shareSessionTitles">Show Hermes session titles on the phone (Hermes writes a title for each session)</span></label>
+        <label class="check" style="margin-bottom:14px"><input type="checkbox" data-bind="hermes.shareSessionTitles"> <span data-i18n="s.hermes.shareSessionTitles">Show Hermes session titles on the phone (Hermes writes a title for each session)</span></label>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="hermes.office" aria-labelledby="hermesOfficeLabel"><span></span></label> <span id="hermesOfficeLabel" data-i18n="s.hermes.office">Show the Hermes Office (agents and kanban)</span></div>
+        <label class="check"><input type="checkbox" data-bind="hermes.shareTaskTitles"> <span data-i18n="s.hermes.shareTaskTitles">Show kanban task titles on the phone (off by default; counts are shown either way)</span></label>
+        <div class="field" style="margin-top:8px"><label for="hermesTaskLimit" data-i18n="s.hermes.taskLimit">Kanban tasks per board (1-200)</label><input id="hermesTaskLimit" type="number" min="1" max="200" data-bind="hermes.taskLimit" data-type="int"></div>
       </div>
 
       <div class="card" data-status="cline.sessions" data-area="ai">
@@ -1539,6 +1542,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
+<script src="../panel/locale-zz-hermes.js"></script>
 <script src="../panel/locale-zz-spectrum-source.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
 <script src="../panel/locale-zz-ghnotes.js"></script>

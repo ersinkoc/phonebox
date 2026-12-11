@@ -27,7 +27,7 @@
     ['screenoff', 'Screen Off', '🌙', '#8b5cf6'], ['lock', 'Lock', '🔒', '#ef4444'], ['settings', 'Settings', '⚙️', '#94a3b8'],
   ].map(([id, label, icon, color]) => ({ id, label, icon, color, cmd: id === 'mute' ? 'builtin:mute' : 'demo', args: null, toggle: false }));
   const PAGES = ['home', 'dashboard', 'ai', 'work', 'system', 'procs', 'deck', 'music', 'status', 'ambient', 'world', 'daily', 'markets', 'feeds', 'focus', 'calm', 'clock', 'automation', 'planner', 'nightstand', 'weekend', 'focuswork',
-    'codexbar', 'devops', 'audio-deck', 'stream-deck', 'meeting-deck', 'development-deck', 'music-deck', 'system-deck', 'desktop', 'music-visualizer'];
+    'codexbar', 'devops', 'audio-deck', 'stream-deck', 'meeting-deck', 'development-deck', 'music-deck', 'system-deck', 'desktop', 'music-visualizer', 'hermes'];
 
   let catalog = null;
   async function loadCatalog() {
@@ -76,6 +76,7 @@
       updates: { auto: true, repo: 'ersinkoc/phonebox' },
       claude: { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false },
       antigravity: { sessions: false, shareSessionTitles: false },
+       hermes: { sessions: false, shareSessionTitles: false, office: true, shareTaskTitles: true },
       opencode: { phoneApprovals: false, sessions: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false },
       pages: PAGES.filter((id) => byId[id]).map((id) => {
         const t = byId[id], seen = {};
@@ -499,7 +500,8 @@
     const wb = (i, name, status, mins, outcome = null, stale = false) => ({ ...s(i, 'workbuddy', name, status, mins),
       outcome, heartbeat: n - (stale ? 120e3 : 15e3), recent: !stale });
     return {
-      sessions: [s(1, 'claude', 'api-gateway', 'busy', 4), s(2, 'claude', 'docs-site', 'waiting', 2, 'approve a file edit'), s(3, 'codex', 'mobile-app', 'busy', 11),
+      sessions: [{ ...s(15, 'hermes', 'e-commerce', 'idle', 2), project: 'E-commerce Project', title: 'Chat Yahpos!', model: 'upstage/solar-mini-4-5:free', totalTokens: 21561653, inputTokens: 20683275, outputTokens: 878378, cachedInputTokens: 411855616, reasoningTokens: 514807 },
+        s(1, 'claude', 'api-gateway', 'busy', 4), s(2, 'claude', 'docs-site', 'waiting', 2, 'approve a file edit'), s(3, 'codex', 'mobile-app', 'busy', 11),
         s(4, 'claude', 'infra', 'shell', 1), s(5, 'claude', 'blog-engine', 'idle', 38), s(6, 'codex', 'data-pipeline', 'idle', 74), s(7, 'claude', 'design-system', 'idle', 125),
         s(8, 'cursor', 'phonebox', 'busy', 3), s(9, 'cursor', 'fueltrack', 'idle', 1), s(10, 'antigravity', 'phonebox', 'busy', 2), s(11, 'grok', 'desk-widget', 'busy', 6),
         wb(12, 'workbuddy-host', 'completed', 5, 'completed'), wb(13, 'night-build', 'failed', 22, 'failed'),
@@ -516,7 +518,21 @@
           { repo: 'acme/cli', title: 'Crash when the config file is empty', type: 'Issue', reason: 'mention', number: 61, updated: n - 3 * 3600e3 }] },
       // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults),
       // plus the usage aggregates the details panel draws (showUsage on: today, this month, the busiest models)
-      workbuddy: { installed: false, approvals: false, sessions: true, usage: {
+         hermes: { online: true, titles: true, agents: [
+         { name: 'arquitecto', status: 'idle', tokens: 412000, cost: 1.24, sessions: 12, lastActive: now() - 3 * 3600e3, model: 'upstage/solar-mini-4-5:free' },
+         { name: 'backend', status: 'busy', tokens: 187000, cost: 0.52, sessions: 5, lastActive: now() - 40e3, model: 'upstage/solar-mini-4-5:free' },
+         { name: 'frontend', status: 'idle', tokens: 96000, cost: 0.28, sessions: 3, lastActive: now() - 12 * 3600e3, model: 'upstage/solar-mini-4-5:free' },
+         { name: 'qa', status: 'offline', tokens: 12000, cost: 0.03, sessions: 1, lastActive: now() - 5 * 86400e3, model: null },
+         { name: 'docs', status: 'idle', tokens: 54000, cost: 0.15, sessions: 2, lastActive: now() - 26 * 3600e3, model: 'upstage/solar-mini-4-5:free' },
+       ], boards: [{ slug: 'yahpos', name: 'YAHPOS E-commerce', icon: '☿', color: '#a78bfa', counts: { todo: 25, blocked: 35, done: 188 }, tasks: [
+         { id: 't1', status: 'blocked', title: 'Fix checkout race condition', assignee: 'backend', priority: 3 },
+         { id: 't2', status: 'blocked', title: 'Update payment provider SDK', assignee: 'backend', priority: 2 },
+         { id: 't3', status: 'todo', title: 'Add product search filters', assignee: 'frontend', priority: 2 },
+         { id: 't4', status: 'todo', title: 'Write API documentation', assignee: 'docs', priority: 1 },
+         { id: 't5', status: 'done', title: 'Set up CI pipeline', assignee: 'infra', priority: 2 },
+         { id: 't6', status: 'done', title: 'Design system tokens', assignee: 'frontend', priority: 1 },
+       ] }] },
+       workbuddy: { installed: false, approvals: false, sessions: true, usage: {
         today: { calls: 876, tokens: 100371128, credit: 2.5 },
         month: { calls: 12854, tokens: 1204823119, credit: 28.4 },
         models: [

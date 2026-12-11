@@ -48,6 +48,27 @@ public sealed partial class SessionMonitor
     }
 
     /// <summary>
+    /// A read-only handle on a Hermes SQLite store, shared by the sessions and the office readers. The store belongs to
+    /// Hermes: this handle must never write, migrate or checkpoint it.
+    /// </summary>
+    internal static SqliteConnection OpenHermesStore(string db, int timeoutSeconds = 5)
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = db,
+            Mode = SqliteOpenMode.ReadOnly,
+            Cache = SqliteCacheMode.Private,
+            Pooling = false,
+            DefaultTimeout = timeoutSeconds,
+        }.ToString());
+        connection.Open();
+        using var readOnly = connection.CreateCommand();
+        readOnly.CommandText = "PRAGMA query_only = 1;";
+        readOnly.ExecuteNonQuery();
+        return connection;
+    }
+
+    /// <summary>
     /// Recent Hermes Agent sessions, read read-only from its SQLite store. Only the session row and its token counters
     /// leave the database: message text, system prompts and tool payloads are never selected, and the title is only
     /// selected while Settings › General › "Show Hermes session titles" is on. Hermes keeps the store at
@@ -73,23 +94,7 @@ public sealed partial class SessionMonitor
 
     private IEnumerable<AgentSession> ReadHermesDatabase(string db, double cutoffSeconds, long now, bool titles)
     {
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = db,
-            Mode = SqliteOpenMode.ReadOnly,
-            Cache = SqliteCacheMode.Private,
-            Pooling = false,
-            DefaultTimeout = 5,
-        }.ToString();
-
-        using var connection = new SqliteConnection(connectionString);
-        connection.Open();
-        using (var readOnly = connection.CreateCommand())
-        {
-            // the store belongs to Hermes: this handle must never write, migrate or checkpoint it
-            readOnly.CommandText = "PRAGMA query_only = 1;";
-            readOnly.ExecuteNonQuery();
-        }
+        using var connection = OpenHermesStore(db);
 
         using var command = connection.CreateCommand();
         command.CommandText = $"""

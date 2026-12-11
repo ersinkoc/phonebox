@@ -58,7 +58,7 @@ output port. Missing integrations display their setup state. See the [setup and 
 
 ## Pages & templates
 
-Every page is a 12 × 6 grid. Start a page from one of the 32 templates (or from scratch) and change anything.
+Every page is a 12 × 6 grid. Start a page from one of the 33 templates (or from scratch) and change anything.
 
 | | |
 |---|---|
@@ -948,6 +948,16 @@ whether it is running are read and sent to the phone — the id is what the pane
 messages, system prompts, tool payloads and titles (unless **Show Hermes session titles on the phone** is also on)
 are never selected or sent. Scheduled, delegated and machine-written chats (cron, kanban, subagent, webhook, push,
 tool and one-shot sources), archived sessions and subagent children are left out.
+
+The Hermes office widget (opt-in: **Settings › General › Hermes office**, off by default) brings Hermes Desktop's
+[office-3d](https://hermesagent.com/marketplace/office-3d) idea to the phone: each Hermes profile reads as an agent that
+is busy while its last session activity is under 90 seconds old, idle while it is under a day old, and offline after
+that, with its token and cost totals, session count, last activity and latest model. Underneath sit the kanban boards in
+`$HERMES_HOME/kanban/boards`: per-column task counts, and task titles only while **Show kanban task titles on the
+phone** is also on. It reads what the plugin reads — the gateway's `gateway_state.json` for liveness and each profile's
+`state.db` for the aggregates — directly, so the plugin itself does not have to be installed, and it keeps the same
+boundary: counts, sums and maxima, board metadata and the task's own id, status, assignee and priority; never messages,
+prompts, replies, attachments or task bodies.
 
 Cline sessions (opt-in: **Settings › General › Cline sessions**, off by default) show recent local Cline
 sessions from `~/.cline/data/sessions` (or `CLINE_SESSION_DATA_DIR`): the model, the status, the times and the

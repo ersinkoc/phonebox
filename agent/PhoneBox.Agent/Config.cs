@@ -796,6 +796,19 @@ public sealed class HermesConfig
     /// stays off the phone until you turn it on, like Pi's and Vibe's.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
+    /// <summary>Read the Hermes office for the office widget: one row per profile (state, tokens, cost) and the
+    /// kanban boards under the Hermes home. Read read-only, and nothing is read while it is off (off by default,
+    /// like the sessions).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Office { get; set; }
+    /// <summary>Show kanban task titles on the phone. A task title is a sentence someone wrote about their work, so
+    /// it stays off the phone until this is on; the board's counts travel either way. Off by default.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareTaskTitles { get; set; }
+    /// <summary>Maximum kanban tasks sent per board (1-200). Higher values send more data to the phone; off-by-default-ish
+    /// small cap keeps a big board from flooding a panel. Defaults to 24.</summary>
+    [JsonConverter(typeof(HermesTaskLimitJsonConverter))]
+    public int TaskLimit { get; set; } = 24;
 }
 
 public sealed class ClineConfig
@@ -2278,6 +2291,20 @@ internal sealed class CustomFontWeightsJsonConverter : JsonConverter<CustomFontW
         if (value.Bold is { } b) writer.WriteNumber("bold", b); else writer.WriteNull("bold");
         writer.WriteEndObject();
     }
+}
+
+/// <summary>Reads the Hermes kanban task cap (1-200); a malformed value falls back to 24.</summary>
+internal sealed class HermesTaskLimitJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return (int)Math.Clamp(Math.Round(d), 1, 200);
+        reader.Skip();
+        return 24;
+    }
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
 /// <summary>A hand-edited "hermes" that is not an object (a number, a string, null) reads as the defaults; the rest of the file still loads.</summary>

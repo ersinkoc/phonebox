@@ -53,7 +53,7 @@
   // Command Code sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
   "commandCode": { "sessions": false, "shareSessionTitles": false },
   // Hermes Agent sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's Hermes-written title
-  "hermes": { "sessions": false, "shareSessionTitles": false },
+  "hermes": { "sessions": false, "shareSessionTitles": false, "office": false, "shareTaskTitles": false, "taskLimit": 24 },
   // Cline sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
   "cline": { "sessions": false, "shareSessionTitles": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)

@@ -6,8 +6,12 @@
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
   countdown stay, and it covers every agent (#1379).
+- **Hermes office widget (#1483, [d0blon](https://github.com/d0blon))**: a new **Hermes office** widget (AI & code)
+  shows the Hermes gateway, your profiles as agents and their kanban boards: who is working, tokens and cost, and
+  tasks by Backlog, Blocked, Running and Done. It is off by default and reads Hermes' stores read-only; task titles
+  reach the phone only with "Show kanban task titles on the phone" on.
 - **Hermes Agent sessions (#1373, [d0blon](https://github.com/d0blon))**: the AI sessions widget can list recent
-  Hermes Agent sessions (Settings › Hermes sessions, off by default). The agent opens Hermes' SQLite stores read-only
+  Hermes Agent sessions (Settings › Hermes, off by default). The agent opens Hermes' SQLite stores read-only
   and keeps only session metadata and token counters; titles reach the phone only with "Show Hermes session titles"
   on, and messages, prompts, replies and tool arguments are never shown, stored or sent.
 - **Exchange rates for RUB, ARS and COP (#1501, [serja123](https://github.com/serja123))**: the Exchange rates widget

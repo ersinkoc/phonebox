@@ -1584,7 +1584,7 @@ public static class WorkFeed
     // again; the config file itself never leaves this computer). WorkBuddy rows are only sent
     // while sessions are shared, so the switches ride along every "work" frame for the card to read.
     public static object Build(SessionMonitor sessions, GitHubMonitor gh, WorkBuddyConfig? workbuddy = null,
-        bool hookInstalled = false, string? homeDir = null)
+        bool hookInstalled = false, string? homeDir = null, HermesConfig? hermes = null)
     {
         // one published read for both the rows and the progress keyed by them: two Snapshot() calls could answer
         // across a refresh, and a progress entry would then name a row this frame does not carry
@@ -1593,6 +1593,8 @@ public static class WorkFeed
         {
             sessions = rows,
             github = gh.Snapshot(),
+            // null while the office is off: the widget draws nothing instead of an empty "no agents" claim.
+            hermes = hermes is null ? null : HermesOffice.Build(hermes),
             workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions,
                 // how far the session row itself draws a chat's steps; the panel reads it from this frame
                 progressDetail = workbuddy.ProgressDetail.ToString().ToLowerInvariant(),
