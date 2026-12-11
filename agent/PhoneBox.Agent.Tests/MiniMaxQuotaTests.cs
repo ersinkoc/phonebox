@@ -136,6 +136,17 @@ public sealed class MiniMaxQuotaTests : IDisposable
     }
 
     [Fact]
+    public void AFreshCodexBarReadingKeepsTheModelTheNativeReadingNamed()
+    {
+        var limit = new QuotaLimit("5-hour", 20, null, 5 * 3600L, "normal");
+        var native = new QuotaProvider("minimax", "MiniMax", "Max", [limit], "M2.1", Now - 60_000, null);
+        var codexBar = new QuotaProvider("minimax", "MiniMax", "Max", [limit], null, Now, null);
+        var picked = QuotaMonitor.MiniMaxSelect(native, codexBar, Now);
+        Assert.Equal(Now, picked!.UpdatedAt);
+        Assert.Equal("M2.1", picked.Extra);
+    }
+
+    [Fact]
     public void TheIntervalTakesItsLengthFromItsOwnBounds()
     {
         var reply = MiniMaxQuota.Parse("""
