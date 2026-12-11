@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, fpsChartMax, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -552,7 +552,9 @@ W.stat = {
     const m = METRICS[o.metric] || METRICS.cpu;
     const floor = m.rate ? networkScaleFloor(o.netMinKBps) : 0;
     const ram = o.metric === 'ram';
+    if (o.metric === 'cpu') box.classList.add('stat-cpu');
     if (ram) box.classList.add('stat-ram');
+    if (o.metric === 'gpu') box.classList.add('stat-gpu');
     const c = color(m.color);
     box.style.setProperty('--c', c);
     const canvas = h('canvas');
@@ -570,8 +572,18 @@ W.stat = {
         val.textContent = v;
         unit.textContent = u;
         if (o.metric === 'swap') lbl.textContent = load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`;
-        sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
-        chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: Math.max(floor, m.max(s)) }]);
+        const subText = m.sub?.(s) || ' ';
+        if (o.metric === 'gpu' && Number.isFinite(s.pc?.activeFps) && s.pc.activeFps > 0) {
+          const [performance, hardware] = subText.split('\n');
+          const fpsText = `${Math.round(s.pc.activeFps)} FPS`;
+          const remainder = performance.startsWith(fpsText) ? performance.slice(fpsText.length) : '';
+          sub.replaceChildren(
+            h('span', 'gpu-detail-line', h('span', 'gpu-fps-value', fpsText), remainder),
+            hardware ? h('span', 'gpu-detail-line', hardware) : null);
+        } else sub.replaceChildren(h('bdi', null, subText));
+        const series = [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: Math.max(floor, m.max(s)) }];
+        if (o.metric === 'gpu') series.push({ data: hist.fps, color: '#38bdf8', max: fpsChartMax(), lineOnly: true });
+        chart(canvas, series);
       },
     };
   },
@@ -672,10 +684,12 @@ W.chart = {
           }));
           head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
         }
-        chart(canvas, keys.map((k) => {
+        const series = keys.map((k) => {
           const m = METRICS[k];
           return { data: hist[m.hist || k], color: color(m.color), max: Math.max(m.rate ? floor : 0, m.max(s)) };
-        }), { grid: true });
+        });
+        if (keys.includes('gpu')) series.push({ data: hist.fps, color: '#38bdf8', max: fpsChartMax(), lineOnly: true });
+        chart(canvas, series, { grid: true });
       },
     };
   },

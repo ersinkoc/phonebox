@@ -166,8 +166,11 @@ export let pushVersion = null;
 export const D = { state: null, quotas: null, llamaswap: null, work: null, procs: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
 
 export const HIST = 90;
-export const hist = { cpu: [], gpu: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
+export const hist = { cpu: [], gpu: [], fps: [], ram: [], swap: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
 export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.length > HIST) a.shift(); };
+export const pushHistGap = (k, v) => { const a = hist[k]; a.push(Number.isFinite(v) && v > 0 ? v : null); if (a.length > HIST) a.shift(); };
+/** Keep the FPS overlay readable near 100 FPS while leaving headroom for high-refresh games. */
+export const fpsChartMax = () => Math.max(100, Math.max(0, ...hist.fps.slice(-30).filter(Number.isFinite)) * 1.2);
 // the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
 // adds no point, so the charts move once per sample. Agents before seq send none: every state adds a point, as before
 let histSeq = null;
@@ -749,7 +752,7 @@ export function whiteChartDash(index) {
   return index ? [2 + index, 3] : [];
 }
 
-/** Draws series as area charts. series: [{ data, color, max }] */
+/** Draws series as area charts, or as line-only overlays. series: [{ data, color, max, lineOnly }] */
 export function chart(canvas, series, opts = {}) {
   if (!canvas.clientWidth) return;
   const [g, w, hh, dpr] = sizeCanvas(canvas);
@@ -763,34 +766,43 @@ export function chart(canvas, series, opts = {}) {
   const top = 4 * dpr, step = w / (HIST - 1);
   const rendered = (white ? series.map((s, i) => ({ ...s, dash: whiteChartDash(i) })) : series)
     .filter(s => s.data.length >= 2);
-  const trace = ({ data, max = 1 }) => {
+  const traceRuns = ({ data, max = 1 }, fill = false) => {
     max = max || 1;
     const x0 = w - (data.length - 1) * step;
     const y = v => hh - (Math.min(v, max) / max) * (hh - top);
-    g.beginPath();
-    g.moveTo(x0, y(data[0]));
-    for (let i = 1; i < data.length; i++) g.lineTo(x0 + i * step, y(data[i]));
-    return x0;
+    let start = -1;
+    const drawRun = end => {
+      if (start < 0) return;
+      const first = start;
+      const last = end - 1;
+      if (last - first < 1) { start = -1; return; }
+      g.beginPath();
+      g.moveTo(x0 + first * step, y(data[first]));
+      for (let i = first + 1; i <= last; i++) g.lineTo(x0 + i * step, y(data[i]));
+      if (fill) { g.lineTo(x0 + last * step, hh); g.lineTo(x0 + first * step, hh); g.closePath(); g.fill(); }
+      else g.stroke();
+      start = -1;
+    };
+    for (let i = 0; i <= data.length; i++) {
+      if (i < data.length && Number.isFinite(data[i])) { if (start < 0) start = i; }
+      else drawRun(i);
+    }
   };
   // Draw all shading first so a higher series cannot paint over a different series' line.
   for (const s of rendered) {
-    const x0 = trace(s);
-    g.lineTo(w, hh);
-    g.lineTo(x0, hh);
-    g.closePath();
+    if (s.lineOnly) continue;
     const grad = g.createLinearGradient(0, 0, 0, hh);
     grad.addColorStop(0, s.color + (white ? '18' : '55'));
     grad.addColorStop(1, s.color + '00');
     g.fillStyle = grad;
-    g.fill();
+    traceRuns(s, true);
   }
   g.lineWidth = 1.6 * dpr;
   g.lineJoin = 'round';
   for (const s of rendered) {
-    trace(s);
     g.strokeStyle = s.color;
     if (white) g.setLineDash(s.dash.map(length => length * dpr));
-    g.stroke();
+    traceRuns(s);
   }
   if (white) g.setLineDash([]);
 }
@@ -835,19 +847,29 @@ export const netMax = () => Math.max(1, ...hist.down, ...hist.up) * 1.15;
 export const METRICS = {
   cpu: { label: 'CPU', name: 'Processor', color: '--cpu', unit: '%', max: () => 100, val: (s) => s.pc?.cpu,
     sub: (s) => {
-      const parts = [s.pc?.cpuTemp != null ? `${Math.round(s.pc.cpuTemp)}°C` : null, s.pc?.cpuPower != null ? `${Math.round(s.pc.cpuPower)} ${tp("W")}` : null].filter(Boolean);
-      return parts.length ? parts.join(' · ') : shortCpu(s.pc?.cpuName);
+      const name = shortCpu(s.pc?.cpuName);
+      const clock = Number.isFinite(s.pc?.cpuClockMhz) && s.pc.cpuClockMhz > 0 ? `${(s.pc.cpuClockMhz / 1000).toFixed(2)} GHz` : null;
+      const details = [clock, s.pc?.cpuTemp != null ? `${Math.round(s.pc.cpuTemp)}°C` : null,
+        s.pc?.cpuPower != null ? `${Math.round(s.pc.cpuPower)} ${tp("W")}` : null].filter(Boolean);
+      return [name, details.join(' · ')].filter(Boolean).join('\n');
     }, title: (s) => s.pc?.cpuName },
   gpu: { label: 'GPU', name: 'Graphics', color: '--gpu', unit: '%', max: () => 100, val: (s) => gpuOf(s)?.util,
     sub: (s) => {
       const g = gpuOf(s);
       if (!g) return tp('No GPU data');
-      const parts = [g.temp != null ? `${Math.round(g.temp)}°C` : null, gpuPower(g)].filter(Boolean);
-      if (parts.length) return parts.join(' · ');
+      const fps = Number.isFinite(s.pc?.activeFps) && s.pc.activeFps > 0 ? `${Math.round(s.pc.activeFps)} FPS` : null;
+      const low = Number.isFinite(s.pc?.activeFps1Low) && s.pc.activeFps1Low > 0 ? `1% low ${Math.round(s.pc.activeFps1Low)}` : null;
+      const performance = [fps, low].filter(Boolean).join(' · ');
+      const hardware = [g.temp != null ? `${Math.round(g.temp)}°C` : null, gpuPower(g)].filter(Boolean).join(' · ');
+      if (performance && hardware) return `${performance}\n${hardware}`;
+      if (performance || hardware) return performance || hardware;
       const mem = gpuMem(g);
       if (mem) return tpv('{mem} memory', { mem: memText(mem) }); // no sensors (Apple GPU)
       return shortGpu(g.name) || tp('Active');
-    }, title: (s) => gpuOf(s)?.name },
+    }, title: (s) => {
+      const app = s.pc?.activeFps > 0 && s.pc?.activeApp ? `${s.pc.activeApp} · ${Math.round(s.pc.activeFps)} FPS` : null;
+      return [gpuOf(s)?.name, app].filter(Boolean).join(' · ');
+    } },
   ram: { label: 'RAM', name: 'Memory', color: '--ram', unit: 'GB', max: (s) => s.pc?.ramTotalGb || 1, val: (s) => s.pc?.ramUsedGb, fmt: r1,
     pct: (s) => (Number.isFinite(s.pc?.ramUsedGb) && s.pc.ramTotalGb > 0 ? (s.pc.ramUsedGb / s.pc.ramTotalGb) * 100 : null),
     sub: (s) => (s.pc?.ramTotalGb > 0 ? `${r1(s.pc.ramUsedGb)} / ${Math.round(s.pc.ramTotalGb)} ${tp('GB')}` : '') },
@@ -4451,6 +4473,7 @@ export function applyState(s, replayGen = null) {
       histRunId = pc.runId ?? null;
       pushHist('cpu', pc.cpu);
       pushHist('gpu', pc.gpu?.util);
+      pushHistGap('fps', pc.activeFps);
       pushHist('ram', pc.ramUsedGb);
       // no swap, or an agent that doesn't measure it (Windows): no samples rather than a measured 0, so a chart shows
       // nothing for it instead of a flat line at zero
