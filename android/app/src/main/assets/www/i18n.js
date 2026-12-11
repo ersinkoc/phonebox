@@ -27,6 +27,7 @@
     { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', locale: 'hi-IN' },
     { code: 'cs', name: 'Czech', nativeName: 'Čeština', locale: 'cs-CZ' },
     { code: 'ar', name: 'Arabic', nativeName: 'العربية', locale: 'ar', dir: 'rtl' },
+    { code: 'fa', name: 'Persian', nativeName: 'فارسی', locale: 'fa-IR', dir: 'rtl' },
     { code: 'zh-Hant', name: 'Traditional Chinese', nativeName: '中文（繁體）', locale: 'zh-TW' },
   ]);
 
@@ -15268,6 +15269,7 @@
     hi: ["मीडिया स्रोत दिखाएँ", "विजेट का शीर्षक छिपाएँ"],
     cs: ["Zobrazit zdroje médií", "Skrýt název widgetu"],
     ar: ["إظهار مصادر الوسائط", "إخفاء عنوان الأداة"],
+    fa: ["نمایش منابع رسانه", "پنهان کردن عنوان ویجت"],
     "zh-Hant": ["顯示媒體來源", "隱藏小工具標題"],
   };
   for (const [lang, [showSources, hideTitle]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
@@ -15299,6 +15301,7 @@
     "hi": ["स्लीप बटन दिखाएँ", "रीस्टार्ट बटन दिखाएँ", "शट डाउन बटन दिखाएँ", "हाइबरनेट बटन दिखाएँ", "दबाए रखें: हाइबरनेट", "स्लीप, हाइबरनेट, रीस्टार्ट या शट डाउन की पुष्टि करने के लिए दबाए रखें; डेस्कटॉप पर अनुमति आवश्यक है।"],
     "cs": ["Zobrazit tlačítko režimu spánku", "Zobrazit tlačítko restartování", "Zobrazit tlačítko vypnutí", "Zobrazit tlačítko režimu hibernace", "Podržte: režim hibernace", "Podržením potvrďte režim spánku, hibernaci, restartování nebo vypnutí; vyžaduje povolení na počítači."],
     "ar": ["إظهار زر السكون", "إظهار زر إعادة التشغيل", "إظهار زر إيقاف التشغيل", "إظهار زر الإسبات", "اضغط مطولًا: إسبات", "اضغط مطولًا لتأكيد السكون أو الإسبات أو إعادة التشغيل أو إيقاف التشغيل؛ يتطلب التفعيل على سطح المكتب."],
+    "fa": ["نمایش دکمه خواب", "نمایش دکمه راه‌اندازی مجدد", "نمایش دکمه خاموش کردن", "نمایش دکمه هایبرنیت", "نگه دارید: هایبرنیت", "برای تأیید خواب، هایبرنیت، راه‌اندازی مجدد یا خاموش کردن نگه دارید؛ نیاز به فعال‌سازی در رایانه دارد."],
     "zh-Hant": ["顯示睡眠按鈕", "顯示重新啟動按鈕", "顯示關機按鈕", "顯示休眠按鈕", "按住：休眠", "按住以確認睡眠、休眠、重新啟動或關機；需在桌面端開啟。"],
   };
   for (const [lang, [sleep, restart, shutdown, hibernate, holdHibernate, desc]] of Object.entries(POWER_BUTTONS)) {
@@ -15338,6 +15341,7 @@
     hi: "चुने गए उपकरणों में से कोई भी कनेक्ट नहीं है",
     cs: "Žádné z vybraných zařízení není připojeno",
     ar: "لا يوجد جهاز متصل من الأجهزة المختارة",
+    fa: "هیچ‌یک از دستگاه‌های انتخاب‌شده متصل نیست",
     "zh-Hant": "所選裝置都未連接",
   };
   for (const [lang, text] of Object.entries(PICKED_DEVICES_PANEL)) {
@@ -15587,6 +15591,17 @@
       "Custom amount (ml)": "كمية مخصصة (مل)",
       "Log water": "تسجيل كمية الماء",
       "Time to drink water": "حان وقت شرب الماء"
+    },
+    "fa": {
+      "Water intake": "مصرف آب",
+      "Log daily water intake and get local reminders until you reach your goal.": "مصرف روزانه آب خود را ثبت کنید و تا رسیدن به هدف، یادآور دریافت کنید.",
+      "Daily goal (ml)": "هدف روزانه (میلی‌لیتر)",
+      "Reminder interval in minutes (0 = off)": "فاصله یادآور به دقیقه (0 = خاموش)",
+      "Play a reminder sound": "پخش صدای یادآور",
+      "{amount} remaining": "{amount} باقی‌مانده",
+      "Custom amount (ml)": "مقدار دلخواه (میلی‌لیتر)",
+      "Log water": "ثبت آب",
+      "Time to drink water": "زمان نوشیدن آب است"
     },
     "zh-Hant": {
       "Water intake": "飲水量",
@@ -15934,6 +15949,21 @@
         "Only in the phone app": "في تطبيق الهاتف فقط",
         "No alarm set": "لا يوجد منبّه مضبوط",
         "Tap to open the Clock app": "اضغط لفتح تطبيق الساعة"
+      }
+    },
+    "fa": {
+      "catalog": {
+        "Next alarm": "زنگ بعدی",
+        "The phone's next alarm (the one in the status bar), with a countdown; tap to open it in the app that set it, + to add an alarm. Phone app only.": "زنگ بعدی گوشی (همان که در نوار وضعیت است) همراه با شمارش معکوس؛ برای باز کردن در برنامه تنظیم‌کننده بزنید و برای افزودن زنگ + را بزنید. فقط در برنامه گوشی.",
+        "Title (empty = Next alarm)": "عنوان (خالی = زنگ بعدی)",
+        "Show the time left": "نمایش زمان باقی‌مانده"
+      },
+      "panel": {
+        "Next alarm": "زنگ بعدی",
+        "New alarm": "زنگ جدید",
+        "Only in the phone app": "فقط در برنامه گوشی",
+        "No alarm set": "زنگی تنظیم نشده",
+        "Tap to open the Clock app": "برای باز کردن برنامه ساعت بزنید"
       }
     },
     "zh-Hant": {
@@ -16463,6 +16493,21 @@
       "Red on rise": "الأحمر للارتفاع",
       "Green on rise": "الأخضر للارتفاع"
     },
+    "fa": {
+      "Some data may be stale": "برخی داده‌ها ممکن است به‌روز نباشد",
+      "Stocks": "سهام",
+      "Quotes and intraday charts for your watchlist.": "قیمت سهام و نمودارهای روزانه برای فهرست پیگیری شما.",
+      "Display mode": "حالت نمایش",
+      "Price list": "فهرست قیمت‌ها",
+      "Intraday charts": "نمودارهای روزانه",
+      "Chart grid (rows × columns)": "شبکه نمودارها (ردیف × ستون)",
+      "Stock watchlist": "فهرست پیگیری سهام",
+      "Symbols (one per line, up to 20)": "نمادها (در هر خط یکی، حداکثر ۲۰)",
+      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "برای چین از sh، sz یا bj، برای هنگ‌کنگ از hk و برای سهام آمریکا از us استفاده کنید.",
+      "Price colours": "رنگ قیمت‌ها",
+      "Red on rise": "قرمز برای افزایش",
+      "Green on rise": "سبز برای افزایش"
+    },
     "zh-Hant": {
       "Some data may be stale": "部分資料可能已過時",
       "Stocks": "股票",
@@ -16517,6 +16562,7 @@
     hi: 'कार्य प्रगति और पिछले चरण के बदलाव दिखाएँ',
     cs: 'Zobrazit postup a změny z posledního běhu',
     ar: 'إظهار تقدم المهام وما غيّره الدور الأخير',
+    fa: 'نمایش پیشرفت کار و تغییرات نوبت آخر',
     'zh-Hant': '顯示任務進度與上一輪改動',
   };
   for (const [lang, strings] of Object.entries(STRINGS)) {
@@ -16549,6 +16595,7 @@
     hi: 'चरण सीधे सत्र पंक्ति पर',
     cs: 'Kroky přímo na řádku relace',
     ar: 'الخطوات مباشرة على صف الجلسة',
+    fa: 'مراحل مستقیماً روی ردیف نشست',
     'zh-Hant': '步驟直接顯示在工作階段列上',
   };
   const WORKBUDDY_ROW_DETAIL_OFF = {
@@ -16575,6 +16622,7 @@
     hi: 'बंद — केवल गिनती और चल रहा चरण',
     cs: 'Vypnuto — jen počet a probíhající krok',
     ar: 'إيقاف — العدد والخطوة الجارية فقط',
+    fa: 'خاموش — فقط تعداد و مرحله در حال اجرا',
     'zh-Hant': '關 — 僅顯示數量和目前步驟',
   };
   const WORKBUDDY_ROW_DETAIL_COMPACT = {
@@ -16601,6 +16649,7 @@
     hi: 'संक्षिप्त — पंक्ति पर खंड पट्टी',
     cs: 'Kompaktně — pruh segmentů na řádku',
     ar: 'مضغوط — شريط مقاطع على الصف',
+    fa: 'فشرده — یک نوار بخش‌بندی‌شده روی ردیف',
     'zh-Hant': '緊湊 — 列上顯示分段進度條',
   };
   const WORKBUDDY_ROW_DETAIL_FULL = {
@@ -16627,6 +16676,7 @@
     hi: 'पूर्ण — प्रत्येक चरण पंक्ति के नीचे',
     cs: 'Úplné — každý krok pod řádkem',
     ar: 'كامل — كل خطوة مدرجة تحت الصف',
+    fa: 'کامل — باز شدن همه مراحل زیر ردیف',
     'zh-Hant': '完整 — 每個步驟展開在列下方',
   };
   for (const [lang, strings] of Object.entries(STRINGS)) {
@@ -16665,6 +16715,7 @@
     hi: 'चरण, फ़ाइल और चैट नाम दिखाएँ (आपकी चैट से पढ़े जाते हैं)',
     cs: 'Zobrazit názvy kroků, souborů a chatů (čtou se z vašeho chatu)',
     ar: 'إظهار أسماء الخطوات والملفات والمحادثات (تُقرأ من محادثتك)',
+    fa: 'نمایش نام مراحل، فایل‌ها و گفتگوها (از گفتگوی شما خوانده می‌شوند)',
     'zh-Hant': '顯示步驟、檔案與工作階段名稱（從你的工作階段讀取）',
   };
   for (const [lang, strings] of Object.entries(STRINGS)) {
@@ -16697,6 +16748,7 @@
     hi: 'सत्र विवरण में टोकन और क्रेडिट का योग दिखाएँ (आज, इस महीने, सबसे अधिक उपयोग किए गए मॉडल)',
     cs: 'Zobrazit součty tokenů a kreditů v podrobnostech relace (dnes, tento měsíc, nejpoužívanější modely)',
     ar: 'إظهار مجاميع الرموز والرصيد في تفاصيل الجلسة (اليوم، هذا الشهر، النماذج الأكثر استخدامًا)',
+    fa: 'نمایش مجموع توکن‌ها و اعتبار در جزئیات نشست (امروز، این ماه، پرکاربردترین مدل‌ها)',
     'zh-Hant': '在工作階段詳細資料中顯示 token 與額度合計（今天、本月、最常用的模型）',
   };
   for (const [lang, strings] of Object.entries(STRINGS)) {
@@ -16726,6 +16778,7 @@
     "cs": "Povolit schvalování WorkBuddy na telefonu",
     "ro": "Permite aprobările WorkBuddy pe telefon",
     "ar": "السماح بموافقات WorkBuddy على الهاتف",
+    "fa": "اجازه تأییدیه‌های WorkBuddy روی گوشی",
     "zh-Hant": "允許在手機上審批 WorkBuddy 請求"
   };
   for (const [lang, label] of Object.entries(WORKBUDDY_APPROVAL_LABEL)) {
@@ -16754,6 +16807,7 @@
     "cs": "Povolit schvalování Vibe na telefonu",
     "ro": "Permite aprobările Vibe pe telefon",
     "ar": "السماح بموافقات Vibe على الهاتف",
+    "fa": "اجازه تأییدیه‌های Vibe روی گوشی",
     "zh-Hant": "允許在手機上審批 Vibe 請求"
   };
   for (const [lang, label] of Object.entries(VIBE_APPROVAL_LABEL)) {
@@ -16943,6 +16997,14 @@
       "Posts to show": "عدد المنشورات المعروضة",
       "Reads": "القراءات",
       "Comments": "التعليقات"
+    },
+    "fa": {
+      "Stock forum": "انجمن سهام",
+      "Recent East Money forum posts for a stock.": "تازه‌ترین پست‌های یک سهم در انجمن East Money.",
+      "Six-digit stock code": "کد شش‌رقمی سهم",
+      "Posts to show": "تعداد پست‌های نمایشی",
+      "Reads": "بازدید",
+      "Comments": "دیدگاه"
     },
     "zh-Hant": {
       "Stock forum": "股票論壇",
@@ -17304,6 +17366,21 @@
       "text": "إظهار نص الرسائل",
       "toast": "إشعار عند وصول إشارات ورسائل جديدة"
     },
+    "fa": {
+      "s.slack.enable": "اتصال Slack (برای ویجت Slack)",
+      "s.slack.hint": "برنامه Slack خودتان را از مانیفست موجود در docs/SLACK.md بسازید، در فضای کاری خود نصب کنید و User OAuth Token آن (با شروع xoxp-) را اینجا جای‌گذاری کنید. توکن فقط قابل نوشتن است: این صفحه دیگر آن را نشان نمی‌دهد. روی همین رایانه می‌ماند، فقط به slack.com فرستاده می‌شود و هرگز به گوشی یا گزارش‌ها نمی‌رود. راهنمای گام‌به‌گام: docs/SLACK.md.",
+      "s.slack.token": "توکن کاربر (User OAuth Token)",
+      "s.slack.removeToken": "حذف توکن ذخیره‌شده",
+      "s.slack.extraScopes": "این توکن دسترسی‌هایی دارد که ویجت به آن‌ها نیاز ندارد: {scopes}. برنامه را از مانیفست docs/SLACK.md بسازید.",
+      "w.slack.turnOn": "Slack را در تنظیمات › عمومی متصل کنید",
+      "w.slack.unread": "{count} خوانده‌نشده",
+      "w.slack.stale": "به‌روزرسانی Slack ناموفق بود؛ آخرین به‌روزرسانی: {age}",
+      "w.slack.refresh": "به‌روزرسانی",
+      "w.slack.none": "هیچ اشاره یا پیام مستقیم خوانده‌نشده‌ای نیست",
+      "desc": "اشاره‌ها و پیام‌های مستقیم خوانده‌نشده Slack: چه کسی، کجا و چه زمانی نوشته است (نیاز به برنامه Slack خودتان و توکن کاربری آن دارد؛ ببینید docs/SLACK.md).",
+      "text": "نمایش متن پیام‌ها",
+      "toast": "اعلان برای اشاره‌ها و پیام‌های جدید"
+    },
     "zh-Hant": {
       "s.slack.enable": "連線 Slack（用於 Slack 小工具）",
       "s.slack.hint": "用 docs/SLACK.md 中的資訊清單建立你自己的 Slack 應用程式，安裝到你的工作區，然後在這裡貼上它的 User OAuth Token（以 xoxp- 開頭）。權杖只能寫入：此頁面不會再顯示它。它保留在這台電腦上，只會傳送到 slack.com，絕不會傳到手機或寫入記錄檔。逐步說明：docs/SLACK.md。",
@@ -17350,6 +17427,7 @@
     hi: ['USB बैटरी रिमाइंडर', 'तीन सेकंड बाद रिमाइंडर बंद करें', 'डिवाइस को चार्जिंग से जोड़ें', 'डिवाइस को चार्जिंग से हटाएँ', '15 मिनट के लिए टालें', 'अगले USB कनेक्शन तक म्यूट करें'],
     cs: ['Připomínky nabíjení přes USB', 'Zavřít připomínky po třech sekundách', 'Připojte zařízení k napájení', 'Odpojte zařízení od napájení', 'Odložit o 15 minut', 'Ztlumit do příštího připojení USB'],
     ar: ['تذكيرات بطارية USB', 'إغلاق التذكيرات بعد ثلاث ثوانٍ', 'قم بتوصيل جهازك بالطاقة', 'افصل جهازك عن الطاقة', 'غفوة لمدة 15 دقيقة', 'كتم حتى اتصال USB التالي'],
+    fa: ['یادآورهای باتری USB', 'بستن یادآورها پس از سه ثانیه', 'دستگاه را به برق وصل کنید', 'دستگاه را از برق جدا کنید', 'تعویق به مدت ۱۵ دقیقه', 'بی‌صدا تا اتصال USB بعدی'],
     'zh-Hant': ['USB 電池提醒', '三秒後關閉提醒', '請接上裝置電源', '請拔除裝置電源', '暫停提醒 15 分鐘', '靜音至下次 USB 連線'],
   };
   for (const [lang, labels] of Object.entries(batteryReminders)) {
@@ -17381,6 +17459,7 @@
     hi: ['ड्राइवर {version}', 'फिर {time} पर {title}'],
     cs: ['Ovladač {version}', 'poté {title} v {time}'],
     ar: ['برنامج التشغيل {version}', 'ثم {title} في {time}'],
+    fa: ['درایور {version}', 'سپس {title} در {time}'],
     'zh-Hant': ['驅動程式 {version}', '接下來 {title} · {time}'],
   };
   for (const [lang, [driver, next]] of Object.entries(widgetDetails)) {
@@ -17415,6 +17494,7 @@
     hi: ['Ollama (डिफ़ॉल्ट रूप से बंद) को API कुंजी चाहिए: ollama.com/settings/keys पर बनाकर नीचे चिपकाएँ, या OLLAMA_API_KEY एनवायरनमेंट वेरिएबल सेट करें। कुंजी केवल लिखी जा सकती है: यह पेज उसे फिर कभी नहीं दिखाता। PhoneBox ollama.com से केवल तब पूछता है जब कोई सक्षम पेज Ollama कोटा दिखा रहा हो, और कुंजी कभी फ़ोन या लॉग में नहीं भेजता।', 'Ollama API कुंजी', 'सहेजी गई कुंजी हटाएँ'],
     cs: ['Ollama (ve výchozím stavu vypnutá) potřebuje klíč API: vytvořte ho na ollama.com/settings/keys a vložte níže, nebo nastavte proměnnou prostředí OLLAMA_API_KEY. Klíč lze jen zapsat: tato stránka ho už nikdy nezobrazí. PhoneBox se ollama.com ptá jen tehdy, když aktivní stránka zobrazuje kvóty Ollama, a klíč nikdy neposílá do telefonu ani do protokolu.', 'Klíč API Ollama', 'Odebrat uložený klíč'],
     ar: ['يحتاج Ollama (متوقف افتراضيًا) إلى مفتاح API: أنشئ مفتاحًا من ollama.com/settings/keys والصقه أدناه، أو عيّن متغير البيئة OLLAMA_API_KEY. المفتاح للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. لا يتصل PhoneBox بـ ollama.com إلا عندما تعرض صفحة مفعّلة حصص Ollama، ولا يرسل المفتاح إلى الهاتف أو السجل أبدًا.', 'مفتاح API لـ Ollama', 'إزالة المفتاح المحفوظ'],
+    fa: ['Ollama (به‌صورت پیش‌فرض خاموش) به کلید API نیاز دارد: یکی در ollama.com/settings/keys بسازید و پایین بچسبانید یا متغیر محیطی OLLAMA_API_KEY را تنظیم کنید. کلید فقط قابل نوشتن است: این صفحه دیگر آن را نمایش نمی‌دهد. PhoneBox فقط زمانی که یک صفحه فعال سهمیه‌های Ollama را نمایش دهد از ollama.com پرس‌وجو می‌کند و هرگز کلید را به گوشی یا گزارش‌ها نمی‌فرستد.', 'کلید API برای Ollama', 'حذف کلید ذخیره‌شده'],
     'zh-Hant': ['Ollama（預設關閉）需要 API 金鑰：在 ollama.com/settings/keys 建立後貼到下方，或設定環境變數 OLLAMA_API_KEY。金鑰只能寫入：此頁面不會再顯示它。PhoneBox 只在已啟用的頁面顯示 Ollama 配額時才查詢 ollama.com，且絕不會把金鑰傳送到手機或寫入記錄檔。', 'Ollama API 金鑰', '移除已儲存的金鑰'],
   };
   for (const [lang, [hint, key, removeKey]] of Object.entries(ollamaHint)) {
@@ -17481,6 +17561,7 @@
     hi: ['MiniMax (डिफ़ॉल्ट रूप से बंद) को API कुंजी चाहिए: platform.minimax.io (Token Plan) पर बनाकर नीचे चिपकाएँ, या MINIMAX_API_KEY एनवायरनमेंट वेरिएबल सेट करें। कुंजी केवल लिखी जा सकती है: यह पेज उसे फिर कभी नहीं दिखाता। PhoneBox minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) से केवल तब पूछता है जब कोई सक्षम पेज MiniMax कोटा दिखा रहा हो, और कुंजी कभी फ़ोन या लॉग में नहीं भेजता।', 'MiniMax API कुंजी', 'सहेजी गई कुंजी हटाएँ'],
     cs: ['MiniMax (ve výchozím stavu vypnutá) potřebuje klíč API: vytvořte ho na platform.minimax.io (Token Plan) a vložte níže, nebo nastavte proměnnou prostředí MINIMAX_API_KEY. Klíč lze jen zapsat: tato stránka ho už nikdy nezobrazí. PhoneBox se minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) ptá jen tehdy, když aktivní stránka zobrazuje kvóty MiniMax, a klíč nikdy neposílá do telefonu ani do protokolu.', 'Klíč API MiniMax', 'Odebrat uložený klíč'],
     ar: ['يحتاج MiniMax (متوقف افتراضيًا) إلى مفتاح API: أنشئ مفتاحًا من platform.minimax.io (Token Plan) والصقه أدناه، أو عيّن متغير البيئة MINIMAX_API_KEY. المفتاح للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. لا يتصل PhoneBox بـ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) إلا عندما تعرض صفحة مفعّلة حصص MiniMax، ولا يرسل المفتاح إلى الهاتف أو السجل أبدًا.', 'مفتاح API لـ MiniMax', 'إزالة المفتاح المحفوظ'],
+    fa: ['MiniMax (به‌صورت پیش‌فرض خاموش) به کلید اشتراک Token Plan نیاز دارد (کلید API پرداخت به‌ازای مصرف پذیرفته نمی‌شود): آن را در platform.minimax.io بسازید و در زیر بچسبانید، یا متغیر محیطی MINIMAX_API_KEY را تنظیم کنید (برای سایت چین MINIMAX_CN_API_KEY). کلید فقط‌نوشتنی است: این صفحه دیگر آن را نشان نمی‌دهد. PhoneBox فقط وقتی یک صفحه فعال سهمیه‌های MiniMax را نشان می‌دهد از minimax.io (برای کلید چین از minimaxi.com) می‌پرسد، و هرگز کلید را به گوشی یا گزارش‌ها نمی‌فرستد.', 'کلید API برای MiniMax', 'حذف کلید ذخیره‌شده'],
     'zh-Hant': ['MiniMax（預設關閉）需要 API 金鑰：在 platform.minimax.io (Token Plan) 建立後貼到下方，或設定環境變數 MINIMAX_API_KEY。金鑰只能寫入：此頁面不會再顯示它。PhoneBox 只在已啟用的頁面顯示 MiniMax 配額時才查詢 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且絕不會把金鑰傳送到手機或寫入記錄檔。', 'MiniMax API 金鑰', '移除已儲存的金鑰'],
   };
 
@@ -17503,7 +17584,7 @@
     vi: ['Phiên', 'Hàng tháng', 'Còn ${n}', 'Đã mua ${n}'], zh: ['会话', '每月', '剩余 ${n}', '已购买 ${n}'], ja: ['セッション', '月間', '残り ${n}', '購入済み ${n}'],
     ko: ['세션', '월간', '${n} 남음', '구매 ${n}'], id: ['Sesi', 'Bulanan', 'Sisa ${n}', 'Dibeli ${n}'], th: ['เซสชัน', 'รายเดือน', 'เหลือ ${n}', 'ซื้อแล้ว ${n}'],
     uk: ['Сесія', 'Щомісячно', 'Залишилось ${n}', 'Придбано ${n}'], hi: ['सत्र', 'मासिक', '${n} शेष', 'खरीदा गया ${n}'], cs: ['Relace', 'Měsíční', 'Zbývá ${n}', 'Zakoupeno ${n}'],
-    ar: ['الجلسة', 'شهري', 'متبقٍ ${n}', 'تم الشراء ${n}'], 'zh-Hant': ['工作階段', '每月', '剩餘 ${n}', '已購買 ${n}'],
+    ar: ['الجلسة', 'شهري', 'متبقٍ ${n}', 'تم الشراء ${n}'], fa: ['نشست', 'ماهانه', '${n} باقی‌مانده', '${n} خریداری‌شده'], 'zh-Hant': ['工作階段', '每月', '剩餘 ${n}', '已購買 ${n}'],
   };
   for (const [lang, [session, monthly, left, purchased]] of Object.entries(quotaLabels)) {
     PANEL[lang] = { ...PANEL[lang], Session: session, Monthly: monthly, '${n} left': left, 'Purchased ${n}': purchased };
@@ -17534,6 +17615,7 @@
     hi: ['फ़ोन चुनें', 'कोई भी न चुना हो तो यह हर जुड़े हुए फ़ोन पर खुलता है।'],
     cs: ['Vybrat telefony', 'Když není zaškrtnutý žádný, otevře se na všech připojených telefonech.'],
     ar: ['اختيار الهواتف', 'إذا لم تحدد أي هاتف، تُفتح على كل الهواتف المتصلة.'],
+    fa: ['انتخاب گوشی‌ها', 'اگر هیچ‌کدام تیک نخورده باشد، در همه گوشی‌های متصل باز می‌شود.'],
     'zh-Hant': ['選擇手機', '未勾選任何手機時，會在所有已連線的手機上開啟。'],
   };
   for (const [lang, [pick, all]] of Object.entries(openOnPhonePick)) {
@@ -17564,6 +17646,7 @@
     hi: ['नेटवर्क गति की इकाई', 'बाइट प्रति सेकंड', 'बिट प्रति सेकंड'],
     cs: ['Jednotka rychlosti sítě', 'Bajty za sekundu', 'Bity za sekundu'],
     ar: ['وحدة سرعة الشبكة', 'بايت في الثانية', 'بت في الثانية'],
+    fa: ['واحد سرعت شبکه', 'بایت بر ثانیه', 'بیت بر ثانیه'],
     'zh-Hant': ['網路速度單位', '位元組／秒', '位元／秒'],
   };
   for (const [lang, [label, bytes, bits]] of Object.entries(networkSpeedUnits)) {
@@ -17597,6 +17680,7 @@
     hi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
     cs: ['Kbps', 'Mbps', 'Gbps', 'bps'],
     ar: ['Kbit/ث', 'Mbit/ث', 'Gbit/ث', 'bit/ث'],
+    fa: ['Kbps', 'Mbps', 'Gbps', 'bps'],
     'zh-Hant': ['Kbps', 'Mbps', 'Gbps', 'bps'],
   };
   for (const [lang, [kilo, mega, giga, bit]] of Object.entries(networkBitUnits)) {
@@ -17795,6 +17879,7 @@
     'hi': 'Cline (डिफ़ॉल्ट रूप से बंद) इस कंप्यूटर पर Cline CLI के साइन-इन (cline auth) का उपयोग करता है। PhoneBox उस टोकन को ताज़ा किए बिना पढ़ता है, और api.cline.bot से तभी पूछता है जब कोई सक्षम पेज Cline कोटा दिखा रहा हो।',
     'cs': 'Cline (ve výchozím stavu vypnutý) používá přihlášení Cline CLI na tomto počítači (cline auth). PhoneBox ten token čte, ale neobnovuje, a ptá se api.cline.bot jen tehdy, když aktivní stránka zobrazuje kvóty Cline.',
     'ar': 'يستخدم Cline (متوقف افتراضيًا) تسجيل دخول Cline CLI على هذا الجهاز (cline auth). يقرأ PhoneBox هذا الرمز دون تجديده، ولا يتصل بـ api.cline.bot إلا عندما تعرض صفحة مفعّلة حصص Cline.',
+    'fa': 'Cline (به‌صورت پیش‌فرض خاموش) از ورود Cline CLI روی همین رایانه استفاده می‌کند (cline auth). PhoneBox آن توکن را بدون تازه‌سازی می‌خواند، و فقط وقتی یک صفحه فعال سهمیه‌های Cline را نشان می‌دهد از api.cline.bot می‌پرسد.',
     'zh-Hant': 'Cline（預設關閉）使用本機上的 Cline CLI 登入（cline auth）。PhoneBox 會讀取該權杖但不更新它，並且只在已啟用的頁面顯示 Cline 配額時才查詢 api.cline.bot。',
   };
 

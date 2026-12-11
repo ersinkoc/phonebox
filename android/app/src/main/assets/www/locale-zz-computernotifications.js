@@ -243,6 +243,16 @@ window.PhoneBoxLocaleData = Object.assign(pbComputerNotificationsMerge(window.Ph
       "s.computerNotifications.titleOnly": "العنوان فقط (بدون جسم الرسالة)"
     }
   },
+  "fa": {
+    "strings": {
+      "computerNotifications.more": "{n} مورد دیگر از {app}",
+      "s.computerNotifications.title": "اعلان‌های سیستمی رایانه",
+      "s.computerNotifications.hint": "اعلان‌های دسکتاپ Linux را از برنامه‌هایی که انتخاب می‌کنید بازتاب می‌دهد. اعلان‌ها فقط از طریق پیوند PhoneBox به گوشی جفت‌شده شما فرستاده می‌شوند، در طول نشست نمایش داده می‌شوند و هرگز روی گوشی ذخیره نمی‌شوند. کلید زیر را روشن کنید، سپس برنامه‌های دلخواه را به فهرست مجاز بیفزایید (هر نام برنامه در یک خط، تطابق دقیق، بدون حساسیت به بزرگی و کوچکی حروف).",
+      "s.computerNotifications.enable": "بازتاب اعلان‌های این رایانه",
+      "s.computerNotifications.apps": "فهرست مجاز (نام برنامه‌ها، هر کدام در یک خط)",
+      "s.computerNotifications.titleOnly": "فقط عنوان (بدون متن پیام)"
+    }
+  },
   "zh-Hant": {
     "strings": {
       "computerNotifications.more": "另有 {n} 則來自 {app}",

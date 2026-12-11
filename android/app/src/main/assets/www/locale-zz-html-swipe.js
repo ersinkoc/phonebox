@@ -23,5 +23,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "hi": { "catalog": {"A sideways swipe turns the page": "बगल में स्वाइप करने से पेज बदलता है"} },
   "cs": { "catalog": {"A sideways swipe turns the page": "Přejetí do strany otočí stránku"} },
   "ar": { "catalog": {"A sideways swipe turns the page": "التمرير جانبيًا يقلب الصفحة"} },
+  "fa": {
+    "catalog": {
+      "A sideways swipe turns the page": "کشیدن به پهلو صفحه را ورق می‌زند"
+    }
+  },
   "zh-Hant": { "catalog": {"A sideways swipe turns the page": "橫向滑動可翻頁"} }
 }));

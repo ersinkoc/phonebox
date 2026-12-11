@@ -300,6 +300,19 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.phones.allow": "السماح"
     }
   },
+  "fa": {
+    "strings": {
+      "s.phones.usbBlockNotSaved": "گوشی قطع شد، اما مسدودسازی USB آن ذخیره نشد: پس از راه‌اندازی دوباره ایجنت، کلید USB آن دوباره پذیرفته می‌شود",
+      "s.phones.disconnect": "قطع اتصال",
+      "s.phones.disconnectConfirm": "این گوشی قطع شود و تا وقتی اجازه نداده‌اید نتواند دوباره وصل شود؟\n\nاین کار کلید Wi-Fi را هم تغییر می‌دهد: همه گوشی‌های دیگر روی Wi-Fi باید دوباره جفت شوند.",
+      "s.phones.disconnected": "گوشی قطع شد",
+      "s.phones.allowed": "گوشی اجازه اتصال دوباره دارد",
+      "s.phones.actionFailed": "عملیات ناموفق بود",
+      "s.phones.blockedTitle": "گوشی‌های قطع‌شده",
+      "s.phones.blockedHint": "تا وقتی دوباره اجازه داده نشود، نمی‌توانند وصل شوند.",
+      "s.phones.allow": "اجازه دادن"
+    }
+  },
   "zh-Hant": {
     "strings": {
       "s.phones.usbBlockNotSaved": "手機已中斷連線，但無法儲存其 USB 封鎖：代理程式重新啟動後，其 USB 金鑰會再次被接受",
