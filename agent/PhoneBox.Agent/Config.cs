@@ -45,6 +45,8 @@ public sealed class AgentConfig
     /// On, it still runs only while a panel shows GPU data, and on Linux only while the GPU is awake (#1474).
     /// </summary>
     public bool NvidiaSmi { get; set; } = true;
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string? MediaArtworkOrigin { get; set; }
     public WeatherConfig Weather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();
     public NightConfig Night { get; set; } = new();
@@ -62,6 +64,9 @@ public sealed class AgentConfig
     public CursorConfig Cursor { get; set; } = new();
     /// <summary>Clipboard sharing with the paired phone (macOS only; off by default).</summary>
     public BridgeConfig Bridge { get; set; } = new();
+    /// <summary>Linux system notifications forwarded to the panel (off by default).</summary>
+    [JsonConverter(typeof(ComputerNotificationsSectionJsonConverter))]
+    public ComputerNotificationsConfig ComputerNotifications { get; set; } = new();
     /// <summary>Optional sources of the Device batteries widget.</summary>
     [JsonConverter(typeof(BatteriesSectionJsonConverter))]
     public BatteriesConfig Batteries { get; set; } = new();
@@ -90,6 +95,13 @@ public sealed class AgentConfig
     public ChargeConfig Charge { get; set; } = new();
     /// <summary>Per-phone settings when several phones use this agent: name, pages, home page, and screen-protection overrides.</summary>
     public List<PhoneConfig> Phones { get; set; } = [];
+    internal const int MaxBlockedPhones = 50;
+    /// <summary>Device ids (X-PhoneBox-Device) disconnected and blocked from connecting until re-allowed.</summary>
+    [JsonConverter(typeof(LenientStringListJsonConverter))]
+    public List<string> BlockedPhoneIds { get; set; } = [];
+
+    internal bool IsPhoneBlocked(string? deviceId) =>
+        !string.IsNullOrWhiteSpace(deviceId) && BlockedPhoneIds.Contains(deviceId, StringComparer.Ordinal);
     /// <summary>iCalendar feeds for the Agenda widget; the URLs are secrets and never go to the phone.</summary>
     public List<CalendarSource> Calendars { get; set; } = [];
     /// <summary>RSS and Atom feeds for the Feeds widget; like the calendars, the addresses never go to the phone.</summary>
@@ -128,6 +140,11 @@ public sealed class AgentConfig
 
     /// <summary>Trello for the Task board widget and the "a Trello card is due" rule (off by default). The key and the token are write-only and never reach the phone.</summary>
     public TrelloConfig Trello { get; set; } = new();
+
+    /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts only.</summary>
+    public MailConfig Mail { get; set; } = new();
+    /// <summary>The Jellyfin server of the Jellyfin widget (off by default). The phone gets titles and posters, never the address, the API key or a user's id.</summary>
+    public JellyfinConfig Jellyfin { get; set; } = new();
     /// <summary>Time per app, recorded on this computer for the Computer time widget (Windows; off by default). The phone cannot change it and gets only the totals its widget shows.</summary>
     public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
@@ -406,6 +423,9 @@ public sealed class DisplayConfig
     internal static readonly string[] Languages = ["auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "ro", "nl", "pl", "ru", "el", "vi", "zh", "ja", "ko", "id", "th", "uk", "hi", "cs", "ar", "fa", "zh-Hant"];
     public bool ShowSeconds { get; set; } = true;
     public string WeekStart { get; set; } = "monday";
+    /// <summary>Display unit for network rates: bytes or bits per second.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string NetworkSpeedUnit { get; set; } = "bytes";
     /// <summary>false ("14:05", default), true ("2:05 PM") or "auto" (follow the phone).</summary>
     [JsonConverter(typeof(Hour12JsonConverter))]
     public string Hour12 { get; set; } = "false";
@@ -576,6 +596,8 @@ public sealed class LanConfig
     /// <summary>Also accept the phone over Wi-Fi (HTTPS + token, paired over USB). Requires an agent restart.</summary>
     public bool Enabled { get; set; }
     public int Port { get; set; } = 8766;
+    /// <summary>Extra private IPv4 addresses offered to paired phones before the detected ones (at most 6, see <see cref="Lan.MaxExtraHosts"/>).</summary>
+    public List<string> ExtraHosts { get; set; } = [];
     /// <summary>Shared secret handed to the phone over USB. Empty = generate a new one (forces re-pairing).</summary>
     public string? Token { get; set; }
     /// <summary>Separate key for the webhook API from other machines (push/notify/goto/refresh only). May appear in URLs.</summary>
@@ -855,6 +877,32 @@ public sealed class BridgeConfig
     public static bool PlatformHasBridge => OperatingSystem.IsMacOS();
 }
 
+/// <summary>
+/// Computer notifications: mirror system notifications from Linux apps on the panel (off by default).
+/// Text is held in memory only and never logged; it is shown on paired phones only, and never persisted on them.
+/// </summary>
+public sealed class ComputerNotificationsConfig
+{
+    /// <summary>Enable forwarding Linux system notifications to the panel. Anything but true reads as off.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Allow-list of app names (exact, case-insensitive match), one per line, no wildcards. Empty by default, and while
+    /// it is empty nothing is read. A hand-edited value that is not an array reads as empty, so the file still loads.
+    /// </summary>
+    [JsonConverter(typeof(AppListJsonConverter))]
+    public List<string> Apps { get; set; } = [];
+
+    /// <summary>Show only the title (app + summary), without the body text. Anything but true reads as off.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool TitleOnly { get; set; } = false;
+
+    /// <summary>The longest app name the allow-list keeps; a longer one is dropped rather than shortened, which would
+    /// allow a different app.</summary>
+    public const int MaxAppName = 100;
+}
+
 public sealed class PageConfig
 {
     public AppearanceConfig? Appearance { get; set; }
@@ -997,7 +1045,7 @@ public sealed class RuleConfig
     public bool Sound { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
-        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "always"];
+        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
 
@@ -1269,7 +1317,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama API key, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes and the Trello key and token. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the Trello key and token and the mail accounts' passwords. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -1282,6 +1330,8 @@ public sealed partial class ConfigStore(string path)
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
         kept |= OctoPrintConfig.KeepApiKeys(proposed, current.OctoPrint);
         kept |= TrelloConfig.KeepSecrets(proposed, current.Trello);
+        kept |= MailConfig.KeepPasswords(proposed, current.Mail);
+        kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
         return kept;
     }
 
@@ -1293,7 +1343,7 @@ public sealed partial class ConfigStore(string path)
     private DateTime _seen = DateTime.MinValue; // write time of the file as last looked at, readable or not
     private CacheSnapshot? _snapshot;
 
-    private sealed record CacheSnapshot(AgentConfig Config, long CheckedAtTimestamp);
+    private sealed record CacheSnapshot(AgentConfig Config, long Version, long CheckedAtTimestamp);
 
     public ConfigStore(string path, TimeSpan statInterval) : this(path, statInterval, TimeProvider.System) { }
 
@@ -1328,6 +1378,25 @@ public sealed partial class ConfigStore(string path)
     /// </summary>
     public string VersionText => Version.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// <see cref="Version"/> from the short stat cache that <see cref="Get()"/> uses: at most the stat interval old, without
+    /// a stat of the file on every call. For the phone's state frame (#1620), which only has to notice a change; a save's
+    /// conflict check keeps using the live <see cref="Version"/>.
+    /// </summary>
+    public long CachedVersion
+    {
+        get
+        {
+            if (CachedSnapshot() is { } cached) return cached.Version;
+            lock (_lock)
+            {
+                if (CachedSnapshot() is { } lockedCached) return lockedCached.Version;
+                RefreshLocked();
+                return _seen.Ticks;
+            }
+        }
+    }
+
     public AgentConfig Get() => Get(force: false);
 
     private AgentConfig Get(bool force)
@@ -1341,11 +1410,13 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
-    private AgentConfig? Cached()
+    private AgentConfig? Cached() => CachedSnapshot()?.Config;
+
+    private CacheSnapshot? CachedSnapshot()
     {
         if (_statInterval <= TimeSpan.Zero || Volatile.Read(ref _snapshot) is not { } snapshot) return null;
         var elapsed = _timeProvider.GetElapsedTime(snapshot.CheckedAtTimestamp);
-        return elapsed >= TimeSpan.Zero && elapsed < _statInterval ? snapshot.Config : null;
+        return elapsed >= TimeSpan.Zero && elapsed < _statInterval ? snapshot : null;
     }
 
     private void RefreshLocked()
@@ -1371,7 +1442,7 @@ public sealed partial class ConfigStore(string path)
     private void PublishSnapshotLocked()
     {
         if (_statInterval > TimeSpan.Zero)
-            Volatile.Write(ref _snapshot, new CacheSnapshot(_config, _timeProvider.GetTimestamp()));
+            Volatile.Write(ref _snapshot, new CacheSnapshot(_config, _seen.Ticks, _timeProvider.GetTimestamp()));
     }
 
     /// <summary>Save refused: the file changed after the caller loaded it (<see cref="Save"/> with an expected version).</summary>
@@ -1472,6 +1543,7 @@ public sealed partial class ConfigStore(string path)
     /// <summary>Fills in defaults: builds pages from templates, migrates old pages, generates unique ids.</summary>
     internal static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
     {
+        c.MediaArtworkOrigin = NormalizeMediaArtworkOrigin(c.MediaArtworkOrigin);
         if (!AgentEndpoint.Valid(c.Port)) c.Port = AgentEndpoint.DefaultPort;
         if (c.LibreHardwareMonitorPort is < 1 or > 65535)
             c.LibreHardwareMonitorPort = AgentConfig.DefaultLibreHardwareMonitorPort;
@@ -1501,6 +1573,8 @@ public sealed partial class ConfigStore(string path)
             ? Cap(plexToken, 256) : null;
         c.IgnoredDeviceSerials = (c.IgnoredDeviceSerials ?? []).Select(s => s?.Trim())
             .OfType<string>().Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        c.BlockedPhoneIds = (c.BlockedPhoneIds ?? []).Select(s => s?.Trim())
+            .Where(PhoneRegistry.IsValidId).Cast<string>().Distinct(StringComparer.Ordinal).Take(AgentConfig.MaxBlockedPhones).ToList();
         c.Stocks = (c.Stocks ?? []).Select(StockService.NormalizeCode).OfType<string>()
             .Distinct(StringComparer.Ordinal).Take(20).ToList();
         c.WorkBuddy ??= new();
@@ -1512,6 +1586,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
+        c.Display.NetworkSpeedUnit = c.Display.NetworkSpeedUnit is "bits" ? "bits" : "bytes";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
         c.Display.PageBarSide = c.Display.PageBarSide is "bottom" or "left" or "right" ? c.Display.PageBarSide : "bottom";
         c.Display.ControlsSide = c.Display.ControlsSide is "left" or "right" ? c.Display.ControlsSide : "none";
@@ -1567,6 +1642,15 @@ public sealed partial class ConfigStore(string path)
         c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
+        c.ComputerNotifications ??= new();
+        // Normalize computerNotifications: trim app names, drop empty and overlong ones (shortening one would allow a
+        // different app), deduplicate (case-insensitive), cap list at 200; a null list reads as empty
+        c.ComputerNotifications.Apps = (c.ComputerNotifications.Apps ?? [])
+            .Select(a => (a ?? "").Trim())
+            .Where(a => a.Length is > 0 and <= ComputerNotificationsConfig.MaxAppName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);
@@ -1576,6 +1660,7 @@ public sealed partial class ConfigStore(string path)
         c.WorkBuddy.AlwaysCountdownSec = Math.Clamp(c.WorkBuddy.AlwaysCountdownSec, 0, 60);
         if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "ersinkoc/phonebox";
         c.Lan.Port = Math.Clamp(c.Lan.Port, 1024, 65535);
+        c.Lan.ExtraHosts = Lan.NormalizeExtraHosts(c.Lan.ExtraHosts);
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
         if (string.IsNullOrWhiteSpace(c.Lan.WebhookToken)) c.Lan.WebhookToken = NewToken();
         c.Night.Brightness = Math.Clamp(c.Night.Brightness, 0.01, 1);
@@ -1676,6 +1761,8 @@ public sealed partial class ConfigStore(string path)
         c.OctoPrint = OctoPrintConfig.Normalized(c.OctoPrint);
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
+        c.Mail = MailConfig.Normalized(c.Mail);
+        c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
         c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
@@ -1959,7 +2046,7 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
-    private static string NewToken() =>
+    internal static string NewToken() =>
         Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Makes sure the generated Wi-Fi token is written to disk so it stays stable across restarts.</summary>
@@ -1990,6 +2077,13 @@ public sealed partial class ConfigStore(string path)
     // What the user types is not always a URL: "localhost:8080" needs a scheme, and an address with a path must keep
     // it - the relative endpoints (api/version, api/events) resolve under the path, and only a trailing slash makes
     // that resolution keep the path.
+    internal static string? NormalizeMediaArtworkOrigin(string? value) =>
+        Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https" && uri.Host.Length > 0 && uri.UserInfo.Length == 0
+        && uri.AbsolutePath == "/" && uri.Query.Length == 0 && uri.Fragment.Length == 0
+            ? uri.GetLeftPart(UriPartial.Authority)
+            : null;
+
     internal static string NormalizeLlamaSwapUrl(string? u)
     {
         u = (u ?? "").Trim();
@@ -2117,6 +2211,49 @@ internal sealed class LlamaSwapSectionJsonConverter : JsonConverter<LlamaSwapCon
         JsonSerializer.Serialize(writer, value, options);
 }
 
+/// <summary>A hand-edited "computerNotifications" that is not an object (false, a number, a string) reads as the defaults,
+/// off with an empty allow-list; the rest of the file still loads, so an edit that turns mirroring off is not lost.</summary>
+internal sealed class ComputerNotificationsSectionJsonConverter : JsonConverter<ComputerNotificationsConfig>
+{
+    public override bool HandleNull => true;
+
+    public override ComputerNotificationsConfig Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject)
+            return JsonSerializer.Deserialize<ComputerNotificationsConfig>(ref reader, options) ?? new();
+        reader.Skip();
+        return new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, ComputerNotificationsConfig value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>A list of app names: a value that is not an array reads as empty, and an entry that is not a string is left out.</summary>
+internal sealed class AppListJsonConverter : JsonConverter<List<string>>
+{
+    public override bool HandleNull => true;
+
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var list = new List<string>();
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            reader.Skip();
+            return list;
+        }
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) list.Add(reader.GetString() ?? "");
+            else reader.Skip();
+        }
+        return list;
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
 /// <summary>A hand-edited "batteries" that is not an object (a number, a string, null) reads as the defaults; the rest of the file still loads.</summary>
 internal sealed class BatteriesSectionJsonConverter : JsonConverter<BatteriesConfig>
 {
@@ -2184,6 +2321,38 @@ internal sealed class LenientStringJsonConverter : JsonConverter<string>
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+/// <summary>
+/// A list of strings that keeps its string entries and skips anything else (a hand-edited number, object or null), and
+/// reads any other value as an empty list, so one bad entry doesn't make the whole config fail to load.
+/// </summary>
+internal sealed class LenientStringListJsonConverter : JsonConverter<List<string>>
+{
+    public override bool HandleNull => true;
+
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var list = new List<string>();
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            if (reader.TokenType is JsonTokenType.StartObject) reader.Skip();
+            return list;
+        }
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) { if (reader.GetString() is { } s) list.Add(s); }
+            else if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray) reader.Skip();
+        }
+        return list;
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var s in value ?? []) writer.WriteStringValue(s);
+        writer.WriteEndArray();
+    }
 }
 
 internal sealed class PixelShiftDistanceJsonConverter : JsonConverter<int>
