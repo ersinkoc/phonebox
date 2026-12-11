@@ -29,6 +29,13 @@
 - **Leave AOD with a TV remote or keyboard (#1370, [Kiddo4993](https://github.com/Kiddo4993))**: on the night
   screen an arrow, Enter, Space, Escape or Backspace shows and focuses the **Exit AOD** pill, and a second Enter, Escape
   or Android Back leaves AOD, instead of doing nothing or opening the overview behind it. Part of #1321.
+- **Spectrum bars follow the shown player on Linux (#1380, [mikicolmena](https://github.com/mikicolmena))**: the
+  **Sound** option **Only the app in Now playing** now works on Linux too. Before, Linux always showed everything the
+  computer plays. The agent reads the shown player's stream with `parec --monitor-stream` (PipeWire, behind Show sound
+  levels on Linux), found by the player's process name, so a program with a matching name (such as `spotifyd` while
+  Spotify is shown) can be read too. Discord, a game or a system sound no longer move the bars. The bars stay silent while
+  the player is paused, and follow a swipe to another player. The capture has the same guards as the output's: if the
+  stream goes away, it is never moved to a microphone. The option no longer says "Windows:" (24 languages).
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
