@@ -33,28 +33,20 @@ export function cached(key, url, maxAgeMs) {
 }
 
 
+// The agent's feed proxy gives the central banks 18 s; the panel waits a little longer, never more than 20 s.
+const PROVIDER_WAIT_MS = 20_000;
+
 /** Fetches and caches validated text responses for a bounded interval; stale data is marked for retry. */
 export function cachedText(key, url, maxAgeMs, validate = null) {
   const cacheKey = 'nc:' + key;
-  let c = store.get(cacheKey, null);
-  // Accept the previous raw-string cache as stale fallback, but never as a fresh hit.
-  let cachedData = typeof c?.data?.text === 'string' ? c.data
-    : typeof c?.data === 'string' ? { text: c.data } : null;
-  if (cachedData && validate) {
-    try { validate(cachedData.text); }
-    catch (_) {
-      try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
-      c = null;
-      cachedData = null;
-    }
-  }
-  if (cachedData && c?.url === url && typeof c?.data?.text === 'string'
-      && Date.now() - c.at < maxAgeMs) return Promise.resolve(cachedData);
+  const c = store.get(cacheKey, null);
+  const cachedData = typeof c?.data?.text === 'string' ? c.data : null;
+  if (cachedData && c.url === url && Date.now() - c.at < maxAgeMs) return Promise.resolve(cachedData);
   if (inflight[key]) return inflight[key];
   const ctl = new AbortController();
   let timer;
   const deadline = new Promise((_, reject) => {
-    timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, 35_000);
+    timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, PROVIDER_WAIT_MS);
   });
   const request = safeFetch(url, { signal: ctl.signal })
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
@@ -72,34 +64,19 @@ export function cachedText(key, url, maxAgeMs, validate = null) {
   return inflight[key];
 }
 
-
 /** Fetches a provider history at most once per local calendar day after a successful response. */
 export function cachedDaily(key, url, responseType = 'json', validate = null) {
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const cacheKey = 'nc:' + key;
-  let c = store.get(cacheKey, null);
-  // Validate cached payloads too: an older version may have stored an HTTP 200 error page.
-  if (c?.data && validate) {
-    try { validate(c.data); }
-    catch (_) {
-      try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
-      c = null;
-      staleDaily.delete(key);
-    }
-  }
+  const c = store.get(cacheKey, null);
   if (c?.day === day && c.data) { staleDaily.delete(key); return Promise.resolve(c.data); }
-  // Older builds persisted failed attempts as { day, data: null }. Remove those legacy entries so the
-  // desktop live preview (which has its own localStorage) can retry after upgrading to this version.
-  if (c?.day === day && !c.data) {
-    try { localStorage.removeItem(cacheKey); } catch (_) { store.set(cacheKey, null); }
-  }
   if (inflight[key]) return inflight[key];
   // Do not cache an attempt before it succeeds: transient network/provider failures must be retryable.
   const ctl = new AbortController();
   let timer;
   const deadline = new Promise((_, reject) => {
-    timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, 35_000);
+    timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, PROVIDER_WAIT_MS);
   });
   const request = safeFetch(url, { signal: ctl.signal })
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return responseType === 'text' ? r.text() : r.json(); });

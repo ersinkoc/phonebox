@@ -236,34 +236,6 @@ test('a failed BanRep request is retried after reloading instead of being cached
 
 
 
-test('legacy same-day failed provider cache is cleared and retried in the desktop preview', async ({ page }) => {
-  const config = JSON.stringify({
-    night: { enabled: false }, rules: [], shortcuts: [],
-    pages: [{ id: 'legacy-fx-cache', title: 'Exchange', widgets: [
-      { id: 'rates', type: 'exchange', x: 0, y: 0, w: 12, h: 6,
-        options: { base: 'USD', symbols: ['ARS', 'COP'], bcra: true, banrep: true } },
-    ] }],
-  });
-  await page.addInitScript((value) => {
-    localStorage.setItem('cfg', value);
-    localStorage.setItem('pb-demo-config', value);
-    const day = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
-    localStorage.setItem('nc:fx:bcra:USD', JSON.stringify({ day, data: null }));
-    localStorage.setItem('nc:fx:banrep:TRM', JSON.stringify({ day, data: null }));
-  }, config);
-  await page.route('https://api.bcra.gob.ar/**', route => route.fulfill({ json: { status: 200, results: [
-    { fecha: '2026-11-12', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1400 }] },
-    { fecha: '2026-11-13', detalle: [{ codigoMoneda: 'USD', tipoCotizacion: 1470 }] },
-  ] } }));
-  await page.route('https://totoro.banrep.gov.co/sdmx/rest/data/**', route => route.fulfill({
-    contentType: 'application/vnd.sdmx.data+csv', body: 'TIME_PERIOD,OBS_VALUE\n2026-11-12,4000\n2026-11-13,4100\n',
-  }));
-  await page.goto('/panel/');
-  const rows = page.locator('[data-id="legacy-fx-cache"] .fx-i');
-  await expect(rows.filter({ hasText: 'ARS' }).locator('.fx-v')).toHaveText('1,470');
-  await expect(rows.filter({ hasText: 'COP' }).locator('.fx-v')).toHaveText('4,100');
-});
-
 test('cross rates work with ARS as base and two central-bank currencies as quotes', async ({ page }) => {
   const config = JSON.stringify({
     night: { enabled: false }, rules: [], shortcuts: [],
