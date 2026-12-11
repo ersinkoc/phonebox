@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
+  **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
+  default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the
+  countdown stay, and it covers every agent (#1379).
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
