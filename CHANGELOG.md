@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A widget with its own Providers list (Clock, AI quotas, CodexBar) and the Quota ring can now pick OpenCode, like
+  Settings › AI quotas already could (#1613, [v1r4t](https://github.com/v1r4t)).
 - **Persian (#1534, [rafi-ghanbari](https://github.com/rafi-ghanbari))**: the panel, settings, tray menu and Android app
   in Persian (`fa`, chosen automatically for `fa-IR`), right to left, with technical fields such as addresses, paths
   and keys kept left to right.
