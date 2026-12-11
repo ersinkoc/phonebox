@@ -36,6 +36,10 @@
   Spotify is shown) can be read too. Discord, a game or a system sound no longer move the bars. The bars stay silent while
   the player is paused, and follow a swipe to another player. The capture has the same guards as the output's: if the
   stream goes away, it is never moved to a microphone. The option no longer says "Windows:" (24 languages).
+- **Custom HTML swipe (#1418, [cristian-giha-gc](https://github.com/cristian-giha-gc))**: with the widget's new **A sideways
+  swipe turns the page** (off by default), a quick sideways swipe inside its frame turns the page and wraps at either
+  end like a swipe on the pager, which never sees touches in the frame. A part of the page with its own `touch-action`,
+  a form control, a box that scrolls sideways or a gesture the page cancels keeps its swipe.
 - **Optional second tap for high-risk Allow (#1473, [claudiotassis](https://github.com/claudiotassis))**: a new switch,
   **Confirm high-risk Allow with a second tap** in Settings › General › AI coding agent permission prompts, on by
   default. Turned off, a high-risk Allow, Always allow or approve option takes one tap; the high-risk banner and the

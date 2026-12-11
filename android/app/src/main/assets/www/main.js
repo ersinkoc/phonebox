@@ -2867,6 +2867,16 @@ let goingTo = null; // { page, until }
 /** A touch inside a Custom HTML widget's frame (#1015), which the panel's own listeners never see. Like the frame's
  *  phonebox.goto(), it only restarts the idle timer, so a widget's page can do no more with it than it already could. */
 export function noteFrameTouch() { lastTouch = lastFrameTouch = Date.now(); }
+/** A quick sideways swipe inside a Custom HTML widget's frame (dir 1: next page, -1: previous), which the pager never
+ *  sees: it turns the page as a swipe on the pager would, and wraps at either end like one. */
+export function frameSwipe(dir) {
+  if (pages.length < 2 || curPage < 0) return;
+  noteFrameTouch();
+  const i = curPage + dir;
+  if (i < 0) wrapTo(pages.length - 1, -1);
+  else if (i >= pages.length) wrapTo(0, 1);
+  else goPage(i);
+}
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

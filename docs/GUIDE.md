@@ -372,6 +372,9 @@ calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.go
 `phonebox.run('shortcut-id')` runs a shortcut, `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)), and in a Smart Stack `phonebox.attention(true)`
 asks the stack to show the card and `phonebox.attention(false)` lets it go (see **Smart Stack** above).
+With **A sideways swipe turns the page** on (off by default), a quick sideways swipe inside it turns the page like a
+swipe anywhere else on the panel; to keep sideways moves for a part of your page, give that part a `touch-action` such
+as `pan-y` or `none`, or call `preventDefault()` on its touch events.
 [WATCH-NOTIFICATIONS.md](WATCH-NOTIFICATIONS.md) has a ready-made example: notifications shown full screen like on a
 smartwatch, from a pushed value.
 
