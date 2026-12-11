@@ -35,6 +35,13 @@ public sealed partial class SessionMonitor
     /// Cline was killed, so the process itself decides whether the session is busy.</param>
     internal IEnumerable<AgentSession> ReadCline(string? sessionsRoot = null, bool titles = false, Func<int, bool>? isAlive = null)
     {
+        // With titles not shared, no title is kept either: a record that was read while they were shared, and is not
+        // among the rows read again below, would otherwise keep its title in memory. This comes before the store is
+        // looked for, so a store that is gone does not keep the titles either.
+        if (!titles)
+            foreach (var (file, entry) in _clineParsed)
+                if (entry.Parsed.Title is not null) _clineParsed.TryRemove(file, out _);
+
         var root = sessionsRoot ?? ClineSessionsRoot();
         if (!Directory.Exists(root)) yield break;
 
@@ -260,7 +267,8 @@ public sealed partial class SessionMonitor
             "completed" => "completed",
             "failed" or "error" => "failed",
             "idle" => "idle",
-            _ => fresh ? "busy" : "idle",
+            // no status written: a fresh record is busy, unless its process is gone
+            _ => fresh && running ? "busy" : "idle",
         };
     }
 

@@ -193,6 +193,7 @@ builder.Services.AddSingleton<BambuCamera>();
 AddMonitor<OctoPrintMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
+AddMonitor<GiteaMonitor>(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
@@ -513,10 +514,12 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
     OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
     ZaiConfig.Redact(settings); // and the Z.ai API key: "apiKeySet" instead
+    MiniMaxConfig.Redact(settings); // and the MiniMax subscription key: "apiKeySet" instead
     KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
     BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
     OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
     TrelloConfig.Redact(settings); // and the Trello key and token: "keySet" and "tokenSet" instead
+    GiteaConfig.Redact(settings); // and the Gitea access token: "tokenSet" instead
     MailConfig.Redact(settings); // and each mail account's password: "passwordSet" instead
     JellyfinConfig.Redact(settings); // and the Jellyfin API key: "apiKeySet" instead
     res.Headers["X-Config-Version"] = version.ToString(CultureInfo.InvariantCulture);
@@ -987,6 +990,13 @@ app.MapGet("/api/trello", (TrelloMonitor trello, ConfigStore cfg, HttpResponse r
     var current = cfg.Get();
     return Results.Json(new { enabled = current.Trello.Enabled, canOpen = TrelloMonitor.OpenAllowed(current), snapshot = trello.Snapshot() });
 });
+// Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
+app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var current = cfg.Get();
+    return Results.Json(new { enabled = current.Gitea.Enabled, snapshot = gitea.Snapshot() });
+});
 // Opens a card on this computer by its id, with the link the agent read for it (only with the asking widget's own option on).
 app.MapPost("/api/trello/open", (string? id, string? page, string? widget, TrelloMonitor trello) =>
     trello.Open(id, page, widget) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
@@ -1378,7 +1388,8 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
             {
                 if (tick++ % 2 == 0)
                 {
-                    var work = WorkFeed.Build(sessions, gh, configStore.Get().WorkBuddy, WorkBuddyHook.InstalledCached());
+                    var cfg = configStore.Get();
+                    var work = WorkFeed.Build(sessions, gh, cfg.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: cfg.Hermes);
                     var json = JsonSerializer.Serialize(work, opts);
                     if (json != lastWork) { lastWork = json; await Send("work", work); }
                 }
@@ -1795,7 +1806,11 @@ app.MapGet("/api/llamaswap", (LlamaSwapMonitor m) =>
     });
 });
 
-app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh, ConfigStore cfg) => Results.Json(WorkFeed.Build(s, gh, cfg.Get().WorkBuddy, WorkBuddyHook.InstalledCached())));
+app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh, ConfigStore cfg) =>
+{
+    var c = cfg.Get();
+    return Results.Json(WorkFeed.Build(s, gh, c.WorkBuddy, WorkBuddyHook.InstalledCached(), hermes: c.Hermes));
+});
 
 app.MapGet("/api/proxy", (string? url, CancellationToken ct) => WidgetFeedProxy.FetchAsync(url, ct));
 

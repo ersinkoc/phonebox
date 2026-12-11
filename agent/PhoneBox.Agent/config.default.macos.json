@@ -53,6 +53,14 @@
   // Antigravity chats on the AI sessions widget (off by default)
   "antigravity": { "sessions": false, "shareSessionTitles": false },
   "vibe": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false, "timeoutSec": 90 },
+  // zcode sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
+  "zcode": { "sessions": false, "shareSessionTitles": false },
+  // MiniMax Code sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
+  "minimaxCode": { "sessions": false, "shareSessionTitles": false },
+  // Command Code sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
+  "commandCode": { "sessions": false, "shareSessionTitles": false },
+  // Hermes Agent sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's Hermes-written title
+  "hermes": { "sessions": false, "shareSessionTitles": false, "office": false, "shareTaskTitles": false, "taskLimit": 24 },
   // Cline sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
   "cline": { "sessions": false, "shareSessionTitles": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)
@@ -95,6 +103,9 @@
   // Z.ai (GLM Coding Plan) quotas: paste an API key (z.ai) in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the ZAI_API_KEY environment variable
   "zai": { "apiKey": null },
+  // MiniMax Token Plan quotas: paste a subscription key in Settings › General › AI quotas & CodexBar, write-only there;
+  // without one the agent uses the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site)
+  "minimax": { "apiKey": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
   // "transport" is "tcp" or "websocket" (then "webSocketPath"). A broker with its own certificate is trusted only through "caFile" or
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off
@@ -125,6 +136,11 @@
   // docs/TRELLO.md). "key" and "token" are write-only and never reach the phone; the cards are read only while a Task board
   // widget or an enabled rule uses them, every 5 minutes, with GET requests to api.trello.com only.
   "trello": { "enabled": false },
+  // The user's own Gitea server for the Gitea widget (off by default; Settings › General › Gitea, see docs/GITEA.md).
+  // "host" is the server's address (http or https; it never reaches the phone) and "token" an access token (write-only).
+  // The pull requests are read only while a Gitea widget is on an enabled page, every 5 minutes, with GET requests to that
+  // server only.
+  "gitea": { "enabled": false },
   // Mail (off by default; Settings › General › Mail, see docs/MAIL.md). Each account: "name", "host", "port" (993, or 143
   // with "startTls"), "username", "password" (write-only; an app password for Gmail) and "folders" (comma-separated,
   // INBOX when empty). Only unread counts are read, with STATUS, every "everySec" (at least 60) seconds while a Mail

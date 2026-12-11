@@ -745,7 +745,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-width: 420px) { .q-grid { flex-direction: column; } }
 
 /* ---------- sessions & GitHub ---------- */
-.w-sessions, .w-github { padding: 10px 12px; display: flex; flex-direction: column; }
+.w-sessions, .w-github, .w-gitea { padding: 10px 12px; display: flex; flex-direction: column; }
 .w-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; min-width: 0; }
 /* The WorkBuddy light: one dot in this widget's own header instead of a band across every screen. It has no transition
    and no animation on purpose — a colour that moves is a second thing to look at, and the point is to be read from the
@@ -2988,3 +2988,96 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .cb-row:focus-visible { outline: 2px solid var(--accent, #4c8dff); outline-offset: 1px; }
 .cb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .cb-row small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+
+
+/* ---------- Hermes office ---------- */
+.w-hermes-office { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.hm-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.hm-section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.hm-agents { flex: 1 1 auto; min-height: 0; }
+.hm-kanban { flex: 0 0 auto; max-height: 55%; overflow: auto; -webkit-overflow-scrolling: touch; }
+.hm-body.hm-list .hm-kanban { max-height: none; flex: 1 1 auto; min-height: 0; }
+.hm-head { display: flex; align-items: baseline; gap: 8px; }
+.hm-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--dim); box-shadow: 0 0 6px currentColor; }
+.hm-dot.busy { background: #4ade80; color: #4ade80; }
+.hm-dot.idle { background: #fbbf24; color: #fbbf24; }
+.hm-dot.offline { background: #6b7280; color: #6b7280; }
+
+/* list view */
+.hm-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+.hm-row { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 6px 8px; align-items: center; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.03); border: 1px solid transparent; min-width: 0; }
+.hm-row.busy { border-color: rgba(74,222,128,.25); }
+.hm-row-name { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-row-status { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.hm-row-meta { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-column: 2 / -1; }
+.hm-row .hm-age { font-size: 10px; color: var(--dim); white-space: nowrap; }
+
+/* cards view */
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; overflow-y: auto; min-height: 0; }
+.hm-agent.hm-cards { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); min-width: 0; }
+.hm-agent.hm-cards .hm-name { font-weight: 700; font-size: 13px; }
+.hm-agent.hm-cards .hm-status { font-size: 11px; color: var(--muted); }
+.hm-agent.hm-cards .hm-meta { font-size: 10.5px; color: var(--muted); }
+.hm-agent.hm-cards .hm-extra { font-size: 10px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-agent.hm-cards .hm-age { font-size: 10px; color: var(--dim); }
+.hm-agent.hm-cards.busy { border-color: rgba(74,222,128,.3); }
+.hm-agent.hm-cards .hm-dot { align-self: flex-start; }
+
+/* office view */
+.hm-agent.hm-office { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); min-width: 0; }
+.hm-agent.hm-office .hm-name { font-size: 10.5px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hm-agent.hm-office .hm-status { font-size: 9.5px; color: var(--muted); }
+.hm-agent.hm-office .hm-meta { font-size: 9px; color: var(--dim); }
+.hm-agent.hm-office .hm-extra, .hm-agent.hm-office .hm-age { font-size: 9px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hm-agent.hm-office.busy .hm-dot { box-shadow: 0 0 8px #4ade80; }
+.hm-floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; padding: 10px; border-radius: 12px; background:
+  radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0) 0 0 / 14px 14px,
+  linear-gradient(180deg, rgba(167,139,250,.06), transparent 60%); border: 1px solid rgba(255,255,255,.06); overflow-y: auto; min-height: 0; }
+.hm-floor .hm-dot { margin-bottom: 2px; }
+
+/* kanban */
+.hm-board { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 6px; }
+.hm-board-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.hm-board-name { font-weight: 700; font-size: 12.5px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-board-progress { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.hm-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.06); overflow: hidden; display: flex; }
+.hm-bar i { display: block; height: 100%; transition: width .4s ease; }
+.hm-bar i.backlog { background: #60a5fa; }
+.hm-bar i.blocked { background: #f87171; }
+.hm-bar i.running { background: #a78bfa; }
+.hm-bar i.done { background: #4ade80; }
+.hm-bar i.other { background: #9ca3af; }
+.hm-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.hm-chip { font-size: 10.5px; color: var(--muted); display: inline-flex; align-items: baseline; gap: 3px; }
+.hm-chip b { color: var(--text); font-weight: 700; }
+.hm-chip.backlog b { color: #60a5fa; }
+.hm-chip.blocked b { color: #f87171; }
+.hm-chip.running b { color: #a78bfa; }
+.hm-chip.done b { color: #4ade80; }
+.hm-columns { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; min-height: 0; }
+.hm-column { flex: 1 1 120px; min-width: 120px; display: flex; flex-direction: column; border-radius: 8px; background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.05); padding: 6px; gap: 4px; }
+.hm-column-head { display: flex; align-items: baseline; gap: 6px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); border-bottom: 1px solid rgba(255,255,255,.08); padding-bottom: 4px; }
+.hm-column-name { font-weight: 700; }
+.hm-column-count { color: var(--dim); }
+.hm-column.hm-backlog .hm-column-name { color: #60a5fa; }
+.hm-column.hm-blocked .hm-column-name { color: #f87171; }
+.hm-column.hm-running .hm-column-name { color: #a78bfa; }
+.hm-column.hm-done .hm-column-name { color: #4ade80; }
+.hm-task { display: grid; grid-template-columns: 14px 1fr; gap: 2px 6px; align-items: start; padding: 4px 2px; border-bottom: 1px solid rgba(255,255,255,.06); border-radius: 0; background: none; font-size: 11px; min-width: 0; }
+.hm-column .hm-task:last-of-type { border-bottom: none; }
+.hm-task-mark { text-align: center; font-size: 11px; line-height: 1.3; }
+.hm-task.blocked .hm-task-mark { color: #f87171; }
+.hm-task.todo .hm-task-mark { color: #60a5fa; }
+.hm-task.running .hm-task-mark, .hm-task.doing .hm-task-mark, .hm-task.in_progress .hm-task-mark { color: #a78bfa; }
+.hm-task.done .hm-task-mark { color: #4ade80; }
+.hm-task-title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.3; white-space: normal; }
+.hm-task-who { grid-column: 2; font-size: 9.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-empty { font-size: 11px; color: var(--muted); padding: 2px 0; }
+.hm-more { font-size: 10px; color: var(--dim); text-align: center; padding: 2px 0; }
+/* White theme: the status colours above are pale on a light surface; darker shades of the same hues keep the counts,
+   column names and task marks readable (3:1 or better). */
+body[data-theme="white"] :is(.hm-chip.backlog b, .hm-column.hm-backlog .hm-column-name, .hm-task.todo .hm-task-mark) { color: #1d4ed8; }
+body[data-theme="white"] :is(.hm-chip.blocked b, .hm-column.hm-blocked .hm-column-name, .hm-task.blocked .hm-task-mark) { color: #b91c1c; }
+body[data-theme="white"] :is(.hm-chip.running b, .hm-column.hm-running .hm-column-name, .hm-task.running .hm-task-mark, .hm-task.doing .hm-task-mark, .hm-task.in_progress .hm-task-mark) { color: #6d28d9; }
+body[data-theme="white"] :is(.hm-chip.done b, .hm-column.hm-done .hm-column-name, .hm-task.done .hm-task-mark) { color: #15803d; }
+.hm-agent .hm-name, .hm-agent .hm-status { width: 100%; }
