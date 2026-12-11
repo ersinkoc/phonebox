@@ -6,6 +6,18 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Being built in-house
 
+- **Minor review notes left from the 2026-12-11 batches:** USB: no writes after the device map fails to load, and
+  the phone-side `/api/mail` exposure checked again ([#1615](https://github.com/ersinkoc/phonebox/pull/1615)); Linux notifications: the five-second stop limit while
+  the queue is being processed; Custom HTML swipe with a non-scrollable `pan-x` element; Mail: refused passwords stay
+  blocked when the interval changes; Cline: the plan retry deadline per account and no reading kept across an
+  account change ([#1614](https://github.com/ersinkoc/phonebox/pull/1614)); adb: a failed `adb devices` check doesn't count as fresh, and an NVIDIA adapter that
+  appears while the panel is idle ends the wait ([#1625](https://github.com/ersinkoc/phonebox/pull/1625)); the plane radar row names the fallback Overpass servers
+  ([#1626](https://github.com/ersinkoc/phonebox/pull/1626)); the Bambu camera's certificate is not pinned for the RTSP stream ([#1619](https://github.com/ersinkoc/phonebox/pull/1619)).
+- **Small follow-ups from the 2026-12-10/11 reviews:** a manual Wi-Fi Connect clears the address's bad mark, so
+  automatic reconnect doesn't skip it after the next drop ([#1429](https://github.com/ersinkoc/phonebox/pull/1429)); Grok's account matched by the CLI's own
+  scope if a report shows the newest entry isn't the one it uses ([#1562](https://github.com/ersinkoc/phonebox/pull/1562)); the minor review notes on the
+  Command Code quota ([#1514](https://github.com/ersinkoc/phonebox/pull/1514)) and Cline sessions ([#1545](https://github.com/ersinkoc/phonebox/pull/1545)) that were left for later.
+
 - **Kiosk page for older devices:** a panel that runs in an older browser or tablet, with a paired key that can only
   do what the panel needs ([#41](https://github.com/ersinkoc/phonebox/issues/41); reference
   [#43](https://github.com/ersinkoc/phonebox/pull/43); Android 4.4.4 in [#1487](https://github.com/ersinkoc/phonebox/issues/1487)
@@ -38,12 +50,20 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **More AI tools on the sessions and quota widgets:** Cline sessions and balance ([#1544](https://github.com/ersinkoc/phonebox/issues/1544) [#1545](https://github.com/ersinkoc/phonebox/pull/1545),
+  [#1546](https://github.com/ersinkoc/phonebox/issues/1546) [#1547](https://github.com/ersinkoc/phonebox/pull/1547)), Command Code sessions and quota ([#1538](https://github.com/ersinkoc/phonebox/issues/1538) [#1539](https://github.com/ersinkoc/phonebox/pull/1539), [#1513](https://github.com/ersinkoc/phonebox/issues/1513) [#1514](https://github.com/ersinkoc/phonebox/pull/1514)), zcode and
+  MiniMax Code sessions ([#1522](https://github.com/ersinkoc/phonebox/issues/1522) [#1523](https://github.com/ersinkoc/phonebox/pull/1523)) and the MiniMax Token Plan ([#1518](https://github.com/ersinkoc/phonebox/issues/1518) [#1519](https://github.com/ersinkoc/phonebox/pull/1519)); the Z.ai coding plan
+  ([#1516](https://github.com/ersinkoc/phonebox/issues/1516)) has landed. Read-only, keys write-only and never on the phone, and a session title only where the tool
+  wrote one (no first-prompt fallback). They touch the same lists, so they merge one at a time.
+- **Bambu Lab printer camera** ([#1553](https://github.com/ersinkoc/phonebox/issues/1553), [#1554](https://github.com/ersinkoc/phonebox/pull/1554)): snapshot or live picture only while the widget is shown, the
+  access code sent only to a printer address checked as local.
+- **Gitea widget** ([#1528](https://github.com/ersinkoc/phonebox/issues/1528), [#1529](https://github.com/ersinkoc/phonebox/pull/1529)): review requests, your pull requests and notifications from your own server,
+  https or a private address only, the token cleared when the server address changes.
+
 - **Hermes Office** ([#1482](https://github.com/ersinkoc/phonebox/issues/1482)): an opt-in, read-only view of agent status
   and kanban counts. Task titles require a separate opt-in. The widget is in [#1483](https://github.com/ersinkoc/phonebox/pull/1483)
   and depends on the Hermes sessions reader in [#1373](https://github.com/ersinkoc/phonebox/pull/1373).
 
-- **Spotify queue: player buttons** ([#1406](https://github.com/ersinkoc/phonebox/issues/1406)): previous, play/pause, next, shuffle, repeat and like in
-  the queue widget's Now playing card, behind a "Player buttons" option, with no new scopes (also asked in [#1401](https://github.com/ersinkoc/phonebox/issues/1401)).
 - **Spotify browser widget** ([#1283](https://github.com/ersinkoc/phonebox/issues/1283)): first a fix for an idle
   Spotify reading as disconnected and for `play-queued` losing the playlist context on a slow start; then playlists,
   their tracks and Liked songs in their own widget. The new read scopes are asked only when that widget is used, reads
@@ -248,6 +268,33 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Output Selection: an icon per output** ([#1622](https://github.com/ersinkoc/phonebox/issues/1622)): an optional icon for each output, from the built-in icon set
+  or an uploaded picture (the key pictures' upload, limits and storage), set in the widget's options, with today's
+  text as the fallback; strings in every language and a browser test.
+- **AI sessions: a Summary layout** ([#1580](https://github.com/ersinkoc/phonebox/issues/1580)): a third Layout value next to Grid and List, for every source:
+  counts of running, finished and needs-input sessions, then only the rows that need action by name (needs input
+  first, then finished, newest first, capped to what fits), names only under the existing title switches, counts
+  only at the smallest size. T3 Code counts `completed`, not `settled`, as finished. After #819.
+- **Camera: a browser extension you list may send a tab** ([#1570](https://github.com/ersinkoc/phonebox/issues/1570)): an empty list of extension IDs by default
+  (32 letters a–p, stored as `chrome-extension://<id>`); accepted only on the local port and only for
+  `POST /api/camera/tab` and `GET /api/camera/tabs`, through the existing same-origin check; the `/cast` rules for
+  pictures; clearing the list or turning the camera off stops it at once; a Settings row, every language, a PRIVACY.md
+  line and tests. The author builds it; the add-on row ([#1503](https://github.com/ersinkoc/phonebox/pull/1503)) follows the release.
+- **Quota ring: two or three limits in one widget** ([#1574](https://github.com/ersinkoc/phonebox/issues/1574)): a layout option (single ring by default, dual ring,
+  horizontal bars, perhaps Auto by shape), up to three limits per widget with reset times and pace markers, nothing
+  clipped at the smallest size, every language and a browser test per layout.
+
+- **Notification badges on Apps (this device)** ([#1541](https://github.com/ersinkoc/phonebox/issues/1541)): a widget option (off, dot or count), off by default and
+  with its own switch; per-app counts only, never the notification text; kept on the phone in memory, never sent to
+  the computer or logged; nothing read without notification access.
+- **SteelSeries GG wireless battery** ([#1521](https://github.com/ersinkoc/phonebox/issues/1521)): SteelSeries GG's local API from `coreProps.json`, 127.0.0.1 only
+  (its self-signed certificate accepted for loopback only), GET only with a 2 s timeout and a size cap, devices listed
+  rather than hard-coded, read only while the Device batteries widget is shown; low battery through the existing
+  rule; a PRIVACY.md row and tests with recorded replies.
+- **Custom HTML: wake the computer and know when it's offline** ([#1511](https://github.com/ersinkoc/phonebox/issues/1511)): an `online` value for every Custom HTML
+  widget, and `phonebox.wake()` behind a per-widget "Can wake the computer" option, off by default; the Wake button's
+  own code with its cooldown, accepted only right after a tap inside that widget, never in the editor preview.
+
 - **Smart Stack: show a card when it needs attention** ([#1491](https://github.com/ersinkoc/phonebox/issues/1491),
   [#1490](https://github.com/ersinkoc/phonebox/issues/1490)): start with a token-checked, frame-local Custom HTML signal
   and an opt-in per-card setting to skip idle cards. If multiple cards request attention, use stack order. Keep manual
@@ -277,10 +324,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   playing source, since Kodi on Windows doesn't publish to the system media session. Off by default; address, port,
   optional username and a write-only password in Settings; local addresses only; read-only, polled only while a media
   widget is on screen; a PRIVACY row and tests against recorded answers.
-- **Home Assistant voice commands, tap to talk** ([#1271](https://github.com/ersinkoc/phonebox/issues/1271)): a
-  widget button that recognizes speech on the phone (Dictation's code) and has the agent send the text to Home
-  Assistant's conversation API with its own token; HA's reply on the card, spoken only if a widget option says so. No
-  wake word or audio streaming in this step.
 - **qBittorrent widget** ([#1243](https://github.com/ersinkoc/phonebox/issues/1243)): speeds, counts and a short
   torrent list through the Web API, read only while shown; pause and resume behind a switch, remove with a second tap
   and never deleting files unless that is switched on too. Address, user and password stay on the computer.
@@ -305,7 +348,7 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 - **Media remote follow-ups** ([#1086](https://github.com/ersinkoc/phonebox/issues/1086)): after the source picker
   (#1043), each judged on its own: application icons resolved once in the background and sent by reference, artwork
   of the chosen session (opt-in where Windows thumbnail providers go online), a position display and seeking with
-  capability checks, and hiding the title while the controls keep their names.
+  capability checks (hiding the title shipped in #1575).
 - **Audio devices card** ([#1037](https://github.com/ersinkoc/phonebox/issues/1037)): one panel-only widget with an
   Output and a Microphone section from the devices the agent already reports, reusing the rows and the default-device
   switching of the existing audio widgets (switching stays Windows-only), with their existing options. The separate
@@ -378,11 +421,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   files from a folder chosen in Settings on the computer, matched by artist and title, as a source before or instead
   of LRCLIB in the Synced lyrics widget. Off until a folder is set; the agent reads only `.lrc` files inside that
   folder (no path patterns from the phone), and the folder's path never goes to the phone.
-- **Another agent port than 8765** ([#682](https://github.com/ersinkoc/phonebox/issues/682)): one saved port the
-  installed agent reads at startup (`--port` stays the development option). Setup offers a free port only when 8765
-  is taken, or takes `-Port` / `--port` for scripted installs, and keeps it on update. Changing it later updates the
-  autostart entry and the Claude Code and Cursor hooks, and warns that the Spotify redirect URI changes too. The
-  phones are unaffected: USB maps the phone's 8765 to the agent, and Wi-Fi has its own port.
 - **A larger device switcher** ([#340](https://github.com/ersinkoc/phonebox/issues/340)): bigger touch targets for the
   computers in the all-pages overview, each with an icon (emoji or uploaded picture) and a colour set per computer.
 - **macOS: Now playing without a helper start per reading** ([#695](https://github.com/ersinkoc/phonebox/issues/695)):
@@ -397,6 +435,9 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   background services' cancellations during that shutdown stay out of the log.
 
 ## Waiting on someone else
+
+- **Antigravity IDE quota from 2.39 on** ([#1535](https://github.com/ersinkoc/phonebox/issues/1535)): the IDE now hands its CSRF token over stdin, which PhoneBox
+  won't read from another process. Waits for a supported way to read the IDE's quota; the CLI route keeps working.
 
 - **A browser as a panel client** ([#1242](https://github.com/ersinkoc/phonebox/issues/1242)): a Steam Deck, laptop
   or tablet browser against a real agent. Needs a design first: today the app's proxy pins the agent's certificate and
@@ -418,6 +459,14 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   thing after an Antigravity update.
 
 ## Waiting on a report
+
+- **USB drops with the cable plugged in on a Mi A2** ([#1616](https://github.com/ersinkoc/phonebox/issues/1616)): what Settings › Phone connection says after a
+  drop, the agent log around it, and whether the phone leaves Device Manager tell a link drop from PhoneBox.
+- **Grok plan and percent wrong** ([#1558](https://github.com/ersinkoc/phonebox/issues/1558)): if the newest sign-in ([#1562](https://github.com/ersinkoc/phonebox/pull/1562)) doesn't fix it, the names of the
+  entries in the `auth.json` PhoneBox reads (`$GROK_HOME/auth.json` when `GROK_HOME` is set, else `~/.grok/auth.json`; never the values) and the card's text tell what is read.
+- **Network totals too high on Windows** ([#1536](https://github.com/ersinkoc/phonebox/issues/1536)): `/api/network/adapters`, the ticked adapters and Task Manager at
+  the same moment tell which adapter is counted.
+- **Icon layout with Chinese app names** ([#1530](https://github.com/ersinkoc/phonebox/issues/1530)): a screenshot and where it shows.
 
 - **Panel renderer memory growing overnight** ([#1335](https://github.com/ersinkoc/phonebox/issues/1335)): about 6 MB/h in the WebView renderer's anonymous memory on
   a OnePlus 7T Pro (WebView 157) while the agent was unreachable, not reproduced elsewhere. Since 0.10.14 the app

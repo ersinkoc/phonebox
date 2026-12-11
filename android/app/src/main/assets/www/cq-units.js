@@ -89,6 +89,10 @@
           if (inner) out += prelude + '{' + inner + '}';
         } else if (/^@supports\b/i.test(prelude) && HAS_UNIT.test(prelude) && !/^@supports\s+not\b/i.test(prelude)) {
           out += block(true);
+        } else if (/^@supports\b/i.test(prelude) && !HAS_UNIT.test(prelude)) {
+          // a feature other than the units, such as `@supports not (aspect-ratio: 1)` (#1552): the engine decides
+          const inner = block(keepAll);
+          if (inner) out += prelude + '{' + inner + '}';
         } else if (prelude[0] === '@') {
           skip(); // @container, @keyframes, @font-face, and the fallbacks in `@supports not (… 1cqh)`
         } else {

@@ -57,6 +57,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.Future
 import java.util.Locale
 
 /**
@@ -85,8 +86,35 @@ class MainActivity : Activity(), SensorEventListener {
     // Set first in onDestroy: dictation and stream callbacks already queued on the UI thread then skip the destroyed WebView.
     @Volatile private var destroyed = false
     private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
+    private val haVoiceTtsLazy = lazy {
+        HaVoiceTts(this) { active ->
+            runOnUiThread {
+                if (!destroyed) web.evaluateJavascript("window.onHaVoiceSpeechChanged && window.onHaVoiceSpeechChanged($active)", null)
+            }
+        }
+    }
+    private val haVoiceTts by haVoiceTtsLazy
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
+    private val haVoiceRequestGate = Any()
+    private val haVoiceRequests = mutableMapOf<Int, Future<*>>()
+    private val haVoiceExecutor = Executors.newCachedThreadPool { r ->
+        Thread(r, "ha-voice-request").apply { isDaemon = true }
+    }
+
+    private fun cancelHaVoiceRequest(requestId: Int) {
+        if (requestId <= 0) return
+        synchronized(haVoiceRequestGate) {
+            haVoiceRequests.remove(requestId)?.cancel(true)
+        }
+    }
+
+    private fun cancelHaVoiceRequests() {
+        synchronized(haVoiceRequestGate) {
+            haVoiceRequests.values.forEach { it.cancel(true) }
+            haVoiceRequests.clear()
+        }
+    }
     @Volatile private var resumed = false
     @Volatile private var volumeKeysFlipPages = true
     private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager? }
@@ -558,7 +586,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (documentStartKey)
             WebViewCompat.addDocumentStartJavaScript(panel, panelBootstrap(), setOf(PANEL_ORIGIN))
-           
+
         // The web content draws its own directional focus indicators.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             panel.setDefaultFocusHighlightEnabled(false)
@@ -728,7 +756,7 @@ class MainActivity : Activity(), SensorEventListener {
         val path = req.url.encodedPath!!.removePrefix("/agent")
         val query = req.url.encodedQuery?.let { "?$it" } ?: ""
         val wait = req.requestHeaders.entries.firstOrNull { it.key.equals(TIMEOUT_HEADER, ignoreCase = true) }?.value
-        val r = link.request(req.method, path + query, AgentLink.panelReadTimeout(wait))
+        val r = link.request(req.method, path + query, AgentLink.panelReadTimeout(wait, path + query))
         if (r.code < 400) markHostAnswer()
         val ct = r.contentType ?: "application/octet-stream"
         val mime = ct.substringBefore(';').trim()
@@ -942,9 +970,11 @@ class MainActivity : Activity(), SensorEventListener {
             resumed = false
             torch.set(false)
         }
+        cancelHaVoiceRequests()
         link.searchesAutomatically = false
         PhoneMediaMonitor.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
+        if (haVoiceTtsLazy.isInitialized()) haVoiceTts.stop()
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
@@ -959,6 +989,8 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onDestroy() {
         destroyed = true
         resumed = false
+        cancelHaVoiceRequests()
+        haVoiceExecutor.shutdownNow()
         PhoneMediaMonitor.onChange = null
         standbyDestroyed = true
         standbyHandler.removeCallbacks(standbyTick)
@@ -968,6 +1000,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyProbes.shutdownNow()
         fdChecks.shutdownNow()
         dictation.cancel(0)
+        if (haVoiceTtsLazy.isInitialized()) haVoiceTts.destroy()
         if (phoneAppsLazy.isInitialized()) phoneApps.close()
         if (appUpdateLazy.isInitialized()) { AppUpdate.onState = null; appUpdateLazy.value.close() }
         sensors?.unregisterListener(this)
@@ -1288,6 +1321,16 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread { startActivity(Intent(this@MainActivity, BridgeActivity::class.java)) }
         }
 
+        /** The panel's overview button on Windows, Linux or offline: opens only the phone's own music setting. */
+        @JavascriptInterface
+        fun openPhoneMedia(key: String) {
+            if (!ok(key)) return
+            runOnUiThread {
+                startActivity(Intent(this@MainActivity, BridgeActivity::class.java)
+                    .putExtra(BridgeActivity.EXTRA_MEDIA_ONLY, true))
+            }
+        }
+
         /**
          * A row of the GitHub widget: opens that pull request in the phone's GitHub app, or its browser without one.
          * The panel passes only the repository and number the agent reported, and the address is built here, so the
@@ -1458,6 +1501,86 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
+
+        /**
+         * Starts a feature-only JSON POST for the Home Assistant voice widget and returns immediately.
+         * The result is delivered back to the panel with a unique request id after network I/O completes.
+         */
+        @JavascriptInterface
+        fun postHaVoice(key: String, requestId: Int, pathAndQuery: String, body: String, timeout: Int): Boolean {
+            if (!ok(key) || destroyed || !resumed ||
+                !HaVoiceRequest.accepted(requestId, pathAndQuery, body, timeout)) return false
+
+            return try {
+                synchronized(haVoiceRequestGate) {
+                    val future = haVoiceExecutor.submit {
+                        try {
+                            val reply = link.request(
+                                "POST",
+                                pathAndQuery,
+                                body.toByteArray(Charsets.UTF_8),
+                                "application/json",
+                                timeout,
+                            )
+                            val text = try {
+                                reply.body.bufferedReader(Charsets.UTF_8).use { it.readText().take(64 * 1024) }
+                            } catch (_: Exception) {
+                                ""
+                            }
+
+                            val deliver = synchronized(haVoiceRequestGate) {
+                                haVoiceRequests.remove(requestId) != null
+                            }
+                            if (deliver && !destroyed && resumed) {
+                                val script = HaVoiceRequest.resultScript(requestId, reply.code, text)
+                                runOnUiThread {
+                                    if (!destroyed && resumed && hasWeb)
+                                        web.evaluateJavascript(script, null)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            val deliver = synchronized(haVoiceRequestGate) {
+                                haVoiceRequests.remove(requestId) != null
+                            }
+                            if (deliver && !destroyed && resumed) {
+                                val script = HaVoiceRequest.resultScript(requestId, 0, "")
+                                runOnUiThread {
+                                    if (!destroyed && resumed && hasWeb)
+                                        web.evaluateJavascript(script, null)
+                                }
+                            }
+                        }
+                    }
+                    haVoiceRequests[requestId] = future
+                }
+                true
+            } catch (_: RejectedExecutionException) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelHaVoice(key: String, requestId: Int) {
+            if (ok(key)) cancelHaVoiceRequest(requestId)
+        }
+
+        /** Optional TTS for the Home Assistant voice widget. No text is stored or logged. */
+        @JavascriptInterface
+        fun speakHaVoice(key: String, text: String, lang: String): Boolean {
+            if (!ok(key) || destroyed || !resumed) return false
+            runOnUiThread {
+                if (ok(key) && !destroyed && resumed)
+                    haVoiceTts.speak(text, lang.take(20).filter { it.isLetterOrDigit() || it == '-' })
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun stopHaVoice(key: String) {
+            runOnUiThread {
+                if (ok(key) && haVoiceTtsLazy.isInitialized()) haVoiceTts.stop()
+            }
+        }
 
         /**
          * The phone's launcher apps as [{id, name, iconVersion}], or "null" while the first list is being read (the page

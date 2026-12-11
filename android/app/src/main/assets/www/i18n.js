@@ -186,6 +186,11 @@
       'w.dictate.up': 'Up arrow',
       'w.dictate.down': 'Down arrow',
       'w.dictate.right': 'Right arrow',
+      'w.haVoice.tap': 'Tap to talk to Home Assistant',
+      'w.haVoice.controlOff': 'Turn on “Allow voice requests to Home Assistant from the phone” in this widget’s settings',
+      'w.haVoice.noReply': 'Home Assistant did not provide a spoken reply',
+      'w.haVoice.tooLong': 'That was too long. Speak it in shorter parts',
+      'w.haVoice.update': 'Update the PhoneBox app to use Home Assistant voice',
       'w.console.windowsOnly': 'The app console needs a Windows PC',
       'w.console.noProfile': 'No keys for the app in front.\nAdd it in Settings › General › App console',
       'w.console.controlOff': 'Turn on “Send keys to the computer” in this widget’s settings',
@@ -206,6 +211,9 @@
       'w.spectrum.unavailable': 'Can’t capture PC audio (Windows, or Linux with Show sound levels on Linux turned on)',
       'w.spectrum.save': 'Save this page to see PC audio',
       's.photos.title': 'Photo frame',
+      's.mediaArt.title': 'Now playing artwork',
+      's.mediaArt.origin': 'Trusted artwork server',
+      's.mediaArt.hint': 'Allow PhoneBox to fetch the artwork your player reports from this server. Enter its scheme, host and port. Leave empty to allow only public HTTP(S) sources.',
       's.photos.hint': 'For the Photo frame widget: a folder of photos on this computer. A synced OneDrive, Dropbox or iCloud folder works too; photos that are only in the cloud are skipped. On Windows and macOS large photos are scaled down here before they go to the phone, and the path stays on this computer.',
       's.photos.folder': 'Photo folder (full path)',
       's.photos.subfolders': 'Include subfolders',
@@ -727,6 +735,25 @@
       's.vibe.hint': 'Show recent Mistral Vibe sessions on the AI sessions widget (off by default). Vibe keeps its sessions under ~/.vibe/logs/session (or $VIBE_HOME/logs/session). Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.',
       's.vibe.sessions': 'Show Vibe sessions',
       's.vibe.shareSessionTitles': 'Show Vibe session titles on the phone (Vibe writes a title for each session)',
+      's.zcode.sessions': 'Show zcode sessions',
+      's.zcode.shareSessionTitles': 'Show zcode session titles on the phone (zcode writes a title for each session)',
+      's.minimaxCode.sessions': 'Show MiniMax Code sessions',
+      's.minimaxCode.shareSessionTitles': 'Show MiniMax Code session titles on the phone (MiniMax Code writes a title for each session)',
+      's.commandCode.title': 'Command Code sessions',
+      's.commandCode.hint': 'Show recent Command Code sessions on the AI sessions widget (off by default). Command Code keeps its session files under ~/.commandcode/projects. Only the session\'s id, working directory, status and times are kept; prompts, replies and tool arguments are never shown, stored or sent.',
+      's.commandCode.sessions': 'Show Command Code sessions',
+      's.commandCode.shareSessionTitles': 'Show Command Code session titles on the phone (Command Code writes a title for each session)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Show Hermes Agent on the phone (off by default). The agent reads Hermes\' local SQLite stores read-only while a switch here is on: session metadata and token counters for the AI sessions widget, and per-profile state plus the kanban board for the Office widget. Stores: $HERMES_HOME/state.db (%LOCALAPPDATA%\\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Messages, prompts, replies, tool arguments and task bodies are never read, stored or sent.',
+      's.hermes.sessions': 'Show Hermes sessions',
+      's.hermes.shareSessionTitles': 'Show Hermes session titles on the phone (Hermes writes a title for each session)',
+      's.hermes.office': 'Show the Hermes Office (agents and kanban)',
+      's.hermes.shareTaskTitles': 'Show kanban task titles on the phone (off by default; counts are shown either way)',
+      's.hermes.taskLimit': 'Kanban tasks sent per board (1-200; higher values send more data to the phone)',
+      's.cline.title': 'Cline sessions',
+      's.cline.hint': 'Show recent Cline sessions on the AI sessions widget (off by default). Cline keeps its session records under ~/.cline/data/sessions (or CLINE_SESSION_DATA_DIR). Only the session\'s id, working directory, status, model, times and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.',
+      's.cline.sessions': 'Show Cline sessions',
+      's.cline.shareSessionTitles': 'Show Cline session titles on the phone (Cline writes a title for each session)',
       's.vibe.approvalsHint': 'Mistral Vibe permission prompts reach the phone through the agent\'s loopback connection to the local Vibe app server. Off until you turn it on here. The same per-widget gate as the other approvals applies.',
       's.vibe.askOnPhone': 'Ask on the phone for Vibe',
       's.vibe.timeout': 'Seconds to answer before the terminal takes over',
@@ -774,6 +801,7 @@
       's.opencode.shareSessionTitles': 'Show OpenCode session titles on the phone (OpenCode draws them from the conversation)',
       's.approvals.title': 'AI coding agent permission prompts',
       's.approvals.hint': 'When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.',
+      's.approvals.confirmHighRiskSecondTap': 'Confirm high-risk Allow with a second tap',
       's.approvals.codex': 'Codex',
       's.approvals.claude': 'Claude Code',
       's.approvals.hookInstalled': '{agent} hook installed — new sessions pick it up',
@@ -815,6 +843,8 @@
       's.wifi.port': 'Port',
       's.wifi.pair': 'Pair a phone over Wi-Fi',
       's.wifi.newKey': 'New key (unpair phones)',
+      's.localPort.title': 'Local port',
+      's.localPort.lead': 'The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. The GitHub Copilot CLI bridge does not: set its PHONEBOX_URL to the new address yourself. Spotify\'s redirect address contains the port: change it in your Spotify app too. Phones are not affected. A WSL distro that is not running keeps its hooks on the old port: start it, then restart the agent.',
       's.updates.title': 'Updates',
       's.updates.auto': 'Install new releases automatically',
       's.updates.check': 'Check now',
@@ -1202,6 +1232,8 @@
       's.claude.shareSessionTitles': 'Show Claude Code chat titles on the phone (Claude Code often draws them from your first prompt)',
       's.battery.keepBetween': 'Keep the battery between',
       's.wifi.addresses': 'Addresses offered to the phone',
+      's.wifi.extraHosts': 'Extra addresses',
+      's.wifi.extraHostsHint': 'IPv4 addresses for a second router or NAT route, offered before the detected ones (up to 6, one per line). Only private LAN and Tailscale ranges are accepted.',
       's.js.saveAllPages': 'Save all pages to a file',
       's.js.loadPages': 'Load pages from a file',
       's.js.showOnPhone': 'Show this page on the phone',
@@ -1874,6 +1906,8 @@
       's.wifi.port': 'Port',
       's.wifi.pair': 'Telefonu Wi-Fi ile eşleştir',
       's.wifi.newKey': 'Yeni anahtar (telefonların eşleşmesini kaldır)',
+      's.localPort.title': 'Yerel port',
+      's.localPort.lead': 'Bu sayfanın ve yerel API\'nin adresi: bu porttaki 127.0.0.1, varsayılan olarak 8765. Yalnızca başka bir program 8765\'e ihtiyaç duyuyorsa değiştirin. Yeni port yeniden başlatmadan sonra geçerli olur: bu sayfa yeni adreste açılır ve kurulu yapay zekâ ajanı kancaları ona uyar. GitHub Copilot CLI köprüsü uymaz: PHONEBOX_URL değerini yeni adrese kendiniz ayarlayın. Spotify yönlendirme adresi portu içerir: onu Spotify uygulamanızda da değiştirin. Telefonlar etkilenmez. Çalışmayan bir WSL dağıtımının kancaları eski portta kalır: dağıtımı başlatın, sonra ajanı yeniden başlatın.',
       's.updates.title': 'Güncellemeler',
       's.updates.auto': 'Yeni sürümleri otomatik yükle',
       's.updates.check': 'Şimdi denetle',
@@ -2542,6 +2576,8 @@
       's.wifi.port': 'Port',
       's.wifi.pair': 'Telefon per WLAN koppeln',
       's.wifi.newKey': 'Neuer Schlüssel (entkoppeln)',
+      's.localPort.title': 'Lokaler Port',
+      's.localPort.lead': 'Die Adresse dieser Seite und der lokalen API: 127.0.0.1 an diesem Port, standardmäßig 8765. Ändern Sie ihn nur, wenn ein anderes Programm 8765 benötigt. Ein neuer Port gilt nach einem Neustart: Diese Seite öffnet sich dann unter der neuen Adresse, und die installierten Hooks der KI-Agenten folgen ihm. Die Bridge für GitHub Copilot CLI folgt ihm nicht: Setzen Sie deren PHONEBOX_URL selbst auf die neue Adresse. Die Weiterleitungsadresse von Spotify enthält den Port: Ändern Sie sie auch in Ihrer Spotify-App. Telefone sind nicht betroffen. Eine WSL-Distribution, die nicht läuft, behält ihre Hooks auf dem alten Port: Starten Sie sie und dann den Agenten neu.',
       's.updates.title': 'Updates',
       's.updates.auto': 'Neue Versionen automatisch installieren',
       's.updates.check': 'Jetzt prüfen',
@@ -3210,6 +3246,8 @@
       's.wifi.port': 'Port',
       's.wifi.pair': 'Jumeler un téléphone en Wi-Fi',
       's.wifi.newKey': 'Nouvelle clé (dissocier)',
+      's.localPort.title': 'Port local',
+      's.localPort.lead': 'L\'adresse de cette page et de l\'API locale : 127.0.0.1 sur ce port, 8765 par défaut. Ne le changez que si un autre programme a besoin du 8765. Un nouveau port s\'applique après un redémarrage : cette page s\'ouvre alors à la nouvelle adresse et les hooks des agents IA installés le suivent. Le pont GitHub Copilot CLI ne le suit pas : réglez vous-même son PHONEBOX_URL sur la nouvelle adresse. L\'adresse de redirection de Spotify contient le port : modifiez-la aussi dans votre application Spotify. Les téléphones ne sont pas concernés. Une distribution WSL arrêtée garde ses hooks sur l\'ancien port : démarrez-la, puis redémarrez l\'agent.',
       's.updates.title': 'Mises à jour',
       's.updates.auto': 'Installer les mises à jour automatiquement',
       's.updates.check': 'Vérifier',
@@ -3878,6 +3916,8 @@
       's.wifi.port': 'Puerto',
       's.wifi.pair': 'Emparejar teléfono por Wi-Fi',
       's.wifi.newKey': 'Nueva clave (desemparejar)',
+      's.localPort.title': 'Puerto local',
+      's.localPort.lead': 'La dirección de esta página y de la API local: 127.0.0.1 en este puerto, 8765 por defecto. Cámbielo solo si otro programa necesita el 8765. Un puerto nuevo se aplica tras reiniciar: esta página se abre entonces en la nueva dirección y los hooks de los agentes de IA instalados lo siguen. El puente de GitHub Copilot CLI no lo sigue: ponga usted mismo la nueva dirección en su PHONEBOX_URL. La dirección de redirección de Spotify contiene el puerto: cámbiela también en su aplicación de Spotify. Los teléfonos no se ven afectados. Una distribución WSL que no está en ejecución mantiene sus hooks en el puerto anterior: iníciela y luego reinicie el agente.',
       's.updates.title': 'Actualizaciones',
       's.updates.auto': 'Instalar actualizaciones automáticamente',
       's.updates.check': 'Comprobar ahora',
@@ -4546,6 +4586,8 @@
       's.wifi.port': 'Porta',
       's.wifi.pair': 'Associa telefono via Wi-Fi',
       's.wifi.newKey': 'Nuova chiave (disassocia)',
+      's.localPort.title': 'Porta locale',
+      's.localPort.lead': 'L\'indirizzo di questa pagina e dell\'API locale: 127.0.0.1 su questa porta, 8765 per impostazione predefinita. Cambiarla solo se un altro programma ha bisogno della 8765. Una nuova porta vale dopo un riavvio: questa pagina si apre allora al nuovo indirizzo e gli hook degli agenti IA installati la seguono. Il bridge di GitHub Copilot CLI non la segue: impostare a mano il suo PHONEBOX_URL sul nuovo indirizzo. L\'indirizzo di reindirizzamento di Spotify contiene la porta: cambiarlo anche nell\'app Spotify. I telefoni non sono interessati. Una distribuzione WSL non in esecuzione mantiene i suoi hook sulla porta precedente: avviala, poi riavvia l\'agente.',
       's.updates.title': 'Aggiornamenti',
       's.updates.auto': 'Installa aggiornamenti automaticamente',
       's.updates.check': 'Controlla ora',
@@ -5214,6 +5256,8 @@
       's.wifi.port': 'Porta',
       's.wifi.pair': 'Emparelhar telefone por Wi-Fi',
       's.wifi.newKey': 'Nova chave (desemparelhar)',
+      's.localPort.title': 'Porta local',
+      's.localPort.lead': 'O endereço desta página e da API local: 127.0.0.1 nesta porta, 8765 por predefinição. Altere-a apenas se outro programa precisar da 8765. Uma nova porta aplica-se após reiniciar: esta página abre então no novo endereço e os hooks dos agentes de IA instalados acompanham-na. A ponte do GitHub Copilot CLI não a acompanha: defina manualmente o PHONEBOX_URL dela com o novo endereço. O endereço de redirecionamento do Spotify contém a porta: altere-o também na sua aplicação Spotify. Os telefones não são afetados. Uma distribuição WSL que não esteja em execução mantém os hooks na porta antiga: inicie-a e depois reinicie o agente.',
       's.updates.title': 'Atualizações',
       's.updates.auto': 'Instalar novas versões automaticamente',
       's.updates.check': 'Verificar agora',
@@ -5830,6 +5874,8 @@
       's.wifi.port': 'Porta',
       's.wifi.pair': 'Parear telefone via Wi-Fi',
       's.wifi.newKey': 'Nova chave (desparear)',
+      's.localPort.title': 'Porta local',
+      's.localPort.lead': 'O endereço desta página e da API local: 127.0.0.1 nesta porta, 8765 por padrão. Altere só se outro programa precisar da 8765. Uma nova porta vale depois de reiniciar: esta página passa a abrir no novo endereço e os hooks dos agentes de IA instalados acompanham a mudança. A ponte do GitHub Copilot CLI não acompanha: defina você mesmo o PHONEBOX_URL dela com o novo endereço. O endereço de redirecionamento do Spotify contém a porta: altere-o também no seu app do Spotify. Os telefones não são afetados. Uma distro WSL que não está em execução mantém os hooks na porta antiga: inicie-a e depois reinicie o agente.',
       's.updates.title': 'Atualizações',
       's.updates.auto': 'Instalar novas versões automaticamente',
       's.updates.check': 'Verificar agora',
@@ -6355,10 +6401,28 @@
       's.pi.hint': 'Mostra sessões recentes do agente Pi no widget de sessões de IA (desativado por padrão). Só os metadados das sessões e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, armazenados ou enviados.',
       's.pi.sessions': 'Mostrar sessões do Pi',
       's.pi.shareSessionTitles': 'Mostrar os títulos das sessões do Pi no telefone (o Pi cria um título para cada sessão)',
+      's.commandCode.title': 'Sessões do Command Code',
+      's.commandCode.hint': 'Mostrar as sessões recentes do Command Code no widget de sessões de IA (desativado por padrão). O Command Code guarda os arquivos de sessão em ~/.commandcode/projects. Só o id da sessão, o diretório de trabalho, o estado e os horários são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, guardados ou enviados.',
+      's.commandCode.sessions': 'Mostrar sessões do Command Code',
+      's.commandCode.shareSessionTitles': 'Mostrar os títulos das sessões do Command Code no celular (o Command Code grava um título para cada sessão)',
+      's.cline.title': 'Sessões do Cline',
+      's.cline.hint': 'Mostrar as sessões recentes do Cline no widget de sessões de IA (desativado por padrão). O Cline guarda os registros de sessão em ~/.cline/data/sessions (ou CLINE_SESSION_DATA_DIR). Só o id da sessão, o diretório de trabalho, o estado, o modelo, os horários e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, guardados ou enviados.',
+      's.cline.sessions': 'Mostrar sessões do Cline',
+      's.cline.shareSessionTitles': 'Mostrar os títulos das sessões do Cline no celular (o Cline grava um título para cada sessão)',
       's.vibe.title': 'Sessões do Vibe',
       's.vibe.hint': 'Mostra as sessões recentes do Mistral Vibe no widget de sessões de IA (desativado por padrão). Apenas os metadados da sessão e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, armazenados ou enviados.',
       's.vibe.sessions': 'Mostrar sessões do Vibe',
       's.vibe.shareSessionTitles': 'Mostrar os títulos das sessões do Vibe no telefone (o Vibe cria um título para cada sessão)',
+      's.zcode.sessions': 'Mostrar sessões do zcode',
+      's.zcode.shareSessionTitles': 'Mostrar os títulos das sessões do zcode no telefone (o zcode cria um título para cada sessão)',
+      's.minimaxCode.sessions': 'Mostrar sessões do MiniMax Code',
+      's.minimaxCode.shareSessionTitles': 'Mostrar os títulos das sessões do MiniMax Code no telefone (o MiniMax Code cria um título para cada sessão)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Mostra as sessões recentes do Hermes Agent no widget de sessões de IA (desativado por padrão). O Hermes mantém suas sessões em um armazenamento SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes no Windows), lido somente para leitura enquanto isto está ativado. Apenas os metadados da sessão e os contadores de tokens são mantidos; mensagens, prompts, respostas e argumentos de ferramentas nunca são exibidos, armazenados ou enviados.',
+      's.hermes.sessions': 'Mostrar sessões do Hermes',
+      's.hermes.shareSessionTitles': 'Mostrar os títulos das sessões do Hermes no telefone (o Hermes cria um título para cada sessão)',
+      's.hermes.office': 'Mostrar o Hermes Office (agentes e kanban)',
+      's.hermes.shareTaskTitles': 'Mostrar os títulos das tarefas do kanban no telefone (desativado por padrão; as contagens aparecem mesmo assim)',
       's.vibe.approvalsHint': 'Os pedidos de aprovação do Mistral Vibe chegam ao telefone pela ligação de loopback do agente ao servidor de aplicação Vibe local. Desativado até o ativar aqui. Aplica-se a mesma permissão por widget das outras aprovações.',
       's.vibe.askOnPhone': 'Pedir no telefone para o Vibe',
       's.vibe.timeout': 'Segundos para responder antes de o terminal assumir',
@@ -7071,6 +7135,8 @@
       's.wifi.port': 'Poort',
       's.wifi.pair': 'Telefoon koppelen via Wi-Fi',
       's.wifi.newKey': 'Nieuwe sleutel (ontkoppelen)',
+      's.localPort.title': 'Lokale poort',
+      's.localPort.lead': 'Het adres van deze pagina en van de lokale API: 127.0.0.1 op deze poort, standaard 8765. Wijzig hem alleen als een ander programma 8765 nodig heeft. Een nieuwe poort geldt na een herstart: deze pagina opent dan op het nieuwe adres en de geïnstalleerde hooks van AI-agents volgen mee. De bridge voor GitHub Copilot CLI volgt niet mee: stel de PHONEBOX_URL ervan zelf in op het nieuwe adres. Het omleidingsadres van Spotify bevat de poort: wijzig het ook in uw Spotify-app. Telefoons merken er niets van. Een WSL-distributie die niet draait, houdt haar hooks op de oude poort: start haar en start daarna de agent opnieuw.',
       's.updates.title': 'Updates',
       's.updates.auto': 'Nieuwe versies automatisch installeren',
       's.updates.check': 'Nu controleren',
@@ -7740,6 +7806,8 @@
       's.wifi.port': 'Port',
       's.wifi.pair': 'Sparuj telefon przez Wi-Fi',
       's.wifi.newKey': 'Nowy klucz (rozparuj)',
+      's.localPort.title': 'Port lokalny',
+      's.localPort.lead': 'Adres tej strony i lokalnego API: 127.0.0.1 na tym porcie, domyślnie 8765. Zmień go tylko wtedy, gdy inny program potrzebuje portu 8765. Nowy port działa po ponownym uruchomieniu: ta strona otwiera się wtedy pod nowym adresem, a zainstalowane hooki agentów AI przechodzą na niego. Mostek GitHub Copilot CLI nie przechodzi: ustaw samodzielnie jego PHONEBOX_URL na nowy adres. Adres przekierowania Spotify zawiera port: zmień go także w swojej aplikacji Spotify. Telefony nie są tym objęte. Dystrybucja WSL, która nie działa, zachowuje hooki na starym porcie: uruchom ją, a potem uruchom ponownie agenta.',
       's.updates.title': 'Aktualizacje',
       's.updates.auto': 'Instaluj nowe wersje automatycznie',
       's.updates.check': 'Sprawdź teraz',
@@ -7972,6 +8040,9 @@
       'w.spectrum.unavailable': 'Не удаётся захватить звук ПК (Windows или Linux с включёнными уровнями звука)',
       'w.spectrum.save': 'Сохраните эту страницу, чтобы видеть звук ПК',
       's.photos.title': 'Фоторамка',
+      's.mediaArt.title': 'Обложки композиций',
+      's.mediaArt.origin': 'Доверенный сервер обложек',
+      's.mediaArt.hint': 'Разрешите PhoneBox загружать с этого сервера обложки, которые передаёт плеер. Укажите протокол, имя хоста и порт. Пустое поле разрешает загрузку по HTTP(S) только с публичных адресов.',
       's.photos.hint': 'Для виджета «Фоторамка»: папка с фотографиями на этом компьютере. Подойдёт и синхронизируемая папка OneDrive, Dropbox или iCloud; фото, которые есть только в облаке, пропускаются. В Windows и macOS большие фото уменьшаются здесь, прежде чем попасть на телефон, а путь остаётся на этом компьютере.',
       's.photos.folder': 'Папка с фото (полный путь)',
       's.photos.subfolders': 'Включая вложенные папки',
@@ -8409,6 +8480,8 @@
       's.wifi.port': 'Порт',
       's.wifi.pair': 'Привязать телефон по Wi-Fi',
       's.wifi.newKey': 'Новый ключ (отвязать все телефоны)',
+      's.localPort.title': 'Локальный порт',
+      's.localPort.lead': 'Адрес этой страницы и локального API: 127.0.0.1 на этом порту, по умолчанию 8765. Меняйте его, только если порт 8765 нужен другой программе. Новый порт начинает действовать после перезапуска: страница откроется по новому адресу, а установленные хуки ИИ-агентов перейдут на него. Мост GitHub Copilot CLI сам не перейдёт: укажите новый адрес в его PHONEBOX_URL вручную. Адрес перенаправления Spotify содержит порт: измените его и в своём приложении Spotify. Телефонов это не касается. Хуки в незапущенном дистрибутиве WSL остаются на старом порту: запустите его, затем перезапустите агент.',
       's.updates.title': 'Обновления',
       's.updates.auto': 'Устанавливать новые версии автоматически',
       's.updates.check': 'Проверить сейчас',
@@ -9117,6 +9190,8 @@
       's.wifi.port': 'Θύρα',
       's.wifi.pair': 'Σύζευξη τηλεφώνου μέσω Wi-Fi',
       's.wifi.newKey': 'Νέο κλειδί (κατάργηση σύζευξης τηλεφώνων)',
+      's.localPort.title': 'Τοπική θύρα',
+      's.localPort.lead': 'Η διεύθυνση αυτής της σελίδας και του τοπικού API: 127.0.0.1 σε αυτή τη θύρα, από προεπιλογή 8765. Άλλαξέ τη μόνο αν κάποιο άλλο πρόγραμμα χρειάζεται την 8765. Μια νέα θύρα ισχύει μετά από επανεκκίνηση: η σελίδα ανοίγει τότε στη νέα διεύθυνση και τα εγκατεστημένα hooks των πρακτόρων AI την ακολουθούν. Η γέφυρα του GitHub Copilot CLI δεν την ακολουθεί: όρισε εσύ το PHONEBOX_URL της στη νέα διεύθυνση. Η διεύθυνση ανακατεύθυνσης του Spotify περιέχει τη θύρα: άλλαξέ τη και στην εφαρμογή σου στο Spotify. Τα τηλέφωνα δεν επηρεάζονται. Μια διανομή WSL που δεν εκτελείται κρατά τα hooks της στην παλιά θύρα: ξεκίνα την και μετά επανεκκίνησε τον πράκτορα.',
       's.updates.title': 'Ενημερώσεις',
       's.updates.auto': 'Αυτόματη εγκατάσταση νέων εκδόσεων',
       's.updates.check': 'Έλεγχος τώρα',
@@ -9602,6 +9677,14 @@
       's.antigravity.hint': 'Εμφάνιση των πρόσφατων συνομιλιών του Antigravity στο widget Συνεδρίες AI (απενεργοποιημένο από προεπιλογή). Κρατιούνται μόνο τα μεταδεδομένα βημάτων και οι μετρητές token· οι εντολές, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται και δεν στέλνονται ποτέ.',
       's.antigravity.sessions': 'Εμφάνιση συνεδριών Antigravity',
       's.antigravity.shareSessionTitles': 'Εμφάνιση των τίτλων συνομιλιών του Antigravity στο τηλέφωνο (το Antigravity τους βγάζει από τη συνομιλία)',
+      's.commandCode.title': 'Συνεδρίες Command Code',
+      's.commandCode.hint': 'Εμφάνιση πρόσφατων συνεδριών Command Code στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Το Command Code φυλάει τα αρχεία συνεδριών του στο ~/.commandcode/projects. Κρατούνται μόνο το αναγνωριστικό της συνεδρίας, ο κατάλογος εργασίας, η κατάσταση και οι χρόνοι· τα μηνύματα, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται ούτε αποστέλλονται ποτέ.',
+      's.commandCode.sessions': 'Εμφάνιση συνεδριών Command Code',
+      's.commandCode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών Command Code στο τηλέφωνο (το Command Code γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.cline.title': 'Συνεδρίες Cline',
+      's.cline.hint': 'Εμφάνιση πρόσφατων συνεδριών Cline στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Το Cline φυλάει τα αρχεία των συνεδριών του στο ~/.cline/data/sessions (ή CLINE_SESSION_DATA_DIR). Κρατούνται μόνο το αναγνωριστικό της συνεδρίας, ο κατάλογος εργασίας, η κατάσταση, το μοντέλο, οι χρόνοι και οι μετρητές token· τα μηνύματα, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται ούτε αποστέλλονται ποτέ.',
+      's.cline.sessions': 'Εμφάνιση συνεδριών Cline',
+      's.cline.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών Cline στο τηλέφωνο (το Cline γράφει έναν τίτλο για κάθε συνεδρία)',
       's.pi.title': 'Συνεδρίες Pi',
       's.pi.hint': 'Εμφάνιση των πρόσφατων συνεδριών του agent Pi στο widget Συνεδρίες AI (απενεργοποιημένο από προεπιλογή). Κρατιούνται μόνο τα μεταδεδομένα των συνεδριών και οι μετρητές token· οι εντολές, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται και δεν στέλνονται ποτέ.',
       's.pi.sessions': 'Εμφάνιση συνεδριών Pi',
@@ -9610,6 +9693,16 @@
       's.vibe.hint': 'Εμφάνιση πρόσφατων συνεδριών Mistral Vibe στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Κρατούνται μόνο τα μεταδεδομένα της συνεδρίας και οι μετρητές token· τα μηνύματα, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται ούτε αποστέλλονται ποτέ.',
       's.vibe.sessions': 'Εμφάνιση συνεδριών Vibe',
       's.vibe.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών Vibe στο τηλέφωνο (το Vibe γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.zcode.sessions': 'Εμφάνιση συνεδριών zcode',
+      's.zcode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών zcode στο τηλέφωνο (το zcode γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.minimaxCode.sessions': 'Εμφάνιση συνεδριών MiniMax Code',
+      's.minimaxCode.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών MiniMax Code στο τηλέφωνο (το MiniMax Code γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Εμφανίζει πρόσφατες συνεδρίες του Hermes Agent στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Το Hermes αποθηκεύει τις συνεδρίες σε χώρο SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes στα Windows), που διαβάζεται μόνο για ανάγνωση όσο αυτό είναι ενεργό. Διατηρούνται μόνο τα μεταδεδομένα της συνεδρίας και οι μετρητές tokens· μηνύματα, prompts, απαντήσεις και ορίσματα εργαλείων δεν εμφανίζονται, αποθηκεύονται ή αποστέλλονται ποτέ.',
+      's.hermes.sessions': 'Εμφάνιση συνεδριών Hermes',
+      's.hermes.shareSessionTitles': 'Εμφάνιση τίτλων συνεδριών Hermes στο τηλέφωνο (το Hermes γράφει τίτλο για κάθε συνεδρία)',
+      's.hermes.office': 'Εμφάνιση Hermes Office (πράκτορες και kanban)',
+      's.hermes.shareTaskTitles': 'Εμφάνιση τίτλων εργασιών kanban στο τηλέφωνο (ανενεργό από προεπιλογή· οι μετρήσεις εμφανίζονται πάντα)',
       's.vibe.approvalsHint': 'Τα μηνύματα έγκρισης του Mistral Vibe φτάνουν στο τηλέφωνο μέσω της σύνδεσης loopback του agent στον τοπικό διακομιστή εφαρμογής Vibe. Ανενεργό μέχρι να το ενεργοποιήσετε εδώ. Ισχύει η ίδια άδεια ανά widget με τις άλλες εγκρίσεις.',
       's.vibe.askOnPhone': 'Να ζητείται στο τηλέφωνο για το Vibe',
       's.vibe.timeout': 'Δευτερόλεπτα για απάντηση πριν αναλάβει το τερματικό',
@@ -10326,6 +10419,14 @@
       's.llamaswap.title': 'Thống kê llama-swap',
       's.llamaswap.hint': 'Hiển thị bộ định tuyến llama-swap trên một widget llama-swap: những mô hình nào đang được tải, các yêu cầu đang xử lý kèm thời gian đã trôi qua, số yêu cầu và token của hôm nay, và tốc độ sinh văn bản (mặc định tắt). Chỉ các bộ đếm, tên mô hình, phiên bản của bộ định tuyến, thời điểm của yêu cầu gần nhất, cùng id và thời gian đã trôi qua của mỗi yêu cầu đang xử lý được gửi tới điện thoại — không có prompt, yêu cầu hay phản hồi nào.',
       's.llamaswap.url': 'Địa chỉ máy chủ (để trống = tắt)',
+      's.commandCode.title': 'Phiên Command Code',
+      's.commandCode.hint': 'Hiện các phiên Command Code gần đây trong widget phiên AI (tắt theo mặc định). Command Code lưu các tệp phiên của nó dưới ~/.commandcode/projects. Chỉ giữ id của phiên, thư mục làm việc, trạng thái và thời gian; lời nhắc, câu trả lời và đối số công cụ không bao giờ hiển thị, lưu trữ hay gửi đi.',
+      's.commandCode.sessions': 'Hiện phiên Command Code',
+      's.commandCode.shareSessionTitles': 'Hiện tiêu đề phiên Command Code trên điện thoại (Command Code viết một tiêu đề cho mỗi phiên)',
+      's.cline.title': 'Phiên Cline',
+      's.cline.hint': 'Hiện các phiên Cline gần đây trong widget phiên AI (tắt theo mặc định). Cline lưu các bản ghi phiên của nó dưới ~/.cline/data/sessions (hoặc CLINE_SESSION_DATA_DIR). Chỉ giữ id của phiên, thư mục làm việc, trạng thái, mô hình, thời gian và bộ đếm token; lời nhắc, câu trả lời và đối số công cụ không bao giờ hiển thị, lưu trữ hay gửi đi.',
+      's.cline.sessions': 'Hiện phiên Cline',
+      's.cline.shareSessionTitles': 'Hiện tiêu đề phiên Cline trên điện thoại (Cline viết một tiêu đề cho mỗi phiên)',
       's.llamaswap.refresh': 'Làm mới mỗi (giây)',
       's.antigravity.hint': 'Hiện các cuộc trò chuyện Antigravity gần đây trên widget phiên AI (tắt mặc định). Chỉ giữ siêu dữ liệu bước và bộ đếm token; nội dung câu lệnh, phản hồi và tham số công cụ không bao giờ được hiện, lưu hoặc gửi đi.',
       's.antigravity.sessions': 'Hiện phiên Antigravity',
@@ -10338,6 +10439,16 @@
       's.vibe.hint': 'Hiện các phiên Mistral Vibe gần đây trong widget phiên AI (tắt theo mặc định). Chỉ giữ siêu dữ liệu phiên và bộ đếm token; không bao giờ hiển thị, lưu trữ hay gửi lời nhắc, câu trả lời và đối số công cụ.',
       's.vibe.sessions': 'Hiện phiên Vibe',
       's.vibe.shareSessionTitles': 'Hiện tiêu đề phiên Vibe trên điện thoại (Vibe tạo tiêu đề cho từng phiên)',
+      's.zcode.sessions': 'Hiện phiên zcode',
+      's.zcode.shareSessionTitles': 'Hiện tiêu đề phiên zcode trên điện thoại (zcode tạo tiêu đề cho từng phiên)',
+      's.minimaxCode.sessions': 'Hiện phiên MiniMax Code',
+      's.minimaxCode.shareSessionTitles': 'Hiện tiêu đề phiên MiniMax Code trên điện thoại (MiniMax Code tạo tiêu đề cho từng phiên)',
+      's.hermes.title': 'Hermes',
+      's.hermes.hint': 'Hiển thị các phiên Hermes Agent gần đây trong widget phiên AI (tắt theo mặc định). Hermes lưu các phiên trong kho SQLite ($HERMES_HOME/state.db, %LOCALAPPDATA%\\hermes trên Windows), chỉ được đọc khi tùy chọn này bật. Chỉ siêu dữ liệu phiên và bộ đếm token được giữ; tin nhắn, lời nhắc, câu trả lời và đối số công cụ không bao giờ được hiển thị, lưu trữ hay gửi đi.',
+      's.hermes.sessions': 'Hiển thị phiên Hermes',
+      's.hermes.shareSessionTitles': 'Hiển thị tiêu đề phiên Hermes trên điện thoại (Hermes tạo tiêu đề cho từng phiên)',
+      's.hermes.office': 'Hiển thị Hermes Office (agent và kanban)',
+      's.hermes.shareTaskTitles': 'Hiển thị tiêu đề tác vụ kanban trên điện thoại (tắt theo mặc định; vẫn hiển thị số lượng)',
       's.vibe.approvalsHint': 'Lời nhắc phê duyệt Mistral Vibe sẽ đến điện thoại thông qua kết nối vòng lặp của tác nhân đến máy chủ ứng dụng Vibe cục bộ. Tắt cho đến khi bạn bật tại đây. Cơ chế giới hạn theo từng widget giống các phê duyệt khác cũng được áp dụng.',
       's.vibe.askOnPhone': 'Yêu cầu trên điện thoại cho Vibe',
       's.vibe.timeout': 'Giây trước khi terminal tiếp quản',
@@ -10417,6 +10528,8 @@
       's.wifi.port': 'Cổng',
       's.wifi.pair': 'Ghép nối điện thoại qua Wi-Fi',
       's.wifi.newKey': 'Khóa mới (hủy ghép nối điện thoại)',
+      's.localPort.title': 'Cổng cục bộ',
+      's.localPort.lead': 'Địa chỉ của trang này và API cục bộ: 127.0.0.1 ở cổng này, mặc định là 8765. Chỉ đổi khi một chương trình khác cần cổng 8765. Cổng mới có hiệu lực sau khi khởi động lại: trang này sẽ mở ở địa chỉ mới và các hook tác tử AI đã cài sẽ đi theo. Cầu nối GitHub Copilot CLI thì không: hãy tự đặt PHONEBOX_URL của nó thành địa chỉ mới. Địa chỉ chuyển hướng của Spotify có chứa cổng: hãy đổi cả trong ứng dụng Spotify của bạn. Điện thoại không bị ảnh hưởng. Bản phân phối WSL đang không chạy vẫn giữ hook ở cổng cũ: hãy khởi động nó, rồi khởi động lại tác tử.',
       's.updates.title': 'Cập nhật',
       's.updates.auto': 'Tự động cài bản phát hành mới',
       's.updates.check': 'Kiểm tra ngay',
@@ -11468,6 +11581,8 @@
       's.wifi.port': '端口',
       's.wifi.pair': '通过 Wi-Fi 配对手机',
       's.wifi.newKey': '重新生成密钥（取消配对）',
+      's.localPort.title': '本地端口',
+      's.localPort.lead': '此页面和本地 API 的地址：127.0.0.1 的此端口，默认 8765。仅在其他程序需要 8765 时才更改。新端口在重启后生效：此页面随后会在新地址打开，已安装的 AI 代理钩子也会随之更新。GitHub Copilot CLI 桥接脚本不会随之更新：请自行将其 PHONEBOX_URL 设为新地址。Spotify 的重定向地址包含端口：请同时在你的 Spotify 应用中更改。手机不受影响。未运行的 WSL 发行版中的钩子仍指向旧端口：请先启动该发行版，再重启代理。',
       's.updates.title': '更新',
       's.updates.auto': '自动安装新版本',
       's.updates.check': '立即检查',
@@ -12108,6 +12223,7 @@
       'Download': 'Λήψη',
       'Ducked volume (% of original)': 'Ένταση όταν χαμηλώνει (% της αρχικής)',
       'ECB reference rates with the daily change and a 30-day trend.': 'Ισοτιμίες αναφοράς της ΕΚΤ με ημερήσια μεταβολή και τάση 30 ημερών.',
+      'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Ισοτιμίες ΕΚΤ με προαιρετικές ισοτιμίες αναφοράς από CBR, BCRA και TRM της Κολομβίας, ημερήσια μεταβολή και τάση 30 ημερών.',
       'Edge scroll bar': 'Γραμμή κύλισης στην άκρη',
       'Emergency mute': 'Άμεση σίγαση',
       'Entities': 'Οντότητες',
@@ -12838,6 +12954,7 @@
       'Download': 'Tải xuống',
       'Ducked volume (% of original)': 'Âm lượng khi giảm (% so với gốc)',
       'ECB reference rates with the daily change and a 30-day trend.': 'Tỉ giá tham chiếu ECB với thay đổi trong ngày và xu hướng 30 ngày.',
+      'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Tỷ giá ECB cùng các tỷ giá tham chiếu tùy chọn từ CBR, BCRA và TRM Colombia, biến động hằng ngày và xu hướng 30 ngày.',
       'Edge scroll bar': 'Thanh cuộn cạnh',
       'Emergency mute': 'Tắt tiếng khẩn cấp',
       'Entities': 'Entity',
@@ -13563,6 +13680,7 @@
       'Download': 'Baixar',
       'Ducked volume (% of original)': 'Volume atenuado (% do original)',
       'ECB reference rates with the daily change and a 30-day trend.': 'Taxas de referência do BCE com a variação diária e uma tendência de 30 dias.',
+      'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Taxas do BCE com taxas de referência opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.',
       'Edge scroll bar': 'Barra de rolagem na borda',
       'Emergency mute': 'Silenciar de emergência',
       'Entities': 'Entidades',
@@ -14146,8 +14264,231 @@
   // Panel text that the widgets write as English literals (titles, empty states, button names, metric labels). Like
   // the catalog it is keyed by the English text and `tp()` returns the English unchanged for a language that has no
   // entry, so a language can be filled in here without touching the widgets.
+  const FX_CATALOG = {
+    "en": {
+      "Unavailable currencies": "Unavailable currencies",
+      "Enable Bank of Russia rates (RUB)": "Enable Bank of Russia rates (RUB)",
+      "Enable BCRA rates (ARS)": "Enable BCRA rates (ARS)",
+      "Enable Banco de la República TRM (COP)": "Enable Banco de la República TRM (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.",
+      "Provider disabled or pair unavailable": "Provider disabled or pair unavailable",
+      "No rate data": "No rate data",
+    },
+    "tr": {
+      "Unavailable currencies": "Kullanılamayan para birimleri",
+      "Enable Bank of Russia rates (RUB)": "Rusya Merkez Bankası kurlarını etkinleştir (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA kurlarını etkinleştir (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República TRM kurlarını etkinleştir (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "İsteğe bağlı CBR, BCRA ve Kolombiya TRM referans kurları, günlük değişim ve 30 günlük trend ile ECB kurları.",
+      "Provider disabled or pair unavailable": "Sağlayıcı devre dışı veya kur çifti kullanılamıyor",
+      "No rate data": "Kur verisi yok",
+    },
+    "de": {
+      "Unavailable currencies": "Nicht verfügbare Währungen",
+      "Enable Bank of Russia rates (RUB)": "Kurse der Bank von Russland aktivieren (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA-Kurse aktivieren (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco-de-la-República-TRM aktivieren (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "EZB-Referenzkurse mit optionalen CBR-, BCRA- und kolumbianischen TRM-Kursen, Tagesänderung und 30-Tage-Trend.",
+      "Provider disabled or pair unavailable": "Anbieter deaktiviert oder Währungspaar nicht verfügbar",
+      "No rate data": "Keine Kursdaten",
+    },
+    "fr": {
+      "Unavailable currencies": "Devises indisponibles",
+      "Enable Bank of Russia rates (RUB)": "Activer les taux de la Banque de Russie (RUB)",
+      "Enable BCRA rates (ARS)": "Activer les taux de la BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Activer le taux TRM de Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taux de référence de la BCE avec taux CBR, BCRA et TRM colombien facultatifs, variation quotidienne et tendance sur 30 jours.",
+      "Provider disabled or pair unavailable": "Fournisseur désactivé ou paire indisponible",
+      "No rate data": "Aucune donnée de taux",
+    },
+    "es": {
+      "Unavailable currencies": "Monedas no disponibles",
+      "Enable Bank of Russia rates (RUB)": "Activar los tipos del Banco de Rusia (RUB)",
+      "Enable BCRA rates (ARS)": "Activar los tipos del BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Activar la TRM del Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tipos de referencia del BCE con tasas opcionales del CBR, BCRA y TRM colombiano, cambio diario y tendencia de 30 días.",
+      "Provider disabled or pair unavailable": "Proveedor desactivado o par no disponible",
+      "No rate data": "No hay datos de tipos",
+    },
+    "it": {
+      "Unavailable currencies": "Valute non disponibili",
+      "Enable Bank of Russia rates (RUB)": "Attiva i tassi della Banca di Russia (RUB)",
+      "Enable BCRA rates (ARS)": "Attiva i tassi BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Attiva il TRM del Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tassi di riferimento BCE con tassi opzionali CBR, BCRA e TRM colombiano, variazione giornaliera e andamento a 30 giorni.",
+      "Provider disabled or pair unavailable": "Provider disattivato o coppia non disponibile",
+      "No rate data": "Nessun dato sui tassi",
+    },
+    "pt": {
+      "Unavailable currencies": "Moedas indisponíveis",
+      "Enable Bank of Russia rates (RUB)": "Ativar taxas do Banco da Rússia (RUB)",
+      "Enable BCRA rates (ARS)": "Ativar taxas do BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Ativar a TRM do Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taxas de referência do BCE com taxas opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.",
+      "Provider disabled or pair unavailable": "Provedor desativado ou par indisponível",
+      "No rate data": "Sem dados de câmbio",
+    },
+    "pt-BR": {
+      "Unavailable currencies": "Moedas indisponíveis",
+      "Enable Bank of Russia rates (RUB)": "Ativar taxas do Banco da Rússia (RUB)",
+      "Enable BCRA rates (ARS)": "Ativar taxas do BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Ativar a TRM do Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Taxas de referência do BCE com taxas opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.",
+      "Provider disabled or pair unavailable": "Provedor desativado ou par indisponível",
+      "No rate data": "Sem dados de câmbio",
+    },
+    "ro": {
+      "Unavailable currencies": "Valute indisponibile",
+      "Enable Bank of Russia rates (RUB)": "Activează cursurile Băncii Rusiei (RUB)",
+      "Enable BCRA rates (ARS)": "Activează cursurile BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Activează TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Cursuri de referință BCE cu rate opționale CBR, BCRA și TRM columbian, variație zilnică și tendință pe 30 de zile.",
+      "Provider disabled or pair unavailable": "Furnizor dezactivat sau pereche indisponibilă",
+      "No rate data": "Nu există date despre curs",
+    },
+    "nl": {
+      "Unavailable currencies": "Niet-beschikbare valuta",
+      "Enable Bank of Russia rates (RUB)": "Wisselkoersen van de Bank of Russia inschakelen (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA-wisselkoersen inschakelen (ARS)",
+      "Enable Banco de la República TRM (COP)": "TRM van Banco de la República inschakelen (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB-referentiekoersen met optionele CBR-, BCRA- en Colombiaanse TRM-koersen, dagelijkse wijziging en een trend van 30 dagen.",
+      "Provider disabled or pair unavailable": "Provider uitgeschakeld of valutapaar niet beschikbaar",
+      "No rate data": "Geen koersgegevens",
+    },
+    "pl": {
+      "Unavailable currencies": "Niedostępne waluty",
+      "Enable Bank of Russia rates (RUB)": "Włącz kursy Banku Rosji (RUB)",
+      "Enable BCRA rates (ARS)": "Włącz kursy BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Włącz kurs TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Kursy referencyjne EBC z opcjonalnymi kursami CBR, BCRA i kolumbijskim TRM, dzienną zmianą i trendem z 30 dni.",
+      "Provider disabled or pair unavailable": "Dostawca wyłączony lub para niedostępna",
+      "No rate data": "Brak danych o kursach",
+    },
+    "ru": {
+      "Unavailable currencies": "Недоступные валюты",
+      "Enable Bank of Russia rates (RUB)": "Включить курсы Банка России (RUB)",
+      "Enable BCRA rates (ARS)": "Включить курсы BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Включить TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Курсы ЕЦБ с дополнительными курсами ЦБ РФ, BCRA и колумбийским TRM, дневным изменением и графиком за 30 дней.",
+      "Provider disabled or pair unavailable": "Источник отключён или валютная пара недоступна",
+      "No rate data": "Нет данных о курсе",
+    },
+    "el": {
+      "Unavailable currencies": "Μη διαθέσιμα νομίσματα",
+      "Enable Bank of Russia rates (RUB)": "Ενεργοποίηση ισοτιμιών της Τράπεζας της Ρωσίας (RUB)",
+      "Enable BCRA rates (ARS)": "Ενεργοποίηση ισοτιμιών BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Ενεργοποίηση TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Ισοτιμίες αναφοράς ΕΚΤ με προαιρετικές ισοτιμίες CBR, BCRA και κολομβιανού TRM, ημερήσια μεταβολή και τάση 30 ημερών.",
+      "Provider disabled or pair unavailable": "Ο πάροχος είναι απενεργοποιημένος ή το ζεύγος δεν είναι διαθέσιμο",
+      "No rate data": "Δεν υπάρχουν δεδομένα ισοτιμιών",
+    },
+    "vi": {
+      "Unavailable currencies": "Tiền tệ không khả dụng",
+      "Enable Bank of Russia rates (RUB)": "Bật tỷ giá Ngân hàng Nga (RUB)",
+      "Enable BCRA rates (ARS)": "Bật tỷ giá BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Bật tỷ giá TRM của Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Tỷ giá tham chiếu ECB cùng tỷ giá tùy chọn từ CBR, BCRA và TRM Colombia, biến động hằng ngày và xu hướng 30 ngày.",
+      "Provider disabled or pair unavailable": "Nhà cung cấp đã tắt hoặc cặp tiền không khả dụng",
+      "No rate data": "Không có dữ liệu tỷ giá",
+    },
+    "zh": {
+      "Unavailable currencies": "不可用货币",
+      "Enable Bank of Russia rates (RUB)": "启用俄罗斯银行汇率 (RUB)",
+      "Enable BCRA rates (ARS)": "启用 BCRA 汇率 (ARS)",
+      "Enable Banco de la República TRM (COP)": "启用哥伦比亚共和国银行 TRM 汇率 (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "欧洲央行参考汇率，可选使用俄罗斯央行、BCRA 和哥伦比亚 TRM 汇率，并显示每日变化和 30 天趋势。",
+      "Provider disabled or pair unavailable": "数据源已停用或货币对不可用",
+      "No rate data": "没有汇率数据",
+    },
+    "ja": {
+      "Unavailable currencies": "利用できない通貨",
+      "Enable Bank of Russia rates (RUB)": "ロシア銀行の為替レートを有効にする (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA の為替レートを有効にする (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República の TRM を有効にする (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB参考レートに、任意のロシア中銀・BCRA・コロンビアTRMレート、日次変動、30日間の推移を表示します。",
+      "Provider disabled or pair unavailable": "プロバイダーが無効か、通貨ペアを利用できません",
+      "No rate data": "為替データがありません",
+    },
+    "ko": {
+      "Unavailable currencies": "사용할 수 없는 통화",
+      "Enable Bank of Russia rates (RUB)": "러시아 중앙은행 환율 사용 (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA 환율 사용 (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República TRM 사용 (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "ECB 기준 환율과 선택 가능한 러시아 중앙은행·BCRA·콜롬비아 TRM 환율, 일일 변동 및 30일 추세입니다.",
+      "Provider disabled or pair unavailable": "제공업체가 비활성화되었거나 통화쌍을 사용할 수 없습니다",
+      "No rate data": "환율 데이터가 없습니다",
+    },
+    "id": {
+      "Unavailable currencies": "Mata uang tidak tersedia",
+      "Enable Bank of Russia rates (RUB)": "Aktifkan kurs Bank Rusia (RUB)",
+      "Enable BCRA rates (ARS)": "Aktifkan kurs BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Aktifkan TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Kurs referensi ECB dengan kurs opsional CBR, BCRA, dan TRM Kolombia, perubahan harian, serta tren 30 hari.",
+      "Provider disabled or pair unavailable": "Penyedia dinonaktifkan atau pasangan mata uang tidak tersedia",
+      "No rate data": "Data kurs tidak tersedia",
+    },
+    "th": {
+      "Unavailable currencies": "สกุลเงินที่ไม่พร้อมใช้งาน",
+      "Enable Bank of Russia rates (RUB)": "เปิดใช้อัตราแลกเปลี่ยนธนาคารกลางรัสเซีย (RUB)",
+      "Enable BCRA rates (ARS)": "เปิดใช้อัตราแลกเปลี่ยน BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "เปิดใช้อัตรา TRM ของ Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "อัตราอ้างอิง ECB พร้อมอัตราเสริมจาก CBR, BCRA และ TRM โคลอมเบีย การเปลี่ยนแปลงรายวัน และแนวโน้ม 30 วัน",
+      "Provider disabled or pair unavailable": "ปิดใช้งานผู้ให้บริการหรือไม่มีคู่สกุลเงินนี้",
+      "No rate data": "ไม่มีข้อมูลอัตราแลกเปลี่ยน",
+    },
+    "uk": {
+      "Unavailable currencies": "Недоступні валюти",
+      "Enable Bank of Russia rates (RUB)": "Увімкнути курси Банку Росії (RUB)",
+      "Enable BCRA rates (ARS)": "Увімкнути курси BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Увімкнути TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Довідкові курси ЄЦБ з додатковими курсами ЦБ РФ, BCRA та колумбійським TRM, денною зміною і графіком за 30 днів.",
+      "Provider disabled or pair unavailable": "Джерело вимкнено або валютна пара недоступна",
+      "No rate data": "Немає даних про курс",
+    },
+    "hi": {
+      "Unavailable currencies": "अनुपलब्ध मुद्राएँ",
+      "Enable Bank of Russia rates (RUB)": "बैंक ऑफ़ रूस की दरें चालू करें (RUB)",
+      "Enable BCRA rates (ARS)": "BCRA की दरें चालू करें (ARS)",
+      "Enable Banco de la República TRM (COP)": "Banco de la República TRM चालू करें (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "वैकल्पिक CBR, BCRA और कोलंबियाई TRM संदर्भ दरों, दैनिक बदलाव और 30-दिन के रुझान के साथ ECB दरें।",
+      "Provider disabled or pair unavailable": "प्रदाता बंद है या मुद्रा जोड़ी उपलब्ध नहीं है",
+      "No rate data": "विनिमय दर का डेटा उपलब्ध नहीं है",
+    },
+    "cs": {
+      "Unavailable currencies": "Nedostupné měny",
+      "Enable Bank of Russia rates (RUB)": "Povolit kurzy Banky Ruska (RUB)",
+      "Enable BCRA rates (ARS)": "Povolit kurzy BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "Povolit TRM Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "Referenční kurzy ECB s volitelnými kurzy CBR, BCRA a kolumbijského TRM, denní změnou a 30denním trendem.",
+      "Provider disabled or pair unavailable": "Poskytovatel je vypnutý nebo měnový pár není dostupný",
+      "No rate data": "Nejsou k dispozici žádné kurzové údaje",
+    },
+    "ar": {
+      "Unavailable currencies": "عملات غير متاحة",
+      "Enable Bank of Russia rates (RUB)": "تفعيل أسعار بنك روسيا (RUB)",
+      "Enable BCRA rates (ARS)": "تفعيل أسعار BCRA (ARS)",
+      "Enable Banco de la República TRM (COP)": "تفعيل سعر TRM لبنك Banco de la República (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "أسعار مرجعية للبنك المركزي الأوروبي مع أسعار اختيارية من CBR وBCRA وTRM الكولومبي، والتغير اليومي واتجاه 30 يومًا.",
+      "Provider disabled or pair unavailable": "المزوّد معطّل أو زوج العملات غير متاح",
+      "No rate data": "لا توجد بيانات أسعار",
+    },
+    "zh-Hant": {
+      "Unavailable currencies": "無法使用的貨幣",
+      "Enable Bank of Russia rates (RUB)": "啟用俄羅斯銀行匯率 (RUB)",
+      "Enable BCRA rates (ARS)": "啟用 BCRA 匯率 (ARS)",
+      "Enable Banco de la República TRM (COP)": "啟用哥倫比亞共和國銀行 TRM 匯率 (COP)",
+      "ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.": "歐洲央行參考匯率，可選用俄羅斯央行、BCRA 與哥倫比亞 TRM 匯率，並顯示每日變化及 30 天趨勢。",
+      "Provider disabled or pair unavailable": "資料來源已停用或貨幣對無法使用",
+      "No rate data": "沒有匯率資料",
+    },
+  };
+  for (const [lang, entries] of Object.entries(FX_CATALOG)) CATALOG[lang] = { ...CATALOG[lang], ...entries };
+
+
   const PANEL = {
     'pt-BR': {
+      'Provider disabled or pair unavailable': 'Provedor desativado ou par indisponível',
+      'No rate data': 'Não há dados de cotação',
       // Control Deck buttons, trackpad hint, moon phases and GPU chips
       'Hold: sleep': 'Segure: repouso',
       'Hold: restart': 'Segure: reiniciar',
@@ -14249,6 +14590,7 @@
       'Countdown': 'Contagem regressiva',
       'Clear': 'Limpar',
       '7-day forecast': 'Previsão de 7 dias',
+      'Forecast': 'Previsão',
       'Next hours': 'Próximas horas',
       'Command': 'Comando',
       'Notifications': 'Notificações',
@@ -14487,6 +14829,8 @@
       'Up ': 'Ligado há ',
     },
     ro: {
+      'Provider disabled or pair unavailable': 'Furnizor dezactivat sau pereche indisponibilă',
+      'No rate data': 'Nu există date despre cursuri',
       'WorkBuddy check': 'Verificare WorkBuddy',
       'Hook': 'Hook',
       'Agent setting': 'Setare agent',
@@ -14501,6 +14845,8 @@
       '{n} sessions': '{n} sesiuni',
     },
     vi: {
+      'Provider disabled or pair unavailable': 'Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng',
+      'No rate data': 'Không có dữ liệu tỷ giá',
       'A microphone could not be muted; retrying': 'Không tắt tiếng được một micrô; đang thử lại',
       'No microphone could be muted': 'Không tắt tiếng được micrô nào',
       'OBS virtual camera stopped': 'Đã dừng camera ảo OBS',
@@ -14548,6 +14894,7 @@
       'Back to focus': 'Quay lại tập trung',
       'Countdown': 'Đếm ngược',
       '7-day forecast': 'Dự báo 7 ngày',
+      'Forecast': 'Dự báo',
       'Command': 'Lệnh',
       'Notifications': 'Thông báo',
       'Per-app volume is only on Windows for now': 'Âm lượng theo ứng dụng hiện chỉ có trên Windows',
@@ -14899,33 +15246,33 @@
   }
 
   const MEDIA_REMOTE_CATALOG = {
-    tr: "Medya kaynaklarını göster",
-    de: "Medienquellen anzeigen",
-    fr: "Afficher les sources multimédias",
-    es: "Mostrar las fuentes multimedia",
-    it: "Mostra le sorgenti multimediali",
-    pt: "Mostrar fontes multimédia",
-    "pt-BR": "Mostrar fontes de mídia",
-    ro: "Afișează sursele media",
-    nl: "Mediabronnen tonen",
-    pl: "Pokaż źródła multimediów",
-    ru: "Показывать источники медиа",
-    el: "Εμφάνιση πηγών πολυμέσων",
-    vi: "Hiện nguồn phương tiện",
-    zh: "显示媒体来源",
-    ja: "メディアソースを表示",
-    ko: "미디어 소스 표시",
-    id: "Tampilkan sumber media",
-    th: "แสดงแหล่งสื่อ",
-    uk: "Показувати джерела медіа",
-    hi: "मीडिया स्रोत दिखाएँ",
-    cs: "Zobrazit zdroje médií",
-    ar: "إظهار مصادر الوسائط",
-    "zh-Hant": "顯示媒體來源",
+    tr: ["Medya kaynaklarını göster", "Widget başlığını gizle"],
+    de: ["Medienquellen anzeigen", "Widget-Titel ausblenden"],
+    fr: ["Afficher les sources multimédias", "Masquer le titre du widget"],
+    es: ["Mostrar las fuentes multimedia", "Ocultar el título del widget"],
+    it: ["Mostra le sorgenti multimediali", "Nascondi il titolo del widget"],
+    pt: ["Mostrar fontes multimédia", "Ocultar o título do widget"],
+    "pt-BR": ["Mostrar fontes de mídia", "Ocultar o título do widget"],
+    ro: ["Afișează sursele media", "Ascunde titlul widgetului"],
+    nl: ["Mediabronnen tonen", "Widgettitel verbergen"],
+    pl: ["Pokaż źródła multimediów", "Ukryj tytuł widżetu"],
+    ru: ["Показывать источники медиа", "Скрывать заголовок виджета"],
+    el: ["Εμφάνιση πηγών πολυμέσων", "Απόκρυψη τίτλου γραφικού στοιχείου"],
+    vi: ["Hiện nguồn phương tiện", "Ẩn tiêu đề tiện ích"],
+    zh: ["显示媒体来源", "隐藏小组件标题"],
+    ja: ["メディアソースを表示", "ウィジェットのタイトルを非表示"],
+    ko: ["미디어 소스 표시", "위젯 제목 숨기기"],
+    id: ["Tampilkan sumber media", "Sembunyikan judul widget"],
+    th: ["แสดงแหล่งสื่อ", "ซ่อนชื่อวิดเจ็ต"],
+    uk: ["Показувати джерела медіа", "Приховувати заголовок віджета"],
+    hi: ["मीडिया स्रोत दिखाएँ", "विजेट का शीर्षक छिपाएँ"],
+    cs: ["Zobrazit zdroje médií", "Skrýt název widgetu"],
+    ar: ["إظهار مصادر الوسائط", "إخفاء عنوان الأداة"],
+    "zh-Hant": ["顯示媒體來源", "隱藏小工具標題"],
   };
-  for (const [lang, showSources] of Object.entries(MEDIA_REMOTE_CATALOG)) {
+  for (const [lang, [showSources, hideTitle]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
     if (!CATALOG[lang]) CATALOG[lang] = {};
-    Object.assign(CATALOG[lang], { 'Show media sources': showSources });
+    Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle });
   }
 
   // Power controls: which buttons the widget shows (#1308)
@@ -15615,6 +15962,161 @@
     if (data.catalog) CATALOG[lang] = { ...CATALOG[lang], ...data.catalog };
     if (data.panel) PANEL[lang] = { ...PANEL[lang], ...data.panel };
   }
+
+  // Home Assistant voice, Tap to talk: only these new keys and catalog texts are added.
+  const HA_VOICE_STRINGS = {
+    en: ['Tap to talk to Home Assistant', 'Home Assistant did not provide a spoken reply', 'That was too long. Speak it in shorter parts', 'Update the PhoneBox app to use Home Assistant voice', 'The Home Assistant voice widget is not enabled', 'Nothing was recognized', 'Set up Home Assistant in Settings › General', 'Home Assistant answered {status}', 'Home Assistant returned too much text', 'Home Assistant did not answer in time', 'Home Assistant returned an unreadable answer', 'Home Assistant did not answer'],
+    tr: ['Home Assistant ile konuşmak için dokunun', 'Home Assistant konuşulan bir yanıt vermedi', 'Bu çok uzun oldu. Daha kısa bölümler halinde konuşun', 'Home Assistant sesli komutunu kullanmak için PhoneBox uygulamasını güncelleyin', 'Home Assistant sesli widget’ı etkin değil', 'Hiçbir şey algılanmadı', 'Ayarlar > Genel bölümünden Home Assistant’ı kurun', 'Home Assistant {status} yanıtı verdi', 'Home Assistant çok fazla metin döndürdü', 'Home Assistant zamanında yanıt vermedi', 'Home Assistant okunamayan bir yanıt döndürdü', 'Home Assistant yanıt vermedi'],
+    de: ['Tippen, um mit Home Assistant zu sprechen', 'Home Assistant hat keine gesprochene Antwort gegeben', 'Das war zu lang. Sprich in kürzeren Abschnitten', 'Aktualisieren Sie PhoneBox, um die Home Assistant-Sprachsteuerung zu verwenden', 'Das Sprach-Widget für Home Assistant ist nicht aktiviert', 'Es wurde nichts erkannt', 'Richten Sie Home Assistant unter Einstellungen › Allgemein ein', 'Home Assistant hat {status} geantwortet', 'Home Assistant hat zu viel Text zurückgegeben', 'Home Assistant hat nicht rechtzeitig geantwortet', 'Home Assistant hat eine unlesbare Antwort zurückgegeben', 'Home Assistant hat nicht geantwortet'],
+    fr: ['Touchez pour parler à Home Assistant', 'Home Assistant n’a fourni aucune réponse parlée', 'C’était trop long. Parlez en plusieurs parties plus courtes', 'Mettez à jour PhoneBox pour utiliser la voix de Home Assistant', 'Le widget vocal Home Assistant n’est pas activé', 'Rien n’a été reconnu', 'Configurez Home Assistant dans Réglages › Général', 'Home Assistant a répondu {status}', 'Home Assistant a renvoyé trop de texte', 'Home Assistant n’a pas répondu à temps', 'Home Assistant a renvoyé une réponse illisible', 'Home Assistant n’a pas répondu'],
+    es: ['Toca para hablar con Home Assistant', 'Home Assistant no proporcionó una respuesta hablada', 'Eso fue demasiado largo. Habla en partes más cortas', 'Actualiza PhoneBox para usar la voz de Home Assistant', 'El widget de voz de Home Assistant no está activado', 'No se reconoció nada', 'Configura Home Assistant en Ajustes › General', 'Home Assistant respondió {status}', 'Home Assistant devolvió demasiado texto', 'Home Assistant no respondió a tiempo', 'Home Assistant devolvió una respuesta ilegible', 'Home Assistant no respondió'],
+    it: ['Tocca per parlare con Home Assistant', 'Home Assistant non ha fornito una risposta parlata', 'Era troppo lungo. Parla in parti più brevi', 'Aggiorna PhoneBox per usare la voce di Home Assistant', 'Il widget vocale di Home Assistant non è attivo', 'Non è stato riconosciuto nulla', 'Configura Home Assistant in Impostazioni › Generali', 'Home Assistant ha risposto {status}', 'Home Assistant ha restituito troppo testo', 'Home Assistant non ha risposto in tempo', 'Home Assistant ha restituito una risposta illeggibile', 'Home Assistant non ha risposto'],
+    pt: ['Toque para falar com o Home Assistant', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi demasiado longo. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant', 'O widget de voz do Home Assistant não está ativado', 'Nada foi reconhecido', 'Configure o Home Assistant em Definições › Geral', 'O Home Assistant respondeu {status}', 'O Home Assistant devolveu demasiado texto', 'O Home Assistant não respondeu a tempo', 'O Home Assistant devolveu uma resposta ilegível', 'O Home Assistant não respondeu'],
+    'pt-BR': ['Toque para falar com o Home Assistant', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi longo demais. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant', 'O widget de voz do Home Assistant não está ativado', 'Nada foi reconhecido', 'Configure o Home Assistant em Configurações › Geral', 'O Home Assistant respondeu {status}', 'O Home Assistant retornou texto demais', 'O Home Assistant não respondeu a tempo', 'O Home Assistant retornou uma resposta ilegível', 'O Home Assistant não respondeu'],
+    ro: ['Atinge pentru a vorbi cu Home Assistant', 'Home Assistant nu a furnizat un răspuns vorbit', 'A fost prea lung. Vorbește în părți mai scurte', 'Actualizează PhoneBox pentru a folosi vocea Home Assistant', 'Widgetul vocal Home Assistant nu este activat', 'Nu s-a recunoscut nimic', 'Configurează Home Assistant în Setări › General', 'Home Assistant a răspuns {status}', 'Home Assistant a returnat prea mult text', 'Home Assistant nu a răspuns la timp', 'Home Assistant a returnat un răspuns ilegibil', 'Home Assistant nu a răspuns'],
+    nl: ['Tik om met Home Assistant te spreken', 'Home Assistant gaf geen gesproken antwoord', 'Dat was te lang. Spreek in kortere gedeelten', 'Werk PhoneBox bij om Home Assistant-spraak te gebruiken', 'De Home Assistant-spraakwidget is niet ingeschakeld', 'Niets werd herkend', 'Stel Home Assistant in via Instellingen › Algemeen', 'Home Assistant antwoordde {status}', 'Home Assistant gaf te veel tekst terug', 'Home Assistant antwoordde niet op tijd', 'Home Assistant gaf een onleesbaar antwoord terug', 'Home Assistant heeft niet geantwoord'],
+    pl: ['Dotknij, aby mówić do Home Assistant', 'Home Assistant nie przekazał odpowiedzi głosowej', 'To było za długie. Mów krótszymi fragmentami', 'Zaktualizuj PhoneBox, aby używać głosu Home Assistant', 'Widżet głosowy Home Assistant nie jest włączony', 'Nic nie zostało rozpoznane', 'Skonfiguruj Home Assistant w Ustawienia › Ogólne', 'Home Assistant odpowiedział {status}', 'Home Assistant zwrócił zbyt dużo tekstu', 'Home Assistant nie odpowiedział na czas', 'Home Assistant zwrócił nieczytelną odpowiedź', 'Home Assistant nie odpowiedział'],
+    ru: ['Нажмите, чтобы говорить с Home Assistant', 'Home Assistant не предоставил голосовой ответ', 'Это было слишком длинно. Говорите более короткими фрагментами', 'Обновите PhoneBox, чтобы использовать голосовой ввод Home Assistant', 'Голосовой виджет Home Assistant не включён', 'Ничего не распознано', 'Настройте Home Assistant в разделе Настройки › Основные', 'Home Assistant ответил {status}', 'Home Assistant вернул слишком много текста', 'Home Assistant не ответил вовремя', 'Home Assistant вернул нечитаемый ответ', 'Home Assistant не ответил'],
+    el: ['Πάτα για να μιλήσεις στο Home Assistant', 'Το Home Assistant δεν έδωσε προφορική απάντηση', 'Ήταν πολύ μεγάλο. Μίλησε σε πιο σύντομα μέρη', 'Ενημέρωσε το PhoneBox για να χρησιμοποιήσεις τη φωνή του Home Assistant', 'Το φωνητικό widget του Home Assistant δεν είναι ενεργό', 'Δεν αναγνωρίστηκε τίποτα', 'Ρύθμισε το Home Assistant στις Ρυθμίσεις › Γενικά', 'Το Home Assistant απάντησε {status}', 'Το Home Assistant επέστρεψε υπερβολικό κείμενο', 'Το Home Assistant δεν απάντησε έγκαιρα', 'Το Home Assistant επέστρεψε μη αναγνώσιμη απάντηση', 'Το Home Assistant δεν απάντησε'],
+    vi: ['Chạm để nói với Home Assistant', 'Home Assistant không cung cấp phản hồi bằng giọng nói', 'Nội dung quá dài. Hãy nói theo từng phần ngắn hơn', 'Cập nhật PhoneBox để dùng giọng nói của Home Assistant', 'Widget giọng nói Home Assistant chưa được bật', 'Không nhận dạng được nội dung', 'Thiết lập Home Assistant trong Cài đặt › Chung', 'Home Assistant trả lời {status}', 'Home Assistant trả về quá nhiều văn bản', 'Home Assistant không trả lời kịp thời', 'Home Assistant trả về phản hồi không đọc được', 'Home Assistant không trả lời'],
+    zh: ['轻点以与 Home Assistant 对话', 'Home Assistant 没有提供语音回复', '内容太长，请分成较短的几段说', '更新 PhoneBox 以使用 Home Assistant 语音', 'Home Assistant 语音组件未启用', '没有识别到内容', '请在“设置 › 常规”中配置 Home Assistant', 'Home Assistant 返回了 {status}', 'Home Assistant 返回了过多文本', 'Home Assistant 未及时回复', 'Home Assistant 返回了无法读取的回复', 'Home Assistant 没有回复'],
+    ja: ['タップして Home Assistant に話しかける', 'Home Assistant は音声の返信を提供しませんでした', '長すぎます。短い部分に分けて話してください', 'Home Assistant の音声を使うには PhoneBox を更新してください', 'Home Assistant 音声ウィジェットが有効になっていません', '認識された内容がありません', '設定 › 一般で Home Assistant を設定してください', 'Home Assistant は {status} を返しました', 'Home Assistant が返したテキストが多すぎます', 'Home Assistant は時間内に応答しませんでした', 'Home Assistant が読み取れない応答を返しました', 'Home Assistant は応答しませんでした'],
+    ko: ['탭하여 Home Assistant에 말하기', 'Home Assistant가 음성 응답을 제공하지 않았습니다', '너무 깁니다. 더 짧은 부분으로 나누어 말하세요', 'PhoneBox 앱을 업데이트하여 이 기능을 사용하세요', 'Home Assistant 음성 위젯이 활성화되지 않았습니다', '인식된 내용이 없습니다', '설정 › 일반에서 Home Assistant를 설정하세요', 'Home Assistant가 {status}로 응답했습니다', 'Home Assistant가 너무 많은 텍스트를 반환했습니다', 'Home Assistant가 제시간에 응답하지 않았습니다', 'Home Assistant가 읽을 수 없는 응답을 반환했습니다', 'Home Assistant가 응답하지 않았습니다'],
+    id: ['Ketuk untuk berbicara dengan Home Assistant', 'Home Assistant tidak memberikan jawaban suara', 'Terlalu panjang. Ucapkan dalam bagian yang lebih pendek', 'Perbarui PhoneBox untuk menggunakan suara Home Assistant', 'Widget suara Home Assistant tidak aktif', 'Tidak ada yang dikenali', 'Siapkan Home Assistant di Pengaturan › Umum', 'Home Assistant menjawab {status}', 'Home Assistant mengembalikan terlalu banyak teks', 'Home Assistant tidak menjawab tepat waktu', 'Home Assistant mengembalikan jawaban yang tidak terbaca', 'Home Assistant tidak menjawab'],
+    th: ['แตะเพื่อพูดกับ Home Assistant', 'Home Assistant ไม่ได้ให้คำตอบด้วยเสียง', 'ข้อความยาวเกินไป กรุณาพูดเป็นตอนสั้น ๆ', 'อัปเดต PhoneBox เพื่อใช้เสียงของ Home Assistant', 'วิดเจ็ตเสียง Home Assistant ไม่ได้เปิดใช้งาน', 'ไม่พบข้อมูลที่รับรู้', 'ตั้งค่า Home Assistant ใน การตั้งค่า › ทั่วไป', 'Home Assistant ตอบกลับ {status}', 'Home Assistant ส่งข้อความกลับมามากเกินไป', 'Home Assistant ไม่ตอบกลับทันเวลา', 'Home Assistant ส่งคำตอบที่อ่านไม่ได้กลับมา', 'Home Assistant ไม่ตอบกลับ'],
+    uk: ['Торкніться, щоб говорити з Home Assistant', 'Home Assistant не надав голосової відповіді', 'Це занадто довго. Говоріть коротшими фрагментами', 'Оновіть PhoneBox, щоб використовувати голос Home Assistant', 'Голосовий віджет Home Assistant не ввімкнено', 'Нічого не розпізнано', 'Налаштуйте Home Assistant у розділі Налаштування › Загальні', 'Home Assistant відповів {status}', 'Home Assistant повернув занадто багато тексту', 'Home Assistant не відповів вчасно', 'Home Assistant повернув нечитабельну відповідь', 'Home Assistant не відповів'],
+    hi: ['Home Assistant से बात करने के लिए टैप करें', 'Home Assistant ने बोली गई प्रतिक्रिया नहीं दी', 'यह बहुत लंबा था। छोटे हिस्सों में बोलें', 'Home Assistant आवाज़ उपयोग करने के लिए PhoneBox अपडेट करें', 'Home Assistant आवाज़ विजेट सक्षम नहीं है', 'कुछ पहचान नहीं हुआ', 'सेटिंग्स › सामान्य में Home Assistant सेट करें', 'Home Assistant ने {status} जवाब दिया', 'Home Assistant ने बहुत अधिक टेक्स्ट लौटाया', 'Home Assistant ने समय पर जवाब नहीं दिया', 'Home Assistant ने पढ़ने योग्य जवाब नहीं लौटाया', 'Home Assistant ने जवाब नहीं दिया'],
+    cs: ['Klepněte a mluvte do Home Assistant', 'Home Assistant neposkytl hlasovou odpověď', 'To bylo příliš dlouhé. Mluvte v kratších částech', 'Aktualizujte PhoneBox a použijte hlas Home Assistant', 'Hlasový widget Home Assistant není povolen', 'Nic nebylo rozpoznáno', 'Nastavte Home Assistant v Nastavení › Obecné', 'Home Assistant odpověděl {status}', 'Home Assistant vrátil příliš mnoho textu', 'Home Assistant neodpověděl včas', 'Home Assistant vrátil nečitelnou odpověď', 'Home Assistant neodpověděl'],
+    ar: ['اضغط للتحدث مع Home Assistant', 'لم يقدّم Home Assistant ردًا منطوقًا', 'كان ذلك مطولًا جدًا. تحدث بأجزاء أقصر', 'حدّث PhoneBox لاستخدام صوت Home Assistant', 'مكوّن صوت Home Assistant غير مفعل', 'لم يتم التعرف على أي شيء', 'اضبط Home Assistant من الإعدادات › عام', 'ردّ Home Assistant بالحالة {status}', 'أعاد Home Assistant نصًا كثيرًا جدًا', 'لم يجب Home Assistant في الوقت المناسب', 'أعاد Home Assistant ردًا غير قابل للقراءة', 'لم يجب Home Assistant'],
+    'zh-Hant': ['輕觸以與 Home Assistant 對話', 'Home Assistant 沒有提供語音回覆', '內容太長，請分成較短的幾段說', '更新 PhoneBox 以使用 Home Assistant 語音', 'Home Assistant 語音 Widget 未啟用', '沒有辨識到內容', '請在「設定 › 一般」中設定 Home Assistant', 'Home Assistant 回應了 {status}', 'Home Assistant 傳回了過多文字', 'Home Assistant 未及時回應', 'Home Assistant 傳回了無法讀取的回覆', 'Home Assistant 沒有回應'],
+  };
+  const HA_VOICE_KEYS = ['w.haVoice.tap', 'w.haVoice.noReply', 'w.haVoice.tooLong', 'w.haVoice.update', 'w.haVoice.widgetDisabled', 'w.haVoice.nothingRecognized', 'w.haVoice.setupRequired', 'w.haVoice.status', 'w.haVoice.responseTooLarge', 'w.haVoice.timeout', 'w.haVoice.unreadable', 'w.haVoice.didNotAnswer', 'w.haVoice.controlOff'];
+  for (const [lang, values] of Object.entries(HA_VOICE_STRINGS)) {
+    STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_VOICE_KEYS.map((key, index) => [key, values[index]])) };
+  }
+
+  const HA_VOICE_CONTROL_OFF = {
+    en: 'Turn on “Allow voice requests to Home Assistant from the phone” in this widget’s settings',
+    tr: 'Bu widget’ın ayarlarında “Telefon üzerinden Home Assistant’a sesli istek gönderme izni ver” seçeneğini açın',
+    de: 'Schalte „Sprachanfragen vom Telefon an Home Assistant erlauben“ in den Einstellungen dieses Widgets ein',
+    fr: 'Activez « Autoriser les requêtes vocales vers Home Assistant depuis le téléphone » dans les réglages de ce widget',
+    es: 'Activa «Permitir solicitudes de voz a Home Assistant desde el teléfono» en los ajustes de este widget',
+    it: 'Attiva «Consenti richieste vocali a Home Assistant dal telefono» nelle impostazioni di questo widget',
+    pt: 'Ative «Permitir pedidos de voz ao Home Assistant a partir do telefone» nas definições deste widget',
+    'pt-BR': 'Ative “Permitir solicitações de voz ao Home Assistant pelo telefone” nas configurações deste widget',
+    ro: 'Activează „Permite solicitările vocale către Home Assistant de pe telefon” în setările acestui widget',
+    nl: 'Zet „Spraakverzoeken aan Home Assistant vanaf de telefoon toestaan“ aan in de instellingen van deze widget',
+    pl: 'Włącz „Zezwalaj na głosowe żądania do Home Assistant z telefonu” w ustawieniach tego widżetu',
+    ru: 'Включите «Разрешить голосовые запросы к Home Assistant с телефона» в настройках этого виджета',
+    el: 'Ενεργοποίησε το «Να επιτρέπονται αιτήματα φωνής στο Home Assistant από το τηλέφωνο» στις ρυθμίσεις αυτού του widget',
+    vi: 'Hãy bật “Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại” trong cài đặt widget này',
+    zh: '请在此组件的设置中开启“允许通过手机向 Home Assistant 发起语音请求”',
+    ja: 'このウィジェットの設定で「スマートフォンから Home Assistant に音声リクエストを送信する」を有効にしてください',
+    ko: '이 위젯의 설정에서 “휴대전화에서 Home Assistant로 음성 요청 허용”을 켜세요',
+    id: 'Aktifkan “Izinkan permintaan suara ke Home Assistant dari ponsel” dalam pengaturan widget ini',
+    th: 'เปิด “อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์” ในการตั้งค่าของวิดเจ็ตนี้',
+    uk: 'Увімкніть «Дозволити голосові запити до Home Assistant із телефона» у налаштуваннях цього віджета',
+    hi: 'इस विजेट की सेटिंग में “फ़ोन से Home Assistant को वॉइस अनुरोध की अनुमति दें” चालू करें',
+    cs: 'V nastavení tohoto widgetu zapněte „Povolit hlasové požadavky na Home Assistant z telefonu“',
+    ar: 'فعّل «السماح بطلبات صوتية إلى Home Assistant من الهاتف» في إعدادات هذا المكوّن',
+    'zh-Hant': '請在此小工具的設定中開啟「允許透過手機向 Home Assistant 發送語音請求」',
+  };
+  for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_OFF)) {
+    STRINGS[lang] = { ...(STRINGS[lang] || {}), 'w.haVoice.controlOff': text };
+  }
+
+  const HA_SETTINGS_STRINGS = {
+    en: ['To process voice commands, configure an <b>Assistant</b> in Home Assistant. Without this setup, the widget can receive commands but cannot interpret or execute the requested actions.', 'Set up Home Assistant Assist', 'Checking…', 'Could not check', 'For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security › <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list. (Home Assistant can also push values and notifications to the panel, see Webhooks.)'],
+    tr: ['Sesli komutları işlemek için Home Assistant\'ta bir <b>Assistant</b> yapılandırın. Bu kurulum olmadan widget komutları alabilir ancak yorumlayamaz veya istenen işlemleri gerçekleştiremez.', 'Home Assistant Assist’i kur', 'Kontrol ediliyor…', 'Kontrol edilemedi', '<b>Home Assistant</b> widget\'ı için. Home Assistant › profiliniz › Güvenlik › <i>Uzun ömürlü erişim belirteçleri</i> bölümünden bir belirteç oluşturun. Belirteç bu bilgisayarda kalır; telefon yalnızca widget\'ların listelediği varlıkları görür. (Home Assistant ayrıca değerleri ve bildirimleri panoya gönderebilir, Webhooks bölümüne bakın.)'],
+    de: ['Um Sprachbefehle zu verarbeiten, richten Sie einen <b>Assistant</b> in Home Assistant ein. Ohne diese Einrichtung kann das Widget Befehle empfangen, sie aber nicht verstehen oder die angeforderten Aktionen ausführen.', 'Home Assistant Assist einrichten', 'Wird geprüft…', 'Prüfung fehlgeschlagen', 'Für das <b>Home Assistant</b>-Widget. Erstellen Sie ein Token in Home Assistant › Ihr Profil › Sicherheit › <i>Langfristige Zugriffstoken</i>. Das Token bleibt auf diesem Computer; das Telefon sieht nur die Entitäten, die seine Widgets auflisten. (Home Assistant kann Werte und Benachrichtigungen auch an das Panel senden; siehe Webhooks.)'],
+    fr: ['Pour traiter les commandes vocales, configurez un <b>Assistant</b> dans Home Assistant. Sans cette configuration, le widget peut recevoir les commandes, mais ne peut ni les interpréter ni effectuer les actions demandées.', 'Configurer Home Assistant Assist', 'Vérification…', 'Impossible de vérifier', 'Pour le widget <b>Home Assistant</b>. Créez un jeton dans Home Assistant › votre profil › Sécurité › <i>Jetons d’accès longue durée</i>. Le jeton reste sur cet ordinateur ; le téléphone ne voit que les entités listées par ses widgets. (Home Assistant peut aussi envoyer des valeurs et notifications au panneau, voir Webhooks.)'],
+    es: ['Para procesar comandos de voz, configura un <b>Assistant</b> en Home Assistant. Sin esta configuración, el widget puede recibir los comandos, pero no podrá interpretarlos ni ejecutar las acciones solicitadas.', 'Configurar Home Assistant Assist', 'Comprobando…', 'No se pudo comprobar', 'Para el widget de <b>Home Assistant</b>. Crea un token en Home Assistant › tu perfil › Seguridad › <i>Tokens de acceso de larga duración</i>. El token permanece en este ordenador; el teléfono solo ve las entidades que muestran sus widgets. (Home Assistant también puede enviar valores y notificaciones al panel; consulta Webhooks.)'],
+    it: ['Per elaborare i comandi vocali, configura un <b>Assistant</b> in Home Assistant. Senza questa configurazione, il widget può ricevere i comandi, ma non può interpretarli o eseguire le azioni richieste.', 'Configura Home Assistant Assist', 'Controllo…', 'Impossibile controllare', 'Per il widget <b>Home Assistant</b>. Crea un token in Home Assistant › il tuo profilo › Sicurezza › <i>Token di accesso a lunga durata</i>. Il token resta su questo computer; il telefono vede solo le entità elencate dai widget. (Home Assistant può anche inviare valori e notifiche al pannello, vedi Webhooks.)'],
+    pt: ['Para processar comandos de voz, configure um <b>Assistant</b> no Home Assistant. Sem esta configuração, o widget pode receber os comandos, mas não consegue interpretá-los nem executar as ações solicitadas.', 'Configurar o Home Assistant Assist', 'A verificar…', 'Não foi possível verificar', 'Para o widget <b>Home Assistant</b>. Crie um token no Home Assistant › o seu perfil › Segurança › <i>Tokens de acesso de longa duração</i>. O token fica neste computador; o telefone só vê as entidades listadas pelos widgets. (O Home Assistant também pode enviar valores e notificações para o painel; consulte Webhooks.)'],
+    'pt-BR': ['Para processar comandos de voz, configure um <b>Assistant</b> no Home Assistant. Sem essa configuração, o widget pode receber os comandos, mas não consegue interpretá-los nem executar as ações solicitadas.', 'Configurar o Home Assistant Assist', 'Verificando…', 'Não foi possível verificar', 'Para o widget <b>Home Assistant</b>. Crie um token no Home Assistant › seu perfil › Segurança › <i>Tokens de acesso de longa duração</i>. O token fica neste computador; o telefone vê apenas as entidades listadas pelos widgets. (O Home Assistant também pode enviar valores e notificações ao painel; consulte Webhooks.)'],
+    ro: ['Pentru a procesa comenzile vocale, configurează un <b>Assistant</b> în Home Assistant. Fără această configurare, widgetul poate primi comenzile, dar nu le poate interpreta sau executa acțiunile solicitate.', 'Configurează Home Assistant Assist', 'Se verifică…', 'Nu s-a putut verifica', 'Pentru widgetul <b>Home Assistant</b>. Creează un token în Home Assistant › profilul tău › Securitate › <i>Jetoane de acces permanente</i>. Tokenul rămâne pe acest computer; telefonul vede doar entitățile listate de widgeturi. (Home Assistant poate trimite valori și notificări și în panou, vezi Webhooks.)'],
+    nl: ['Om spraakopdrachten te verwerken, configureer je een <b>Assistant</b> in Home Assistant. Zonder deze instelling kan de widget opdrachten ontvangen, maar ze niet interpreteren of de gevraagde acties uitvoeren.', 'Home Assistant Assist instellen', 'Controleren…', 'Kon niet controleren', 'Voor de <b>Home Assistant</b>-widget. Maak een token aan in Home Assistant › je profiel › Beveiliging › <i>Langlevende toegangstokens</i>. Het token blijft op deze computer; de telefoon ziet alleen de entiteiten die de widgets tonen. (Home Assistant kan ook waarden en meldingen naar het paneel sturen; zie Webhooks.)'],
+    pl: ['Aby przetwarzać polecenia głosowe, skonfiguruj <b>Assistant</b> w Home Assistant. Bez tej konfiguracji widget może odbierać polecenia, ale nie będzie w stanie ich interpretować ani wykonywać żądanych czynności.', 'Skonfiguruj Home Assistant Assist', 'Sprawdzanie…', 'Nie udało się sprawdzić', 'Dla widżetu <b>Home Assistant</b>. Utwórz token w Home Assistant › Twój profil › Bezpieczeństwo › <i>Długowieczne tokeny dostępu</i>. Token pozostaje na tym komputerze; telefon widzi tylko encje wymienione przez widżety. (Home Assistant może także przesyłać wartości i powiadomienia do panelu; zobacz Webhooks.)'],
+    ru: ['Чтобы обрабатывать голосовые команды, настройте <b>Assistant</b> в Home Assistant. Без этой настройки виджет сможет принимать команды, но не сможет понимать их или выполнять запрошенные действия.', 'Настроить Home Assistant Assist', 'Проверка…', 'Не удалось проверить', 'Для виджета <b>Home Assistant</b>. Создайте токен в Home Assistant › ваш профиль › Безопасность › <i>Долгоживущие токены доступа</i>. Токен хранится только на этом компьютере; телефон видит только сущности, добавленные в виджеты. (Home Assistant также может отправлять значения и уведомления на панель; см. Webhooks.)'],
+    el: ['Για επεξεργασία φωνητικών εντολών, διαμόρφωσε έναν <b>Assistant</b> στο Home Assistant. Χωρίς αυτή τη ρύθμιση, το widget μπορεί να λαμβάνει εντολές, αλλά δεν μπορεί να τις ερμηνεύσει ή να εκτελέσει τις ζητούμενες ενέργειες.', 'Ρύθμιση του Home Assistant Assist', 'Έλεγχος…', 'Δεν ήταν δυνατός ο έλεγχος', 'Για το widget <b>Home Assistant</b>. Δημιούργησε ένα token στο Home Assistant › το προφίλ σου › Ασφάλεια › <i>Διακριτικά πρόσβασης μακράς διαρκείας</i>. Το token μένει σε αυτόν τον υπολογιστή· το τηλέφωνο βλέπει μόνο τις οντότητες που περιλαμβάνουν τα widget του. (Το Home Assistant μπορεί επίσης να στέλνει τιμές και ειδοποιήσεις στον πίνακα, δες Webhooks.)'],
+    vi: ['Để xử lý lệnh thoại, hãy cấu hình một <b>Assistant</b> trong Home Assistant. Nếu chưa cấu hình, widget vẫn có thể nhận lệnh nhưng không thể hiểu hoặc thực hiện các hành động được yêu cầu.', 'Thiết lập Home Assistant Assist', 'Đang kiểm tra…', 'Không thể kiểm tra', 'Dành cho widget <b>Home Assistant</b>. Tạo token trong Home Assistant › hồ sơ của bạn › Bảo mật › <i>Long-lived access tokens</i>. Token chỉ lưu trên máy tính này; điện thoại chỉ thấy các thực thể được widget liệt kê. (Home Assistant cũng có thể đẩy giá trị và thông báo tới bảng điều khiển, xem mục Webhooks.)'],
+    zh: ['要处理语音命令，请在 Home Assistant 中配置一个 <b>Assistant</b>。未配置时，组件可以收到命令，但无法理解并执行所请求的操作。', '设置 Home Assistant Assist', '正在检查…', '无法检查', '用于 <b>Home Assistant</b> 组件。在 Home Assistant › 个人资料 › 安全 › <i>长期访问令牌</i> 中创建令牌。令牌仅保存在此电脑上；手机只能看到组件列出的实体。（Home Assistant 也可通过 Webhooks 向面板推送值和通知。）'],
+    ja: ['音声コマンドを処理するには、Home Assistantで<b>Assistant</b>を設定してください。設定されていない場合、このウィジェットはコマンドを受け取りますが、内容を理解して要求された操作を実行できません。', 'Home Assistant Assist を設定', '確認中…', '確認できませんでした', '<b>Home Assistant</b> ウィジェット用です。Home Assistant › プロフィール › セキュリティ › <i>長期間有効なアクセストークン</i> でトークンを作成してください。トークンはこのコンピューターにのみ保存され、スマートフォンにはウィジェットが表示するエンティティだけが送られます。（Home AssistantはWebhookでパネルに値や通知を送ることもできます。）'],
+    ko: ['음성 명령을 처리하려면 Home Assistant에서 <b>Assistant</b>를 설정해야 합니다. 설정하지 않으면 위젯이 명령을 받을 수는 있지만 해석하거나 요청된 작업을 실행할 수 없습니다.', 'Home Assistant Assist 설정', '확인 중…', '확인하지 못했습니다', '<b>Home Assistant</b> 위젯용입니다. Home Assistant › 내 프로필 › 보안 › <i>장기 액세스 토큰</i>에서 토큰을 만드세요. 토큰은 이 컴퓨터에만 저장되며 휴대전화에는 위젯에 나열된 엔티티만 표시됩니다. (Home Assistant는 Webhook을 통해 패널에 값과 알림도 보낼 수 있습니다.)'],
+    id: ['Untuk memproses perintah suara, konfigurasikan <b>Assistant</b> di Home Assistant. Tanpa konfigurasi ini, widget dapat menerima perintah tetapi tidak dapat menafsirkannya atau menjalankan tindakan yang diminta.', 'Atur Home Assistant Assist', 'Memeriksa…', 'Tidak dapat memeriksa', 'Untuk widget <b>Home Assistant</b>. Buat token di Home Assistant › profil Anda › Keamanan › <i>Long-lived access tokens</i>. Token tetap disimpan di komputer ini; ponsel hanya melihat entitas yang dicantumkan widget. (Home Assistant juga dapat mengirim nilai dan notifikasi ke panel, lihat Webhooks.)'],
+    th: ['ในการประมวลผลคำสั่งเสียง ให้ตั้งค่า <b>Assistant</b> ใน Home Assistant หากไม่มีการตั้งค่านี้ วิดเจ็ตจะรับคำสั่งได้แต่ไม่สามารถตีความหรือดำเนินการตามคำขอได้', 'ตั้งค่า Home Assistant Assist', 'กำลังตรวจสอบ…', 'ไม่สามารถตรวจสอบได้', 'สำหรับวิดเจ็ต <b>Home Assistant</b> สร้างโทเคนใน Home Assistant › โปรไฟล์ของคุณ › ความปลอดภัย › <i>โทเคนการเข้าถึงแบบอายุการใช้งานยาว</i> โทเคนจะเก็บไว้บนคอมพิวเตอร์นี้เท่านั้น โทรศัพท์จะเห็นเฉพาะเอนทิตีที่วิดเจ็ตแสดง (Home Assistant ยังสามารถส่งค่าหรือการแจ้งเตือนไปยังแผงควบคุมได้ ดู Webhooks)'],
+    uk: ['Щоб обробляти голосові команди, налаштуйте <b>Assistant</b> у Home Assistant. Без цього налаштування віджет може отримувати команди, але не може їх розпізнати або виконати запитані дії.', 'Налаштувати Home Assistant Assist', 'Перевірка…', 'Не вдалося перевірити', 'Для віджета <b>Home Assistant</b>. Створіть токен у Home Assistant › ваш профіль › Безпека › <i>Довгоживучі токени доступу</i>. Токен зберігатиметься на цьому комп’ютері; телефон бачить лише сутності, які показують віджети. (Home Assistant також може надсилати значення й сповіщення на панель; див. Webhooks.)'],
+    hi: ['वॉइस कमांड संसाधित करने के लिए, Home Assistant में <b>Assistant</b> कॉन्फ़िगर करें। इसके बिना, विजेट कमांड प्राप्त कर सकता है, लेकिन उन्हें समझकर अनुरोधित कार्रवाई नहीं चला सकता।', 'Home Assistant Assist सेट अप करें', 'जाँच हो रही है…', 'जाँच नहीं हो सकी', '<b>Home Assistant</b> विजेट के लिए। Home Assistant › आपकी प्रोफ़ाइल › सुरक्षा › <i>लंबे समय तक चलने वाले एक्सेस टोकन</i> में टोकन बनाएँ। टोकन इसी कंप्यूटर पर रहता है; फ़ोन केवल विजेटों में सूचीबद्ध एंटिटी देखता है। (Home Assistant Webhooks के माध्यम से पैनल को मान और सूचना भी भेज सकता है।)'],
+    cs: ['Chcete-li zpracovávat hlasové příkazy, nastavte v Home Assistant <b>Assistant</b>. Bez tohoto nastavení může widget příkazy přijímat, ale nebude jim rozumět ani provádět požadované akce.', 'Nastavit Home Assistant Assist', 'Kontroluji…', 'Kontrola se nezdařila', 'Pro widget <b>Home Assistant</b>. Vytvořte token v Home Assistant › váš profil › Zabezpečení › <i>Trvalé přístupové tokeny</i>. Token zůstane na tomto počítači; telefon vidí pouze entity uvedené widgety. (Home Assistant může také odesílat hodnoty a oznámení na panel; viz Webhooks.)'],
+    ar: ['لمعالجة الأوامر الصوتية، عليك إعداد <b>Assistant</b> في Home Assistant. من دون هذا الإعداد، يستطيع المكوّن استقبال الأوامر، لكنه لن يستطيع تفسيرها أو تنفيذ الإجراءات المطلوبة.', 'إعداد Home Assistant Assist', 'جارٍ الفحص…', 'تعذّر الفحص', 'لمكوّن <b>Home Assistant</b>. أنشئ رمزًا في Home Assistant › ملفك الشخصي › الأمان › <i>رموز الوصول طويلة المدة</i>. يبقى الرمز على هذا الحاسوب؛ ولا يرى الهاتف سوى الكيانات المدرجة في المكوّنات. (يمكن لـ Home Assistant أيضًا إرسال القيم والإشعارات إلى اللوحة عبر Webhooks.)'],
+    'zh-Hant': ['要處理語音指令，請在 Home Assistant 中設定 <b>Assistant</b>。若未設定，Widget 可以收到指令，但無法理解並執行所要求的動作。', '設定 Home Assistant Assist', '正在檢查…', '無法檢查', '供 <b>Home Assistant</b> Widget 使用。請在 Home Assistant › 個人資料 › 安全性 › <i>長期存取權杖</i> 建立權杖。權杖只保留在這台電腦；手機只會看到 Widget 列出的實體。（Home Assistant 也可透過 Webhooks 將數值與通知推送到面板。）']
+  };
+  const HA_SETTINGS_KEYS = ['s.ha.assistantHint', 's.ha.assistantGuide', 's.ha.checking', 's.ha.checkFailed', 's.ha.tokenHint'];
+  for (const [lang, values] of Object.entries(HA_SETTINGS_STRINGS)) {
+    STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_SETTINGS_KEYS.map((key, index) => [key, values[index]])) };
+  }
+
+  const HA_VOICE_CATALOG = {
+    en: ['Home Assistant voice', 'Tap to speak freely to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'],
+    tr: ['Home Assistant sesi', 'Bu kullanıcının Home Assistant\'ına serbestçe konuşup yanıtını ekranda gösterin.', 'Başlık', 'Dil (ör. en-US; boş = telefonun dili)', 'Yalnızca telefonda tanı (Android 12+, çevrimdışı dil ile)', 'Home Assistant yanıtını telefonda söyle'],
+    de: ['Home Assistant-Stimme', 'Tippen Sie, um frei mit diesem Home Assistant zu sprechen und die Antwort anzuzeigen.', 'Titel', 'Sprache (z. B. en-US; leer = Sprache des Telefons)', 'Nur auf dem Telefon erkennen (Android 12+, mit Offline-Sprache)', 'Antwort von Home Assistant auf dem Telefon sprechen'],
+    fr: ['Voix Home Assistant', 'Touchez pour parler librement à Home Assistant et afficher sa réponse.', 'Titre', 'Langue (ex. en-US; vide = langue du téléphone)', 'Reconnaître uniquement sur le téléphone (Android 12+, avec langue hors ligne)', 'Lire la réponse de Home Assistant sur le téléphone'],
+    es: ['Voz de Home Assistant', 'Toca para hablar libremente con el Home Assistant de este usuario y mostrar su respuesta hablada.', 'Título', 'Idioma (p. ej. en-US; vacío = idioma del teléfono)', 'Reconocer solo en el teléfono (Android 12+, con idioma sin conexión)', 'Hablar la respuesta de Home Assistant en el teléfono'],
+    it: ['Voce di Home Assistant', 'Tocca per parlare liberamente con Home Assistant e mostrare la risposta parlata.', 'Titolo', 'Lingua (es. en-US; vuoto = lingua del telefono)', 'Riconosci solo sul telefono (Android 12+, con lingua offline)', 'Pronuncia sul telefono la risposta di Home Assistant'],
+    pt: ['Voz do Home Assistant', 'Toque para falar livremente com o Home Assistant deste utilizador e mostrar a resposta falada.', 'Título', 'Idioma (p. ex. en-US; vazio = idioma do telefone)', 'Reconhecer apenas no telefone (Android 12+, com idioma offline)', 'Falar a resposta do Home Assistant no telefone'],
+    'pt-BR': ['Voz do Home Assistant', 'Toque para falar livremente com o Home Assistant deste usuário e mostrar a resposta falada.', 'Título', 'Idioma (p. ex. en-US; vazio = idioma do telefone)', 'Reconhecer apenas no telefone (Android 12+, com idioma offline)', 'Falar a resposta do Home Assistant no telefone'],
+    ro: ['Voce Home Assistant', 'Atinge pentru a vorbi liber cu Home Assistant și afișează răspunsul vorbit.', 'Titlu', 'Limbă (ex. en-US; gol = limba telefonului)', 'Recunoaște numai pe telefon (Android 12+, cu limbă offline)', 'Rostește răspunsul Home Assistant pe telefon'],
+    nl: ['Home Assistant-spraak', 'Tik om vrij met de Home Assistant van deze gebruiker te spreken en het antwoord te tonen.', 'Titel', 'Taal (bijv. en-US; leeg = taal van de telefoon)', 'Alleen op de telefoon herkennen (Android 12+, met offline taal)', 'Het antwoord van Home Assistant op de telefoon uitspreken'],
+    pl: ['Głos Home Assistant', 'Dotknij, aby swobodnie mówić do Home Assistant tego użytkownika i wyświetlić odpowiedź.', 'Tytuł', 'Język (np. en-US; pusty = język telefonu)', 'Rozpoznawaj tylko na telefonie (Android 12+, z językiem offline)', 'Wymawiaj odpowiedź Home Assistant na telefonie'],
+    ru: ['Голос Home Assistant', 'Нажмите, чтобы свободно говорить с Home Assistant этого пользователя и показать голосовой ответ.', 'Заголовок', 'Язык (например en-US; пусто = язык телефона)', 'Распознавать только на телефоне (Android 12+, с офлайн-языком)', 'Произносить ответ Home Assistant на телефоне'],
+    el: ['Φωνή Home Assistant', 'Πάτα για να μιλήσεις ελεύθερα στο Home Assistant και να δείξεις την φωνητική απάντηση.', 'Τίτλος', 'Γλώσσα (π.χ. en-US; κενό = γλώσσα τηλεφώνου)', 'Αναγνώριση μόνο στο τηλέφωνο (Android 12+, με offline γλώσσα)', 'Εκφώνηση της απάντησης Home Assistant στο τηλέφωνο'],
+    vi: ['Giọng Home Assistant', 'Chạm để nói tự do với Home Assistant của người dùng này và hiển thị phản hồi bằng giọng nói.', 'Tiêu đề', 'Ngôn ngữ (vd. en-US; để trống = ngôn ngữ điện thoại)', 'Nhận dạng chỉ trên điện thoại (Android 12+, có ngôn ngữ ngoại tuyến)', 'Đọc phản hồi của Home Assistant trên điện thoại'],
+    zh: ['Home Assistant 语音', '轻点以自由与此用户的 Home Assistant 对话并显示语音回复。', '标题', '语言（例如 en-US；留空表示手机语言）', '仅在手机上识别（Android 12+，需离线语言）', '在手机上朗读 Home Assistant 的回复'],
+    ja: ['Home Assistant 音声', 'タップしてこのユーザーの Home Assistant と自由に会話し、応答を表示します。', 'タイトル', '言語（例: en-US。空欄はスマートフォンの言語）', '端末のみで認識（Android 12以降、オフライン言語が必要）', 'スマートフォンで Home Assistant の応答を読み上げる'],
+    ko: ['Home Assistant 음성', '탭하여 이 사용자의 Home Assistant와 자유롭게 대화하고 음성 응답을 표시합니다.', '제목', '언어(예: en-US; 비우면 휴대폰 언어)', '휴대폰에서만 인식(Android 12 이상, 오프라인 언어 필요)', '휴대폰에서 Home Assistant 응답 읽기'],
+    id: ['Suara Home Assistant', 'Ketuk untuk berbicara bebas dengan Home Assistant pengguna ini dan tampilkan jawabannya.', 'Judul', 'Bahasa (mis. en-US; kosong = bahasa ponsel)', 'Kenali hanya di ponsel (Android 12+, dengan bahasa luring)', 'Ucapkan jawaban Home Assistant di ponsel'],
+    th: ['เสียง Home Assistant', 'แตะเพื่อพูดกับ Home Assistant ของผู้ใช้นี้อย่างอิสระและแสดงคำตอบด้วยเสียง', 'ชื่อเรื่อง', 'ภาษา (เช่น en-US; เว้นว่างใช้ภาษาของโทรศัพท์)', 'รู้จำเฉพาะในโทรศัพท์ (Android 12+ พร้อมภาษาที่ดาวน์โหลดไว้)', 'พูดคำตอบของ Home Assistant บนโทรศัพท์'],
+    uk: ['Голос Home Assistant', 'Торкніться, щоб вільно говорити з Home Assistant цього користувача й показати голосову відповідь.', 'Назва', 'Мова (наприклад en-US; порожньо = мова телефону)', 'Розпізнавати лише на телефоні (Android 12+, з офлайн-мовою)', 'Озвучувати відповідь Home Assistant на телефоні'],
+    hi: ['Home Assistant आवाज़', 'इस उपयोगकर्ता के Home Assistant से बिना प्रतिबंध बात करने के लिए टैप करें और जवाब दिखाएं।', 'शीर्षक', 'भाषा (जैसे en-US; खाली = फ़ोन की भाषा)', 'केवल फ़ोन पर पहचानें (Android 12+, ऑफ़लाइन भाषा के साथ)', 'फ़ोन पर Home Assistant का जवाब बोलें'],
+    cs: ['Hlas Home Assistant', 'Klepněte a mluvte volně do Home Assistant tohoto uživatele a zobrazte hlasovou odpověď.', 'Název', 'Jazyk (např. en-US; prázdné = jazyk telefonu)', 'Rozpoznávat pouze na telefonu (Android 12+, s offline jazykem)', 'Přečíst odpověď Home Assistant na telefonu'],
+    ar: ['صوت Home Assistant', 'اضغط للتحدث بحرية مع Home Assistant لهذا المستخدم وعرض الرد المنطوق.', 'العنوان', 'اللغة (مثل en-US؛ فارغ = لغة الهاتف)', 'التعرف على الهاتف فقط (Android 12+، مع لغة بلا اتصال)', 'نطق رد Home Assistant على الهاتف'],
+    'zh-Hant': ['Home Assistant 語音', '輕觸以自由與此使用者的 Home Assistant 對話並顯示語音回覆。', '標題', '語言（例如 en-US；留空表示手機語言）', '僅在手機上辨識（Android 12+，需離線語言）', '在手機上朗讀 Home Assistant 的回覆'],
+  };
+  const HA_VOICE_CATALOG_KEYS = ['Home Assistant voice', 'Tap to speak freely to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'];
+  for (const [lang, values] of Object.entries(HA_VOICE_CATALOG)) {
+    CATALOG[lang] = { ...(CATALOG[lang] || {}), ...Object.fromEntries(HA_VOICE_CATALOG_KEYS.map((key, index) => [key, values[index]])) };
+  }
+
+  const HA_VOICE_CONTROL_CATALOG = {
+    en: 'Allow voice requests to Home Assistant from the phone',
+    tr: 'Telefon üzerinden Home Assistant’a sesli istek gönderilmesine izin ver',
+    de: 'Sprachanfragen vom Telefon an Home Assistant erlauben',
+    fr: 'Autoriser les requêtes vocales vers Home Assistant depuis le téléphone',
+    es: 'Permitir solicitudes de voz a Home Assistant desde el teléfono',
+    it: 'Consenti richieste vocali a Home Assistant dal telefono',
+    pt: 'Permitir pedidos de voz ao Home Assistant a partir do telefone',
+    'pt-BR': 'Permitir solicitações de voz ao Home Assistant pelo telefone',
+    ro: 'Permite solicitările vocale către Home Assistant de pe telefon',
+    nl: 'Spraakverzoeken vanaf de telefoon naar Home Assistant toestaan',
+    pl: 'Zezwalaj na głosowe żądania do Home Assistant z telefonu',
+    ru: 'Разрешить голосовые запросы к Home Assistant с телефона',
+    el: 'Να επιτρέπονται αιτήματα φωνής στο Home Assistant από το τηλέφωνο',
+    vi: 'Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại',
+    zh: '允许通过手机向 Home Assistant 发起语音请求',
+    ja: 'スマートフォンから Home Assistant に音声リクエストを送信する',
+    ko: '휴대전화에서 Home Assistant로 음성 요청 허용',
+    id: 'Izinkan permintaan suara ke Home Assistant dari ponsel',
+    th: 'อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์',
+    uk: 'Дозволити голосові запити до Home Assistant із телефона',
+    hi: 'फ़ोन से Home Assistant को वॉइस अनुरोध की अनुमति दें',
+    cs: 'Povolit hlasové požadavky na Home Assistant z telefonu',
+    ar: 'السماح بطلبات صوتية إلى Home Assistant من الهاتف',
+    'zh-Hant': '允許透過手機向 Home Assistant 發送語音請求',
+  };
+  for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_CATALOG)) {
+    CATALOG[lang] = { ...(CATALOG[lang] || {}), 'Allow voice requests to Home Assistant from the phone': text };
+  }
+
   const STOCK_CATALOG = {
     "en": {
       "Some data may be stale": "Some data may be stale",
@@ -16919,6 +17421,78 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.ollamaHint': hint, 's.quotas.ollamaKey': key, 's.quotas.ollamaRemoveKey': removeKey });
     CATALOG[lang] = { ...CATALOG[lang], Ollama: 'Ollama' };
   }
+  // Z.ai quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const zaiHint = {
+    en: ['Z.ai (off by default) needs an API key: create one at z.ai and paste it below, or set the ZAI_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks api.z.ai only while an enabled page shows Z.ai quotas, and never sends the key to the phone or the log.', 'Z.ai API key', 'Remove the saved key'],
+    tr: ['Z.ai (varsayılan olarak kapalı) bir API anahtarı gerektirir: z.ai adresinde oluşturup aşağıya yapıştırın veya ZAI_API_KEY ortam değişkenini ayarlayın. Anahtar yalnızca yazılabilir: bu sayfa onu bir daha göstermez. PhoneBox, api.z.ai’a yalnızca etkin bir sayfa Z.ai kotalarını gösterirken sorar ve anahtarı asla telefona veya günlüğe göndermez.', 'Z.ai API anahtarı', 'Kayıtlı anahtarı kaldır'],
+    de: ['Z.ai (standardmäßig aus) braucht einen API-Schlüssel: Erstelle einen unter z.ai und füge ihn unten ein, oder setze die Umgebungsvariable ZAI_API_KEY. Der Schlüssel ist nur schreibbar: Diese Seite zeigt ihn nie wieder an. PhoneBox fragt api.z.ai nur, solange eine aktive Seite Z.ai-Kontingente zeigt, und sendet den Schlüssel nie an das Telefon oder ins Protokoll.', 'Z.ai-API-Schlüssel', 'Gespeicherten Schlüssel entfernen'],
+    fr: ['Z.ai (désactivé par défaut) a besoin d’une clé API : créez-en une sur z.ai et collez-la ci-dessous, ou définissez la variable d’environnement ZAI_API_KEY. La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge api.z.ai que lorsqu’une page active affiche les quotas Z.ai, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API Z.ai', 'Supprimer la clé enregistrée'],
+    es: ['Z.ai (desactivado por defecto) necesita una clave de API: créala en z.ai y pégala abajo, o define la variable de entorno ZAI_API_KEY. La clave es de solo escritura: esta página no vuelve a mostrarla. PhoneBox solo consulta api.z.ai mientras una página activa muestra cuotas de Z.ai y nunca envía la clave al teléfono ni al registro.', 'Clave de API de Z.ai', 'Quitar la clave guardada'],
+    it: ['Z.ai (disattivato per impostazione predefinita) richiede una chiave API: creala su z.ai e incollala qui sotto, oppure imposta la variabile d’ambiente ZAI_API_KEY. La chiave è di sola scrittura: questa pagina non la mostra più. PhoneBox interroga api.z.ai solo mentre una pagina attiva mostra le quote di Z.ai e non invia mai la chiave al telefono né al registro.', 'Chiave API di Z.ai', 'Rimuovi la chiave salvata'],
+    pt: ['O Z.ai (desativado por predefinição) precisa de uma chave de API: crie uma em z.ai e cole-a abaixo, ou defina a variável de ambiente ZAI_API_KEY. A chave é só de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o api.z.ai enquanto uma página ativa mostra quotas do Z.ai e nunca envia a chave para o telemóvel nem para o registo.', 'Chave de API do Z.ai', 'Remover a chave guardada'],
+    'pt-BR': ['O Z.ai (desativado por padrão) precisa de uma chave de API: crie uma em z.ai e cole abaixo, ou defina a variável de ambiente ZAI_API_KEY. A chave é somente de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o api.z.ai enquanto uma página ativa mostra cotas do Z.ai e nunca envia a chave para o celular nem para o log.', 'Chave de API do Z.ai', 'Remover a chave salva'],
+    ro: ['Z.ai (dezactivat implicit) are nevoie de o cheie API: creați una la z.ai și lipiți-o mai jos, sau setați variabila de mediu ZAI_API_KEY. Cheia poate fi doar scrisă: această pagină nu o mai afișează niciodată. PhoneBox interoghează api.z.ai doar cât timp o pagină activă afișează cotele Z.ai și nu trimite niciodată cheia pe telefon sau în jurnal.', 'Cheie API Z.ai', 'Elimină cheia salvată'],
+    nl: ['Z.ai (standaard uit) heeft een API-sleutel nodig: maak er een aan op z.ai en plak die hieronder, of stel de omgevingsvariabele ZAI_API_KEY in. De sleutel is alleen-schrijven: deze pagina toont hem nooit meer. PhoneBox vraagt api.z.ai alleen zolang een actieve pagina Z.ai-quota toont, en stuurt de sleutel nooit naar de telefoon of het logboek.', 'Z.ai-API-sleutel', 'Opgeslagen sleutel verwijderen'],
+    pl: ['Z.ai (domyślnie wyłączona) wymaga klucza API: utwórz go na z.ai i wklej poniżej albo ustaw zmienną środowiskową ZAI_API_KEY. Klucz można tylko zapisać: ta strona nigdy więcej go nie pokaże. PhoneBox odpytuje api.z.ai tylko wtedy, gdy aktywna strona pokazuje limity Z.ai, i nigdy nie wysyła klucza na telefon ani do dziennika.', 'Klucz API Z.ai', 'Usuń zapisany klucz'],
+    ru: ['Z.ai (по умолчанию выключена) требует API-ключ: создайте его на z.ai и вставьте ниже или задайте переменную окружения ZAI_API_KEY. Ключ доступен только для записи: эта страница больше его не покажет. PhoneBox обращается к api.z.ai, только пока активная страница показывает лимиты Z.ai, и никогда не отправляет ключ на телефон или в журнал.', 'API-ключ Z.ai', 'Удалить сохранённый ключ'],
+    el: ['Το Z.ai (ανενεργό από προεπιλογή) χρειάζεται κλειδί API: δημιούργησε ένα στο z.ai και επικόλλησέ το παρακάτω ή όρισε τη μεταβλητή περιβάλλοντος ZAI_API_KEY. Το κλειδί είναι μόνο για εγγραφή: αυτή η σελίδα δεν το ξαναδείχνει. Το PhoneBox ρωτά το api.z.ai μόνο όσο μια ενεργή σελίδα δείχνει όρια του Z.ai και δεν στέλνει ποτέ το κλειδί στο τηλέφωνο ή στο αρχείο καταγραφής.', 'Κλειδί API του Z.ai', 'Αφαίρεση αποθηκευμένου κλειδιού'],
+    vi: ['Z.ai (tắt theo mặc định) cần một khóa API: tạo khóa tại z.ai rồi dán vào bên dưới, hoặc đặt biến môi trường ZAI_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi api.z.ai khi một trang đang bật hiển thị hạn mức Z.ai, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API Z.ai', 'Xóa khóa đã lưu'],
+    zh: ['Z.ai（默认关闭）需要 API 密钥：在 z.ai 创建后粘贴到下方，或设置环境变量 ZAI_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 Z.ai 配额时才查询 api.z.ai，且从不把密钥发送到手机或写入日志。', 'Z.ai API 密钥', '删除已保存的密钥'],
+    ja: ['Z.ai（既定ではオフ）には API キーが必要です。z.ai で作成して下に貼り付けるか、環境変数 ZAI_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが Z.ai のクォータを表示している間だけ api.z.ai に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'Z.ai API キー', '保存したキーを削除'],
+    ko: ['Z.ai(기본값은 꺼짐)에는 API 키가 필요합니다. z.ai에서 만든 뒤 아래에 붙여 넣거나 환경 변수 ZAI_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Z.ai 할당량이 표시될 때만 api.z.ai에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'Z.ai API 키', '저장된 키 삭제'],
+    id: ['Z.ai (nonaktif secara bawaan) memerlukan kunci API: buat di z.ai lalu tempel di bawah, atau atur variabel lingkungan ZAI_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi api.z.ai selama halaman aktif menampilkan kuota Z.ai, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API Z.ai', 'Hapus kunci tersimpan'],
+    th: ['Z.ai (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ z.ai แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม ZAI_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม api.z.ai เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Z.ai เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ Z.ai', 'ลบคีย์ที่บันทึกไว้'],
+    uk: ['Z.ai (типово вимкнено) потребує API-ключа: створіть його на z.ai і вставте нижче або задайте змінну середовища ZAI_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до api.z.ai, лише поки активна сторінка показує ліміти Z.ai, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ Z.ai', 'Видалити збережений ключ'],
+    hi: ['Z.ai (डिफ़ॉल्ट रूप से बंद) को API कुंजी चाहिए: z.ai पर बनाकर नीचे चिपकाएँ, या ZAI_API_KEY एनवायरनमेंट वेरिएबल सेट करें। कुंजी केवल लिखी जा सकती है: यह पेज उसे फिर कभी नहीं दिखाता। PhoneBox api.z.ai से केवल तब पूछता है जब कोई सक्षम पेज Z.ai कोटा दिखा रहा हो, और कुंजी कभी फ़ोन या लॉग में नहीं भेजता।', 'Z.ai API कुंजी', 'सहेजी गई कुंजी हटाएँ'],
+    cs: ['Z.ai (ve výchozím stavu vypnutá) potřebuje klíč API: vytvořte ho na z.ai a vložte níže, nebo nastavte proměnnou prostředí ZAI_API_KEY. Klíč lze jen zapsat: tato stránka ho už nikdy nezobrazí. PhoneBox se api.z.ai ptá jen tehdy, když aktivní stránka zobrazuje kvóty Z.ai, a klíč nikdy neposílá do telefonu ani do protokolu.', 'Klíč API Z.ai', 'Odebrat uložený klíč'],
+    ar: ['يحتاج Z.ai (متوقف افتراضيًا) إلى مفتاح API: أنشئ مفتاحًا من z.ai والصقه أدناه، أو عيّن متغير البيئة ZAI_API_KEY. المفتاح للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. لا يتصل PhoneBox بـ api.z.ai إلا عندما تعرض صفحة مفعّلة حصص Z.ai، ولا يرسل المفتاح إلى الهاتف أو السجل أبدًا.', 'مفتاح API لـ Z.ai', 'إزالة المفتاح المحفوظ'],
+    'zh-Hant': ['Z.ai（預設關閉）需要 API 金鑰：在 z.ai 建立後貼到下方，或設定環境變數 ZAI_API_KEY。金鑰只能寫入：此頁面不會再顯示它。PhoneBox 只在已啟用的頁面顯示 Z.ai 配額時才查詢 api.z.ai，且絕不會把金鑰傳送到手機或寫入記錄檔。', 'Z.ai API 金鑰', '移除已儲存的金鑰'],
+  };
+
+  for (const [lang, [hint, key, removeKey]] of Object.entries(zaiHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.zaiHint': hint, 's.quotas.zaiKey': key, 's.quotas.zaiRemoveKey': removeKey });
+    CATALOG[lang] = { ...CATALOG[lang], 'Z.ai': 'Z.ai' };
+  }
+
+  // MiniMax quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const minimaxHint = {
+    en: ['MiniMax (off by default) needs a Token Plan subscription key (a pay-as-you-go API key is refused): create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site). The key is write-only: this page never shows it again. PhoneBox asks minimax.io (minimaxi.com for a China key) only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.', 'MiniMax API key', 'Remove the saved key'],
+    tr: ['MiniMax (varsayılan olarak kapalı) bir Token Plan abonelik anahtarı gerektirir (kullandıkça öde API anahtarı reddedilir): platform.minimax.io adresinde oluşturup aşağıya yapıştırın veya MINIMAX_API_KEY ortam değişkenini ayarlayın (Çin sitesi için MINIMAX_CN_API_KEY). Anahtar yalnızca yazılabilir: bu sayfa onu bir daha göstermez. PhoneBox, minimax.io’ya (Çin anahtarıyla minimaxi.com’a) yalnızca etkin bir sayfa MiniMax kotalarını gösterirken sorar ve anahtarı asla telefona veya günlüğe göndermez.', 'MiniMax API anahtarı', 'Kayıtlı anahtarı kaldır'],
+    de: ['MiniMax (standardmäßig aus) braucht einen API-Schlüssel: Erstelle einen unter platform.minimax.io (Token Plan) und füge ihn unten ein, oder setze die Umgebungsvariable MINIMAX_API_KEY. Der Schlüssel ist nur schreibbar: Diese Seite zeigt ihn nie wieder an. PhoneBox fragt minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) nur, solange eine aktive Seite MiniMax-Kontingente zeigt, und sendet den Schlüssel nie an das Telefon oder ins Protokoll.', 'MiniMax-API-Schlüssel', 'Gespeicherten Schlüssel entfernen'],
+    fr: ['MiniMax (désactivé par défaut) a besoin d’une clé API : créez-en une sur platform.minimax.io (Token Plan) et collez-la ci-dessous, ou définissez la variable d’environnement MINIMAX_API_KEY. La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) que lorsqu’une page active affiche les quotas MiniMax, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API MiniMax', 'Supprimer la clé enregistrée'],
+    es: ['MiniMax (desactivado por defecto) necesita una clave de API: créala en platform.minimax.io (Token Plan) y pégala abajo, o define la variable de entorno MINIMAX_API_KEY. La clave es de solo escritura: esta página no vuelve a mostrarla. PhoneBox solo consulta minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) mientras una página activa muestra cuotas de MiniMax y nunca envía la clave al teléfono ni al registro.', 'Clave de API de MiniMax', 'Quitar la clave guardada'],
+    it: ['MiniMax (disattivato per impostazione predefinita) richiede una chiave API: creala su platform.minimax.io (Token Plan) e incollala qui sotto, oppure imposta la variabile d’ambiente MINIMAX_API_KEY. La chiave è di sola scrittura: questa pagina non la mostra più. PhoneBox interroga minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) solo mentre una pagina attiva mostra le quote di MiniMax e non invia mai la chiave al telefono né al registro.', 'Chiave API di MiniMax', 'Rimuovi la chiave salvata'],
+    pt: ['O MiniMax (desativado por predefinição) precisa de uma chave de API: crie uma em platform.minimax.io (Token Plan) e cole-a abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é só de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) enquanto uma página ativa mostra quotas do MiniMax e nunca envia a chave para o telemóvel nem para o registo.', 'Chave de API do MiniMax', 'Remover a chave guardada'],
+    'pt-BR': ['O MiniMax (desativado por padrão) precisa de uma chave de API: crie uma em platform.minimax.io (Token Plan) e cole abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é somente de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) enquanto uma página ativa mostra cotas do MiniMax e nunca envia a chave para o celular nem para o log.', 'Chave de API do MiniMax', 'Remover a chave salva'],
+    ro: ['MiniMax (dezactivat implicit) are nevoie de o cheie API: creați una la platform.minimax.io (Token Plan) și lipiți-o mai jos, sau setați variabila de mediu MINIMAX_API_KEY. Cheia poate fi doar scrisă: această pagină nu o mai afișează niciodată. PhoneBox interoghează minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) doar cât timp o pagină activă afișează cotele MiniMax și nu trimite niciodată cheia pe telefon sau în jurnal.', 'Cheie API MiniMax', 'Elimină cheia salvată'],
+    nl: ['MiniMax (standaard uit) heeft een API-sleutel nodig: maak er een aan op platform.minimax.io (Token Plan) en plak die hieronder, of stel de omgevingsvariabele MINIMAX_API_KEY in. De sleutel is alleen-schrijven: deze pagina toont hem nooit meer. PhoneBox vraagt minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) alleen zolang een actieve pagina MiniMax-quota toont, en stuurt de sleutel nooit naar de telefoon of het logboek.', 'MiniMax-API-sleutel', 'Opgeslagen sleutel verwijderen'],
+    pl: ['MiniMax (domyślnie wyłączona) wymaga klucza API: utwórz go na platform.minimax.io (Token Plan) i wklej poniżej albo ustaw zmienną środowiskową MINIMAX_API_KEY. Klucz można tylko zapisać: ta strona nigdy więcej go nie pokaże. PhoneBox odpytuje minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) tylko wtedy, gdy aktywna strona pokazuje limity MiniMax, i nigdy nie wysyła klucza na telefon ani do dziennika.', 'Klucz API MiniMax', 'Usuń zapisany klucz'],
+    ru: ['MiniMax (по умолчанию выключена) требует API-ключ: создайте его на platform.minimax.io (Token Plan) и вставьте ниже или задайте переменную окружения MINIMAX_API_KEY. Ключ доступен только для записи: эта страница больше его не покажет. PhoneBox обращается к minimax.io (MINIMAX_CN_API_KEY: minimaxi.com), только пока активная страница показывает лимиты MiniMax, и никогда не отправляет ключ на телефон или в журнал.', 'API-ключ MiniMax', 'Удалить сохранённый ключ'],
+    el: ['Το MiniMax (ανενεργό από προεπιλογή) χρειάζεται κλειδί API: δημιούργησε ένα στο platform.minimax.io (Token Plan) και επικόλλησέ το παρακάτω ή όρισε τη μεταβλητή περιβάλλοντος MINIMAX_API_KEY. Το κλειδί είναι μόνο για εγγραφή: αυτή η σελίδα δεν το ξαναδείχνει. Το PhoneBox ρωτά το minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) μόνο όσο μια ενεργή σελίδα δείχνει όρια του MiniMax και δεν στέλνει ποτέ το κλειδί στο τηλέφωνο ή στο αρχείο καταγραφής.', 'Κλειδί API του MiniMax', 'Αφαίρεση αποθηκευμένου κλειδιού'],
+    vi: ['MiniMax (tắt theo mặc định) cần một khóa API: tạo khóa tại platform.minimax.io (Token Plan) rồi dán vào bên dưới, hoặc đặt biến môi trường MINIMAX_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) khi một trang đang bật hiển thị hạn mức MiniMax, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API MiniMax', 'Xóa khóa đã lưu'],
+    zh: ['MiniMax（默认关闭）需要 API 密钥：在 platform.minimax.io (Token Plan) 创建后粘贴到下方，或设置环境变量 MINIMAX_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 MiniMax 配额时才查询 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且从不把密钥发送到手机或写入日志。', 'MiniMax API 密钥', '删除已保存的密钥'],
+    ja: ['MiniMax（既定ではオフ）には API キーが必要です。platform.minimax.io (Token Plan) で作成して下に貼り付けるか、環境変数 MINIMAX_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが MiniMax のクォータを表示している間だけ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'MiniMax API キー', '保存したキーを削除'],
+    ko: ['MiniMax(기본값은 꺼짐)에는 API 키가 필요합니다. platform.minimax.io (Token Plan)에서 만든 뒤 아래에 붙여 넣거나 환경 변수 MINIMAX_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 MiniMax 할당량이 표시될 때만 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'MiniMax API 키', '저장된 키 삭제'],
+    id: ['MiniMax (nonaktif secara bawaan) memerlukan kunci API: buat di platform.minimax.io (Token Plan) lalu tempel di bawah, atau atur variabel lingkungan MINIMAX_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) selama halaman aktif menampilkan kuota MiniMax, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API MiniMax', 'Hapus kunci tersimpan'],
+    th: ['MiniMax (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ platform.minimax.io (Token Plan) แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม MINIMAX_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา MiniMax เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ MiniMax', 'ลบคีย์ที่บันทึกไว้'],
+    uk: ['MiniMax (типово вимкнено) потребує API-ключа: створіть його на platform.minimax.io (Token Plan) і вставте нижче або задайте змінну середовища MINIMAX_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до minimax.io (MINIMAX_CN_API_KEY: minimaxi.com), лише поки активна сторінка показує ліміти MiniMax, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ MiniMax', 'Видалити збережений ключ'],
+    hi: ['MiniMax (डिफ़ॉल्ट रूप से बंद) को API कुंजी चाहिए: platform.minimax.io (Token Plan) पर बनाकर नीचे चिपकाएँ, या MINIMAX_API_KEY एनवायरनमेंट वेरिएबल सेट करें। कुंजी केवल लिखी जा सकती है: यह पेज उसे फिर कभी नहीं दिखाता। PhoneBox minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) से केवल तब पूछता है जब कोई सक्षम पेज MiniMax कोटा दिखा रहा हो, और कुंजी कभी फ़ोन या लॉग में नहीं भेजता।', 'MiniMax API कुंजी', 'सहेजी गई कुंजी हटाएँ'],
+    cs: ['MiniMax (ve výchozím stavu vypnutá) potřebuje klíč API: vytvořte ho na platform.minimax.io (Token Plan) a vložte níže, nebo nastavte proměnnou prostředí MINIMAX_API_KEY. Klíč lze jen zapsat: tato stránka ho už nikdy nezobrazí. PhoneBox se minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) ptá jen tehdy, když aktivní stránka zobrazuje kvóty MiniMax, a klíč nikdy neposílá do telefonu ani do protokolu.', 'Klíč API MiniMax', 'Odebrat uložený klíč'],
+    ar: ['يحتاج MiniMax (متوقف افتراضيًا) إلى مفتاح API: أنشئ مفتاحًا من platform.minimax.io (Token Plan) والصقه أدناه، أو عيّن متغير البيئة MINIMAX_API_KEY. المفتاح للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. لا يتصل PhoneBox بـ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) إلا عندما تعرض صفحة مفعّلة حصص MiniMax، ولا يرسل المفتاح إلى الهاتف أو السجل أبدًا.', 'مفتاح API لـ MiniMax', 'إزالة المفتاح المحفوظ'],
+    'zh-Hant': ['MiniMax（預設關閉）需要 API 金鑰：在 platform.minimax.io (Token Plan) 建立後貼到下方，或設定環境變數 MINIMAX_API_KEY。金鑰只能寫入：此頁面不會再顯示它。PhoneBox 只在已啟用的頁面顯示 MiniMax 配額時才查詢 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且絕不會把金鑰傳送到手機或寫入記錄檔。', 'MiniMax API 金鑰', '移除已儲存的金鑰'],
+  };
+
+  for (const [lang, [hint, key, removeKey]] of Object.entries(minimaxHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.minimaxHint': hint, 's.quotas.minimaxKey': key, 's.quotas.minimaxRemoveKey': removeKey });
+    CATALOG[lang] = { ...CATALOG[lang], MiniMax: 'MiniMax' };
+  }
+
+  // Command Code quotas: the provider's name in the widget catalog (a product name, the same in every language).
+  for (const lang of Object.keys(STRINGS)) {
+    CATALOG[lang] = { ...CATALOG[lang], 'Command Code': 'Command Code' };
+  }
   // The quota card's labels for Ollama's limits: a legacy plan's Session, and a current plan's Monthly credits
   // (Monthly is the label Grok's monthly credit window uses too), and a current plan's subtitle, the dollars left.
   const quotaLabels = {
@@ -16964,6 +17538,69 @@
   };
   for (const [lang, [pick, all]] of Object.entries(openOnPhonePick)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.openOnPhone.pick': pick, 's.openOnPhone.all': all });
+  }
+
+  const networkSpeedUnits = {
+    en: ['Network speed units', 'Bytes per second', 'Bits per second'],
+    tr: ['Ağ hızı birimi', 'Saniyede bayt', 'Saniyede bit'],
+    de: ['Einheit für Netzwerkgeschwindigkeit', 'Byte pro Sekunde', 'Bit pro Sekunde'],
+    fr: ['Unité de débit réseau', 'Octets par seconde', 'Bits par seconde'],
+    es: ['Unidad de velocidad de red', 'Bytes por segundo', 'Bits por segundo'],
+    it: ['Unità di velocità della rete', 'Byte al secondo', 'Bit al secondo'],
+    pt: ['Unidade de velocidade da rede', 'Bytes por segundo', 'Bits por segundo'],
+    'pt-BR': ['Unidade de velocidade da rede', 'Bytes por segundo', 'Bits por segundo'],
+    ro: ['Unitatea pentru viteza rețelei', 'Octeți pe secundă', 'Biți pe secundă'],
+    nl: ['Eenheid voor netwerksnelheid', 'Bytes per seconde', 'Bits per seconde'],
+    pl: ['Jednostka szybkości sieci', 'Bajty na sekundę', 'Bity na sekundę'],
+    ru: ['Единица скорости сети', 'Байты в секунду', 'Биты в секунду'],
+    el: ['Μονάδα ταχύτητας δικτύου', 'Byte ανά δευτερόλεπτο', 'Bit ανά δευτερόλεπτο'],
+    vi: ['Đơn vị tốc độ mạng', 'Byte mỗi giây', 'Bit mỗi giây'],
+    zh: ['网速单位', '字节每秒', '比特每秒'],
+    ja: ['ネットワーク速度の単位', 'バイト毎秒', 'ビット毎秒'],
+    ko: ['네트워크 속도 단위', '초당 바이트', '초당 비트'],
+    id: ['Satuan kecepatan jaringan', 'Bita per detik', 'Bit per detik'],
+    th: ['หน่วยความเร็วเครือข่าย', 'ไบต์ต่อวินาที', 'บิตต่อวินาที'],
+    uk: ['Одиниця швидкості мережі', 'Байти за секунду', 'Біти за секунду'],
+    hi: ['नेटवर्क गति की इकाई', 'बाइट प्रति सेकंड', 'बिट प्रति सेकंड'],
+    cs: ['Jednotka rychlosti sítě', 'Bajty za sekundu', 'Bity za sekundu'],
+    ar: ['وحدة سرعة الشبكة', 'بايت في الثانية', 'بت في الثانية'],
+    'zh-Hant': ['網路速度單位', '位元組／秒', '位元／秒'],
+  };
+  for (const [lang, [label, bytes, bits]] of Object.entries(networkSpeedUnits)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, {
+      's.net.speedUnit': label, 's.net.speedUnit.bytes': bytes, 's.net.speedUnit.bits': bits,
+    });
+  }
+
+  // The panel's network rates in bits per second (fmtRate in main.js), in each language's usual spelling
+  // (English has no PANEL table: its literals are the text)
+  const networkBitUnits = {
+    tr: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    de: ['kbit/s', 'Mbit/s', 'Gbit/s', 'bit/s'],
+    fr: ['kbit/s', 'Mbit/s', 'Gbit/s', 'bit/s'],
+    es: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    it: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    pt: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    'pt-BR': ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ro: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    nl: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    pl: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ru: ['Кбит/с', 'Мбит/с', 'Гбит/с', 'бит/с'],
+    el: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    vi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    zh: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ja: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ko: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    id: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    th: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    uk: ['Кбіт/с', 'Мбіт/с', 'Гбіт/с', 'біт/с'],
+    hi: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    cs: ['Kbps', 'Mbps', 'Gbps', 'bps'],
+    ar: ['Kbit/ث', 'Mbit/ث', 'Gbit/ث', 'bit/ث'],
+    'zh-Hant': ['Kbps', 'Mbps', 'Gbps', 'bps'],
+  };
+  for (const [lang, [kilo, mega, giga, bit]] of Object.entries(networkBitUnits)) {
+    PANEL[lang] = { ...PANEL[lang], Kbps: kilo, Mbps: mega, Gbps: giga, bps: bit };
   }
 
   delete window.PhoneBoxLocaleData;
@@ -17043,6 +17680,39 @@
     return dict[text];
   }
 
+  // Exchange-rate panel states are used by every locale, including locales whose other
+  // panel entries are loaded later from locale data.
+  const EXCHANGE_PANEL = {
+    tr: ['Sağlayıcı devre dışı veya döviz çifti kullanılamıyor', 'Kur verisi yok'],
+    de: ['Anbieter deaktiviert oder Währungspaar nicht verfügbar', 'Keine Kursdaten'],
+    fr: ['Fournisseur désactivé ou paire indisponible', 'Aucune donnée de taux'],
+    es: ['Proveedor desactivado o par no disponible', 'No hay datos de cambio'],
+    it: ['Fornitore disattivato o coppia non disponibile', 'Nessun dato sui tassi'],
+    pt: ['Provedor desativado ou par indisponível', 'Sem dados de câmbio'],
+    'pt-BR': ['Provedor desativado ou par indisponível', 'Não há dados de cotação'],
+    ro: ['Furnizor dezactivat sau pereche indisponibilă', 'Nu există date despre cursuri'],
+    nl: ['Provider uitgeschakeld of valutapaar niet beschikbaar', 'Geen koersgegevens'],
+    pl: ['Dostawca wyłączony lub para niedostępna', 'Brak danych o kursach'],
+    ru: ['Источник отключён или валютная пара недоступна', 'Нет данных о курсах'],
+    el: ['Ο πάροχος είναι απενεργοποιημένος ή το ζεύγος δεν είναι διαθέσιμο', 'Δεν υπάρχουν δεδομένα ισοτιμιών'],
+    vi: ['Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng', 'Không có dữ liệu tỷ giá'],
+    zh: ['提供方已停用或货币对不可用', '没有汇率数据'],
+    ja: ['プロバイダーが無効か、通貨ペアを利用できません', '為替データがありません'],
+    ko: ['제공업체가 비활성화되었거나 통화 쌍을 사용할 수 없습니다', '환율 데이터가 없습니다'],
+    id: ['Penyedia dinonaktifkan atau pasangan tidak tersedia', 'Tidak ada data nilai tukar'],
+    th: ['ผู้ให้บริการถูกปิดใช้งานหรือไม่มีคู่สกุลเงินนี้', 'ไม่มีข้อมูลอัตราแลกเปลี่ยน'],
+    uk: ['Постачальник вимкнено або валютна пара недоступна', 'Немає даних про курси'],
+    hi: ['प्रदाता अक्षम है या मुद्रा जोड़ी उपलब्ध नहीं है', 'विनिमय दर का कोई डेटा नहीं है'],
+    cs: ['Poskytovatel je vypnutý nebo měnový pár není dostupný', 'Nejsou k dispozici žádné údaje o kurzu'],
+    ar: ['المزوّد معطّل أو زوج العملات غير متاح', 'لا توجد بيانات لأسعار الصرف'],
+    'zh-Hant': ['提供者已停用或貨幣對無法使用', '沒有匯率資料'],
+  };
+  for (const [lang, [unavailable, noData]] of Object.entries(EXCHANGE_PANEL)) {
+    if (!PANEL[lang]) PANEL[lang] = {};
+    PANEL[lang]['Provider disabled or pair unavailable'] = unavailable;
+    PANEL[lang]['No rate data'] = noData;
+  }
+
   /** Translate a panel literal by its English text (see PANEL); anything missing stays English. */
   function tp(text) {
     if (!text) return text;
@@ -17098,6 +17768,40 @@
 
   active = resolveLang(pref);
   applyLanguageAttributes();
+
+  // Cline quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const clineHint = {
+    'en': 'Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.',
+    'tr': 'Cline (varsayılan olarak kapalı) bu bilgisayardaki Cline CLI oturumunu kullanır (cline auth). PhoneBox bu belirteci yenilemeden okur ve yalnızca etkin bir sayfa Cline kotalarını gösterirken api.cline.bot adresine sorar.',
+    'de': 'Cline (standardmäßig aus) nutzt die Anmeldung der Cline CLI auf diesem Computer (cline auth). PhoneBox liest dieses Token, ohne es zu erneuern, und fragt api.cline.bot nur, solange eine aktive Seite Cline-Kontingente zeigt.',
+    'fr': 'Cline (désactivé par défaut) utilise la connexion du CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
+    'es': 'Cline (desactivado por defecto) usa el inicio de sesión del CLI de Cline en este equipo (cline auth). PhoneBox lee ese token sin renovarlo y solo consulta api.cline.bot mientras una página activa muestra cuotas de Cline.',
+    'it': 'Cline (disattivato per impostazione predefinita) usa l’accesso della CLI di Cline su questo computer (cline auth). PhoneBox legge quel token senza rinnovarlo e interroga api.cline.bot solo mentre una pagina attiva mostra le quote di Cline.',
+    'pt': 'O Cline (desativado por predefinição) usa a sessão iniciada da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem o renovar e só consulta api.cline.bot enquanto uma página ativa mostra quotas do Cline.',
+    'pt-BR': 'O Cline (desativado por padrão) usa o login da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem renová-lo e só consulta api.cline.bot enquanto uma página ativa mostra cotas do Cline.',
+    'ro': 'Cline (dezactivat implicit) folosește autentificarea CLI-ului Cline de pe acest computer (cline auth). PhoneBox citește acel token fără a-l reînnoi și întreabă api.cline.bot doar cât timp o pagină activă afișează cotele Cline.',
+    'nl': 'Cline (standaard uit) gebruikt de aanmelding van de Cline CLI op deze computer (cline auth). PhoneBox leest dat token zonder het te vernieuwen en vraagt api.cline.bot alleen zolang een actieve pagina Cline-quota toont.',
+    'pl': 'Cline (domyślnie wyłączony) korzysta z logowania CLI Cline na tym komputerze (cline auth). PhoneBox odczytuje ten token bez jego odnawiania i pyta api.cline.bot tylko wtedy, gdy aktywna strona pokazuje limity Cline.',
+    'ru': 'Cline (по умолчанию выключен) использует вход Cline CLI на этом компьютере (cline auth). PhoneBox читает этот токен, не обновляя его, и обращается к api.cline.bot, только пока активная страница показывает лимиты Cline.',
+    'el': 'Το Cline (απενεργοποιημένο από προεπιλογή) χρησιμοποιεί τη σύνδεση του Cline CLI σε αυτόν τον υπολογιστή (cline auth). Το PhoneBox διαβάζει αυτό το token χωρίς να το ανανεώνει και ρωτά το api.cline.bot μόνο όσο μια ενεργή σελίδα δείχνει όρια Cline.',
+    'vi': 'Cline (tắt theo mặc định) dùng đăng nhập của Cline CLI trên máy này (cline auth). PhoneBox đọc token đó mà không làm mới nó, và chỉ hỏi api.cline.bot khi một trang đang bật hiển thị hạn mức Cline.',
+    'zh': 'Cline（默认关闭）使用本机上 Cline CLI 的登录（cline auth）。PhoneBox 读取该令牌但不刷新它，并且只在已启用的页面显示 Cline 配额时才查询 api.cline.bot。',
+    'ja': 'Cline（既定ではオフ）は、このコンピューター の Cline CLI のサインイン（cline auth）を使います。PhoneBox はそのトークンを更新せずに読み取り、有効なページが Cline のクォータを表示している間だけ api.cline.bot に問い合わせます。',
+    'ko': 'Cline(기본값은 꺼짐)은 이 컴퓨터의 Cline CLI 로그인(cline auth)을 사용합니다. PhoneBox는 그 토큰을 갱신하지 않고 읽으며, 활성화된 페이지가 Cline 할당량을 표시할 때만 api.cline.bot에 요청합니다.',
+    'id': 'Cline (nonaktif secara bawaan) memakai login Cline CLI di komputer ini (cline auth). PhoneBox membaca token itu tanpa memperbaruinya, dan hanya menghubungi api.cline.bot selama halaman aktif menampilkan kuota Cline.',
+    'th': 'Cline (ปิดไว้โดยค่าเริ่มต้น) ใช้การเข้าสู่ระบบของ Cline CLI บนเครื่องนี้ (cline auth) PhoneBox อ่านโทเคนนั้นโดยไม่ต่ออายุ และจะสอบถาม api.cline.bot เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Cline เท่านั้น',
+    'uk': 'Cline (типово вимкнено) використовує вхід Cline CLI на цьому комп’ютері (cline auth). PhoneBox читає цей токен, не оновлюючи його, і звертається до api.cline.bot, лише поки активна сторінка показує ліміти Cline.',
+    'hi': 'Cline (डिफ़ॉल्ट रूप से बंद) इस कंप्यूटर पर Cline CLI के साइन-इन (cline auth) का उपयोग करता है। PhoneBox उस टोकन को ताज़ा किए बिना पढ़ता है, और api.cline.bot से तभी पूछता है जब कोई सक्षम पेज Cline कोटा दिखा रहा हो।',
+    'cs': 'Cline (ve výchozím stavu vypnutý) používá přihlášení Cline CLI na tomto počítači (cline auth). PhoneBox ten token čte, ale neobnovuje, a ptá se api.cline.bot jen tehdy, když aktivní stránka zobrazuje kvóty Cline.',
+    'ar': 'يستخدم Cline (متوقف افتراضيًا) تسجيل دخول Cline CLI على هذا الجهاز (cline auth). يقرأ PhoneBox هذا الرمز دون تجديده، ولا يتصل بـ api.cline.bot إلا عندما تعرض صفحة مفعّلة حصص Cline.',
+    'zh-Hant': 'Cline（預設關閉）使用本機上的 Cline CLI 登入（cline auth）。PhoneBox 會讀取該權杖但不更新它，並且只在已啟用的頁面顯示 Cline 配額時才查詢 api.cline.bot。',
+  };
+
+  for (const [lang, hint] of Object.entries(clineHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.clineHint': hint });
+    CATALOG[lang] = { ...CATALOG[lang], Cline: 'Cline' };
+  }
 
   window.PhoneBoxI18n = Object.freeze({
     LANGUAGES,

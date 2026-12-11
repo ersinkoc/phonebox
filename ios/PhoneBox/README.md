@@ -181,9 +181,9 @@ for each attached USB device when the pool has room, and favors the last working
 - **No live event stream.** The panel falls back to polling (`/agent/api/state`), so updates are slower than
   the Android stream, and features that rely on the stream (some spectrums, push events) update less often.
 - **Android bridge compatibility is selective.** The iOS panel exposes the app version, system 12/24-hour preference,
-  paired-computer switching and trackpad input through a keyed native bridge. Features without exact public iOS
-  equivalents remain unavailable: light/proximity sensors, screen brightness, the phone's own battery, dictation,
-  haptics, notification buzz, volume-key page flipping, screen pinning, home-screen role, forced orientation and
+  paired-computer switching, trackpad input and the phone's own battery (level and charging; iOS reports no
+  temperature or charger type) through a keyed native bridge. Features without exact public iOS equivalents remain
+  unavailable: light/proximity sensors, screen brightness, dictation, haptics, notification buzz, volume-key page flipping, screen pinning, home-screen role, forced orientation and
   Wake-on-LAN.
 - **On iOS 15 widgets don't scale fully.** Safari 15 has no container queries or container units (they came in
   Safari 16), so, as on an Android WebView older than Chrome 105, small widgets keep details they would hide and

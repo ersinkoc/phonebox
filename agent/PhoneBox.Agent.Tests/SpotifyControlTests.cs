@@ -16,12 +16,19 @@ public sealed class SpotifyControlTests
     {
         public readonly string DirectoryPath = Path.Combine(Path.GetTempPath(), "phonebox-spotify-" + Guid.NewGuid().ToString("N"));
         public ConfigStore Config { get; }
-        public Fixture(bool manual = false, bool library = false)
+        public Fixture(bool manual = false, bool library = false, bool? buttons = null)
         {
             Directory.CreateDirectory(DirectoryPath);
             var path = Path.Combine(DirectoryPath,"config.json");
             var json = JsonSerializer.SerializeToNode(new { controls = new { spotifyClientId = "test-client", spotifyToken = manual ? "manual-token" : null } })!;
             if (library) json["pages"] = LibraryPage();
+            // a Spotify queue widget, its Player buttons on or off
+            if (buttons is { } on)
+            {
+                var queue = JsonSerializer.SerializeToNode(new { id = "w2", type = "media-queue", x = 0, y = 4, w = 6, h = 4, options = new { controls = on } })!;
+                if (json["pages"] is JsonArray pages) pages[0]!["widgets"]!.AsArray().Add(queue);
+                else json["pages"] = new JsonArray(new JsonObject { ["id"] = "p1", ["enabled"] = true, ["widgets"] = new JsonArray(queue) });
+            }
             File.WriteAllText(path, json.ToJsonString());
             Config = new ConfigStore(path);
         }
@@ -584,5 +591,163 @@ public sealed class SpotifyControlTests
         Assert.Equal(SpotifyControl.NotOwnPlaylist, theirs["note"]!.GetValue<string>());
         Assert.Empty(theirs["items"]!.AsArray());
         Assert.True((await spotify.Act("play-playlist", Theirs, default)).Ok);
+    }
+
+    // #1406: the queue widget's player buttons
+    private const string Playing = "spotify:track:0000000000000000000001";
+    private static string PlayerJson(string uri = Playing) => "{\"is_playing\":true,\"shuffle_state\":true,\"repeat_state\":\"context\",\"item\":{\"uri\":\"" + uri + "\",\"name\":\"Song\",\"artists\":[]}}";
+
+    [Fact]
+    public async Task PlayerButtonsSendTheirRequestsAndRefuseUnknownModes()
+    {
+        using var fixture = new Fixture(manual: true, buttons: true);
+        var sent = new List<string>();
+        using var spotify = fixture.Create(r =>
+        {
+            sent.Add(r.Method + " " + r.RequestUri!.PathAndQuery);
+            // Spotify can answer a player command with 200 and a body that isn't JSON
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("ok") });
+        });
+        foreach (var (action, id) in new[] { ("play", (string?)null), ("pause", null), ("next", null), ("prev", null), ("shuffle", "true"), ("repeat", "track") })
+            Assert.True((await spotify.Act(action, id, default)).Ok);
+        Assert.Equal(new[] { "PUT /v1/me/player/play", "PUT /v1/me/player/pause", "POST /v1/me/player/next", "POST /v1/me/player/previous",
+            "PUT /v1/me/player/shuffle?state=true", "PUT /v1/me/player/repeat?state=track" }, sent);
+        sent.Clear();
+        Assert.False((await spotify.Act("shuffle", "maybe", default)).Ok);
+        Assert.False((await spotify.Act("repeat", "all", default)).Ok);
+        Assert.Empty(sent);
+    }
+
+    [Fact]
+    public async Task TheStateCarriesShuffleRepeatAndWhetherTheSongIsLikedAskedOncePerSong()
+    {
+        using var fixture = new Fixture(library: true, buttons: true);
+        var contains = new List<string>(); var song = Playing; var liked = false;
+        using var spotify = fixture.Create(r =>
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            if (r.RequestUri.Host == "accounts.spotify.com")
+                return Task.FromResult(Json("{\"access_token\":\"a\",\"refresh_token\":\"r\",\"expires_in\":3600,\"scope\":\"user-modify-playback-state " + SpotifyControl.LibraryScopes + "\"}"));
+            if (path.EndsWith("/me/library/contains")) { contains.Add(r.RequestUri.Query); return Task.FromResult(Json(liked ? "[true]" : "[false]")); }
+            if (path.EndsWith("/me/library")) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            return Task.FromResult(path.EndsWith("/queue") ? Json("""{"queue":[]}""") : Json(PlayerJson(song)));
+        });
+        Assert.True(await spotify.Complete(QueryHelpers.ParseQuery(new Uri(spotify.Begin()).Query)["state"].ToString(), "code", default));
+        var state = await spotify.Snapshot(default);
+        Assert.True(state["shuffle"]!.GetValue<bool>());
+        Assert.Equal("context", state["repeat"]!.GetValue<string>());
+        Assert.False(state["liked"]!.GetValue<bool>());
+        // a like is known without asking again, and a refresh of the same song doesn't ask either
+        Assert.True((await spotify.Act("favorite", null, default)).Ok);
+        Assert.True((await spotify.Snapshot(default))["liked"]!.GetValue<bool>());
+        Assert.True((await spotify.Act("unfavorite", Playing, default)).Ok);
+        Assert.False((await spotify.Snapshot(default))["liked"]!.GetValue<bool>());
+        Assert.Single(contains);
+        // the next song is asked about
+        song = "spotify:track:0000000000000000000002"; liked = true;
+        spotify.ClockSkew += 6000;
+        Assert.True((await spotify.Snapshot(default))["liked"]!.GetValue<bool>());
+        Assert.Equal(2, contains.Count);
+    }
+
+    [Fact]
+    public async Task PausingAPlayerAlreadyPausedIsDoneButAPlayStillRefusedIsNot()
+    {
+        using var fixture = new Fixture(manual: true, buttons: true);
+        var playing = false;
+        using var spotify = fixture.Create(r =>
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            // Spotify refuses a command for the state the player is already in
+            if (r.Method == HttpMethod.Put) return Task.FromResult(Json("""{"error":{"status":403,"message":"Player command failed: Restriction violated"}}""", HttpStatusCode.Forbidden));
+            return Task.FromResult(path.EndsWith("/queue") ? Json("""{"queue":[]}""")
+                : Json("{\"is_playing\":" + (playing ? "true" : "false") + ",\"item\":{\"uri\":\"" + Playing + "\",\"name\":\"Song\",\"artists\":[]}}"));
+        });
+        Assert.True((await spotify.Act("pause", null, default)).Ok);
+        var play = await spotify.Act("play", null, default);
+        Assert.False(play.Ok);
+        Assert.Contains("Restriction violated", play.Error);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    public async Task PlayerButtonsAreRefusedWithoutAQueueWidgetShowingThem(bool? buttons)
+    {
+        using var fixture = new Fixture(manual: true, buttons: buttons);
+        var sent = new List<string>();
+        using var spotify = fixture.Create(r =>
+        {
+            sent.Add(r.Method + " " + r.RequestUri!.AbsolutePath);
+            return Task.FromResult(r.RequestUri.AbsolutePath.EndsWith("/queue") ? Json("""{"queue":[]}""") : Json(PlayerJson()));
+        });
+        foreach (var (action, id) in new[] { ("play", (string?)null), ("pause", null), ("next", null), ("prev", null), ("shuffle", "true"), ("repeat", "off"), ("unfavorite", Playing) })
+            Assert.Equal(SpotifyControl.NoPlayerButtons, (await spotify.Act(action, id, default)).Error);
+        Assert.Empty(sent);
+        // the older Save to library button doesn't depend on the option
+        Assert.True((await spotify.Act("favorite", null, default)).Ok);
+    }
+
+    [Fact]
+    public async Task TheHeartChangesOnlyTheSongItShows()
+    {
+        using var fixture = new Fixture(manual: true, buttons: true);
+        var writes = new List<string>();
+        using var spotify = fixture.Create(r =>
+        {
+            if (r.Method != HttpMethod.Get) writes.Add(r.Method + " " + r.RequestUri!.PathAndQuery);
+            return Task.FromResult(r.RequestUri!.AbsolutePath.EndsWith("/queue") ? Json("""{"queue":[]}""")
+                : r.Method == HttpMethod.Get ? Json(PlayerJson()) : new HttpResponseMessage(HttpStatusCode.OK));
+        });
+        const string Other = "spotify:track:0000000000000000000002";
+        // the song moved on while the heart still showed the old one
+        Assert.Equal(SpotifyControl.SongChanged, (await spotify.Act("unfavorite", Other, default)).Error);
+        Assert.Equal(SpotifyControl.SongChanged, (await spotify.Act("favorite", Other, default)).Error);
+        Assert.Equal(SpotifyControl.SongChanged, (await spotify.Act("unfavorite", null, default)).Error);
+        Assert.Empty(writes);
+        Assert.True((await spotify.Act("unfavorite", Playing, default)).Ok);
+        Assert.Equal(new[] { "DELETE /v1/me/library?uris=" + Uri.EscapeDataString(Playing) }, writes);
+    }
+
+    [Fact]
+    public async Task WithPlayerButtonsOffTheLikedStateIsNotAskedFor()
+    {
+        using var fixture = new Fixture(library: true, buttons: false);
+        var contains = 0;
+        using var spotify = fixture.Create(r =>
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            if (r.RequestUri.Host == "accounts.spotify.com")
+                return Task.FromResult(Json("{\"access_token\":\"a\",\"refresh_token\":\"r\",\"expires_in\":3600,\"scope\":\"user-modify-playback-state " + SpotifyControl.LibraryScopes + "\"}"));
+            if (path.EndsWith("/me/library/contains")) { contains++; return Task.FromResult(Json("[true]")); }
+            return Task.FromResult(path.EndsWith("/queue") ? Json("""{"queue":[]}""") : Json(PlayerJson()));
+        });
+        Assert.True(await spotify.Complete(QueryHelpers.ParseQuery(new Uri(spotify.Begin()).Query)["state"].ToString(), "code", default));
+        Assert.Null((await spotify.Snapshot(default))["liked"]);
+        Assert.Equal(0, contains);
+    }
+
+    [Fact]
+    public void OnlyThePlayerButtonsSpotifyRefusesAreListedAsDisallowed()
+    {
+        var list = SpotifyControl.Disallowed(JsonNode.Parse("""{"toggling_shuffle":true,"toggling_repeat_track":false,"interrupting_playback":true,"skipping_next":true}"""));
+        Assert.Equal(new[] { "skipping_next", "toggling_shuffle" }, list.Select(n => n!.GetValue<string>()));
+        Assert.Empty(SpotifyControl.Disallowed(null));
+    }
+
+    [Fact]
+    public async Task WithoutTheLibraryScopeTheLikedStateIsNotAskedFor()
+    {
+        using var fixture = new Fixture(manual: true);
+        var asked = new List<string>();
+        using var spotify = fixture.Create(r =>
+        {
+            asked.Add(r.RequestUri!.AbsolutePath);
+            return Task.FromResult(r.RequestUri.AbsolutePath.EndsWith("/queue") ? Json("""{"queue":[]}""") : Json(PlayerJson()));
+        });
+        var state = await spotify.Snapshot(default);
+        Assert.Null(state["liked"]);
+        Assert.DoesNotContain(asked, p => p.Contains("/me/library"));
+        Assert.Contains("/v1/me/player", asked);
     }
 }

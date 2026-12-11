@@ -15,7 +15,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Larger than 4 MB",
       "s.display.customFontCollection": "Font collection (.ttc), not supported",
       "s.display.customFontNoMatch": "No font matches.",
-      "s.display.customFontDenied": "The browser did not share the installed fonts. Choose a font file instead."
+      "s.display.customFontDenied": "The browser did not share the installed fonts. Choose a font file instead.",
+      "s.display.customFontNormal": "Normal text weight",
+      "s.display.customFontBold": "Bold text weight",
+      "s.display.customFontWeightsHint": "The panel draws its normal and bold text at these weights of the font, and the weights in between in proportion. Saved with the other settings, for this font file."
     }
   },
   "tr": {
@@ -32,7 +35,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "4 MB’tan büyük",
       "s.display.customFontCollection": "Yazı tipi koleksiyonu (.ttc), desteklenmiyor",
       "s.display.customFontNoMatch": "Eşleşen yazı tipi yok.",
-      "s.display.customFontDenied": "Tarayıcı yüklü yazı tiplerini paylaşmadı. Bunun yerine bir yazı tipi dosyası seçin."
+      "s.display.customFontDenied": "Tarayıcı yüklü yazı tiplerini paylaşmadı. Bunun yerine bir yazı tipi dosyası seçin.",
+      "s.display.customFontNormal": "Normal metin kalınlığı",
+      "s.display.customFontBold": "Kalın metin kalınlığı",
+      "s.display.customFontWeightsHint": "Panel normal ve kalın metni yazı tipinin bu kalınlıklarıyla çizer; aradaki kalınlıklar orantılı olarak izler. Diğer ayarlarla birlikte, bu yazı tipi dosyası için kaydedilir."
     },
     "catalog": {
       "Custom font": "Özel yazı tipi"
@@ -52,7 +58,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Größer als 4 MB",
       "s.display.customFontCollection": "Schriftsammlung (.ttc), nicht unterstützt",
       "s.display.customFontNoMatch": "Keine passende Schrift.",
-      "s.display.customFontDenied": "Der Browser hat die installierten Schriften nicht freigegeben. Wählen Sie stattdessen eine Schriftdatei."
+      "s.display.customFontDenied": "Der Browser hat die installierten Schriften nicht freigegeben. Wählen Sie stattdessen eine Schriftdatei.",
+      "s.display.customFontNormal": "Stärke für normalen Text",
+      "s.display.customFontBold": "Stärke für fetten Text",
+      "s.display.customFontWeightsHint": "Das Panel zeichnet normalen und fetten Text in diesen Stärken der Schrift, die Stärken dazwischen anteilig. Wird mit den anderen Einstellungen gespeichert, für diese Schriftdatei."
     },
     "catalog": {
       "Custom font": "Eigene Schriftart"
@@ -72,7 +81,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Plus de 4 Mo",
       "s.display.customFontCollection": "Collection de polices (.ttc), non prise en charge",
       "s.display.customFontNoMatch": "Aucune police ne correspond.",
-      "s.display.customFontDenied": "Le navigateur n’a pas partagé les polices installées. Choisissez plutôt un fichier de police."
+      "s.display.customFontDenied": "Le navigateur n’a pas partagé les polices installées. Choisissez plutôt un fichier de police.",
+      "s.display.customFontNormal": "Graisse du texte normal",
+      "s.display.customFontBold": "Graisse du texte gras",
+      "s.display.customFontWeightsHint": "Le panneau dessine son texte normal et gras avec ces graisses de la police, et les graisses intermédiaires en proportion. Enregistré avec les autres réglages, pour ce fichier de police."
     },
     "catalog": {
       "Custom font": "Police personnalisée"
@@ -92,7 +104,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Más de 4 MB",
       "s.display.customFontCollection": "Colección de fuentes (.ttc), no compatible",
       "s.display.customFontNoMatch": "Ninguna fuente coincide.",
-      "s.display.customFontDenied": "El navegador no compartió las fuentes instaladas. Elige un archivo de fuente en su lugar."
+      "s.display.customFontDenied": "El navegador no compartió las fuentes instaladas. Elige un archivo de fuente en su lugar.",
+      "s.display.customFontNormal": "Grosor del texto normal",
+      "s.display.customFontBold": "Grosor del texto en negrita",
+      "s.display.customFontWeightsHint": "El panel dibuja su texto normal y en negrita con estos grosores de la fuente, y los intermedios en proporción. Se guarda con los demás ajustes, para este archivo de fuente."
     },
     "catalog": {
       "Custom font": "Fuente personalizada"
@@ -112,7 +127,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Più di 4 MB",
       "s.display.customFontCollection": "Raccolta di font (.ttc), non supportata",
       "s.display.customFontNoMatch": "Nessun font corrisponde.",
-      "s.display.customFontDenied": "Il browser non ha condiviso i font installati. Scegli invece un file di font."
+      "s.display.customFontDenied": "Il browser non ha condiviso i font installati. Scegli invece un file di font.",
+      "s.display.customFontNormal": "Peso del testo normale",
+      "s.display.customFontBold": "Peso del testo in grassetto",
+      "s.display.customFontWeightsHint": "Il pannello disegna il testo normale e in grassetto con questi pesi del font, e i pesi intermedi in proporzione. Salvato con le altre impostazioni, per questo file di font."
     },
     "catalog": {
       "Custom font": "Carattere personalizzato"
@@ -132,7 +150,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Mais de 4 MB",
       "s.display.customFontCollection": "Coleção de tipos de letra (.ttc), não suportada",
       "s.display.customFontNoMatch": "Nenhum tipo de letra corresponde.",
-      "s.display.customFontDenied": "O navegador não partilhou os tipos de letra instalados. Escolha antes um ficheiro de tipo de letra."
+      "s.display.customFontDenied": "O navegador não partilhou os tipos de letra instalados. Escolha antes um ficheiro de tipo de letra.",
+      "s.display.customFontNormal": "Espessura do texto normal",
+      "s.display.customFontBold": "Espessura do texto em negrito",
+      "s.display.customFontWeightsHint": "O painel desenha o texto normal e em negrito com estas espessuras do tipo de letra, e as intermédias em proporção. Guardado com as outras definições, para este ficheiro de tipo de letra."
     },
     "catalog": {
       "Custom font": "Tipo de letra personalizado"
@@ -152,7 +173,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Maior que 4 MB",
       "s.display.customFontCollection": "Coleção de fontes (.ttc), não compatível",
       "s.display.customFontNoMatch": "Nenhuma fonte corresponde.",
-      "s.display.customFontDenied": "O navegador não compartilhou as fontes instaladas. Escolha um arquivo de fonte."
+      "s.display.customFontDenied": "O navegador não compartilhou as fontes instaladas. Escolha um arquivo de fonte.",
+      "s.display.customFontNormal": "Peso do texto normal",
+      "s.display.customFontBold": "Peso do texto em negrito",
+      "s.display.customFontWeightsHint": "O painel desenha o texto normal e em negrito com estes pesos da fonte, e os pesos intermediários em proporção. Salvo com as outras configurações, para este arquivo de fonte."
     },
     "catalog": {
       "Custom font": "Fonte personalizada"
@@ -172,7 +196,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Mai mare de 4 MB",
       "s.display.customFontCollection": "Colecție de fonturi (.ttc), neacceptată",
       "s.display.customFontNoMatch": "Niciun font nu se potrivește.",
-      "s.display.customFontDenied": "Browserul nu a partajat fonturile instalate. Alegeți în schimb un fișier de font."
+      "s.display.customFontDenied": "Browserul nu a partajat fonturile instalate. Alegeți în schimb un fișier de font.",
+      "s.display.customFontNormal": "Grosimea textului normal",
+      "s.display.customFontBold": "Grosimea textului îngroșat",
+      "s.display.customFontWeightsHint": "Panoul desenează textul normal și cel îngroșat cu aceste grosimi ale fontului, iar grosimile intermediare proporțional. Se salvează cu celelalte setări, pentru acest fișier de font."
     },
     "catalog": {
       "Custom font": "Font personalizat"
@@ -192,7 +219,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Groter dan 4 MB",
       "s.display.customFontCollection": "Lettertypeverzameling (.ttc), niet ondersteund",
       "s.display.customFontNoMatch": "Geen lettertype gevonden.",
-      "s.display.customFontDenied": "De browser heeft de geïnstalleerde lettertypen niet gedeeld. Kies in plaats daarvan een lettertypebestand."
+      "s.display.customFontDenied": "De browser heeft de geïnstalleerde lettertypen niet gedeeld. Kies in plaats daarvan een lettertypebestand.",
+      "s.display.customFontNormal": "Dikte van normale tekst",
+      "s.display.customFontBold": "Dikte van vette tekst",
+      "s.display.customFontWeightsHint": "Het paneel tekent normale en vette tekst in deze diktes van het lettertype, en de diktes daartussen naar verhouding. Opgeslagen met de andere instellingen, voor dit lettertypebestand."
     },
     "catalog": {
       "Custom font": "Eigen lettertype"
@@ -212,7 +242,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Większa niż 4 MB",
       "s.display.customFontCollection": "Kolekcja czcionek (.ttc), nieobsługiwana",
       "s.display.customFontNoMatch": "Brak pasujących czcionek.",
-      "s.display.customFontDenied": "Przeglądarka nie udostępniła zainstalowanych czcionek. Wybierz zamiast tego plik czcionki."
+      "s.display.customFontDenied": "Przeglądarka nie udostępniła zainstalowanych czcionek. Wybierz zamiast tego plik czcionki.",
+      "s.display.customFontNormal": "Grubość zwykłego tekstu",
+      "s.display.customFontBold": "Grubość pogrubionego tekstu",
+      "s.display.customFontWeightsHint": "Panel rysuje zwykły i pogrubiony tekst tymi grubościami czcionki, a grubości pośrednie proporcjonalnie. Zapisywane z pozostałymi ustawieniami, dla tego pliku czcionki."
     },
     "catalog": {
       "Custom font": "Własna czcionka"
@@ -232,7 +265,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Больше 4 МБ",
       "s.display.customFontCollection": "Коллекция шрифтов (.ttc), не поддерживается",
       "s.display.customFontNoMatch": "Подходящих шрифтов нет.",
-      "s.display.customFontDenied": "Браузер не предоставил установленные шрифты. Выберите файл шрифта."
+      "s.display.customFontDenied": "Браузер не предоставил установленные шрифты. Выберите файл шрифта.",
+      "s.display.customFontNormal": "Толщина обычного текста",
+      "s.display.customFontBold": "Толщина жирного текста",
+      "s.display.customFontWeightsHint": "Панель рисует обычный и жирный текст этими толщинами шрифта, а промежуточные — пропорционально. Сохраняется вместе с остальными настройками, для этого файла шрифта."
     },
     "catalog": {
       "Custom font": "Свой шрифт"
@@ -252,7 +288,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Μεγαλύτερη από 4 MB",
       "s.display.customFontCollection": "Συλλογή γραμματοσειρών (.ttc), δεν υποστηρίζεται",
       "s.display.customFontNoMatch": "Καμία γραμματοσειρά δεν ταιριάζει.",
-      "s.display.customFontDenied": "Το πρόγραμμα περιήγησης δεν κοινοποίησε τις εγκατεστημένες γραμματοσειρές. Επιλέξτε ένα αρχείο γραμματοσειράς."
+      "s.display.customFontDenied": "Το πρόγραμμα περιήγησης δεν κοινοποίησε τις εγκατεστημένες γραμματοσειρές. Επιλέξτε ένα αρχείο γραμματοσειράς.",
+      "s.display.customFontNormal": "Βάρος κανονικού κειμένου",
+      "s.display.customFontBold": "Βάρος έντονου κειμένου",
+      "s.display.customFontWeightsHint": "Ο πίνακας σχεδιάζει το κανονικό και το έντονο κείμενο με αυτά τα βάρη της γραμματοσειράς, και τα ενδιάμεσα αναλογικά. Αποθηκεύεται με τις άλλες ρυθμίσεις, για αυτό το αρχείο γραμματοσειράς."
     },
     "catalog": {
       "Custom font": "Προσαρμοσμένη γραμματοσειρά"
@@ -272,7 +311,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Lớn hơn 4 MB",
       "s.display.customFontCollection": "Bộ sưu tập phông (.ttc), không được hỗ trợ",
       "s.display.customFontNoMatch": "Không có phông chữ nào khớp.",
-      "s.display.customFontDenied": "Trình duyệt không chia sẻ các phông chữ đã cài đặt. Hãy chọn một tệp phông chữ."
+      "s.display.customFontDenied": "Trình duyệt không chia sẻ các phông chữ đã cài đặt. Hãy chọn một tệp phông chữ.",
+      "s.display.customFontNormal": "Độ đậm chữ thường",
+      "s.display.customFontBold": "Độ đậm chữ đậm",
+      "s.display.customFontWeightsHint": "Bảng điều khiển vẽ chữ thường và chữ đậm bằng các độ đậm này của phông, các độ đậm ở giữa theo tỷ lệ. Được lưu cùng các cài đặt khác, cho tệp phông này."
     },
     "catalog": {
       "Custom font": "Phông chữ tùy chỉnh"
@@ -292,7 +334,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "超过 4 MB",
       "s.display.customFontCollection": "字体集合（.ttc），不支持",
       "s.display.customFontNoMatch": "没有匹配的字体。",
-      "s.display.customFontDenied": "浏览器未提供已安装的字体。请改为选择字体文件。"
+      "s.display.customFontDenied": "浏览器未提供已安装的字体。请改为选择字体文件。",
+      "s.display.customFontNormal": "常规文本字重",
+      "s.display.customFontBold": "粗体文本字重",
+      "s.display.customFontWeightsHint": "面板以字体的这些字重绘制常规和粗体文本，中间的字重按比例变化。与其他设置一起保存，仅适用于此字体文件。"
     },
     "catalog": {
       "Custom font": "自定义字体"
@@ -312,7 +357,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "4 MB を超えています",
       "s.display.customFontCollection": "フォントコレクション（.ttc）は非対応",
       "s.display.customFontNoMatch": "一致するフォントがありません。",
-      "s.display.customFontDenied": "ブラウザーがインストール済みフォントを共有しませんでした。代わりにフォントファイルを選択してください。"
+      "s.display.customFontDenied": "ブラウザーがインストール済みフォントを共有しませんでした。代わりにフォントファイルを選択してください。",
+      "s.display.customFontNormal": "標準テキストの太さ",
+      "s.display.customFontBold": "太字テキストの太さ",
+      "s.display.customFontWeightsHint": "パネルは標準と太字のテキストをフォントのこの太さで描画し、その間の太さは比例して決まります。ほかの設定と一緒に、このフォントファイル用に保存されます。"
     },
     "catalog": {
       "Custom font": "カスタムフォント"
@@ -332,7 +380,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "4MB 초과",
       "s.display.customFontCollection": "글꼴 컬렉션(.ttc), 지원되지 않음",
       "s.display.customFontNoMatch": "일치하는 글꼴이 없습니다.",
-      "s.display.customFontDenied": "브라우저가 설치된 글꼴을 공유하지 않았습니다. 대신 글꼴 파일을 선택하세요."
+      "s.display.customFontDenied": "브라우저가 설치된 글꼴을 공유하지 않았습니다. 대신 글꼴 파일을 선택하세요.",
+      "s.display.customFontNormal": "보통 텍스트 굵기",
+      "s.display.customFontBold": "굵은 텍스트 굵기",
+      "s.display.customFontWeightsHint": "패널은 보통 텍스트와 굵은 텍스트를 글꼴의 이 굵기로 그리며, 그 사이 굵기는 비례해서 정해집니다. 다른 설정과 함께 이 글꼴 파일용으로 저장됩니다."
     },
     "catalog": {
       "Custom font": "사용자 지정 글꼴"
@@ -352,7 +403,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Lebih dari 4 MB",
       "s.display.customFontCollection": "Koleksi font (.ttc), tidak didukung",
       "s.display.customFontNoMatch": "Tidak ada font yang cocok.",
-      "s.display.customFontDenied": "Browser tidak membagikan font yang terpasang. Pilih berkas font saja."
+      "s.display.customFontDenied": "Browser tidak membagikan font yang terpasang. Pilih berkas font saja.",
+      "s.display.customFontNormal": "Ketebalan teks normal",
+      "s.display.customFontBold": "Ketebalan teks tebal",
+      "s.display.customFontWeightsHint": "Panel menggambar teks normal dan tebal dengan ketebalan font ini, dan ketebalan di antaranya secara proporsional. Disimpan bersama pengaturan lain, untuk berkas font ini."
     },
     "catalog": {
       "Custom font": "Font kustom"
@@ -372,7 +426,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "ใหญ่กว่า 4 MB",
       "s.display.customFontCollection": "ชุดรวมฟอนต์ (.ttc) ไม่รองรับ",
       "s.display.customFontNoMatch": "ไม่พบฟอนต์ที่ตรงกัน",
-      "s.display.customFontDenied": "เบราว์เซอร์ไม่ได้แชร์ฟอนต์ที่ติดตั้งไว้ โปรดเลือกไฟล์ฟอนต์แทน"
+      "s.display.customFontDenied": "เบราว์เซอร์ไม่ได้แชร์ฟอนต์ที่ติดตั้งไว้ โปรดเลือกไฟล์ฟอนต์แทน",
+      "s.display.customFontNormal": "น้ำหนักข้อความปกติ",
+      "s.display.customFontBold": "น้ำหนักข้อความตัวหนา",
+      "s.display.customFontWeightsHint": "แผงจะวาดข้อความปกติและตัวหนาด้วยน้ำหนักเหล่านี้ของฟอนต์ ส่วนน้ำหนักระหว่างกลางจะเป็นไปตามสัดส่วน บันทึกพร้อมการตั้งค่าอื่น สำหรับไฟล์ฟอนต์นี้"
     },
     "catalog": {
       "Custom font": "ฟอนต์กำหนดเอง"
@@ -392,7 +449,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Більше ніж 4 МБ",
       "s.display.customFontCollection": "Колекція шрифтів (.ttc), не підтримується",
       "s.display.customFontNoMatch": "Немає відповідних шрифтів.",
-      "s.display.customFontDenied": "Браузер не надав установлені шрифти. Виберіть натомість файл шрифту."
+      "s.display.customFontDenied": "Браузер не надав установлені шрифти. Виберіть натомість файл шрифту.",
+      "s.display.customFontNormal": "Товщина звичайного тексту",
+      "s.display.customFontBold": "Товщина жирного тексту",
+      "s.display.customFontWeightsHint": "Панель малює звичайний і жирний текст цими товщинами шрифту, а проміжні — пропорційно. Зберігається разом з іншими налаштуваннями, для цього файлу шрифту."
     },
     "catalog": {
       "Custom font": "Власний шрифт"
@@ -412,7 +472,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "4 MB से बड़ा",
       "s.display.customFontCollection": "फ़ॉन्ट संग्रह (.ttc), समर्थित नहीं",
       "s.display.customFontNoMatch": "कोई फ़ॉन्ट मेल नहीं खाता।",
-      "s.display.customFontDenied": "ब्राउज़र ने इंस्टॉल किए गए फ़ॉन्ट साझा नहीं किए। इसके बजाय कोई फ़ॉन्ट फ़ाइल चुनें।"
+      "s.display.customFontDenied": "ब्राउज़र ने इंस्टॉल किए गए फ़ॉन्ट साझा नहीं किए। इसके बजाय कोई फ़ॉन्ट फ़ाइल चुनें।",
+      "s.display.customFontNormal": "सामान्य टेक्स्ट का वज़न",
+      "s.display.customFontBold": "बोल्ड टेक्स्ट का वज़न",
+      "s.display.customFontWeightsHint": "पैनल सामान्य और बोल्ड टेक्स्ट को फ़ॉन्ट के इन वज़न से बनाता है, और बीच के वज़न अनुपात में। अन्य सेटिंग के साथ, इस फ़ॉन्ट फ़ाइल के लिए सहेजा जाता है।"
     },
     "catalog": {
       "Custom font": "कस्टम फ़ॉन्ट"
@@ -432,7 +495,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "Větší než 4 MB",
       "s.display.customFontCollection": "Kolekce písem (.ttc), nepodporováno",
       "s.display.customFontNoMatch": "Žádné písmo neodpovídá.",
-      "s.display.customFontDenied": "Prohlížeč nainstalovaná písma nezpřístupnil. Vyberte místo toho soubor písma."
+      "s.display.customFontDenied": "Prohlížeč nainstalovaná písma nezpřístupnil. Vyberte místo toho soubor písma.",
+      "s.display.customFontNormal": "Tloušťka běžného textu",
+      "s.display.customFontBold": "Tloušťka tučného textu",
+      "s.display.customFontWeightsHint": "Panel kreslí běžný a tučný text těmito tloušťkami písma a tloušťky mezi nimi poměrně. Ukládá se s ostatním nastavením, pro tento soubor písma."
     },
     "catalog": {
       "Custom font": "Vlastní písmo"
@@ -452,7 +518,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "أكبر من 4 م.ب",
       "s.display.customFontCollection": "مجموعة خطوط (.ttc)، غير مدعومة",
       "s.display.customFontNoMatch": "لا يوجد خط مطابق.",
-      "s.display.customFontDenied": "لم يشارك المتصفح الخطوط المثبّتة. اختر ملف خط بدلًا من ذلك."
+      "s.display.customFontDenied": "لم يشارك المتصفح الخطوط المثبّتة. اختر ملف خط بدلًا من ذلك.",
+      "s.display.customFontNormal": "وزن النص العادي",
+      "s.display.customFontBold": "وزن النص العريض",
+      "s.display.customFontWeightsHint": "ترسم اللوحة النص العادي والعريض بهذين الوزنين من الخط، والأوزان التي بينهما بالتناسب. يُحفظ مع الإعدادات الأخرى، لملف الخط هذا."
     },
     "catalog": {
       "Custom font": "خط مخصص"
@@ -472,7 +541,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.customFontTooLarge": "超過 4 MB",
       "s.display.customFontCollection": "字型集合（.ttc），不支援",
       "s.display.customFontNoMatch": "沒有相符的字型。",
-      "s.display.customFontDenied": "瀏覽器未提供已安裝的字型。請改為選擇字型檔案。"
+      "s.display.customFontDenied": "瀏覽器未提供已安裝的字型。請改為選擇字型檔案。",
+      "s.display.customFontNormal": "一般文字字重",
+      "s.display.customFontBold": "粗體文字字重",
+      "s.display.customFontWeightsHint": "面板以字型的這些字重繪製一般與粗體文字，中間的字重按比例變化。與其他設定一起儲存，僅適用於此字型檔案。"
     },
     "catalog": {
       "Custom font": "自訂字型"

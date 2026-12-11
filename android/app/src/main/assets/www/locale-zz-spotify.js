@@ -14,7 +14,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Reconnect Spotify in desktop settings to allow playlists",
       "w.spl.notOwn": "Spotify lists the tracks only of playlists you own or collaborate on. You can still play it.",
       "w.spl.gone": "That item is no longer available; refresh the list",
-      "s.cd.spotifyLibraryReconnect": "The Spotify library widget needs to read your playlists and liked songs. Press Connect Spotify once more to allow it."
+      "s.cd.spotifyLibraryReconnect": "The Spotify library widget needs to read your playlists and liked songs. Press Connect Spotify once more to allow it.",
+      "w.sq.like": "Add to liked songs",
+      "w.sq.unlike": "Remove from liked songs"
     }
   },
   "tr": {
@@ -29,11 +31,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Çalma listelerine izin vermek için Spotify'ı masaüstü ayarlarından yeniden bağlayın",
       "w.spl.notOwn": "Spotify yalnızca sahibi olduğunuz ya da ortak çalıştığınız çalma listelerinin şarkılarını listeler. Yine de çalabilirsiniz.",
       "w.spl.gone": "Bu öğe artık yok; listeyi yenileyin",
-      "s.cd.spotifyLibraryReconnect": "Spotify kitaplığı widget'ının çalma listelerinizi ve beğenilen şarkılarınızı okuması gerekiyor. İzin vermek için Spotify'ı bağla'ya bir kez daha basın."
+      "s.cd.spotifyLibraryReconnect": "Spotify kitaplığı widget'ının çalma listelerinizi ve beğenilen şarkılarınızı okuması gerekiyor. İzin vermek için Spotify'ı bağla'ya bir kez daha basın.",
+      "w.sq.like": "Beğenilen şarkılara ekle",
+      "w.sq.unlike": "Beğenilen şarkılardan çıkar"
     },
     "catalog": {
       "Spotify library": "Spotify kitaplığı",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify çalma listeleriniz ve beğenilen şarkılarınız; bir şarkıya dokunun, kendi çalma listesinin içinde çalsın. Ekledikten sonra Spotify'ı bir kez yeniden bağlayın."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify çalma listeleriniz ve beğenilen şarkılarınız; bir şarkıya dokunun, kendi çalma listesinin içinde çalsın. Ekledikten sonra Spotify'ı bir kez yeniden bağlayın.",
+      "Player buttons": "Oynatıcı düğmeleri"
     },
     "panel": {
       "Spotify library": "Spotify kitaplığı"
@@ -51,11 +56,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Spotify in den Desktop-Einstellungen neu verbinden, um Playlists zu erlauben",
       "w.spl.notOwn": "Spotify listet die Titel nur von Playlists, die dir gehören oder an denen du mitarbeitest. Abspielen geht trotzdem.",
       "w.spl.gone": "Dieser Eintrag ist nicht mehr verfügbar; Liste neu laden",
-      "s.cd.spotifyLibraryReconnect": "Das Widget Spotify-Bibliothek muss deine Playlists und Lieblingssongs lesen. Drücke noch einmal auf Spotify verbinden, um es zu erlauben."
+      "s.cd.spotifyLibraryReconnect": "Das Widget Spotify-Bibliothek muss deine Playlists und Lieblingssongs lesen. Drücke noch einmal auf Spotify verbinden, um es zu erlauben.",
+      "w.sq.like": "Zu Lieblingssongs hinzufügen",
+      "w.sq.unlike": "Aus Lieblingssongs entfernen"
     },
     "catalog": {
       "Spotify library": "Spotify-Bibliothek",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Deine Spotify-Playlists und Lieblingssongs; tippe auf einen Titel, um ihn in seiner Playlist abzuspielen. Verbinde Spotify nach dem Hinzufügen einmal neu."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Deine Spotify-Playlists und Lieblingssongs; tippe auf einen Titel, um ihn in seiner Playlist abzuspielen. Verbinde Spotify nach dem Hinzufügen einmal neu.",
+      "Player buttons": "Player-Tasten"
     },
     "panel": {
       "Spotify library": "Spotify-Bibliothek"
@@ -73,11 +81,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Reconnectez Spotify dans les paramètres du bureau pour autoriser les playlists",
       "w.spl.notOwn": "Spotify ne liste les titres que des playlists qui vous appartiennent ou auxquelles vous collaborez. Vous pouvez quand même la lire.",
       "w.spl.gone": "Cet élément n'est plus disponible ; actualisez la liste",
-      "s.cd.spotifyLibraryReconnect": "Le widget Bibliothèque Spotify doit lire vos playlists et vos titres likés. Appuyez encore une fois sur Connecter Spotify pour l'autoriser."
+      "s.cd.spotifyLibraryReconnect": "Le widget Bibliothèque Spotify doit lire vos playlists et vos titres likés. Appuyez encore une fois sur Connecter Spotify pour l'autoriser.",
+      "w.sq.like": "Ajouter aux titres likés",
+      "w.sq.unlike": "Retirer des titres likés"
     },
     "catalog": {
       "Spotify library": "Bibliothèque Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Vos playlists et titres likés Spotify ; touchez un titre pour le lire dans sa playlist. Reconnectez Spotify une fois après l'ajout."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Vos playlists et titres likés Spotify ; touchez un titre pour le lire dans sa playlist. Reconnectez Spotify une fois après l'ajout.",
+      "Player buttons": "Boutons du lecteur"
     },
     "panel": {
       "Spotify library": "Bibliothèque Spotify"
@@ -95,11 +106,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Vuelve a conectar Spotify en los ajustes del ordenador para permitir las listas",
       "w.spl.notOwn": "Spotify solo muestra las canciones de las listas que son tuyas o en las que colaboras. Aun así puedes reproducirla.",
       "w.spl.gone": "Ese elemento ya no está disponible; actualiza la lista",
-      "s.cd.spotifyLibraryReconnect": "El widget Biblioteca de Spotify necesita leer tus listas y tus canciones que te gustan. Pulsa Conectar Spotify una vez más para permitirlo."
+      "s.cd.spotifyLibraryReconnect": "El widget Biblioteca de Spotify necesita leer tus listas y tus canciones que te gustan. Pulsa Conectar Spotify una vez más para permitirlo.",
+      "w.sq.like": "Añadir a Canciones que te gustan",
+      "w.sq.unlike": "Quitar de Canciones que te gustan"
     },
     "catalog": {
       "Spotify library": "Biblioteca de Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Tus listas y canciones que te gustan de Spotify; toca una canción para reproducirla dentro de su lista. Vuelve a conectar Spotify una vez después de añadirlo."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Tus listas y canciones que te gustan de Spotify; toca una canción para reproducirla dentro de su lista. Vuelve a conectar Spotify una vez después de añadirlo.",
+      "Player buttons": "Botones del reproductor"
     },
     "panel": {
       "Spotify library": "Biblioteca de Spotify"
@@ -117,11 +131,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Ricollega Spotify nelle impostazioni del computer per consentire le playlist",
       "w.spl.notOwn": "Spotify elenca i brani solo delle playlist tue o a cui collabori. Puoi comunque riprodurla.",
       "w.spl.gone": "Questo elemento non è più disponibile; aggiorna l'elenco",
-      "s.cd.spotifyLibraryReconnect": "Il widget Libreria Spotify deve leggere le tue playlist e i brani che ti piacciono. Premi ancora una volta Collega Spotify per consentirlo."
+      "s.cd.spotifyLibraryReconnect": "Il widget Libreria Spotify deve leggere le tue playlist e i brani che ti piacciono. Premi ancora una volta Collega Spotify per consentirlo.",
+      "w.sq.like": "Aggiungi ai Brani che ti piacciono",
+      "w.sq.unlike": "Rimuovi dai Brani che ti piacciono"
     },
     "catalog": {
       "Spotify library": "Libreria Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Le tue playlist e i brani che ti piacciono su Spotify; tocca un brano per riprodurlo nella sua playlist. Ricollega Spotify una volta dopo averlo aggiunto."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Le tue playlist e i brani che ti piacciono su Spotify; tocca un brano per riprodurlo nella sua playlist. Ricollega Spotify una volta dopo averlo aggiunto.",
+      "Player buttons": "Pulsanti del lettore"
     },
     "panel": {
       "Spotify library": "Libreria Spotify"
@@ -139,11 +156,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Volte a ligar o Spotify nas definições do computador para permitir playlists",
       "w.spl.notOwn": "O Spotify só lista as faixas das playlists que são suas ou em que colabora. Pode reproduzi-la na mesma.",
       "w.spl.gone": "Esse item já não está disponível; atualize a lista",
-      "s.cd.spotifyLibraryReconnect": "O widget Biblioteca do Spotify precisa de ler as suas playlists e músicas favoritas. Prima Ligar ao Spotify mais uma vez para o permitir."
+      "s.cd.spotifyLibraryReconnect": "O widget Biblioteca do Spotify precisa de ler as suas playlists e músicas favoritas. Prima Ligar ao Spotify mais uma vez para o permitir.",
+      "w.sq.like": "Adicionar às músicas favoritas",
+      "w.sq.unlike": "Remover das músicas favoritas"
     },
     "catalog": {
       "Spotify library": "Biblioteca do Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "As suas playlists e músicas favoritas do Spotify; toque numa faixa para a reproduzir dentro da playlist. Volte a ligar o Spotify uma vez depois de o adicionar."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "As suas playlists e músicas favoritas do Spotify; toque numa faixa para a reproduzir dentro da playlist. Volte a ligar o Spotify uma vez depois de o adicionar.",
+      "Player buttons": "Botões do leitor"
     },
     "panel": {
       "Spotify library": "Biblioteca do Spotify"
@@ -161,11 +181,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Reconecte o Spotify nas configurações do computador para permitir playlists",
       "w.spl.notOwn": "O Spotify só lista as faixas de playlists que são suas ou em que você colabora. Você ainda pode tocá-la.",
       "w.spl.gone": "Esse item não está mais disponível; atualize a lista",
-      "s.cd.spotifyLibraryReconnect": "O widget Biblioteca do Spotify precisa ler suas playlists e músicas curtidas. Clique em Conectar ao Spotify mais uma vez para permitir."
+      "s.cd.spotifyLibraryReconnect": "O widget Biblioteca do Spotify precisa ler suas playlists e músicas curtidas. Clique em Conectar ao Spotify mais uma vez para permitir.",
+      "w.sq.like": "Adicionar às músicas curtidas",
+      "w.sq.unlike": "Remover das músicas curtidas"
     },
     "catalog": {
       "Spotify library": "Biblioteca do Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Suas playlists e músicas curtidas do Spotify; toque numa faixa para tocá-la dentro da playlist. Reconecte o Spotify uma vez depois de adicioná-lo."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Suas playlists e músicas curtidas do Spotify; toque numa faixa para tocá-la dentro da playlist. Reconecte o Spotify uma vez depois de adicioná-lo.",
+      "Player buttons": "Botões do player"
     },
     "panel": {
       "Spotify library": "Biblioteca do Spotify"
@@ -183,11 +206,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Reconectează Spotify în setările de pe computer pentru a permite playlisturile",
       "w.spl.notOwn": "Spotify listează melodiile doar din playlisturile tale sau la care colaborezi. Îl poți reda totuși.",
       "w.spl.gone": "Elementul nu mai este disponibil; reîmprospătează lista",
-      "s.cd.spotifyLibraryReconnect": "Widgetul Bibliotecă Spotify trebuie să citească playlisturile și melodiile tale apreciate. Apasă încă o dată Conectează Spotify pentru a permite."
+      "s.cd.spotifyLibraryReconnect": "Widgetul Bibliotecă Spotify trebuie să citească playlisturile și melodiile tale apreciate. Apasă încă o dată Conectează Spotify pentru a permite.",
+      "w.sq.like": "Adaugă la melodii apreciate",
+      "w.sq.unlike": "Elimină din melodii apreciate"
     },
     "catalog": {
       "Spotify library": "Bibliotecă Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Playlisturile și melodiile tale apreciate din Spotify; atinge o melodie ca să o redai în playlistul ei. Reconectează Spotify o dată după ce îl adaugi."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Playlisturile și melodiile tale apreciate din Spotify; atinge o melodie ca să o redai în playlistul ei. Reconectează Spotify o dată după ce îl adaugi.",
+      "Player buttons": "Butoane player"
     },
     "panel": {
       "Spotify library": "Bibliotecă Spotify"
@@ -205,11 +231,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Verbind Spotify opnieuw in de computerinstellingen om afspeellijsten toe te staan",
       "w.spl.notOwn": "Spotify toont alleen de nummers van afspeellijsten die van jou zijn of waaraan je meewerkt. Afspelen kan nog wel.",
       "w.spl.gone": "Dit item is niet meer beschikbaar; vernieuw de lijst",
-      "s.cd.spotifyLibraryReconnect": "De widget Spotify-bibliotheek moet je afspeellijsten en gelikete nummers lezen. Druk nog een keer op Spotify verbinden om dat toe te staan."
+      "s.cd.spotifyLibraryReconnect": "De widget Spotify-bibliotheek moet je afspeellijsten en gelikete nummers lezen. Druk nog een keer op Spotify verbinden om dat toe te staan.",
+      "w.sq.like": "Toevoegen aan gelikete nummers",
+      "w.sq.unlike": "Verwijderen uit gelikete nummers"
     },
     "catalog": {
       "Spotify library": "Spotify-bibliotheek",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Je Spotify-afspeellijsten en gelikete nummers; tik op een nummer om het in zijn afspeellijst af te spelen. Verbind Spotify na het toevoegen één keer opnieuw."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Je Spotify-afspeellijsten en gelikete nummers; tik op een nummer om het in zijn afspeellijst af te spelen. Verbind Spotify na het toevoegen één keer opnieuw.",
+      "Player buttons": "Spelerknoppen"
     },
     "panel": {
       "Spotify library": "Spotify-bibliotheek"
@@ -227,11 +256,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Połącz ponownie Spotify w ustawieniach komputera, aby zezwolić na playlisty",
       "w.spl.notOwn": "Spotify pokazuje utwory tylko z playlist, których jesteś właścicielem lub współtwórcą. Nadal możesz ją odtworzyć.",
       "w.spl.gone": "Ten element nie jest już dostępny; odśwież listę",
-      "s.cd.spotifyLibraryReconnect": "Widżet Biblioteka Spotify musi odczytać Twoje playlisty i polubione utwory. Naciśnij jeszcze raz Połącz ze Spotify, aby na to zezwolić."
+      "s.cd.spotifyLibraryReconnect": "Widżet Biblioteka Spotify musi odczytać Twoje playlisty i polubione utwory. Naciśnij jeszcze raz Połącz ze Spotify, aby na to zezwolić.",
+      "w.sq.like": "Dodaj do polubionych utworów",
+      "w.sq.unlike": "Usuń z polubionych utworów"
     },
     "catalog": {
       "Spotify library": "Biblioteka Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Twoje playlisty i polubione utwory ze Spotify; dotknij utworu, aby odtworzyć go w jego playliście. Po dodaniu połącz Spotify ponownie jeden raz."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Twoje playlisty i polubione utwory ze Spotify; dotknij utworu, aby odtworzyć go w jego playliście. Po dodaniu połącz Spotify ponownie jeden raz.",
+      "Player buttons": "Przyciski odtwarzacza"
     },
     "panel": {
       "Spotify library": "Biblioteka Spotify"
@@ -249,11 +281,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Переподключите Spotify в настройках компьютера, чтобы разрешить плейлисты",
       "w.spl.notOwn": "Spotify показывает треки только тех плейлистов, которые принадлежат вам или где вы соавтор. Включить его всё равно можно.",
       "w.spl.gone": "Этот элемент больше недоступен; обновите список",
-      "s.cd.spotifyLibraryReconnect": "Виджету «Библиотека Spotify» нужно читать ваши плейлисты и любимые треки. Нажмите «Подключить Spotify» ещё раз, чтобы разрешить."
+      "s.cd.spotifyLibraryReconnect": "Виджету «Библиотека Spotify» нужно читать ваши плейлисты и любимые треки. Нажмите «Подключить Spotify» ещё раз, чтобы разрешить.",
+      "w.sq.like": "Добавить в любимые треки",
+      "w.sq.unlike": "Убрать из любимых треков"
     },
     "catalog": {
       "Spotify library": "Библиотека Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Ваши плейлисты и любимые треки Spotify; нажмите на трек, чтобы включить его внутри плейлиста. После добавления переподключите Spotify один раз."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Ваши плейлисты и любимые треки Spotify; нажмите на трек, чтобы включить его внутри плейлиста. После добавления переподключите Spotify один раз.",
+      "Player buttons": "Кнопки плеера"
     },
     "panel": {
       "Spotify library": "Библиотека Spotify"
@@ -271,11 +306,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Σύνδεσε ξανά το Spotify στις ρυθμίσεις του υπολογιστή για να επιτρέψεις τις λίστες",
       "w.spl.notOwn": "Το Spotify δείχνει τα τραγούδια μόνο από λίστες που σου ανήκουν ή στις οποίες συνεργάζεσαι. Μπορείς όμως να την παίξεις.",
       "w.spl.gone": "Αυτό το στοιχείο δεν είναι πια διαθέσιμο· ανανέωσε τη λίστα",
-      "s.cd.spotifyLibraryReconnect": "Η Βιβλιοθήκη Spotify χρειάζεται να διαβάσει τις λίστες και τα αγαπημένα σου τραγούδια. Πάτησε ξανά Σύνδεση Spotify για να το επιτρέψεις."
+      "s.cd.spotifyLibraryReconnect": "Η Βιβλιοθήκη Spotify χρειάζεται να διαβάσει τις λίστες και τα αγαπημένα σου τραγούδια. Πάτησε ξανά Σύνδεση Spotify για να το επιτρέψεις.",
+      "w.sq.like": "Προσθήκη στα αγαπημένα τραγούδια",
+      "w.sq.unlike": "Αφαίρεση από τα αγαπημένα τραγούδια"
     },
     "catalog": {
       "Spotify library": "Βιβλιοθήκη Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Οι λίστες και τα αγαπημένα σου τραγούδια στο Spotify· πάτησε ένα τραγούδι για να παίξει μέσα στη λίστα του. Σύνδεσε ξανά το Spotify μία φορά αφού το προσθέσεις."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Οι λίστες και τα αγαπημένα σου τραγούδια στο Spotify· πάτησε ένα τραγούδι για να παίξει μέσα στη λίστα του. Σύνδεσε ξανά το Spotify μία φορά αφού το προσθέσεις.",
+      "Player buttons": "Κουμπιά αναπαραγωγής"
     },
     "panel": {
       "Spotify library": "Βιβλιοθήκη Spotify"
@@ -293,11 +331,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Kết nối lại Spotify trong cài đặt máy tính để cho phép danh sách phát",
       "w.spl.notOwn": "Spotify chỉ liệt kê bài hát của danh sách phát do bạn sở hữu hoặc cộng tác. Bạn vẫn có thể phát nó.",
       "w.spl.gone": "Mục này không còn nữa; hãy làm mới danh sách",
-      "s.cd.spotifyLibraryReconnect": "Tiện ích Thư viện Spotify cần đọc danh sách phát và bài hát đã thích của bạn. Nhấn Kết nối Spotify thêm một lần để cho phép."
+      "s.cd.spotifyLibraryReconnect": "Tiện ích Thư viện Spotify cần đọc danh sách phát và bài hát đã thích của bạn. Nhấn Kết nối Spotify thêm một lần để cho phép.",
+      "w.sq.like": "Thêm vào bài hát đã thích",
+      "w.sq.unlike": "Xóa khỏi bài hát đã thích"
     },
     "catalog": {
       "Spotify library": "Thư viện Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Danh sách phát và bài hát đã thích trên Spotify; chạm vào một bài để phát trong danh sách của nó. Kết nối lại Spotify một lần sau khi thêm."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Danh sách phát và bài hát đã thích trên Spotify; chạm vào một bài để phát trong danh sách của nó. Kết nối lại Spotify một lần sau khi thêm.",
+      "Player buttons": "Nút trình phát"
     },
     "panel": {
       "Spotify library": "Thư viện Spotify"
@@ -315,11 +356,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "请在电脑设置中重新连接 Spotify 以允许读取歌单",
       "w.spl.notOwn": "Spotify 只列出你拥有或参与协作的歌单中的歌曲。仍然可以播放整个歌单。",
       "w.spl.gone": "该项目已不可用；请刷新列表",
-      "s.cd.spotifyLibraryReconnect": "Spotify 音乐库小组件需要读取你的歌单和已点赞的歌曲。请再按一次“连接 Spotify”以允许。"
+      "s.cd.spotifyLibraryReconnect": "Spotify 音乐库小组件需要读取你的歌单和已点赞的歌曲。请再按一次“连接 Spotify”以允许。",
+      "w.sq.like": "添加到已点赞的歌曲",
+      "w.sq.unlike": "从已点赞的歌曲中移除"
     },
     "catalog": {
       "Spotify library": "Spotify 音乐库",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "你的 Spotify 歌单和已点赞的歌曲；点按一首歌即可在其歌单中播放。添加后请重新连接一次 Spotify。"
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "你的 Spotify 歌单和已点赞的歌曲；点按一首歌即可在其歌单中播放。添加后请重新连接一次 Spotify。",
+      "Player buttons": "播放器按钮"
     },
     "panel": {
       "Spotify library": "Spotify 音乐库"
@@ -337,11 +381,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "請在電腦設定中重新連結 Spotify 以允許讀取播放清單",
       "w.spl.notOwn": "Spotify 只列出你擁有或參與協作的播放清單中的歌曲。仍然可以播放整個清單。",
       "w.spl.gone": "此項目已無法使用；請重新整理清單",
-      "s.cd.spotifyLibraryReconnect": "Spotify 音樂庫小工具需要讀取你的播放清單和已按讚的歌曲。請再按一次「連結 Spotify」以允許。"
+      "s.cd.spotifyLibraryReconnect": "Spotify 音樂庫小工具需要讀取你的播放清單和已按讚的歌曲。請再按一次「連結 Spotify」以允許。",
+      "w.sq.like": "加入已按讚的歌曲",
+      "w.sq.unlike": "從已按讚的歌曲中移除"
     },
     "catalog": {
       "Spotify library": "Spotify 音樂庫",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "你的 Spotify 播放清單和已按讚的歌曲；點一下歌曲即可在其播放清單中播放。新增後請重新連結一次 Spotify。"
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "你的 Spotify 播放清單和已按讚的歌曲；點一下歌曲即可在其播放清單中播放。新增後請重新連結一次 Spotify。",
+      "Player buttons": "播放器按鈕"
     },
     "panel": {
       "Spotify library": "Spotify 音樂庫"
@@ -359,11 +406,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "プレイリストを許可するには、PC の設定で Spotify を再接続してください",
       "w.spl.notOwn": "Spotify は、自分が所有または共同編集しているプレイリストの曲だけを一覧表示します。再生はできます。",
       "w.spl.gone": "この項目はもう利用できません。リストを更新してください",
-      "s.cd.spotifyLibraryReconnect": "Spotify ライブラリウィジェットはプレイリストとお気に入りの曲を読み取る必要があります。許可するには「Spotify に接続」をもう一度押してください。"
+      "s.cd.spotifyLibraryReconnect": "Spotify ライブラリウィジェットはプレイリストとお気に入りの曲を読み取る必要があります。許可するには「Spotify に接続」をもう一度押してください。",
+      "w.sq.like": "お気に入りの曲に追加",
+      "w.sq.unlike": "お気に入りの曲から削除"
     },
     "catalog": {
       "Spotify library": "Spotify ライブラリ",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify のプレイリストとお気に入りの曲。曲をタップすると、そのプレイリストの中で再生します。追加後に Spotify を一度再接続してください。"
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify のプレイリストとお気に入りの曲。曲をタップすると、そのプレイリストの中で再生します。追加後に Spotify を一度再接続してください。",
+      "Player buttons": "プレーヤーボタン"
     },
     "panel": {
       "Spotify library": "Spotify ライブラリ"
@@ -381,11 +431,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "플레이리스트를 허용하려면 PC 설정에서 Spotify를 다시 연결하세요",
       "w.spl.notOwn": "Spotify는 내가 소유하거나 공동 작업하는 플레이리스트의 곡만 보여 줍니다. 재생은 할 수 있습니다.",
       "w.spl.gone": "이 항목은 더 이상 사용할 수 없습니다. 목록을 새로 고치세요",
-      "s.cd.spotifyLibraryReconnect": "Spotify 보관함 위젯이 플레이리스트와 좋아요 표시한 곡을 읽어야 합니다. 허용하려면 Spotify 연결을 한 번 더 누르세요."
+      "s.cd.spotifyLibraryReconnect": "Spotify 보관함 위젯이 플레이리스트와 좋아요 표시한 곡을 읽어야 합니다. 허용하려면 Spotify 연결을 한 번 더 누르세요.",
+      "w.sq.like": "좋아요 표시한 곡에 추가",
+      "w.sq.unlike": "좋아요 표시한 곡에서 삭제"
     },
     "catalog": {
       "Spotify library": "Spotify 보관함",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify 플레이리스트와 좋아요 표시한 곡. 곡을 탭하면 해당 플레이리스트 안에서 재생합니다. 추가한 뒤 Spotify를 한 번 다시 연결하세요."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Spotify 플레이리스트와 좋아요 표시한 곡. 곡을 탭하면 해당 플레이리스트 안에서 재생합니다. 추가한 뒤 Spotify를 한 번 다시 연결하세요.",
+      "Player buttons": "플레이어 버튼"
     },
     "panel": {
       "Spotify library": "Spotify 보관함"
@@ -403,11 +456,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Hubungkan ulang Spotify di pengaturan komputer untuk mengizinkan daftar putar",
       "w.spl.notOwn": "Spotify hanya menampilkan lagu dari daftar putar milik Anda atau yang Anda ikut kelola. Anda tetap bisa memutarnya.",
       "w.spl.gone": "Item itu sudah tidak tersedia; segarkan daftarnya",
-      "s.cd.spotifyLibraryReconnect": "Widget Pustaka Spotify perlu membaca daftar putar dan lagu yang Anda sukai. Tekan Hubungkan Spotify sekali lagi untuk mengizinkannya."
+      "s.cd.spotifyLibraryReconnect": "Widget Pustaka Spotify perlu membaca daftar putar dan lagu yang Anda sukai. Tekan Hubungkan Spotify sekali lagi untuk mengizinkannya.",
+      "w.sq.like": "Tambahkan ke lagu yang disukai",
+      "w.sq.unlike": "Hapus dari lagu yang disukai"
     },
     "catalog": {
       "Spotify library": "Pustaka Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Daftar putar dan lagu yang Anda sukai di Spotify; ketuk lagu untuk memutarnya di dalam daftar putarnya. Hubungkan ulang Spotify sekali setelah menambahkannya."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Daftar putar dan lagu yang Anda sukai di Spotify; ketuk lagu untuk memutarnya di dalam daftar putarnya. Hubungkan ulang Spotify sekali setelah menambahkannya.",
+      "Player buttons": "Tombol pemutar"
     },
     "panel": {
       "Spotify library": "Pustaka Spotify"
@@ -425,11 +481,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "เชื่อมต่อ Spotify ใหม่ในการตั้งค่าบนคอมพิวเตอร์เพื่ออนุญาตเพลย์ลิสต์",
       "w.spl.notOwn": "Spotify แสดงเพลงเฉพาะในเพลย์ลิสต์ที่คุณเป็นเจ้าของหรือร่วมแก้ไข แต่ยังเล่นเพลย์ลิสต์นี้ได้",
       "w.spl.gone": "รายการนี้ไม่มีแล้ว โปรดรีเฟรชรายการ",
-      "s.cd.spotifyLibraryReconnect": "วิดเจ็ตคลังเพลง Spotify ต้องอ่านเพลย์ลิสต์และเพลงที่คุณชอบ กดเชื่อมต่อ Spotify อีกครั้งเพื่ออนุญาต"
+      "s.cd.spotifyLibraryReconnect": "วิดเจ็ตคลังเพลง Spotify ต้องอ่านเพลย์ลิสต์และเพลงที่คุณชอบ กดเชื่อมต่อ Spotify อีกครั้งเพื่ออนุญาต",
+      "w.sq.like": "เพิ่มในเพลงที่ชอบ",
+      "w.sq.unlike": "นำออกจากเพลงที่ชอบ"
     },
     "catalog": {
       "Spotify library": "คลังเพลง Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "เพลย์ลิสต์และเพลงที่ชอบใน Spotify แตะเพลงเพื่อเล่นภายในเพลย์ลิสต์ของมัน หลังเพิ่มแล้วให้เชื่อมต่อ Spotify ใหม่หนึ่งครั้ง"
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "เพลย์ลิสต์และเพลงที่ชอบใน Spotify แตะเพลงเพื่อเล่นภายในเพลย์ลิสต์ของมัน หลังเพิ่มแล้วให้เชื่อมต่อ Spotify ใหม่หนึ่งครั้ง",
+      "Player buttons": "ปุ่มเครื่องเล่น"
     },
     "panel": {
       "Spotify library": "คลังเพลง Spotify"
@@ -447,11 +506,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Перепідключіть Spotify у налаштуваннях комп'ютера, щоб дозволити плейлисти",
       "w.spl.notOwn": "Spotify показує треки лише тих плейлистів, які належать вам або де ви співавтор. Увімкнути його все одно можна.",
       "w.spl.gone": "Цей елемент більше недоступний; оновіть список",
-      "s.cd.spotifyLibraryReconnect": "Віджету «Бібліотека Spotify» потрібно читати ваші плейлисти й улюблені треки. Натисніть «Підключити Spotify» ще раз, щоб дозволити."
+      "s.cd.spotifyLibraryReconnect": "Віджету «Бібліотека Spotify» потрібно читати ваші плейлисти й улюблені треки. Натисніть «Підключити Spotify» ще раз, щоб дозволити.",
+      "w.sq.like": "Додати до улюблених треків",
+      "w.sq.unlike": "Прибрати з улюблених треків"
     },
     "catalog": {
       "Spotify library": "Бібліотека Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Ваші плейлисти й улюблені треки Spotify; торкніться треку, щоб увімкнути його в межах плейлиста. Після додавання перепідключіть Spotify один раз."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Ваші плейлисти й улюблені треки Spotify; торкніться треку, щоб увімкнути його в межах плейлиста. Після додавання перепідключіть Spotify один раз.",
+      "Player buttons": "Кнопки плеєра"
     },
     "panel": {
       "Spotify library": "Бібліотека Spotify"
@@ -469,11 +531,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "प्लेलिस्ट की अनुमति देने के लिए कंप्यूटर सेटिंग्स में Spotify को फिर से कनेक्ट करें",
       "w.spl.notOwn": "Spotify सिर्फ़ उन्हीं प्लेलिस्ट के गाने दिखाता है जो आपकी हैं या जिनमें आप सहयोगी हैं। फिर भी इसे चला सकते हैं।",
       "w.spl.gone": "यह आइटम अब उपलब्ध नहीं है; सूची रीफ़्रेश करें",
-      "s.cd.spotifyLibraryReconnect": "Spotify लाइब्रेरी विजेट को आपकी प्लेलिस्ट और पसंद किए गए गाने पढ़ने होंगे। अनुमति देने के लिए Spotify कनेक्ट करें एक बार और दबाएँ।"
+      "s.cd.spotifyLibraryReconnect": "Spotify लाइब्रेरी विजेट को आपकी प्लेलिस्ट और पसंद किए गए गाने पढ़ने होंगे। अनुमति देने के लिए Spotify कनेक्ट करें एक बार और दबाएँ।",
+      "w.sq.like": "पसंद किए गए गानों में जोड़ें",
+      "w.sq.unlike": "पसंद किए गए गानों से हटाएँ"
     },
     "catalog": {
       "Spotify library": "Spotify लाइब्रेरी",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "आपकी Spotify प्लेलिस्ट और पसंद किए गए गाने; किसी गाने पर टैप करें ताकि वह अपनी प्लेलिस्ट में चले। जोड़ने के बाद Spotify को एक बार फिर से कनेक्ट करें।"
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "आपकी Spotify प्लेलिस्ट और पसंद किए गए गाने; किसी गाने पर टैप करें ताकि वह अपनी प्लेलिस्ट में चले। जोड़ने के बाद Spotify को एक बार फिर से कनेक्ट करें।",
+      "Player buttons": "प्लेयर बटन"
     },
     "panel": {
       "Spotify library": "Spotify लाइब्रेरी"
@@ -491,11 +556,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "Znovu připojte Spotify v nastavení počítače, abyste povolili playlisty",
       "w.spl.notOwn": "Spotify vypisuje skladby jen z playlistů, které vlastníte nebo na kterých spolupracujete. Přehrát ho přesto můžete.",
       "w.spl.gone": "Tato položka už není dostupná; obnovte seznam",
-      "s.cd.spotifyLibraryReconnect": "Widget Knihovna Spotify potřebuje číst vaše playlisty a oblíbené skladby. Povolte to dalším stisknutím Připojit Spotify."
+      "s.cd.spotifyLibraryReconnect": "Widget Knihovna Spotify potřebuje číst vaše playlisty a oblíbené skladby. Povolte to dalším stisknutím Připojit Spotify.",
+      "w.sq.like": "Přidat do oblíbených skladeb",
+      "w.sq.unlike": "Odebrat z oblíbených skladeb"
     },
     "catalog": {
       "Spotify library": "Knihovna Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Vaše playlisty a oblíbené skladby ze Spotify; klepnutím na skladbu ji přehrajete v jejím playlistu. Po přidání jednou znovu připojte Spotify."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "Vaše playlisty a oblíbené skladby ze Spotify; klepnutím na skladbu ji přehrajete v jejím playlistu. Po přidání jednou znovu připojte Spotify.",
+      "Player buttons": "Tlačítka přehrávače"
     },
     "panel": {
       "Spotify library": "Knihovna Spotify"
@@ -513,11 +581,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.reconnect": "أعد ربط Spotify من إعدادات الحاسوب للسماح بقوائم التشغيل",
       "w.spl.notOwn": "يعرض Spotify أغاني القوائم التي تملكها أو تشارك فيها فقط. لا يزال بإمكانك تشغيلها.",
       "w.spl.gone": "لم يعد هذا العنصر متاحًا؛ حدّث القائمة",
-      "s.cd.spotifyLibraryReconnect": "تحتاج أداة مكتبة Spotify إلى قراءة قوائم التشغيل والأغاني التي أعجبتك. اضغط ربط Spotify مرة أخرى للسماح بذلك."
+      "s.cd.spotifyLibraryReconnect": "تحتاج أداة مكتبة Spotify إلى قراءة قوائم التشغيل والأغاني التي أعجبتك. اضغط ربط Spotify مرة أخرى للسماح بذلك.",
+      "w.sq.like": "أضف إلى الأغاني التي أعجبتك",
+      "w.sq.unlike": "أزل من الأغاني التي أعجبتك"
     },
     "catalog": {
       "Spotify library": "مكتبة Spotify",
-      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "قوائم تشغيل Spotify والأغاني التي أعجبتك؛ اضغط على أغنية لتشغيلها داخل قائمتها. أعد ربط Spotify مرة واحدة بعد إضافتها."
+      "Your Spotify playlists and liked songs; tap a track to play it inside its playlist. Reconnect Spotify once after adding it.": "قوائم تشغيل Spotify والأغاني التي أعجبتك؛ اضغط على أغنية لتشغيلها داخل قائمتها. أعد ربط Spotify مرة واحدة بعد إضافتها.",
+      "Player buttons": "أزرار المشغل"
     },
     "panel": {
       "Spotify library": "مكتبة Spotify"

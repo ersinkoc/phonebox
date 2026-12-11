@@ -14,6 +14,7 @@ const STATES = {
   pick: 'w.camera.pick', starting: 'w.camera.starting', 'no-ffmpeg': 'w.camera.noFfmpeg', unreachable: 'w.camera.unreachable',
   login: 'w.camera.login', 'no-picture': 'w.camera.noPicture', busy: 'w.camera.busy', unknown: 'w.camera.save',
   'screen-off': 'w.camera.screenOff', 'screen-wifi': 'w.camera.screenWifi', 'screen-changed': 'w.camera.starting',
+  'tab-waiting': 'w.camera.tabWaiting',
 };
 // states that only a change in the settings ends: asked again less often
 const SETTLED = ['pick', 'unknown', 'screen-off', 'screen-wifi'];

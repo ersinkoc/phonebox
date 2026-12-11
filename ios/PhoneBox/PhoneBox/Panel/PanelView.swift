@@ -37,6 +37,7 @@ struct PanelView: UIViewRepresentable {
         private let schemeHandler: PanelSchemeHandler
         private let proxyHandler: PanelProxyHandler
         private let nativeBridge: PanelNativeBridge
+        private let battery = PhoneBattery()
         private let pairedComputers: [PairedComputer]
         private let bridgeKey: String
         private var webView: WKWebView?
@@ -77,6 +78,10 @@ struct PanelView: UIViewRepresentable {
             configuration.mediaTypesRequiringUserActionForPlayback = []
             configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
+            // Android.battery() answers synchronously from the shim's state, so native code keeps it current. Started
+            // before the shim is built, which reads the first level.
+            battery.start { [weak self] in self?.pushBattery() }
+
             let controller = configuration.userContentController
             let shim = Self.panelShim(bridgeKey: bridgeKey, computers: pairedComputers)
             controller.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -116,6 +121,7 @@ struct PanelView: UIViewRepresentable {
         func shutdown() {
             if let resumeObserver { NotificationCenter.default.removeObserver(resumeObserver) }
             resumeObserver = nil
+            battery.stop()
             usb.stop()
             client.invalidate()
             webView?.stopLoading()
@@ -141,6 +147,7 @@ struct PanelView: UIViewRepresentable {
                 "pcs": paired,
                 "version": DeviceIdentity.appVersion,
                 "is24Hour": Self.is24HourClock,
+                "battery": PhoneBattery.snapshot(),
             ], options: [.sortedKeys]),
                let json = String(data: data, encoding: .utf8) {
                 state = json
@@ -158,6 +165,18 @@ struct PanelView: UIViewRepresentable {
         private static func languagesJSON() -> String {
             let data = (try? JSONSerialization.data(withJSONObject: Locale.preferredLanguages)) ?? Data("[]".utf8)
             return String(data: data, encoding: .utf8) ?? "[]"
+        }
+
+        private func pushBattery() {
+            webView?.evaluateJavaScript(
+                "if (window.__phoneboxBridgeState) window.__phoneboxBridgeState.battery = \(PhoneBattery.json());"
+            )
+        }
+
+        // A reload (the agent's "reload" event) runs the document-start shim again, with the level from when the
+        // panel was built: bring each new document up to date.
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            pushBattery()
         }
 
         func webView(

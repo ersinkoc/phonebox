@@ -268,11 +268,88 @@ test('settings: the screen is added once, with no address, and named in the widg
   await expect(page.locator('#inspector select').first().locator('option', { hasText: 'This computer’s screen' })).toHaveCount(1);
 });
 
-test('settings: the screen is offered on Windows only', async ({ page }) => {
+test('settings: the screen is offered on Windows only, a browser tab everywhere', async ({ page }) => {
   await page.addInitScript(() => { window.__demoOs = 'linux'; });
   await show(page, { widget: {}, cameras: [] });
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/settings/#general');
   await expect(page.locator('#cameraAdd')).toBeVisible();
-  await expect(page.locator('#cameraScreen')).toBeHidden();
+  await expect(page.locator('#cameraScreen')).toBeVisible();
+  await expect(page.locator('#cameraAddScreen')).toBeHidden();
+  await expect(page.locator('#cameraAddTab')).toBeVisible();
+});
+
+const TAB = { id: 'tab00000001', kind: 'tab', name: '', url: '', transport: 'tcp', fps: 5 };
+
+async function showTab(page, { sharing = false, desktop = true } = {}) {
+  if (sharing) await page.addInitScript(() => { window.__demoTab = true; });
+  await show(page, { widget: { camera: TAB.id }, cameras: [TAB] });
+  await page.evaluate((desktop) => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.cameras.desktop = desktop;
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+  }, desktop);
+  await page.reload();
+}
+
+test('a browser tab nobody shares says how to share it, and shows no picture', async ({ page }) => {
+  await showTab(page);
+  await expect(page.locator('.cam-note')).toHaveText('No tab is being shared. On the computer: Settings › General › Cameras › Share a tab…');
+  await expect(page.locator('.cam-img.on')).toHaveCount(0);
+  await expect(page.locator('.cam-live')).toBeHidden();
+});
+
+test('a shared browser tab shows with the screen sign, and only with the screen switch on', async ({ page, context }) => {
+  await showTab(page, { sharing: true });
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  await expect(page.locator('.cam-live')).toBeVisible();
+  expect(await page.evaluate(() => window.__camUrls.every((u) => u.includes('screen=1')))).toBe(true);
+
+  const off = await context.newPage();
+  await showTab(off, { sharing: true, desktop: false });
+  await expect(off.locator('.cam-note')).toHaveText('Turn on “Show this computer’s screen” in Settings › General › Cameras');
+  await expect(off.locator('.cam-img.on')).toHaveCount(0);
+});
+
+test('settings: a browser tab is added with no address, opens its share page, and is named in the widget', async ({ page, context }) => {
+  await show(page, { widget: {}, cameras: [] });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#general');
+  await page.locator('#cameraAddTab').click();
+  await page.locator('#cameraAddTab').click();                         // several tabs may be shared, each its own camera
+  const rows = page.locator('#cameraList .cam-row');
+  await expect(rows).toHaveCount(2);
+  const row = rows.first();
+  await expect(row.locator('input')).toHaveCount(1);                    // a name, no address
+  await expect(row.locator('select')).toHaveCount(1);                   // the rate, no RTSP transport
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).cameras.sources);
+  expect(saved).toEqual([expect.objectContaining({ kind: 'tab', url: '' }), expect.objectContaining({ kind: 'tab', url: '' })]);
+  // the web demo has no share page: it says so instead of opening a missing one
+  await row.getByRole('button', { name: 'Share a tab…' }).click();
+  await expect(page.locator('#toast')).toContainText('The web demo can’t share a tab');
+  // on the agent (no demo), the button opens the share page for that tab
+  await page.evaluate(() => { delete window.PhoneBoxDemo; });
+  const opened = context.waitForEvent('page');
+  await row.getByRole('button', { name: 'Share a tab…' }).click();
+  expect((await opened).url()).toContain('/cast?id=' + saved[0].id);
+  await page.goto('/settings/#pages');
+  await page.locator('#canvas [title="Camera"]').click();
+  await expect(page.locator('#inspector select').first().locator('option', { hasText: 'Browser tab' })).toHaveCount(2);
+});
+
+test('settings: the browser extensions allowed to send a tab start empty and are saved one per line', async ({ page }) => {
+  await show(page, { widget: {}, cameras: [] });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#general');
+  const box = page.locator('#cameraExtensions');
+  await expect(box).toBeVisible();
+  await expect(box).toHaveValue('');
+  await expect(page.getByText('Browser extensions allowed to send a tab (one ID per line)')).toBeVisible();
+  await box.fill('abcdefghijklmnopabcdefghijklmnop\n\n abcdefghijklmnopabcdefghijklmnop \nponmlkjihgfedcbaponmlkjihgfedcba');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).cameras.extensions);
+  expect(saved).toEqual(['abcdefghijklmnopabcdefghijklmnop', 'ponmlkjihgfedcbaponmlkjihgfedcba']);
 });

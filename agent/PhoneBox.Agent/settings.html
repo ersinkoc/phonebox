@@ -81,7 +81,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -128,6 +128,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .wb { position: relative; z-index: 1; border-radius: 10px; background: #1a2230; border: 1.5px solid #2c3647; color: #e8ecf1; cursor: grab; overflow: hidden; display: flex; container-type: size; }
 .wb:active { cursor: grabbing; }
 .wb.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); z-index: 2; }
+.canvas .wb.swap-target { border: 2px dashed var(--accent); box-shadow: inset 0 0 0 2px var(--accent); opacity: 1; }
 .wb-in { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px; gap: 1px; pointer-events: none; }
 .wb-ico { font-size: clamp(14px, 30cqmin, 34px); line-height: 1.1; }
 .wb b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -734,6 +735,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="field" style="margin-top:10px"><label data-i18n="s.net.adapters">Network adapters counted by the network meters</label>
           <div id="netAdapters" class="hint"></div>
           <span class="hint" data-i18n="s.net.hint">None ticked = automatic (the connected Ethernet and Wi-Fi adapters). With a VPN that carries the same traffic, or a reading that looks too high, tick only the adapter you use.</span></div>
+        <div class="field" style="margin-top:10px">
+          <label for="networkSpeedUnit" data-i18n="s.net.speedUnit">Network speed units</label>
+          <select id="networkSpeedUnit" data-bind="display.networkSpeedUnit">
+            <option value="bytes" data-i18n="s.net.speedUnit.bytes">Bytes per second</option>
+            <option value="bits" data-i18n="s.net.speedUnit.bits">Bits per second</option>
+          </select>
+        </div>
       </div>
 
       <div class="card" data-area="data">
@@ -783,6 +791,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="feedImport" style="margin-left:6px" data-i18n="s.feeds.import">＋ Import feeds (OPML / bulk)</button>
       </div>
 
+      <div class="card" data-area="data" id="mediaArtworkCard" hidden>
+        <h3 data-i18n="s.mediaArt.title">Now playing artwork</h3>
+        <div class="field">
+          <label for="mediaArtworkOrigin" data-i18n="s.mediaArt.origin">Trusted artwork server</label>
+          <input id="mediaArtworkOrigin" type="url" data-bind="mediaArtworkOrigin" placeholder="http://localhost:8096" aria-describedby="mediaArtworkHint" spellcheck="false" autocomplete="off">
+        </div>
+        <p class="hint" id="mediaArtworkHint" data-i18n="s.mediaArt.hint">Allow PhoneBox to fetch the artwork your player reports from this server. Enter its scheme, host and port. Leave empty to allow only public HTTP(S) sources.</p>
+      </div>
+
       <div class="card" data-area="data">
         <h3 data-i18n="s.camera.title">Cameras</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.camera.hint">IP cameras for the Camera widget: a name and the camera’s RTSP address (rtsp://user:password@address:554/…, from its manual or app). This computer pulls a camera with ffmpeg only while a Camera widget shows it, and sends the phone a few pictures a second (set next to each camera). The addresses stay on this computer, but while a camera runs they are visible in its process list.</p>
@@ -794,7 +811,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="row" style="margin-bottom:4px"><label class="switch"><input type="checkbox" data-bind="cameras.desktop" aria-labelledby="cameraDesktopLabel"><span></span></label> <span id="cameraDesktopLabel" data-i18n="s.camera.desktop">Show this computer’s screen in Camera widgets</span></div>
           <p class="hint" style="margin:0 0 8px" data-i18n="s.camera.desktopHint">Everything on the screen reaches the phone while a Camera widget shows it: messages, passwords, notifications. The panel marks it with a pulsing “Screen” sign. Sound stays on this computer.</p>
           <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="cameras.desktopOverWifi"> <span data-i18n="s.camera.desktopWifi">Also to a phone over Wi-Fi (otherwise over USB only)</span></label>
-          <button class="btn sm" id="cameraAddScreen" data-i18n="s.camera.addScreen">＋ Add this computer’s screen</button>
+          <div class="row" style="gap:8px">
+            <button class="btn sm" id="cameraAddScreen" data-i18n="s.camera.addScreen">＋ Add this computer’s screen</button>
+            <button class="btn sm" id="cameraAddTab" data-i18n="s.camera.addTab">＋ Add a browser tab</button>
+          </div>
+          <p class="hint" style="margin:8px 0 0" data-i18n="s.camera.tabHint">A browser tab shows only the tab you pick, and it can stay behind other windows. A PhoneBox page sends its picture, so keep that page open in Chrome or Edge on this computer. The tab’s sound keeps playing here.</p>
+          <div class="field" style="margin:12px 0 0"><label for="cameraExtensions" data-i18n="s.camera.extensions">Browser extensions allowed to send a tab (one ID per line)</label>
+            <textarea id="cameraExtensions" data-bind="cameras.extensions" data-type="lines" rows="2" spellcheck="false" autocomplete="off" placeholder="abcdefghijklmnopabcdefghijklmnop"></textarea></div>
+          <p class="hint" style="margin:4px 0 0" data-i18n="s.camera.extensionsHint">Empty unless you add one. An extension listed by its ID (as chrome://extensions shows it) may send pictures to browser-tab cameras and read their names, on this computer only, and nothing else: not the settings, the other cameras or the phone. List only an extension you installed and trust; clear the line to shut it out.</p>
         </div>
       </div>
 
@@ -810,6 +834,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.tokenHint">For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security ›
           <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list.
           (Home Assistant can also push values and notifications to the panel, see Webhooks.)</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.assistantHint">To process voice commands, configure an <b>Assistant</b> in Home Assistant. Without this setup, the widget can receive commands but cannot interpret or execute the requested actions.</p>
+        <p class="hint" style="margin:0 0 12px"><a href="https://www.home-assistant.io/voice_control/voice_remote_local_assistant/" target="_blank" rel="noopener noreferrer" data-i18n="s.ha.assistantGuide">Set up Home Assistant Assist</a></p>
         <div class="grid2">
           <div class="field"><label data-i18n="s.ha.address">Address</label><input type="text" data-bind="homeAssistant.url" placeholder="http://homeassistant.local:8123" spellcheck="false"></div>
           <div class="field"><label data-i18n="s.ha.token">Long-lived access token</label><input type="password" data-bind="homeAssistant.token" autocomplete="off"></div>
@@ -905,6 +931,26 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
       </div>
 
+      <div class="card" data-status="gitea.enabled" data-area="connections">
+        <h3 data-i18n="s.gitea.title">Gitea</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gitea.enabled" aria-labelledby="giteaEnabledLabel"><span></span></label> <span id="giteaEnabledLabel" data-i18n="s.gitea.enable">Connect Gitea (for the Gitea widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.gitea.hint">Read-only: the agent reads your pull requests every 5 minutes, only while a Gitea widget is on an enabled page, and never changes anything. Paste the server's address and an access token: it is write-only, stays on this computer and goes only to that server, never to the phone or the log. Step by step: docs/GITEA.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="giteaHost" data-i18n="s.gitea.host">Server address</label><input id="giteaHost" type="text" autocomplete="off" spellcheck="false" placeholder="https://gitea.example.com"></div>
+          <div class="field"><label for="giteaToken" data-i18n="s.gitea.token">Access token</label><input id="giteaToken" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="giteaTokenRemove" data-i18n="s.gitea.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+      </div>
+
+      <div class="card" data-status="mail.enabled" data-area="connections" id="mailCard">
+        <h3 data-i18n="s.mail.title">Mail</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mail.enabled" aria-labelledby="mailEnabledLabel"><span></span></label> <span id="mailEnabledLabel" data-i18n="s.mail.enable">Count unread mail (for the Mail widget and the "there is unread mail" rule)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.mail.hint">Counts only: the agent signs in to each IMAP account over TLS and asks the server how many messages are unread in each folder, only while a Mail widget or an enabled rule uses the account. It never opens a folder, reads a message or marks anything read. For Gmail and most providers, make an app password. The server, the user name and the password stay on this computer and never reach the phone or the log; the password is write-only. See docs/MAIL.md.</p>
+        <div class="field" style="max-width:220px"><label for="mailEvery" data-i18n="s.mail.every">Count every (seconds, at least 60)</label><input id="mailEvery" type="number" min="60" max="3600" data-bind="mail.everySec" data-type="int"></div>
+        <div id="mailAccounts"></div>
+        <button class="btn sm" id="mailAdd" data-i18n="s.mail.add">＋ Add an account</button>
+      </div>
+
       <div class="card" data-status="klipper.enabled" data-area="connections" id="klipperCard">
         <h3 data-i18n="s.klipper.title">Klipper printers</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="klipper.enabled" aria-labelledby="klipperEnabledLabel"><span></span></label> <span id="klipperEnabledLabel" data-i18n="s.klipper.enable">Read Klipper printers (for the Klipper printer widget)</span></div>
@@ -936,6 +982,20 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="field" style="max-width:220px"><label for="websitesEvery" data-i18n="s.websites.every">Check every (seconds, at least 30)</label><input id="websitesEvery" type="number" min="30" max="3600" data-bind="websites.everySec" data-type="int"></div>
         <div id="websitesSites"></div>
         <button class="btn sm" id="websitesAdd" data-i18n="s.websites.add">＋ Add a site</button>
+      </div>
+
+      <div class="card" data-status="jellyfin.enabled" data-area="connections" id="jellyfinCard">
+        <h3 data-i18n="s.jellyfin.title">Jellyfin</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="jellyfin.enabled" aria-labelledby="jellyfinEnabledLabel"><span></span></label> <span id="jellyfinEnabledLabel" data-i18n="s.jellyfin.enable">Read a Jellyfin server (for the Jellyfin widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.jellyfin.hint">Read-only. Make an API key in Jellyfin › Dashboard › API Keys. The address and the key stay on this computer and never reach the phone, and this page never shows the key again. The server is asked only while an enabled page shows the widget. Use https, or http for a server on your local network. See docs/JELLYFIN.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="jellyfinUrl" data-i18n="s.jellyfin.url">Server address</label><input id="jellyfinUrl" type="text" maxlength="2048" spellcheck="false" autocomplete="off" placeholder="http://192.168.1.10:8096"></div>
+          <div class="field"><label for="jellyfinKey" data-i18n="s.octoprint.key">API key</label><input id="jellyfinKey" type="password" maxlength="128" autocomplete="new-password" spellcheck="false">
+            <span class="hint" id="jellyfinKeyAgain" data-i18n="s.jellyfin.keyAgain" hidden>The address changed: enter the API key for this server.</span>
+            <button class="btn sm" id="jellyfinKeyRemove" data-i18n="s.klipper.removeKey" hidden>Remove the saved key</button></div>
+        </div>
+        <div class="row" style="margin-bottom:12px"><button class="btn sm" id="jellyfinConnect" data-i18n="s.jellyfin.connect">Connect and load the users</button><span class="hint" id="jellyfinState" role="status"></span></div>
+        <div class="field" style="max-width:420px"><label for="jellyfinUser" data-i18n="s.jellyfin.user">User for Continue watching and Latest additions</label><select id="jellyfinUser"></select></div>
       </div>
 
       <div class="card" data-status="computerTime.enabled" data-area="data" id="computerTimeCard">
@@ -1215,6 +1275,38 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
       </div>
 
+      <div class="card" data-area="ai" data-keywords="zcode MiniMax Code">
+        <h3 data-i18n="w.sessions">AI sessions</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="zcode.sessions" aria-labelledby="zcodeSessionsLabel"><span></span></label> <span id="zcodeSessionsLabel" data-i18n="s.zcode.sessions">Show zcode sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="zcode.shareSessionTitles"> <span data-i18n="s.zcode.shareSessionTitles">Show zcode session titles on the phone (zcode writes a title for each session)</span></label>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="minimaxCode.sessions" aria-labelledby="minimaxCodeSessionsLabel"><span></span></label> <span id="minimaxCodeSessionsLabel" data-i18n="s.minimaxCode.sessions">Show MiniMax Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="minimaxCode.shareSessionTitles"> <span data-i18n="s.minimaxCode.shareSessionTitles">Show MiniMax Code session titles on the phone (MiniMax Code writes a title for each session)</span></label>
+      </div>
+
+      <div class="card" data-status="commandCode.sessions" data-area="ai">
+        <h3 data-i18n="s.commandCode.title">Command Code sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.commandCode.hint">Show recent Command Code sessions on the AI sessions widget (off by default). Command Code keeps its session files under ~/.commandcode/projects. Only the session's id, working directory, status and times are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="commandCode.sessions" aria-labelledby="commandCodeSessionsLabel"><span></span></label> <span id="commandCodeSessionsLabel" data-i18n="s.commandCode.sessions">Show Command Code sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="commandCode.shareSessionTitles"> <span data-i18n="s.commandCode.shareSessionTitles">Show Command Code session titles on the phone (Command Code writes a title for each session)</span></label>
+      </div>
+
+      <div class="card" data-status="hermes.sessions" data-area="ai">
+        <h3 data-i18n="s.hermes.title">Hermes</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.hermes.hint">Show Hermes Agent on the phone (off by default). The agent reads Hermes' local SQLite stores read-only while a switch here is on: session metadata and token counters for the AI sessions widget, and per-profile state plus the kanban board for the Office widget. Stores: $HERMES_HOME/state.db (%LOCALAPPDATA%\hermes on Windows when it exists, ~/.hermes otherwise, plus one store per named profile). Messages, prompts, replies, tool arguments and task bodies are never read, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="hermes.sessions" aria-labelledby="hermesSessionsLabel"><span></span></label> <span id="hermesSessionsLabel" data-i18n="s.hermes.sessions">Show Hermes sessions</span></div>
+        <label class="check" style="margin-bottom:14px"><input type="checkbox" data-bind="hermes.shareSessionTitles"> <span data-i18n="s.hermes.shareSessionTitles">Show Hermes session titles on the phone (Hermes writes a title for each session)</span></label>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="hermes.office" aria-labelledby="hermesOfficeLabel"><span></span></label> <span id="hermesOfficeLabel" data-i18n="s.hermes.office">Show the Hermes Office (agents and kanban)</span></div>
+        <label class="check"><input type="checkbox" data-bind="hermes.shareTaskTitles"> <span data-i18n="s.hermes.shareTaskTitles">Show kanban task titles on the phone (off by default; counts are shown either way)</span></label>
+        <div class="field" style="margin-top:8px"><label for="hermesTaskLimit" data-i18n="s.hermes.taskLimit">Kanban tasks per board (1-200)</label><input id="hermesTaskLimit" type="number" min="1" max="200" data-bind="hermes.taskLimit" data-type="int"></div>
+      </div>
+
+      <div class="card" data-status="cline.sessions" data-area="ai">
+        <h3 data-i18n="s.cline.title">Cline sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.cline.hint">Show recent Cline sessions on the AI sessions widget (off by default). Cline keeps its session records under ~/.cline/data/sessions (or CLINE_SESSION_DATA_DIR). Only the session's id, working directory, status, model, times and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cline.sessions" aria-labelledby="clineSessionsLabel"><span></span></label> <span id="clineSessionsLabel" data-i18n="s.cline.sessions">Show Cline sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="cline.shareSessionTitles"> <span data-i18n="s.cline.shareSessionTitles">Show Cline session titles on the phone (Cline writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
@@ -1223,6 +1315,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" id="bridgeNotifications" data-bind="bridge.notifications" aria-labelledby="bridgeNotificationsLabel"><span></span></label> <span id="bridgeNotificationsLabel" data-i18n="s.bridge.notifications">Show phone notifications on this Mac (calls, messages and the apps you choose on the phone)</span></div>
         <label class="check"><input type="checkbox" id="bridgeCopyCodes" data-bind="bridge.copyCodes"> <span data-i18n="s.bridge.copyCodes">Copy one-time codes from messages to this Mac's clipboard</span></label>
         <div class="row" style="margin-top:8px"><button class="btn sm" id="bridgeTest" onclick="bridgeTest()" data-i18n="s.bridge.test">Send a test notification</button></div>
+      </div>
+
+      <div class="card" data-area="device" id="computerNotificationsCard" style="display:none">
+        <h3 data-i18n="s.computerNotifications.title">Computer system notifications</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.computerNotifications.hint">Mirror the Linux desktop notifications from the applications you choose. The notifications are sent only to your paired phone over the PhoneBox link, shown for the session, and never stored on the phone. Turn on the switch below, then add the applications you want in the allow-list (one app name per line, exact match, case-insensitive).</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="computerNotifications.enabled" aria-labelledby="computerNotificationsLabel"><span></span></label> <span id="computerNotificationsLabel" data-i18n="s.computerNotifications.enable">Mirror notifications from this computer</span></div>
+        <div class="field" style="margin-bottom:12px"><label data-i18n="s.computerNotifications.apps" for="computerNotificationsApps">Allow-list (app names, one per line)</label><textarea id="computerNotificationsApps" data-bind="computerNotifications.apps" data-type="lines" placeholder="Firefox&#10;Thunderbird" spellcheck="false"></textarea></div>
+        <div class="row" style="margin-bottom:8px"><label class="check"><input type="checkbox" id="computerNotificationsTitleOnly" data-bind="computerNotifications.titleOnly"> <span data-i18n="s.computerNotifications.titleOnly">Title only (no message body)</span></label></div>
       </div>
 
       <div class="card" data-area="ai">
@@ -1235,6 +1335,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card" data-area="ai">
         <h3 data-i18n="s.approvals.title">AI coding agent permission prompts</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.approvals.hint">When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.</p>
+        <label class="check"><input type="checkbox" data-bind="display.confirmHighRiskSecondTap"> <span data-i18n="s.approvals.confirmHighRiskSecondTap">Confirm high-risk Allow with a second tap</span></label>
         <div class="row" style="margin-bottom:8px"><b style="min-width:92px" data-i18n="s.approvals.codex">Codex</b><button class="btn" id="codexHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="codexHookState"></span></div>
         <p class="hint" id="codexHookTrust" style="display:none;margin:-2px 0 12px 100px" data-i18n-html="s.approvals.codexTrust">Required once: start a new Codex session, then trust the PhoneBox hook in <b>Settings › Hooks</b> (desktop) or <code>/hooks</code> (CLI).</p>
         <div class="row" style="margin-bottom:12px"><b style="min-width:92px" data-i18n="s.approvals.claude">Claude Code</b><button class="btn" id="claudeHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="claudeHookState"></span></div>
@@ -1250,6 +1351,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="claude.replyOnStop"> <span data-i18n="s.claude.replyOnStop">Reply from the phone when Claude Code finishes a turn. A reply is an instruction Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal. The session waits until you answer, tap Done or the time runs out.</span></label>
         <label class="check"><input type="checkbox" data-bind="claude.answerQuestions"> <span data-i18n="s.claude.answerQuestions">Answer Claude Code's questions on the phone: a question with one set of choices shows them as buttons, and your pick goes back to Claude Code. Other questions are answered on the PC.</span></label>
         <label class="check" id="claudeTypedAnswers" hidden><input type="checkbox" data-bind="claude.typedAnswers"> <span data-i18n="s.claude.typedAnswers">Also type your own answer on the phone. A typed answer is text Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal.</span></label>
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px" data-i18n="s.pet.hook">Pet widget</b><button class="btn" id="petHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="petHookState"></span></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pet.hookHint">Lets the Pet widget react to what Claude Code does (reading, editing, running tests…). Claude Code then runs one short extra command for each tool it uses; the agent reads it on this computer only to pick that state and keeps nothing of it. Off until you install it.</p>
         <div class="row" style="margin:14px 0 8px"><b style="min-width:92px" data-i18n="s.approvals.cursor">Cursor</b><button class="btn" id="cursorHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="cursorHookState"></span></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.cursor.approvalsHint">Cursor's hook runs before every shell command and MCP tool call of its agent, also the ones it would run by itself. While a phone is connected, each one waits for Allow or Deny there; without a phone, or with no answer, Cursor goes on as usual. With "Also watch Cursor in WSL" on, the hook is installed in the running distros too (projects opened over Remote - WSL run their hooks there).</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cursor.phoneApprovals" aria-labelledby="cursorAskOnPhoneLabel"><span></span></label> <span id="cursorAskOnPhoneLabel" data-i18n="s.cursor.askOnPhone">Ask on the phone for Cursor</span></div>
@@ -1311,15 +1414,26 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_ollama"> Ollama</label>
             <label class="check"><input type="checkbox" id="cb_vibe" checked> Mistral Vibe</label>
             <label class="check"><input type="checkbox" id="cb_opencode"> OpenCode</label>
+            <label class="check"><input type="checkbox" id="cb_zai"> Z.ai</label>
+            <label class="check"><input type="checkbox" id="cb_minimax"> MiniMax</label>
+            <label class="check"><input type="checkbox" id="cb_commandcode"> Command Code</label>
+            <label class="check"><input type="checkbox" id="cb_cline"> Cline</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
           <span class="hint" data-i18n="s.quotas.vibeHint">Mistral Vibe uses the Vibe CLI sign-in on this computer (vibe --setup or MISTRAL_API_KEY). PhoneBox reads that key without refreshing it, and asks api.mistral.ai only while an enabled page shows Vibe quotas.</span>
+          <span class="hint" data-i18n="s.quotas.clineHint">Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.</span>
           <span class="hint" data-i18n="s.quotas.ollamaHint">Ollama (off by default) needs an API key: create one at ollama.com/settings/keys and paste it below, or set the OLLAMA_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks ollama.com only while an enabled page shows Ollama quotas, and never sends the key to the phone or the log.</span>
+          <span class="hint" data-i18n="s.quotas.zaiHint">Z.ai (off by default) needs an API key: create one at z.ai and paste it below, or set the ZAI_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks api.z.ai only while an enabled page shows Z.ai quotas, and never sends the key to the phone or the log.</span>
+          <span class="hint" data-i18n="s.quotas.minimaxHint">MiniMax (off by default) needs a Token Plan subscription key (a pay-as-you-go API key is refused): create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site). The key is write-only: this page never shows it again. PhoneBox asks minimax.io (minimaxi.com for a China key) only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.</span>
         </div>
         <div class="grid2" style="margin-top:8px">
           <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="ollamaKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="zaiKey" data-i18n="s.quotas.zaiKey">Z.ai API key</label><input id="zaiKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="zaiKeyRemove" data-i18n="s.quotas.zaiRemoveKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="minimaxKey" data-i18n="s.quotas.minimaxKey">MiniMax API key</label><input id="minimaxKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="minimaxKeyRemove" data-i18n="s.quotas.minimaxRemoveKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -1355,10 +1469,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field">
             <label for="wifiAdbAddress" data-i18n="s.conn.wifiAddress">Connection IP address and port</label>
             <input type="text" id="wifiAdbAddress" placeholder="192.168.1.20:41000" autocomplete="off" spellcheck="false" maxlength="64">
-            <div><button class="btn sm" type="button" id="wifiAdbConnect" data-i18n="s.conn.wifiConnect">Connect</button></div>
+            <div class="row" style="gap:10px"><button class="btn sm" type="button" id="wifiAdbConnect" data-i18n="s.conn.wifiConnect">Connect</button>
+              <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wifiAdbRemember"> <span data-i18n="s.conn.wifiRemember">Remember this phone</span></label></div>
           </div>
         </div>
         <p class="hint" id="wifiAdbStatus" role="status" aria-live="polite"></p>
+        <div class="row" style="margin:4px 0"><label class="switch"><input type="checkbox" data-bind="wifiAdb.autoConnect" aria-labelledby="wifiAdbAutoLabel"><span></span></label> <span id="wifiAdbAutoLabel" data-i18n="s.conn.wifiAuto">Reconnect remembered phones automatically</span></div>
+        <p class="hint" style="margin:0 0 8px" data-i18n="s.conn.wifiAutoHint">A phone connected with “Remember this phone” ticked is remembered. When it drops off, or Wireless debugging picks a new port, the agent connects it again by itself, after checking its serial number.</p>
+        <div class="field"><label data-i18n="s.conn.wifiPhones">Remembered phones</label><div id="wifiAdbPhones"><p class="hint" data-i18n="s.conn.wifiNone">No phone is remembered yet. Connect one above.</p></div></div>
+        <p id="adbUnauthorized" hidden style="margin:10px 0 0;font-size:13px;color:var(--warn)"></p>
         <div class="field">
           <label for="ignoredDeviceSerials" data-i18n="s.conn.ignoredDevices">Ignored USB devices</label>
           <div class="row" style="gap:8px">
@@ -1375,6 +1494,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.phones.title">Phones</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.phones.lead">Several phones (or a phone and a tablet) can use this computer at once, over USB or Wi-Fi. Give each one a name and choose the pages it shows; a phone shows all pages until you choose.</p>
         <div id="phoneList"><p class="hint" data-i18n="s.phones.empty">No phone has connected yet.</p></div>
+        <div id="blockedPhoneList" style="margin-top:12px" hidden></div>
       </div>
       <div class="card" data-status="lan.enabled" data-area="system">
         <h3 data-i18n="s.wifi.title">Wi-Fi &amp; Tailscale</h3>
@@ -1388,7 +1508,20 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label data-i18n="s.wifi.port">Port</label><input type="number" min="1024" max="65535" data-bind="lan.port" data-type="int"></div>
           <div class="field"><label data-i18n="s.wifi.addresses">Addresses offered to the phone</label><div id="lanHosts" class="hint">—</div></div>
         </div>
+
+        <div class="field" style="margin-top:10px">
+            <label for="lanExtraHosts" data-i18n="s.wifi.extraHosts">Extra addresses</label>
+            <textarea id="lanExtraHosts" rows="3" data-bind="lan.extraHosts" data-type="extra-hosts" aria-describedby="lanExtraHostsHint" spellcheck="false" placeholder="192.168.1.100&#10;100.64.0.10"></textarea>
+            <p id="lanExtraHostsHint" class="hint" style="margin:6px 0 0" data-i18n="s.wifi.extraHostsHint">IPv4 addresses for a second router or NAT route, offered before the detected ones (up to 6, one per line). Only private LAN and Tailscale ranges are accepted.</p>
+        </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
+      </div>
+      <div class="card" data-area="system">
+        <h3 data-i18n="s.localPort.title">Local port</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.localPort.lead">The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. The GitHub Copilot CLI bridge does not: set its PHONEBOX_URL to the new address yourself. Spotify's redirect address contains the port: change it in your Spotify app too. Phones are not affected. A WSL distro that is not running keeps its hooks on the old port: start it, then restart the agent.</p>
+        <div class="grid2">
+          <div class="field"><label for="localPort" data-i18n="s.wifi.port">Port</label><input type="number" id="localPort" min="1024" max="65535" data-bind="port" data-type="int"></div>
+        </div>
       </div>
       <div class="card" data-status="updates.auto" data-area="system">
         <h3 data-i18n="s.updates.title">Updates</h3>
@@ -1465,6 +1598,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-network-scale.js"></script>
 <script src="../panel/locale-zz-pixel-shift.js"></script>
 <script src="../panel/locale-zz-artwork-fit.js"></script>
+<script src="../panel/locale-zz-html-swipe.js"></script>
+<script src="../panel/locale-zz-music-visualizer.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
@@ -1473,26 +1608,40 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
 <script src="../panel/locale-zz-trello.js"></script>
+<script src="../panel/locale-zz-gitea.js"></script>
+<script src="../panel/locale-zz-mail.js"></script>
+<script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
+<script src="../panel/locale-zz-hermes.js"></script>
 <script src="../panel/locale-zz-spectrum-source.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
 <script src="../panel/locale-zz-ghnotes.js"></script>
 <script src="../panel/locale-zz-phoneapps.js"></script>
+<script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
 <script src="../panel/locale-zz-microphone-mute.js"></script>
+<script src="../panel/locale-zz-discord-bar.js"></script>
 <script src="../panel/locale-zz-pet.js"></script>
 <script src="../panel/locale-zz-spotify.js"></script>
 <script src="../panel/locale-zz-phone-oled.js"></script>
 <script src="../panel/locale-zz-screen-camera.js"></script>
 <script src="../panel/locale-zz-customfont.js"></script>
+<script src="../panel/locale-zz-tab-camera.js"></script>
+<script src="../panel/locale-zz-phone-access.js"></script>
+<script src="../panel/locale-zz-lan-extra-hosts.js"></script>
+<script src="../panel/locale-zz-stack-attention.js"></script>
+<script src="../panel/locale-zz-high-risk-tap.js"></script>
+<script src="../panel/locale-zz-media-artwork.js"></script>
+<script src="../panel/locale-zz-media-source.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
+<script src="../panel/icons.js"></script>
 <script>
 'use strict';
 // Declared before any other top-level statement runs: when the saved stage is "live", setStage() below calls
@@ -1665,7 +1814,7 @@ const ICONS = {
 const icon = (name, cls = '') => {
   const resolved = Object.hasOwn(ICONS, name) ? name : 'circle-dot';
   const t = document.createElement('template');
-  t.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico${cls ? ' ' + cls : ''}" aria-hidden="true">${ICONS[resolved]}</svg>`;
+  t.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${window.PhoneBoxIconViewBox(resolved)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico${cls ? ' ' + cls : ''}" aria-hidden="true">${ICONS[resolved]}</svg>`;
   const s = t.content.firstElementChild;
   s.dataset.icon = resolved;
   return s;
@@ -1683,8 +1832,9 @@ const rich = (text) => {
   EMOJI_RE.lastIndex = 0;
   while ((m = EMOJI_RE.exec(s))) {
     if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(icon(EMOJI_ICON[m[1]], 'm'));
     last = m.index + m[0].length;
+    // Add text spacing only when something follows the icon.
+    frag.append(icon(EMOJI_ICON[m[1]], s.slice(last).trim() ? 'm' : ''));
   }
   if (last < s.length) frag.append(s.slice(last));
   return frag;
@@ -1763,12 +1913,15 @@ function setPath(o, p, v) {
   for (const k of ks.slice(0, -1)) a = a[k] ??= {};
   a[ks.at(-1)] = v;
 }
+// true while Disconnect or Allow waits for the agent: Revert is held off meanwhile, so it cannot put back a block list
+// that the agent has already changed (a later Save would then undo the Disconnect)
+let phoneActionPending = false;
 function changed() {
   const page = cfg.pages?.[selPage];
   if (page) fitLandscapeFallbacks(page);
   const dirty = JSON.stringify(cfg) !== saved;
   $('save').disabled = !dirty;
-  $('revert').disabled = !dirty && !picsBefore.size;
+  $('revert').disabled = phoneActionPending || (!dirty && !picsBefore.size);
   $('hdr').classList.toggle('is-dirty', dirty);
   $('json').value = JSON.stringify(cfg, null, 2);
   refreshIndexStatus();
@@ -1913,7 +2066,7 @@ const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
 // The providers ticked when nothing is saved yet. Ollama and OpenCode are known but not among them: Ollama needs an API key,
 // and OpenCode needs an active session, so they are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'zai', 'minimax', 'commandcode', 'cline'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -1969,14 +2122,15 @@ function getStackItems(w, o) {
         id: String(item.id || `card-${index}`),
         type: String(item.type || '').trim(),
         enabled: item.enabled !== false && item.active !== false,
-        options: item.options || {}
+        options: item.options || {},
+        ...(item.attentionOnly === true ? { attentionOnly: true } : {})
       };
     }
     const str = String(item).trim();
     if (str.startsWith('{') && str.endsWith('}')) {
       try {
         const obj = JSON.parse(str);
-        if (obj.type) return { id: String(obj.id || `card-${index}`), type: String(obj.type).trim(), enabled: obj.enabled !== false && obj.active !== false, options: obj.options || {} };
+        if (obj.type) return { id: String(obj.id || `card-${index}`), type: String(obj.type).trim(), enabled: obj.enabled !== false && obj.active !== false, options: obj.options || {}, ...(obj.attentionOnly === true ? { attentionOnly: true } : {}) };
       } catch (_) {}
     }
     return { id: `card-${index}`, type: str, enabled: true, options: {} };
@@ -2302,6 +2456,15 @@ function sendPreview() {
     const shown = pagePics.get(page.id)?.shown;
     if (shown) page.pictureRev = shown; else delete page.pictureRev;
   }
+  // and each key's picture the same way (the agent adds iconRev and iconUpload for the phone): without them the
+  // preview's keys keep their emoji while the phone shows the picture. A key added since the last save has none yet.
+  // none yet, stale after an upload, or a failed one due for another try: the answer sends the preview again
+  if (deckUploadsRetry && Date.now() >= deckUploadsRetry) deckUploads = null;
+  if (!deckUploads) deckUploadsKnown();
+  for (const s of config.shortcuts || []) {
+    const pic = deckIcons?.get(s.id);
+    if (pic?.rev != null) { s.iconRev = pic.rev; s.iconUpload = pic.upload; }
+  }
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
   if (appearancePreviewFrame && appearancePreviewReady)
@@ -2466,42 +2629,66 @@ function renderCanvas(plan = null) {
   })] : []));
 }
 
+let layoutDragPointer = null;
 function startDrag(e, w, i, mode) {
+  if (e.button || !e.isPrimary || layoutDragPointer !== null) return;
   e.preventDefault();
-  const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type);
+  const canvas = $('canvas'), p = curPage(), d = widgetDef(w.type), screen = editorScreen();
   if (selWidget !== i) { selWidget = i; renderInspector(); }
   canvas.querySelectorAll('.wb').forEach((b) => b.classList.toggle('sel', b.dataset.i === String(i)));
-  // Upright on the automatic layout a click only selects. Once the pointer really moves, the canvas shows the places
-  // the page's own layout would start from (uprightPlan); they become the page's own only when the widget has
-  // actually been moved or resized, and the automatic layout comes back when it was not.
-  let plan = uprightOn() && !ownUpright(p) ? uprightPlan(p) : null;
+  // A drag can preview the planned upright layout without saving it until the drop.
+  const plan = screen.upright && !ownUpright(p) ? uprightPlan(p) : null;
+  const position = (widget) => plan ? plan.get(widget) : place(widget);
   const sx = e.clientX, sy = e.clientY, r0 = canvas.getBoundingClientRect();
-  // half a cell of the grid drawn now counts as a real move
-  const slopX = r0.width / (+canvas.dataset.cols || gridCols()) / 2, slopY = r0.height / (+canvas.dataset.rows || gridRows()) / 2;
-  let at, cols, rows, cw, ch, s, el, started = !plan, moved = false, converted = false, stuck = false;
+  const slopX = r0.width / (+canvas.dataset.cols || screen.cols) / 2;
+  const slopY = r0.height / (+canvas.dataset.rows || screen.rows) / 2;
+  const { cols, rows } = screen;
+  let at, s, next, el, cw, ch, swap, started = !plan;
   const begin = () => {
     if (plan) renderCanvas(plan);
-    at = plan ? plan.get(w) : place(w);
+    at = position(w);
     if (!at) return false;
     const r = canvas.getBoundingClientRect();
-    cols = gridCols(); rows = gridRows(); cw = r.width / cols; ch = r.height / rows; s = { ...at };
-    el = canvas.querySelector(`.wb[data-i="${i}"]`);
+    cw = r.width / cols; ch = r.height / rows;
+    s = { x: at.x, y: at.y, w: at.w, h: at.h };
+    next = s;
+    el = canvas.querySelector('.wb[data-i="' + i + '"]');
     return true;
   };
   if (!plan && !begin()) return;
+
+  const onThisLayout = () => curPage() === p && editorScreen() === screen && (!el || el.isConnected);
+  const swapAt = (ev) => {
+    if (mode !== 'move' || s.x + s.w > cols || s.y + s.h > rows) return null;
+    const tile = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.wb');
+    if (tile?.parentElement !== canvas || tile === el) return null;
+    const other = p.widgets[Number(tile.dataset.i)], dest = position(other);
+    if (!dest || dest.w !== s.w || dest.h !== s.h || dest.x + dest.w > cols || dest.y + dest.h > rows) return null;
+    const remaining = (widget) => widget === w || widget === other ? null : position(widget);
+    if (overlaps(p, null, s.x, s.y, s.w, s.h, remaining) ||
+        overlaps(p, null, dest.x, dest.y, dest.w, dest.h, remaining)) return null;
+    return { tile, dest };
+  };
+  const showSwap = (target) => {
+    if (swap?.tile !== target?.tile) {
+      swap?.tile.classList.remove('swap-target');
+      target?.tile.classList.add('swap-target');
+    }
+    swap = target;
+  };
   const onMove = (ev) => {
-    if (stuck) return;
+    if (ev.pointerId !== e.pointerId || !onThisLayout()) return;
     if (!started) {
       if (Math.abs(ev.clientX - sx) < slopX && Math.abs(ev.clientY - sy) < slopY) return;
       started = true;
-      // a widget that would be left off the page's own layout cannot be dragged there; it is listed under the canvas
-      if (!begin()) { stuck = true; return; }
+      begin();
     }
+    if (!s) return; // this widget has no place on the planned upright layout
     const dx = Math.round((ev.clientX - sx) / cw), dy = Math.round((ev.clientY - sy) / ch);
+    showSwap(dx || dy ? swapAt(ev) : null);
+    if (swap) return;
     let { x, y, w: ww, h: hh } = s;
-    // Only clamp the axis the pointer moved. A widget that runs onto rows this view does not show is drawn clipped,
-    // and its saved place there belongs to a taller screen: it does not move or resize vertically here, because
-    // clamping it to the visible rows would quietly move or shorten it on the tablet.
+    // A widget that runs onto hidden tablet rows can still move or resize horizontally.
     const clipped = s.y + s.h > rows;
     if (mode === 'move') {
       if (dx) x = Math.max(0, Math.min(cols - ww, s.x + dx));
@@ -2510,23 +2697,42 @@ function startDrag(e, w, i, mode) {
       if (dx) ww = Math.max(Math.min(d.minW, cols), Math.min(cols - s.x, s.w + dx));
       if (dy && !clipped) hh = Math.max(Math.min(d.minH, rows), Math.min(rows - s.y, s.h + dy));
     }
-    const start = plan, at2 = start ? (o) => start.get(o) || null : place;
-    if ((x !== at.x || y !== at.y || ww !== at.w || hh !== at.h) && !overlaps(p, w, x, y, ww, hh, at2)) {
-      // the first real change upright makes the places shown the page's own layout
-      if (plan) { applyUpright(p, plan); plan = null; converted = true; }
-      Object.assign(at, { x, y, w: ww, h: hh });
-      el.style.gridArea = `${y + 1} / ${x + 1} / span ${Math.max(1, Math.min(hh, rows - y))} / span ${Math.max(1, Math.min(ww, cols - x))}`;
-      moved = true;
+    if ((x !== next.x || y !== next.y || ww !== next.w || hh !== next.h) && !overlaps(p, w, x, y, ww, hh, position)) {
+      next = { x, y, w: ww, h: hh };
+      el.style.gridArea = (y + 1) + ' / ' + (x + 1) + ' / span ' + Math.min(hh, rows - y) + ' / span ' + Math.min(ww, cols - x);
     }
   };
-  const onUp = () => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    if (moved) { changed(); if (converted) renderCanvas(); renderInspector(); }
-    else if (started && plan) renderCanvas(); // nothing changed: back to the automatic layout
+  const finish = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    canvas.removeEventListener('pointermove', onMove);
+    canvas.removeEventListener('pointerup', finish);
+    canvas.removeEventListener('pointercancel', finish);
+    canvas.removeEventListener('lostpointercapture', finish);
+    layoutDragPointer = null;
+    const active = onThisLayout();
+    const target = active && ev.type === 'pointerup' && swap && swapAt(ev);
+    showSwap(null);
+    if (!active) return;
+    const moved = next && (next.x !== s.x || next.y !== s.y || next.w !== s.w || next.h !== s.h);
+    const save = ev.type === 'pointerup' && (target || moved);
+    if (save) {
+      if (plan) applyUpright(p, plan);
+      if (target) {
+        const { x, y } = target.dest;
+        Object.assign(target.dest, { x: s.x, y: s.y });
+        Object.assign(at, { x, y });
+      } else Object.assign(at, next);
+      changed();
+    }
+    if (moved || target || (plan && started)) renderCanvas();
+    if (save) renderInspector();
   };
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
+  canvas.setPointerCapture(e.pointerId);
+  layoutDragPointer = e.pointerId;
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', finish);
+  canvas.addEventListener('pointercancel', finish);
+  canvas.addEventListener('lostpointercapture', finish);
 }
 
 let palQuery = '';
@@ -2631,11 +2837,17 @@ function renderInspector() {
             num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))])))
 }
 
+/** Card types that can ask a Smart Stack for attention (#1491). */
+const STACK_ATTENTION_TYPES = ['html'];
+// only a Custom HTML card with its own HTML can ask for attention today (phonebox.attention, #1491): a web page by
+// address gets no window.phonebox
+const stackCardCanAsk = (item) => STACK_ATTENTION_TYPES.includes(item.type) && !/^https?:\/\/[^\s]+$/i.test(String(item.options?.url || '').trim());
 function renderStackWidgetsOption(w, o) {
   const items = getStackItems(w, o);
   // typing in a child's option must not rebuild the inspector: the field would lose its focus after one character
   const save = (rerender = true) => {
-    setWOpt(w, o.key, items.map((it) => ({ id: it.id, type: it.type, enabled: it.enabled !== false, options: it.options || {} })));
+    setWOpt(w, o.key, items.map((it) => ({ id: it.id, type: it.type, enabled: it.enabled !== false, options: it.options || {},
+      ...(it.attentionOnly === true ? { attentionOnly: true } : {}) })));
     if (rerender) renderInspector();
   };
 
@@ -2744,11 +2956,29 @@ function renderStackWidgetsOption(w, o) {
     if (isOpen) {
       const subW = { type: item.type, options: item.options || {} };
       const subOptions = (d.options || []).filter((opt) => opt.key !== 'widgets');
+      // shown only while the card can ask: it hides at once when the card gets a web address
+      const attentionRows = STACK_ATTENTION_TYPES.includes(item.type) ? [
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', class: 'stack-attention-only', checked: item.attentionOnly === true,
+            onchange: (e) => { if (e.target.checked) item.attentionOnly = true; else delete item.attentionOnly; save(false); } }),
+          h('span', {}, tc('Only when it asks for attention'))),
+        h('p', { class: 'hint', style: { margin: '2px 0 8px', fontSize: '12px' } },
+          tc('Shown only while its page asks with phonebox.attention(true).')),
+      ] : [];
+      const syncAttentionRows = () => {
+        const can = stackCardCanAsk(item);
+        if (!can) delete item.attentionOnly;
+        for (const el of attentionRows) el.hidden = !can;
+        const box = attentionRows[0]?.querySelector('input');
+        if (box) box.checked = item.attentionOnly === true;
+      };
+      syncAttentionRows();
       const configBox = h('div', { class: 'stack-sub-config' },
         h('div', { class: 'stack-sub-header' },
           h('span', { style: { fontWeight: '600', fontSize: '12px', color: 'var(--accent)' } }, icon('settings', 'm'), rich(`${d.icon} ` + tcv('{name} settings', { name: tc(d.name) }))),
           h('button', { type: 'button', class: 'stack-btn-sm', title: t('panel.close'), onclick: (e) => { e.stopPropagation(); activeStackSubIdx = -1; renderInspector(); } }, icon('x'))
         ),
+        ...attentionRows,
         ...(subOptions.length > 0
           ? subOptions.filter((subO) => optionShown(subW, d, subO)).flatMap((subO) => [
               ...(subO.section ? [h('h4', { class: 'opt-section' }, subO.section)] : []),
@@ -2756,6 +2986,8 @@ function renderStackWidgetsOption(w, o) {
                 item.options = item.options || {};
                 if (val === undefined) delete item.options[key]; // e.g. Follow my AI providers: the card keeps no list
                 else item.options[key] = val;
+                // a card that turned into a web page by address can no longer ask: it must not stay hidden for good
+                syncAttentionRows();
                 save(false);
               }),
             ])
@@ -3007,7 +3239,7 @@ function optionField(w, o, onValChange) {
     case 'camera':
       return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, t('s.camera.pick')),
         ...(cfg.cameras?.sources || []).map((c) => h('option', { value: c.id, selected: c.id === v },
-          c.name || (c.kind === 'desktop' ? t('s.camera.screenName') : (c.url || '').replace(/\/\/[^/@]*@/, '//'))))));
+          c.name || (c.kind === 'desktop' ? t('s.camera.screenName') : c.kind === 'tab' ? t('s.camera.tabName') : (c.url || '').replace(/\/\/[^/@]*@/, '//'))))));
     case 'shortcut':
       return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, t('s.js.firstShortcut')),
         ...cfg.shortcuts.map((s) => h('option', { value: s.id, selected: s.id === v }, plain(`${s.icon} ${s.label}`) || s.id))),
@@ -3369,11 +3601,93 @@ async function loadPhones(renderList = true) {
 setInterval(() => {
   if (stageMode === 'live' || appearancePreviewFrame?.parentElement?.hidden === false) loadPhones(false);
 }, 5000);
+async function setPhoneBlocked(id, blocked, btn) {
+  // Disconnect rotates the shared Wi-Fi key, so every other phone on Wi-Fi has to pair again
+  if (blocked && !confirm(t('s.phones.disconnectConfirm'))) return;
+  if (phoneActionPending) return;
+  phoneActionPending = true;
+  $('revert').disabled = true;
+  if (btn) btn.disabled = true;
+  // in the queue that Save, Revert and the picture changes share: a Save's reload of the settings that finished after
+  // this action would put the old Wi-Fi key and block list back on the page under the new version
+  await queuePicture(() => phoneAccessAction(id, blocked, btn));
+}
+async function phoneAccessAction(id, blocked, btn) {
+  try {
+    const headers = {};
+    if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+    const res = await fetch(`/api/phones/${encodeURIComponent(id)}/${blocked ? 'disconnect' : 'allow'}`, { method: 'POST', headers });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 409) {
+      toast(j.error || t('s.js.saveFirst'), true);
+      return;
+    }
+    if (!res.ok) { toast(j.error || t('s.phones.actionFailed'), true); return; }
+    if (blocked) {
+      // Disconnect rotated the shared Wi-Fi key: take on the new version only with the new key, so a later Save
+      // cannot write the old key back. If the key can't be read, reload the settings instead.
+      let token = null;
+      try {
+        const fresh = await fetch('/api/settings');
+        if (fresh.ok) token = (await fresh.json())?.lan?.token || null;
+      } catch (_) {}
+      if (!token) {
+        toast(t(j.warning ? 's.phones.usbBlockNotSaved' : 's.phones.disconnected'), !!j.warning);
+        await load({ keepView: true });
+        await loadPhones();
+        return;
+      }
+      cfg.lan = { ...(cfg.lan || {}), token };
+    }
+    if (j.version) cfgVersion = j.version;
+    cfg.blockedPhoneIds = Array.isArray(j.blockedPhoneIds) ? j.blockedPhoneIds : [];
+    if (blocked && Array.isArray(cfg.phones)) cfg.phones = cfg.phones.filter((x) => x.id !== id);
+    try {
+      const s = JSON.parse(saved);
+      s.blockedPhoneIds = cfg.blockedPhoneIds;
+      if (blocked && Array.isArray(s.phones)) s.phones = s.phones.filter((x) => x.id !== id);
+      if (blocked && cfg.lan?.token) s.lan = { ...(s.lan || {}), token: cfg.lan.token };
+      saved = JSON.stringify(s);
+    } catch (_) {}
+    changed();
+    await loadPhones();
+    loadInfo();
+    if (j.warning) toast(t('s.phones.usbBlockNotSaved'), true);
+    else toast(t(blocked ? 's.phones.disconnected' : 's.phones.allowed'));
+  } catch (_) {
+    toast(t('s.phones.actionFailed'), true);
+  } finally {
+    phoneActionPending = false;
+    if (btn) btn.disabled = false;
+    changed();
+  }
+}
+
+function renderBlockedPhones() {
+  const blocked = cfg.blockedPhoneIds || [];
+  const box = $('blockedPhoneList');
+  if (!box) return;
+  if (!blocked.length) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren(
+    h('div', { class: 'field' },
+      h('label', {}, t('s.phones.blockedTitle')),
+      h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+        ...blocked.map((id) => h('span', { class: 'row', style: { gap: '6px', padding: '4px 8px', border: '1px solid var(--border)', borderRadius: '8px' } },
+          h('code', { style: { fontSize: '12px' } }, id),
+          h('button', { type: 'button', class: 'btn sm', onclick: (e) => setPhoneBlocked(id, false, e.currentTarget) }, t('s.phones.allow'))))),
+      h('span', { class: 'hint' }, t('s.phones.blockedHint'))));
+}
+
 function renderPhones() {
   cfg.phones ??= [];
   const ago = (ms) => { if (!ms) return tc('not seen since the agent started'); const s = (Date.now() - ms) / 1000; return s < 15 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
   const list = phonesSeen.length ? phonesSeen : [];
-  if (!list.length) { $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty'))); return; }
+  if (!list.length) {
+    $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty')));
+    renderBlockedPhones();
+    return;
+  }
   const entry = (id) => { let e = cfg.phones.find((x) => x.id === id); if (!e) { e = { id, name: '', pages: null, homePage: null, idleDimMin: null, pixelShift: null }; cfg.phones.push(e); } return e; };
   $('phoneList').replaceChildren(...list.map((ph, idx) => {
     const conf = cfg.phones.find((x) => x.id === ph.id);
@@ -3384,7 +3698,8 @@ function renderPhones() {
     return h('div', { class: 'phone-row' },
       h('div', { class: 'row' },
         h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
-        h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`)),
+        h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`),
+        h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setPhoneBlocked(ph.id, true, e.currentTarget) }, t('s.phones.disconnect'))),
       ph.webviewProblem ? h('p', { class: 'hint', style: { margin: '6px 0 0', color: 'var(--warn)' } }, icon('warn', 'm'), ph.webviewProblem) : null,
       h('label', { class: 'check', style: { marginTop: '8px' } },
         h('input', { type: 'checkbox', checked: all, onchange: (e) => { entry(ph.id).pages = e.target.checked ? null : cfg.pages.map((p) => p.id).filter(Boolean); changed(); renderPhones(); } }),
@@ -3436,6 +3751,7 @@ function renderPhones() {
             h('option', { value: 'true', selected: conf?.pixelShift === true }, t('s.phones.on')),
             h('option', { value: 'false', selected: conf?.pixelShift === false }, t('s.phones.off'))))));
   }));
+  renderBlockedPhones();
 }
 
 // ---------------------------------------------------------------- import / export
@@ -3520,7 +3836,7 @@ $('installApp').onclick = async () => {
 };
 // Settings › Phone connection › Wi-Fi ADB (#1213): pair with Wireless debugging, or connect adb to it. The agent answers
 // with a kind of error, never adb's own text; the fields stay disabled until it answers (it runs one adb at a time).
-const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed'];
+const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed', 'identityMismatch', 'saveFailed'];
 async function wifiAdb(pair) {
   const controls = [...$('wifiAdb').querySelectorAll('input, button')];
   if (controls.some((c) => c.disabled)) return;
@@ -3533,11 +3849,12 @@ async function wifiAdb(pair) {
   status.textContent = t('s.conn.wifiWorking');
   try {
     const response = await fetch('/api/adb/wifi/' + (pair ? 'pair' : 'connect'), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, code }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pair ? { address, code } : { address, remember: $('wifiAdbRemember').checked }),
     });
     const answer = await response.json().catch(() => ({}));
     if (response.ok) {
-      status.textContent = t(pair ? 's.conn.wifiPaired' : 's.conn.wifiConnected');
+      // one message for each case: remembered (asked to, or known before) or not
+      status.textContent = t(pair ? 's.conn.wifiPaired' : answer.remembered ? 's.conn.wifiConnected' : 's.conn.wifiConnectedOnly');
       // the connection address has the same IP and another port: start it off with the IP
       const next = $('wifiAdbAddress');
       if (pair && !next.value.trim()) next.value = address.replace(/\d+$/, '');
@@ -3550,6 +3867,57 @@ async function wifiAdb(pair) {
     status.textContent = t('s.phoneMic.setupFailed'); // "Could not reach the agent."
   } finally {
     controls.forEach((c) => { c.disabled = false; });
+  }
+}
+// The remembered phones and how their automatic reconnect is doing (from /api/info). Each row: name, status, how it is
+// connected, its own switch, its USB / Wi-Fi choice, Disconnect and Forget. Built with text nodes only.
+const WIFI_ADB_STATES = ['connected', 'off', 'discovering', 'connecting', 'reconnecting', 'authFailed', 'identityMismatch'];
+async function wifiAdbPhoneAction(action, body) {
+  // the line shows this action's result: an earlier one's error is gone as soon as another action starts
+  const status = $('wifiAdbStatus');
+  status.textContent = '';
+  try {
+    const r = await fetch('/api/adb/wifi/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.ok) status.textContent = '';
+    else {
+      const j = await r.json().catch(() => ({}));
+      status.textContent = t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(j.errorKind) ? j.errorKind : 'connectFailed'));
+    }
+  } catch { status.textContent = t('s.phoneMic.setupFailed'); }
+  loadInfo();
+}
+function renderWifiAdbPhones(info) {
+  const box = $('wifiAdbPhones');
+  if (box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // an open choice is not rebuilt under the user
+  const phones = info?.phones || [];
+  // which control had focus (its phone and its role), so a rebuild after an action or a refresh puts it back there
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  const keep = focused?.dataset.hw ? { hw: focused.dataset.hw, role: focused.dataset.role } : null;
+  if (!phones.length) { box.replaceChildren(h('p', { class: 'hint' }, t('s.conn.wifiNone'))); return; }
+  box.replaceChildren(...phones.map((p) => {
+    const state = WIFI_ADB_STATES.includes(p.state) ? p.state : 'off';
+    let status = t('s.conn.wifiState.' + state) + (p.via ? ' · ' + p.via : '');
+    if (p.retryInSeconds > 0) status += ' · ' + t('s.conn.wifiRetry', { n: p.retryInSeconds });
+    const pill = h('span', { class: 'pill' + (state === 'connected' ? ' on' : '') }, h('i'), h('span', {}, status));
+    const toggle = h('input', { type: 'checkbox', checked: !!p.autoConnect, 'aria-label': t('s.conn.wifiPhoneAuto'), 'data-hw': p.hwSerial, 'data-role': 'auto' });
+    toggle.onchange = () => wifiAdbPhoneAction('phone', { hwSerial: p.hwSerial, autoConnect: toggle.checked });
+    const prefer = h('select', { 'aria-label': p.name || p.hwSerial, 'data-hw': p.hwSerial, 'data-role': 'prefer' },
+      ...['auto', 'usb', 'wifi'].map((v) => h('option', { value: v, selected: p.prefer === v }, t('s.conn.wifiPrefer.' + v))));
+    prefer.onchange = () => wifiAdbPhoneAction('phone', { hwSerial: p.hwSerial, prefer: prefer.value });
+    // pressable again while adb still holds the Wi-Fi connection (a Disconnect adb didn't answer)
+    const stillOnWifi = state === 'connected' && p.via === 'Wi-Fi';
+    const disconnect = h('button', { class: 'btn sm', type: 'button', disabled: !!p.suppressed && !stillOnWifi, 'data-hw': p.hwSerial, 'data-role': 'disconnect' }, t('s.conn.wifiDisconnect'));
+    disconnect.onclick = () => wifiAdbPhoneAction('disconnect', { hwSerial: p.hwSerial });
+    const forget = h('button', { class: 'btn sm', type: 'button', 'data-hw': p.hwSerial, 'data-role': 'forget' }, t('s.conn.wifiForget'));
+    forget.onclick = () => wifiAdbPhoneAction('forget', { hwSerial: p.hwSerial });
+    return h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap;margin:6px 0' },
+      h('b', {}, p.name || p.hwSerial), h('span', { class: 'hint' }, p.hwSerial + ' · ' + p.endpoint), pill,
+      h('span', { class: 'row', style: 'gap:6px;font-size:13px' }, h('label', { class: 'switch' }, toggle, h('span')), h('span', {}, t('s.conn.wifiPhoneAuto'))),
+      prefer, disconnect, forget);
+  }));
+  if (keep) {
+    const again = [...box.querySelectorAll('[data-hw]')].find((el) => el.dataset.hw === keep.hw && el.dataset.role === keep.role);
+    if (again && !again.disabled) again.focus();
   }
 }
 $('wifiAdbPair').onclick = () => wifiAdb(true);
@@ -3610,11 +3978,11 @@ $('photosImmichLoad').onclick = async () => {
   finally { clearTimeout(timer); }
 };
 $('haTest').onclick = async () => {
-  $('haState').textContent = 'checking…';
+  $('haState').textContent = t('s.ha.checking');
   try {
     const r = await (await fetch('/api/ha/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.homeAssistant || {}) })).json();
     $('haState').textContent = r.result;
-  } catch (_) { $('haState').textContent = 'Could not check'; }
+  } catch (_) { $('haState').textContent = t('s.ha.checkFailed'); }
 };
 // MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
 // without one keeps the stored one. "Remove" sends an empty one.
@@ -3784,6 +4152,23 @@ for (const [field, flag, id] of [['key', 'keySet', 'trelloKey'], ['token', 'toke
     cfg.trello[field] = ''; $(id).value = ''; renderTrello(); changed();
   };
 }
+// Gitea: the access token is write-only like the Slack token ("tokenSet" instead); "Remove" sends an empty one
+function renderGitea() {
+  const saved = !!cfg.gitea.tokenSet && cfg.gitea.token !== '';
+  $('giteaHost').value = typeof cfg.gitea.host === 'string' ? cfg.gitea.host : '';
+  $('giteaToken').value = typeof cfg.gitea.token === 'string' ? cfg.gitea.token : '';
+  $('giteaToken').placeholder = saved ? '••••••••' : '';
+  $('giteaTokenRemove').hidden = !saved;
+}
+$('giteaHost').oninput = () => { cfg.gitea.host = $('giteaHost').value; changed(); };
+$('giteaToken').oninput = () => {
+  if ($('giteaToken').value) cfg.gitea.token = $('giteaToken').value;
+  // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
+  else if (cfg.gitea.tokenSet && cfg.gitea.removing) cfg.gitea.token = '';
+  else delete cfg.gitea.token;
+  changed();
+};
+$('giteaTokenRemove').onclick = () => { markRemoving(cfg.gitea); cfg.gitea.token = ''; $('giteaToken').value = ''; renderGitea(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -3803,6 +4188,35 @@ $('ollamaKey').oninput = () => {
   changed();
 };
 $('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
+// Z.ai: the API key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
+function renderZaiKey() {
+  const saved = !!cfg.zai.apiKeySet && cfg.zai.apiKey !== '';
+  $('zaiKey').value = typeof cfg.zai.apiKey === 'string' ? cfg.zai.apiKey : '';
+  $('zaiKey').placeholder = saved ? '••••••••' : '';
+  $('zaiKeyRemove').hidden = !saved;
+}
+$('zaiKey').oninput = () => {
+  if ($('zaiKey').value) cfg.zai.apiKey = $('zaiKey').value;
+  else if (cfg.zai.apiKeySet && cfg.zai.removing) cfg.zai.apiKey = '';
+  else delete cfg.zai.apiKey;
+  changed();
+};
+$('zaiKeyRemove').onclick = () => { markRemoving(cfg.zai); cfg.zai.apiKey = ''; $('zaiKey').value = ''; renderZaiKey(); changed(); };
+// MiniMax: the subscription key is write-only like the Ollama one ("apiKeySet" instead); "Remove" sends an empty one
+function renderMinimaxKey() {
+  const saved = !!cfg.minimax.apiKeySet && cfg.minimax.apiKey !== '';
+  $('minimaxKey').value = typeof cfg.minimax.apiKey === 'string' ? cfg.minimax.apiKey : '';
+  $('minimaxKey').placeholder = saved ? '••••••••' : '';
+  $('minimaxKeyRemove').hidden = !saved;
+}
+$('minimaxKey').oninput = () => {
+  if ($('minimaxKey').value) cfg.minimax.apiKey = $('minimaxKey').value;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.minimax.apiKeySet && cfg.minimax.removing) cfg.minimax.apiKey = '';
+  else delete cfg.minimax.apiKey;
+  changed();
+};
+$('minimaxKeyRemove').onclick = () => { markRemoving(cfg.minimax); cfg.minimax.apiKey = ''; $('minimaxKey').value = ''; renderMinimaxKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -3814,6 +4228,79 @@ async function renderSlackScopes() {
 setInterval(renderSlackScopes, 10000);
 // Klipper printers: one row per printer. The API key is write-only like the MQTT password ("apiKeySet" instead); Test asks
 // Moonraker's /server/info once, at the address typed in the row
+// Mail accounts: one row per account, as the Klipper printers. The password is write-only ("passwordSet" instead); Test
+// signs in once with the account typed in the row and counts its folders
+const MAIL_MAX = 4;
+// the agent keeps a saved password only for the server, port, STARTTLS and user name it was saved with
+// as the agent reads them: a port left out of the JSON is 993 (0 is the STARTTLS or TLS default), an IPv6 host without
+// its brackets
+const mailPort = (a) => (a.port == null ? 993 : Number(a.port) || (a.startTls ? 143 : 993));
+const mailHost = (a) => String(a.host ?? '').trim().replace(/^\[(.*)\]$/, '$1').toLowerCase();
+const mailId = (a) => JSON.stringify([mailHost(a), mailPort(a), !!a.startTls, String(a.username ?? '').trim()]);
+// the connections that have a saved password, as the agent last sent them: taken in load() before the first render, apart
+// from the dirty-check baseline, and kept across Apply JSON and Revert (which make the form's rows anew)
+let mailSaved = new Set();
+const mailSavedIds = () => mailSaved;
+const takeMailSaved = (c) => { mailSaved = new Set((c?.mail?.accounts || []).filter((s) => s?.passwordSet).map(mailId)); };
+const mailError = (kind) => t('w.mail.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'tls', 'folder'].includes(kind) ? kind : 'other'));
+function renderMail() {
+  const rows = cfg.mail.accounts ??= [];
+  $('mailAccounts').replaceChildren(...rows.map((a, i) => {
+    let testRun = 0;
+    // a saved password is kept only while the connection is one it was saved with: otherwise it has to be typed again
+    const kept = () => !!a.passwordSet && a.password !== '' && mailSavedIds().has(mailId(a));
+    const showKept = () => {
+      password.placeholder = kept() ? '••••••••' : t('s.mail.password');
+      if (removePassword) removePassword.hidden = !kept();
+      retype.hidden = !(a.passwordSet && a.password !== '' && !kept() && !a.password);
+    };
+    const edited = () => { testRun++; state.textContent = ''; showKept(); };
+    // drop: characters the field cannot hold (a name's "," and "|" separate names in a widget's and a rule's list)
+    const text = (key, label, flex, max, drop) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
+      oninput: (e) => { if (drop && drop.test(e.target.value)) e.target.value = e.target.value.replace(drop, ''); a[key] = e.target.value; edited(); changed(); } });
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: a.port ?? 993, placeholder: '993', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { a.port = Number(e.target.value) || (a.startTls ? 143 : 993); edited(); changed(); } });
+    const startTls = h('label', { class: 'row', style: { gap: '6px', alignItems: 'center' } },
+      h('input', { type: 'checkbox', checked: !!a.startTls, onchange: (e) => { a.startTls = e.target.checked; if (e.target.checked && (a.port ?? 993) === 993) { a.port = 143; port.value = 143; } else if (!e.target.checked && a.port === 143) { a.port = 993; port.value = 993; } edited(); changed(); } }),
+      h('span', {}, t('s.mail.startTls')));
+    // the saved password is never sent back: left out, the agent keeps it; "" (Remove the saved password) removes it
+    const saved = !!a.passwordSet && a.password !== '';
+    if (a.passwordSet && a.password === '') markRemoving(a);
+    const password = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 256, value: typeof a.password === 'string' ? a.password : '',
+      placeholder: saved ? '••••••••' : t('s.mail.password'), 'aria-label': t('s.mail.password'), style: { flex: '1 1 160px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) a.password = e.target.value; else if (a.passwordSet && a.removing) a.password = ''; else delete a.password; edited(); changed(); } });
+    const removePassword = saved ? h('button', { class: 'btn sm', onclick: () => { markRemoving(a); a.password = ''; renderMail(); changed(); } }, t('s.mail.removePassword')) : null;
+    const state = h('span', { class: 'hint mail-state', role: 'status' });
+    const retype = h('span', { class: 'hint mail-retype', hidden: true }, t('s.mail.retype'));
+    const runTest = async () => {
+      const run = ++testRun; // only the latest test of this row writes its answer
+      state.textContent = t('panel.connecting');
+      let answer;
+      try {
+        const { passwordSet, ...sent } = a; // a typed password goes along; otherwise the agent uses the stored one for this account
+        const r = await (await fetch('/api/mail/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        answer = r.ok ? t('s.mail.testOk', { n: (r.folders || []).reduce((n, f) => n + (f.unread || 0), 0) }) : mailError(r.errorKind);
+      } catch (_) { answer = mailError('other'); }
+      if (run === testRun) state.textContent = answer;
+    };
+    const row = h('div', { class: 'ha-row mail-account' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.mail.name'), '1 1 110px', 40, /[,|]/g), text('host', t('s.mail.host'), '1 1 160px', 253), port,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMail(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } }, text('username', t('s.mail.username'), '1 1 160px', 320), password, text('folders', t('s.mail.folders'), '1 1 160px', 400)),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, startTls, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removePassword, retype, state));
+    showKept();
+    return row;
+  }));
+  $('mailAdd').disabled = rows.length >= MAIL_MAX;
+}
+$('mailAdd').onclick = () => {
+  const rows = cfg.mail.accounts ??= [];
+  if (rows.length >= MAIL_MAX) return;
+  rows.push({ name: '', host: '', port: 993, username: '' });
+  renderMail();
+  $('mailAccounts').querySelector('.mail-account:last-child input')?.focus();
+  changed();
+};
 const KLIPPER_MAX = 4;
 const klipperError = (kind) => t('w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other'));
 const klipperTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
@@ -4011,6 +4498,69 @@ async function renderWebsitesState() {
   } catch (_) {}
 }
 setInterval(renderWebsitesState, 3000);
+// Jellyfin: the key is write-only like the Slack token ("apiKeySet" instead) and the agent keeps it only for the address it
+// was saved for, so the page says when a changed address needs its own. The users are fetched only on request.
+let jellyfinSavedUrl = '';
+let jellyfinUsers = [], jellyfinFor = ''; // the last list, and the address and key it was loaded with (compared in memory only)
+let jellyfinSeq = 0;                      // the newest request: an older answer is dropped
+let jellyfinChosen = 0;                   // counts the choices made in the list, so an answer never reverses a later one
+let jellyfinBusy = 0;                     // the Connect whose "Connecting…" is shown, 0 when none
+const jellyfinConnection = () => JSON.stringify([cfg.jellyfin.url, cfg.jellyfin.apiKey]);
+const jellyfinAddress = (u) => { try { const x = new URL(String(u).trim()); return JSON.stringify([x.origin, x.pathname.replace(/\/+$/, '')]); } catch (_) { return String(u ?? '').trim(); } };
+const jellyfinError = (kind) => t(['config', 'noKey'].includes(kind) ? 's.jellyfin.err.' + kind : 'w.jellyfin.err.'
+  + (['auth', 'notJellyfin', 'notLocal', 'redirect', 'tls'].includes(kind) ? kind : ['dns', 'refused', 'timeout', 'server'].includes(kind) ? 'network' : 'other'));
+function renderJellyfin() {
+  const j = cfg.jellyfin, moved = jellyfinAddress(j.url) !== jellyfinAddress(jellyfinSavedUrl);
+  if (j.apiKey === '') markRemoving(j); // an empty key from Apply JSON is a removal too (with or without apiKeySet), which a typed-then-cleared key keeps
+  const kept = !!j.apiKeySet && j.apiKey !== '';
+  if ($('jellyfinUrl').value.trim() !== (j.url ?? '')) $('jellyfinUrl').value = j.url ?? '';
+  if ($('jellyfinKey').value.trim() !== (j.apiKey ?? '')) $('jellyfinKey').value = j.apiKey ?? '';
+  $('jellyfinKey').placeholder = kept && !moved ? '••••••••' : '';
+  $('jellyfinKeyAgain').hidden = !(kept && moved && !j.apiKey);
+  $('jellyfinKeyRemove').hidden = !kept || moved;
+  if (jellyfinFor !== jellyfinConnection()) { jellyfinUsers = []; jellyfinFor = ''; $('jellyfinState').textContent = ''; }
+  // the chosen user keeps its option even when the last list lacks it (a Revert restores a user that list didn't have)
+  const users = j.userId && !jellyfinUsers.some((u) => u.id === j.userId) ? [...jellyfinUsers, { id: j.userId, name: j.userName || j.userId }] : jellyfinUsers;
+  $('jellyfinUser').replaceChildren(h('option', { value: '' }, t('s.jellyfin.choose')), ...users.map((u) => h('option', { value: u.id }, u.name)));
+  $('jellyfinUser').value = j.userId || '';
+}
+const jellyfinPick = (u) => { cfg.jellyfin.userId = u?.id ?? null; cfg.jellyfin.userName = u?.name ?? null; };
+$('jellyfinUrl').oninput = () => { cfg.jellyfin.url = $('jellyfinUrl').value.trim() || null; jellyfinSeq++; renderJellyfin(); changed(); };
+$('jellyfinKey').oninput = () => {
+  const j = cfg.jellyfin, typed = $('jellyfinKey').value.trim();
+  if (typed) j.apiKey = typed;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (j.removing) j.apiKey = '';
+  else delete j.apiKey;
+  jellyfinSeq++; renderJellyfin(); changed();
+};
+$('jellyfinKeyRemove').onclick = () => { markRemoving(cfg.jellyfin); cfg.jellyfin.apiKey = ''; renderJellyfin(); changed(); };
+$('jellyfinUser').onchange = () => { jellyfinChosen++; const o = $('jellyfinUser').selectedOptions[0]; jellyfinPick(o?.value ? { id: o.value, name: o.textContent } : null); changed(); };
+$('jellyfinConnect').onclick = async () => {
+  const form = cfg, conn = jellyfinConnection(), seq = ++jellyfinSeq, chosen = jellyfinChosen;
+  jellyfinBusy = seq;
+  $('jellyfinState').textContent = t('panel.connecting');
+  let r;
+  try {
+    const { url, apiKey } = cfg.jellyfin; // a typed key goes along; otherwise the agent uses the stored one for this address
+    r = await (await fetch('/api/jellyfin/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, apiKey }) })).json();
+  } catch (_) { r = { ok: false, errorKind: 'other' }; }
+  const mine = jellyfinBusy === seq;
+  if (mine) jellyfinBusy = 0;
+  if (form !== cfg) { if (mine) $('jellyfinState').textContent = ''; return; } // Revert or a reload replaced the form
+  // the address or key changed while it was out: the answer is dropped, and so is its "Connecting…" (unless a newer Connect shows it)
+  if (seq !== jellyfinSeq || conn !== jellyfinConnection()) { if (mine) $('jellyfinState').textContent = ''; return; }
+  if (r.ok) {
+    jellyfinUsers = r.users;
+    jellyfinFor = conn;
+    // a user this server doesn't have can't be read; with one user there is nothing to choose
+    const before = cfg.jellyfin.userId || null;
+    jellyfinPick(r.users.find((u) => u.id === before) || (r.users.length === 1 && chosen === jellyfinChosen ? r.users[0] : null));
+    renderJellyfin();
+    changed();
+  }
+  $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
+};
 
 // Computer time: the recorded apps, longest first; a click adds one to the ignore list (recorded apps go when it is saved)
 let computerTimeApps = null, computerTimeWhy = 'w.loading', computerTimeShown = '', computerTimeAsked = 0; // null: not read, which is not "nothing recorded"
@@ -4478,19 +5028,31 @@ function renderCameras() {
   cfg.cameras.sources ??= [];
   // this computer's screen (#1131) has no address: its row says what it is instead, and has no RTSP transport
   const screen = (c) => c.kind === 'desktop';
+  // a browser tab has no address either: its row opens the page that shares it (the camera must be saved first)
+  const tab = (c) => c.kind === 'tab';
   $('cameraList').replaceChildren(...cfg.cameras.sources.map((c, i) => h('div', { class: 'cal-row cam-row' },
-    h('input', { type: 'text', value: c.name || '', maxlength: '60', placeholder: screen(c) ? t('s.camera.screenName') : t('s.camera.name'), oninput: (e) => { c.name = e.target.value; changed(); } }),
+    h('input', { type: 'text', value: c.name || '', maxlength: '60', placeholder: screen(c) ? t('s.camera.screenName') : tab(c) ? t('s.camera.tabName') : t('s.camera.name'), oninput: (e) => { c.name = e.target.value; changed(); } }),
     screen(c) ? h('span', { class: 'cal-url hint' }, t('s.camera.screenName'))
+    : tab(c) ? h('span', { class: 'cal-url' }, h('button', { class: 'btn sm', onclick: () => window.PhoneBoxDemo
+      // the web demo has no agent to serve the share page
+      ? toast(t('s.camera.shareDemo'))
+      : window.open('/cast?id=' + encodeURIComponent(c.id), '_blank') }, t('s.camera.share')))
       : h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
         oninput: (e) => { c.url = e.target.value.trim(); changed(); } }),
     h('select', { title: 'Pictures a second', onchange: (e) => { c.fps = +e.target.value; changed(); } },
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => h('option', { value: n, selected: (c.fps || 5) === n }, tcv('{n} fps', { n })))),
-    screen(c) ? null : h('select', { title: 'RTSP transport', onchange: (e) => { c.transport = e.target.value; changed(); } },
+    screen(c) || tab(c) ? null : h('select', { title: 'RTSP transport', onchange: (e) => { c.transport = e.target.value; changed(); } },
       ...[['tcp', 'TCP'], ['udp', 'UDP']].map(([v, l]) => h('option', { value: v, selected: (c.transport || 'tcp') === v }, l))),
     h('button', { class: 'btn sm danger', onclick: () => { cfg.cameras.sources.splice(i, 1); renderCameras(); changed(); } }, t('s.js.remove')))));
   // there is one screen
   $('cameraAddScreen').disabled = cfg.cameras.sources.some(screen);
 }
+$('cameraAddTab').onclick = () => {
+  cfg.cameras ??= { ffmpeg: '', sources: [] };
+  cfg.cameras.sources ??= [];
+  cfg.cameras.sources.push({ id: cameraId(), kind: 'tab', name: '', url: '', transport: 'tcp', fps: 5 });
+  renderCameras(); changed();
+};
 $('cameraAddScreen').onclick = () => {
   cfg.cameras ??= { ffmpeg: '', sources: [] };
   cfg.cameras.sources ??= [];
@@ -4568,6 +5130,7 @@ const TRIGGERS = {
   'ping-high': { label: 'the network is slow', value: 'ms (or unreachable)', def: 150 },
   'website-down': { label: 'a website is down', match: 'any site (or: home|blog)' },
   'trello-due': { label: 'a Trello card is due (today or overdue)', match: 'any board (or: work|home)' },
+  'mail-unread': { label: 'there is unread mail', match: 'any account (or: work|home)' },
   always: { label: 'always (use the days and hours below)' },
 };
 const ACTIONS = { goto: 'show the page', notify: 'show a notification', push: 'push a value', shortcut: 'run a shortcut', night: 'show the night screen' };
@@ -4840,6 +5403,12 @@ function renderBridge() {
   $('bridgeCopyCodes').disabled = !on;
   $('bridgeTest').disabled = !on;
 }
+// computer notifications: sub-controls are disabled when the main switch is off
+function renderComputerNotifications() {
+  const on = !!(cfg.computerNotifications && cfg.computerNotifications.enabled);
+  $('computerNotificationsApps').disabled = !on;
+  $('computerNotificationsTitleOnly').disabled = !on;
+}
 // the agent reads the saved settings, so a test of unsaved ones would test the old ones
 async function bridgeTest() {
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveThenTest'), true); return; }
@@ -4938,7 +5507,14 @@ const deckPics = new Map(); // id -> { url } once it arrived, absent while in fl
 // Which shortcuts have an upload, from the agent's own answer (/api/config's iconUpload, the fact the phone's own keys
 // read): a shortcut without one is not asked for at all, so the browser logs no 404 for it on every load, save, Revert
 // and Apply JSON. Kept with the pictures, and dropped with them when the settings are re-read.
-let deckUploads = null; // promise of a Map id -> bool; undefined when the agent could not say, and every card asks
+let deckUploads = null; // promise of a Map id -> { upload, rev }; undefined when the agent could not say, and every card asks
+// The same Map once it arrived, for the live preview, which is sent at once and cannot wait for it. Kept when the list
+// goes stale (an upload changed) until the next answer replaces it, so the preview's keys don't flash back to emoji.
+let deckIcons = null;
+// When a list the agent could not give (an error, a timeout) may be asked for again; 0 while the last one arrived. The
+// preview asks again only after this, so an agent that keeps failing is not asked on every edit.
+let deckUploadsRetry = 0;
+const DECK_UPLOADS_RETRY_MS = 10000;
 function forgetDeckPics() {
   for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
   deckPics.clear();
@@ -4952,14 +5528,23 @@ function forgetDeckPic(id) {
 }
 /** The agent's shortcuts that have an upload, asked for once per settings read. */
 function deckUploadsKnown() {
-  deckUploads ??= fetch('/api/config')
+  if (deckUploads) return deckUploads;
+  deckUploadsRetry = 0;
+  deckUploads = fetch('/api/config')
     .then(async (res) => {
       if (!res.ok) return undefined;
       const j = await res.json().catch(() => null);
       const list = j?.config?.shortcuts;
-      return Array.isArray(list) ? new Map(list.map((x) => [x.id, x.iconUpload === true])) : undefined;
+      return Array.isArray(list) ? new Map(list.map((x) => [x.id, { upload: x.iconUpload === true, rev: x.iconRev ?? null }])) : undefined;
     })
     .catch(() => undefined);
+  const asked = deckUploads; // once per request: every card asks for the list
+  asked.then((icons) => {
+    if (deckUploads !== asked) return; // a newer answer is on its way
+    if (!icons) { deckUploadsRetry = Date.now() + DECK_UPLOADS_RETRY_MS; return; } // kept: the grid asks each card
+    deckIcons = icons;
+    queuePreview();
+  });
   return deckUploads;
 }
 /** Puts a card's uploaded picture in place, and the emoji back when the browser cannot decode what the agent sent: a
@@ -4994,7 +5579,7 @@ function paintDeckIcon(ki, s) {
   // the browser logs it, on every render. An agent that cannot say leaves the grid asking as it did before.
   deckUploadsKnown().then((uploads) => {
     if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
-    if (uploads?.get(s.id) === false) { deckPics.set(s.id, { none: true }); return; }
+    if (uploads?.get(s.id)?.upload === false) { deckPics.set(s.id, { none: true }); return; }
     // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
     return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
       if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
@@ -5894,9 +6479,10 @@ function bindForm() {
     if (p === 'display.language') return;
     const v = getPath(cfg, p);
     if (el.type === 'checkbox') el.checked = !!v;
-    else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines') el.value = (Array.isArray(v) ? v : []).join('\n');
+    else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines' || type === 'extra-hosts') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
+    else if (p === 'display.networkSpeedUnit') el.value = v === 'bits' ? 'bits' : 'bytes';
     else el.value = v ?? (p === 'display.widgetFill' ? 100 : '');
     if (p === 'display.widgetFill') $('widgetFillValue').textContent = el.value + '%';
     el.oninput = el.onchange = () => {
@@ -5905,6 +6491,7 @@ function bindForm() {
       if (type === 'int') val = parseInt(val || '0', 10);
       if (p === 'libreHardwareMonitorPort') val = el.valueAsNumber;
       if (type === 'device-serials' || type === 'lines') val = [...new Set(val.split('\n').map(s => s.trim()).filter(Boolean))];
+      if (type === 'extra-hosts') val = [...new Set(val.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'stock-symbols') val = [...new Set(val.toLowerCase().split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
@@ -5916,6 +6503,7 @@ function bindForm() {
       if (p === 'computerTime.ignore') renderComputerTimeApps();
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
+      if (p === 'computerNotifications.enabled') renderComputerNotifications();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
       if (p === 'display.controlsSide') renderControlsSide();
       if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`)) renderTones();
@@ -5929,13 +6517,19 @@ function bindForm() {
   renderBambu();
   renderOctoPrint();
   renderWebsites();
+  renderMail();
+  renderJellyfin();
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
+  renderGitea();
   renderOllamaKey();
+  renderZaiKey();
+  renderMinimaxKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
+  renderComputerNotifications();
   renderClaudeAnswers();
   renderControlsSide();
   renderTones();
@@ -6007,35 +6601,43 @@ async function loadInfo() {
     osName = i.os || 'windows';
     if (osName !== osBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
     $('lhmHelp').hidden = osName !== 'windows';
+    $('mediaArtworkCard').hidden = osName !== 'linux';
     const lhm = i.sensors?.lhm;
     const lhmStatus = $('lhmStatus');
     const lhmKey = lhm === 'connected' ? 's.lhm.connected' : lhm === 'unavailable' ? 's.lhm.unavailable' : 's.lhm.checking';
     const lhmText = t(lhmKey);
     lhmStatus.dataset.i18n = lhmKey;
     if (lhmStatus.textContent !== lhmText) lhmStatus.textContent = lhmText;
-    $('cameraScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only
+    $('cameraScreen').hidden = false;
+    $('cameraAddScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only; a browser tab works everywhere
     if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
     $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
     $('computerTimeCard').hidden = osName !== 'windows'; // recording is Windows only for now
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
+    $('computerNotificationsCard').style.display = osName === 'linux' ? '' : 'none';
     refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
-    // a setting that turned out not to exist here (the page opened it a moment ago, before detection) leaves an empty
-    // pane: open the first one its area does have, once, instead of on every refresh of this loop
+    // Platform detection can hide the open card or make the requested card available.
     const shown = document.body.classList.contains('solo') ? document.querySelector('#general .card:not(.solo-off)') : null;
-    if (shown && (shown.hidden || shown.style.display === 'none')) route();
+    if (shown && (shown.hidden || shown.style.display === 'none'
+      || (osName !== osBefore && shown.dataset.slug !== currentRoute().slug))) route();
     $('bridgeRefused').hidden = !(osName === 'macos' && i.bridgeRefused);
     $('adbFound').textContent = i.adb ? t('s.conn.adbFound', { path: i.adb }) : t('s.conn.adbNotFound') + ' — ' + ({ linux: 'sudo apt install adb', macos: 'brew install android-platform-tools' }[osName] || 'winget install Google.PlatformTools');
     $('appMissing').hidden = !(i.appMissing && i.appMissing.length);
     $('usbProblem').hidden = !i.usbProblem;
     $('usbProblem').replaceChildren(...(i.usbProblem ? [icon('warn', 'm'), i.usbProblem] : []));
+    renderWifiAdbPhones(i.wifiAdb);
+    $('adbUnauthorized').hidden = !i.unauthorized?.length;
+    $('adbUnauthorized').replaceChildren(...(i.unauthorized?.length ? [icon('warn', 'm'), t('s.conn.unauthorized', { serials: i.unauthorized.join(', ') })] : []));
     $('webviewProblem').hidden = !i.webviewProblem;
     $('webviewProblem').replaceChildren(...(i.webviewProblem ? [icon('warn', 'm'), i.webviewProblem] : []));
     if (i.appMissing?.length) $('appMissingText').textContent = tcv('{names} has no PhoneBox app yet', { names: i.appMissing.join(', ') });
     const sel = $('serial');
     const cur = cfg.deviceSerial || '';
-    const opts = [['', t('s.conn.allDevices')], ...i.devices.map((d) => [d, d])];
-    if (cur && !i.devices.includes(cur)) opts.push([cur, cur + tc(' (not connected)')]);
+    // a remembered Wi-Fi ADB phone is offered by its serial number too: chosen that way, it is followed across ports
+    const remembered = (i.wifiAdb?.phones || []).filter((p) => !i.devices.includes(p.hwSerial)).map((p) => [p.hwSerial, (p.name ? p.name + ' · ' : '') + p.hwSerial]);
+    const opts = [['', t('s.conn.allDevices')], ...i.devices.map((d) => [d, d]), ...remembered];
+    if (cur && !opts.some(([v]) => v === cur)) opts.push([cur, cur + tc(' (not connected)')]);
     sel.replaceChildren(...opts.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
     sel.onchange = () => { cfg.deviceSerial = sel.value || null; changed(); };
     const ignore = $('ignoreDevice'), addIgnore = $('ignoreDeviceAdd');
@@ -6056,22 +6658,23 @@ async function loadInfo() {
       : tc('No LAN or Tailscale address found');
     lanInfo = lan;
     renderLanStatus();
-    $('restartBtn').hidden = !lan.restartNeeded;
+    $('restartBtn').hidden = !lan.restartNeeded && !lan.localPortRestart;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
-    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
+    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook, petHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
       fetch('/api/cursor/hook').then((r) => r.json()),
       fetch('/api/workbuddy/hook').then((r) => r.json()),
       fetch('/api/pi/hook').then((r) => r.json()),
+      fetch('/api/pet/hook').then((r) => r.json()),
     ]);
     // Cursor's hook can sit in several places (Windows and each running WSL distro): list the ones that have it
     cursorHook.path = (cursorHook.paths || []).filter((p) => p.installed).map((p) => p.path).join(', ');
     renderClaudeHookTargets(claudeHook.paths || []);
     // with other accounts, "Installed in" names the files that have it, like Cursor's
     if ((claudeHook.paths || []).length > 1) claudeHook.path = claudeHook.paths.filter((p) => p.installed).map((p) => p.path).join(', ');
-    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook]]) {
+    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook], ['pet', petHook]]) {
       $(`${name}HookState`).textContent = hk.installed ? t('s.claude.installedIn', { path: hk.path }) : t('s.claude.notInstalled');
       const btn = $(`${name}HookBtn`);
       btn.dataset.i18n = hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
@@ -6103,11 +6706,16 @@ function fillDefaults() {
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
+  cfg.gitea ??= { enabled: false };
   cfg.ollama ??= {};
+  cfg.zai ??= {};
+  cfg.minimax ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
+  cfg.mail ??= { enabled: false, everySec: 120, accounts: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
+  cfg.jellyfin ??= { enabled: false };
   cfg.computerTime = { enabled: false, idleMin: 5, ignore: [], ...cfg.computerTime };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
@@ -6122,8 +6730,12 @@ async function load({ keepView = false } = {}) {
   if (!gridLib) gridLib = await import('../panel/grid.js');
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
   const res = await fetch('/api/settings');
+  // the version only with a body that was read whole: a version kept over the old settings would let a later Save write
+  // them back over a newer save (a Disconnect's new Wi-Fi key and block list among them)
+  const fresh = await res.json();
   cfgVersion = res.headers.get('X-Config-Version');
-  cfg = await res.json();
+  cfg = fresh;
+  takeMailSaved(cfg); // before the Mail rows are drawn
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
@@ -6131,6 +6743,7 @@ async function load({ keepView = false } = {}) {
   else localizeCatalog();
   forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
   forgetPagePics(); // and so may a page's own picture
+  jellyfinSavedUrl = cfg.jellyfin.url || ''; // the address the saved key belongs to
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
@@ -6153,11 +6766,20 @@ function save() {
   saving = queuePicture(doSave).finally(() => {
     saving = null;
     btn.classList.remove('busy'); btn.removeAttribute('aria-busy');
+    syncCustomFontWeightControls();
   });
+  syncCustomFontWeightControls();
   return saving;
 }
 async function doSave() {
   if (!$('lhmHelp').hidden && !$('lhmPort').reportValidity()) return false;
+  if (!$('mediaArtworkCard').hidden && !$('mediaArtworkOrigin').checkValidity()) {
+    // the field may be in a setting that is not open (another one is): it is opened, so its message can be seen
+    const art = $('mediaArtworkCard');
+    if (art.offsetParent === null) { location.hash = `#s/${art.dataset.area}/${art.dataset.slug}`; route(); }
+    $('mediaArtworkOrigin').reportValidity();
+    return false;
+  }
   // a subscription row the agent would drop is not saved: it is marked, and the page says so instead of reloading without it
   const badRow = $('mqttSubs').querySelector('input[aria-invalid="true"]');
   if (badRow) { toast(t('s.mqtt.subBad'), true); badRow.reportValidity(); return false; }
@@ -6182,7 +6804,7 @@ async function doSave() {
 
 $('save').onclick = save;
 // one step in the pictures' queue: a picture chosen while it waits is uploaded after it, never halfway through
-$('revert').onclick = () => queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
+$('revert').onclick = () => !phoneActionPending && queuePicture(() => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); return restorePictures(); });
 // With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
 // is reloaded and are never saved: nothing ticked opens on every phone, as before.
 let openPhoneIds = new Set();
@@ -6381,16 +7003,30 @@ $('lanRegen').onclick = () => {
 };
 $('restartBtn').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  // asked now: the status on the page can be from before the last save. Without an answer the agent is not restarted:
+  // the page would not know whether it comes back at another port, and would wait for it at the wrong address
+  let moved;
+  try {
+    const r = await fetch('/api/lan', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    moved = (await r.json()).localPortRestart;
+  } catch (_) { toast(t('s.js.couldNotRun'), true); return; }
   toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
   const started = Date.now();
+  // a new local port: the agent comes back at another address, another origin, so only whether it answers is asked
+  // (the save refused a port another program held)
+  const next = moved ? `${location.protocol}//${location.hostname}:${moved}/` : null;
   const wait = async () => {
-    try { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    try {
+      if (next) { await fetch(next + 'api/info', { mode: 'no-cors', cache: 'no-store' }); location.href = next; }
+      else { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    }
     catch (_) { if (Date.now() - started < 30000) setTimeout(wait, 1000); else toast(t('s.js.agentGone'), true); }
   };
   setTimeout(wait, 1500);
 };
-for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
+for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi', 'pet']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
@@ -6398,7 +7034,7 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
   const successKey = remove ? 's.approvals.hookRemoved' : name === 'codex' ? 's.approvals.codexHookInstalled' : 's.approvals.hookInstalled';
-  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi' }[name] || 'Claude Code' }))
+  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi', pet: t('s.pet.hook') }[name] || 'Claude Code' }))
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };
@@ -6526,6 +7162,7 @@ function drawWallpaperCrop() {
 // Uploaded and removed on its own like the wallpaper. The sample line is drawn in the font itself, loaded from the
 // agent under a name of its own, so it never changes the settings page's text.
 let customFontRefresh = 0, customFontShown = null, customFontSample = null;
+let customFontSending = 0; // font uploads and removals queued or under way
 // Shown under Font wherever Custom font is chosen (Appearance, a page, a widget): they all share the one file.
 function customFontControls() {
   const row = h('div', { class: 'row custom-font-controls', style: { alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
@@ -6536,7 +7173,68 @@ function customFontControls() {
   const local = localFontPicker();
   if (local) row.insertBefore(local.button, row.children[1]);
   syncCustomFontControls(row);
-  return [row, local?.box, h('span', { class: 'hint' }, t('s.display.customFontHint'))];
+  return [row, local?.box, h('span', { class: 'hint' }, t('s.display.customFontHint')), customFontWeightControls()];
+}
+// The weights the panel's normal and bold text are drawn with, for a variable font with a weight axis
+// (appearance.js customFontWeights). Saved with the other settings and kept for the font file they were chosen for:
+// a new font starts from its own weights. Each slider has a sample drawn at its weight.
+// every weight control on screen (Appearance, a page's and a widget's editor can each show one): an edit in one
+// redraws them all. Found in the page each time, so a control whose editor was replaced is simply gone.
+function syncCustomFontWeightControls() {
+  for (const box of document.querySelectorAll('.custom-font-weights')) box.syncWeights?.();
+}
+function customFontWeightControls() {
+  const box = h('div', { class: 'custom-font-weights' });
+  const font = customFontShown;
+  const own = () => (cfg.display?.customFontWeights?.rev === font.rev ? cfg.display.customFontWeights : null);
+  if (!font?.rev) return box;
+  const resolved = () => PhoneBoxAppearance.customFontWeights(font, own() || { rev: font.rev });
+  if (!resolved()) return box;
+  const { min, max } = resolved();
+  // whole weights within the slider, as the agent stores them: an axis such as 62.5–700 gets a slider from 63 to 700,
+  // and a default past a fractional end (700 on an axis up to 650.5) is shown and kept as that end, 650
+  const whole = (v) => Math.min(Math.floor(max), Math.max(Math.ceil(min), Math.round(v)));
+  const rows = {};
+  // Shut while the font is being replaced (an edit would be kept for the old file) and while a save runs (the settings
+  // read back after it would drop the edit); open again once the controls are redrawn for what came back.
+  const sync = () => {
+    const w = resolved();
+    const busy = customFontSending > 0 || !!saving;
+    for (const key of ['normal', 'bold']) {
+      rows[key].input.value = whole(w[key]);
+      rows[key].input.disabled = busy;
+      rows[key].output.textContent = String(whole(w[key]));
+      rows[key].sample.style.fontWeight = String(whole(w[key]));
+    }
+    reset.style.display = own() ? '' : 'none';
+    reset.disabled = busy;
+  };
+  const set = (key, value) => {
+    const w = resolved();
+    const next = { rev: font.rev, normal: whole(w.normal), bold: whole(w.bold), [key]: value };
+    // bold never lighter than normal: the other slider gives way
+    if (next.bold < next.normal) { if (key === 'normal') next.bold = value; else next.normal = value; }
+    cfg.display = cfg.display || {};
+    cfg.display.customFontWeights = next;
+    changed();
+    syncCustomFontWeightControls();
+  };
+  for (const [key, label, sample] of [['normal', t('s.display.customFontNormal'), 'Aa Bb 123'], ['bold', t('s.display.customFontBold'), 'Aa Bb 123']]) {
+    const input = h('input', { type: 'range', min: Math.ceil(min), max: Math.floor(max), step: 1, 'aria-label': label, style: { flex: '1', minWidth: '60px' } });
+    input.oninput = () => set(key, Number(input.value));
+    rows[key] = {
+      input,
+      output: h('output', { style: { minWidth: '40px', fontVariantNumeric: 'tabular-nums' } }),
+      sample: h('span', { class: 'custom-font-weight-sample', style: { fontFamily: "'PB Custom Sample', sans-serif", fontSize: '17px', minWidth: '90px' } }, sample),
+    };
+    box.append(h('div', { class: 'field', style: { marginTop: '10px', marginBottom: '0' } }, h('label', {}, label),
+      h('div', { class: 'row', style: { gap: '10px' } }, input, rows[key].output, rows[key].sample)));
+  }
+  const reset = h('button', { type: 'button', class: 'btn sm', onclick: () => { delete cfg.display.customFontWeights; changed(); syncCustomFontWeightControls(); } }, tl('Reset'));
+  box.append(h('div', { class: 'row', style: { gap: '10px', marginTop: '6px' } }, h('span', { class: 'hint', style: { flex: '1' } }, t('s.display.customFontWeightsHint')), reset));
+  sync();
+  box.syncWeights = sync;
+  return box;
 }
 function syncCustomFontControls(root = document) {
   const show = (name, on) => root.querySelectorAll('.custom-font-' + name).forEach(el => { el.style.display = on ? '' : 'none'; });
@@ -6569,6 +7267,7 @@ function localFontWeight(s) {
   if (/light/.test(w)) return 300;
   if (/medium/.test(w)) return 500;
   if (/bold/.test(w)) return 700;
+  if (/demi/.test(w)) return 600; // "Demi" alone, as in Franklin Gothic Demi; DemiLight is Light above
   return 400;
 }
 function localFontRank(style) {
@@ -6702,6 +7401,8 @@ async function refreshCustomFont() {
   if (face) document.fonts.add(face);
   customFontShown = font;
   syncCustomFontControls();
+  // the sliders follow the font: shown only for a weight axis, and running from one end of it to the other
+  document.querySelectorAll('.custom-font-weights').forEach((el) => el.replaceWith(customFontWeightControls()));
   queuePreview();
 }
 // In the queue with Save and the pictures, so each request carries the settings version the one before it returned:
@@ -6710,6 +7411,8 @@ async function refreshCustomFont() {
 let customFontChoice = 0;
 function sendCustomFont(method, body) {
   customFontChoice++;
+  customFontSending++;
+  syncCustomFontWeightControls();
   return queuePicture(async () => {
     const headers = {};
     if (body) headers['Content-Type'] = 'application/octet-stream';
@@ -6721,7 +7424,9 @@ function sendCustomFont(method, body) {
       if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
       toast(t(method === 'DELETE' ? 's.display.customFontRemoved' : 's.display.customFontSaved'));
     } catch (err) { toast(err.message, true); }
-    refreshCustomFont();
+    // redraws the weight controls for the font now there: the new one, or the old one with its edits if this failed.
+    // They stay shut until then: a save or an editor opened meanwhile would draw them for the old font.
+    refreshCustomFont().finally(() => { customFontSending--; syncCustomFontWeightControls(); });
   });
 }
 
@@ -7087,7 +7792,10 @@ function buildIndex({ keepView = false } = {}) {
       for (const id of LAYOUT_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
     } else {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
-        items.append(indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card)));
+        const row = indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card));
+        // names a card's heading leaves out (the tools a shared card covers) still find it
+        if (card.dataset.keywords) row.dataset.keywords = card.dataset.keywords.toLowerCase();
+        items.append(row);
       }
     }
     host.append(group);
@@ -7162,7 +7870,8 @@ function filterIndex(query) {
     const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle));
+      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
+        || (a.dataset.keywords || '').includes(needle));
       a.hidden = !hit;
       if (hit) visible++;
     });
