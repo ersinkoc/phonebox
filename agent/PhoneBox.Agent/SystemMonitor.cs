@@ -832,8 +832,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             for (var i = 0; i < IfRow2Size; i += 8) Marshal.WriteInt64(row, i, 0);
             Marshal.WriteInt64(row, 0, (long)luid); // InterfaceLuid comes first: GetIfEntry2 looks the row up by it
             if (GetIfEntry2(row) != 0) return null;
-            var f = Marshal.ReadByte(row, IfRow2FlagsOffset);
-            return new IfFlags(Hardware: (f & 1) != 0, Filter: (f & 2) != 0, Connector: (f & 4) != 0);
+            return IfFlagsOf(Marshal.ReadByte(row, IfRow2FlagsOffset));
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
         finally { Marshal.FreeHGlobal(row); }
@@ -849,6 +848,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     // NetworkRateSampler, skips that reading (#1008)
     private static Dictionary<string, (long Rx, long Tx)> NetBytes(IReadOnlyList<string> chosen)
     {
+        if (OperatingSystem.IsWindows() && WindowsNetBytes(chosen) is { } windowsCounters) return windowsCounters;
 #if !WINDOWS
         if (OperatingSystem.IsMacOS() && MacNetwork.TryReadBytes(chosen, out var macCounters)) return macCounters;
 #endif
