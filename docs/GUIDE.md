@@ -315,6 +315,18 @@ restart it after changing or removing the key). PhoneBox asks
 quotas. The card shows the plan level and the share of the 5-hour and weekly windows already used, with the reset time.
 The key is never written to the log or sent to the phone.
 
+**MiniMax Token Plan quotas** are off by default. Create a Token Plan subscription key in the
+[MiniMax console](https://platform.minimax.io), tick **MiniMax** in **Settings › General › AI quotas & CodexBar** (or
+pick it in a widget) and paste the key in **MiniMax API key** below it. The key is write-only: the page never shows it
+again, and **Remove the saved key** clears it. Without a saved key PhoneBox uses the `MINIMAX_API_KEY` environment
+variable (on Windows, `setx MINIMAX_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user,
+without a restart, unless the agent itself started with `MINIMAX_API_KEY` set; then restart it after changing or removing the key).
+For the China site, set `MINIMAX_CN_API_KEY` instead: its key comes from that variable, and the China hosts are used.
+PhoneBox asks `minimax.io/v1/token_plan/remains` every 3 minutes, only while an enabled page shows MiniMax quotas. The
+card shows the plan name, the model and the share of the 5-hour and weekly windows already used, with the reset time.
+The key is never written to the log or sent to the phone. A pay-as-you-go API key is not a subscription key: the usage
+endpoint refuses it.
+
 **Command Code quotas** are off by default: tick **Command Code** in **Settings › General › AI quotas & CodexBar** (or pick
 it in a widget). PhoneBox reads the account summary the Command Code app keeps on this computer
 (`%APPDATA%\Command Code\app-state.json` on Windows, `~/Library/Application Support/Command Code/app-state.json` on
@@ -323,6 +335,8 @@ month, the plan and the end of the paid period. Nothing is requested from the ne
 never touched. Both files stay on this computer; the phone gets only the parsed values (the windows, the credits left, the plan
 and the end of the paid period), over the local link, for the quota card. The card shows when the app last fetched the account, so a reading
 that is out of date is visible.
+
+**Cline quotas** are off by default. They use the sign-in of the Cline CLI on this computer (`cline auth`), so sign in with the CLI first; PhoneBox reads the token from the CLI's own settings file (`~/.cline/data/settings/providers.json` by default; `CLINE_DATA_DIR` points at the data folder itself and `CLINE_DIR` at its parent, `~/.cline`) without refreshing it. Tick **Cline** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) to ask `api.cline.bot` for the balance every 5 minutes, only while an enabled page shows Cline quotas. Cline has no limits, so it shows on no quota ring and on no clock's status line: only the card of an AI quotas or CodexBar widget shows it, with the dollars left and the name of the plan. The token is never written to the log or sent to the phone.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query

@@ -15,10 +15,20 @@
   A listed extension may send pictures for browser-tab cameras and read their list, on this computer's own port only,
   under the same rules as the **Share a tab** page and with no sharing bar in the browser; clearing the list or turning
   the screen switch off shuts it out at once. PhoneBox ships no extension and trusts none by itself (#1570).
+- **MiniMax quota card (#1519, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: tick **MiniMax** in
+  **Settings › General › AI quotas & CodexBar** (off by default) and paste a Token Plan key, or set `MINIMAX_API_KEY`
+  (`MINIMAX_CN_API_KEY` for the China site); the card shows the plan, the model and the share of the 5-hour and weekly
+  windows used, with the reset times. The key goes to MiniMax only, every 3 minutes at most and only while a page shows
+  MiniMax quotas; it is never logged or sent to the phone.
 - **Grok quota account (#1558, [thuysinh4u](https://github.com/thuysinh4u))**: when `~/.grok/auth.json` holds
   sign-ins of more than one account, the Grok card uses the one that expires last (SuperGrok sign-ins still come
   before legacy ones), the sign-in the Grok CLI refreshed most recently, instead of the first in the file, which could be an earlier account's and show its plan (such as
   **Free**) and usage.
+- **Cline balance card (#1547, [GooDAnDReaDY](https://github.com/GooDAnDReaDY))**: tick **Cline** in
+  **Settings › General › AI quotas & CodexBar** (off by default) to show the Cline account balance and plan on a Quotas
+  or CodexBar card. PhoneBox uses the Cline CLI's own sign-in (`cline auth`) and sends it only to `api.cline.bot`, only
+  while a page shows Cline; the token is never refreshed, logged or sent to the phone, and the CLI is never blocked while
+  it writes it.
 - **Now Playing cover on old WebViews (#1552, [rhkdgus3817-byte](https://github.com/rhkdgus3817-byte))**: on Android
   System WebView 87 and other engines without CSS `aspect-ratio` (Chromium before 88), the album cover was 0 px wide
   and never showed. The cover, the Breathe ball, the Battery care ring and the Steam library covers now get their size

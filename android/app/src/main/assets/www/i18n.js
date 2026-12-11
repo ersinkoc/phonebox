@@ -17389,6 +17389,41 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.zaiHint': hint, 's.quotas.zaiKey': key, 's.quotas.zaiRemoveKey': removeKey });
     CATALOG[lang] = { ...CATALOG[lang], 'Z.ai': 'Z.ai' };
   }
+
+  // MiniMax quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const minimaxHint = {
+    en: ['MiniMax (off by default) needs an API key: create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks minimax.io only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.', 'MiniMax API key', 'Remove the saved key'],
+    tr: ['MiniMax (varsayılan olarak kapalı) bir API anahtarı gerektirir: platform.minimax.io adresinde oluşturup aşağıya yapıştırın veya MINIMAX_API_KEY ortam değişkenini ayarlayın. Anahtar yalnızca yazılabilir: bu sayfa onu bir daha göstermez. PhoneBox, minimax.io’a yalnızca etkin bir sayfa MiniMax kotalarını gösterirken sorar ve anahtarı asla telefona veya günlüğe göndermez.', 'MiniMax API anahtarı', 'Kayıtlı anahtarı kaldır'],
+    de: ['MiniMax (standardmäßig aus) braucht einen API-Schlüssel: Erstelle einen unter platform.minimax.io und füge ihn unten ein, oder setze die Umgebungsvariable MINIMAX_API_KEY. Der Schlüssel ist nur schreibbar: Diese Seite zeigt ihn nie wieder an. PhoneBox fragt minimax.io nur, solange eine aktive Seite MiniMax-Kontingente zeigt, und sendet den Schlüssel nie an das Telefon oder ins Protokoll.', 'MiniMax-API-Schlüssel', 'Gespeicherten Schlüssel entfernen'],
+    fr: ['MiniMax (désactivé par défaut) a besoin d’une clé API : créez-en une sur platform.minimax.io et collez-la ci-dessous, ou définissez la variable d’environnement MINIMAX_API_KEY. La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge minimax.io que lorsqu’une page active affiche les quotas MiniMax, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API MiniMax', 'Supprimer la clé enregistrée'],
+    es: ['MiniMax (desactivado por defecto) necesita una clave de API: créala en platform.minimax.io y pégala abajo, o define la variable de entorno MINIMAX_API_KEY. La clave es de solo escritura: esta página no vuelve a mostrarla. PhoneBox solo consulta minimax.io mientras una página activa muestra cuotas de MiniMax y nunca envía la clave al teléfono ni al registro.', 'Clave de API de MiniMax', 'Quitar la clave guardada'],
+    it: ['MiniMax (disattivato per impostazione predefinita) richiede una chiave API: creala su platform.minimax.io e incollala qui sotto, oppure imposta la variabile d’ambiente MINIMAX_API_KEY. La chiave è di sola scrittura: questa pagina non la mostra più. PhoneBox interroga minimax.io solo mentre una pagina attiva mostra le quote di MiniMax e non invia mai la chiave al telefono né al registro.', 'Chiave API di MiniMax', 'Rimuovi la chiave salvata'],
+    pt: ['O MiniMax (desativado por predefinição) precisa de uma chave de API: crie uma em platform.minimax.io e cole-a abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é só de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io enquanto uma página ativa mostra quotas do MiniMax e nunca envia a chave para o telemóvel nem para o registo.', 'Chave de API do MiniMax', 'Remover a chave guardada'],
+    'pt-BR': ['O MiniMax (desativado por padrão) precisa de uma chave de API: crie uma em platform.minimax.io e cole abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é somente de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io enquanto uma página ativa mostra cotas do MiniMax e nunca envia a chave para o celular nem para o log.', 'Chave de API do MiniMax', 'Remover a chave salva'],
+    ro: ['MiniMax (dezactivat implicit) are nevoie de o cheie API: creați una la platform.minimax.io și lipiți-o mai jos, sau setați variabila de mediu MINIMAX_API_KEY. Cheia poate fi doar scrisă: această pagină nu o mai afișează niciodată. PhoneBox interoghează minimax.io doar cât timp o pagină activă afișează cotele MiniMax și nu trimite niciodată cheia pe telefon sau în jurnal.', 'Cheie API MiniMax', 'Elimină cheia salvată'],
+    nl: ['MiniMax (standaard uit) heeft een API-sleutel nodig: maak er een aan op platform.minimax.io en plak die hieronder, of stel de omgevingsvariabele MINIMAX_API_KEY in. De sleutel is alleen-schrijven: deze pagina toont hem nooit meer. PhoneBox vraagt minimax.io alleen zolang een actieve pagina MiniMax-quota toont, en stuurt de sleutel nooit naar de telefoon of het logboek.', 'MiniMax-API-sleutel', 'Opgeslagen sleutel verwijderen'],
+    pl: ['MiniMax (domyślnie wyłączona) wymaga klucza API: utwórz go na platform.minimax.io i wklej poniżej albo ustaw zmienną środowiskową MINIMAX_API_KEY. Klucz można tylko zapisać: ta strona nigdy więcej go nie pokaże. PhoneBox odpytuje minimax.io tylko wtedy, gdy aktywna strona pokazuje limity MiniMax, i nigdy nie wysyła klucza na telefon ani do dziennika.', 'Klucz API MiniMax', 'Usuń zapisany klucz'],
+    ru: ['MiniMax (по умолчанию выключена) требует API-ключ: создайте его на platform.minimax.io и вставьте ниже или задайте переменную окружения MINIMAX_API_KEY. Ключ доступен только для записи: эта страница больше его не покажет. PhoneBox обращается к minimax.io, только пока активная страница показывает лимиты MiniMax, и никогда не отправляет ключ на телефон или в журнал.', 'API-ключ MiniMax', 'Удалить сохранённый ключ'],
+    el: ['Το MiniMax (ανενεργό από προεπιλογή) χρειάζεται κλειδί API: δημιούργησε ένα στο platform.minimax.io και επικόλλησέ το παρακάτω ή όρισε τη μεταβλητή περιβάλλοντος MINIMAX_API_KEY. Το κλειδί είναι μόνο για εγγραφή: αυτή η σελίδα δεν το ξαναδείχνει. Το PhoneBox ρωτά το minimax.io μόνο όσο μια ενεργή σελίδα δείχνει όρια του MiniMax και δεν στέλνει ποτέ το κλειδί στο τηλέφωνο ή στο αρχείο καταγραφής.', 'Κλειδί API του MiniMax', 'Αφαίρεση αποθηκευμένου κλειδιού'],
+    vi: ['MiniMax (tắt theo mặc định) cần một khóa API: tạo khóa tại platform.minimax.io rồi dán vào bên dưới, hoặc đặt biến môi trường MINIMAX_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi minimax.io khi một trang đang bật hiển thị hạn mức MiniMax, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API MiniMax', 'Xóa khóa đã lưu'],
+    zh: ['MiniMax（默认关闭）需要 API 密钥：在 platform.minimax.io 创建后粘贴到下方，或设置环境变量 MINIMAX_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 MiniMax 配额时才查询 minimax.io，且从不把密钥发送到手机或写入日志。', 'MiniMax API 密钥', '删除已保存的密钥'],
+    ja: ['MiniMax（既定ではオフ）には API キーが必要です。platform.minimax.io で作成して下に貼り付けるか、環境変数 MINIMAX_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが MiniMax のクォータを表示している間だけ minimax.io に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'MiniMax API キー', '保存したキーを削除'],
+    ko: ['MiniMax(기본값은 꺼짐)에는 API 키가 필요합니다. platform.minimax.io에서 만든 뒤 아래에 붙여 넣거나 환경 변수 MINIMAX_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 MiniMax 할당량이 표시될 때만 minimax.io에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'MiniMax API 키', '저장된 키 삭제'],
+    id: ['MiniMax (nonaktif secara bawaan) memerlukan kunci API: buat di platform.minimax.io lalu tempel di bawah, atau atur variabel lingkungan MINIMAX_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi minimax.io selama halaman aktif menampilkan kuota MiniMax, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API MiniMax', 'Hapus kunci tersimpan'],
+    th: ['MiniMax (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ platform.minimax.io แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม MINIMAX_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม minimax.io เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา MiniMax เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ MiniMax', 'ลบคีย์ที่บันทึกไว้'],
+    uk: ['MiniMax (типово вимкнено) потребує API-ключа: створіть його на platform.minimax.io і вставте нижче або задайте змінну середовища MINIMAX_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до minimax.io, лише поки активна сторінка показує ліміти MiniMax, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ MiniMax', 'Видалити збережений ключ'],
+    hi: ['MiniMax (डिफ़ॉल्ट रूप से बंद) को API कुंजी चाहिए: platform.minimax.io पर बनाकर नीचे चिपकाएँ, या MINIMAX_API_KEY एनवायरनमेंट वेरिएबल सेट करें। कुंजी केवल लिखी जा सकती है: यह पेज उसे फिर कभी नहीं दिखाता। PhoneBox minimax.io से केवल तब पूछता है जब कोई सक्षम पेज MiniMax कोटा दिखा रहा हो, और कुंजी कभी फ़ोन या लॉग में नहीं भेजता।', 'MiniMax API कुंजी', 'सहेजी गई कुंजी हटाएँ'],
+    cs: ['MiniMax (ve výchozím stavu vypnutá) potřebuje klíč API: vytvořte ho na platform.minimax.io a vložte níže, nebo nastavte proměnnou prostředí MINIMAX_API_KEY. Klíč lze jen zapsat: tato stránka ho už nikdy nezobrazí. PhoneBox se minimax.io ptá jen tehdy, když aktivní stránka zobrazuje kvóty MiniMax, a klíč nikdy neposílá do telefonu ani do protokolu.', 'Klíč API MiniMax', 'Odebrat uložený klíč'],
+    ar: ['يحتاج MiniMax (متوقف افتراضيًا) إلى مفتاح API: أنشئ مفتاحًا من platform.minimax.io والصقه أدناه، أو عيّن متغير البيئة MINIMAX_API_KEY. المفتاح للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. لا يتصل PhoneBox بـ minimax.io إلا عندما تعرض صفحة مفعّلة حصص MiniMax، ولا يرسل المفتاح إلى الهاتف أو السجل أبدًا.', 'مفتاح API لـ MiniMax', 'إزالة المفتاح المحفوظ'],
+    'zh-Hant': ['MiniMax（預設關閉）需要 API 金鑰：在 platform.minimax.io 建立後貼到下方，或設定環境變數 MINIMAX_API_KEY。金鑰只能寫入：此頁面不會再顯示它。PhoneBox 只在已啟用的頁面顯示 MiniMax 配額時才查詢 minimax.io，且絕不會把金鑰傳送到手機或寫入記錄檔。', 'MiniMax API 金鑰', '移除已儲存的金鑰'],
+  };
+
+  for (const [lang, [hint, key, removeKey]] of Object.entries(minimaxHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.minimaxHint': hint, 's.quotas.minimaxKey': key, 's.quotas.minimaxRemoveKey': removeKey });
+    CATALOG[lang] = { ...CATALOG[lang], MiniMax: 'MiniMax' };
+  }
+
   // Command Code quotas: the provider's name in the widget catalog (a product name, the same in every language).
   for (const lang of Object.keys(STRINGS)) {
     CATALOG[lang] = { ...CATALOG[lang], 'Command Code': 'Command Code' };
@@ -17605,6 +17640,40 @@
 
   active = resolveLang(pref);
   applyLanguageAttributes();
+
+  // Cline quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
+  // (a product name, the same in every language).
+  const clineHint = {
+    'en': 'Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.',
+    'tr': 'Cline (varsayılan olarak kapalı) bu bilgisayardaki Cline CLI oturumunu kullanır (cline auth). PhoneBox bu belirteci yenilemeden okur ve yalnızca etkin bir sayfa Cline kotalarını gösterirken api.cline.bot adresine sorar.',
+    'de': 'Cline (standardmäßig aus) nutzt die Anmeldung der Cline CLI auf diesem Computer (cline auth). PhoneBox liest dieses Token, ohne es zu erneuern, und fragt api.cline.bot nur, solange eine aktive Seite Cline-Kontingente zeigt.',
+    'fr': 'Cline (désactivé par défaut) utilise la connexion du CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
+    'es': 'Cline (desactivado por defecto) usa el inicio de sesión del CLI de Cline en este equipo (cline auth). PhoneBox lee ese token sin renovarlo y solo consulta api.cline.bot mientras una página activa muestra cuotas de Cline.',
+    'it': 'Cline (disattivato per impostazione predefinita) usa l’accesso della CLI di Cline su questo computer (cline auth). PhoneBox legge quel token senza rinnovarlo e interroga api.cline.bot solo mentre una pagina attiva mostra le quote di Cline.',
+    'pt': 'O Cline (desativado por predefinição) usa a sessão iniciada da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem o renovar e só consulta api.cline.bot enquanto uma página ativa mostra quotas do Cline.',
+    'pt-BR': 'O Cline (desativado por padrão) usa o login da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem renová-lo e só consulta api.cline.bot enquanto uma página ativa mostra cotas do Cline.',
+    'ro': 'Cline (dezactivat implicit) folosește autentificarea CLI-ului Cline de pe acest computer (cline auth). PhoneBox citește acel token fără a-l reînnoi și întreabă api.cline.bot doar cât timp o pagină activă afișează cotele Cline.',
+    'nl': 'Cline (standaard uit) gebruikt de aanmelding van de Cline CLI op deze computer (cline auth). PhoneBox leest dat token zonder het te vernieuwen en vraagt api.cline.bot alleen zolang een actieve pagina Cline-quota toont.',
+    'pl': 'Cline (domyślnie wyłączony) korzysta z logowania CLI Cline na tym komputerze (cline auth). PhoneBox odczytuje ten token bez jego odnawiania i pyta api.cline.bot tylko wtedy, gdy aktywna strona pokazuje limity Cline.',
+    'ru': 'Cline (по умолчанию выключен) использует вход Cline CLI на этом компьютере (cline auth). PhoneBox читает этот токен, не обновляя его, и обращается к api.cline.bot, только пока активная страница показывает лимиты Cline.',
+    'el': 'Το Cline (απενεργοποιημένο από προεπιλογή) χρησιμοποιεί τη σύνδεση του Cline CLI σε αυτόν τον υπολογιστή (cline auth). Το PhoneBox διαβάζει αυτό το token χωρίς να το ανανεώνει και ρωτά το api.cline.bot μόνο όσο μια ενεργή σελίδα δείχνει όρια Cline.',
+    'vi': 'Cline (tắt theo mặc định) dùng đăng nhập của Cline CLI trên máy này (cline auth). PhoneBox đọc token đó mà không làm mới nó, và chỉ hỏi api.cline.bot khi một trang đang bật hiển thị hạn mức Cline.',
+    'zh': 'Cline（默认关闭）使用本机上 Cline CLI 的登录（cline auth）。PhoneBox 读取该令牌但不刷新它，并且只在已启用的页面显示 Cline 配额时才查询 api.cline.bot。',
+    'ja': 'Cline（既定ではオフ）は、このコンピューター の Cline CLI のサインイン（cline auth）を使います。PhoneBox はそのトークンを更新せずに読み取り、有効なページが Cline のクォータを表示している間だけ api.cline.bot に問い合わせます。',
+    'ko': 'Cline(기본값은 꺼짐)은 이 컴퓨터의 Cline CLI 로그인(cline auth)을 사용합니다. PhoneBox는 그 토큰을 갱신하지 않고 읽으며, 활성화된 페이지가 Cline 할당량을 표시할 때만 api.cline.bot에 요청합니다.',
+    'id': 'Cline (nonaktif secara bawaan) memakai login Cline CLI di komputer ini (cline auth). PhoneBox membaca token itu tanpa memperbaruinya, dan hanya menghubungi api.cline.bot selama halaman aktif menampilkan kuota Cline.',
+    'th': 'Cline (ปิดไว้โดยค่าเริ่มต้น) ใช้การเข้าสู่ระบบของ Cline CLI บนเครื่องนี้ (cline auth) PhoneBox อ่านโทเคนนั้นโดยไม่ต่ออายุ และจะสอบถาม api.cline.bot เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Cline เท่านั้น',
+    'uk': 'Cline (типово вимкнено) використовує вхід Cline CLI на цьому комп’ютері (cline auth). PhoneBox читає цей токен, не оновлюючи його, і звертається до api.cline.bot, лише поки активна сторінка показує ліміти Cline.',
+    'hi': 'Cline (डिफ़ॉल्ट रूप से बंद) इस कंप्यूटर पर Cline CLI के साइन-इन (cline auth) का उपयोग करता है। PhoneBox उस टोकन को ताज़ा किए बिना पढ़ता है, और api.cline.bot से तभी पूछता है जब कोई सक्षम पेज Cline कोटा दिखा रहा हो।',
+    'cs': 'Cline (ve výchozím stavu vypnutý) používá přihlášení Cline CLI na tomto počítači (cline auth). PhoneBox ten token čte, ale neobnovuje, a ptá se api.cline.bot jen tehdy, když aktivní stránka zobrazuje kvóty Cline.',
+    'ar': 'يستخدم Cline (متوقف افتراضيًا) تسجيل دخول Cline CLI على هذا الجهاز (cline auth). يقرأ PhoneBox هذا الرمز دون تجديده، ولا يتصل بـ api.cline.bot إلا عندما تعرض صفحة مفعّلة حصص Cline.',
+    'zh-Hant': 'Cline（預設關閉）使用本機上的 Cline CLI 登入（cline auth）。PhoneBox 會讀取該權杖但不更新它，並且只在已啟用的頁面顯示 Cline 配額時才查詢 api.cline.bot。',
+  };
+
+  for (const [lang, hint] of Object.entries(clineHint)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.clineHint': hint });
+    CATALOG[lang] = { ...CATALOG[lang], Cline: 'Cline' };
+  }
 
   window.PhoneBoxI18n = Object.freeze({
     LANGUAGES,
