@@ -1343,7 +1343,7 @@ public sealed partial class ConfigStore(string path)
     private DateTime _seen = DateTime.MinValue; // write time of the file as last looked at, readable or not
     private CacheSnapshot? _snapshot;
 
-    private sealed record CacheSnapshot(AgentConfig Config, long CheckedAtTimestamp);
+    private sealed record CacheSnapshot(AgentConfig Config, long Version, long CheckedAtTimestamp);
 
     public ConfigStore(string path, TimeSpan statInterval) : this(path, statInterval, TimeProvider.System) { }
 
@@ -1378,6 +1378,25 @@ public sealed partial class ConfigStore(string path)
     /// </summary>
     public string VersionText => Version.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// <see cref="Version"/> from the short stat cache that <see cref="Get()"/> uses: at most the stat interval old, without
+    /// a stat of the file on every call. For the phone's state frame (#1620), which only has to notice a change; a save's
+    /// conflict check keeps using the live <see cref="Version"/>.
+    /// </summary>
+    public long CachedVersion
+    {
+        get
+        {
+            if (CachedSnapshot() is { } cached) return cached.Version;
+            lock (_lock)
+            {
+                if (CachedSnapshot() is { } lockedCached) return lockedCached.Version;
+                RefreshLocked();
+                return _seen.Ticks;
+            }
+        }
+    }
+
     public AgentConfig Get() => Get(force: false);
 
     private AgentConfig Get(bool force)
@@ -1391,11 +1410,13 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
-    private AgentConfig? Cached()
+    private AgentConfig? Cached() => CachedSnapshot()?.Config;
+
+    private CacheSnapshot? CachedSnapshot()
     {
         if (_statInterval <= TimeSpan.Zero || Volatile.Read(ref _snapshot) is not { } snapshot) return null;
         var elapsed = _timeProvider.GetElapsedTime(snapshot.CheckedAtTimestamp);
-        return elapsed >= TimeSpan.Zero && elapsed < _statInterval ? snapshot.Config : null;
+        return elapsed >= TimeSpan.Zero && elapsed < _statInterval ? snapshot : null;
     }
 
     private void RefreshLocked()
@@ -1421,7 +1442,7 @@ public sealed partial class ConfigStore(string path)
     private void PublishSnapshotLocked()
     {
         if (_statInterval > TimeSpan.Zero)
-            Volatile.Write(ref _snapshot, new CacheSnapshot(_config, _timeProvider.GetTimestamp()));
+            Volatile.Write(ref _snapshot, new CacheSnapshot(_config, _seen.Ticks, _timeProvider.GetTimestamp()));
     }
 
     /// <summary>Save refused: the file changed after the caller loaded it (<see cref="Save"/> with an expected version).</summary>

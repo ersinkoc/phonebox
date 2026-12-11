@@ -806,7 +806,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         host = Environment.MachineName,
         os = AppPaths.Os, // the Trackpad's gesture vibration is only for the computers that act on a gesture (macOS)
-        cfgVersion = sp.GetRequiredService<ConfigStore>().Version.ToString(),
+        cfgVersion = sp.GetRequiredService<ConfigStore>().CachedVersion.ToString(), // from the stat cache: no stat per frame (#1620)
         pushVersion = push.Version,
         evSeq = push.Seq,
         events = ev is { } since ? push.Since(since).Where(e => e.Reaches(device)).ToList() : [],
@@ -1353,6 +1353,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
         var next = 0L;
         var lastSpec = 0L;
         var lastState = 0L;
+        var sent = new StateFrameGate();
         var tick = 0;
         while (!ct.IsCancellationRequested && StillAuthorized())
         {
@@ -1364,8 +1365,13 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
             {
                 Volatile.Write(ref poked, 0); // before the frame is built: a change during the build is answered by the next pass
                 if (isPhone) Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, now);
-                await ctx.Response.WriteAsync(frames.Get(push.Seq, StateSignal.Version), ct);
-                await ctx.Response.Body.FlushAsync(ct);
+                var (frame, content) = frames.GetFrame(push.Seq, StateSignal.Version);
+                // a frame that only repeats the last one is left out, with a keepalive at least every other second (#1620)
+                if (sent.ShouldSend(content, now))
+                {
+                    await ctx.Response.WriteAsync(frame, ct);
+                    await ctx.Response.Body.FlushAsync(ct);
+                }
                 lastState = now;
             }
             if (tickDue)
@@ -1402,6 +1408,8 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
         push.Emitted -= OnEmit;
         StateSignal.Changed -= OnPoke;
         log.LogInformation("live stream closed ({Via})", via);
+        // the phone lost its USB link: its adb reverse rule may be gone, so the next adb round asks for it again (#1620)
+        if (via == "USB" && !life.ApplicationStopping.IsCancellationRequested) adbReverse.Recheck();
     }
 });
 
