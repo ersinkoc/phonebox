@@ -1,4 +1,4 @@
-// Phone queue widget (#1638): its catalog entry, its default title (panel) and its messages. The button to the switch reuses panel.phoneMusic.
+// Phone queue widget (#1638): its catalog entry, its default title and its messages (English panel text is the key itself). The button to the switch reuses panel.phoneMusic.
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
@@ -13,8 +13,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "catalog": {
       "Phone queue": "Phone queue",
       "The play queue of the music app on this Android phone, such as Symfonium; tap a track to play it. Uses Show the phone's music in Now playing.": "The play queue of the music app on this Android phone, such as Symfonium; tap a track to play it. Uses Show the phone's music in Now playing."
-    },
-    "panel": {"Phone queue": "Phone queue"}
+    }
   },
   "tr": {
     "strings": {
