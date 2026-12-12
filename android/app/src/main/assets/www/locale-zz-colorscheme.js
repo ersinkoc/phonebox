@@ -144,5 +144,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.colorScheme.light": "淺色",
       "s.colorScheme.dark": "深色"
     }
+  },
+  "fa": {
+    "strings": {
+      "s.colorScheme.light": "روشن",
+      "s.colorScheme.dark": "تیره"
+    }
   }
 }));
