@@ -47,6 +47,7 @@ async function openOverview(page, { pcs = PCS, look = true } = {}) {
 }
 
 async function hold(page, locator) {
+  await locator.click({ trial: true }); // waits until the overview has finished moving in, so the press lands on the button
   const box = await locator.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
