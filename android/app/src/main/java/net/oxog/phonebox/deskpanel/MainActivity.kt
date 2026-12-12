@@ -1168,6 +1168,18 @@ class MainActivity : Activity(), SensorEventListener {
         fun phoneMediaControl(key: String, action: String, ms: Double): Boolean =
             ok(key) && phoneMediaOn() && PhoneMediaMonitor.control(action, if (ms.isFinite()) ms.toLong() else 0L)
 
+        /** The play queue the phone's music app publishes for the shown song (the Phone queue widget), or "null" with the switch off. */
+        @JavascriptInterface
+        fun phoneQueue(key: String): String = if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.queue() else "null"
+
+        /** Plays track [id] of that queue. The id comes as a string because a JavaScript number cannot hold every Long. */
+        @JavascriptInterface
+        fun phoneQueuePlay(key: String, id: String): Boolean {
+            if (!ok(key) || !phoneMediaOn()) return false
+            val queueId = PhoneMediaModel.queueId(id) ?: return false
+            return PhoneMediaMonitor.playQueued(queueId)
+        }
+
         @JavascriptInterface
         fun trackpad(key: String, type: String, dx: Float, dy: Float, delta: Float) {
             if (!ok(key) || type !in validTrackpadTypes) return
