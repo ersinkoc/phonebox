@@ -272,6 +272,8 @@ W.batteries = {
       lastKey = key;
       if (!data && !devices.length) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
       if (!devices.length) { list.replaceChildren(h('div', 'empty', tp('No wireless devices report a battery level'))); return; }
+      // Keep the bars aligned and reserve room for a bolt only while a displayed device is charging.
+      list.classList.toggle('has-charging', devices.some(d => d.charging));
       list.replaceChildren(...devices.map((d) => {
         const col = d.level <= low ? '#ef4444' : d.level <= low * 2 ? '#f59e0b' : '#22c55e';
         const row = h('div', 'bt-row' + (d.level <= low ? ' low' : ''),
