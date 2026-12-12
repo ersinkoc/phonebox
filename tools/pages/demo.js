@@ -1781,6 +1781,8 @@
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
 
   // A pretend Android bridge for phone-only widgets.
+  const DEMO_QUEUE = { active: 1, items: [['Harbour Lights', 'Quiet Lanes'], ['Glass Rivers', 'Quiet Lanes'], ['Static Bloom', 'Northern Rooms'],
+    ['Late Ferry', 'Hollow Pines'], ['Copper Skies', 'Neon Harbor'], ['Small Hours', 'Low Tide Lights']].map(([title, artist], i) => ({ id: String(7001 + i), title, artist })) };
   if (!window.Android && document.currentScript.dataset.panel !== undefined)
     window.Android = { battery: () => JSON.stringify({ level: 82, plugged: true, temp: 29.5 }), transport: () => 'usb', version: () => VERSION,
       is24Hour: () => !new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
@@ -1788,7 +1790,11 @@
       // the Apps (this device) widget: made-up apps without icons (the widget shows their first letters); opening does nothing
       phoneApps: () => JSON.stringify(['Browser', 'Calculator', 'Calendar', 'Camera', 'Clock', 'Contacts', 'Files', 'Gallery', 'Maps',
         'Messages', 'Music', 'Notes', 'Phone', 'Recorder', 'Settings', 'Weather'].map((name) => ({ id: 'com.example.' + name.toLowerCase(), name }))),
-      launchApp: () => true };
+      launchApp: () => true,
+      // the Phone queue widget: a made-up queue of the phone's music app; a tap moves the playing mark
+      phoneQueue: () => JSON.stringify({ app: 'Symfonium', ...DEMO_QUEUE.items[DEMO_QUEUE.active], playing: true, queueTitle: 'Evening mix',
+        active: DEMO_QUEUE.items[DEMO_QUEUE.active].id, total: DEMO_QUEUE.items.length, items: DEMO_QUEUE.items }),
+      phoneQueuePlay: (key, id) => { const i = DEMO_QUEUE.items.findIndex((t) => t.id === id); if (i >= 0) DEMO_QUEUE.active = i; return i >= 0; } };
 
   // Served by tools/demo-server.py: webhooks sent to that server with curl arrive here. Each tab applies them itself.
   if (document.currentScript.dataset.relay !== undefined && window.EventSource) {

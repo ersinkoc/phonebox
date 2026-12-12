@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**New widget:** Phone queue, in the Control Deck category: the play queue of the music app on the panel phone
+(Android), tap a track to play it. Add it from the page editor's catalog.
+
+- **Phone queue (#1638)**: with **Show the phone's music in Now playing** on, the new widget lists the queue that the
+  phone's music app (Symfonium, for one) publishes on its media session, marks the track playing, and plays a track on
+  a tap. It needs no new permission: it uses the notification access the phone's music already uses. Like that song,
+  the queue stays on the phone (it is not sent to the computer), the widget asks for it only while it is on screen,
+  and at most 100 tracks around the playing one are shown. Apps that publish no queue get a message saying so. On
+  Windows and Linux the switch is under **Phone music** in the page overview, and the widget has a button to it while
+  it is off.
+  Asked in #1638 by [albe320-hub](https://github.com/albe320-hub).
 - **Camera: tap to enlarge (#1628)**: a new Camera widget option, **Tap to enlarge** (off by default), shows that
   camera over the whole page on a tap; a second tap, Back or Escape puts the page back as it was. While it is enlarged
   the other Camera widgets on the page stop asking for pictures and start again afterwards, so the 4-camera limit and

@@ -2958,6 +2958,8 @@ body[data-theme="white"] .w .w-push .w-title { color: var(--c, var(--muted)); } 
 body[data-theme="white"] :is(.m-app, .wc-main .hr) { color: var(--text); color: color-mix(in srgb, rgb(var(--ambient)) 55%, #000); }
 body[data-theme="white"] .qt-mark { color: color-mix(in srgb, rgb(var(--ambient)) 30%, transparent); }
 body[data-theme="white"] .sq-now.playing .sq-label { color: #15803d; color: color-mix(in srgb, var(--accent, #1db954) 55%, #000); }
+body[data-theme="white"] .sq-item.active { background: #0000000d; }
+body[data-theme="white"] .sq-item.active .sq-name { color: #15803d; color: color-mix(in srgb, var(--accent, #1db954) 55%, #000); }
 body[data-theme="white"] .hn-r { color: var(--gputemp); }
 body[data-theme="white"] .pb.main { background: var(--text); background: color-mix(in srgb, var(--q) 60%, #000); color: #fff; }
 body.no-shadows, body.no-shadows::before, body.no-shadows::after,
