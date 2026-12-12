@@ -10,6 +10,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   countdown above the enlarged camera (or hold queued switches until it closes); restore it when a config change
   doesn't rebuild the layout (an FPS change leaves the other cameras paused); Enter/Space to enlarge with focus
   returned; GUIDE.md: the PC stops pulling about ten seconds after the last request from any device.
+- **Phone queue, review notes** ([#1640](https://github.com/ersinkoc/phonebox/pull/1640)): keep keyboard focus on a
+  track when the queue is redrawn; scroll to the playing track once the widget has layout; read only while its page is
+  really shown (not on ticks for another page, nor while idle or at night); publish the song and its queue as one
+  snapshot; and tie a tap to the session that drew the row, so a switch between apps can't play the wrong track.
 - **Minor review notes left from the 2026-12-11 batches:** USB: no writes after the device map fails to load, and
   the phone-side `/api/mail` exposure checked again ([#1615](https://github.com/ersinkoc/phonebox/pull/1615)); Linux notifications: the five-second stop limit while
   the queue is being processed; Custom HTML swipe with a non-scrollable `pan-x` element; Mail: refused passwords stay
