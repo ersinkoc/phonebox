@@ -88,7 +88,7 @@ export const $ = (id) => document.getElementById(id);
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
-  'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice'];
+  'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -2493,9 +2493,10 @@ export function buildLayout() {
   // Home Assistant address, which the dashboard widget reads once (of the address only the URL itself: the other
   // addresses to try, looked up again on the computer every few minutes, are read on each check), and the two
   // WorkBuddy switches that decide whether the sessions widget builds its light.
-  const key = JSON.stringify([next, theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
-  if (key === layoutKey) return;
+  const key = JSON.stringify([next, cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  if (key === layoutKey) { repaintWidgets(theme); return; }
   layoutKey = key;
+  paintedTheme = theme;
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
   pages = next;
@@ -4406,8 +4407,36 @@ function applyCustomFont() {
   }
 }
 
+// "Follow system" picks the light White palette when the system is in light mode and the default dark one otherwise,
+// and switches live when the system changes.
+const lightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+// In the Android app the media query follows the app's own (always dark) theme, so the phone's setting comes from the
+// bridge. A browser, the iOS app and an older Android app have no such call and keep the media query.
+function systemIsLight() {
+  let native = '';
+  try { native = bridge?.systemTheme?.() || ''; } catch (_) {}
+  return native ? native === 'light' : !!lightQuery?.matches;
+}
+// Repaints in place: the widgets keep their state, only the colours they hold are read again.
+let paintedTheme = null; // the palette the mounted widgets were drawn with
+function repaintWidgets(theme) {
+  if (theme === paintedTheme) return;
+  paintedTheme = theme;
+  for (const m of mounted) {
+    try { m.inst.theme?.(); } catch (e) { console.warn(m.ctx.w.type, e); }
+    m.dirty = true; // pages out of view redraw when they come into view
+  }
+  setActive();
+}
+function systemThemeChanged() {
+  if (cfg.display?.theme === 'system') repaintWidgets(applyTheme());
+}
+window.onAndroidTheme = systemThemeChanged;
+if (lightQuery?.addEventListener) lightQuery.addEventListener('change', systemThemeChanged);
+
 function applyTheme() {
-  const theme = cfg.display?.theme;
+  const chosen = cfg.display?.theme;
+  const theme = chosen === 'system' ? (systemIsLight() ? 'white' : 'default') : chosen;
   const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth'].includes(theme) ? theme : 'default';
   document.body.dataset.theme = name;
   // on <html> too: theme-instrument.css sets its colours there, for everything under it (#1260)

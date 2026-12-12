@@ -570,7 +570,10 @@ class MainActivity : Activity(), SensorEventListener {
             // never runs in iframes), and only when it shows the panel. Bridge calls before it arrives get nothing.
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) = giveKey(view, url)
             override fun onPageFinished(view: WebView, url: String?) {
-                if (storageMove != 0) moveStorageStep(view, url) else giveKey(view, url)
+                if (storageMove != 0) moveStorageStep(view, url) else {
+                    giveKey(view, url)
+                    notifySystemTheme(view) // without document-start scripts the first question came before the key
+                }
             }
 
             // The renderer process is gone (crashed or killed for memory): this WebView cannot be used again, and
@@ -912,6 +915,14 @@ class MainActivity : Activity(), SensorEventListener {
         } catch (_: Throwable) {}
     }
 
+    // The manifest keeps the activity alive across uiMode changes, so the panel has to be told to ask again.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!destroyed && hasWeb) notifySystemTheme(web)
+    }
+
+    private fun notifySystemTheme(view: WebView) = view.evaluateJavascript("window.onAndroidTheme && window.onAndroidTheme()", null)
+
     override fun onResume() {
         super.onResume()
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
@@ -927,6 +938,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyDismissKeyguard()
         web.onResume()
         web.evaluateJavascript("window.onAppPause && window.onAppPause(false)", null) // the panel catches up at once
+        notifySystemTheme(web) // the phone's light/dark setting may have changed meanwhile
         link.searchesAutomatically = true // the automatic Wi-Fi search runs from here only, while the panel is on screen
         stream.start()
         // the phone's own music for the Now playing widget: told about every change while the panel is on screen, and
@@ -1472,6 +1484,17 @@ class MainActivity : Activity(), SensorEventListener {
             val want = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             if (packageManager.getComponentEnabledSetting(alias) != want)
                 packageManager.setComponentEnabledSetting(alias, want, PackageManager.DONT_KILL_APP)
+        }
+
+        /**
+         * The phone's light/dark setting as "light" or "dark". The panel's "Follow system" theme asks here because the
+         * WebView's prefers-color-scheme follows this activity's theme, which is always dark.
+         */
+        @JavascriptInterface
+        fun systemTheme(key: String): String = when {
+            !ok(key) -> ""
+            resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_NO -> "light"
+            else -> "dark"
         }
 
         @JavascriptInterface

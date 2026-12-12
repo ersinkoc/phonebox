@@ -572,7 +572,7 @@ W.stat = {
     const floor = m.rate ? networkScaleFloor(o.netMinKBps) : 0;
     const ram = o.metric === 'ram';
     if (ram) box.classList.add('stat-ram');
-    const c = color(m.color);
+    let c = color(m.color);
     box.style.setProperty('--c', c);
     const canvas = h('canvas');
     const lbl = h('div', 't-label', tp(m.label));
@@ -581,6 +581,7 @@ W.stat = {
     if (o.metric === 'cpu') bindCpuDetails(box);
     else if (ram) bindProcessLink(box, 'mem');
     return {
+      theme() { c = color(m.color); box.style.setProperty('--c', c); },
       update() {
         const s = D.state;
         if (!s) return;
@@ -608,6 +609,7 @@ W.gauge = {
     else if (o.metric === 'ram') bindProcessLink(box, 'mem');
     let svg = null, ring = '';
     return {
+      theme() { box.style.setProperty('--q', color(m.color)); },
       update() {
         const s = D.state;
         if (!s) return;
@@ -657,6 +659,7 @@ W.chart = {
     if (keys.includes('cpu')) bindCpuDetails(box);
     else if (keys.includes('ram')) bindProcessLink(box, 'mem');
     return {
+      theme() { box.style.setProperty('--c', color((single || METRICS[keys[0]]).color)); },
       update() {
         const s = D.state;
         if (!s) return;
@@ -759,6 +762,7 @@ W.meters = {
         list.replaceChildren(...rows, disks);
     };
     return {
+      theme() { box.style.setProperty('--c', cssVar('--ram')); },
       update() {
         render(D.state?.pc);
       },
