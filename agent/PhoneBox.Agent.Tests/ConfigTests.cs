@@ -1357,6 +1357,7 @@ public class ConfigConcurrencyTests
     [InlineData("\"pt-br\"", "pt-BR")] // any case still normalizes to the canonical pt-BR, not a lowercase copy
     [InlineData("\"zh-hant\"", "zh-Hant")]
     [InlineData("\"AR\"", "ar")]
+    [InlineData("\"FA\"", "fa")]
     [InlineData("\"xx\"", "auto")]     // a language PhoneBox does not have
     [InlineData("null", "auto")]
     [InlineData("\"\"", "auto")]

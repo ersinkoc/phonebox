@@ -69,6 +69,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "ar": {
     "catalog": {"Only when it asks for attention":"فقط عندما تطلب الانتباه","Shown only while its page asks with phonebox.attention(true).":"تظهر فقط ما دامت صفحتها تطلب ذلك عبر phonebox.attention(true)، وإلا تتخطاها الكومة."}
   },
+  "fa": {
+    "catalog": {
+      "Only when it asks for attention": "فقط وقتی توجه بخواهد",
+      "Shown only while its page asks with phonebox.attention(true).": "فقط تا وقتی صفحه‌اش با phonebox.attention(true) درخواست کند نمایش داده می‌شود."
+    }
+  },
   "zh-Hant": {
     "catalog": {"Only when it asks for attention":"僅在請求關注時","Shown only while its page asks with phonebox.attention(true).":"僅在其頁面透過 phonebox.attention(true) 請求時顯示。"}
   }

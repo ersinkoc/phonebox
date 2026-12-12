@@ -229,6 +229,26 @@ test('the index reads in Arabic and stays inside the window at phone width', asy
   const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(spill).toBeLessThanOrEqual(0);
 });
+
+test('the index reads in Persian and stays inside the window at phone width', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.evaluate(async () => {
+    const cfg = await (await fetch('/api/settings')).json();
+    cfg.display = { ...cfg.display, language: 'fa' };
+    await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+  });
+  await page.reload();
+  await page.setViewportSize({ width: 512, height: 720 });
+  await page.goto('/settings/#s/device/display');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(card(page, 'display')).toBeVisible();
+  await expect(page.locator('#crumb')).toContainText('›');
+  await expect(page.locator('#nav')).not.toContainText('s.area.');
+  await expect(page.locator('#nav')).not.toContainText('s.idx.');
+  const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(spill).toBeLessThanOrEqual(0);
+});
 // the page learns which system it runs on from the agent, and shows those settings only there
 async function openOn(page, os, hash) {
   await page.goto('/settings/' + hash);

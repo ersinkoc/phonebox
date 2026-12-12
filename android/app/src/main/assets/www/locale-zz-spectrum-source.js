@@ -175,5 +175,13 @@ window.PhoneBoxLocaleData = Object.assign(pbSpectrumSourceMerge(window.PhoneBoxL
       "Everything the computer plays": "電腦播放的所有聲音",
       "Only the app in Now playing (not Discord, games or system sounds)": "僅「正在播放」中的應用程式（不含 Discord、遊戲或系統音效）"
     }
+  },
+  "fa": {
+    "catalog": {
+      "Only the app in Now playing (not Discord, games or system sounds)": "فقط برنامه در حال پخش (به‌جز Discord، بازی‌ها یا صداهای سیستم)",
+      "Sound": "صدا",
+      "Everything the computer plays": "هر صدایی که رایانه پخش می‌کند",
+      "Only the app in Now playing (Windows: not Discord, games or system sounds)": "فقط برنامه در حال پخش (Windows: به‌جز Discord، بازی‌ها یا صداهای سیستم)"
+    }
   }
 }));

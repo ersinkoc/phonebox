@@ -6,6 +6,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Being built in-house
 
+- **Camera tap to enlarge, review notes** ([#1631](https://github.com/ersinkoc/phonebox/pull/1631)): keep the page-switch
+  countdown above the enlarged camera (or hold queued switches until it closes); restore it when a config change
+  doesn't rebuild the layout (an FPS change leaves the other cameras paused); Enter/Space to enlarge with focus
+  returned; GUIDE.md: the PC stops pulling about ten seconds after the last request from any device.
 - **Minor review notes left from the 2026-12-11 batches:** USB: no writes after the device map fails to load, and
   the phone-side `/api/mail` exposure checked again ([#1615](https://github.com/ersinkoc/phonebox/pull/1615)); Linux notifications: the five-second stop limit while
   the queue is being processed; Custom HTML swipe with a non-scrollable `pan-x` element; Mail: refused passwords stay
@@ -268,6 +272,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Disk temperature and read/write speed as metrics** ([#1630](https://github.com/ersinkoc/phonebox/issues/1630)): from
+  LibreHardwareMonitor on Windows and `/proc/diskstats` plus hwmon (`nvme`, `drivetemp`) on Linux, offered to the
+  Metric tile, Gauge and Chart like the other metrics; a drive picker in the widget editor, every language.
 - **Output Selection: an icon per output** ([#1622](https://github.com/ersinkoc/phonebox/issues/1622)): an optional icon for each output, from the built-in icon set
   or an uploaded picture (the key pictures' upload, limits and storage), set in the widget's options, with today's
   text as the fallback; strings in every language and a browser test.
@@ -493,6 +500,11 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   and monitor brightness over DDC/CI (at most every 30 s, whenever the controls' state is asked for: any Control
   Deck widget on screen, such as a volume or mixer, or the settings page). Whether such a widget is on a page, and
   whether Task Manager's GPU tab left open does the same, tell which needs a switch.
+- **Linux: the whole computer hard-freezes while the agent runs** ([#1633](https://github.com/ersinkoc/phonebox/issues/1633),
+  RTX 3070 Ti, Linux Mint 22.2 on X11): it still freezes with nvidia-smi off and `/sys/class/drm` hidden, so neither
+  is the cause. Left are the X11 calls (`xprintidle`, `xdotool`), `pactl`/`playerctl`, `upower` and the hwmon reads.
+  Whether it freezes with the agent running and no phone connected, the NVIDIA driver version, and whether it
+  freezes with a page that shows only a clock tell which one.
 - **Windows CPU usage lower than Task Manager** ([#891](https://github.com/ersinkoc/phonebox/issues/891)): the agent
   measures CPU time (like Resource Monitor), Task Manager shows "% Processor Utility", which is scaled by the clock
   speed; that explains about 1.3x on a boosting Ryzen, not the 2x total and 8x per process reported. The two

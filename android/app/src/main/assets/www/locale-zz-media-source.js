@@ -92,6 +92,19 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {"panel.phoneMusic": "موسيقى الهاتف"},
     "catalog": {"Source": "المصدر", "Auto (computer first)": "تلقائي (الكمبيوتر أولًا)", "Auto (phone first)": "تلقائي (الهاتف أولًا)", "Phone only": "الهاتف فقط", "Computer only": "الكمبيوتر فقط", "Track, cover art, controls and volume of what the PC plays, or of the phone's own music.": "المقطع وصورة الغلاف وعناصر التحكم ومستوى الصوت لما يشغّله الكمبيوتر أو لموسيقى الهاتف نفسه."}
   },
+  "fa": {
+    "strings": {
+      "panel.phoneMusic": "موسیقی گوشی"
+    },
+    "catalog": {
+      "Source": "منبع",
+      "Auto (computer first)": "خودکار (اول رایانه)",
+      "Auto (phone first)": "خودکار (اول گوشی)",
+      "Phone only": "فقط گوشی",
+      "Computer only": "فقط رایانه",
+      "Track, cover art, controls and volume of what the PC plays, or of the phone's own music.": "آهنگ، تصویر جلد، کنترل‌ها و صدای آنچه رایانه پخش می‌کند، یا موسیقی خود گوشی."
+    }
+  },
   "zh-Hant": {
     "strings": {"panel.phoneMusic": "手機音樂"},
     "catalog": {"Source": "來源", "Auto (computer first)": "自動（電腦優先）", "Auto (phone first)": "自動（手機優先）", "Phone only": "僅手機", "Computer only": "僅電腦", "Track, cover art, controls and volume of what the PC plays, or of the phone's own music.": "電腦正在播放的內容或手機本身音樂的曲目、封面、控制項和音量。"}

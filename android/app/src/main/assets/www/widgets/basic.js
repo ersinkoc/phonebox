@@ -1718,11 +1718,15 @@ W.calendar = {
         const grid = h('div', 'cal', cells);
         grid.style.gridTemplateRows = `auto repeat(${total / 7 - 1}, 1fr)`;
         const prev = h('button', 'cal-nav', '‹'), next = h('button', 'cal-nav', '›');
-        // each arrow is named by the month it shows, which Intl words in every language
-        const monthName = (d) => new Date(y, m + d, 1).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
+        // Each arrow is named by the month it shows, which Intl words in every language.
+        // Locales whose default calendar uses non-Gregorian month boundaries (e.g. Persian Solar Hijri)
+        // must use the Gregorian month name to match the Gregorian day grid above.
+        const defaultCal = new Intl.DateTimeFormat(LOCALE).resolvedOptions().calendar;
+        const calOpt = /^(?:persian|islamic|hebrew|chinese|dangi)/.test(defaultCal) ? { calendar: 'gregory' } : {};
+        const monthName = (d) => new Date(y, m + d, 1).toLocaleDateString(LOCALE, { ...calOpt, month: 'long', year: 'numeric' });
         prev.setAttribute('aria-label', monthName(-1));
         next.setAttribute('aria-label', monthName(1));
-        const name = h('span', 'cal-month' + (offset ? ' away' : ''), month.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }));
+        const name = h('span', 'cal-month' + (offset ? ' away' : ''), monthName(0));
         prev.addEventListener('click', (e) => { e.stopPropagation(); browse(offset - 1); });
         next.addEventListener('click', (e) => { e.stopPropagation(); browse(offset + 1); });
         name.addEventListener('click', (e) => { if (offset) { e.stopPropagation(); browse(0); } });
