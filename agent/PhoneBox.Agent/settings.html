@@ -6441,6 +6441,9 @@ function bindColorScheme() {
   let saved = 'auto';
   try { const v = localStorage.getItem('pb-color-scheme'); if (v === 'light' || v === 'dark') saved = v; } catch (_) {}
   sel.value = saved;
+  // the stored choice may come from another tab: show it here too, not only in the selector
+  if (saved === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = saved;
   sel.onchange = () => {
     const v = sel.value;
     if (v === 'light' || v === 'dark') document.documentElement.dataset.theme = v;

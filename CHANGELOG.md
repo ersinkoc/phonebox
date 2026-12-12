@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.1 — 2026-12-12
+
 **New widget:** Phone queue, in the Control Deck category: the play queue of the music app on the panel phone
 (Android), tap a track to play it. Add it from the page editor's catalog.
 
