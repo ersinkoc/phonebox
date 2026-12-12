@@ -781,7 +781,7 @@ Share what you copy between the Mac and the phone. It starts with the clipboard.
 - **The phone's play queue (Android):** with the same switch on, the **Phone queue** widget (Control Deck) lists the
   queue the phone's music app publishes on its media session (Symfonium does, for one), with the playing track marked;
   tap a track to play it. At most 100 tracks around the playing one are shown. Some apps publish no queue, and the
-  widget then says so. Like the song, the queue stays on the phone; the widget asks for it only while it is on screen.
+  widget then says so. Like the song, the queue stays on the phone; the widget asks for it only while it is on the panel.
 
 ## AI agent permission prompts
 
