@@ -3157,11 +3157,17 @@ export function flashTitle() {
   showPageName(curPage);
 }
 
+export function isShortcutDashboard(page) {
+  const w = page?.widgets?.length === 1 ? page.widgets[0] : null;
+  return w?.type === 'shortcuts' && w.x === 0 && w.y === 0 && w.w >= 12 && w.h >= 6;
+}
+
 export function onScroll() {
   const p = Math.round(pager.scrollLeft / pageWidth());
   if (p === curPage) return;
   const prev = curPage;
   curPage = p;
+  applyPageBar();
   // a smooth goPage() over several pages passes the ones between: they are still its move, until it lands or runs out
   const going = !!goingTo && Date.now() < goingTo.until;
   if (!going || goingTo.page === p) goingTo = null;
@@ -3262,7 +3268,12 @@ function showPageBar() {
   pageBarTimer = setTimeout(close, 5000);
 }
 export function applyPageBar() {
-  const mode = pageBarMode(), side = pageBarSide(), edge = controlsSide();
+  const mode = pageBarMode();
+  let side = pageBarSide(), edge = controlsSide();
+  if (isShortcutDashboard(pages[curPage])) {
+    if (side === 'right') side = 'bottom';
+    if (edge === 'right') edge = '';
+  }
   const docked = mode === 'bar' && pages.length > 1;
   const shown = docked || (mode === 'auto' && pageBarOpen);
   const key = `${mode}|${side}|${docked}|${shown}|${edge}`;
@@ -3434,7 +3445,7 @@ pager.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 1 || pages.length < 2) return;
   // Dragging a slider, the volume bar, a list or the station carousel must never flip (or wrap) the page.
   // The position bar and the volume's cover let a quick swipe through (#881); a held drag on them is caught below.
-  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial')
+  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .shortcut-apps-rail, .ac-dial')
     || !swipeTurnsPage(e.target)) return;
   swipeStartX = e.touches[0].clientX;
   swipeStartY = e.touches[0].clientY;
@@ -4215,7 +4226,11 @@ export async function loadCalendar() {
 }
 
 export async function loadQuotas() {
-  try { D.quotas = await api('/quotas'); emit('quotas'); } catch (_) {}
+  try {
+    D.quotas = await api('/quotas');
+    D.quotasFetchFailed = false;
+  } catch (_) { D.quotasFetchFailed = true; }
+  emit('quotas');
 }
 
 let llamaSwapEpoch = 0;

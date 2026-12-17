@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, goPage, resolvePage, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, isShortcutDashboard, goPage, resolvePage, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -787,17 +787,20 @@ W.meters = {
 };
 
 W.quotas = {
-  needs: ['quotas', 'tick'],
+  needs: ['quotas', 'state', 'tick'],
   /**
    * Creates the AI Quotas widget instance with optional paged provider rotation.
    */
   create(box, { o }) {
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const grid = h('div', 'q-grid', h('div', 'empty', tp('Quota data arrives once the computer is connected.')));
-    box.append(grid);
+    const status = h('span', 'q-data-state');
+    const header = h('div', 'q-dashboard-head', h('span', 's-label', tp('AI quotas')), status);
+    box.append(header, grid);
     let last = 0;
     let offset = 0;
     let lastRotate = Date.now();
+    let lastOnline = online;
 
     const isRotateEnabled = () => {
       if (o.rotate !== undefined && o.rotate !== null) return !!o.rotate;
@@ -851,7 +854,7 @@ W.quotas = {
       card.style.flex = flexVal;
       const days = ov.windowDays || 30;
       const age = ov.updatedAt ? Math.max(0, Date.now() - ov.updatedAt) : null;
-      const updStr = age != null ? `checked ${age < 60_000 ? 'just now' : fmtDur(age) + ' ago'}` : '';
+      const updStr = age != null ? fmtDur(age) + ' ago' : '';
       card.appendChild(h('div', 'q-head',
         h('span', 'q-logo', emo('📊')),
         h('span', 'q-name', tp('Overview')),
@@ -859,8 +862,8 @@ W.quotas = {
         updStr ? h('span', 'q-upd', updStr) : null
       ));
       const summary = h('div', 'q-ov-hero',
-        h('div', 'q-ov-stat', h('span', 'q-ov-lbl', tp('Estimated spend')), h('strong', 'q-ov-val', fmtCurrency(ov.totalCost, ov.currencyCode))),
-        h('div', 'q-ov-stat', h('span', 'q-ov-lbl', tp('Recorded tokens')), h('strong', 'q-ov-val', tokens(ov.totalTokens || 0)))
+        h('div', 'q-ov-stat', h('span', 'q-ov-lbl', tp('Estimated spend')), h('strong', 'q-ov-val', ov.totalCost == null ? '—' : fmtCurrency(ov.totalCost, ov.currencyCode))),
+        h('div', 'q-ov-stat', h('span', 'q-ov-lbl', tp('Recorded tokens')), h('strong', 'q-ov-val', tokens(ov.totalTokens)))
       );
       card.appendChild(summary);
       const details = h('div', 'q-details q-ov-details');
@@ -883,7 +886,17 @@ W.quotas = {
     };
 
     const render = () => {
-      if (!D.quotas) return;
+      const demo = !!window.PhoneBoxDemo;
+      const isCached = online === false || D.quotasFetchFailed;
+      const label = demo ? tp('Demo data') : D.quotas
+        ? isCached ? tp('Last known data') : tp('From your computer')
+        : isCached ? tp('Unavailable') : tp('Waiting for data');
+      if (status.textContent !== label) status.textContent = label;
+      if (!D.quotas) {
+        grid.replaceChildren(h('div', 'empty', tp(isCached
+          ? 'Could not load quota data from your computer.' : 'Quota data arrives once the computer is connected.')));
+        return;
+      }
       const want = getProviders();
       const list = getItems();
       grid.replaceChildren();
@@ -915,6 +928,7 @@ W.quotas = {
         const compact = p.limits.length >= 4;
         const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
         for (const l of p.limits) {
+          if (!Number.isFinite(l.percent)) continue;
           const pace = paceInfo(l);
           const dial = h('div', 'q-dial');
           if (compact) {
@@ -930,7 +944,7 @@ W.quotas = {
           rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-label', quotaText(l.label)), p.id === 'codex' ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''),
             pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null));
         }
-        if (!p.limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));
+        if (!rings.childNodes.length) rings.appendChild(h('div', 'empty q-no-reading', tp('No usage reported')));
         card.append(rings);
         if (p.id === 'codex' && p.codex && isSessionDetailsEnabled()) {
           const c = p.codex;
@@ -984,6 +998,10 @@ W.quotas = {
        * Updates quota display and advances paged provider rotation on ticks.
        */
       update(kind) {
+        if (kind === 'state') {
+          if (lastOnline !== online) { lastOnline = online; render(); }
+          return;
+        }
         if (kind === 'tick') {
           const sec = getRotateInterval();
           if (isStackPaused()) {
@@ -1617,12 +1635,65 @@ function applyCycles(root) {
   });
 }
 
+// Older agents don't send isControl. Keep their known built-in keys grouped without
+// ever moving command strings into the panel configuration.
+const legacyControls = /^(mute|lock|monitor-?off|mic-?mute|wake|shutdown|restart|sleep|volume-(up|down))$/i;
+function isPcControl(shortcut) {
+  return shortcut.isControl ?? (shortcut.toggle || shortcut.cycle || legacyControls.test(shortcut.id));
+}
+
+function showShortcutDashboard(box, list) {
+  const apps = list.filter(s => !isPcControl(s));
+  const controls = list.filter(isPcControl);
+  const nav = () => h('button', 'shortcut-rail-nav');
+  const previous = nav(), next = nav();
+  previous.textContent = '‹'; next.textContent = '›';
+  previous.setAttribute('aria-label', tp('Previous apps'));
+  next.setAttribute('aria-label', tp('More apps'));
+  const rail = h('div', 'shortcut-apps-rail', ...apps.map(keyButton));
+  rail.setAttribute('role', 'region');
+  rail.setAttribute('aria-label', tp('Apps'));
+  const panels = h('div', 'shortcut-dashboard',
+    h('section', 'shortcut-shelf',
+      h('header', 'shortcut-shelf-head', h('h2', null, tp('Apps')),
+        apps.length ? h('div', 'shortcut-rail-tools', previous, next) : null),
+      apps.length ? rail : h('div', 'empty', tp('Add app shortcuts in Settings.'))),
+    h('section', 'shortcut-shelf',
+      h('header', 'shortcut-shelf-head', h('h2', null, tp('PC controls'))),
+      controls.length ? h('div', 'shortcut-action-grid', ...controls.map(keyButton))
+        : h('div', 'empty', tp('Add PC controls in Settings.'))));
+  box.append(panels);
+  if (apps.length) {
+    const syncNav = () => {
+      const max = Math.max(0, rail.scrollWidth - rail.clientWidth);
+      const at = Math.abs(rail.scrollLeft);
+      previous.disabled = at < 2;
+      next.disabled = at >= max - 2;
+      previous.parentElement.hidden = max < 2;
+    };
+    const slide = (forward) => {
+      const direction = getComputedStyle(rail).direction === 'rtl' ? -1 : 1;
+      const amount = Math.round(rail.clientWidth * .8) * (forward ? direction : -direction);
+      rail.scrollBy({ left: amount, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
+    previous.onclick = () => slide(false);
+    next.onclick = () => slide(true);
+    rail.addEventListener('scroll', syncNav, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncNav);
+    observer?.observe(rail);
+    requestAnimationFrame(syncNav);
+    return { update: () => applyToggles(box), destroy: () => observer?.disconnect() };
+  }
+  return { update: () => applyToggles(box) };
+}
+
 W.shortcuts = {
   needs: ['state'],
-  create(box, { o }) {
+  create(box, { o, page }) {
     const all = cfg.shortcuts || [];
     const ids = Array.isArray(o.ids) && o.ids.length ? o.ids : null;
     const list = ids ? ids.map((id) => all.find((s) => s.id === id)).filter(Boolean) : all;
+    if (isShortcutDashboard(page)) return showShortcutDashboard(box, list);
     if (!list.length) {
       box.append(h('div', 'empty', all.length ? t('w.shortcutsMissing') : t('w.shortcutsWait')));
       return {};
