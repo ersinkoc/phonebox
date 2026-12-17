@@ -29,6 +29,13 @@
 #endif
 
 [Setup]
+; Inno Setup 6.7 turns on RedirectionGuard. Its [Run] child inherits the mitigation in practice, and then DSH's
+; Node CLI cannot follow pnpm's package symlinks (reading @dsh-pet/bridge/package.json fails with UNKNOWN). This is a
+; per-user installer that writes only the user's own folders, so leave the mitigation off so the launched agent can
+; work. Guarded because older Inno Setup versions (6.3-6.6) do not know the directive.
+#if VER >= EncodeVer(6,7,0)
+RedirectionGuard=no
+#endif
 ; never change: it is how a later installer recognises (and upgrades) this one
 AppId={{F4854D0A-0000-4AB6-A333-D4E0280DCB74}
 AppName=PhoneBox

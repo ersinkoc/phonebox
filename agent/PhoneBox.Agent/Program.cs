@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 
+AppPaths.NormalizeTempEnvironment();
+
 // absolute from here on: a bare file name ("--config profile.json") has no folder, and the files kept next to the
 // config (the Spotify login, backups) need one
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
@@ -48,6 +50,9 @@ if (!firstInstance)
     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(running.SettingsUrl) { UseShellExecute = true }); } catch { }
     return;
 }
+
+DshBridgeDiscovery.Write(configDir, Port);
+DshPlugin.RefreshExtractedBundle();
 
 // #1030: started without a terminal (launchd, systemd, PhoneBox.app), the agent leads a process group no terminal
 // owns. A tree kill can leave a stopped child in it, and the kernel then sends SIGHUP to the whole group.
@@ -1714,6 +1719,73 @@ app.MapMethods(CodexMcpRegistration.Route, ["POST", "DELETE"], (HttpRequest req,
 app.MapPost("/api/codex/hook", (ConfigStore cfg) => CodexHook.Configure(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/codex/hook", (ConfigStore cfg) => CodexHook.Configure(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
+// DSH (DeepSeek Harness) approval bridge: a DSH plugin posts PermissionRequest JSON here and waits for the phone's
+// Allow / Deny. No hook file is installed — the plugin owns the address. An empty response leaves DSH's own
+// approval answerers in place; DSH's ctx.approval seam fails closed when nobody answers.
+app.MapPost(DshHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
+{
+    if (!cfg.Get().Dsh.PhoneApprovals) { approvals.Skipped("DSH", "Ask on the phone is off"); return Results.Text(""); }
+    // the same 64 KB ceiling the other hook endpoints use: a request is a tool call, not a file
+    if (await CopilotApprovals.ReadBody(req) is not { } input) return Results.Text("");
+    var output = await DshHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
+    return output is null ? Results.Text("") : Results.Json(output);
+});
+// The DSH bridge reports the home/profile/version of the DSH process it runs in. Re-reading the current port file on
+// the plugin side keeps these reports (and approval posts) reaching the agent after the user changes its port.
+app.MapPost("/api/hooks/dsh/runtime", async (HttpRequest req) =>
+{
+    using var reader = new StreamReader(req.Body);
+    var body = await reader.ReadToEndAsync();
+    if (body.Length is 0 or > 16 * 1024) return Results.BadRequest();
+    try
+    {
+        using var doc = JsonDocument.Parse(body);
+        return DshRuntimes.Report(doc.RootElement) ? Results.Json(new { ok = true }) : Results.BadRequest();
+    }
+    catch (JsonException) { return Results.BadRequest(); }
+});
+// The Settings page installs or removes the DSH phone-bridge bundle in a profile through the DSH CLI (pnpm add/remove
+// plus bundle selection). Only the settings page may change a profile; the GET lists the profiles it can choose from.
+app.MapGet("/api/dsh/plugin", async (ConfigStore cfg, CancellationToken ct) =>
+{
+    var plugins = await DshPlugin.SnapshotAsync(cfg.Get().Dsh.Home, ct);
+    var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    var runtimes = DshRuntimes.Snapshot(nowMs: now);
+    var sources = DshSourceDiscovery.Homes(cfg.Get().Dsh.Home)
+        .Select(h => new { home = h, sessions = DshSourceDiscovery.SessionRoot(h),
+            active = runtimes.Any(r => now - r.LastSeen < 90_000 && string.Equals(r.Home, h, StringComparison.OrdinalIgnoreCase)) });
+    return Results.Json(new
+    {
+        home = plugins.Home,
+        bundlePath = DshPlugin.BundleDir,
+        targets = plugins.Targets.Select(t => new { profile = t.Profile, kind = t.Kind, cli = t.Cli,
+            installed = t.Installed, home = t.Home, version = t.Version }),
+        sources,
+    });
+});
+app.MapPost("/api/dsh/plugin", async (HttpRequest req, string? profile, string? home, ConfigStore cfg, CancellationToken ct) =>
+{
+    if (!PhoneQuestions.FromSettings(req, Port)) return Results.NotFound();
+    var state = await DshPlugin.ChangeAsync(cfg.Get().Dsh.Home, profile ?? "", install: true, ct, app.Logger, home);
+    return state switch
+    {
+        "installed" => Results.Json(new { state }),
+        "not-found" => Results.NotFound(new { state }),
+        _ => Results.Json(new { state }, statusCode: StatusCodes.Status500InternalServerError),
+    };
+});
+app.MapDelete("/api/dsh/plugin", async (HttpRequest req, string? profile, string? home, ConfigStore cfg, CancellationToken ct) =>
+{
+    if (!PhoneQuestions.FromSettings(req, Port)) return Results.NotFound();
+    var state = await DshPlugin.ChangeAsync(cfg.Get().Dsh.Home, profile ?? "", install: false, ct, app.Logger, home);
+    return state switch
+    {
+        "absent" => Results.Json(new { state }),
+        "not-found" => Results.NotFound(new { state }),
+        _ => Results.Json(new { state }, statusCode: StatusCodes.Status500InternalServerError),
+    };
+});
+
 // Cursor beforeShellExecution / beforeMCPExecution hooks (local only): the same phone decision in Cursor's own shape.
 app.MapPost(CursorHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
 {
@@ -1810,6 +1882,10 @@ app.MapGet("/api/approvals", (ApprovalStore a) =>
     Results.Json(new { items = a.Snapshot(), now = a.AgentNow() }));
 app.MapPost("/api/approvals/{id}", (string id, string decision, string? value, ApprovalStore a) =>
     a.Decide(id, decision, value) ? Results.Ok() : Results.NotFound());
+// A DSH approval is offered on both the computer and the phone. When one side answers first, the bridge withdraws
+// the other side's card by id so it does not linger. Only DSH cards can be withdrawn this way.
+app.MapDelete("/api/hooks/dsh/approval/{id}", (string id, ApprovalStore a, ConfigStore cfg) =>
+    cfg.Get().Dsh.PhoneApprovals && a.WithdrawById(id, "DSH") ? Results.Ok() : Results.NotFound());
 
 // Spectrum bars widget: each call keeps audio capture running for a few seconds and returns the latest bands
 // (the live stream also sends them as "spectrum" events; panels without the stream poll this instead).

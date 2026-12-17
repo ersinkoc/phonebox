@@ -159,6 +159,43 @@ public static class AppPaths
 
     public static Stream? Resource(string name) => Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
 
+    /// <summary>Stable writable temp folder owned by PhoneBox, used for child processes and temp files.</summary>
+    private static string WindowsTempDir => Path.Combine(LocalDir, "tmp");
+
+    /// <summary>
+    /// Windows: Setup starts the post-install agent with TEMP/TMP pointing at Setup's own temporary folder, which
+    /// Setup deletes when it exits. Child processes (and Path.GetTempPath) then keep using a missing folder. Replace
+    /// the inherited values with a folder under the agent's data directory before anything starts a child process.
+    /// </summary>
+    public static void NormalizeTempEnvironment()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            var dir = WindowsTempDir;
+            Directory.CreateDirectory(dir);
+            Environment.SetEnvironmentVariable("TEMP", dir);
+            Environment.SetEnvironmentVariable("TMP", dir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+    }
+
     /// <summary>Neutral working directory for child processes, so they never lock the install folder.</summary>
-    public static string NeutralCwd => Path.GetTempPath();
+    public static string NeutralCwd
+    {
+        get
+        {
+            if (!OperatingSystem.IsWindows()) return Path.GetTempPath();
+            try
+            {
+                var dir = WindowsTempDir;
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return Path.GetTempPath();
+            }
+        }
+    }
 }
