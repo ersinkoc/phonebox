@@ -473,6 +473,29 @@ test('unsupported player modes are disabled instead of appearing to work', async
   await expect(page.getByRole('button', { name: 'Repeat', exact: true })).toBeDisabled();
 });
 
+test('tapping the home media preview opens the Spotify library page', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages: [
+      { id: 'home', title: 'Home', widgets: [{ id: 'media', type: 'media', x: 0, y: 0, w: 12, h: 6, options: {} }] },
+      { id: 'spotify', title: 'Spotify', widgets: [{ id: 'library', type: 'spotify-library', x: 0, y: 0, w: 12, h: 6, options: {} }] },
+      { id: 'lyrics', title: 'Lyrics', widgets: [{ id: 'lyrics-widget', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { lookup: true } }] },
+    ] }));
+  });
+  await page.goto('/panel/');
+  await expect(page.locator('.w-media .m-top')).toBeVisible();
+  await page.getByRole('button', { name: 'Synced lyrics' }).click();
+  const lyrics = page.getByRole('dialog', { name: 'Synced lyrics' });
+  await expect(lyrics).toBeVisible();
+  await expect.poll(() => page.locator('#pager').evaluate(el => el.scrollLeft)).toBe(0);
+  await lyrics.getByRole('button', { name: 'Close lyrics' }).click();
+  await expect(lyrics).toHaveCount(0);
+  await expect.poll(() => page.locator('#pager').evaluate(el => el.scrollLeft)).toBe(0);
+  await page.locator('.w-media .m-top').click();
+  await expect.poll(() => page.locator('#pager').evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('OBS mixer mute is reflected by the integration state', async ({page})=>{
   await show(page,'obs-mixer',{control:true});
   await expect(page.getByRole('slider',{name:'Desktop Audio volume',exact:true})).toHaveValue('70');

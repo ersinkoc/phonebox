@@ -1,9 +1,10 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, goPage, resolvePage, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
 import { every } from './helpers.js';
+import { openLyricsView } from './lyrics.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -256,11 +257,55 @@ W.media = {
     // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
     // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.
     const top = q('.m-top'), appRow = q('.m-app');
+    const spotifyPage = () => {
+      const byName = resolvePage('spotify');
+      return byName >= 0 ? byName : pages.findIndex((p) => (p.widgets || []).some((w) => w.type === 'spotify-library'));
+    };
+    const updateSpotifyLink = () => {
+      const enabled = spotifyPage() >= 0;
+      top.tabIndex = enabled ? 0 : -1;
+      top.setAttribute('aria-disabled', String(!enabled));
+      top.setAttribute('aria-label', tp('Open Spotify library'));
+      top.style.cursor = enabled ? 'pointer' : '';
+    };
+    const openSpotify = () => {
+      const page = spotifyPage();
+      if (page < 0) return;
+      haptic();
+      goPage(page);
+    };
+    top.setAttribute('role', 'group');
+    top.setAttribute('aria-roledescription', tp('link'));
+    top.addEventListener('click', (event) => {
+      if (Date.now() < suppressClickUntil || event.target.closest('button, input, [role="slider"]')) return;
+      openSpotify();
+    });
+    top.addEventListener('keydown', (event) => {
+      if (event.target !== top || event.key !== 'Enter') return;
+      event.preventDefault();
+      openSpotify();
+    });
+    updateSpotifyLink();
     const counter = h('button', 'm-players');
     counter.type = 'button';
     counter.setAttribute('aria-label', t('w.upNext'));
     counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px;background:none;border:0;color:inherit;font:inherit';
     appRow.append(counter);
+    const lyricsBtn = h('button', 'm-lyrics', icon('music'));
+    lyricsBtn.type = 'button';
+    lyricsBtn.setAttribute('aria-label', t('w.lyrics.title'));
+    lyricsBtn.title = t('w.lyrics.title');
+    appRow.append(lyricsBtn);
+    lyricsBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const permission = (cfg.pages || []).filter((p) => p.enabled !== false && p.id && Array.isArray(p.widgets))
+        .flatMap((p) => p.widgets.filter((w) => w.type === 'lyrics' && w.id && w.options?.lookup === true).map((w) => ({
+          ref: `${p.id}/${w.id}`, options: w.options || {},
+        })))[0];
+      haptic();
+      openLyricsView(permission?.ref || null, permission?.options || {});
+    });
     // the card follows the finger, slides out on release and the next player's card slides in from the other side
     const EASE = 'cubic-bezier(.22,.8,.3,1)';
     const setTop = (x, alpha, ms) => {
@@ -289,7 +334,7 @@ W.media = {
       switching = false;
     };
     counter.addEventListener('click', (e) => { e.stopPropagation(); selectPlayer(1); });
-    let swipe = null;
+    let swipe = null, suppressClickUntil = 0;
     top.addEventListener('pointerdown', (e) => { if (!switching) swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false }; });
     top.addEventListener('pointermove', (e) => {
       if (!swipe || swipe.id !== e.pointerId || !perApp || !(media?.players > 1) || media?.phone) return;
@@ -301,7 +346,7 @@ W.media = {
       if (!swipe || swipe.id !== e.pointerId) return;
       const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
       swipe = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) selectPlayer(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClickUntil = Date.now() + 500; selectPlayer(dx < 0 ? 1 : -1); }
       else setTop(0, 1, 220); // not far enough: spring back
     });
     top.addEventListener('pointercancel', () => { swipe = null; setTop(0, 1, 220); });

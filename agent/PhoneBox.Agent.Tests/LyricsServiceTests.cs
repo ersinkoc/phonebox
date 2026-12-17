@@ -7,8 +7,8 @@ using PhoneBox.Agent;
 using Xunit;
 
 /// <summary>
-/// Lyrics from LRCLIB: asked only for a Synced lyrics widget with its lookup on, once per song, the best result picked,
-/// and nothing asked for a while after a failure.
+/// Lyrics from LRCLIB and its public fallback: asked only for a Synced lyrics widget with its lookup on, once per song,
+/// the best result picked, and providers left alone for a while after a failure.
 /// </summary>
 public sealed class LyricsServiceTests : IDisposable
 {
@@ -32,9 +32,12 @@ public sealed class LyricsServiceTests : IDisposable
     private sealed class Lrclib(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {
         public List<string> Asked { get; } = [];
+        public List<Uri> Requests { get; } = [];
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            lock (Asked) Asked.Add(request.RequestUri!.PathAndQuery);
+            lock (Requests) Requests.Add(request.RequestUri!);
+            if (request.RequestUri!.Host == "lrclib.net")
+                lock (Asked) Asked.Add(request.RequestUri.PathAndQuery);
             return Task.FromResult(answer(request));
         }
     }
@@ -42,7 +45,9 @@ public sealed class LyricsServiceTests : IDisposable
     /// <summary>An LRCLIB whose answers the test releases when it wants (a slow network).</summary>
     private sealed class SlowLrclib(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => answer(request);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            request.RequestUri!.Host == "lrclib.net" ? answer(request)
+                : Task.FromResult(Json("{}", HttpStatusCode.NotFound));
     }
 
     private static HttpResponseMessage Json(string json, HttpStatusCode code = HttpStatusCode.OK) =>
@@ -58,6 +63,7 @@ public sealed class LyricsServiceTests : IDisposable
         using var lyrics = new LyricsService(Config("clock"), NullLogger<LyricsService>.Instance, lrclib);
         Assert.Equal("off", (await Ask(lyrics, Track("Song", "Artist"))).Status);
         Assert.Empty(lrclib.Asked);
+        Assert.Empty(lrclib.Requests);
     }
 
     [Fact]
@@ -68,6 +74,7 @@ public sealed class LyricsServiceTests : IDisposable
         Assert.False(lyrics.Wanted(null, "p/w"));
         Assert.Equal("off", (await Ask(lyrics, Track("Song", "Artist"))).Status);
         Assert.Empty(lrclib.Asked);
+        Assert.Empty(lrclib.Requests);
     }
 
     [Fact]
@@ -134,6 +141,7 @@ public sealed class LyricsServiceTests : IDisposable
         using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
         var first = await Ask(lyrics, Track("Song", "Artist", "Album", 200_400));
         Assert.Equal("ok", first.Status);
+        Assert.Equal("LRCLIB", first.Source);
         Assert.StartsWith("[00:01.00] one", first.Synced);
         Assert.Equal("one\ntwo", first.Plain);
         Assert.Equal("Song", first.Title);
@@ -174,6 +182,70 @@ public sealed class LyricsServiceTests : IDisposable
         using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
         Assert.Equal("notfound", (await Ask(lyrics, Track("Song", "Artist", "Album"))).Status);
         Assert.Equal(2, lrclib.Asked.Count);
+    }
+
+    [Fact]
+    public async Task LyricsOvhFollowsAnLrclibMissAndIsAttributedAndCached()
+    {
+        var lrclib = new Lrclib(req => req.RequestUri!.Host == "api.lyrics.ovh"
+            ? Json("""{"lyrics":"first line\nsecond line"}""") : Json("[]"));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+
+        var found = await Ask(lyrics, Track("Song", "Artist Name"));
+        var cached = await Ask(lyrics, Track("Song", "Artist Name"));
+
+        Assert.Equal("ok", found.Status);
+        Assert.Equal("Lyrics.ovh", found.Source);
+        Assert.Equal("first line\nsecond line", found.Plain);
+        Assert.Equal(found, cached);
+        var fallbackRequest = Assert.Single(lrclib.Requests, uri => uri.Host == "api.lyrics.ovh");
+        Assert.Contains("/v1/Artist%20Name/Song", fallbackRequest.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task LyricsOvhFollowsAnLrclibFailure()
+    {
+        var lrclib = new Lrclib(req => req.RequestUri!.Host == "api.lyrics.ovh"
+            ? Json("""{"lyrics":"fallback"}""") : Json("unavailable", HttpStatusCode.ServiceUnavailable));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+
+        var found = await Ask(lyrics, Track("Song", "Artist"));
+
+        Assert.Equal("ok", found.Status);
+        Assert.Equal("Lyrics.ovh", found.Source);
+        Assert.Equal("fallback", found.Plain);
+        Assert.Single(lrclib.Asked);
+    }
+
+    [Fact]
+    public async Task LyricsOvhMissAndFailureRemainDistinct()
+    {
+        var missing = new Lrclib(req => req.RequestUri!.Host == "api.lyrics.ovh"
+            ? Json("{}", HttpStatusCode.NotFound) : Json("[]"));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, missing);
+        Assert.Equal("notfound", (await Ask(lyrics, Track("Song", "Artist"))).Status);
+
+        var failed = new Lrclib(req => req.RequestUri!.Host == "api.lyrics.ovh"
+            ? Json("unavailable", HttpStatusCode.ServiceUnavailable) : Json("[]"));
+        using var otherLyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, failed);
+        Assert.Equal("error", (await Ask(otherLyrics, Track("Song", "Artist"))).Status);
+    }
+
+    [Fact]
+    public async Task LyricsOvhFailuresBackOffIndependently()
+    {
+        long now = 0;
+        var lrclib = new Lrclib(req => req.RequestUri!.Host == "api.lyrics.ovh"
+            ? Json("unavailable", HttpStatusCode.ServiceUnavailable) : Json("[]"));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib, () => now);
+
+        Assert.Equal("error", (await Ask(lyrics, Track("A", "Artist"))).Status);
+        Assert.Equal("error", (await Ask(lyrics, Track("B", "Artist"))).Status);
+        Assert.Single(lrclib.Requests, uri => uri.Host == "api.lyrics.ovh");
+
+        now = LyricsService.FirstBackoffMs + 1;
+        Assert.Equal("error", (await Ask(lyrics, Track("C", "Artist"))).Status);
+        Assert.Equal(2, lrclib.Requests.Count(uri => uri.Host == "api.lyrics.ovh"));
     }
 
     [Fact]
@@ -369,7 +441,11 @@ public sealed class LyricsServiceTests : IDisposable
     {
         long now = 0;
         var calls = 0;
-        var lrclib = new Lrclib(_ => { calls++; return Json("oops", HttpStatusCode.InternalServerError); });
+        var lrclib = new Lrclib(req =>
+        {
+            if (req.RequestUri!.Host == "lrclib.net") calls++;
+            return Json("oops", HttpStatusCode.InternalServerError);
+        });
         using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib, () => now);
         Assert.Equal("error", (await Ask(lyrics, Track("Song", "Artist"))).Status);
         Assert.Equal("error", (await Ask(lyrics, Track("Song", "Artist"))).Status);

@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.WebUtilities;
 using PhoneBox.Agent;
 
 var endpoint = AgentEndpoint.FromArgs(args);
@@ -1437,7 +1439,7 @@ app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads
         version = version.ToString(CultureInfo.InvariantCulture),
         config = settings.ToPublic(req.Headers["X-PhoneBox-Device"].ToString(),
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
-            pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info())
+            pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info(), wallpaperFolder: wallpaper.FolderImages())
     });
 });
 
@@ -1468,12 +1470,13 @@ app.MapDelete("/api/settings/font", (HttpRequest req, ConfigStore cfg, FontStore
 
 // The panel's wallpaper (Settings › Display), or with ?page=<id> that page's own picture (its photo background's "A
 // picture for this page", Settings › Pages). The panel asks with ?v=<revision>, so the picture may be kept for good.
-app.MapGet("/api/wallpaper", (WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg, HttpResponse res, string? v, string? page) =>
-    WallpaperFile(wallpaper, pagePictures, cfg, res, v, page));
+app.MapGet("/api/wallpaper", (WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg, HttpResponse res, string? v, string? page, string? file) =>
+    WallpaperFile(wallpaper, pagePictures, cfg, res, v, page, file));
 // Uploading and removing it: under /api/settings, so local only like the rest of the settings API. The version bump
 // tells connected phones to load the config, and with it the new revision. A page picture needs a saved page.
 app.MapPost("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
     UploadWallpaperAsync(req, cfg, wallpaper, pagePictures, page));
+app.MapPost("/api/settings/wallpaper-folder", UploadWallpaperFolderAsync);
 app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
 {
     lock (IconCommit)
@@ -1879,8 +1882,15 @@ public partial class Program
     /// <summary>GET /api/wallpaper: the wallpaper, or a saved page's own picture; 404 when there is none, 503 when there is
     /// one that can't be read now (the settings page must not take it for none: Revert would delete it).</summary>
     internal static IResult WallpaperFile(WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg,
-        HttpResponse res, string? v, string? page)
+        HttpResponse res, string? v, string? page, string? file = null)
     {
+        if (file is not null)
+        {
+            if (page is not null || wallpaper.ReadFolderImage(file) is not { } folder) return Results.NotFound();
+            res.Headers.CacheControl = v == folder.Id ? "private, max-age=31536000, immutable" : "no-store";
+            res.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(folder.Bytes, folder.ContentType);
+        }
         if (page is not null && !cfg.Get().Pages.Any(p => p.Id == page)) return Results.NotFound();
         var found = page is null ? wallpaper.Read() : pagePictures.Read(page);
         if (found is null)
@@ -1921,6 +1931,58 @@ public partial class Program
             }
             cfg.Touch();
             return Results.Ok(new { version = cfg.VersionText });
+        }
+    }
+
+    /// <summary>POST /api/settings/wallpaper-folder: a bounded multipart snapshot of JPEG, PNG or WEBP files.</summary>
+    internal static async Task<IResult> UploadWallpaperFolderAsync(HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper)
+    {
+        const string invalidFolder = "Choose a folder containing JPEG, PNG or WEBP pictures.";
+        if (cfg.VersionConflict(req.Headers["X-Config-Version"]))
+            return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        if (!MediaTypeHeaderValue.TryParse(req.ContentType, out var mediaType)
+            || !string.Equals(mediaType.MediaType, "multipart/form-data", StringComparison.OrdinalIgnoreCase))
+            return Results.BadRequest(new { error = invalidFolder });
+        var boundary = mediaType.Parameters.FirstOrDefault(p => p.Name.Equals("boundary", StringComparison.OrdinalIgnoreCase))?.Value?.Trim('"');
+        if (string.IsNullOrWhiteSpace(boundary) || boundary.Length > 128
+            || req.ContentLength > WallpaperStore.MaxFolderBytes + (long)WallpaperStore.MaxFolderImages * 16 * 1024)
+            return Results.BadRequest(new { error = invalidFolder });
+
+        var pictures = new List<byte[]>();
+        long total = 0;
+        try
+        {
+            var reader = new MultipartReader(boundary, req.Body) { BodyLengthLimit = WallpaperStore.MaxBytes + 1L };
+            MultipartSection? section;
+            while ((section = await reader.ReadNextSectionAsync(req.HttpContext.RequestAborted)) is not null)
+            {
+                if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition)
+                    || !string.Equals(disposition.DispositionType, "form-data", StringComparison.OrdinalIgnoreCase)
+                    || string.IsNullOrWhiteSpace(disposition.FileName ?? disposition.FileNameStar))
+                    return Results.BadRequest(new { error = invalidFolder });
+                if (pictures.Count >= WallpaperStore.MaxFolderImages)
+                    return Results.BadRequest(new { error = $"Choose no more than {WallpaperStore.MaxFolderImages} pictures" });
+                var bytes = await WallpaperStore.ReadBounded(section.Body);
+                if (bytes is null) return Results.BadRequest(new { error = $"Each picture must be no larger than {WallpaperStore.MaxBytes / (1024 * 1024)} MB" });
+                total += bytes.Length;
+                if (total > WallpaperStore.MaxFolderBytes)
+                    return Results.BadRequest(new { error = $"The folder is larger than {WallpaperStore.MaxFolderBytes / (1024 * 1024)} MB" });
+                pictures.Add(bytes);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or FormatException)
+        {
+            return Results.BadRequest(new { error = invalidFolder });
+        }
+
+        lock (IconCommit)
+        {
+            if (cfg.VersionConflict(req.Headers["X-Config-Version"]))
+                return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+            var error = wallpaper.SaveFolder(pictures);
+            if (error is not null) return Results.BadRequest(new { error });
+            cfg.Touch();
+            return Results.Ok(new { version = cfg.VersionText, images = wallpaper.FolderImages() });
         }
     }
 

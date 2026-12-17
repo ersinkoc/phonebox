@@ -3973,37 +3973,76 @@ export function tick() {
 let wallpaperRev = null;   // the revision drawn
 let wallpaperWant = null;  // the revision being loaded
 let wallpaperRetry = 0, wallpaperWait = 0;
+let wallpaperHour = 0;
+
+function folderWallpaperIndex(hour, salt, count) {
+  let state = 2166136261;
+  for (let i = 0; i < salt.length; i++) state = Math.imul((state ^ salt.charCodeAt(i)) >>> 0, 16777619) >>> 0;
+  if (!state) state = 0x9E3779B9;
+  const next = () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return state >>> 0;
+  };
+  const order = Array.from({ length: count }, (_, i) => i);
+  for (let i = count - 1; i > 0; i--) {
+    const j = next() % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order[((hour % count) + count) % count];
+}
+function wallpaperSelection() {
+  const images = Array.isArray(cfg.wallpaperFolder) ? cfg.wallpaperFolder
+    .filter((image) => image && typeof image.id === 'string' && image.id.length > 0)
+    .slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : [];
+  if (images.length) {
+    const hour = Math.floor(Date.now() / 3_600_000), salt = images.map((image) => image.id).join('\n');
+    const index = folderWallpaperIndex(hour, salt, images.length);
+    const image = images[index], revision = typeof image.rev === 'string' && image.rev ? image.rev : image.id;
+    return { key: `file:${image.id}:${revision}`, revision, file: image.id };
+  }
+  const revision = cfg.wallpaperRev ?? null;
+  return revision == null ? null : { key: `revision:${String(revision)}`, revision, file: null };
+}
+function scheduleWallpaperHour() {
+  clearTimeout(wallpaperHour);
+  if (!Array.isArray(cfg.wallpaperFolder) || cfg.wallpaperFolder.length < 2) { wallpaperHour = 0; return; }
+  wallpaperHour = setTimeout(() => { wallpaperHour = 0; applyWallpaper(cfg.display?.wallpaper); }, 3_600_000 - (Date.now() % 3_600_000));
+}
 
 // The picture is loaded first and drawn only once it arrived. A load that fails (the phone started before its Wi-Fi
 // reached the computer) is tried again, later each time, instead of leaving the panel black until the picture
 // changes: the config the panel starts from is the same one, so nothing else would ask again (#1266).
-function loadWallpaper(rev) {
-  if (rev !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
-  wallpaperWant = rev;
+function loadWallpaper(selection) {
+  if (selection.key !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
+  wallpaperWant = selection.key;
   clearTimeout(wallpaperRetry);
-  const url = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}`;
+  const url = `${API}/wallpaper?v=${encodeURIComponent(String(selection.revision))}`
+    + (selection.file == null ? '' : `&file=${encodeURIComponent(selection.file)}`);
   const img = new Image();
   img.onload = () => {
-    if (wallpaperWant !== rev) return;
+    if (wallpaperWant !== selection.key) return;
     wallpaperWant = null;
     wallpaperWait = 0;
     const el = document.getElementById('wallpaper');
     if (!el) return;
     el.style.backgroundImage = `url("${url}")`;
-    wallpaperRev = rev;
+    wallpaperRev = selection.key;
   };
   img.onerror = () => {
-    if (wallpaperWant !== rev) return;
+    if (wallpaperWant !== selection.key) return;
     wallpaperWait = Math.min(300_000, wallpaperWait ? wallpaperWait * 2 : 5_000);
-    wallpaperRetry = setTimeout(() => { if (wallpaperWant === rev) loadWallpaper(rev); }, wallpaperWait);
+    wallpaperRetry = setTimeout(() => { if (wallpaperWant === selection.key) loadWallpaper(selection); }, wallpaperWait);
   };
   img.src = url;
 }
 function applyWallpaper(w = {}) {
-  const rev = cfg.wallpaperRev ?? null;
+  const selection = wallpaperSelection();
+  const rev = selection?.key ?? null;
   let el = document.getElementById('wallpaper');
   document.body.classList.toggle('has-wallpaper', rev != null);
-  if (rev == null) { el?.remove(); wallpaperRev = wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; return; }
+  if (rev == null) { el?.remove(); wallpaperRev = wallpaperWant = null; clearTimeout(wallpaperRetry); clearTimeout(wallpaperHour); wallpaperHour = wallpaperWait = 0; return; }
   if (!el) {
     el = document.createElement('div');
     el.id = 'wallpaper';
@@ -4019,7 +4058,8 @@ function applyWallpaper(w = {}) {
   if (rev === wallpaperRev) {
     // back to the picture on screen while another was loading: that load is no longer wanted
     if (wallpaperWant != null) { wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; }
-  } else if (rev !== wallpaperWant) loadWallpaper(rev);
+  } else if (rev !== wallpaperWant) loadWallpaper(selection);
+  scheduleWallpaperHour();
 }
 
 // The custom font (Appearance › Font): one uploaded font file, for the widgets whose appearance font is Custom

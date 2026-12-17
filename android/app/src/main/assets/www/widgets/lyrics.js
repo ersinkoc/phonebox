@@ -1,7 +1,7 @@
 import { D, api, h, haptic, icon, media, mediaPosMs, scrollBehavior, seekMedia, t } from '../main.js';
 import { W } from '../registry.js';
 
-// ---------------------------------------------------------------- lyrics (LRCLIB, asked by the agent)
+// ---------------------------------------------------------------- lyrics (LRCLIB and Lyrics.ovh, asked by the agent)
 
 /** Timed lyrics in LRC form ("[01:02.50] words") as [{ ms, text }] in time order; lines without a time are left out. */
 export function parseLrc(text) {
@@ -47,17 +47,153 @@ export function offsetFor(perPlayer, app, general) {
   return own === undefined ? general : own;
 }
 
+export function openLyricsView(widgetRef, options = {}) {
+  const previousFocus = document.activeElement;
+  const backdrop = h('div', 'lyrics-view-backdrop');
+  const view = h('section', 'lyrics-view');
+  const heading = h('h1', 'lyrics-view-heading', t('w.lyrics.title'));
+  const close = h('button', 'lyrics-view-close', icon('x'));
+  const title = h('div', 'lyrics-view-track-title');
+  const artist = h('div', 'lyrics-view-track-artist');
+  const list = h('div', 'lyrics-view-list');
+  const note = h('div', 'lyrics-view-note');
+  const credit = h('div', 'lyrics-view-credit');
+  heading.id = 'lyrics-view-heading';
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close lyrics');
+  view.setAttribute('role', 'dialog');
+  view.setAttribute('aria-modal', 'true');
+  view.setAttribute('aria-labelledby', heading.id);
+  view.tabIndex = -1;
+  list.setAttribute('aria-live', 'off');
+  note.setAttribute('role', 'status');
+  view.append(h('header', 'lyrics-view-header', heading, close), h('div', 'lyrics-view-track', title, artist), list, note, credit);
+  backdrop.append(view);
+
+  const offset = Math.max(-5000, Math.min(5000, Number(options.offset) || 0));
+  const perPlayer = parsePlayerOffsets(options.playerOffsets);
+  const plainToo = options.plain !== false;
+  let track = '', result = null, lines = [], rows = [], shown = -2, timedShown = null;
+  let loading = false, retryAt = 0, requestGen = 0, timer = 0, closed = false;
+  const trackKey = (m) => (m?.title && !m.phone ? [m.app, m.title, m.artist, m.album, m.durMs].join('\n') : '');
+  const hasPosition = () => Number(media?.durMs) > 0;
+  const say = (text) => { note.textContent = text; note.hidden = !text; };
+  const follow = (jump = false) => {
+    if (!rows.length || !media) return;
+    const pos = mediaPosMs(media) + offsetFor(perPlayer, media.app, offset);
+    const at = lyricAt(lines, pos);
+    if (at === shown && !jump) return;
+    shown = at;
+    rows.forEach((row, i) => {
+      row.classList.toggle('now', i === at);
+      row.classList.toggle('past', i < at);
+      if (i === at) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
+    });
+    const row = rows[Math.max(0, at)];
+    if (!row) return;
+    const top = row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2;
+    list.scrollTo?.({ top, behavior: scrollBehavior() });
+  };
+  const asPage = (texts) => texts.map((line) => h('div', 'lyric-view-line', line.trim() || ' '));
+  const paint = () => {
+    rows = []; shown = -2; timedShown = null;
+    view.classList.remove('timed', 'plain');
+    title.textContent = media?.title && !media.phone ? media.title : '';
+    artist.textContent = media?.artist && !media.phone ? media.artist : '';
+    credit.textContent = result?.status === 'ok' ? (result.source || 'LRCLIB') : '';
+    if (!track) { list.replaceChildren(); say(t('w.lyrics.idle')); return; }
+    if (!widgetRef) { list.replaceChildren(); say(t('w.lyrics.off')); return; }
+    if (loading || !result) { list.replaceChildren(); say(t('w.lyrics.loading')); return; }
+    const status = result.status;
+    if (status === 'off') { list.replaceChildren(); say(t('w.lyrics.off')); return; }
+    if (status === 'idle') { list.replaceChildren(); say(t('w.lyrics.idle')); return; }
+    if (status !== 'ok' && status !== 'notfound') { list.replaceChildren(); say(t('w.lyrics.error')); return; }
+    if (status === 'notfound' || (status === 'ok' && !result.instrumental && !lines.length && !(plainToo && String(result.plain || '').trim()))) {
+      list.replaceChildren(); say(t('w.lyrics.notFound')); return;
+    }
+    if (result.instrumental && !lines.length) { list.replaceChildren(); say(t('w.lyrics.instrumental')); return; }
+    if (lines.length && hasPosition()) {
+      view.classList.add('timed');
+      timedShown = true;
+      rows = lines.map((line) => h('div', 'lyric-view-line' + (line.text ? '' : ' gap'), line.text || icon('music')));
+      list.replaceChildren(...rows);
+      say('');
+      follow(true);
+      return;
+    }
+    view.classList.add('plain');
+    if (lines.length) {
+      timedShown = false;
+      list.replaceChildren(...asPage(lines.map((line) => line.text)));
+      say(t('w.lyrics.noPosition'));
+    } else {
+      list.replaceChildren(...asPage(String(result.plain).split(/\r?\n/)));
+      say(t('w.lyrics.plain'));
+    }
+    list.scrollTop = 0;
+  };
+  const fetchFor = async (key) => {
+    const gen = ++requestGen;
+    if (!key || !widgetRef) {
+      loading = false;
+      result = { status: key ? 'off' : 'idle' };
+      lines = [];
+      paint();
+      return;
+    }
+    loading = true; result = null; lines = []; paint();
+    let answer;
+    try { answer = await api(`/lyrics?widget=${encodeURIComponent(widgetRef)}`, 'GET', 20_000); }
+    catch (_) { answer = { status: 'error' }; }
+    if (closed || gen !== requestGen || key !== track) return;
+    loading = false;
+    result = answer && typeof answer === 'object' ? answer : { status: 'error' };
+    if (result.status === 'error') retryAt = Date.now() + 30_000;
+    lines = result.synced ? parseLrc(result.synced) : [];
+    paint();
+  };
+  const update = () => {
+    const key = trackKey(media);
+    if (key !== track) { track = key; fetchFor(key); return; }
+    if (key && result?.status === 'error' && !loading && Date.now() > retryAt) { fetchFor(key); return; }
+    if (timedShown !== null && timedShown !== hasPosition()) paint();
+    else if (timedShown) follow();
+  };
+  const dismiss = () => {
+    if (closed) return;
+    closed = true;
+    requestGen++;
+    clearInterval(timer);
+    document.removeEventListener('keydown', onKey);
+    backdrop.remove();
+    if (previousFocus?.isConnected) previousFocus.focus();
+  };
+  const onKey = (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); dismiss(); }
+    else if (event.key === 'Tab') { event.preventDefault(); close.focus(); }
+  };
+  close.addEventListener('click', dismiss);
+  backdrop.addEventListener('click', (event) => { if (event.target === backdrop) dismiss(); });
+  document.addEventListener('keydown', onKey);
+  document.body.append(backdrop);
+  track = trackKey(media);
+  fetchFor(track);
+  timer = setInterval(update, 250);
+  close.focus();
+}
+
 // Synced lyrics: the words of the song playing on the computer, the line being sung lit and kept in the middle. Timed
 // lyrics follow the position; plain ones are shown as a page, and so are timed ones when the player reports no position
-// (a note says why). The agent asks LRCLIB (free, no account) once per song, and only for a widget whose own "Look up
-// lyrics on LRCLIB" is turned on (off by default): the phone names the widget, and the agent checks that widget's option.
+// (a note says why). The agent asks LRCLIB (free, no account), then Lyrics.ovh when needed, only for a widget whose own
+// lookup is turned on (off by default): the phone names the widget, and the agent checks that widget's option.
 W.lyrics = {
   needs: ['state', 'fast', 'media'],
   create(box, { o, page, w }) {
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     const list = h('div', 'ly-list');
     const note = h('div', 'ly-note');
-    box.append(h('div', 'w-title', o.title || t('w.lyrics.title')), list, note, h('div', 'ly-credit', 'LRCLIB'));
+    const credit = h('div', 'ly-credit');
+    box.append(h('div', 'w-title', o.title || t('w.lyrics.title')), list, note, credit);
     const offset = Math.max(-5000, Math.min(5000, Number(o.offset) || 0)); // ms: a positive value shows the lines earlier
     const perPlayer = parsePlayerOffsets(o.playerOffsets); // a lead that depends on the player (Apple Music needs one, others don't)
     const plainToo = o.plain !== false;
@@ -70,6 +206,7 @@ W.lyrics = {
     const paint = () => {
       rows = []; shown = -2; timedShown = null; seekable = null;
       box.classList.remove('timed', 'plain');
+      credit.textContent = result?.status === 'ok' ? (result.source || 'LRCLIB') : '';
       if (!track) { list.replaceChildren(); say(t('w.lyrics.idle')); return; }
       if (loading || !result) { list.replaceChildren(); say(t('w.lyrics.loading')); return; }
       const s = result.status;

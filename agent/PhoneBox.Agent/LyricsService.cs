@@ -6,22 +6,23 @@ namespace PhoneBox.Agent;
 
 /// <summary>What the Synced lyrics widget shows for the track playing now.</summary>
 /// <param name="Status">ok, notfound, idle (nothing playing), off (the asking widget's lookup is turned off) or error.</param>
-/// <param name="Synced">LRC text ("[mm:ss.xx] line") when LRCLIB has timed lyrics; the phone follows the position with it.</param>
+/// <param name="Synced">LRC text ("[mm:ss.xx] line") when a provider has timed lyrics; the phone follows the position with it.</param>
 public sealed record LyricsResult(string Status, string? Title = null, string? Artist = null, string? Synced = null,
-    string? Plain = null, bool Instrumental = false);
+    string? Plain = null, bool Instrumental = false, string? Source = null);
 
 /// <summary>
-/// Lyrics from LRCLIB (https://lrclib.net), a free and open lyrics database that needs no account or key. The agent asks
-/// it, not the phone, and only for a Synced lyrics widget on an enabled page whose "Look up lyrics on LRCLIB" is turned on
-/// (off by default, per widget); it
-/// sends the title, artist, album and length of the track playing now, nothing else. Answers are kept in memory only
-/// (a found track for 6 hours, a miss for 30 minutes, at most <see cref="CacheSize"/> songs), so a song is looked up
-/// once however often the phones ask. After a failure no request goes to LRCLIB for a while, longer after each failure
-/// in a row (from <see cref="FirstBackoffMs"/> to <see cref="MaxBackoffMs"/>), or as long as its Retry-After asks.
+/// Lyrics from LRCLIB (https://lrclib.net), followed by Lyrics.ovh (https://api.lyrics.ovh) when LRCLIB has no usable
+/// result or is unavailable. The agent asks the providers, not the phone, and only for a Synced lyrics widget on an
+/// enabled page whose lookup is turned on (off by default, per widget); it sends the title, artist, album and length of
+/// the track playing now, nothing else. Answers are kept in memory only (a found track for 6 hours, a miss for 30
+/// minutes, at most <see cref="CacheSize"/> songs), so a song is looked up once however often the phones ask. Each
+/// provider has bounded requests and its own failure back-off.
 /// </summary>
 public sealed partial class LyricsService : IDisposable
 {
     public const string Host = "https://lrclib.net";
+    private const string LyricsOvhHost = "https://api.lyrics.ovh";
+    private const string LyricsOvhSource = "Lyrics.ovh";
     internal const int CacheSize = 100;
     internal const long FirstBackoffMs = 60_000, MaxBackoffMs = 30 * 60_000;
 
@@ -34,6 +35,8 @@ public sealed partial class LyricsService : IDisposable
     private readonly Dictionary<string, Task<LyricsResult>> _pending = []; // the lookup under way per song, under _gate
     private int _failures;   // failed lookups in a row
     private long _quietUntil; // no request to LRCLIB before this (clock ms), after a failure
+    private int _lyricsOvhFailures;
+    private long _lyricsOvhQuietUntil;
 
     public LyricsService(ConfigStore config, ILogger<LyricsService> log, HttpMessageHandler? handler = null, Func<long>? clock = null)
     {
@@ -112,38 +115,115 @@ public sealed partial class LyricsService : IDisposable
 
     private async Task<LyricsResult> LookUp(string title, string artist, string album, int seconds, string? combined = null)
     {
-        LyricsResult result;
-        long keep;
-        // LRCLIB failed a moment ago: no request until the back-off is over; the song is asked again after it
-        if (PausedFor() is > 0 and var quiet) return Remember(title, artist, album, seconds, new LyricsResult("error"), quiet, combined);
-        try
+        var lrclibFailed = false;
+        var lrclibBackoff = PausedFor();
+        LyricsResult? result = null;
+        if (lrclibBackoff > 0) lrclibFailed = true;
+        else
         {
-            result = await Fetch(title, artist, album, seconds, combined);
-            keep = result.Status switch { "ok" => 6 * 3600_000L, "off" => 0, _ => 30 * 60_000L };
-            lock (_gate) _failures = 0;
-        }
-        catch (LrclibPausedException paused)
-        {
-            // another lookup failed while this one was under way: wait for the same back-off, without counting a failure
-            result = new LyricsResult("error");
-            keep = paused.LeftMs;
-        }
-        catch (Exception ex)
-        {
-            // a warning, so agent.log says why (the back-off below keeps it rare); no track names in it
-            _log.LogWarning("lyrics: LRCLIB lookup failed: {Msg} ({Cause})", ex.Message, ex.GetBaseException().Message);
-            result = new LyricsResult("error");
-            lock (_gate)
+            try
             {
-                // 1, 2, 4… minutes after failures in a row, at most 30; longer when LRCLIB's Retry-After asks for it
-                _failures = Math.Min(_failures + 1, 16);
-                keep = Math.Min(FirstBackoffMs << (_failures - 1), MaxBackoffMs);
-                if (ex is LrclibRefusedException { RetryAfter: { } wait }) keep = Math.Max((long)wait.TotalMilliseconds, keep);
-                // two lookups failing at once: the longer wait (an earlier Retry-After, say) stands
-                _quietUntil = Math.Max(_quietUntil, _clock() + keep);
+                result = await Fetch(title, artist, album, seconds, combined);
+                if (result.Status == "off") return Remember(title, artist, album, seconds, result, 0, combined);
+                if (result.Status == "ok")
+                {
+                    lock (_gate) _failures = 0;
+                    return Remember(title, artist, album, seconds, result with { Source = "LRCLIB" }, 6 * 3600_000L, combined);
+                }
+                lock (_gate) _failures = 0;
+            }
+            catch (LrclibPausedException paused)
+            {
+                // another lookup failed while this one was under way: wait for the same back-off, without counting a failure
+                lrclibFailed = true;
+                lrclibBackoff = paused.LeftMs;
+            }
+            catch (Exception ex)
+            {
+                // a warning, so agent.log says why (the back-off below keeps it rare); no track names in it
+                _log.LogWarning("lyrics: LRCLIB lookup failed: {Msg} ({Cause})", ex.Message, ex.GetBaseException().Message);
+                lrclibFailed = true;
+                lock (_gate)
+                {
+                    // 1, 2, 4… minutes after failures in a row, at most 30; longer when LRCLIB's Retry-After asks for it
+                    _failures = Math.Min(_failures + 1, 16);
+                    lrclibBackoff = Math.Min(FirstBackoffMs << (_failures - 1), MaxBackoffMs);
+                    if (ex is LrclibRefusedException { RetryAfter: { } wait }) lrclibBackoff = Math.Max((long)wait.TotalMilliseconds, lrclibBackoff);
+                    // two lookups failing at once: the longer wait (an earlier Retry-After, say) stands
+                    _quietUntil = Math.Max(_quietUntil, _clock() + lrclibBackoff);
+                }
             }
         }
+
+        if (result?.Status == "off") return Remember(title, artist, album, seconds, result, 0, combined);
+        var lyricsOvhBackoff = LyricsOvhPausedFor();
+        var lyricsOvhFailed = false;
+        if (artist.Length > 0)
+        {
+            if (lyricsOvhBackoff > 0) lyricsOvhFailed = true;
+            else
+            {
+                try
+                {
+                    if (await FetchLyricsOvh(title, artist) is { } alternative)
+                    {
+                        lock (_gate) { _lyricsOvhFailures = 0; _lyricsOvhQuietUntil = 0; }
+                        return Remember(title, artist, album, seconds, alternative, 6 * 3600_000L, combined);
+                    }
+                    lock (_gate) { _lyricsOvhFailures = 0; _lyricsOvhQuietUntil = 0; }
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or JsonException or IOException or InvalidOperationException)
+                {
+                    _log.LogInformation("lyrics: Lyrics.ovh lookup failed: {Msg}", ex.GetBaseException().Message);
+                    lyricsOvhFailed = true;
+                    lock (_gate)
+                    {
+                        _lyricsOvhFailures = Math.Min(_lyricsOvhFailures + 1, 16);
+                        lyricsOvhBackoff = Math.Min(FirstBackoffMs << (_lyricsOvhFailures - 1), MaxBackoffMs);
+                        if (ex is LyricsOvhRefusedException { RetryAfter: { } wait }) lyricsOvhBackoff = Math.Max((long)wait.TotalMilliseconds, lyricsOvhBackoff);
+                        _lyricsOvhQuietUntil = Math.Max(_lyricsOvhQuietUntil, _clock() + lyricsOvhBackoff);
+                    }
+                }
+            }
+        }
+
+        var failed = lrclibFailed || lyricsOvhFailed;
+        result = new LyricsResult(failed ? "error" : "notfound");
+        var keep = failed ? Math.Max(lrclibBackoff, lyricsOvhBackoff) : 30 * 60_000L;
         return Remember(title, artist, album, seconds, result, keep, combined);
+    }
+
+    private async Task<LyricsResult?> FetchLyricsOvh(string title, string artist)
+    {
+        var queryArtist = FirstArtist(artist);
+        if (queryArtist.Length == 0) return null;
+        var url = $"{LyricsOvhHost}/v1/{Uri.EscapeDataString(queryArtist)}/{Uri.EscapeDataString(title)}";
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+        if (!res.IsSuccessStatusCode)
+        {
+            if (res.StatusCode == HttpStatusCode.NotFound && res.Headers.RetryAfter is null) return null;
+            throw LyricsOvhRefused(res);
+        }
+        await res.Content.LoadIntoBufferAsync(_http.MaxResponseContentBufferSize, cts.Token);
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cts.Token));
+        if (doc.RootElement.ValueKind != JsonValueKind.Object
+            || !doc.RootElement.TryGetProperty("lyrics", out var lyrics)
+            || lyrics.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(lyrics.GetString())) return null;
+        return new LyricsResult("ok", Synced: null, Plain: lyrics.GetString()!.Trim(), Source: LyricsOvhSource);
+    }
+
+    private long LyricsOvhPausedFor()
+    {
+        lock (_gate) return Math.Max(0, _lyricsOvhQuietUntil - _clock());
+    }
+
+    private static LyricsOvhRefusedException LyricsOvhRefused(HttpResponseMessage res)
+    {
+        TimeSpan? wait = res.Headers.RetryAfter?.Delta;
+        if (wait is null && res.Headers.RetryAfter?.Date is { } at) wait = at - DateTimeOffset.UtcNow;
+        return new LyricsOvhRefusedException((int)res.StatusCode, wait is { Ticks: > 0 } ? wait : null);
     }
 
     /// <summary>How many answers are held now (tests: expired ones are dropped).</summary>
@@ -393,6 +473,12 @@ internal sealed class LrclibPausedException(long leftMs) : Exception("LRCLIB is 
 
 /// <summary>LRCLIB answered with an error status (429 when asked too often, 5xx when it is down).</summary>
 public sealed class LrclibRefusedException(int status, TimeSpan? retryAfter) : HttpRequestException($"LRCLIB answered {status}")
+{
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+}
+
+/// <summary>Lyrics.ovh answered with an error status (429 when asked too often, 5xx when it is down).</summary>
+internal sealed class LyricsOvhRefusedException(int status, TimeSpan? retryAfter) : HttpRequestException($"Lyrics.ovh answered {status}")
 {
     public TimeSpan? RetryAfter { get; } = retryAfter;
 }

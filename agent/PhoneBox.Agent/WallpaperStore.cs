@@ -1,18 +1,20 @@
 using System.Security.Cryptography;
+using System.Text;
 
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// The panel's wallpaper: one picture the user uploads in the settings page (JPEG, PNG or WEBP), kept in the config
-/// folder as wallpaper.&lt;ext&gt; and drawn behind every page. The panel asks for it with its revision in the URL, so
-/// the phone may keep it as long as it likes and loads it again only when it changes. <see cref="PagePictures"/> keeps
-/// one per page the same way, under another folder and named after the page.
+/// The panel's wallpaper: one picture or a folder of JPEG, PNG or WEBP images uploaded in settings and kept in the config
+/// folder. The panel asks for a picture with its revision in the URL, so the phone may keep it as long as it likes.
+/// <see cref="PagePictures"/> keeps one picture per page the same way, under another folder and named after the page.
 /// </summary>
 public sealed class WallpaperStore(string? dir = null, string name = "wallpaper", string noun = "wallpaper")
 {
     /// <summary>4 MB: a phone decodes the whole picture into memory, and the app fetches it again on each panel
     /// reload, so a smaller picture (a phone screen needs no more than about 2400 px) is kinder to both.</summary>
     public const int MaxBytes = 4 * 1024 * 1024;
+    public const int MaxFolderImages = 100;
+    public const int MaxFolderBytes = 24 * 1024 * 1024;
 
     private static readonly Dictionary<string, string> ExtensionByContentType = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,8 +25,11 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
 
     private readonly string _dir = dir ?? AppPaths.ConfigDir;
     private readonly Lock _gate = new();
+    private string FolderPath => Path.Combine(_dir, name + "-folder");
     // the content revision of the file it was computed from: a file replaced or deleted by hand gets a new one
     private (string Path, long Length, DateTime Written, long Revision)? _revision;
+
+    public sealed record FolderImage(string Id, string Rev);
 
     private string PathFor(string ext) => Path.Combine(_dir, name + ext);
 
@@ -49,7 +54,61 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
     }
 
     /// <summary>The wallpaper file, in the order Read looks for it, or null.</summary>
-    private string? Current() => ExtensionByContentType.Values.Select(PathFor).FirstOrDefault(File.Exists);
+    private string? Current() => SelectedFolderFile() ?? StaticCurrent();
+    private string? StaticCurrent() => ExtensionByContentType.Values.Select(PathFor).FirstOrDefault(File.Exists);
+
+    private string? SelectedFolderFile()
+    {
+        var files = FolderFiles();
+        return files.Count == 0 ? null : files[FolderIndex(DateTimeOffset.UtcNow, files.Count, FolderPath)];
+    }
+
+    private List<string> FolderFiles()
+    {
+        if (!Directory.Exists(FolderPath)) return [];
+        try
+        {
+            return Directory.EnumerateFiles(FolderPath).Where(path => IsFolderImageId(Path.GetFileName(path)))
+                .Order(StringComparer.Ordinal).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    private static bool IsFolderImageId(string id)
+    {
+        var ext = Path.GetExtension(id);
+        var hash = Path.GetFileNameWithoutExtension(id);
+        return ExtensionByContentType.Values.Contains(ext, StringComparer.OrdinalIgnoreCase)
+            && hash.Length == 64 && hash.All(char.IsAsciiHexDigit);
+    }
+
+    private static string FolderImageId(string ext, byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() + ext;
+
+    internal static int FolderIndex(DateTimeOffset at, int count, string salt = "")
+    {
+        if (count < 2) return 0;
+        // Seed a stable pseudo-random order, then walk it by UTC hour so adjacent hours cannot repeat an image.
+        uint state = 2166136261;
+        foreach (var character in salt) state = unchecked((state ^ character) * 16777619);
+        if (state == 0) state = 0x9E3779B9;
+        uint Next()
+        {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            return state;
+        }
+        var order = Enumerable.Range(0, count).ToArray();
+        for (var i = count - 1; i > 0; i--)
+        {
+            var j = (int)(Next() % (uint)(i + 1));
+            (order[i], order[j]) = (order[j], order[i]);
+        }
+        var hour = at.ToUnixTimeSeconds() / 3600;
+        var index = (int)(hour % count);
+        if (index < 0) index += count;
+        return order[index];
+    }
 
     internal static long ContentRevision(byte[] bytes) => BitConverter.ToInt64(SHA256.HashData(bytes));
 
@@ -61,14 +120,9 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
     {
         lock (_gate)
         {
-            foreach (var (contentType, ext) in ExtensionByContentType)
-            {
-                var path = PathFor(ext);
-                if (!File.Exists(path)) continue;
-                try { return (File.ReadAllBytes(path), contentType); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
-            }
-            return null;
+            if (Current() is not { } path) return null;
+            try { return (File.ReadAllBytes(path), ExtensionByContentType.Single(pair => pair.Value == Path.GetExtension(path)).Key); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         }
     }
 
@@ -112,6 +166,7 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
                 try { File.Delete(tmp); } catch { }
             }
             RemoveLocked(exceptExtension: ext);
+            RemoveFolderLocked();
             _revision = null; // hashed again: a same-sized picture can land on the same file time on Windows
             if (ExtensionByContentType.Values.Any(other => other != ext && File.Exists(PathFor(other))))
             {
@@ -123,6 +178,85 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
         return null;
     }
 
+    /// <summary>Replaces the wallpaper with a folder of JPEG, PNG or WEBP images.</summary>
+    public string? SaveFolder(IReadOnlyCollection<byte[]> pictures)
+    {
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        long total = 0;
+        foreach (var bytes in pictures)
+        {
+            if (bytes.Length == 0) continue;
+            if (bytes.Length > MaxBytes) return $"Each picture must be no larger than {MaxBytes / (1024 * 1024)} MB";
+            var ext = ExtensionByContentType.Values.FirstOrDefault(e => LooksValid(e, bytes));
+            if (ext is null) continue; // directories can contain non-image files too
+            total += bytes.Length;
+            if (total > MaxFolderBytes) return $"The folder is larger than {MaxFolderBytes / (1024 * 1024)} MB";
+            files.TryAdd(FolderImageId(ext, bytes), bytes);
+            if (files.Count > MaxFolderImages) return $"Choose no more than {MaxFolderImages} pictures";
+        }
+        if (files.Count == 0) return "The folder has no JPEG, PNG or WEBP pictures";
+
+        Directory.CreateDirectory(_dir);
+        var staging = FolderPath + ".tmp-" + Guid.NewGuid().ToString("N");
+        var backup = FolderPath + ".old-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            Directory.CreateDirectory(staging);
+            foreach (var (id, bytes) in files) File.WriteAllBytes(Path.Combine(staging, id), bytes);
+            lock (_gate)
+            {
+                var movedOld = false;
+                try
+                {
+                    if (Directory.Exists(FolderPath)) { Directory.Move(FolderPath, backup); movedOld = true; }
+                    Directory.Move(staging, FolderPath);
+                    RemoveLocked();
+                    _revision = null;
+                    if (movedOld) Directory.Delete(backup, recursive: true);
+                }
+                catch
+                {
+                    if (Directory.Exists(FolderPath)) Directory.Delete(FolderPath, recursive: true);
+                    if (movedOld && Directory.Exists(backup)) Directory.Move(backup, FolderPath);
+                    throw;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "The wallpaper folder could not be saved. Check that the config folder is writable and try again.";
+        }
+        finally
+        {
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { }
+            try { if (Directory.Exists(backup) && Directory.Exists(FolderPath)) Directory.Delete(backup, recursive: true); } catch { }
+        }
+        return null;
+    }
+
+    /// <summary>The images in the selected folder, identified by a hash of their bytes for safe immutable URLs.</summary>
+    public IReadOnlyList<FolderImage> FolderImages()
+    {
+        lock (_gate) return FolderFiles().Select(path => Path.GetFileName(path)).Select(id => new FolderImage(id, id)).ToArray();
+    }
+
+    /// <summary>Reads one content-addressed image in the selected folder.</summary>
+    public (byte[] Bytes, string ContentType, string Id)? ReadFolderImage(string? id)
+    {
+        if (id is null || !IsFolderImageId(id)) return null;
+        lock (_gate)
+        {
+            try
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(FolderPath, id));
+                var ext = Path.GetExtension(id).ToLowerInvariant();
+                if (!LooksValid(ext, bytes) || FolderImageId(ext, bytes) != id) return null;
+                return (bytes, ExtensionByContentType.Single(pair => pair.Value == ext).Key, id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        }
+    }
+
     /// <summary>Deletes the wallpaper, whichever format it was saved in.</summary>
     /// <returns>An error message when a file could not be deleted (it would still be served), or null.</returns>
     public string? Remove()
@@ -130,6 +264,7 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
         lock (_gate)
         {
             RemoveLocked();
+            RemoveFolderLocked();
             return Current() is null ? null : $"The {noun} is in use and could not be removed. Try again in a moment.";
         }
     }
@@ -141,6 +276,11 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
             if (ext == exceptExtension) continue;
             try { File.Delete(PathFor(ext)); } catch { }
         }
+    }
+
+    private void RemoveFolderLocked()
+    {
+        try { if (Directory.Exists(FolderPath)) Directory.Delete(FolderPath, recursive: true); } catch { }
     }
 
     internal static bool LooksValid(string ext, byte[] b) => ext switch

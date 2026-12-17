@@ -37,6 +37,19 @@ test('a wallpaper is drawn behind the pages with its revision, darkening and blu
   expect(await layer.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
 });
 
+test('a folder wallpaper changes to another image each hour', async ({ page }) => {
+  await page.clock.install();
+  await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body: PNG, contentType: 'image/png' }));
+  await show(page, { wallpaperRev: 'folder', wallpaperFolder: [
+    { id: 'first.png', rev: 'first' }, { id: 'second.png', rev: 'second' },
+  ] });
+  const layer = page.locator('#wallpaper');
+  await expect.poll(() => layer.evaluate(el => el.style.backgroundImage)).toContain('file=');
+  const before = await layer.evaluate(el => new URL(el.style.backgroundImage.slice(5, -2)).searchParams.get('file'));
+  await page.clock.fastForward(60 * 60 * 1000);
+  await expect.poll(() => layer.evaluate(el => new URL(el.style.backgroundImage.slice(5, -2)).searchParams.get('file'))).not.toBe(before);
+});
+
 test('out-of-range darkening and blur are clamped', async ({ page }) => {
   await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body: PNG, contentType: 'image/png' }));
   await show(page, { wallpaperRev: '1', display: { wallpaper: { dim: 500, blur: -3 } } });
@@ -149,6 +162,36 @@ test('settings: clicking the wallpaper thumbnail opens the crop; Revert and anot
   await page.locator('#wallpaperFile').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: PNG });
   await expect.poll(zoom).toBe(100);
   await expect.poll(thumb).toBe('scale(1)');
+});
+
+test('settings: choosing a folder sends all its files to the folder upload endpoint', async ({ page }) => {
+  await page.goto('/settings/#general');
+  await expect(page.locator('#save')).toBeVisible();
+  await page.evaluate((b64) => {
+    window.__folderUploads = [];
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const original = window.fetch;
+    window.fetch = async (url, options = {}) => {
+      if (String(url) === '/api/settings/wallpaper-folder') {
+        window.__folderUploads.push({ method: options.method, files: [...options.body.values()].map((f) => f.name) });
+        return Response.json({ version: 'folder-saved' });
+      }
+      if (String(url).startsWith('/api/wallpaper')) return new Response(bytes, { headers: { 'Content-Type': 'image/png' } });
+      return original(url, options);
+    };
+    return refreshWallpaper();
+  }, PNG.toString('base64'));
+  await expect(page.locator('#wallpaperFolderFile')).toHaveAttribute('webkitdirectory', '');
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#wallpaperFolderUpload').click();
+  const chooser = await chooserPromise;
+  expect(chooser.isMultiple()).toBe(true);
+  await chooser.setFiles([
+    { name: 'one.png', mimeType: 'image/png', buffer: PNG },
+    { name: 'two.jpg', mimeType: 'image/jpeg', buffer: PNG },
+  ]);
+  await expect.poll(() => page.evaluate(() => window.__folderUploads.length)).toBe(1);
+  expect(await page.evaluate(() => window.__folderUploads[0])).toEqual({ method: 'POST', files: ['one.png', 'two.jpg'] });
 });
 
 // The panel's picture reaches past the screen by twice the blur: the crop dialog must show the same part of it.

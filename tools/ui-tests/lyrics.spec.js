@@ -11,11 +11,64 @@ async function showPage(page, widgets, display = {}) {
   await page.reload();
 }
 
+async function showHomeLyricsView(page, lookupOptions) {
+  await page.goto('/panel/style.css');
+  await page.evaluate((options) => {
+    localStorage.clear();
+    const pages = [
+      { id: 'home', title: 'Home', widgets: [{ id: 'media', type: 'media', x: 0, y: 0, w: 12, h: 6, options: {} }] },
+      { id: 'spotify', title: 'Spotify', widgets: [{ id: 'library', type: 'spotify-library', x: 0, y: 0, w: 12, h: 6, options: {} }] },
+    ];
+    if (options) pages.push({ id: 'lyrics', title: 'Lyrics', widgets: [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options }] });
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages }));
+  }, lookupOptions);
+  await page.goto('/panel/');
+}
+
 function watchErrors(page) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   return errors;
 }
+
+test('home lyrics view shows lookup-off without making a request when no widget opted in', async ({ page }) => {
+  await showHomeLyricsView(page, null);
+  await page.evaluate(() => {
+    window.__lyricsRequests = 0;
+    const real = window.fetch.bind(window);
+    window.fetch = (url, ...args) => {
+      if (String(url).includes('/api/lyrics')) window.__lyricsRequests++;
+      return real(url, ...args);
+    };
+  });
+  await page.getByRole('button', { name: 'Synced lyrics' }).click();
+  const view = page.getByRole('dialog', { name: 'Synced lyrics' });
+  await expect(view.locator('.lyrics-view-note')).toHaveText('Turn on “Look up lyrics on LRCLIB” in this widget’s options');
+  expect(await page.evaluate(() => window.__lyricsRequests)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Synced lyrics' })).toBeFocused();
+});
+
+test('home lyrics view follows timed lines, displays plain lyrics and closes with Escape', async ({ page }) => {
+  const errors = watchErrors(page);
+  await showHomeLyricsView(page, { lookup: true });
+  await page.getByRole('button', { name: 'Synced lyrics' }).click();
+  const view = page.getByRole('dialog', { name: 'Synced lyrics' });
+  await expect(view).toHaveClass(/timed/);
+  await expect(view.locator('.lyrics-view-list .lyric-view-line')).toHaveCount(20);
+  await expect(view.locator('.lyric-view-line.now')).toHaveCount(1);
+  await expect(view.locator('.lyrics-view-credit')).toHaveText('LRCLIB');
+
+  await page.evaluate(() => fetch('/agent/api/media/next', { method: 'POST' }));
+  await expect(view).toHaveClass(/plain/, { timeout: 8000 });
+  await expect(view.locator('.lyrics-view-note')).toHaveText('These lyrics are not timed');
+  await expect(view.locator('.lyrics-view-list .lyric-view-line')).not.toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Synced lyrics' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
 
 test('LRC lyrics are read in time order and the sung line is found by position', async ({ page }) => {
   await page.goto('/panel/');
@@ -28,6 +81,16 @@ test('LRC lyrics are read in time order and the sung line is found by position',
     { ms: 1000, text: 'chorus' }, { ms: 10500, text: 'second' }, { ms: 20000, text: 'third' }, { ms: 30250, text: 'colon' }, { ms: 40000, text: 'sing [with me]' }, { ms: 62000, text: 'chorus' },
   ]);
   expect(out.at).toEqual([-1, 0, 0, 1, 5]);
+});
+
+test('the lyrics widget credits the provider returned by the agent', async ({ page }) => {
+  await page.route(/\/api\/lyrics(?:\?|$)/, (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ status: 'ok', plain: 'fallback words', source: 'Lyrics.ovh' }),
+  }));
+  await showPage(page, [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { lookup: true } }]);
+  await expect(page.locator('.w-lyrics .ly-credit')).toHaveText('Lyrics.ovh');
 });
 
 test('the Synced lyrics widget follows the song, shows plain lyrics and says when there are none', async ({ page }) => {

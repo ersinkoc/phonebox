@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -92,6 +93,135 @@ public sealed class WallpaperTests : IDisposable
     {
         Assert.Null(await WallpaperStore.ReadBounded(new MemoryStream(new byte[WallpaperStore.MaxBytes + 1])));
         Assert.Equal(WallpaperStore.MaxBytes, (await WallpaperStore.ReadBounded(new MemoryStream(new byte[WallpaperStore.MaxBytes])))!.Length);
+    }
+
+    [Fact]
+    public void AFolderIsStoredByContentHashAndReplacesTheSinglePicture()
+    {
+        var store = new WallpaperStore(_dir);
+        Assert.Null(store.Save(Jpeg));
+        Assert.Null(store.SaveFolder([Png, Jpeg, Png])); // duplicate contents share one id
+        var images = store.FolderImages();
+        Assert.Equal(2, images.Count);
+        Assert.All(images, image => Assert.Equal(image.Id, image.Rev));
+        Assert.All(images, image => Assert.Matches("^[0-9a-f]{64}\\.(jpg|png)$", image.Id));
+        Assert.False(File.Exists(Path.Combine(_dir, "wallpaper.jpg")));
+        foreach (var image in images)
+        {
+            var read = store.ReadFolderImage(image.Id);
+            Assert.NotNull(read);
+            Assert.Equal(image.Id, read.Value.Id);
+            Assert.Equal(Path.GetExtension(image.Id) == ".png" ? "image/png" : "image/jpeg", read.Value.ContentType);
+            Assert.Equal(image.Id.EndsWith(".png", StringComparison.Ordinal) ? Png : Jpeg, read.Value.Bytes);
+        }
+        Assert.Null(store.ReadFolderImage("../wallpaper.jpg"));
+        Assert.Null(store.Save(Png)); // a single-image upload replaces the folder
+        Assert.Empty(store.FolderImages());
+        Assert.Equal(Png, store.Read()!.Value.Bytes);
+    }
+
+    [Fact]
+    public void InvalidFolderUploadsLeaveThePreviousFolderUntouched()
+    {
+        var store = new WallpaperStore(_dir);
+        Assert.Null(store.SaveFolder([Png]));
+        var previous = store.FolderImages();
+        Assert.Contains("no JPEG", store.SaveFolder([]));
+        Assert.Contains("no JPEG", store.SaveFolder([[1, 2, 3]]));
+
+        var tooLarge = new byte[WallpaperStore.MaxBytes + 1];
+        Array.Copy(Png, tooLarge, Png.Length);
+        Assert.Contains("Each picture", store.SaveFolder([tooLarge]));
+        var tooMany = Enumerable.Range(0, WallpaperStore.MaxFolderImages + 1)
+            .Select(i =>
+            {
+                byte[] bytes = [.. Png, (byte)(i >> 8), (byte)i];
+                return bytes;
+            }).ToArray();
+        Assert.Contains("no more than", store.SaveFolder(tooMany));
+        var tooLargeFolder = new byte[WallpaperStore.MaxBytes];
+        Array.Copy(Png, tooLargeFolder, Png.Length);
+        Assert.Contains("folder is larger", store.SaveFolder(Enumerable.Repeat(tooLargeFolder, 7).ToArray()));
+        Assert.Equal(previous, store.FolderImages());
+    }
+
+    [Fact]
+    public void FolderSelectionIsStableAndDoesNotRepeatAdjacentHoursWhenPossible()
+    {
+        const string salt = "folder-snapshot";
+        const int count = 7;
+        var hour = 5_000_000L;
+        var previous = WallpaperStore.FolderIndex(DateTimeOffset.FromUnixTimeSeconds((hour - 1) * 3600), count, salt);
+        for (var slot = hour; slot < hour + 10_000; slot++)
+        {
+            var at = DateTimeOffset.FromUnixTimeSeconds(slot * 3600);
+            var selected = WallpaperStore.FolderIndex(at, count, salt);
+            Assert.Equal(selected, WallpaperStore.FolderIndex(at, count, salt));
+            Assert.NotEqual(previous, selected);
+            previous = selected;
+        }
+    }
+
+    [Fact]
+    public void FolderMetadataIsIncludedInThePublicConfig()
+    {
+        var store = new WallpaperStore(_dir);
+        Assert.Null(store.SaveFolder([Png, Jpeg]));
+        var cfg = new ConfigStore(Path.Combine(_dir, "config.json")).Get();
+
+        var json = JsonSerializer.Serialize(cfg.ToPublic(wallpaperFolder: store.FolderImages()), ConfigStore.WriteOpts);
+        using var doc = JsonDocument.Parse(json);
+        var folders = doc.RootElement.GetProperty("wallpaperFolder").EnumerateArray().ToArray();
+        Assert.Equal(2, folders.Length);
+        Assert.All(folders, image => Assert.Equal(image.GetProperty("id").GetString(), image.GetProperty("rev").GetString()));
+    }
+
+    [Fact]
+    public async Task FolderUploadAndFileServingUseTheConfigVersionAndContentAddress()
+    {
+        var configPath = Path.Combine(_dir, "config.json");
+        File.WriteAllText(configPath, "{}");
+        var cfg = new ConfigStore(configPath);
+        var store = new WallpaperStore(_dir);
+        var pagePictures = new PagePictures(Path.Combine(_dir, "page-pictures"));
+        var before = cfg.Version;
+        var upload = await Program.UploadWallpaperFolderAsync(await FolderRequest([Png, Jpeg], before.ToString()), cfg, store);
+        Assert.Equal(StatusCodes.Status200OK, Assert.IsAssignableFrom<IStatusCodeHttpResult>(upload).StatusCode);
+        Assert.True(cfg.Version > before);
+        Assert.Equal(2, store.FolderImages().Count);
+        var image = Assert.Single(store.FolderImages(), image => image.Id.EndsWith(".png", StringComparison.Ordinal));
+        Assert.Equal(image.Id, image.Rev);
+
+        var response = new DefaultHttpContext().Response;
+        var served = Assert.IsType<FileContentHttpResult>(Program.WallpaperFile(store, pagePictures, cfg, response, image.Rev, null, image.Id));
+        Assert.Equal("image/png", served.ContentType);
+        Assert.Equal(Png, served.FileContents.ToArray());
+        Assert.Equal("private, max-age=31536000, immutable", response.Headers.CacheControl.ToString());
+
+        response = new DefaultHttpContext().Response;
+        Program.WallpaperFile(store, pagePictures, cfg, response, "wrong-revision", null, image.Id);
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        Assert.IsType<NotFound>(Program.WallpaperFile(store, pagePictures, cfg, new DefaultHttpContext().Response, null, null, "../config.json"));
+        Assert.IsType<NotFound>(Program.WallpaperFile(store, pagePictures, cfg, new DefaultHttpContext().Response, null, "home", image.Id));
+
+        var stale = await Program.UploadWallpaperFolderAsync(await FolderRequest([Jpeg], before.ToString()), cfg, store);
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsAssignableFrom<IStatusCodeHttpResult>(stale).StatusCode);
+        var invalid = await Program.UploadWallpaperFolderAsync(await FolderRequest([[1, 2, 3]], cfg.VersionText), cfg, store);
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(invalid).StatusCode);
+        Assert.Contains(store.FolderImages(), candidate => candidate.Id == image.Id);
+    }
+
+    private static async Task<HttpRequest> FolderRequest(IEnumerable<byte[]> files, string version)
+    {
+        using var content = new MultipartFormDataContent("phonebox-folder");
+        var index = 0;
+        foreach (var bytes in files) content.Add(new ByteArrayContent(bytes), "files", $"image-{index++}.jpg");
+        var body = await content.ReadAsByteArrayAsync();
+        var context = new DefaultHttpContext();
+        context.Request.ContentType = content.Headers.ContentType!.ToString();
+        context.Request.Body = new MemoryStream(body);
+        context.Request.Headers["X-Config-Version"] = version;
+        return context.Request;
     }
 
     [Fact]

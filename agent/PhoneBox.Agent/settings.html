@@ -997,11 +997,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <button class="pic-crop" type="button" id="wallpaperCrop" data-i18n-title="s.js.photoBgCrop" title="Choose the crop" hidden><img id="wallpaperPreview" alt=""></button>
             <input type="file" id="wallpaperFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" style="display:none">
             <button class="btn sm" type="button" id="wallpaperUpload" data-i18n="s.display.wallpaperUpload">Choose a picture…</button>
+            <input type="file" id="wallpaperFolderFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" webkitdirectory directory multiple style="display:none">
+            <button class="btn sm" type="button" id="wallpaperFolderUpload" data-i18n="s.display.wallpaperFolderUpload">Choose a folder…</button>
             <button class="btn sm" type="button" id="wallpaperRemove" data-i18n="s.k.remove" style="display:none">Remove</button>
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperDim">Darken (%)</label><input type="number" min="0" max="90" data-bind="display.wallpaper.dim" data-type="int"></div>
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperBlur">Blur (px)</label><input type="number" min="0" max="20" data-bind="display.wallpaper.blur" data-type="int"></div>
           </div>
-          <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span></div>
+          <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span>
+          <span class="hint" data-i18n="s.display.wallpaperFolderHint">Folder upload: up to 100 JPEG, PNG or WEBP pictures, 24 MB total (4 MB per picture).</span></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.orientation">Orientation</label>
           <select data-bind="display.orientation"><option value="landscape" data-i18n="s.display.orientation.landscape">Landscape</option><option value="portrait" data-i18n="s.display.orientation.portrait">Portrait</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select>
           <span class="hint" data-i18n="s.display.orientationHint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
@@ -6479,6 +6482,22 @@ async function sendWallpaper(method, body, type) {
   } catch (err) { toast(err.message, true); }
   refreshWallpaper();
 }
+async function sendWallpaperFolder(files) {
+  const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
+  const body = new FormData();
+  for (const file of files) body.append('files', file, file.name);
+  try {
+    const before = await pictureNow('');
+    const res = await fetch('/api/settings/wallpaper-folder', { method: 'POST', headers, body });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok || j.version) pictureChanged('', before);
+    if (j.version) cfgVersion = j.version;
+    if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
+    setCrop(cfg?.display?.wallpaper, { ...CROP_DEFAULT });
+    toast(t('s.display.wallpaperSaved'));
+  } catch (err) { toast(err.message, true); }
+  refreshWallpaper();
+}
 // the wallpaper is behind every page: its frame has the shape of the panel as the phone holds it (Orientation), not of
 // the layout being edited under Pages
 function wallpaperScreen() {
@@ -6877,6 +6896,12 @@ $('wallpaperFile').onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = '';
   if (f) queuePicture(() => sendWallpaper('POST', f, f.type));
+};
+$('wallpaperFolderUpload').onclick = () => $('wallpaperFolderFile').click();
+$('wallpaperFolderFile').onchange = (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) queuePicture(() => sendWallpaperFolder(files));
 };
 $('wallpaperCrop').onclick = () => openCrop($('wallpaperPreview').src, cfg.display.wallpaper, wallpaperScreen(), (c) => setCrop(cfg.display.wallpaper, c), 'wallpaperCrop');
 $('wallpaperRemove').onclick = () => queuePicture(() => sendWallpaper('DELETE'));

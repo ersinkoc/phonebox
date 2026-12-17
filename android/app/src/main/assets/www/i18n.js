@@ -766,6 +766,8 @@
       's.cursor.watchWsl': 'Also watch Cursor in WSL (projects opened with Remote - WSL; a stopped distro is never started for this)',
       's.display.wallpaper': 'Wallpaper',
       's.display.wallpaperUpload': 'Choose a picture…',
+      's.display.wallpaperFolderUpload': 'Choose a folder…',
+      's.display.wallpaperFolderHint': 'Folder upload: up to 100 JPEG, PNG or WEBP pictures, 24 MB total (4 MB per picture).',
       's.display.wallpaperDim': 'Darken (%)',
       's.display.wallpaperBlur': 'Blur (px)',
       's.display.wallpaperHint': 'A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.',
