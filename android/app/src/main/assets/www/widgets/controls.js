@@ -1,4 +1,4 @@
-import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
+import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -160,6 +160,8 @@ async function pollLevels() {
 const audioUnavailable = data => data?.audio?.available === false;
 const onlyOnWindows = data => !!D.state?.os && D.state.os !== 'windows' && !audioUnavailable(data)
   && !(data?.audio?.devices || []).some(d => d.id !== 'default');
+// macOS lists every device (Core Audio) but no application streams and no per-channel volume
+const missingOnMac = (data, mode) => D.state?.os === 'macos' && !audioUnavailable(data) && ['apps', 'app', 'balance'].includes(mode);
 const WINDOWS_ONLY = {
   apps: () => tp('Per-app volume is only on Windows for now'),
   app: () => tp('Per-app volume is only on Windows for now'),
@@ -180,6 +182,11 @@ function supportsVerticalRange() {
   return verticalRangeSupported;
 }
 
+// "default" was the only device a Mac (and Linux without pactl) listed before it listed every device: a widget saved
+// with it keeps following the default output instead of finding nothing
+// a saved "default" is the default output, unless a device is itself named "default" (a Pulse sink can be)
+const pickedDevice = (d, device, devices) => d.id === device
+  || device === 'default' && !devices.some(x => x.id === 'default') && d.direction === 'output' && d.default;
 const microphoneInputs = (devices, device) =>
   devices.filter(d => d.direction === 'input' && (device ? d.id === device : d.default));
 
@@ -241,11 +248,11 @@ function audioView(box, options, mode) {
     let items = mode === 'apps' || mode === 'app' ? data.audio.sessions || [] : data.audio.devices || [];
     if (mode === 'mic') items = microphoneInputs(items, options.device);
     if (mode === 'output') items = items.filter(d => d.direction === 'output');
-    if (mode !== 'mic' && options.device) items = items.filter(d => d.id === options.device);
+    if (mode !== 'mic' && options.device) items = items.filter(d => pickedDevice(d, options.device, data.audio.devices || []));
     if (options.application) { const want = options.application.toLowerCase(); items = items.filter(d => [d.name, d.processName].some(n => n?.toLowerCase().includes(want))); }
     if (mode === 'balance') items = items.filter(d => d.direction === 'output' && d.channels >= 2 && (options.device || d.default));
     if (!items.length) {
-      empty(root, onlyOnWindows(data) && WINDOWS_ONLY[mode] ? WINDOWS_ONLY[mode]()
+      empty(root, (onlyOnWindows(data) || missingOnMac(data, mode)) && WINDOWS_ONLY[mode] ? WINDOWS_ONLY[mode]()
         : mode === 'app' ? tp('Start the selected application and play audio') : tp('No matching audio devices'));
       return;
     }
@@ -286,6 +293,8 @@ function audioView(box, options, mode) {
       row.mute.title = muteAction;
       row.mute.setAttribute('aria-label', muteAction + ' ' + item.name);
       row.controls.input.disabled = item.canControl === false; row.mute.disabled = item.canControl === false;
+      // a device the computer can't set (a monitor's speakers on macOS) says so instead of a dead slider at 100
+      if (item.canControl === false) row.controls.number.textContent = t('w.unavailable');
       row.balance.forEach((slider, channel) => { const value = item.channelVolumes?.[channel]; slider.input.disabled = value == null; slider.set(value || 0); if (value == null) slider.number.textContent = 'n/a'; });
       row.mute.setAttribute('aria-pressed', String(item.muted));
       row.el.classList.toggle('deck-muted', item.muted); showLevel(row.signal, item.peak);
@@ -294,6 +303,25 @@ function audioView(box, options, mode) {
     reconcile(root, nodes);
     for (const key of rows.keys()) if (!items.some(item => item.id === key)) rows.delete(key);
   };
+}
+
+// Keep the original text-only button until a picture loads. Neither a missing file nor an unknown
+// icon should cost the user the device label or leave a broken image in the chooser.
+function outputIcon(button, value) {
+  if (typeof value !== 'string' || !value) return;
+  const show = picture => {
+    button.classList.add('deck-output-icon');
+    button.replaceChildren(picture, h('span', '', button.textContent));
+  };
+  if (/^[a-f0-9]{64}$/.test(value)) {
+    loadPanelPicture(button, API + '/shortcuts/icon?output=true&id=' + value, img => {
+      img.alt = '';
+      show(img);
+    });
+  } else {
+    const name = emojiIcon(value);
+    if (typeof name === 'string') show(icon(name));
+  }
 }
 
 function chooser(box, options, which) {
@@ -307,7 +335,7 @@ function chooser(box, options, which) {
     const name = line.slice(0, separator).trim(), label = line.slice(separator + 1).trim();
     if (name && label) labels.set(name, label);
   }
-  let signature = '';
+  let signature = '', selection;
   return data => {
     // the system output is listed on every system, but only a full audio backend can switch the default device
     if ((which === 'input' || which === 'output') && onlyOnWindows(data)) {
@@ -329,19 +357,46 @@ function chooser(box, options, which) {
       ? data.audio?.defaults?.[which+':'+roleIndex] : items.find(d => d.default || d.state === 'Active')?.id;
     // filtered after the default is found, so a hidden default device is not replaced by a shown one
     if (want.length) items = items.filter(d => want.includes(d.id));
-    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels], want]); if (key === signature) return; signature = key;
+    // Switching the default only changes the pressed state. Keep loaded pictures and focus in place.
+    const icons = which === 'output' ? options.outputIcons : null;
+    const key = JSON.stringify([items.map(i => [i.id, i.name]), layout, [...labels], want, icons]);
+    const mark = (button, selected) => {
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    };
+    if (key === signature) {
+      if (chosen !== selection) items.forEach((item, i) => mark(list.children[i], item.id === chosen));
+      selection = chosen;
+      return;
+    }
+    signature = key;
+    selection = chosen;
     if (!items.length && want.length) { empty(list, tp('None of the picked devices is connected')); return; }
     if (!items.length) { empty(list, which === 'media' ? tp('Start a media player on the computer') : tp('No compatible devices found')); return; }
     list.replaceChildren(...items.map(item => {
       const b = button(labels.get(item.name) || item.name, async () => {
         if (which === 'media') store.set('control-player', item.id);
         else await deckCommand(which === 'plans' ? 'power-plan' : 'default', { id: item.id, op:role });
-        signature = '';
       }, item.name);
       b.title = item.name;
-      b.classList.toggle('selected', item.id === chosen); b.setAttribute('aria-pressed', String(item.id === chosen)); return b;
+      if (icons) outputIcon(b, icons[item.id]);
+      mark(b, item.id === chosen);
+      return b;
     }));
   };
+}
+
+// Both device choosers on one card (#1037): same rows, labels, picked-device lists and default switching as the
+// separate Output/Microphone selection widgets, one section per direction.
+function audioDevicesView(box, options) {
+  const sections = {};
+  for (const [which, heading] of [['output', tp('Output selection')], ['input', tp('Microphone selection')]]) {
+    const section = h('div', 'deck-section');
+    section.append(h('div', 'w-title', heading));
+    box.append(section);
+    sections[which] = chooser(section, { ...options, devices: which === 'output' ? options.outputDevices : options.inputDevices }, which);
+  }
+  return (data) => { sections.output(data); sections.input(data); };
 }
 
 const holdLabel = (power) => (power === 'sleep' ? tp('Hold: sleep') : power === 'hibernate' ? tp('Hold: hibernate')
@@ -481,11 +536,116 @@ function actionsView(box, options, type) {
       const b = button('', async () => { await deckCommand(item.kind === 'profile' ? 'profile' : 'action', { id: item.id, op: item.kind === 'radio' ? 'toggle' : (type === 'app-dock' ? 'focus' : '') }); signature = ''; });
       b.disabled = item.available === false;
       b.append(label, state);
-      if (type === 'dev-servers') return h('div', 'deck-task', b, button(tp('Stop'), () => deckCommand('action', { id: item.id, op: 'stop' }), tp('Stop') + ' ' + item.name));
       if (type === 'soundboard') return h('div', 'deck-task', b, button(tp('Stop'), () => deckCommand('sound-stop', { id: item.id }), tp('Stop') + ' ' + item.name));
       return b;
     }));
   };
+}
+
+// Development servers: each server shows its state and only the action that state allows, Start or Stop. The agent
+// reports "Not started", "Starting", "Running", "Completed", "Failed (n)", "Stopped", "Timed out" or "Failed to start";
+// a server that ended by itself reads as stopped with its exit code. Cards stay the default, as the grid the widget
+// drew before: the whole card is the switch, and it can take the running and stopped colours set in the widget's
+// options. The list layout gives each server a row with its own Start or Stop button. The option is `layout`, as on
+// the other list widgets, and a widget saved without it keeps the cards.
+const DEV_RUNNING = new Set(['Starting', 'Running', 'Stopping']);
+function devServerStatus(state) {
+  if (state === 'Running') return ['on', tp('Running')];
+  if (state === 'Starting') return ['busy', tp('Starting')];
+  if (state === 'Stopping') return ['busy', tp('Stopping')];
+  if (state === 'Stopped') return ['off', tp('Stopped')];
+  if (state === 'Completed') return ['off', tpv('Stopped (Exit code {code})', { code: 0 })];
+  const failed = /^Failed \((-?\d+)\)$/.exec(state || '');
+  if (failed) return ['err', tpv('Stopped (Exit code {code})', { code: failed[1] })];
+  if (state === 'Timed out') return ['err', tp('Stopped (Timed out)')];
+  if (state === 'Failed to start') return ['err', tp('Failed to start')];
+  return ['off', !state || state === 'Not started' ? tp('Not started') : tp(state)];
+}
+
+// A chosen card colour as the tint, the border and the dot's ring. Worked out here rather than with CSS color-mix(),
+// which WebViews before Chromium 111 drop (83 to 86 is where many phones are stuck).
+function devCardColours(box, prefix, hex) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return;
+  const rgb = m.slice(1).map(x => parseInt(x, 16)).join(',');
+  box.style.setProperty(prefix, hex);
+  for (const [part, alpha] of [['bg', .22], ['line', .65], ['ring', .3]]) box.style.setProperty(`${prefix}-${part}`, `rgba(${rgb},${alpha})`);
+}
+
+let devServersSeen = 0;
+function devServersView(box, options) {
+  const cards = options.layout !== 'list';
+  const uid = 'dev-servers-' + (++devServersSeen);
+  box.classList.add('dev-servers', cards ? 'dev-cards' : 'dev-rows');
+  if (cards && options.customColors === true) {
+    box.classList.add('dev-custom');
+    devCardColours(box, '--dev-on', options.runningColor);
+    devCardColours(box, '--dev-off', options.stoppedColor);
+  }
+  const root = h('div', cards ? 'deck-actions' : 'deck-list'); box.append(root);
+  // A stop is asked for at once, but the agent reports the server running until its process tree is gone.
+  const stopping = new Map();
+  // Each poll that changes something redraws the controls. Focus that was on a server's control (a keyboard or a screen
+  // reader user who just pressed it, or is resting on it) moves to its new control, so it is not dropped onto the page,
+  // and the new control's name, with the new state, is read out.
+  let signature = '', refocus = null;
+  const render = data => {
+    const now = Date.now();
+    let items = (data.actions || []).filter(item => item.kind === 'server');
+    if (options.ids?.length) items = items.filter(item => options.ids.includes(item.id));
+    items = items.map(item => {
+      const until = stopping.get(item.id);
+      if (until && (now > until || !DEV_RUNNING.has(item.state))) stopping.delete(item.id);
+      return stopping.has(item.id) ? { ...item, state: 'Stopping' } : item;
+    });
+    const key = JSON.stringify(items); if (key === signature) return; signature = key;
+    if (!items.length) { empty(root, 'Assign controls in the computer’s Control Deck settings'); return; }
+    const focused = root.contains(document.activeElement) ? document.activeElement.closest('[data-dev-server]') : null;
+    const target = focused ? focused.dataset.devServer : refocus;
+    let next = null;
+    root.replaceChildren(...items.map((item, index) => {
+      const running = DEV_RUNNING.has(item.state);
+      const [tone, text] = devServerStatus(item.state);
+      const verb = running ? tp('Stop') : tp('Start');
+      const status = h('small', 'dev-state', text);
+      status.id = `${uid}-${index}`;
+      // Stopping stays focusable (aria-disabled), so focus is not lost while the agent ends the process tree
+      const stoppingNow = item.state === 'Stopping';
+      const locked = () => item.available === false;
+      let el = null, control = null;
+      const toggle = async () => {
+        if (stoppingNow) return;
+        if (root.contains(document.activeElement)) refocus = item.id;
+        if (running) stopping.set(item.id, Date.now() + 10000);
+        else { status.textContent = tp('Starting'); el.classList.replace('dev-' + tone, 'dev-busy'); }
+        try { await deckCommand('action', { id: item.id, op: running ? 'stop' : '' }); }
+        catch (e) { stopping.delete(item.id); throw e; }
+        finally { signature = ''; deckState(true).then(render).catch(() => {}); }
+      };
+      const head = [h('i', 'dev-dot'), h('span', 'dev-name', item.name)];
+      if (cards) {
+        el = control = button('', toggle, `${item.name} · ${text} · ${verb}`, locked);
+        el.classList.add('dev-card', 'dev-' + tone);
+        el.classList.toggle('is-on', running);
+        el.append(h('span', 'dev-head', ...head), status, h('span', 'dev-hint', icon(running ? 'square' : 'play'), verb));
+      } else {
+        control = button(icon(running ? 'square' : 'play'), toggle, verb + ' ' + item.name, locked);
+        control.classList.add('dev-act', running ? 'is-stop' : 'is-start');
+        control.title = verb;
+        control.setAttribute('aria-describedby', status.id);
+        el = h('div', 'dev-row dev-' + tone, head[0], h('div', 'dev-info', head[1], status), control);
+      }
+      control.dataset.devServer = item.id;
+      control.disabled = locked();
+      // a press does nothing then; not through button(), whose disabling while it waits would drop the focus
+      if (stoppingNow) { control.setAttribute('aria-disabled', 'true'); control.onclick = null; }
+      if (item.id === target) next = control;
+      return el;
+    }));
+    if (next && !next.disabled) next.focus();
+    refocus = null;
+  };
+  return render;
 }
 
 function radioInitials(label) {
@@ -759,55 +919,164 @@ function mixerView(box,options){
   };
 }
 
-function listening(box, key) {
-  const state = h('div', 'deck-caption', t('w.listeningOff')); let ctl = null, context = null, next = 0, check = 0;
-  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); };
-  const toggle = button(t('w.listen'), async () => {
-    if (ctl) { stop(); return; }
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio || !window.ReadableStream) throw new Error(tp('This WebView does not support live audio'));
-    context = new Audio(); await context.resume(); ctl = new AbortController(); toggle.textContent = t('w.stopListening');
-    state.textContent = t('w.listeningOn');
-    const own = ctl;
-    check = setInterval(() => { const r = box.getBoundingClientRect(); if (document.hidden || r.right <= 0 || r.left >= innerWidth) stop(); }, 250);
-    (async () => {
-      try {
-        // the agent listens only for a Listen widget this phone shows, named as pageId/widgetId
-        const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
-        if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
-        const reader = response.body.getReader(), decoder = new TextDecoder(); let text = '';
-        while (ctl === own) {
-          const chunk = await reader.read(); if (chunk.done) break;
-          text += decoder.decode(chunk.value, { stream: true });
-          if (text.length > 1e6) throw new Error(tp('Invalid audio stream'));
-          let newline;
-          while ((newline = text.indexOf('\n')) >= 0) {
-            const packet = JSON.parse(text.slice(0, newline)); text = text.slice(newline + 1);
-            if (!packet.data || !context) continue;
-            const raw = Uint8Array.from(atob(packet.data), c => c.charCodeAt(0)); const view = new DataView(raw.buffer);
-            const bytes = packet.bits / 8, frames = raw.length / bytes / packet.channels;
-            if (!Number.isInteger(frames) || ![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
-            const buffer = context.createBuffer(packet.channels, frames, packet.rate);
-            for (let channel = 0; channel < packet.channels; channel++) {
-              const samples = buffer.getChannelData(channel);
-              for (let frame = 0; frame < frames; frame++) {
-                const offset = (frame * packet.channels + channel) * bytes;
-                samples[frame] = packet.encoding === 'IeeeFloat' ? view.getFloat32(offset, true)
-                  : packet.bits === 16 ? view.getInt16(offset, true) / 32768 : view.getInt32(offset, true) / 2147483648;
-              }
-            }
-            const source = context.createBufferSource(); source.buffer = buffer; source.connect(context.destination);
-            if (next < context.currentTime || next > context.currentTime + 0.5) next = context.currentTime + 0.06;
-            source.start(next); next += buffer.duration;
+// The Listen widgets playing right now: while any plays, the page carries pb-listening (the Pet puts its headphones on)
+const listeners = new Set();
+const markListening = (owner, on) => {
+  if (on) listeners.add(owner); else listeners.delete(owner);
+  document.body.classList.toggle('pb-listening', listeners.size > 0);
+};
+
+// One shared player for every Listen widget, so every button shows and stops the same stream. By default it
+// keeps the old guard: it stops when the widget that started it leaves the screen (or the panel is hidden), so
+// the computer's sound never plays unnoticed. A widget with "Keep playing on other pages" (#1364) instead keeps
+// playing across page switches — the agent only checks that the widget named at start is on an enabled page this
+// phone shows, not which page is showing now — and a visible sign stays on the panel while it plays, also a stop.
+const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null, ready: false, silence: false };
+const paintListenViews = () => {
+  for (const paint of listenPlayer.views) paint();
+  if (!listenPlayer.sign) {
+    listenPlayer.sign = h('button', 'pb-listen-sign');
+    listenPlayer.sign.type = 'button';
+    listenPlayer.sign.onclick = () => stopListenPlayer();
+    document.body.appendChild(listenPlayer.sign);
+  }
+  const sign = listenPlayer.sign;
+  sign.textContent = '🎧 ' + t('w.listeningOn');
+  sign.setAttribute('aria-label', sign.textContent);
+  sign.hidden = !(listenPlayer.ctl && listenPlayer.keep);
+};
+const stopListenPlayer = () => {
+  listenPlayer.ctl?.abort(); listenPlayer.ctl = null;
+  listenPlayer.context?.close(); listenPlayer.context = null; listenPlayer.next = 0;
+  clearInterval(listenPlayer.check); listenPlayer.check = 0; listenPlayer.keep = false;
+  listenPlayer.ready = false; listenPlayer.silence = false;
+  invalidatePhoneAudio();
+  markListening(listenPlayer, false); paintListenViews();
+};
+async function startListenPlayer(key, box, keep, silence = false) {
+  if (PREVIEW || listenPlayer.ctl) return;   // the settings preview is another document: starting there would play a second, out-of-sync stream on the same device
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio || !window.ReadableStream) { fail(new Error(tp('This WebView does not support live audio'))); return; }
+  const mine = new Audio();
+  const own = new AbortController();
+  listenPlayer.ctl = own; listenPlayer.context = mine; listenPlayer.ready = false; listenPlayer.silence = false;
+  try {
+    await mine.resume();
+  } catch (e) {
+    if (listenPlayer.ctl === own) { listenPlayer.ctl = null; listenPlayer.context = null; }
+    mine.close();
+    if (!own.signal.aborted) fail(e);
+    return;
+  }
+  if (listenPlayer.ctl !== own || listenPlayer.context !== mine) { mine.close(); return; }   // stopped while starting
+  listenPlayer.keep = !!keep;
+  markListening(listenPlayer, true); paintListenViews();
+  listenPlayer.check = setInterval(() => {
+    if (document.hidden) stopListenPlayer();
+    else if (!keep) {
+      const r = box.getBoundingClientRect();
+      const stackItem = box.closest('.stack-item');   // a stack card rotated away is hidden in place, still in bounds
+      if (r.right <= 0 || r.left >= innerWidth || (stackItem && !stackItem.classList.contains('active'))) stopListenPlayer();
+    }
+  }, 250);
+  try {
+    // the agent listens only for a Listen widget this phone shows, named as pageId/widgetId
+    const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
+    if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
+    if (listenPlayer.ctl === own) {
+      listenPlayer.ready = true;
+      listenPlayer.silence = !!silence;
+      invalidatePhoneAudio();
+      paintListenViews();
+    }
+    const reader = response.body.getReader(), decoder = new TextDecoder(); let text = '';
+    while (listenPlayer.ctl === own) {
+      const chunk = await reader.read(); if (chunk.done) break;
+      text += decoder.decode(chunk.value, { stream: true });
+      if (text.length > 1e6) throw new Error(tp('Invalid audio stream'));
+      let newline;
+      while ((newline = text.indexOf('\n')) >= 0) {
+        const packet = JSON.parse(text.slice(0, newline)); text = text.slice(newline + 1);
+        if (!packet.data) continue;
+        const raw = Uint8Array.from(atob(packet.data), c => c.charCodeAt(0)); const view = new DataView(raw.buffer);
+        const bytes = packet.bits / 8, frames = raw.length / bytes / packet.channels;
+        if (!Number.isInteger(frames) || ![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
+        const buffer = mine.createBuffer(packet.channels, frames, packet.rate);
+        for (let channel = 0; channel < packet.channels; channel++) {
+          const samples = buffer.getChannelData(channel);
+          for (let frame = 0; frame < frames; frame++) {
+            const offset = (frame * packet.channels + channel) * bytes;
+            samples[frame] = packet.encoding === 'IeeeFloat' ? view.getFloat32(offset, true)
+              : packet.bits === 16 ? view.getInt16(offset, true) / 32768 : view.getInt32(offset, true) / 2147483648;
           }
         }
-      } catch (e) { if (!own.signal.aborted) fail(e); }
-      finally { if (ctl === own) stop(); }
-    })();
+        const source = mine.createBufferSource(); source.buffer = buffer; source.connect(mine.destination);
+        let next = listenPlayer.next;
+        if (next < mine.currentTime || next > mine.currentTime + 0.5) next = mine.currentTime + 0.06;
+        source.start(next); listenPlayer.next = next + buffer.duration;
+      }
+    }
+  } catch (e) { if (!own.signal.aborted) fail(e); }
+  finally { if (listenPlayer.ctl === own) stopListenPlayer(); }
+}
+
+export const isListening = () => !!listenPlayer.ctl && listenPlayer.ready;
+export const isSilencingSpeakers = () => isListening() && listenPlayer.silence && D.state?.os === 'linux';
+
+// The Listen toggle button itself, for the pc-listen widget and for a media widget that carries its own (#1661):
+// both drive the one shared player above. compact keeps only the headphone glyph (the words stay in the aria-label).
+export function listenToggleButton(key, o, guardBox, compact = false, onState = null, { canSilence = false } = {}) {
+  let allowed = false, lastState = '';   // the desktop permission from render(); toggle.disabled also flaps while a tap is handled
+  // not awaited: the stream loop runs until stopped, and button() keeps the button disabled while its handler runs
+  const toggle = button(t('w.listen'), async () => {
+    if (listenPlayer.ctl) stopListenPlayer();
+    else {
+      const silence = canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux';
+      startListenPlayer(key, guardBox, o?.keepPlaying === true, silence);
+    }
   });
+  const paint = () => {
+    const on = !!listenPlayer.ctl;
+    toggle.textContent = compact ? '🎧' : t(on ? 'w.stopListening' : 'w.listen');
+    toggle.setAttribute('aria-label', t(on ? 'w.stopListening' : 'w.listen'));
+    toggle.setAttribute('aria-pressed', String(on));
+    toggle.classList.toggle('on', on);
+    const state = `${on}:${listenPlayer.ready}:${listenPlayer.silence}`;
+    if (lastState && state !== lastState) onState?.(on);
+    lastState = state;
+  };
+  listenPlayer.views.add(paint);
   toggle.disabled = true;
-  box.append(toggle, state);
-  return { render(data) { toggle.disabled = !data.allowListening; if (!data.allowListening) state.textContent = tp('Enable listening in desktop settings'); }, destroy: stop };
+  paint();
+  return {
+    toggle,
+    render(data) {
+      allowed = !!data.allowListening;
+      toggle.disabled = PREVIEW || !allowed;   // inert in the layout/appearance preview, like stepPage
+      paint();
+    },
+    destroy() { listenPlayer.views.delete(paint); },
+    get allowed() { return allowed; },
+  };
+}
+
+function listening(box, key, o) {
+  const state = h('div', 'deck-caption', t('w.listeningOff'));
+  const parts = listenToggleButton(key, o, box);
+  const paintCaption = () => {
+    if (listenPlayer.ctl) state.textContent = t('w.listeningOn');
+    else if (parts.allowed) state.textContent = t('w.listeningOff');
+  };
+  listenPlayer.views.add(paintCaption);
+  box.append(parts.toggle, state);
+  return {
+    render(data) {
+      parts.render(data);
+      if (!parts.allowed) state.textContent = tp('Enable listening in desktop settings');
+      else paintCaption();
+    },
+    destroy() { parts.destroy(); listenPlayer.views.delete(paintCaption); },
+  };
 }
 
 // Equalizer: one fader per band (31 Hz to 16 kHz) of the ten-band equalizer the agent runs on this computer's sound
@@ -867,6 +1136,7 @@ export function registerDeckWidget(type, title, mode = type) {
     create(box, { o, page, w, at }) {
       box.classList.add('control-deck');
       const heading = h('div', 'w-title', o.title || en(title));
+      heading.hidden = mode === 'remote' && o.hideTitle === true;
       box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);
@@ -885,9 +1155,10 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'equalizer') render = equalizerView(box, o);
       else if(mode === 'external-mixer')render=mixerView(box,o);
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');
+      else if (mode === 'devices') render = audioDevicesView(box, o);
       else if (mode === 'sources' || mode === 'plans') render = chooser(box, o, mode === 'sources' ? 'media' : 'plans');
       else if (mode === 'ptt') component = hold(box, o);
-      else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`);
+      else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`, o);
       else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode, heading);
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         box.append(mode === 'panic' ? button(tp('Mute audio + microphones'), () => deckCommand('panic'))
@@ -929,6 +1200,7 @@ export function registerDeckWidget(type, title, mode = type) {
             const row = rows.get(m.id); row.input.disabled = m.brightness == null; row.set(m.brightness || 0); if (m.brightness == null) row.number.textContent = tp('DDC/CI unavailable'); return row.el; }));
         };
       } else if (mode === 'radio') render = radioView(box, o);
+      else if (type === 'dev-servers') render = devServersView(box, o);
       else render = actionsView(box, o, type);
       return {
         async update() {
@@ -950,7 +1222,7 @@ for (const [type, title, mode] of [
   ['device-volume', 'Device volume', 'output'], ['audio-balance', 'Channel balance', 'balance'], ['audio-meter', 'Audio levels', 'meter'],
   ['equalizer', 'Equalizer', 'equalizer'],
   ['panic-mute', 'Emergency mute', 'panic'], ['mics-camera-off', 'Mics off, camera off', 'mics-camera-off'], ['microphone', 'Microphone', 'mic'], ['audio-inputs', 'Microphone selection', 'inputs'],
-  ['audio-outputs', 'Output selection', 'outputs'], ['push-to-talk', 'Push to talk', 'ptt'], ['audio-profiles', 'Audio profiles', 'profiles'],
+  ['audio-outputs', 'Output selection', 'outputs'], ['audio-devices', 'Audio devices', 'devices'], ['push-to-talk', 'Push to talk', 'ptt'], ['audio-profiles', 'Audio profiles', 'profiles'],
   ['audio-ducking', 'Audio ducking', 'duck'], ['media-sources', 'Media sources', 'sources'], ['media-remote', 'Media remote', 'remote'],
   ['media-seek', 'Playback position', 'seek'], ['media-modes', 'Shuffle and repeat', 'modes'], ['media-sleep', 'Music sleep timer', 'sleep'],
   ['brightness', 'Display brightness', 'brightness'], ['power-plans', 'Power plans', 'plans'], ['desktops', 'Virtual desktops', 'desktops'],
@@ -978,7 +1250,7 @@ function integrationWidget(type, title, endpoint, create) {
         const key = JSON.stringify(data); if (key === signature) return; signature = key;
         if (!data.connected) { empty(root, (endpoint.startsWith('plex/') ? plexText(data.error) : data.error) || tp('Connect this integration in desktop settings')); return; }
         root.replaceChildren();
-        create(root, data, (action, args) => integrationCommand(endpoint === 'obs' ? 'obs/' + action : endpoint.startsWith('plex/') ? 'plex/action/' + action : 'spotify/action/' + action, args).then(()=>{signature='';}), o);
+        create(root, data, (action, args) => integrationCommand(endpoint === 'obs' ? 'obs/' + action : endpoint.startsWith('plex/') ? 'plex/action/' + action : 'spotify/action/' + action, args).finally(()=>{signature='';}), o);
       } catch (error) { if (alive) empty(root, error.message || tp('Integration is unavailable')); }
       finally { busy = false; }
     }, destroy() { alive = false; } };
@@ -1031,6 +1303,53 @@ function spotifyCover(url, o) {
   }
   return c;
 }
+// Player buttons in the Now playing card; each tap goes to Spotify, and the next read shows the new state.
+// A button Spotify won't take right now (shuffle while a radio plays, for one) is disabled.
+function spotifyButtons(root, data, send) {
+  const no = new Set(Array.isArray(data.disallows) ? data.disallows : []);
+  const btn = (name, label, action, args, pressed, off = false) => {
+    const b = h('button','sq-btn', icon(name)); b.type = 'button'; b.setAttribute('aria-label', label);
+    if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
+    b.disabled = off;
+    // stays off after a success until the refresh draws the new state, so a second tap can't repeat the same toggle
+    b.onclick = () => { haptic(); b.disabled = true; send(action, args).catch(e => { b.disabled = off; fail(e); }); };
+    return b;
+  };
+  const repeat = data.repeat === 'track' || data.repeat === 'context' ? data.repeat : 'off';
+  // off, then the playlist, then the song, skipping a mode Spotify won't take
+  const allowed = mode => mode === 'off' || !no.has(mode === 'context' ? 'toggling_repeat_context' : 'toggling_repeat_track');
+  const order = ['off', 'context', 'track'], at = order.indexOf(repeat);
+  const nextRepeat = [1, 2].map(i => order[(at + i) % 3]).find(allowed);
+  const liked = data.liked === true;
+  // flips on the tap like Now playing does, so a quick second tap sends the other command, and flips back if refused
+  const playButton = () => {
+    // kept on the widget, so a refresh while a tap is still on its way doesn't forget it
+    const st = root.sqPlay || (root.sqPlay = { taps: 0, pending: 0, playing: false });
+    if (!st.pending) st.playing = data.playing === true;
+    const b = h('button','sq-btn', icon(st.playing ? 'pause' : 'play')); b.type = 'button'; b.setAttribute('aria-label', tp('Play or pause'));
+    b.disabled = no.has(st.playing ? 'pausing' : 'resuming');
+    st.show = () => b.replaceChildren(icon(st.playing ? 'pause' : 'play'));
+    b.onclick = () => {
+      haptic();
+      const action = st.playing ? 'pause' : 'play', tap = ++st.taps;
+      st.playing = !st.playing; st.pending++; st.show();
+      // sent one after another, so Spotify gets them in tap order
+      const run = (st.chain || Promise.resolve()).then(() => send(action));
+      st.chain = run.catch(() => {});
+      // only the latest tap flips back; an older one failing must not undo it
+      run.catch(e => { if (tap === st.taps) { st.playing = action === 'pause'; st.show(); } fail(e); })
+        .finally(() => { st.pending--; });
+    };
+    return b;
+  };
+  return h('div','sq-ctl',
+    btn('shuffle', tp('Shuffle'), 'shuffle', {id: String(data.shuffle !== true)}, data.shuffle === true, no.has('toggling_shuffle')),
+    btn('skip-back', tp('Previous track'), 'prev', undefined, null, no.has('skipping_prev')),
+    playButton(),
+    btn('skip-forward', tp('Next track'), 'next', undefined, null, no.has('skipping_next')),
+    btn(repeat === 'track' ? 'repeat-1' : 'repeat', tp('Repeat'), 'repeat', {id: nextRepeat}, repeat !== 'off', !nextRepeat),
+    btn('heart', t(liked ? 'w.sq.unlike' : 'w.sq.like'), liked ? 'unfavorite' : 'favorite', {id: data.current?.id}, liked));
+}
 integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,send,o)=>{
   const cover = url => spotifyCover(url, o);
   const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);
@@ -1038,7 +1357,8 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
   root.classList.add('sq');
   root.append(h('div','sq-now' + (data.playing ? ' playing' : ''), cover(cur?.image),
     h('div','sq-txt', h('div','sq-label', t(cur ? 'w.nowPlaying' : 'w.nothingPlaying')),
-      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null)));
+      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null),
+    cur && o.controls !== false ? spotifyButtons(root, data, send) : null));
   if (!data.queue?.length) { root.append(h('div','deck-empty',t('w.queueEmpty'))); return; }
   root.append(h('div','sq-head',t('w.upNext')));
   for (const item of data.queue) {

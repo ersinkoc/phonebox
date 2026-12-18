@@ -293,6 +293,72 @@ test('audio device selectors support compact layouts and exact-name labels', asy
   await expect(chooser.getByRole('button', { name: 'Headphones', exact: true })).toHaveText('🎧');
 });
 
+test('icons chosen in the Pages editor survive Save and fit a compact vertical output selector', async ({ page }) => {
+  await show(page, 'audio-outputs', {}, { w: 3, h: 2 });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/settings/#pages');
+  await page.locator('#canvas .wb').first().click();
+  const editor = page.locator('#inspector .output-devices');
+  for (const [device, symbol] of [['Desk speakers', '🔊'], ['Headphones', '🎧']]) {
+    await editor.getByRole('button', { name: new RegExp(device) }).click();
+    await editor.getByRole('button', { name: symbol }).click();
+  }
+  await page.locator('#save').click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.outputIcons?.headphones);
+  await page.setViewportSize({ width: 780, height: 360 });
+  await page.goto('/panel/');
+  const list = page.locator('.deck-chooser-vertical');
+  await expect(list.locator('.deck-output-icon svg')).toHaveCount(2);
+  expect(await list.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+});
+
+test('output icons follow endpoint ids and keep labels, selection and switching in every layout', async ({ page }) => {
+  for (const layout of ['vertical', 'horizontal', 'grid']) {
+    await show(page, 'audio-outputs', { layout, outputIcons: { headphones: '🎧', speaker: '🔊' }, labels: 'Desk speakers = Desk' }, { w: 4, h: 3 });
+    const speakers = page.getByRole('button', { name: 'Desk speakers', exact: true });
+    const headphones = page.getByRole('button', { name: 'Headphones', exact: true });
+    await expect(speakers).toHaveText('Desk');
+    await expect(speakers.locator('svg[data-icon="volume-2"]')).toBeVisible();
+    await expect(headphones.locator('svg[data-icon="headphones"]')).toBeVisible();
+    await expect(speakers).toHaveAttribute('aria-pressed', 'true');
+    await headphones.click();
+    await expect(headphones).toHaveAttribute('aria-pressed', 'true');
+    await expect(headphones.locator('svg')).toBeVisible();
+  }
+});
+
+test('switching outputs keeps the loaded picture in place', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/shortcuts/icon?*', route => {
+    requests++;
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>' });
+  });
+  await show(page, 'audio-outputs', { outputIcons: { speaker: 'a'.repeat(64) } });
+  const speakers = page.getByRole('button', { name: 'Desk speakers', exact: true });
+  const image = await speakers.locator('img').elementHandle();
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click();
+  await expect(speakers).toHaveAttribute('aria-pressed', 'false');
+  expect(await image.evaluate(el => el.isConnected)).toBe(true);
+  expect(requests).toBe(1);
+});
+
+test('output pictures use the agent and missing or unknown icons leave text-only buttons', async ({ page }) => {
+  const id = 'b'.repeat(64), missing = 'c'.repeat(64);
+  await page.route('**/shortcuts/icon?*', route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('output') !== 'true' || query.get('id') !== id) return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle r="8"/></svg>' });
+  });
+  await show(page, 'audio-outputs', { outputIcons: { headphones: id, speaker: missing } });
+  const headphones = page.getByRole('button', { name: 'Headphones', exact: true });
+  await expect(headphones.locator('img')).toBeVisible();
+  await expect(headphones).toHaveText('Headphones');
+  await expect(page.getByRole('button', { name: 'Desk speakers' }).locator('img')).toHaveCount(0);
+  await show(page, 'audio-outputs', { outputIcons: { speaker: 'constructor', headphones: 'https://example.invalid/icon' } });
+  await expect(page.locator('.deck-chooser button')).toHaveCount(2);
+  await expect(page.locator('.deck-chooser img, .deck-chooser svg')).toHaveCount(0);
+});
+
 // Devices to show (#1234): the demo lists Desk speakers and Headphones as outputs and Desk microphone as an input
 test('output selection shows only the picked devices', async ({ page }) => {
   await show(page, 'audio-outputs', { devices: ['headphones'] });
@@ -328,6 +394,39 @@ test('microphone selection filters inputs by the picked ids too', async ({ page 
   // an output id in an input chooser matches nothing it lists
   await show(page, 'audio-inputs', { devices: ['headphones'] });
   await expect(page.getByText('None of the picked devices is connected', { exact: true })).toBeVisible();
+});
+
+test('the audio devices card shows both directions and switches the default in either', async ({ page }) => {
+  await show(page, 'audio-devices');
+  await expect(page.locator('.deck-section').first()).toContainText('Output selection');
+  await expect(page.locator('.deck-section').last()).toContainText('Microphone selection');
+  await expect(page.getByRole('button', { name: 'Desk speakers', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Desk microphone', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Headphones', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Desk microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the audio devices card filters each direction by its own picked list', async ({ page }) => {
+  await show(page, 'audio-devices', { outputDevices: ['headphones'], inputDevices: ['mic'] });
+  await expect(page.getByRole('button', { name: 'Headphones', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Desk speakers', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Desk microphone', exact: true })).toBeVisible();
+});
+
+test('the audio devices card at minimum height keeps horizontal buttons reachable', async ({ page }) => {
+  await show(page, 'audio-devices', { layout: 'horizontal' }, { h: 3 });
+  const chooser = page.locator('.deck-chooser-horizontal').first();
+  await expect(chooser.getByRole('button', { name: 'Headphones', exact: true })).toBeAttached();
+  const reached = await chooser.evaluate((el) => {
+    const overflowY = getComputedStyle(el).overflowY;
+    el.scrollTop = el.scrollHeight;
+    const button = el.querySelector('.deck-button');
+    const b = button?.getBoundingClientRect(), c = el.getBoundingClientRect();
+    return { overflowY, fits: !!b && b.bottom <= c.bottom + 1 };
+  });
+  expect(reached.overflowY).toBe('auto');
+  expect(reached.fits).toBe(true);
 });
 
 test('push-to-talk releases the microphone after pointer release', async ({ page }) => {
@@ -406,6 +505,83 @@ test('the picker is opt-in and hidden for a pinned player', async ({ page }) => 
   await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
   await expect(remote.locator('> .w-title')).toHaveText('Media remote');
   await expect(remote.locator('.deck-inline-sources')).toHaveCount(0);
+});
+
+for (const { label, options, track } of [
+  { label: 'default', options: {}, track: 'Midnight Circuit' },
+  { label: 'pinned', options: { showSources: true, player: 'browser' }, track: 'Engineering session' },
+]) {
+  test('Media remote fits playback controls on a 2×2 tile with its title shown (' + label + ')', async ({ page }, testInfo) => {
+    await show(page, 'media-remote', options, { w: 2, h: 2 });
+    const remote = page.locator('.w-media-remote');
+    await expect(remote.locator('> .w-title')).toBeVisible();
+    await expect(remote.locator('.deck-inline-sources')).toHaveCount(0);
+    const trackTitle = remote.locator('.deck-track');
+    await expect(trackTitle).toHaveText(track);
+    const { height, scrollHeight, lineHeight } = await trackTitle.evaluate(el => ({
+      height: el.getBoundingClientRect().height,
+      scrollHeight: el.scrollHeight,
+      lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(Math.abs(height - lineHeight)).toBeLessThanOrEqual(1);
+    expect(scrollHeight).toBeLessThanOrEqual(lineHeight + 1);
+    for (const name of ['Previous track', 'Play or pause', 'Next track']) {
+      const button = remote.getByRole('button', { name, exact: true });
+      await expect(button).toBeEnabled();
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    if (label === 'default') await remote.screenshot({ path: testInfo.outputPath('media-remote-2x2.png'), animations: 'disabled' });
+  });
+}
+
+test('Media remote saves Hide widget title without removing the track or playback controls', async ({ page }) => {
+  await show(page, 'media-remote', { title: 'My media controls' }, { w: 2, h: 2 });
+  const remote = page.locator('.w-media-remote');
+  await expect(remote.locator('.w-title')).toBeVisible();
+  await expect(remote.locator('.w-title')).toHaveText('My media controls');
+  const originalTrackTop = (await remote.locator('.deck-track').boundingBox()).y;
+
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg?.pages?.[0]?.id === 'controls');
+  await page.evaluate(() => { selWidget = 0; renderInspector(); });
+  const hideTitle = page.locator('#inspector label', { hasText: 'Hide widget title' }).locator('input');
+  await expect(hideTitle).toBeVisible();
+  await expect(hideTitle).not.toBeChecked();
+  await hideTitle.check();
+  await page.locator('#save').click();
+  await expect(page.locator('#toast')).toHaveText(/^Saved/);
+
+  await page.goto('/panel/');
+  await expect(remote.locator('.w-title')).toBeHidden();
+  const track = remote.locator('.deck-track');
+  await expect(track).toHaveText('Midnight Circuit');
+  expect((await track.boundingBox()).y).toBeLessThan(originalTrackTop);
+  for (const name of ['Previous track', 'Play or pause', 'Next track']) {
+    const control = remote.getByRole('button', { name, exact: true });
+    await expect(control).toBeEnabled();
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('Media remote keeps the source picker and playback usable with the heading hidden', async ({ page }) => {
+  await show(page, 'media-remote', { hideTitle: true, showSources: true }, { w: 2, h: 2 });
+  const remote = page.locator('.w-media-remote');
+  const row = remote.getByRole('group', { name: 'Media sources' });
+  const browser = row.getByRole('button', { name: 'Browser', exact: true });
+  await expect(browser).toBeInViewport({ ratio: 1 });
+  await browser.click();
+  await expect(browser).toHaveAttribute('aria-pressed', 'true');
+  await expect(remote.locator('.w-title')).toBeHidden();
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  const play = remote.getByRole('button', { name: 'Play or pause', exact: true });
+  await expect(play).toBeInViewport({ ratio: 1 });
+  const browserPlaying = () => page.evaluate(async () => {
+    const state = await (await fetch('/agent/api/controls/state')).json();
+    return state.media.find(player => player.id === 'browser').playing;
+  });
+  const wasPlaying = await browserPlaying();
+  await play.click();
+  await expect.poll(browserPlaying).toBe(!wasPlaying);
 });
 
 test('the inline picker hides when its last alternative goes away', async ({ page }) => {
@@ -529,6 +705,175 @@ test('Spotify queue starts the selected item through an ID-only request',async({
   await show(page,'media-queue');
   await page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true}).click();
   await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/spotify/state')).json()).current.name)).toBe('Paper Lanterns');
+});
+
+// #1406: player buttons in the queue's Now playing card
+test('Spotify queue player buttons send their controls and show the state Spotify reports',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  const card=page.locator('.sq-now');
+  const shuffle=card.getByRole('button',{name:'Shuffle',exact:true}), repeat=card.getByRole('button',{name:'Repeat',exact:true});
+  await expect(shuffle).toHaveAttribute('aria-pressed','false');
+  await shuffle.click();
+  await expect(shuffle).toHaveAttribute('aria-pressed','true');
+  // off, then the playlist, then the song, then off again
+  await repeat.click();
+  await expect(repeat).toHaveAttribute('aria-pressed','true');
+  await expect(repeat.locator('svg')).toHaveAttribute('data-icon','repeat');
+  await repeat.click();
+  await expect(repeat.locator('svg')).toHaveAttribute('data-icon','repeat-1');
+  await repeat.click();
+  await expect(repeat).toHaveAttribute('aria-pressed','false');
+  await card.getByRole('button',{name:'Add to liked songs',exact:true}).click();
+  await expect(card.getByRole('button',{name:'Remove from liked songs',exact:true})).toHaveAttribute('aria-pressed','true');
+  const play=card.getByRole('button',{name:'Play or pause',exact:true});
+  await expect(play.locator('svg')).toHaveAttribute('data-icon','pause');
+  await play.click();
+  await expect(play.locator('svg')).toHaveAttribute('data-icon','play');
+  const title=await card.locator('.sq-name').textContent();
+  await card.getByRole('button',{name:'Next track',exact:true}).click();
+  await expect(card.locator('.sq-name')).not.toHaveText(title);
+  await card.getByRole('button',{name:'Previous track',exact:true}).click();
+  await expect(card.locator('.sq-name')).toHaveText(title);
+});
+
+test('Spotify queue disables the player buttons Spotify refuses, and repeat skips a mode it refuses',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  await page.evaluate(()=>{window.repeats=[];const orig=window.fetch.bind(window);window.fetch=async(url,init)=>{
+    const u=String(url);
+    if(u.includes('/controls/spotify/action/repeat'))window.repeats.push(new URL(u,location.href).searchParams.get('id'));
+    const res=await orig(url,init);
+    if(!u.includes('/controls/spotify/state'))return res;
+    const d=await res.json();return Response.json({...d,disallows:['toggling_shuffle','toggling_repeat_context']});};});
+  const card=page.locator('.sq-now');
+  await expect(card.getByRole('button',{name:'Shuffle',exact:true})).toBeDisabled();
+  await expect(card.getByRole('button',{name:'Next track',exact:true})).toBeEnabled();
+  // the playlist can't repeat here, so off goes straight to the song
+  await card.getByRole('button',{name:'Repeat',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.repeats)).toEqual(['track']);
+});
+
+test('Spotify queue play button sends pause then play on two quick taps',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  await page.evaluate(()=>{window.sent=[];const orig=window.fetch.bind(window);window.fetch=(url,init)=>{
+    const action=String(url).split('/spotify/action/')[1]?.split('?')[0];if(action)window.sent.push(action);return orig(url,init);};});
+  const play=page.locator('.sq-now').getByRole('button',{name:'Play or pause',exact:true});
+  // the second tap comes before the widget has read the new state
+  await play.click();
+  await play.click();
+  await expect.poll(()=>page.evaluate(()=>window.sent)).toEqual(['pause','play']);
+});
+
+test('Spotify queue heart sends the song it shows',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  await page.evaluate(()=>{window.hearts=[];const orig=window.fetch.bind(window);window.fetch=(url,init)=>{
+    const u=String(url);if(u.includes('/spotify/action/favorite'))window.hearts.push(new URL(u,location.href).searchParams.get('id'));return orig(url,init);};});
+  const id=await page.evaluate(async()=>(await(await fetch('/agent/api/controls/spotify/state')).json()).current.id);
+  await page.locator('.sq-now').getByRole('button',{name:'Add to liked songs',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.hearts)).toEqual([id]);
+});
+
+test('Spotify queue play button sends taps in order and keeps the newest when an older one fails',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  await page.evaluate(()=>{window.sent=[];let first=true;const orig=window.fetch.bind(window);
+    window.failFirst=null;const held=new Promise(r=>{window.failFirst=r;});
+    window.fetch=async(url,init)=>{
+      const action=String(url).split('/spotify/action/')[1]?.split('?')[0];if(action)window.sent.push(action);
+      // the first pause fails only when the test lets it
+      if(action==='pause'&&first){first=false;await held;return Response.json({ok:false,error:'Spotify is unavailable'});}
+      return orig(url,init);};});
+  const play=page.locator('.sq-now').getByRole('button',{name:'Play or pause',exact:true});
+  await play.click();
+  await play.click();
+  await play.click();
+  // the later taps wait for the first one
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(()=>window.sent)).toEqual(['pause']);
+  await page.evaluate(()=>window.failFirst());
+  await expect(page.locator('.toast').filter({hasText:'Spotify is unavailable'})).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.sent)).toEqual(['pause','play','pause']);
+  // the last tap paused, so the next one plays
+  await play.click();
+  await expect.poll(()=>page.evaluate(()=>window.sent)).toEqual(['pause','play','pause','play']);
+});
+
+test('Spotify queue toggle buttons stay off after a tap until the refresh shows the new state',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  await page.evaluate(()=>{window.shuffles=[];const orig=window.fetch.bind(window);
+    const action=new Promise(r=>{window.releaseAction=r;}),state=new Promise(r=>{window.releaseState=r;});
+    window.fetch=async(url,init)=>{
+      const u=String(url);
+      // the shuffle and any refresh wait, so the card can't be redrawn between the steps
+      if(u.includes('/spotify/action/shuffle')){window.shuffles.push(new URL(u,location.href).searchParams.get('id'));
+        await action;const res=await orig(url,init);window.shuffled=true;return res;}
+      if(u.includes('/controls/spotify/state'))await state;
+      return orig(url,init);};});
+  const shuffle=page.locator('.sq-now').getByRole('button',{name:'Shuffle',exact:true});
+  await shuffle.click();
+  await expect(shuffle).toBeDisabled();
+  await shuffle.click({force:true});
+  expect(await page.evaluate(()=>window.shuffles)).toEqual(['true']);
+  // done, but not redrawn yet: still off, so a tap can't send the same toggle again
+  await page.evaluate(()=>window.releaseAction());
+  await expect.poll(()=>page.evaluate(()=>window.shuffled)).toBe(true);
+  await page.waitForTimeout(100);
+  await expect(shuffle).toBeDisabled();
+  await page.evaluate(()=>window.releaseState());
+  await expect(shuffle).toHaveAttribute('aria-pressed','true');
+  await shuffle.click();
+  await expect.poll(()=>page.evaluate(()=>window.shuffles)).toEqual(['true','false']);
+});
+
+test('Spotify queue play button shows Spotify\'s state again after its taps failed',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  await page.evaluate(()=>{const orig=window.fetch.bind(window);let frozen=null;
+    const held=new Promise(r=>{window.release=r;});
+    window.fetch=async(url,init)=>{
+    const u=String(url);
+    // both taps are in before either fails
+    if(u.includes('/spotify/action/')){await held;return Response.json({ok:false,error:'Spotify is unavailable'});}
+    if(!u.includes('/controls/spotify/state'))return orig(url,init);
+    // the same answer every time, so only a failed tap can cause a redraw
+    frozen=frozen||await (await orig(url,init)).json();window.reads=(window.reads||0)+1;return Response.json(frozen);};});
+  const play=page.locator('.sq-now').getByRole('button',{name:'Play or pause',exact:true});
+  // the frozen answer is on screen before the taps
+  await expect.poll(()=>page.evaluate(()=>window.reads||0)).toBeGreaterThan(1);
+  await expect(play.locator('svg')).toHaveAttribute('data-icon','pause');
+  await play.click();
+  await play.click();
+  await page.evaluate(()=>window.release());
+  await expect.poll(()=>page.evaluate(()=>document.querySelector('.w .deck-list').sqPlay.pending)).toBe(0);
+  // both failed, so it's still playing and the button says pause
+  await expect(play.locator('svg')).toHaveAttribute('data-icon','pause');
+});
+
+test('Spotify queue play button keeps a pending tap when a refresh rebuilds it',async({page})=>{
+  await show(page,'media-queue',{},{w:6,h:6});
+  await page.evaluate(()=>{window.sent=[];let n=0;const orig=window.fetch.bind(window);
+    window.releasePause=null;const held=new Promise(r=>{window.releasePause=r;});
+    window.fetch=async(url,init)=>{
+      const u=String(url),action=u.split('/spotify/action/')[1]?.split('?')[0];if(action)window.sent.push(action);
+      if(action==='pause'){await held;return orig(url,init);}
+      const res=await orig(url,init);
+      if(!u.includes('/controls/spotify/state'))return res;
+      // a new payload each read, so every poll rebuilds the card; Spotify still says playing
+      const d=await res.json();return Response.json({...d,poll:++n});};});
+  const card=page.locator('.sq-now');
+  const play=card.getByRole('button',{name:'Play or pause',exact:true});
+  await expect(play.locator('svg')).toHaveAttribute('data-icon','pause');
+  await play.click();
+  await play.evaluate(b=>{b.dataset.old='1';});
+  await expect(card.locator('button[aria-label="Play or pause"]:not([data-old])')).toHaveCount(1);
+  // rebuilt while the pause is on its way: it still shows the tapped state, so the next tap plays
+  await expect(play.locator('svg')).toHaveAttribute('data-icon','play');
+  await play.click();
+  await page.evaluate(()=>window.releasePause());
+  await expect.poll(()=>page.evaluate(()=>window.sent)).toEqual(['pause','play']);
+});
+
+test('Spotify queue player buttons can be turned off',async({page})=>{
+  await show(page,'media-queue',{controls:false},{w:6,h:6});
+  await expect(page.locator('.sq-now .sq-name')).not.toBeEmpty();
+  await expect(page.locator('.sq-ctl')).toHaveCount(0);
 });
 
 // #1283: a track plays inside its playlist

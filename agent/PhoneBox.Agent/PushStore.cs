@@ -4,7 +4,10 @@ using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
 
-public sealed record PushItem(JsonElement Data, long At, long? ExpiresAt);
+public sealed record PushItem(JsonElement Data, long At, long? ExpiresAt)
+{
+    internal bool Transient { get; init; }
+}
 
 /// <param name="Kind">notify | goto | back | refresh | reload | approval | approval-done | push</param>
 public sealed record PanelEvent(long Seq, string Kind, JsonElement? Data, long At)
@@ -48,6 +51,30 @@ public sealed partial class PushStore : IDisposable
     /// </summary>
     public const int MaxDepth = 32;
     private const int MaxItems = 200;
+
+    /// <summary>
+    /// Removes the "source" property from a JSON object to prevent spoofing.
+    /// Any "source" property is removed at the /api/notify ingress so the computer marker cannot be forged by a webhook sender.
+    /// </summary>
+    public static JsonElement ScrubSource(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("source", out _))
+            return element.Clone();
+
+        // Build a new object without the source property
+        var newProps = element.EnumerateObject().Where(p => p.Name != "source").ToList();
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            foreach (var prop in newProps) prop.WriteTo(writer);
+            writer.WriteEndObject();
+        }
+        var doc = JsonDocument.Parse(stream.ToArray());
+        var result = doc.RootElement.Clone();
+        doc.Dispose();
+        return result;
+    }
     private const int MaxEvents = 50;
     private const int SaveDelayMs = 2000;
     private const int MaxSaveRetryMs = 30_000;
@@ -115,8 +142,19 @@ public sealed partial class PushStore : IDisposable
     public PushItem? Get(string key) => Snapshot().GetValueOrDefault(key);
 
     /// <returns>An error message, or null on success.</returns>
-    public string? Set(string key, JsonElement data, int? ttlSec)
+    public string? Set(string key, JsonElement data, int? ttlSec) =>
+        SetCore(key, data, ttlSec, false, out _);
+
+    // A temporary rule value belongs to this Agent session. Return the exact write for conditional undo.
+    internal PushItem? SetTransient(string key, JsonElement data)
     {
+        SetCore(key, data, null, true, out var written);
+        return written;
+    }
+
+    private string? SetCore(string key, JsonElement data, int? ttlSec, bool transient, out PushItem? written)
+    {
+        written = null;
         if (!ValidKey(key)) return "key must be 1-64 characters: letters, digits, '.', '_' or '-'";
         if (Depth(data) > MaxDepth) return $"value nested too deeply (max {MaxDepth} levels of arrays and objects)";
         PurgeExpired(); // expired values do not count against the limit
@@ -124,12 +162,15 @@ public sealed partial class PushStore : IDisposable
         if (ttlSec is null && data.ValueKind == JsonValueKind.Object && data.TryGetProperty("ttl", out var t)
             && t.ValueKind == JsonValueKind.Number && t.TryGetInt32(out var tt)) ttlSec = tt;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var item = new PushItem(data.Clone(), now, ttlSec is > 0 ? now + ttlSec.Value * 1000L : null);
+        var item = new PushItem(data.Clone(), now, ttlSec is > 0 ? now + ttlSec.Value * 1000L : null) { Transient = transient };
         // ConcurrentDictionary does not make the capacity check and insertion atomic. The version belongs to the
         // mutation itself: a change event is applied only through this unbroken chain, so concurrent writers cannot
         // make the phone apply the same key in the wrong order.
         lock (_setLock)
         {
+            // A session-only write must never evict a durable value from the next disk snapshot.
+            if (transient && _items.TryGetValue(key, out var existing) && !existing.Transient)
+                return "key already has a persistent value";
             if (!_items.ContainsKey(key) && _items.Count >= MaxItems) return $"too many keys (max {MaxItems}); delete some first";
             // the event is built before anything changes: a value it cannot carry leaves the store as it was
             var change = NextVersion();
@@ -137,6 +178,7 @@ public sealed partial class PushStore : IDisposable
             try { ev = JsonSerializer.SerializeToElement(new { baseVersion = change.BaseVersion, version = change.Version, key, item }, WebJson); }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return "value cannot be sent to the phone: " + ex.Message; }
             _items[key] = item;
+            written = item;
             Interlocked.Exchange(ref _version, change.Version);
             Enqueue("push", ev);
         }
@@ -146,11 +188,15 @@ public sealed partial class PushStore : IDisposable
         return null;
     }
 
-    public bool Remove(string key)
+    public bool Remove(string key) => Remove(key, null);
+
+    internal bool Remove(string key, PushItem? expected)
     {
         (long BaseVersion, long Version) change;
         lock (_setLock)
         {
+            if (expected is not null && (!_items.TryGetValue(key, out var current) || !ReferenceEquals(current, expected)))
+                return false;
             if (!_items.TryRemove(key, out _)) return false;
             change = AdvanceVersion();
             EnqueuePushChange(new { baseVersion = change.BaseVersion, version = change.Version, key, item = (PushItem?)null });
@@ -287,7 +333,7 @@ public sealed partial class PushStore : IDisposable
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_dataPath)!);
             var tmp = _dataPath + ".tmp";
-            AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(Snapshot()));
+            AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(Snapshot().Where(kv => !kv.Value.Transient).ToDictionary()));
             File.Move(tmp, _dataPath, overwrite: true);
             _saveRetryMs = SaveDelayMs;
         }

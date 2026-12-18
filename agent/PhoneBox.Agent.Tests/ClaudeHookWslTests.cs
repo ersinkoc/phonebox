@@ -74,6 +74,33 @@ public sealed class ClaudeHookWslTests : IDisposable
     }
 
     [Fact]
+    public void APortMoveRewritesTheDistroItWasInstalledInAlsoWithWslWatchingOff()
+    {
+        var s = Setup();
+        Assert.Null(Install(true, true, s));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18765/", c));
+
+        // WSL watching turned off since: Install leaves the distro alone, a move to another port (#682) does not
+        Assert.Null(ClaudeHook.ConfigureAll(true, 18766, 30, null, false, s.Native, s.Wsl.List, s.State, restrict: _ => null));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18765/", c));
+        Assert.Null(ClaudeHook.ConfigureAll(true, 18766, 30, null, false, s.Native, s.Wsl.List, s.State, restrict: _ => null,
+            only: _ => true));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18766/", c));
+        Assert.All(Commands(s.Native), c => Assert.Contains("127.0.0.1:18766/", c));
+        Assert.Equal([s.InDistro], WslHookInstalls.Remembered(s.State));
+
+        // only the files the filter accepts: those whose hooks post to the old port, not another agent's
+        Assert.Null(ClaudeHook.ConfigureAll(true, 18767, 30, null, false, s.Native, s.Wsl.List, s.State, restrict: _ => null,
+            only: p => p == s.InDistro));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18767/", c));
+        Assert.All(Commands(s.Native), c => Assert.Contains("127.0.0.1:18766/", c));
+        Assert.Null(ClaudeHook.ConfigureAll(true, 18768, 30, null, false, s.Native, s.Wsl.List, s.State, restrict: _ => null,
+            only: p => p == s.Native));
+        Assert.All(Commands(s.InDistro), c => Assert.Contains("127.0.0.1:18767/", c));
+        Assert.All(Commands(s.Native), c => Assert.Contains("127.0.0.1:18768/", c));
+    }
+
+    [Fact]
     public void ADistroWhereClaudeCodeWasNeverUsedGetsNoHook()
     {
         var s = Setup(claudeUsed: false);
@@ -191,7 +218,8 @@ public sealed class ClaudeHookWslTests : IDisposable
     {
         var s = Setup();
         // a link whose target cannot be read: through \\wsl.localhost a Linux symlink looks like this to Windows
-        File.CreateSymbolicLink(s.InDistro, Path.Combine(_dir, "dotfiles", "claude", "settings.json"));
+        try { File.CreateSymbolicLink(s.InDistro, Path.Combine(_dir, "dotfiles", "claude", "settings.json")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; } // no symlink rights on this machine
 
         Assert.Contains("link Windows cannot follow", Install(true, true, s));
         Assert.NotNull(new FileInfo(s.InDistro).LinkTarget); // still the link
@@ -219,7 +247,8 @@ public sealed class ClaudeHookWslTests : IDisposable
         // replaced by a link to a dotfiles copy since: chmod would reach that copy
         File.Delete(s.InDistro);
         File.Delete(s.InDistro + ".phonebox.bak");
-        File.CreateSymbolicLink(s.InDistro, Path.Combine(_dir, "dotfiles", "claude", "settings.json"));
+        try { File.CreateSymbolicLink(s.InDistro, Path.Combine(_dir, "dotfiles", "claude", "settings.json")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; } // no symlink rights on this machine
 
         Assert.Contains("link Windows cannot follow", Install(false, true, s));
         Assert.Empty(_restricted);

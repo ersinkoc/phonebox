@@ -136,6 +136,27 @@ public static partial class UnixSystem
         return double.TryParse(Sh.Run("sysctl", "-n", "hw.memsize")?.Trim(), out var fallback) ? fallback : 0;
     }
 
+    /// <summary>
+    /// Seconds since the computer started, with the time it spent asleep, as uptime(1) counts them.
+    /// Environment.TickCount64 stops during sleep on macOS (CLOCK_UPTIME_RAW) and during suspend on Linux
+    /// (CLOCK_MONOTONIC), so a laptop that sleeps showed only the time it was awake: days instead of weeks.
+    /// </summary>
+    public static long UptimeSeconds()
+    {
+        // macOS: CLOCK_MONOTONIC is the time since kern.boottime and goes on while the Mac sleeps
+        if (OperatingSystem.IsMacOS())
+            return clock_gettime(6 /* CLOCK_MONOTONIC */, out var since) == 0 && since.Seconds > 0 ? since.Seconds : Environment.TickCount64 / 1000;
+        return ParseLinuxUptime(Sh.ReadFile("/proc/uptime")) ?? Environment.TickCount64 / 1000;
+    }
+
+    /// <summary>Linux: the first figure of /proc/uptime ("351735.47 234388.90"), seconds since boot with suspend.</summary>
+    internal static long? ParseLinuxUptime(string? text)
+    {
+        var first = text?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds >= 0 && seconds < long.MaxValue
+            ? (long)seconds : null;
+    }
+
     public static string CpuName()
     {
         if (OperatingSystem.IsMacOS()) return Sh.Run("sysctl", "-n", "machdep.cpu.brand_string")?.Trim() is { Length: > 0 } n ? n : "CPU";
@@ -145,7 +166,8 @@ public static partial class UnixSystem
         return "CPU";
     }
 
-    /// <summary>CPU package temperature in °C from Linux hwmon (k10temp, zenpower, coretemp…); null on macOS.</summary>
+    /// <summary>CPU package temperature in °C from Linux hwmon (k10temp, zenpower, coretemp…) or the hottest core of
+    /// an older Intel processor whose coretemp has no package sensor; null on macOS.</summary>
     public static double? CpuTemp()
     {
         if (!OperatingSystem.IsLinux() || !Directory.Exists("/sys/class/hwmon")) return null;
@@ -155,9 +177,35 @@ public static partial class UnixSystem
             .Where(s => preferred.Contains(s.Name))
             .OrderBy(s => Array.IndexOf(preferred, s.Name));
         foreach (var (dir, _) in sensors)
-            if (double.TryParse(Sh.ReadFile(Path.Combine(dir, "temp1_input"))?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var milli))
-                return Math.Round(milli / 1000, 1);
+            if (ReadHwmonTemp(dir) is { } temp)
+                return temp;
         return null;
+    }
+
+    /// <summary>
+    /// One hwmon temperature in °C: the package reading when the driver has temp1_input (Intel Package id, AMD
+    /// Tctl/Tdie, acpitz), otherwise the hottest temp*_input. Older Xeons report no package sensor at all: coretemp
+    /// starts at temp2_input and labels each reading "Core N", the same case the LibreHardwareMonitor reader falls
+    /// back for on Windows.
+    /// </summary>
+    internal static double? ReadHwmonTemp(string dir)
+    {
+        static double? Celsius(string file) =>
+            double.TryParse(Sh.ReadFile(file)?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var milli)
+                ? Math.Round(milli / 1000, 1) : null;
+
+        if (Celsius(Path.Combine(dir, "temp1_input")) is { } package) return package;
+        double? hottest = null;
+        try
+        {
+            // EnumerateFiles is lazy, so the whole loop is guarded: a hwmon folder that vanishes (a module reload, a hot-unplug)
+            // must give "no reading", not end the temperature loop, which has no restart.
+            foreach (var file in Directory.EnumerateFiles(dir, "temp*_input"))
+                if (Celsius(file) is { } temp && (hottest is null || temp > hottest))
+                    hottest = temp;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // DirectoryNotFoundException is an IOException
+        return hottest;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -180,6 +228,10 @@ public static partial class UnixSystem
     private static extern int sysctlbyname(string name, out ulong oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
     [DllImport("/usr/lib/libSystem.dylib", SetLastError = true)]
     private static extern int sysctlbyname(string name, out XswUsage oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
+    [DllImport("/usr/lib/libSystem.dylib")] private static extern int clock_gettime(int clock, out Timespec time);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Timespec { public long Seconds, Nanoseconds; }
 
     [GeneratedRegex(@"page size of (\d+) bytes")] private static partial Regex PageSizeRe();
 }

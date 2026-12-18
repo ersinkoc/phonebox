@@ -55,8 +55,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     public static bool RunningInBundle => OperatingSystem.IsMacOS() && BundleDir(AppContext.BaseDirectory) is not null;
 
-    /// <summary>The agent can replace itself: from the install folder (setup, zip) or as PhoneBox.app (disk image).</summary>
-    public static bool CanUpdateAgent => RunningInstalled || RunningInBundle;
+    /// <summary>
+    /// The agent can replace itself: from the install folder (setup, zip) or as PhoneBox.app (disk image), and never when a
+    /// package manager installed it (<see cref="PackageMarker"/>), even from one of those folders.
+    /// </summary>
+    public static bool CanUpdateAgent => CanUpdate(PackageMarker.ManagedBy, RunningInstalled, RunningInBundle);
+
+    internal static bool CanUpdate(string? managedBy, bool runningInstalled, bool runningInBundle) =>
+        managedBy is null && (runningInstalled || runningInBundle);
 
     /// <summary>
     /// On macOS/Linux the .NET host reports the agent's folder with symbolic links resolved, while the install folder
@@ -83,7 +89,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     /// <summary>A phone whose app update to the latest release failed has not had a successful retry yet.</summary>
     private bool PhoneRetryPending => _latest?.Version is { } latest && _phoneRetryFor == latest
-        && _phoneRetry.Any(cfg.Get().UsesUsbDevice);
+        // each phone under the serial it is attached by now (a Wi-Fi phone on a new port), or, unplugged, under its stable
+        // name as before: a failed phone keeps the update pending while it is away
+        && _phoneRetry.Any(id => adb.AllDevices.Where(d => adb.StableIdOf(d) == id).DefaultIfEmpty(id).Any(adb.UsesDevice));
 
     public UpdateStatus Status(bool includeAndroid = true)
     {
@@ -101,8 +109,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         CleanupOldFiles();
-        if (RunningInBundle) CleanupBundleLeftovers(BundleDir(AppContext.BaseDirectory)!);
-        if (RunningInstalled) RemoveFrameworkDependentLeftovers(InstallDir, SingleFile);
+        // a packaged agent's files belong to its package manager: nothing next to it is removed
+        if (PackageMarker.ManagedBy is { } manager)
+            log.LogInformation("installed by a package manager ({Manager}): it updates the agent, PhoneBox only the phone app", manager);
+        else
+        {
+            if (RunningInBundle) CleanupBundleLeftovers(BundleDir(AppContext.BaseDirectory)!);
+            if (RunningInstalled) RemoveFrameworkDependentLeftovers(InstallDir, SingleFile);
+        }
         await Task.Delay(TimeSpan.FromSeconds(20), ct);
         var nextCheck = DateTime.MinValue;
         while (!ct.IsCancellationRequested)
@@ -224,7 +238,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// </summary>
     public async Task<string?> InstallAppAsync(CancellationToken ct = default)
     {
-        var targets = adb.MissingApp.Where(cfg.Get().UsesUsbDevice).ToArray();
+        var targets = adb.MissingApp.Where(adb.UsesDevice).ToArray();
         if (targets.Length == 0) return "no connected phone is missing the app";
         if (!await _gate.WaitAsync(0, ct)) return "an update is already running";
         try
@@ -240,7 +254,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             {
                 try
                 {
-                    if (!cfg.Get().UsesUsbDevice(serial)) continue;
+                    if (!adb.UsesDevice(serial)) continue;
                     attempted = true;
                     // for the user on the screen only, not every user and profile on the phone (#960)
                     if (await ForegroundUserAsync(adbExe, serial, ct) is not { } user)
@@ -417,7 +431,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var adbExe = AdbReverse.FindAdb(cfg.Get().AdbPath) ?? throw new InvalidOperationException("adb not found");
         var connected = adb.Devices.Split(", ", StringSplitOptions.RemoveEmptyEntries);
         var retry = _phoneRetryFor == _latest.Version ? _phoneRetry : [];
-        var targets = PhoneTargets(connected, appCurrent, retry);
+        // kept by each phone's stable name (a remembered phone's serial number), so a Wi-Fi phone on a new port is still due
+        var targets = PhoneTargets(connected, appCurrent, retry, adb.StableIdOf);
         // the phones that "Phone to use" leaves out are not updated: name them, so the log says why
         foreach (var other in adb.AllDevices.Except(connected).Where(d => !cfg.Get().IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)))
             SkipOnce(other, AgentConfig.IsNetworkSerial(other)
@@ -431,12 +446,13 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         void Failed(string serial, string why, bool refused)
         {
             failed.Add((serial, why));
-            _phoneFailures[serial] = NextPhoneFailure(_phoneFailures.GetValueOrDefault(serial), _latest!.Version, why, refused, Clock());
+            var id = adb.StableIdOf(serial);
+            _phoneFailures[id] = NextPhoneFailure(_phoneFailures.GetValueOrDefault(id), _latest!.Version, why, refused, Clock());
             SkipOnce(serial, why, LogLevel.Warning);
         }
         foreach (var serial in targets)
         {
-            if (!cfg.Get().UsesUsbDevice(serial)) continue;
+            if (!adb.UsesDevice(serial)) continue;
             string output;
             try
             {
@@ -444,7 +460,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 // Only for the user on the screen: an app in Dual Messenger or Secure Folder alone is left alone (#960).
                 var user = await ForegroundUserAsync(adbExe, serial, ct);
                 var dump = user is null ? "" : await InstalledDumpAsync(adbExe, serial, ct);
-                if (!cfg.Get().UsesUsbDevice(serial)) continue;
+                if (!adb.UsesDevice(serial)) continue;
                 var installed = user is { } u ? AppInstalledFor(dump, u) : null;
                 // no answer from the phone: not installed on a guess, and it stays pending, so the next round asks again
                 if (installed is null)
@@ -469,7 +485,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 if (AppCurrentOn(dump, _latest.Version))
                 {
                     updated++;
-                    _phoneFailures.TryRemove(serial, out _);
+                    _phoneFailures.TryRemove(adb.StableIdOf(serial), out _);
                     log.LogInformation("phone app on {Serial} is already {Version}", serial, _latest.Version);
                     continue;
                 }
@@ -477,7 +493,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 // the loop waits before it sends the app again. The checks above send nothing and still run each round, so
                 // a phone updated by hand is no longer pending. A waiting phone stays pending with its reason; Update now
                 // tries at once.
-                if (_phoneFailures.TryGetValue(serial, out var last) && PhoneWaits(last, _latest.Version, automatic, Clock()))
+                if (_phoneFailures.TryGetValue(adb.StableIdOf(serial), out var last) && PhoneWaits(last, _latest.Version, automatic, Clock()))
                 {
                     failed.Add((serial, last.Why));
                     continue;
@@ -502,7 +518,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 continue;
             }
             updated++;
-            _phoneFailures.TryRemove(serial, out _);
+            _phoneFailures.TryRemove(adb.StableIdOf(serial), out _);
             log.LogInformation("phone app on {Serial} updated to {Version}", serial, _latest.Version);
             try { await Run(adbExe, ["-s", serial, "shell", "am", "start", "-n", AdbReverse.PanelActivity], ct); }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -510,7 +526,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 log.LogInformation("{Serial}: could not open the panel after the update ({Msg})", serial, ex.Message); // updated anyway
             }
         }
-        _phoneRetry = NextPhoneRetry(retry, attempted.ToArray(), failed.Select(f => f.Serial).Concat(targets.Except(attempted)).ToArray());
+        _phoneRetry = NextPhoneRetry(retry, attempted.Select(adb.StableIdOf).ToArray(),
+            failed.Select(f => f.Serial).Concat(targets.Except(attempted)).Select(adb.StableIdOf).ToArray());
         _phoneRetryFor = _latest.Version;
         // a phone that failed keeps the update pending (Status), whatever version the other phones report. Returned, not
         // thrown: Failed has logged it once, and the caller would log it again every minute.
@@ -1148,8 +1165,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         System.Text.RegularExpressions.Regex.Match(dumpsys, @"versionName=(\S+)") is { Success: true } m
         && Version.TryParse(latest, out var l) && Version.TryParse(m.Groups[1].Value.Split('-')[0], out var i) && i >= l;
 
-    internal static string[] PhoneTargets(string[] connected, bool appCurrent, string[] retry) =>
-        appCurrent ? connected.Where(retry.Contains).ToArray() : connected;
+    internal static string[] PhoneTargets(string[] connected, bool appCurrent, string[] retry, Func<string, string>? idOf = null) =>
+        appCurrent ? connected.Where(d => retry.Contains(idOf?.Invoke(d) ?? d)).ToArray() : connected;
 
     /// <summary>The phones still waiting for the update: earlier failures not tried now, plus the ones that failed now.</summary>
     internal static string[] NextPhoneRetry(string[] retry, string[] attempted, string[] failed) =>

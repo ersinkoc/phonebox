@@ -22,7 +22,7 @@
          notice is tapped, with the APK the agent checked; Android asks the user to allow it and to confirm each install -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
+    <!-- Android 11+: the speech recognizer and optional text-to-speech engine have to be visible to the app -->
     <queries>
         <!-- the apps that can be switched on for the Mac (launchable apps only; no all-packages permission) -->
         <intent>
@@ -31,6 +31,16 @@
         </intent>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- phone media players: discovered for the Now playing switcher without QUERY_ALL_PACKAGES -->
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
         </intent>
     </queries>
 
@@ -62,7 +72,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape">
+            android:screenOrientation="userLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

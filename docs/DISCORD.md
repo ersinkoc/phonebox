@@ -95,6 +95,10 @@ stacked avatars; with less room it drops sound, then chat, then screen. With scr
 and **Chat** open those views of a Discord widget on the first page that has one; while you share, **Screen** turns
 into **Stop sharing**.
 
+Turn on **Show only large Mute and Deafen buttons** to replace the channel bar with two large touch targets that
+show your current mute and deafen state. This option is off by default. Both layouts use the same Discord control
+permissions, so global Discord control can enable the buttons even when the widget's **Control** option is off.
+
 **Outside a voice channel it hides itself**, and the widgets right below it (or right above it) take its rows until
 you join again; turn **Hide outside a voice channel** off to keep it showing. After you leave, or while Discord
 reconnects, it waits three seconds before hiding, so the page doesn't jump for a blip. It doesn't hide in the settings'
@@ -172,6 +176,32 @@ favourites, so Discord is asked no more often than before. This only changes whi
 
 The phone only sends the id of a server or channel the agent itself listed, and the agent changes nothing but that
 widget's two favourite lists (`favGuilds`, `favChannels`).
+
+## Voice channel rules
+
+With Discord connected, open **Settings → Rules** and select someone joining or leaving your current voice channel.
+Leave the filter empty for everyone, or enter part of a display name (case insensitive) or an exact user ID.
+Digits alone match only an exact user ID, even if another member uses those digits in their display name.
+A filter containing only separators matches nobody. Separate alternatives with `|`. For example, use `Ana|Sam` with a notification containing `{detail}` to show matching names.
+
+Blank notifications use “Discord”. Page changes omit member names. For a push containing `{detail}`, enable
+**While active** to keep the value in memory only. Ending the rule leaves any replacement by another writer intact.
+A temporary push skips keys with a persistent value. The Test button is unavailable for temporary pushes.
+With **While active** disabled, the value can persist in `data.json` across restarts.
+
+PhoneBox compares member IDs between polls. The first reading after connecting or switching channels establishes the
+starting list. Changes between polls can be missed. Each rule acts once per evaluation for all matching members,
+subject to its schedule and cooldown. Events during cooldown are skipped. These triggers cannot be negated or used
+with a minimum duration or the night screen.
+
+**Hold** keeps the rule active for the configured seconds (30 if unset or zero). With **While active** enabled,
+a page change returns to the previous page when the rule ends. A new match outside cooldown restarts the timer
+without stacking page changes. Turn off **While active** to stay on the new page. New matches during the hold can repeat
+notifications and ordinary shortcuts. A panel that missed the first page request can act on a later match.
+
+In a mixed group, an event and a state becoming true together produce one action. For example,
+`any(discord-joined, busy)` can fire for a new join while busy stays true, or when busy first becomes true.
+Use `all` to require a state at the time of a join or departure.
 
 ## Screen share
 

@@ -4,6 +4,21 @@ using Xunit;
 /// <summary>Which MPRIS player Now Playing shows and controls on Linux, from <c>playerctl --all-players metadata</c>.</summary>
 public sealed class LinuxMediaPlayerTests
 {
+    [Theory]
+    [InlineData(null, "http://localhost:8096/Items/123/Images/Primary", false)]
+    [InlineData(" http://LOCALHOST:8096/ ", "http://localhost:8096/Items/123/Images/Primary?width=300", true)]
+    [InlineData("http://localhost:8096", "https://localhost:8096/art", false)]
+    [InlineData("http://localhost:8096", "http://localhost:8765/art", false)]
+    [InlineData("http://localhost:8096", "http://127.0.0.1:8096/art", false)]
+    [InlineData("http://localhost:8096", "http://user@localhost:8096/art", false)]
+    [InlineData("http://localhost:8096?token=secret", "http://localhost:8096/art", false)]
+    [InlineData("file:///tmp/art.jpg", "file:///tmp/art.jpg", false)]
+    public void OnlyTheConfiguredArtworkOriginIsTrusted(string? configured, string url, bool expected)
+    {
+        var origin = ConfigStore.NormalizeMediaArtworkOrigin(configured);
+        Assert.Equal(expected, MediaMonitor.IsTrustedArtOrigin(url, origin));
+    }
+
     private static string Line(string instance, string status, string title, string name) =>
         $"{instance}\t{status}\t{title}\tArtist\tAlbum\t1000000\t200000000\thttps://example.com/a.jpg\t{name}";
 
@@ -205,6 +220,41 @@ public sealed class LinuxMediaPlayerTests
             Assert.NotEqual(first, MediaMonitor.ArtKey(url));
         }
         finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ASnapPlayersArtIsReadFromItsOwnRoot()
+    {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
+        // a Snap browser names its private /tmp (#1216): the file is only under the player's root
+        var root = Directory.CreateTempSubdirectory("phonebox-snap-root-").FullName;
+        try
+        {
+            var name = $".org.chromium.Chromium.{Guid.NewGuid():N}"[..29];
+            Directory.CreateDirectory(Path.Combine(root, "tmp"));
+            File.WriteAllBytes(Path.Combine(root, "tmp", name), [0x89, 0x50, 0x4e, 0x47]);
+            File.WriteAllBytes(Path.Combine(root, "tmp", "notes.txt"), [0x89, 0x50, 0x4e, 0x47]);
+            var asked = new List<string>();
+            string? RootOf(string player) { asked.Add(player); return root; }
+
+            var mapped = MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", "chromium.instance42", RootOf);
+            Assert.Equal(new Uri(Path.Combine(root, "tmp", name)).AbsoluteUri, mapped);
+            Assert.Equal(["chromium.instance42"], asked);
+            Assert.NotEqual(mapped, MediaMonitor.ArtKey(mapped)); // found, so keyed by its time and size
+
+            // only a name the allow-list lets through, and nothing without a player or its root
+            foreach (var url in new[] { "file:///tmp/notes.txt", "https://example.com/a.png" })
+                Assert.Equal(url, MediaMonitor.SandboxedArtUrl(url, "chromium.instance42", RootOf));
+            Assert.Equal($"file:///tmp/{name}", MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", null, RootOf));
+            Assert.Equal($"file:///tmp/{name}", MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", "chromium.instance42", _ => null));
+            Assert.Single(asked);
+
+            // a file the agent can already see is read where it is
+            var local = new Uri(Path.Combine(root, "tmp", name)).AbsoluteUri;
+            Assert.Equal(local, MediaMonitor.SandboxedArtUrl(local, "chromium.instance42", RootOf));
+            Assert.Single(asked);
+        }
+        finally { Directory.Delete(root, true); }
     }
 
     [Fact]

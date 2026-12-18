@@ -7,6 +7,8 @@ public sealed class ConfigStoreCacheTests : IDisposable
 {
     private static readonly DateTime StampBase = new(637_000_000_000_000_000, DateTimeKind.Utc);
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(500);
+    // an upper bound for threads to be scheduled on a loaded runner; a passing run does not wait for it
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "phonebox-config-cache-" + Guid.NewGuid().ToString("N"));
     private readonly ManualTimeProvider _time = new();
 
@@ -286,19 +288,19 @@ public sealed class ConfigStoreCacheTests : IDisposable
         var results = new AgentConfig[16];
         var readers = Enumerable.Range(0, results.Length).Select(index => Task.Run(() =>
         {
-            Assert.True(start.Wait(TimeSpan.FromSeconds(5)));
-            Assert.True(saved.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(start.Wait(Patience));
+            Assert.True(saved.Wait(Patience));
             results[index] = store.Get();
         })).ToArray();
         var writer = Task.Run(() =>
         {
-            Assert.True(start.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(start.Wait(Patience));
             try { Assert.Null(store.Save(Night("02:22"))); }
             finally { saved.Set(); }
         });
 
         start.Set();
-        await Task.WhenAll(readers.Append(writer));
+        await Task.WhenAll(readers.Append(writer)).WaitAsync(Patience);
 
         Assert.All(results, config => Assert.Equal("02:22", config.Night.Start));
         Assert.All(results, config => Assert.Same(results[0], config));
@@ -333,6 +335,44 @@ public sealed class ConfigStoreCacheTests : IDisposable
         var recovered = store.Get();
         Assert.NotSame(first, recovered);
         Assert.Equal("02:22", recovered.Night.Start);
+    }
+
+    [Fact]
+    public void CachedVersionComesFromTheStatCacheUntilItExpires()
+    {
+        Write(Night("01:11"), 1);
+        var store = CachedStore();
+        var first = store.CachedVersion;
+        Assert.Equal(StampBase.AddSeconds(1).Ticks, first);
+
+        Write(Night("02:22"), 2);
+        Assert.Equal(first, store.CachedVersion); // within the interval: no stat of the file
+        Assert.Equal(StampBase.AddSeconds(2).Ticks, store.Version); // the live one for a save's conflict check
+
+        _time.Advance(Interval);
+        Assert.Equal(StampBase.AddSeconds(2).Ticks, store.CachedVersion);
+    }
+
+    [Fact]
+    public void CachedVersionFollowsAnOwnSaveAtOnce()
+    {
+        Write(Night("01:11"), 1);
+        var store = CachedStore();
+        _ = store.CachedVersion;
+
+        Assert.Null(store.Save(Night("03:33"), null, out var saved));
+        Assert.Equal(saved, store.CachedVersion);
+    }
+
+    [Fact]
+    public void CachedVersionIsLiveWithoutAStatInterval()
+    {
+        Write(Night("01:11"), 1);
+        var store = new ConfigStore(ConfigPath);
+        _ = store.CachedVersion;
+
+        Write(Night("02:22"), 2);
+        Assert.Equal(StampBase.AddSeconds(2).Ticks, store.CachedVersion);
     }
 
     private ConfigStore CachedStore() => new(ConfigPath, Interval, _time);

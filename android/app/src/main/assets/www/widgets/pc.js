@@ -1,13 +1,22 @@
-import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, BROWSER, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
-import { canKillAnywhere, dialEl, every } from './helpers.js';
+import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
+import { sameOriginFrame } from '../browser.js';
 
 // ---------------------------------------------------------------- phone & PC
 // Your own HTML / CSS / JavaScript in a sandboxed iframe (no access to the panel, the agent or the phone). It gets
 // the panel's data through window.phonebox: phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn),
 // phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
 // give a value range, #677) or phonebox.goto(page). A touch inside the frame tells the panel, at most once a second, so
-// the idle return counts it (#1015); the panel's own touch listeners never see it.
+// the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
+// inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a
+// swipe on the pager would when the widget's "A sideways swipe turns the page" is on (off by default, #1418, so a page
+// whose own sideways gestures don't say so keeps them): not one that starts on something that keeps sideways moves for
+// itself (touch-action, as for the pager, #487, a form control or editable text, or a box that scrolls sideways), and
+// not one whose touchstart, touchmove or touchend the page cancelled (preventDefault): that is read once the event has
+// reached all of the page's own listeners, those it adds to window after the prelude's included. The swipe is measured
+// on the screen: the frame's own coordinates move with it when the swipe drags the pager along.
+// Only the panel's own window may send it data: another frame (a plugin's, say) can post to this one too.
 // A dragged slider calls run(id, value) for every move. The prelude sends one value per key at most every VALUE_GAP ms,
 // always the newest, and the last one when the moves stop, so the key ends where the slider did. The agent itself
 // refuses more than 4 values a second for one key (429). The pace runs on performance.now(), so a change of the wall
@@ -23,11 +32,21 @@ run:function(id,v){id=String(id);if(v===undefined||v===null)return post({phonebo
 var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Math.max(performance.timeOrigin+now,last+0.001);if(q.timer)return;var wait=q.at+${VALUE_GAP}-now;
 if(wait<=0){q.at=now;return post({phonebox:'run',id:id,value:v,asked:q.asked})}
 q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'run',id:id,value:q.v,asked:q.asked})},wait)},
-goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')}};
+goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')},
+attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})}};var asking=false;
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
-addEventListener('pagehide',function(){for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
-addEventListener('message',function(e){var m=e.data;if(!m||m.phonebox!=='data')return;data[m.kind]=m.value;(subs[m.kind]||[]).forEach(function(f){try{f(m.value)}catch(err){console.error(err)}})});})();<\/script>`;
+var sw=null,keeps=function(n){for(;n&&n.nodeType===1;n=n.parentElement){if(n.matches('input,textarea,select,[contenteditable]'))return true;var cs=getComputedStyle(n),ta=cs.touchAction;
+if(ta!=='auto'&&ta!=='manipulation'&&!/pan-(x|left|right)/.test(ta))return true;if(/auto|scroll/.test(cs.overflowX)&&n.scrollWidth>n.clientWidth)return true}return false},
+after=function(e,f){setTimeout(function(){f(e.defaultPrevented)},0)};
+addEventListener('touchstart',function(e){var s=sw=e.touches.length===1&&!keeps(e.target)?{x:e.touches[0].screenX,y:e.touches[0].screenY,t:Date.now()}:null;
+after(e,function(no){if(no&&s)s.no=1})},{capture:true,passive:true});
+addEventListener('touchmove',function(e){var s=sw;if(e.touches.length!==1)sw=null;after(e,function(no){if(no&&s)s.no=1})},{capture:true,passive:true});
+addEventListener('touchcancel',function(){sw=null},{capture:true,passive:true});
+addEventListener('touchend',function(e){var s=sw,t=Date.now();sw=null;if(!s||e.changedTouches.length!==1)return;var dx=e.changedTouches[0].screenX-s.x,dy=e.changedTouches[0].screenY-s.y;
+after(e,function(no){if(!no&&!s.no&&t-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})})},{capture:true,passive:true});
+addEventListener('pagehide',function(){if(asking){asking=false;post({phonebox:'attention',on:false})}for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
+addEventListener('message',function(e){var m=e.data;if(e.source!==parent||!m||m.phonebox!=='data')return;data[m.kind]=m.value;(subs[m.kind]||[]).forEach(function(f){try{f(m.value)}catch(err){console.error(err)}})});})();<\/script>`;
 export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];
 
 const httpUrl = (v) => (typeof v === 'string' && /^https?:\/\/[^\s]+$/i.test(v.trim()) ? v.trim() : '');
@@ -43,6 +62,12 @@ export const webPagesAllowed = !(androidVersion < 7);
 function webFrame(box, url) {
   if (!webPagesAllowed) {
     box.append(h('div', 'empty', tp('A web page needs Android 7 or later')));
+    return null;
+  }
+  // In a browser panel (#41) a page on the panel's own address would load with the panel's session cookie and could
+  // read and drive the panel: it is not shown. In the apps the panel has an address of its own, so this never matches.
+  if (BROWSER && sameOriginFrame(url)) {
+    box.append(h('div', 'empty', t('bp.frame')));
     return null;
   }
   const frame = h('iframe', 'html-frame');
@@ -94,7 +119,7 @@ function pumpValue(id, st) {
 
 W.html = {
   needs: HTML_KINDS,
-  create(box, { o, page }) {
+  create(box, { o, page, attention }) {
     if (o.transparent) box.classList.add('bare-html');
     const url = httpUrl(o.url);
     if (url) {
@@ -121,8 +146,13 @@ W.html = {
         else if (typeof m.value === 'number' && Number.isFinite(m.value)) runValue(m.id, m.value, m.asked);
       }
       if (m.phonebox === 'goto') gotoPageRef(m.page);
+      // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
+      if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
       if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
+      // a sideways swipe inside the frame, which the pager never sees: only with the widget's option on, and only from the
+      // page on screen
+      if (m.phonebox === 'swipe' && o.swipe === true && (m.dir === 1 || m.dir === -1) && pages[curPage] === page) frameSwipe(m.dir);
     };
     window.addEventListener('message', onMsg);
     return {
@@ -250,6 +280,8 @@ W.batteries = {
       lastKey = key;
       if (!data && !devices.length) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
       if (!devices.length) { list.replaceChildren(h('div', 'empty', tp('No wireless devices report a battery level'))); return; }
+      // Keep the bars aligned and reserve room for a bolt only while a displayed device is charging.
+      list.classList.toggle('has-charging', devices.some(d => d.charging));
       list.replaceChildren(...devices.map((d) => {
         const col = d.level <= low ? '#ef4444' : d.level <= low * 2 ? '#f59e0b' : '#22c55e';
         const row = h('div', 'bt-row' + (d.level <= low ? ' low' : ''),
@@ -834,6 +866,31 @@ const dcTake = (page, shown) => {
 W['discord-bar'] = {
   needs: ['tick', 'fast'],
   create(box, { o, page, reflow }) {
+    const renderBackground = () => {
+      const mode = o.backgroundMode;
+      if (mode === 'custom' || mode === 'theme') box.dataset.discordBarBackground = mode;
+      else delete box.dataset.discordBarBackground;
+      if (mode === 'custom') {
+        const colour = typeof o.backgroundColor === 'string' && /^#[0-9a-f]{6}$/i.test(o.backgroundColor)
+          ? o.backgroundColor : '#20232b';
+        const parts = colour.slice(1).match(/../g).map(hex => parseInt(hex, 16));
+        box.style.setProperty('--discord-bar-bg-rgb', parts.join(', '));
+        // the text follows the colour, not the theme: dark on a light colour, light on a dark one (relative luminance)
+        // Only where the colour is what is behind the text: a borderless tile drops it, and at a low Widget fill the page
+        // shows through, so the theme's own text colour stays there.
+        const fill = parseFloat(getComputedStyle(box).getPropertyValue('--tile-fill'));
+        if (box.dataset.widgetSurface === 'borderless' || (fill >= 0 && fill < 0.5)) delete box.dataset.discordBarInk;
+        else {
+          const lin = parts.map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+          box.dataset.discordBarInk = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.179 ? 'dark' : 'light';
+        }
+      } else {
+        box.style.removeProperty('--discord-bar-bg-rgb');
+        delete box.dataset.discordBarInk;
+      }
+    };
+    renderBackground();
+    const callButtons = o.callButtons === true;
     let data = null, lastKey = '', busy = null;
     let share = null, shareBusy = false, shareWaiting = false, shareNext = 0;
     const rings = new Map();
@@ -863,7 +920,26 @@ W['discord-bar'] = {
     // Start hidden where it may hide, so the widgets around it don't jump when the first answer says you are not in a
     // channel; the page gives its rows away once every widget is in place.
     if (canHide) { box.hidden = true; queueMicrotask(() => { if (!destroyed) reflow(); }); }
+    const renderCallButtons = (s, ctl, force) => {
+      const key = JSON.stringify([s.channelId, s.channelName, !!s.muted, !!s.deafened, !!ctl, busy]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      const callBtn = (kind) => {
+        const { on, ic, label } = dcCall(kind, s);
+        const b = h('button', `dcb-btn ${kind}` + (on ? ' on' : '') + (busy === kind ? ' busy' : ''), icon(ic), h('span', 'dcb-l', label));
+        b.setAttribute('aria-label', t(kind === 'mute' ? 'w.discord.mic' : 'w.discord.sound'));
+        b.setAttribute('aria-pressed', String(on));
+        b.title = label;
+        if (ctl && !busy) b.addEventListener('click', () => act(kind)); else b.disabled = true;
+        return b;
+      };
+      const controls = h('div', 'dcb-call-buttons', callBtn('mute'), callBtn('deafen'));
+      controls.setAttribute('role', 'group');
+      controls.setAttribute('aria-label', s.channelName || t('w.discord.mic') + ' / ' + t('w.discord.sound'));
+      box.replaceChildren(controls);
+    };
     const render = (force = false) => {
+      renderBackground();
       const s = data?.snapshot;
       if (!s?.channelId || !data.enabled || !s.connected) {
         if (canHide) {
@@ -880,25 +956,26 @@ W['discord-bar'] = {
       }
       shownIn = true; awaySince = 0;
       hide(false);
+      const ctl = data.control;
+      if (callButtons) { renderCallButtons(s, ctl, force); return; }
       const live = !!share?.active;
       const quiet = { ...s, members: s.members.map(({ speaking, ...m }) => m), notifications: null };
       const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chatTab, data.chatUnread, busy, live, share?.name, shareBusy]);
       if (!force && key === lastKey) { for (const m of s.members) rings.get(m.id)?.classList.toggle('speaking', !!m.speaking); return; }
       lastKey = key;
       rings.clear();
-      const ctl = data.control;
-      const here = s.channels.find((c) => c.id === s.channelId);
-      const av = (m) => dcIco(m.avatar && dcImg('user', m.id, m.avatar), m.name, 'dcb-av');
-      const chips = s.members.map((m) => h('span', 'dcb-chip' + (m.speaking ? ' speaking' : ''), av(m), h('span', null, m.name)));
-      const stack = s.members.slice(0, 5).map((m) => { const a = av(m); if (m.speaking) a.classList.add('speaking'); return a; });
-      // one ring entry per member: the chip (names shown) or the stacked avatar, whichever the size shows
-      s.members.forEach((m, i) => rings.set(m.id, { classList: { toggle: (c, v) => { chips[i].classList.toggle(c, v); stack[i]?.classList.toggle(c, v); } } }));
       const btn = (kind) => {
         const { on, ic, label } = dcCall(kind, s);
         const b = labelled(h('button', `dcb-btn ${kind}` + (on ? ' on' : '') + (busy === kind ? ' busy' : ''), icon(ic), h('span', 'dcb-l', label)), label);
         if (ctl && !busy) b.addEventListener('click', () => act(kind)); else b.disabled = true;
         return b;
       };
+      const here = s.channels.find((c) => c.id === s.channelId);
+      const av = (m) => dcIco(m.avatar && dcImg('user', m.id, m.avatar), m.name, 'dcb-av');
+      const chips = s.members.map((m) => h('span', 'dcb-chip' + (m.speaking ? ' speaking' : ''), av(m), h('span', null, m.name)));
+      const stack = s.members.slice(0, 5).map((m) => { const a = av(m); if (m.speaking) a.classList.add('speaking'); return a; });
+      // one ring entry per member: the chip (names shown) or the stacked avatar, whichever the size shows
+      s.members.forEach((m, i) => rings.set(m.id, { classList: { toggle: (c, v) => { chips[i].classList.toggle(c, v); stack[i]?.classList.toggle(c, v); } } }));
       let screen = null;
       if (live) {
         screen = labelled(h('button', 'dcb-btn share live' + (shareBusy ? ' busy' : ''), icon('screen-share-off'), h('span', 'dcb-l', t('w.discord.shareStop'))), t('w.discord.shareStop'));
@@ -914,12 +991,15 @@ W['discord-bar'] = {
         chatB.addEventListener('click', () => { haptic(); dcOpen('chat'); });
       }
       const btns = [btn('mute'), btn('deafen'), screen, chatB, btn('leave')].filter(Boolean);
+      // a member list scrolled by hand (tall bars) stays where it was when someone joins or leaves
+      const scrolled = box.querySelector('.dcb-chips')?.scrollTop || 0;
       box.replaceChildren(h('div', 'dcb' + (live ? ' live' : ''),
         h('div', 'dcb-info',
           h('div', 'dcb-head', icon('volume-2', 'dcb-vi'), h('b', 'dcb-name', s.channelName || ''), live ? h('span', 'dcb-badge', t('w.discord.live')) : null, here?.guild ? h('span', 'dcb-guild', here.guild) : null),
           h('div', 'dcb-chips', ...chips),
           h('div', 'dcb-stack', ...stack, s.members.length > 5 ? h('span', 'dcb-av dcb-more', '+' + (s.members.length - 5)) : null)),
         h('div', 'dcb-btns n' + btns.length, ...btns)));
+      if (scrolled) { const list = box.querySelector('.dcb-chips'); if (list) list.scrollTop = scrolled; }
     };
     const visible = () => dcVisible(box, page);
     let next = 0, asking = false, shown = false;
@@ -940,7 +1020,7 @@ W['discord-bar'] = {
       loadShare().then(() => render());
     };
     // 'fast' also counts down the grace period before hiding
-    return { update: (kind) => { if (destroyed) return; poll(); pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
+    return { update: (kind) => { if (destroyed) return; poll(); if (!callButtons) pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
   },
 };
 
@@ -2215,11 +2295,18 @@ W.apps = {
 // list grouped by day, with the event that is happening now highlighted.
 W.agenda = {
   needs: ['calendar', 'tick'],
-  create(box, { o }) {
+  create(box, ctx) {
+    const { o } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     const days = Math.max(1, Math.min(14, +o.days || 7));
+    const showCountdown = o.showCountdown !== false;
+    const showEndTime = o.showEndTime !== false;
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     let lastKey = '';
     const hm = (ms) => fmtHM(new Date(ms));
+    const currentEventSubtitle = (event) => showEndTime
+      ? tpv('Now · until {time}', { time: hm(event.end) })
+      : `${tp('Now')} · ${hm(event.start)}`;
     const dayKey = (ms) => new Date(ms).toDateString();
     const dayName = (ms) => {
       const d = new Date(ms), now = new Date();
@@ -2239,6 +2326,7 @@ W.agenda = {
       const wholeDays = Math.floor(days);
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
       const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
+      hideWhenEmpty(!!cal?.updated && !list.length);
       const small = box.clientHeight < 110;
       const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
       if (key === lastKey) return;
@@ -2254,7 +2342,7 @@ W.agenda = {
         if (!e) { box.replaceChildren(h('div', 'ag-big-t', tp('No events')), h('div', 'ag-big-s', tpv('next {n} days', { n: days }))); return; }
         box.style.setProperty('--c', e.color);
         box.replaceChildren(
-          h('div', 'ag-big-s', e === cur ? tpv('Now · until {time}', { time: hm(e.end) }) : e.allDay ? dayName(e.start) + tp(' · all day') : `${dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
+          h('div', 'ag-big-s', e === cur ? currentEventSubtitle(e) : e.allDay ? dayName(e.start) + tp(' · all day') : `${showCountdown && dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
           h('div', 'ag-big-t', e.title));
         return;
       }
@@ -2270,7 +2358,8 @@ W.agenda = {
           h('span', 'ag-dot'),
           h('span', 'ag-time', e.allDay ? tp('all day') : hm(e.start)),
           h('span', 'ag-title', e.title, o.location !== false && e.location ? h('small', null, ' · ' + e.location) : null),
-          h('span', 'ag-when', isNow ? `until ${hm(e.end)}` : e === next ? inMin(e.start) : ''));
+          h('span', 'ag-when', isNow && showEndTime ? tpv('until {time}', { time: hm(e.end) })
+            : showCountdown && e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
@@ -2417,7 +2506,8 @@ W.quotaring = {
   create(box, { o }) {
     const prov = o.provider || 'claude', idx = Number(o.limit) || 0;
     const st = Q_STYLE[String(prov).split('@')[0]] || { color: '#94a3b8', logo: '●' };
-    box.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
+    const paint = () => box.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
+    paint();
     const dial = dialEl(), label = h('div', 'g-label'), sub = h('div', 'g-sub');
     box.append(dial, label, sub);
     let last = 0;
@@ -2432,7 +2522,7 @@ W.quotaring = {
       sub.textContent = fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''; // clock time in the phone's zone and language, then the time left
       sub.className = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
     };
-    return { update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); } };
+    return { theme: paint, update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); } };
   },
 };
 
@@ -2483,7 +2573,7 @@ W.volume = {
 
 // The agent's automation rules: which hold right now, and a button to pause them all for an hour.
 const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'process-running': '🪟', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
-  'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'review-requested': '👀',
+  'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', 'phone-battery-below': '🪫', 'phone-battery-above': '🔋', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'quota-below': '🪫', 'quota-error': '⚠️', 'quota-stale': '⏳', 'review-requested': '👀',
   'ci-failed': '❌', 'battery-low': '🔋', 'ping-high': '📶', always: '📅' };
 W.rules = {
   needs: ['state'],
@@ -2549,7 +2639,9 @@ W.chargecare = {
 // The next calendar event, big, with a countdown (or how much of the current one is left).
 W.nextup = {
   needs: ['calendar', 'tick'],
-  create(box, { o }) {
+  create(box, ctx) {
+    const { o } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     const when = h('div', 'nu-when'), title = h('div', 'nu-title'), meta = h('div', 'nu-meta'), bar = h('i'), track = h('div', 'track nu-track', bar);
     box.append(h('div', 'w-title', o.title || en('Next up')), when, title, meta, track);
@@ -2561,6 +2653,7 @@ W.nextup = {
         const evs = (cal?.events || []).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
         const cur = evs.find((e) => e.start <= now), next = evs.find((e) => e.start > now);
         const ev = cur || next;
+        hideWhenEmpty(!ev && !!(cal?.updated || evs.length));
         const k = JSON.stringify([ev?.start, ev?.title, Math.floor(now / 15000), !!cal]);
         if (k === key) return;
         key = k;
@@ -2606,6 +2699,7 @@ W.gpu = {
     };
     const heat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
     return {
+      theme() { box.style.setProperty('--c', cssVar('--gpu')); },
       update() {
         const g = gpusOf(D.state)[idx];
         if (!g) {
@@ -2620,14 +2714,22 @@ W.gpu = {
         name.textContent = shortGpu(g.name);
         name.title = g.name;
 
+        const mem = gpuMem(g);
+        const shared = !g.integrated && g.sharedTotal && g.sharedUsed != null;
         const temps = [g.temp != null ? `${Math.round(g.temp)}°C` : null, g.hotSpot != null ? tpv('hot spot {n}°', { n: Math.round(g.hotSpot) }) : null,
-          g.memTemp != null ? tpv('memory {n}°', { n: Math.round(g.memTemp) }) : null].filter(Boolean).join(' · ');
-        big.replaceChildren(h('b', null, g.util != null ? String(Math.round(g.util)) : '—'), h('small', null, tp('% load')), h('span', 'gd-temp', temps));
+          g.memTemp != null ? tpv('memory {n}°', { n: Math.round(g.memTemp) }) : null].filter(Boolean);
+        // A short card only shows the first meter. Keep watts next to the temperature when memory takes that slot.
+        const watts = (mem || shared) && g.power != null ? `${Math.round(g.power)} ${tp('W')}` : null;
+        const summary = [temps[0], watts].filter(Boolean);
+        const readings = values => values.map(t => h('span', null, t));
+        big.replaceChildren(h('b', null, g.util != null ? String(Math.round(g.util)) : '—'),
+          h('small', 'gd-full', tp('% load')), h('small', 'gd-compact', '%'),
+          h('span', 'gd-temp gd-full', readings(temps)),
+          h('span', 'gd-temp gd-compact', g.temp != null ? summary.join(' · ') : readings(summary)));
 
         const list = [];
-        const mem = gpuMem(g);
         if (mem) list.push(meter(tp(mem.label === 'VRAM' ? 'VRAM' : 'GPU memory'), `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100));
-        if (!g.integrated && g.sharedTotal && g.sharedUsed != null) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, '#64748b'));
+        if (shared) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, '#64748b'));
         if (g.power != null) {
           list.push(meter(tp('Power'), g.powerLimit ? `${Math.round(g.power)} / ${Math.round(g.powerLimit)} ${tp("W")}` : `${Math.round(g.power)} ${tp("W")}`,
             g.powerLimit ? (g.power / g.powerLimit) * 100 : g.powerPct, '#facc15'));

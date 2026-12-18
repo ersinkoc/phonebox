@@ -95,5 +95,114 @@ fun main() {
     check("the audio JSON has the agent's fields", PhoneMediaModel.audioJson(15, 15, false) == "{\"volume\":100,\"muted\":false,\"canControl\":true,\"phone\":true}" &&
         PhoneMediaModel.audioJson(0, 15, true).contains("\"muted\":true"))
 
+    // the Phone queue widget's reading
+    val q = (1L..3L).map { QueueEntry(it * 1_000_000_000_000L, "Track $it", "Artist $it") }
+    check("no song shown: none", PhoneMediaModel.queueJson(null, "Q", 1, q) == "{\"none\":true}")
+    val qj = PhoneMediaModel.queueJson(track(), "My \"mix\"", 2_000_000_000_000L, q)
+    check("the queue carries the song, the title, the active id and the tracks, ids as strings",
+        qj.startsWith("{\"app\":\"Spotify\",\"title\":\"Song\",\"artist\":\"Artist\",\"playing\":true,\"queueTitle\":\"My \\\"mix\\\"\"") &&
+            qj.contains("\"active\":\"2000000000000\",\"total\":3,\"items\":[{\"id\":\"1000000000000\",\"title\":\"Track 1\",\"artist\":\"Artist 1\"}") &&
+            qj.endsWith("{\"id\":\"3000000000000\",\"title\":\"Track 3\",\"artist\":\"Artist 3\"}]}"))
+    check("an active id that is not in the queue is null", PhoneMediaModel.queueJson(track(), null, 42, q).contains("\"queueTitle\":\"\",\"active\":null"))
+    check("an app without a queue gives an empty list", PhoneMediaModel.queueJson(track(), null, -1, emptyList()).endsWith("\"active\":null,\"total\":0,\"items\":[]}"))
+    check("the position is not in the queue reading, so the same queue reads the same",
+        PhoneMediaModel.queueJson(track(pos = 1), null, 1, q) == PhoneMediaModel.queueJson(track(pos = 90_000), null, 1, q))
+    check("long titles are cut", PhoneMediaModel.queueJson(track(), null, -1, listOf(QueueEntry(1, "x".repeat(1000), ""))).contains("\"" + "x".repeat(300) + "\""))
+    check("a short queue is kept whole", PhoneMediaModel.queueWindow(3, 2) == 0 until 3 && PhoneMediaModel.queueWindow(0, -1).isEmpty())
+    check("a long queue without an active track starts at the top", PhoneMediaModel.queueWindow(500, -1) == 0 until 100)
+    check("a long queue keeps a few tracks before the active one", PhoneMediaModel.queueWindow(500, 250) == 240 until 340)
+    check("near the start or the end the window stays inside the queue",
+        PhoneMediaModel.queueWindow(500, 3) == 0 until 100 && PhoneMediaModel.queueWindow(500, 499) == 400 until 500)
+    val big = (0L until 1000L).map { QueueEntry(it, "T$it", "") }
+    val bigJson = PhoneMediaModel.queueJson(track(), null, 700, big)
+    check("a long queue is cut to 100 tracks and still holds the active one", Regex("\"id\":").findAll(bigJson).count() == 100 &&
+        bigJson.contains("{\"id\":\"700\"") && bigJson.contains("\"total\":1000") && !bigJson.contains("{\"id\":\"689\""))
+    check("a queue id is read from its digits", PhoneMediaModel.queueId("9007199254740993") == 9007199254740993L && PhoneMediaModel.queueId(" 7 ") == 7L &&
+        PhoneMediaModel.queueId("-1") == -1L)
+    check("anything else is no queue id", PhoneMediaModel.queueId("") == null && PhoneMediaModel.queueId(null) == null && PhoneMediaModel.queueId("1e3") == null &&
+        PhoneMediaModel.queueId("12a") == null && PhoneMediaModel.queueId("99999999999999999999") == null && PhoneMediaModel.queueId("1-2") == null &&
+        PhoneMediaModel.queueId("0x10") == null && PhoneMediaModel.queueId("1".repeat(30)) == null)
+
+    // pinned player never auto-switches to another app
+    check("a pinned player is chosen even when another player is actively playing",
+        PhoneMediaModel.pick(OWN, listOf(s("com.yt", playing = true), s("com.spotify", paused = true)), "com.spotify") == 1)
+    check("a pinned player in STOPPED state with metadata is still chosen instead of another app",
+        PhoneMediaModel.pick(OWN, listOf(s("com.yt", paused = true), SessionFacts("com.spotify", playing = false, paused = false, hasTitle = true, stopped = true)), "com.spotify") == 1)
+    check("when the pinned player disappears from sessions, pick returns -1 rather than jumping to another app",
+        PhoneMediaModel.pick(OWN, listOf(s("com.yt", playing = true), s("com.amazon", paused = true)), "com.spotify") == -1)
+    val standby = PhoneMediaModel.standbyTrack("com.spotify.music", "Spotify")
+    check("standby track marks idle and carries the pinned package",
+        standby.idle && standby.pkg == "com.spotify.music" && PhoneMediaModel.json(standby).contains("\"idle\":true") &&
+            PhoneMediaModel.json(standby).contains("\"pkg\":\"com.spotify.music\""))
+    val pj = PhoneMediaModel.playersJson(listOf(
+        PhonePlayer("com.spotify.music", "Spotify", true, false, true, pinned = true),
+        PhonePlayer("com.amazon.mp3", "Amazon Music", false, true, false, pinned = false),
+    ))
+    check("players JSON serializes discovered players, selection and pin state",
+        pj.contains("\"pkg\":\"com.spotify.music\"") && pj.contains("\"selected\":true") &&
+            pj.contains("\"pinned\":true") && pj.contains("\"name\":\"Amazon Music\""))
+    check("connecting state (8) counts as pending playback alongside playing and buffering",
+        PhoneMediaModel.isConnecting(8) && !PhoneMediaModel.isConnecting(2) &&
+            PhoneMediaModel.isPendingPlayback(3) && PhoneMediaModel.isPendingPlayback(6) &&
+            PhoneMediaModel.isPendingPlayback(8) && !PhoneMediaModel.isPendingPlayback(2) &&
+            !PhoneMediaModel.isPendingPlayback(1))
+    check("fallback launch runs only for missing sessions or explicit picks when not already playing/buffering/connecting",
+        !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = true, explicitPick = false, playbackState = 2) &&
+            PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = true, explicitPick = true, playbackState = 2) &&
+            PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = false, playbackState = 0) &&
+            !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = true, playbackState = 3) &&
+            !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = true, playbackState = 6) &&
+            !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = true, playbackState = 8))
+    check("return watch pokes play after fallback launch only once when session is not yet playing/buffering/connecting",
+        PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = true, playbackState = 2, alreadySent = false) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = true, playbackState = 2, alreadySent = true) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = false, playbackState = 0, alreadySent = false) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = true, playbackState = 8, alreadySent = false) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_new_track", hasSession = true, playbackState = 2, alreadySent = false))
+    val agg = PhoneMediaModel.aggregatePlayerStates(listOf(
+        "com.spotify.music" to PhoneMediaModel.STATE_PLAYING,
+        "com.spotify.music" to PhoneMediaModel.STATE_PAUSED,
+        "com.amazon.mp3" to PhoneMediaModel.STATE_STOPPED,
+        "com.amazon.mp3" to PhoneMediaModel.STATE_PAUSED,
+    ))
+    check("aggregatePlayerStates keeps PLAYING when a second session of the same package is PAUSED",
+        agg["com.spotify.music"] == (true to false) && agg["com.amazon.mp3"] == (false to true))
+    check("tapping an unpinned player pins it, and tapping the already-pinned player returns to Auto",
+        PhoneMediaModel.nextPinnedPlayer("", "com.spotify.music") == "com.spotify.music" &&
+            PhoneMediaModel.nextPinnedPlayer("com.spotify.music", "com.amazon.mp3") == "com.amazon.mp3" &&
+            PhoneMediaModel.nextPinnedPlayer("com.spotify.music", "com.spotify.music") == "")
+    check("auto-return on_playing triggers as soon as playback begins",
+        !PhoneMediaModel.shouldReturnToPanel("on_playing", "", false, "k1") &&
+            PhoneMediaModel.shouldReturnToPanel("on_playing", "", true, "k1"))
+    check("auto-return on_new_track triggers only when a different track starts playing",
+        !PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", true, "k1") &&
+            !PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", false, "k2") &&
+            !PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", true, "") &&
+            PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", true, "k2"))
+    val sampleLabels = mapOf(
+        "com.amazon.mp3" to "Amazon Music",
+        "deezer.android.app" to "Deezer",
+        "com.spotify.music" to "Spotify",
+        "com.google.android.youtube" to "YouTube",
+        "com.google.android.apps.youtube.music" to "YouTube Music",
+    )
+    check("default player sort keeps music apps before YouTube video",
+        PhoneMediaModel.sortPackages(sampleLabels.keys, sampleLabels) == listOf(
+            "com.amazon.mp3", "deezer.android.app", "com.spotify.music",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube",
+        ))
+    check("preferred player order places chosen apps first while keeping the rest sorted",
+        PhoneMediaModel.sortPackages(sampleLabels.keys, sampleLabels, listOf("deezer.android.app")) == listOf(
+            "deezer.android.app", "com.amazon.mp3", "com.spotify.music",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube",
+        ))
+    check("parsePlayerOrder trims, deduplicates, drops own package and invalid names",
+        PhoneMediaModel.parsePlayerOrder(" deezer.android.app , $OWN , bad pkg , com.spotify.music , deezer.android.app ", OWN) {
+            it.matches(Regex("[a-zA-Z0-9._]+")) && it.contains('.')
+        } == listOf("deezer.android.app", "com.spotify.music"))
+    check("parsePlayerOrder handles null or empty input",
+        PhoneMediaModel.parsePlayerOrder(null, OWN) { true }.isEmpty() &&
+            PhoneMediaModel.parsePlayerOrder(" , ", OWN) { true }.isEmpty())
+
     println("$passed phone media checks passed")
 }

@@ -27,7 +27,7 @@
     ['screenoff', 'Screen Off', '🌙', '#8b5cf6'], ['lock', 'Lock', '🔒', '#ef4444'], ['settings', 'Settings', '⚙️', '#94a3b8'],
   ].map(([id, label, icon, color]) => ({ id, label, icon, color, cmd: id === 'mute' ? 'builtin:mute' : 'demo', args: null, toggle: false }));
   const PAGES = ['home', 'dashboard', 'ai', 'work', 'system', 'procs', 'deck', 'music', 'status', 'ambient', 'world', 'daily', 'markets', 'feeds', 'focus', 'calm', 'clock', 'automation', 'planner', 'nightstand', 'weekend', 'focuswork',
-    'codexbar', 'devops', 'audio-deck', 'stream-deck', 'meeting-deck', 'development-deck', 'music-deck', 'system-deck', 'desktop'];
+    'codexbar', 'devops', 'audio-deck', 'stream-deck', 'meeting-deck', 'development-deck', 'music-deck', 'system-deck', 'desktop', 'music-visualizer', 'hermes', 'second-brain', 'weather'];
 
   let catalog = null;
   async function loadCatalog() {
@@ -44,7 +44,7 @@
   async function loadConfig() {
     let c = store.get('pb-demo-config', null);
     if (c) return c;
-    const { templates } = await loadCatalog();
+    const { templates, widgets } = await loadCatalog();
     // A tab can save a layout while the first catalog request is still pending.
     c = store.get('pb-demo-config', null);
     if (c) return c;
@@ -68,7 +68,7 @@
       deviceSerial: null, adbPath: null,
       weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
       night: { enabled: false, start: '00:30', end: '07:30', brightness: 0.02 },
-      display: { appearance: null, showSeconds: true, hour12: false, idleReturnSec: 0, vibrate: true, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, accent: '#2dd4bf',
+      display: { appearance: null, showSeconds: true, hour12: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, accent: '#2dd4bf',
         pixelShift: false, idleDimMin: 0,
         artTint: true, autoBrightness: false, nightWhenDark: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, pin: false, homeScreen: false, keepAwake: true, openOnConnect: true, followComputerLock: false,
         homePage: null, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30 },
@@ -76,13 +76,24 @@
       updates: { auto: true, repo: 'ersinkoc/phonebox' },
       claude: { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false },
       antigravity: { sessions: false, shareSessionTitles: false },
+       hermes: { sessions: false, shareSessionTitles: false, office: true, shareTaskTitles: true },
       opencode: { phoneApprovals: false, sessions: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false },
       pages: PAGES.filter((id) => byId[id]).map((id) => {
         const t = byId[id], seen = {};
+        // like the editor's pick() (settings.html defaultOptions): a template lists only what differs from the
+        // defaults, so fill them in here too or a widget that relies on one (a note's text) starts blank in the demo
+        const defaultsFor = (type) => {
+          const options = {};
+          for (const o of widgets.find((x) => x.type === type)?.options || []) {
+            if (o.key === 'providers' && ['clock', 'quotas', 'codexbar'].includes(type)) continue;
+            options[o.key] = Array.isArray(o.default) ? [...o.default] : o.default;
+          }
+          return options;
+        };
         return { appearance: null, id, title: t.title, icon: t.icon, enabled: true, idleSec: null, widgets: t.widgets.map((w) => {
           const n = (seen[w.type] = (seen[w.type] || 0) + 1);
           const control = w.type === 'docker' || /^obs(-|$)/.test(w.type) ? { control: true } : {};
-          return { ...w, id: n === 1 ? w.type : `${w.type}-${n}`, options: { ...(w.options || {}), ...control } };
+          return { ...w, id: n === 1 ? w.type : `${w.type}-${n}`, options: { ...defaultsFor(w.type), ...(w.options || {}), ...control } };
         }) };
       }),
       shortcuts: SHORTCUTS,
@@ -99,6 +110,7 @@
       obs: { enabled: true, url: 'ws://127.0.0.1:4455', password: null },
       klipper: { enabled: true, printers: [{ name: 'Snapmaker U1', host: '192.168.1.50', port: 7125 }, { name: 'Voron', host: '192.168.1.51', port: 7125 }] },
       octoPrint: { enabled: true, printers: [{ name: 'Ender 3', host: '192.168.1.60', port: 80 }, { name: 'Prusa MK3S', host: '192.168.1.61', port: 80 }] },
+      gitea: { enabled: true, host: 'https://gitea.example.com' },
     };
     c = JSON.parse(JSON.stringify(c, (_, v) => v === null ? undefined : v)); // the agent leaves unset (null) settings out
     store.set('pb-demo-config', c);
@@ -164,10 +176,17 @@
       askFirst: a.askFirst !== false, stateKey: a.stateKey || null, range: a.range ? mqttRange(a.range) : null }));
     return shown.length ? shown : null;
   }
+  // the catalog's minimum size of a widget type, as Catalog.MinSize: 1 × 1 for a type it does not list
+  const catalogMin = (type) => { const e = catalog?.widgets?.find((x) => x.type === type); return [e?.minW ?? 1, e?.minH ?? 1]; };
   function publicConfig(c) {
-    const options = (w) => w.type === 'command' ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval')) : w.options ?? null;
+    const options = (w) => w.type === 'command'
+      ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval'))
+      : w.type === 'ha-voice'
+        ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => ['control', 'language', 'offline', 'tts'].includes(k)))
+        : w.options ?? null;
     return {
-      weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display,
+      // fontStyle: like AgentConfig's normalizer, an unknown value reads as "system"
+      weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display && { ...c.display, fontStyle: ['rounded', 'serif', 'mono'].includes(c.display.fontStyle) ? c.display.fontStyle : 'system' },
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
       // that sets it stands in for one (see device-panel.spec.js)
       homePage: c.homePage ?? null,
@@ -178,7 +197,11 @@
       // customFont: the agent sets it while a custom font is uploaded; the demo serves no font, so a config that
       // sets it also needs /agent/api/font mocked (see custom-font.spec.js)
       customFont: c.customFont ?? null,
-      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
+      // plugins / pluginApi: the agent announces the plugins a phone may fetch (id, rev, api, widgets); the demo has no plugin
+      // store, so a config that sets them also needs /agent/api/plugin mocked (see plugin-widget.spec.js)
+      plugins: Array.isArray(c.plugins) ? c.plugins.map(({ id, rev, api, widgets }) => ({ id, rev, api, widgets })) : [],
+      pluginApi: [1],
+      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, subPage: p.subPage === true ? true : undefined, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: photoBgFor(p.photoBg),
         // pictureRev: the agent sets it while the page has its own uploaded picture and uses it; the demo serves no
@@ -187,15 +210,18 @@
         // like AgentConfig.ToPublic: a page's own upright layout, and each widget's place on it
         upright: p.upright === true ? true : undefined,
         widgets: (p.widgets || []).map((w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, appearance: w.appearance ?? null,
+          // like AgentConfig.ToPublic: the smallest size the agent accepts for the widget (1 x 1 until the catalog has loaded:
+          // /api/config never waits for it, the /place mock below does and enforces the real minimum)
+          minW: catalogMin(w.type)[0], minH: catalogMin(w.type)[1],
           landscapeHidden: w.landscapeHidden === true ? true : undefined,
           upright: p.upright === true && w.upright ? { ...w.upright } : undefined, options: options(w) })) })),
       // iconRev / iconUpload: the agent sets them when a shortcut has a picture (and when the user uploaded it). The demo
       // has no uploads and serves no /agent/api/shortcuts/icon, so a config that sets them also needs that image mocked
       // (see button-cover.spec.js); without one the key keeps its emoji.
-      shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, cycle, iconRev, iconUpload, iconSize, steps }) => ({ id, label, icon, color, isControl: !!toggle || /^builtin:/i.test(cmd || '') || !!steps?.length, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
+      shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, subPage, subPageHold, cycle, iconRev, iconUpload, iconSize, iconStyle, steps }) => ({ id, label, icon, color, isControl: !!toggle || /^builtin:/i.test(cmd || "") || !!steps?.length, iconStyle: typeof iconStyle === 'string' && iconStyle.trim().toLowerCase() === 'tile' ? 'tile' : undefined, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, subPage: (c.pages || []).some((p) => p.id === subPage && p.enabled !== false) ? subPage : undefined, subPageHold: !!subPageHold, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
       rules: (c.rules || []).map(({ id, name, enabled, when }) => ({ id, name, enabled: enabled !== false, when })),
       // like AgentConfig.ToPublic: each camera's rate, and whether it is this computer's screen; never its name or address
-      cameras: (c.cameras?.sources || []).map((s) => ({ id: s.id, fps: s.fps || 5, screen: s.kind === 'desktop' })),
+      cameras: (c.cameras?.sources || []).map((s) => ({ id: s.id, fps: s.fps || 5, screen: s.kind === 'desktop' || s.kind === 'tab' })),
       charge: { enabled: !!c.charge?.enabled, min: c.charge?.min ?? 50, max: c.charge?.max ?? 80,
         reminders: c.charge?.reminders === true, reminderAutoDismiss: c.charge?.reminderAutoDismiss === true },
       // like MqttActions.ForPhone: the actions an MQTT widget on an enabled page lists with its control option on, without
@@ -316,7 +342,8 @@
         cpu: Math.max(1, wave(37, 8, 46, 0, 6)), cpuName: 'AMD Ryzen 9 7950X 16-Core Processor', cpuTemp: wave(60, 52, 68), cpuPower: wave(41, 38, 96, 2, 4),
         ramUsedGb: wave(120, 21, 24), ramTotalGb: 64, swapUsedGb: wave(90, 1.2, 2.4), swapTotalGb: 8, netDownBps: Math.max(0, wave(23, 0.2e6, 9e6, 0, 1e6)), netUpBps: Math.max(0, wave(17, 40e3, 600e3, 1, 50e3)),
         uptimeSec: 3 * 86400 + 5 * 3600 + Math.floor((now() - START) / 1000), seq: Math.floor(now() / 1000),
-        disks: [{ name: 'C:', usedGb: 612, totalGb: 1000 }, { name: 'D:', usedGb: 1450, totalGb: 2000 }, { name: 'E:', usedGb: 310, totalGb: 4000 }],
+        battery: (window.__demoOs || 'windows') === 'windows' ? { percent: 72, status: 'battery', secondsRemaining: 8100 } : null,
+        disks: [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true }, { name: 'D:', usedGb: 1450, totalGb: 2000 }, { name: 'E:', usedGb: 310, totalGb: 4000 }],
         ...(() => {
           const gpus = [
             { name: 'NVIDIA GeForce RTX 4080', util: Math.max(0, wave(29, 4, 38, 2, 4)), temp: wave(50, 46, 61), power: wave(29, 38, 140, 2),
@@ -470,6 +497,21 @@
       // off by default, so it shows only where a widget or the shared list picks Ollama
       { id: 'ollama', name: 'Ollama', plan: '$14.50 left', updatedAt: n - 150e3, extra: 'Purchased $25.00', error: null, codex: null, source: 'local', limits: [
         { label: 'Monthly', percent: 27.5, resetsAt: n + 18 * 86400e3, windowSec: 2592000 }] },
+      // off by default, so it shows only where a widget or the shared list picks Z.ai
+      { id: 'zai', name: 'Z.ai', plan: 'pro', updatedAt: n - 120e3, extra: null, error: null, codex: null, source: 'local', limits: [
+        { label: '5-hour', percent: 42.5, resetsAt: n + 3.4 * 3600e3, windowSec: 18000 },
+        { label: 'Weekly', percent: 8.1, resetsAt: n + 2.1 * 86400e3, windowSec: 604800 }] },
+      // off by default, so it shows only where a widget or the shared list picks MiniMax
+      { id: 'minimax', name: 'MiniMax', plan: 'Max', updatedAt: n - 110e3, extra: 'M2.1', error: null, codex: null, source: 'local', limits: [
+        { label: '5-hour', percent: 17.5, resetsAt: n + 3.4 * 3600e3, windowSec: 18000 },
+        { label: 'Weekly', percent: 9, resetsAt: n + 2.1 * 86400e3, windowSec: 604800 }] },
+      // off by default, so it shows only where a widget or the shared list picks Cline
+      { id: 'cline', name: 'Cline', plan: '$12.40 left', updatedAt: n - 130e3, extra: 'Pro', error: null, codex: null, source: 'local', limits: [] },
+      // off by default, so it shows only where a widget or the shared list picks OpenCode Go
+      { id: 'opencodego', name: 'OpenCode Go', plan: 'Go', updatedAt: n - 100e3, extra: null, error: null, codex: null, source: 'local', limits: [
+        { label: '5-hour', percent: 5, resetsAt: n + 1.2 * 3600e3, windowSec: 18000 },
+        { label: 'Weekly', percent: 7, resetsAt: n + 2.4 * 86400e3, windowSec: 604800 },
+        { label: 'Monthly', percent: 33, resetsAt: n + 9.5 * 86400e3, windowSec: 2592000 }] },
     ] };
   }
 
@@ -485,7 +527,8 @@
     const wb = (i, name, status, mins, outcome = null, stale = false) => ({ ...s(i, 'workbuddy', name, status, mins),
       outcome, heartbeat: n - (stale ? 120e3 : 15e3), recent: !stale });
     return {
-      sessions: [s(1, 'claude', 'api-gateway', 'busy', 4), s(2, 'claude', 'docs-site', 'waiting', 2, 'approve a file edit'), s(3, 'codex', 'mobile-app', 'busy', 11),
+      sessions: [{ ...s(15, 'hermes', 'e-commerce', 'idle', 2), project: 'E-commerce Project', title: 'Chat Yahpos!', model: 'upstage/solar-mini-4-5:free', totalTokens: 21561653, inputTokens: 20683275, outputTokens: 878378, cachedInputTokens: 411855616, reasoningTokens: 514807 },
+        s(1, 'claude', 'api-gateway', 'busy', 4), s(2, 'claude', 'docs-site', 'waiting', 2, 'approve a file edit'), s(3, 'codex', 'mobile-app', 'busy', 11),
         s(4, 'claude', 'infra', 'shell', 1), s(5, 'claude', 'blog-engine', 'idle', 38), s(6, 'codex', 'data-pipeline', 'idle', 74), s(7, 'claude', 'design-system', 'idle', 125),
         s(8, 'cursor', 'phonebox', 'busy', 3), s(9, 'cursor', 'fueltrack', 'idle', 1), s(10, 'antigravity', 'phonebox', 'busy', 2), s(11, 'grok', 'desk-widget', 'busy', 6),
         wb(12, 'workbuddy-host', 'completed', 5, 'completed'), wb(13, 'night-build', 'failed', 22, 'failed'),
@@ -500,9 +543,22 @@
           { repo: 'acme/web', title: 'Dark mode for the dashboard', type: 'PullRequest', reason: 'review_requested', number: 1288, updated: n - 4 * 60e3 },
           { repo: 'acme/api', title: 'Deploy failed on main', type: 'CheckSuite', reason: 'ci_activity', number: 0, updated: n - 20 * 60e3 },
           { repo: 'acme/cli', title: 'Crash when the config file is empty', type: 'Issue', reason: 'mention', number: 61, updated: n - 3 * 3600e3 }] },
-      // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults),
-      // plus the usage aggregates the details panel draws (showUsage on: today, this month, the busiest models)
-      workbuddy: { installed: false, approvals: false, sessions: true, usage: {
+      // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults)
+         hermes: { online: true, titles: true, agents: [
+         { name: 'arquitecto', status: 'idle', tokens: 412000, cost: 1.24, sessions: 12, lastActive: now() - 3 * 3600e3, model: 'upstage/solar-mini-4-5:free' },
+         { name: 'backend', status: 'busy', tokens: 187000, cost: 0.52, sessions: 5, lastActive: now() - 40e3, model: 'upstage/solar-mini-4-5:free' },
+         { name: 'frontend', status: 'idle', tokens: 96000, cost: 0.28, sessions: 3, lastActive: now() - 12 * 3600e3, model: 'upstage/solar-mini-4-5:free' },
+         { name: 'qa', status: 'offline', tokens: 12000, cost: 0.03, sessions: 1, lastActive: now() - 5 * 86400e3, model: null },
+         { name: 'docs', status: 'idle', tokens: 54000, cost: 0.15, sessions: 2, lastActive: now() - 26 * 3600e3, model: 'upstage/solar-mini-4-5:free' },
+       ], boards: [{ slug: 'yahpos', name: 'YAHPOS E-commerce', icon: '☿', color: '#a78bfa', counts: { todo: 25, blocked: 35, done: 188 }, tasks: [
+         { id: 't1', status: 'blocked', title: 'Fix checkout race condition', assignee: 'backend', priority: 3 },
+         { id: 't2', status: 'blocked', title: 'Update payment provider SDK', assignee: 'backend', priority: 2 },
+         { id: 't3', status: 'todo', title: 'Add product search filters', assignee: 'frontend', priority: 2 },
+         { id: 't4', status: 'todo', title: 'Write API documentation', assignee: 'docs', priority: 1 },
+         { id: 't5', status: 'done', title: 'Set up CI pipeline', assignee: 'infra', priority: 2 },
+         { id: 't6', status: 'done', title: 'Design system tokens', assignee: 'frontend', priority: 1 },
+       ] }] },
+       workbuddy: { installed: false, approvals: false, sessions: true, usage: {
         today: { calls: 876, tokens: 100371128, credit: 2.5 },
         month: { calls: 12854, tokens: 1204823119, credit: 28.4 },
         models: [
@@ -585,8 +641,12 @@
       { id: 'saver', name: 'Power saver', kind: 'power-plan', state: 'Available', available: true }], midi: [],
   };
   const actionState = {}; // what a configured control last did: "Running", "Finished", "Stopped"…
-  // the agent's audio backend: Windows Core Audio, or pactl on Linux (__demoPulse); otherwise the system output only
-  const basicDeckAudio = () => (window.__demoOs || 'windows') !== 'windows' && !window.__demoPulse;
+  // the agent's audio backend: Windows Core Audio, Core Audio on macOS (every device, no application streams, no
+  // per-channel volume), or pactl on Linux (__demoPulse); otherwise the system output only
+  const macDeckAudio = () => window.__demoOs === 'macos';
+  // a monitor's speakers on macOS: listed, can be the default output, but with no volume the Mac can set
+  const macDisplay = { id: 'display-audio', name: 'Desk display', direction: 'output', default: false, volume: 100, muted: false, peak: 0, channels: 1, canControl: false };
+  const basicDeckAudio = () => !['windows', 'macos'].includes(window.__demoOs || 'windows') && !window.__demoPulse;
   // AudioEqualizer: a ten-band equalizer on the computer's PipeWire; elsewhere the agent only says it is unavailable
   const eq = { enabled: !!window.__demoEqOn, freqs: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], gains: new Array(10).fill(0) };
   const equalizerState = () => (window.__demoOs || 'windows') === 'linux'
@@ -603,7 +663,10 @@
     const portable = basicDeckAudio();
     const deckAudio = window.__demoPulse === 'down' ? { available: false, error: 'The sound server did not answer (pactl)', devices: [], sessions: [] }
       : portable ? { ...deck.audio, sessions: [], devices: [{ id: 'default', name: 'System output', direction: 'output',
-        default: true, volume: audio.volume, muted: audio.muted, peak: 0, channels: 1, canControl: true }] } : deck.audio;
+        default: true, volume: audio.volume, muted: audio.muted, peak: 0, channels: 1, canControl: true }] }
+      : macDeckAudio() ? { ...deck.audio, sessions: [], devices: [...deck.audio.devices.map(d => ({ ...d, peak: 0, channels: 1, channelVolumes: null })),
+        { ...macDisplay }] }
+      : deck.audio;
     return { ...deck, platform: window.__demoOs || deck.platform, audio: deckAudio, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
       // ControlDeck.Describe / DescribeShortcut: ids, labels and kinds only
       actions: (controls.actions || []).filter((a) => a.enabled !== false).map((a) => ({ id: a.id, name: a.label, kind: a.kind, state: actionState[a.id] ?? (/^(app|project|shortcut|focus)$/.test(a.kind) ? (c.shortcuts.some((x) => x.id === a.target) ? 'Ready' : 'Shortcut is missing') : null),
@@ -647,8 +710,45 @@
   }
   const spotifyId = (i) => 'spotify:track:' + String(i).padStart(22, '0');
   const spotifyTrack = (i) => ({ id: spotifyId(i), name: TRACKS[i][0], artist: TRACKS[i][1], image: 'https://i.scdn.co/image/demo' + i });
+  // the queue widget's player buttons: shuffle, repeat (off, context, track) and the songs liked in this demo
+  const spotifyModes = { shuffle: false, repeat: 'off', liked: new Set() };
   const deckSpotify = () => ({ connected: true, current: spotifyTrack(player.track), playing: player.playing,
-    queue: TRACKS.map((_, i) => i).filter((i) => i !== player.track).map(spotifyTrack) });
+    queue: TRACKS.map((_, i) => i).filter((i) => i !== player.track).map(spotifyTrack),
+    shuffle: spotifyModes.shuffle, repeat: spotifyModes.repeat, liked: spotifyModes.liked.has(player.track) });
+  // Jellyfin: made-up titles in the shape the agent sends them (JellyfinMonitor); ids are 32 hex digits
+  const jfId = (n) => n.toString(16).padStart(32, '0');
+  const JF_USERS = [{ id: jfId(0xa1), name: 'Ada' }, { id: jfId(0xa2), name: 'Linus' }];
+  const jfMovie = (n, title, year, progress = null) => ({ id: jfId(n), title, name: null, season: null, episode: null, year, progress, poster: jfId(n), tag: 'p' + n });
+  const jfEpisode = (n, series, title, name, season, episode, progress = null) => ({ id: jfId(n), title, name, season, episode, year: null, progress, poster: jfId(series), tag: 'p' + series });
+  const jfSame = (a, b) => { const u = (x) => { try { const y = new URL(x); return y.origin + y.pathname.replace(/\/+$/, ''); } catch (_) { return ''; } }; return u(a) === u(b); };
+  // what JellyfinConfig.ParseServer and UsableKey accept: https, or http to a local address or a name; letters and digits
+  const jfServer = (text) => {
+    const s = String(text ?? '').trim();
+    let u;
+    try { u = new URL(s); } catch (_) { return false; }
+    if (!/^https?:\/\//i.test(s) || /[\s?#\\]/.test(s) || s.length > 2048 || u.username || u.password) return false;
+    const ip = /^\[/.test(u.hostname) ? /^\[(::1\]|f[cd]|fe[89ab])/i.test(u.hostname)
+      : !/^[\d.]+$/.test(u.hostname) || /^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(u.hostname);
+    return u.protocol === 'https:' || ip;
+  };
+  const jfKey = (key) => /^[a-z0-9]{1,128}$/i.test(String(key).trim());
+  const jfState = (c) => {
+    const none = { errorKind: null, userError: null, playing: [], resume: [], latest: [] };
+    const j = c.jellyfin || { enabled: true, url: 'http://192.168.1.10:8096', apiKey: 'demo', userId: JF_USERS[0].id };
+    const on = shownWidgets(c).filter((w) => w.type === 'jellyfin');
+    if (!j.enabled || !on.length) return { state: 'off', ...none };
+    if (!j.url || !j.apiKey) return { state: 'setup', ...none };
+    const wants = (k) => on.some((w) => w.options?.[k] !== false);
+    const lists = wants('resume') || wants('latest');
+    const userError = !lists ? null : !j.userId ? 'none' : JF_USERS.some((u) => u.id === j.userId) ? null : 'unknown';
+    const position = 1800 + Math.floor(now() / 1000) % 600;
+    return { state: 'ok', errorKind: null, userError,
+      playing: !wants('playing') ? [] : [{ item: jfEpisode(21, 20, 'Harbour Lights', 'The Long Tide', 2, 5, position / 31.2), user: 'Linus', device: 'Living room TV', paused: false, position, duration: 3120 }],
+      resume: !wants('resume') || userError ? [] : [jfMovie(31, 'The Paper Comet', 2023, 62), jfEpisode(42, 40, 'Northern Line', 'Signals', 1, 3, 18), jfEpisode(51, 50, 'Small Gardens', 'Frost', 4, 1)],
+      latest: !wants('latest') || userError ? [] : [jfMovie(61, 'Glass Mountain', 2026), jfEpisode(72, 70, 'Night Ferry', 'Crossing', 1, 8), jfMovie(63, 'A Quiet Orbit', 2025),
+        jfEpisode(22, 20, 'Harbour Lights', 'Low Water', 2, 6), jfMovie(65, 'Seven Lanterns', 2024), jfMovie(66, 'Copper Sky', 2026)] };
+  };
+
   // Plex: queue item ids are digit strings, and a track carries no cover
   const plexId = (i) => String(9000 + i);
   const plexTrack = (i) => ({ id: plexId(i), name: TRACKS[i][0], artist: TRACKS[i][1] });
@@ -665,6 +765,8 @@
       // device), with no sessions and no per-channel volume
       const portable = basicDeckAudio();
       const item = portable ? (kind === 'device' && id === 'default' && op !== 'left' && op !== 'right' ? deck.audio.devices[0] : null)
+        // MacDeckAudio: devices only, and no channel volumes
+        : macDeckAudio() ? (kind === 'device' && op !== 'left' && op !== 'right' ? deck.audio.devices.find(x => x.id === id && x.canControl) : null)
         : (kind === 'device' ? deck.audio.devices : deck.audio.sessions).find(x => x.id === id);
       if (!item) return { ok: false, error: 'Device unavailable' };
       if (value != null) {
@@ -674,10 +776,11 @@
       if (q.has('muted')) { item.muted = q.get('muted') === 'true'; if (kind === 'device') deckReopen.delete(item.id); }
       if (item === deck.audio.devices[0]) Object.assign(audio, { volume: item.volume, muted: item.muted });
     } else if (kind === 'default') {
-      const item = deck.audio.devices.find(d => d.id === id); if (!item) return { ok: false, error: 'Device unavailable' };
+      const devices = macDeckAudio() ? [...deck.audio.devices, macDisplay] : deck.audio.devices;
+      const item = devices.find(d => d.id === id); if (!item) return { ok: false, error: 'Device unavailable' };
       const roles=op==='media'?[1]:op==='communications'?[2]:op==='console'?[0]:[0,1,2];
       for(const role of roles)deck.audio.defaults[item.direction+':'+role]=id;
-      if(roles.includes(1))deck.audio.devices.filter(d => d.direction === item.direction).forEach(d => d.default = d.id === id);
+      if(roles.includes(1))devices.filter(d => d.direction === item.direction).forEach(d => d.default = d.id === id);
     } else if (kind === 'media') {
       const item = deck.media.find(m => m.id === id); if (!item) return { ok: false, error: 'Player unavailable' };
       if (item === deck.media[0]) { if (['playpause', 'next', 'prev', 'seek'].includes(op)) mediaAction(op, value); }
@@ -798,7 +901,14 @@
         const i = TRACKS.findIndex((_, n) => spotifyId(n) === q.get('id'));
         if (i < 0) return json({ ok: false, error: 'That item is no longer available; refresh the list' });
         Object.assign(player, { track: i, posMs: 0, at: now(), playing: true });
-      } else if (!['favorite', 'playlist', 'play-playlist'].includes(action)) return json({ ok: false, error: 'Unknown Spotify control' });
+      } else if (['play', 'pause', 'next', 'prev'].includes(action)) mediaAction(action);
+      else if (action === 'shuffle') spotifyModes.shuffle = q.get('id') === 'true';
+      else if (action === 'repeat') {
+        if (!['off', 'context', 'track'].includes(q.get('id'))) return json({ ok: false, error: 'Unknown Spotify control' });
+        spotifyModes.repeat = q.get('id');
+      } else if (action === 'favorite') spotifyModes.liked.add(player.track);
+      else if (action === 'unfavorite') spotifyModes.liked.delete(player.track);
+      else if (!['playlist', 'play-playlist'].includes(action)) return json({ ok: false, error: 'Unknown Spotify control' });
       return json({ ok: true });
     }
     if (path === '/api/controls/spotify/connect') return json({ error: 'Spotify sign-in needs the installed computer agent' }, 400);
@@ -817,7 +927,9 @@
     }
     if (path.startsWith('/api/controls/command/') && method === 'POST') return json(await controlCommand(path.split('/').pop(), q));
     if (path === '/api/state') return json(state(q.has('ev') ? +q.get('ev') : null));
-    if (path === '/api/config') return json({ version: cfgVersion(), config: publicConfig(await config()) });
+    // the agent always sends each widget's minimum size; the demo has it once the catalog is loaded, so with card editing on (the
+    // only thing that reads it) the config waits for it. Specs that hold the catalog back never switch that on.
+    if (path === '/api/config') { if ((await config()).display?.phoneCardEdit === true) await loadCatalog().catch(() => {}); return json({ version: cfgVersion(), config: publicConfig(await config()) }); }
     if (path.startsWith('/api/widget/') && path.endsWith('/note') && method === 'POST') {
       const parts = path.split('/');
       const pageId = decodeURIComponent(parts[3]);
@@ -858,6 +970,39 @@
       store.set('pb-demo-config', c);
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion(), items });
+    }
+    // a card resized on the phone (x and y stay): the agent's rules (PlaceEdit, #1831). Off unless the Display switch is on
+    if (path.startsWith('/api/widget/') && path.endsWith('/place') && method === 'POST') {
+      const parts = path.split('/');
+      const c = await config();
+      if (c.display?.phoneCardEdit !== true) return json({ error: 'editing cards on the phone is off' }, 403);
+      const n = {};
+      for (const k of ['x', 'y', 'w', 'h']) { if (!/^\d{1,3}$/.test(q.get(k) || '')) return json({ error: 'x, y, w and h must be whole numbers' }, 400); n[k] = +q.get(k); }
+      if (!/^\d+$/.test(q.get('version') || '')) return json({ error: 'version is missing' }, 400);
+      const pg = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]));
+      const w = pg && (pg.widgets || []).find((x) => x.id === decodeURIComponent(parts[4]));
+      if (!w) return json({ error: 'widget not found' }, 404);
+      // the place the drag started from: the version alone is only the panel's last applied number, as in the agent
+      const base = {};
+      for (const k of ['x', 'y', 'w', 'h']) { if (!/^\d{1,3}$/.test(q.get('b' + k) || '')) return json({ error: 'the place the resize started from is missing' }, 400); base[k] = +q.get('b' + k); }
+      if (w.x !== base.x || w.y !== base.y || w.w !== base.w || w.h !== base.h) return json({ error: 'changed' }, 409);
+      if (w.x !== n.x || w.y !== n.y) return json({ error: 'only the size can change' }, 400);
+      if (w.landscapeHidden === true) return json({ error: 'widget is not on the landscape layout' }, 400);
+      await loadCatalog();
+      const [minW, minH] = catalogMin(w.type);
+      if (n.w < Math.min(minW, 12) || n.w > 12) return json({ error: 'width out of range' }, 400);
+      const rows = c.display?.tabletRows === true ? 18 : 6; // a phone's 6 rows unless More rows on a tablet is on, as the agent
+      if (n.h < Math.min(minH, rows) || n.h > rows) return json({ error: 'height out of range' }, 400);
+      if (n.x + n.w > 12 || n.y + n.h > rows) return json({ error: 'place is outside the grid' }, 400);
+      if ((pg.widgets || []).some((o) => o !== w && o.landscapeHidden !== true && n.x < o.x + o.w && o.x < n.x + n.w && n.y < o.y + o.h && o.y < n.y + n.h))
+        return json({ error: 'place overlaps another widget' }, 400);
+      if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
+      if (w.w !== n.w || w.h !== n.h) {
+        Object.assign(w, { w: n.w, h: n.h });
+        store.set('pb-demo-config', c);
+        store.set('pb-demo-version', cfgVersion() + 1);
+      }
+      return json({ version: cfgVersion(), place: n });
     }
     if (path.startsWith('/api/widget/') && path.endsWith('/discord-favorite') && method === 'POST') {
       const parts = path.split('/');
@@ -923,6 +1068,26 @@
       return json({});
     }
     if (path === '/api/quotas') return json(quotas());
+    // One WorkBuddy task's usage, as /api/work/usage answers it: which models answered this
+    // task and what it cost today, this month and all time. The demo answers for the wb rows
+    // (workbuddy:12/13/14); an unknown id says "not found", the shape the panel hides on.
+    if (path === '/api/work/usage') {
+      const id = q.get('id') || '';
+      const sid = id.startsWith('workbuddy:') ? id.slice('workbuddy:'.length) : id;
+      const known = ['12', '13', '14'].includes(sid);
+      return json(known ? {
+        enabled: true, available: true, found: true,
+        usage: {
+          today: { calls: 12, tokens: 205_513, credit: 0.42 },
+          month: { calls: 154, tokens: 2_468_301, credit: 4.98 },
+          allTime: { calls: 154, tokens: 2_468_301, credit: 4.98 },
+          models: [
+            { name: 'glm-5.3-flash', calls: 96, tokens: 1_566_024, credit: 2.41 },
+            { name: 'claude-sonnet-4-5', calls: 58, tokens: 902_277, credit: 2.57 },
+          ],
+        },
+      } : { enabled: true, available: true, found: false, usage: null });
+    }
     // made-up recent messages and steps of a Claude Code session (the real ones come from its chat file, and only when switched on)
     if (path === '/api/work/conversation') {
       const n = Date.now();
@@ -1069,6 +1234,25 @@
         name: String(p.name || '').trim() || 'Printer', state: k.enabled === true ? 'connected' : 'off', errorKind: null,
         updated: k.enabled === true ? now() - 2000 - i * 2000 : null, job: k.enabled === true ? jobs[i] || idle : null })) });
     }
+    // Jellyfin: the agent's answer from a made-up server with two users. As in the agent, only the sections a widget on an
+    // enabled page shows are filled, a user is needed for the two lists, and a poster is served only for an id handed out
+    if (path === '/api/jellyfin/test' && method === 'POST') {
+      const sent = parse(body) || {}, stored = (await config()).jellyfin || {};
+      if (!jfServer(sent.url)) return json({ ok: false, errorKind: 'config', users: [] });
+      const key = sent.apiKey ?? (jfSame(sent.url, stored.url) ? stored.apiKey : null);
+      if (!key?.trim()) return json({ ok: false, errorKind: 'noKey', users: [] });
+      if (!jfKey(key)) return json({ ok: false, errorKind: 'auth', users: [] });
+      return json({ ok: true, errorKind: null, users: JF_USERS });
+    }
+    if (path === '/api/jellyfin') return json(jfState(await config()));
+    if (path === '/api/jellyfin/poster') {
+      const s = jfState(await config());
+      const item = [...s.playing.map((p) => p.item), ...s.resume, ...s.latest].find((i) => i.poster && i.poster === q.get('id'));
+      if (!item) return new Response('', { status: 404 });
+      const hue = (parseInt(item.poster.slice(-2), 16) * 47) % 360;
+      return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="hsl(${hue} 45% 32%)"/><circle cx="${40 + hue / 3}" cy="95" r="60" fill="hsl(${hue + 40} 60% 55%)"/><path d="M0 300V210L70 150l60 60 70-50v140z" fill="hsl(${hue} 50% 18%)"/></svg>`,
+        { headers: { 'Content-Type': 'image/svg+xml' } });
+    }
     // Website status: the agent's last check of each site (made up; never an address). The third one is down
     if (path === '/api/websites/test' && method === 'POST') return json({ ok: true, code: 200, ms: 84, errorKind: null, fingerprint: null });
     // Task board: made-up Trello cards (an overdue one, one due today, one next week, one without a due date)
@@ -1084,6 +1268,34 @@
         card('c', 'Book the dentist', t0.getTime() + 5 * day, 'Home', 'To do', [{ name: '', color: 'green' }]),
         card('d', 'Plan the garden', null, 'Home', 'Ideas'),
       ] } });
+    }
+    // Gitea: made-up pull requests (two waiting for a review, two of the user's own with a CI state)
+    if (path === '/api/gitea') {
+      const g = (await config()).gitea || {};
+      if (!g.enabled) return json({ enabled: false, snapshot: null }); // the agent answers like this when Gitea is off
+      const pr = (repo, number, title, author, ci) => ({ repo, number, title, author, draft: number === 4, ci: ci || null, updated: now() - 3_600_000 * number });
+      return json({ enabled: true, snapshot: { user: 'vadim', notifications: 3, updatedAt: now() - 60_000, error: null,
+        reviewRequests: [pr('ersinkoc/phonebox', 1514, 'Stabilize the audio meter browser fixture', 'someone', null),
+          pr('ersinkoc/phonebox', 1523, 'Add the Gitea widget', 'contributor', null)],
+        myPrs: [pr('GooDAnDReaDY/phonebox', 1, 'Gitea: read the pull requests of your own server', 'vadim', 'SUCCESS'),
+          pr('GooDAnDReaDY/phonebox', 2, 'Document the Gitea access token', 'vadim', 'PENDING')],
+        notificationItems: [{ repo: 'ersinkoc/phonebox', title: 'Issue #42: the demo server is slow', type: 'Issue', updated: now() - 1_800_000 },
+          { repo: 'GooDAnDReaDY/phonebox', title: 'Release v0.11.1 is out', type: 'Release', updated: now() - 7_200_000 }] } });
+    }
+    // Mail: made-up unread counts for the accounts in the config (never a server or a user name)
+    if (path === '/api/mail/test' && method === 'POST') return json({ ok: true, errorKind: null, folders: [{ name: 'INBOX', unread: 3 }] });
+    if (path === '/api/mail') {
+      const c = (await config()).mail || { enabled: true, accounts: [{ name: 'Work', folders: 'INBOX, Clients' }, { name: 'Home' }] };
+      const made = [[3, 1], [0], [12]];
+      return json({ enabled: c.enabled === true, accounts: (c.accounts || []).slice(0, 4).map((a, i) => {
+        const name = String(a.name || '').trim() || 'Mail';
+        if (c.enabled !== true) return { name, state: 'off', errorKind: null, unread: 0, folders: [], checked: null };
+        const names = String(a.folders || '').split(',').map((f) => f.trim()).filter(Boolean);
+        // a folder called "Missing" is not found, as on a server that has no such folder: the others still count
+        const folders = (names.length ? names : ['INBOX']).map((f, j) => ({ name: f, unread: made[i % 3][j] ?? 0 })).filter((f) => f.name !== 'Missing');
+        const errorKind = names.includes('Missing') ? 'folder' : null;
+        return { name, state: folders.length || !errorKind ? 'ok' : 'error', errorKind, unread: folders.reduce((n, f) => n + f.unread, 0), folders, checked: now() - 30000 };
+      }) });
     }
     if (path === '/api/websites') {
       const c = (await config()).websites || { enabled: true, sites: [{ name: 'Home Assistant' }, { name: 'Jellyfin' }, { name: 'Blog' }] };
@@ -1147,6 +1359,25 @@
         { name: 'X2D', state: 'connected', errorKind: null, updated: now() - 2000, job: job('RUNNING', 42, 97, 118, 284, 'Planetary gearbox v3', [219.5, 220, 59.8, 60, 38]) },
         { name: 'A1', state: 'connected', errorKind: null, updated: now() - 5000, job: job('FINISH', 100, 0, 96, 96, 'Cable clips', [32, 0, 30, 0]) },
       ] });
+    }
+    // A printer's camera: the picture the agent would pull from the printer's own stream (made up here)
+    if (path === '/api/bambu/camera') {
+      const c = await config();
+      const w = panelWidget(c, q.get('widget'), 'bambu');
+      if (!w) return json({ error: "this Bambu widget isn't on an enabled page of this phone" }, 404);
+      // only the two camera modes, and only the printer the widget names
+      const mode = String(w.options?.camera || 'off').trim().toLowerCase();
+      if (mode !== 'snapshot' && mode !== 'live') return json({ state: 'off' }, 404);
+      const named = String(w.options?.printer || '').trim();
+      const asked = String(q.get('printer') || '').trim();
+      if (!named || (asked && asked.toLowerCase() !== named.toLowerCase())) return json({ state: 'notFound' }, 404);
+      const name = named;
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        + '<stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs>'
+        + '<rect width="320" height="180" fill="url(#g)"/><circle cx="160" cy="80" r="34" fill="none" stroke="#2dd4bf" stroke-width="6"/>'
+        + '<circle cx="160" cy="80" r="12" fill="#2dd4bf"/><text x="160" y="152" text-anchor="middle" font-family="system-ui,sans-serif" '
+        + 'font-size="20" font-weight="700" fill="#e5e7eb">' + name.replace(/[<>&]/g, '') + '</text></svg>';
+      return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
     }
     // the Steam library as the agent reads it from Steam's files: made-up games, covers drawn below
     if (path === '/api/steam/library') {
@@ -1280,8 +1511,8 @@
       return json({ ok: true });
     }
     if (path === '/api/phones') return json([
-      { id: '3f9a1c0d7b2e', model: 'UMIDIGI BISON', lastSeen: now() - 2000, via: 'USB', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null },
-      { id: 'c81e728d9d4c', model: 'samsung SM-X200', lastSeen: now() - 140000, via: 'Wi-Fi', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null },
+      { id: '3f9a1c0d7b2e', model: 'UMIDIGI BISON', lastSeen: now() - 2000, via: 'USB', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null, appVersion: VERSION },
+      { id: 'c81e728d9d4c', model: 'samsung SM-X200', lastSeen: now() - 140000, via: 'Wi-Fi', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null, appVersion: VERSION },
     ]);
     if (path === '/api/network/adapters') return json([{ name: 'Ethernet', description: 'Intel(R) Ethernet Controller I225-V', auto: true },
       { name: 'Wi-Fi', description: 'Intel(R) Wi-Fi 6E AX211 160MHz', auto: true }, { name: 'WireGuard', description: 'WireGuard Tunnel', auto: false }]);
@@ -1351,13 +1582,35 @@
       if (!source) return json({ state: 'pick' }, 404);
       // this computer's screen (#1131): its own switch, and over Wi-Fi only when allowed (the demo's phone is on Wi-Fi
       // when window.__demoTransport says so)
-      if (source.kind === 'desktop' && !c.cameras.desktop) return json({ state: 'screen-off' }, 403);
-      if (source.kind === 'desktop' && window.__demoTransport === 'wifi' && !c.cameras.desktopOverWifi) return json({ state: 'screen-wifi' }, 403);
+      // A browser tab (the /cast page) follows the same switches and sign; the demo shares one only while
+      // window.__demoTab is set, like a page that is open and sharing
+      const computer = source.kind === 'desktop' || source.kind === 'tab';
+      if (computer && !c.cameras.desktop) return json({ state: 'screen-off' }, 403);
+      if (computer && window.__demoTransport === 'wifi' && !c.cameras.desktopOverWifi) return json({ state: 'screen-wifi' }, 403);
       // the screen only to a widget that shows its sign (screen=1), and that sign only over the screen
-      if ((source.kind === 'desktop') !== (q.get('screen') === '1')) return json({ state: 'screen-changed' }, 409);
+      if (computer !== (q.get('screen') === '1')) return json({ state: 'screen-changed' }, 409);
+      if (source.kind === 'tab' && !window.__demoTab) return json({ state: 'tab-waiting' }, 503);
       const d = new Date(), x = (d.getTime() / 25) % 640;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
+    }
+    if (path === '/api/conversation/process' && method === 'POST') {
+      const w = panelWidget(await config(), q.get('widget'), 'ha-voice');
+      if (!w)
+        return json({ error: 'the Home Assistant voice widget is not enabled', errorCode: 'widgetDisabled' }, 403);
+      if (w.options?.control !== true)
+        return json({ error: 'voice control is turned off', errorCode: 'widgetDisabled' }, 403);
+      const cleanText = (value) => {
+        if (typeof value !== 'string') return '';
+        return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim()
+          .split(/\s+/).filter(Boolean).join(' ');
+      };
+      let requestBody = null;
+      try { requestBody = typeof body === 'string' ? JSON.parse(body) : body; } catch (_) {}
+      const recognized = cleanText(requestBody?.text || '');
+      if (!recognized) return json({ error: 'nothing was recognized', errorCode: 'nothingRecognized' }, 400);
+      if (recognized.length > 1000) return json({ error: 'the text is too long', errorCode: 'textTooLong' }, 413);
+      return json({ ok: true, reply: 'Demo: Home Assistant would answer your command.' });
     }
     if (path === '/api/dictate' && method === 'POST') {
       if (panelWidget(await config(), q.get('widget'), 'dictate')?.options?.control !== true)
@@ -1478,8 +1731,11 @@
     if (path === '/api/refresh' && method === 'POST') return json(emit('refresh'));
     // settings page
     if (path === '/api/catalog') return json(await loadCatalog());
+    // Settings › Plugins: the demo installs nothing, so the list is empty (an install answers a plain failure)
+    if (path === '/api/plugins' || path === '/api/plugins/rescan') return json({ plugins: [], limits: { maxPlugins: 30, maxZipBytes: 4 * 1024 * 1024 }, version: String(cfgVersion()), before: null });
     if (path === '/api/settings') {
       if (method === 'PUT') {
+        const old = (await config()).jellyfin || {}; // read first: nothing is waited for between the version check and the save
         // a save over settings that changed since this page loaded them is refused, as by the agent (X-Config-Version)
         const loaded = headers.get('X-Config-Version');
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
@@ -1487,13 +1743,30 @@
         if (!c || typeof c !== 'object') return json({ error: 'the settings are not valid JSON' }, 400);
         (c.pages || []).forEach((p, i) => { p.id ||= `page-${i + 1}`; p.title ||= 'Page'; const seen = {}; (p.widgets || []).forEach((w) => { if (!w.id) { const n = (seen[w.type] = (seen[w.type] || 0) + 1); w.id = `${w.type}-${Date.now() % 100000}-${n}`; } }); });
         (c.shortcuts || []).forEach((s, i) => { s.id ||= `shortcut-${i + 1}`; });
+        // Claude Code on other machines: a named row gets an id and a key, as the agent makes them (a demo key, not a real one)
+        if (Array.isArray(c.claude?.remoteMachines)) {
+          const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+          c.claude.remoteMachines = c.claude.remoteMachines.filter((m) => m && String(m.name || '').trim())
+            .map((m) => ({ id: m.id || rnd(12), name: String(m.name).trim(), key: m.key || rnd(43) }));
+        }
+        if (c.jellyfin) { // the key is write-only: left out it is kept, for the same address only, and "" removes it
+          const j = c.jellyfin, turnedOn = j.enabled && !old.enabled; // a stored mistake is refused only when it is turned on
+          j.apiKey = (j.apiKey ?? (jfSame(j.url, old.url) ? old.apiKey : null))?.trim();
+          j.url = j.url?.trim() || null;
+          if (j.url && (turnedOn || j.url !== old.url) && !jfServer(j.url)) return json({ error: 'The Jellyfin address must start with https://, or with http:// for a server on your local network' }, 400);
+          if (j.apiKey && (turnedOn || j.apiKey !== old.apiKey) && !jfKey(j.apiKey)) return json({ error: 'The Jellyfin API key can only have letters and digits' }, 400);
+          if (!j.apiKey) delete j.apiKey;
+          delete j.apiKeySet;
+        }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);
         return json({ version: cfgVersion() });
       }
-      return json(await config(), 200, { 'X-Config-Version': String(cfgVersion()) });
+      const shown = JSON.parse(JSON.stringify(await config()));
+      if (shown.jellyfin) { shown.jellyfin.apiKeySet = !!shown.jellyfin.apiKey; delete shown.jellyfin.apiKey; }
+      return json(shown, 200, { 'X-Config-Version': String(cfgVersion()) });
     }
-    if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', sensors: { lhm: 'connected' }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });
+    if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', sensors: { lhm: 'connected', source: 'lhm' }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });
     // Pairing over Wi-Fi: a placeholder pattern instead of real QR codes (the demo has no agent to pair with)
     if (path === '/api/pair/start' && method === 'POST') {
       const box = (label) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>${
@@ -1507,7 +1780,7 @@
     if (path === '/api/pair/cancel' && method === 'POST') return json({});
     if (path === '/api/lan') return json({ configured: true, active: true, port: 8766, restartNeeded: false, hosts: ['192.168.1.20', '100.101.102.103'], fingerprint: 'demo' });
     if (path === '/api/update') return json({ status: { agentVersion: VERSION, appVersion: VERSION, latest: VERSION, releaseUrl: 'https://github.com/ersinkoc/phonebox/releases/latest', agentUpdate: false, appUpdate: false,
-      lastCheck: now() - 3600e3, state: 'idle', error: null }, auto: (await config()).updates?.auto !== false, installed: true });
+      lastCheck: now() - 3600e3, state: 'idle', error: null }, auto: (await config()).updates?.auto !== false, installed: true, managedBy: null });
     if (path === '/api/update/changelog') return json({ from: '0.10.6', latest: '0.10.8', releases: [
       { version: '0.10.8', date: '2026-06-02', url: 'https://github.com/ersinkoc/phonebox/releases/tag/v0.10.8',
         notes: '- Calendar widget: **‹ and ›** next to the month show the previous and next months.\n- Docker widget: Podman containers show again when `docker ps` finds none (report by [a user](https://github.com/ersinkoc/phonebox/issues)).' },
@@ -1530,6 +1803,13 @@
       return json({ error: 'code not in watchlist' }, 404);
     }
     if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json' });
+    // the Pet widget's own Claude Code hook (Settings › AI), off until installed
+    if (path === '/api/pet/hook') return json({ installed: false, path: '' });
+    if (path === '/api/codex/mcp/copy' && method === 'POST') return new Response(null, { status: 204 });
+    if (path === '/api/codex/mcp/registration' || path === '/api/codex/mcp/registration/status') {
+      if (path.endsWith('/registration') && (method === 'POST' || method === 'DELETE')) store.set('pb-demo-codex-mcp', method === 'POST');
+      return json({ state: store.get('pb-demo-codex-mcp', false) ? 'installed' : 'absent' });
+    }
     // what WorkBuddy's Allow always remembered (WorkBuddyAlways.ForSettings), with Forget (?key=) and Forget all
     if (path === '/api/workbuddy/always') {
       let list = store.get('pb-demo-wb-always', null) ?? [
@@ -1560,6 +1840,21 @@
       return json({ installed: false, path: '~/.claude/settings.json', paths: [{ label: null, path: '~/.claude/settings.json', exists: true, installed: false },
         ...extra.map((d) => ({ label: d.label, path: d.dir.replace(/\/$/, '') + '/settings.json', exists: true, installed: false })), ...wsl] });
     }
+    // Claude Code on other machines: what Set up shows (the demo's hooks hold no key, like the agent's)
+    if (path === '/api/claude/remote') {
+      const pin = 'sha256//ZGVtby1waW4tbm90LWEtcmVhbC1jZXJ0aWZpY2F0ZS1rZXk=';
+      const hosts = ['192.168.1.20', '100.101.102.103'];
+      const cmd = (h, ep, max) => `curl -s --noproxy '*' --max-time ${max} -k --pinnedpubkey '${pin}' -X POST https://${h}:8766${ep} -H @"$HOME/.claude/phonebox-hook.key" -H "Content-Type: application/json" --data-binary @- || exit 0`;
+      const hook = (h, ep, max, timeout) => ({ type: 'command', command: cmd(h, ep, max), timeout });
+      const snippet = (h) => JSON.stringify({ hooks: {
+        PermissionRequest: [{ matcher: '*', hooks: [hook(h, '/api/hooks/claude/permission', 3600, 135)] }],
+        PostToolUse: [{ matcher: '*', hooks: [hook(h, '/api/hooks/claude/continued', 3, 10)] }],
+        UserPromptSubmit: [{ hooks: [hook(h, '/api/hooks/claude/continued', 3, 10)] }],
+        Stop: [{ hooks: [hook(h, '/api/hooks/claude/continued', 3, 10)] }, { hooks: [hook(h, '/api/hooks/claude/stop', 3600, 135)] }],
+      } }, null, 2);
+      return json({ enabled: !!(await config()).claude?.remoteHooks, lan: true, port: 8766, hosts, pin, keyFile: '~/.claude/phonebox-hook.key',
+        snippets: Object.fromEntries(hosts.map((h) => [h, snippet(h)])) });
+    }
     if (method !== 'GET') return json({ ok: true });
     return json({ error: 'not in the demo' }, 404);
   }
@@ -1571,6 +1866,10 @@
     // the demo has no custom font: a config that sets customFont asks the network, where a test answers
     // (custom-font.spec.js) and the site has nothing, so the panel keeps the original font
     if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
+    // a plugin's bundle comes from the agent's plugin store, which the demo does not have: a test answers
+    if (url.pathname.slice(i) === '/api/plugin') return realFetch(input, init);
+    // the Pet widget's characters are PNG frames on the computer: the demo has none, and the tests serve their own
+    if (url.pathname.slice(i).startsWith('/api/pets')) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
   };
 
@@ -1603,14 +1902,22 @@
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
 
   // A pretend Android bridge for phone-only widgets.
+  const DEMO_QUEUE = { active: 1, items: [['Harbour Lights', 'Quiet Lanes'], ['Glass Rivers', 'Quiet Lanes'], ['Static Bloom', 'Northern Rooms'],
+    ['Late Ferry', 'Hollow Pines'], ['Copper Skies', 'Neon Harbor'], ['Small Hours', 'Low Tide Lights']].map(([title, artist], i) => ({ id: String(7001 + i), title, artist })) };
   if (!window.Android && document.currentScript.dataset.panel !== undefined)
     window.Android = { battery: () => JSON.stringify({ level: 82, plugged: true, temp: 29.5 }), transport: () => 'usb', version: () => VERSION,
+      // the app (Android 10 and later) can end a panel that a plugin froze: plugins run; a test turns it off (plugin-sandbox.spec.js)
+      pluginRecovery: () => !window.__demoNoPluginRecovery,
       is24Hour: () => !new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
       haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {},
       // the Apps (this device) widget: made-up apps without icons (the widget shows their first letters); opening does nothing
       phoneApps: () => JSON.stringify(['Browser', 'Calculator', 'Calendar', 'Camera', 'Clock', 'Contacts', 'Files', 'Gallery', 'Maps',
         'Messages', 'Music', 'Notes', 'Phone', 'Recorder', 'Settings', 'Weather'].map((name) => ({ id: 'com.example.' + name.toLowerCase(), name }))),
-      launchApp: () => true };
+      launchApp: () => true,
+      // the Phone queue widget: a made-up queue of the phone's music app; a tap moves the playing mark
+      phoneQueue: () => JSON.stringify({ app: 'Symfonium', ...DEMO_QUEUE.items[DEMO_QUEUE.active], playing: true, queueTitle: 'Evening mix',
+        active: DEMO_QUEUE.items[DEMO_QUEUE.active].id, total: DEMO_QUEUE.items.length, items: DEMO_QUEUE.items }),
+      phoneQueuePlay: (key, id) => { const i = DEMO_QUEUE.items.findIndex((t) => t.id === id); if (i >= 0) DEMO_QUEUE.active = i; return i >= 0; } };
 
   // Served by tools/demo-server.py: webhooks sent to that server with curl arrive here. Each tab applies them itself.
   if (document.currentScript.dataset.relay !== undefined && window.EventSource) {

@@ -35,7 +35,7 @@ import javax.net.ssl.X509TrustManager
  * The phone remembers every computer it was paired with; one is active over Wi-Fi (the one last plugged in, or the one
  * picked in the panel's page overview). A USB cable always wins: the plugged-in computer is used and becomes active.
  */
-class AgentLink(private val context: Context) {
+class AgentLink(private val context: Context, private val onConnectedRouteChanged: () -> Unit = {}) {
 
     /** [transportUnknown]: the request may or may not have reached the computer (a POST whose write or answer was cut). */
     class Reply(val code: Int, val contentType: String?, val body: InputStream, val headers: Map<String, String> = emptyMap(),
@@ -45,6 +45,24 @@ class AgentLink(private val context: Context) {
 
     @Volatile var route: Route = Route.NONE
         private set
+
+    private data class ConnectedRoute(val computer: String, val route: Route)
+    @Volatile private var connectedRoute: ConnectedRoute? = null
+
+    /** A transient failure leaves the selected computer's route available to standby. */
+    val lastConnectedRoute: Route
+        get() = connectedRoute?.takeIf { it.computer == activePc()?.id }?.route ?: Route.NONE
+
+    @Synchronized
+    internal fun recordRoute(value: Route, computer: String? = null) {
+        route = value
+        // Requests can finish after the user has selected a different computer.
+        if (value == Route.NONE || computer == null || computer != activePc()?.id) return
+        val connected = ConnectedRoute(computer, value)
+        if (connected == connectedRoute) return
+        connectedRoute = connected
+        onConnectedRouteChanged()
+    }
 
     private val prefs = context.getSharedPreferences(PAIRING_PREFS, Context.MODE_PRIVATE)
 
@@ -93,21 +111,61 @@ class AgentLink(private val context: Context) {
     private fun savePcs(list: List<Pc>, active: String?) {
         // a computer that leaves the list (forgotten, Wi-Fi turned off on it, replaced by another certificate with the
         // same name) takes its typed and found addresses with it; a refresh of the same id keeps them
+        val previous = activePc()?.id
         val gone = pcs.map { it.id }.toSet() - list.map { it.id }.toSet()
         pcs = list
         activeId = active
         val edit = prefs.edit().putString("pcs", JSONArray().apply { list.forEach { put(it.json()) } }.toString()).putString("active", active)
-        gone.forEach { edit.remove(manualKey(it)).remove(foundKey(it)) }
+        gone.forEach {
+            edit.remove(manualKey(it)).remove(foundKey(it)).remove(lookKey(it))
+            preferredHosts.forget(it)
+        }
         edit.apply()
+        if (previous != activePc()?.id) onConnectedRouteChanged()
     }
 
     internal fun activePc(): Pc? = pcs.firstOrNull { it.id == activeId } ?: pcs.firstOrNull()
     internal fun getPinnedFactory(pin: String): SSLSocketFactory = pinnedFactory(pin)
 
-    /** The paired computers for the panel: [{"id", "name", "active"}]. */
+    /** The paired computers for the panel: [{"id", "name", "active"}], with "icon" and "color" when set on this phone. */
     fun pcsJson(): String {
         val active = activePc()?.id
-        return JSONArray().apply { pcs.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("active", it.id == active)) } }.toString()
+        return JSONArray().apply {
+            pcs.forEach { pc ->
+                val o = JSONObject().put("id", pc.id).put("name", pc.name).put("active", pc.id == active)
+                look(pc.id)?.let { l -> lookIcon(l.optString("icon"))?.let { o.put("icon", it) }; lookColor(l.optString("color"))?.let { o.put("color", it) } }
+                put(o)
+            }
+        }.toString()
+    }
+
+    // ---------------------------------------------------------------- the icon and colour set on this phone (#340)
+    // Kept apart from the pairing, like the typed addresses, so a USB re-pairing (which rewrites the computer's entry)
+    // keeps them; they leave with the computer when it is forgotten.
+
+    private fun lookKey(id: String) = "look_$id"
+
+    private fun look(id: String): JSONObject? = prefs.getString(lookKey(id), null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
+    /** An emoji of at most 16 characters (a flag or a joined emoji takes several) with no control characters, else null. */
+    private fun lookIcon(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 16 && it.none(Char::isISOControl) }
+
+    /** A colour as lowercase `#rrggbb`, else null. */
+    private fun lookColor(raw: String?): String? = raw?.trim()?.takeIf { Regex("^#[0-9a-fA-F]{6}$").matches(it) }?.lowercase()
+
+    /**
+     * Sets the icon (an emoji) and colour (`#rrggbb`) shown for computer [id]; an empty or invalid value goes back to the
+     * default. False when that computer is no longer paired.
+     */
+    fun setLook(id: String, icon: String?, color: String?): Boolean = synchronized(pcsLock) {
+        if (closed || !stillPaired(id)) return false
+        val i = lookIcon(icon)
+        val c = lookColor(color)
+        val edit = prefs.edit()
+        if (i == null && c == null) edit.remove(lookKey(id))
+        else edit.putString(lookKey(id), JSONObject().apply { i?.let { put("icon", it) }; c?.let { put("color", it) } }.toString())
+        edit.apply()
+        return true
     }
 
     /** Makes another paired computer the one used over Wi-Fi. */
@@ -115,7 +173,6 @@ class AgentLink(private val context: Context) {
         if (pcs.none { it.id == id }) return false
         savePcs(pcs, id)
         factory = null
-        preferredHost = 0
         trackpadSocket.close()
         return true
     }
@@ -124,7 +181,7 @@ class AgentLink(private val context: Context) {
         val rest = pcs.filter { it.id != id }
         savePcs(rest, if (activeId == id) rest.firstOrNull()?.id else activeId)
         // also when this instance's list no longer had it (another instance forgot it first)
-        prefs.edit().remove(manualKey(id)).remove(foundKey(id)).apply()
+        prefs.edit().remove(manualKey(id)).remove(foundKey(id)).remove(lookKey(id)).apply()
         trackpadSocket.close()
     }
 
@@ -196,7 +253,8 @@ class AgentLink(private val context: Context) {
             if (closed || !stillPaired(id)) return null
             prefs.edit().putString(manualKey(id), list.joinToString(",")).apply()
         }
-        if (activePc()?.id == id) { preferredHost = 0; trackpadSocket.close() }
+        preferredHosts.forget(id)
+        if (activePc()?.id == id) trackpadSocket.close()
         return list
     }
 
@@ -269,7 +327,8 @@ class AgentLink(private val context: Context) {
             if (!stillPaired(pc.id)) return null
             prefs.edit().putString(foundKey(pc.id), host).apply()
         }
-        if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
+        preferredHosts.forget(pc.id)
+        if (activePc()?.id == pc.id) trackpadSocket.close()
         return host
     }
 
@@ -315,7 +374,7 @@ class AgentLink(private val context: Context) {
     private val appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     // Identifies this phone to the agent (several phones can show different pages): a short hash of the app-scoped
     // Android id, and the model name.
-    private val deviceId = MessageDigest.getInstance("SHA-256")
+    internal val deviceId = MessageDigest.getInstance("SHA-256")
         .digest((Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown").toByteArray())
         .take(6).joinToString("") { "%02x".format(it) }
     private val deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".filter { it in ' '..'~' }.trim().take(40)
@@ -333,7 +392,7 @@ class AgentLink(private val context: Context) {
     }
     private val background = Executors.newSingleThreadExecutor()
     @Volatile private var lastPair = 0L
-    @Volatile private var preferredHost = 0
+    private val preferredHosts = PreferredWifiHosts()
     @Volatile private var factory: Pair<String, SSLSocketFactory>? = null
     @Volatile private var usbFactory: Pair<String, SSLSocketFactory>? = null // its own: the USB agent's pin may differ from the Wi-Fi PC's
 
@@ -354,7 +413,7 @@ class AgentLink(private val context: Context) {
             usb("GET", path, readTimeoutMs, null, null, resume(pin), pin)?.let { reply ->
                 val attempt = Stream(Route.USB, reply, pin)
                 if (reply.code == 200 || path != "/api/bridge/stream" || wifiPc == null || wifiPc.id == pin) {
-                    route = Route.USB
+                    recordRoute(Route.USB, pin)
                     return attempt
                 }
                 usbRefusal = attempt
@@ -364,11 +423,11 @@ class AgentLink(private val context: Context) {
             val reply = wifi("GET", path, readTimeoutMs, null, null, target = wifiPc, headers = resume(wifiPc.id))
             if (reply != null) {
                 usbRefusal?.reply?.body?.close()
-                route = Route.WIFI
+                recordRoute(Route.WIFI, wifiPc.id)
                 return Stream(Route.WIFI, reply, wifiPc.id)
             }
         }
-        if (usbRefusal != null) route = Route.USB
+        if (usbRefusal != null) recordRoute(Route.USB, usbRefusal.computer)
         return usbRefusal
     }
 
@@ -405,17 +464,19 @@ class AgentLink(private val context: Context) {
             return sendBridgeClipboard(pathAndQuery, body, contentType)
         // USB is tried first; a tunnel that accepts and then stalls must leave the Wi-Fi attempt time to answer inside
         // the panel's deadline, so USB gets that deadline minus the usual 4 s (never less than 4 s itself)
-        usb(method, pathAndQuery, usbReadTimeout(readTimeoutMs), body, contentType)?.let {
-            route = Route.USB
+        val usbPin = UsbKey.pin(context)
+        usb(method, pathAndQuery, usbReadTimeout(readTimeoutMs), body, contentType, pin = usbPin)?.let {
+            recordRoute(Route.USB, usbPin)
             maybePair()
             return it
         }
-        wifi(method, pathAndQuery, readTimeoutMs, body, contentType)?.let {
-            route = Route.WIFI
+        val paired = activePc()
+        paired?.let { wifi(method, pathAndQuery, readTimeoutMs, body, contentType, target = it) }?.let {
+            recordRoute(Route.WIFI, paired.id)
             maybeRefreshMacs()
             return it
         }
-        route = Route.NONE
+        recordRoute(Route.NONE)
         return Reply(503, "application/json", ByteArrayInputStream("""{"error":"offline"}""".toByteArray()))
     }
 
@@ -424,20 +485,20 @@ class AgentLink(private val context: Context) {
         val paired = activePc()
         val wired = usbPin?.let { usb("POST", path, 4000, body, contentType, pin = it) }
         if (wired != null && (paired == null || paired.id == usbPin || !BridgeClip.canFallBackFromUsb(wired.code))) {
-            route = Route.USB
+            recordRoute(Route.USB, usbPin)
             return wired
         }
         val wireless = paired?.let { wifi("POST", path, 4000, body, contentType, target = it) }
         if (wireless != null) {
             try { wired?.body?.close() } catch (_: Exception) {}
-            route = Route.WIFI
+            recordRoute(Route.WIFI, paired?.id)
             return wireless
         }
         if (wired != null) {
-            route = Route.USB
+            recordRoute(Route.USB, usbPin)
             return wired
         }
-        route = Route.NONE
+        recordRoute(Route.NONE)
         return Reply(503, "application/json", ByteArrayInputStream("{\"error\":\"offline\"}".toByteArray()))
     }
 
@@ -553,6 +614,9 @@ class AgentLink(private val context: Context) {
             sslSocketFactory = f
             hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
             setRequestProperty("Authorization", "Bearer ${UsbKey.get(context)}")
+            // the agent refuses a phone request that names no device (#1376); the pairing refresh does not go through
+            // exchange(), which sets it for every other request
+            setRequestProperty("X-PhoneBox-Device", deviceId)
         }
     }
 
@@ -575,19 +639,16 @@ class AgentLink(private val context: Context) {
         }
         // Reuse one socket factory per pinned certificate so HTTPS connections are kept alive between requests.
         val f = factory?.takeIf { it.first == pin }?.second ?: pinnedFactory(pin).also { factory = pin to it }
-        // Start with the address that worked last time.
-        // (preferredHost indexes the active computer's addresses, so another computer neither uses nor sets it)
-        val order = hosts.indices.sortedBy { if (target == null && it == preferredHost) -1 else it }
-        for (i in order) {
+        for (host in preferredHosts.order(pin, hosts)) {
             try {
-                val c = URL("https://${hosts[i]}:$port$pathAndQuery").openConnection() as HttpsURLConnection
+                val c = URL("https://$host:$port$pathAndQuery").openConnection() as HttpsURLConnection
                 c.sslSocketFactory = f
                 c.hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
                 c.connectTimeout = 1500
                 c.setRequestProperty("Authorization", "Bearer $token")
                 headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
                 val r = send(c, method, readTimeout, body, contentType)
-                if (target == null) preferredHost = i
+                preferredHosts.remember(pin, hosts, host)
                 return r
             } catch (e: Exception) {
                 // try the next address
@@ -596,6 +657,26 @@ class AgentLink(private val context: Context) {
         // none answered: the computer may have another address on this network (a different Wi-Fi), look for it
         if (isActive) maybeDiscover(pc)
         return null
+    }
+
+    internal class PreferredWifiHosts {
+        private data class Address(val candidates: List<String>, val host: String)
+
+        private val byComputer = java.util.concurrent.ConcurrentHashMap<String, Address>()
+
+        fun order(computer: String, hosts: List<String>): List<String> {
+            // A changed address list starts with its new configured order.
+            val preferred = byComputer[computer]?.takeIf { it.candidates == hosts }?.host ?: return hosts
+            return hosts.sortedBy { it != preferred }
+        }
+
+        fun remember(computer: String, hosts: List<String>, host: String) {
+            byComputer[computer] = Address(hosts, host)
+        }
+
+        fun forget(computer: String) {
+            byComputer.remove(computer)
+        }
     }
 
     private fun send(c: HttpURLConnection, method: String, readTimeout: Int = 4000): Reply =
@@ -621,7 +702,7 @@ class AgentLink(private val context: Context) {
         if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
         if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
         // A workflow or service restart can take longer than a state poll.
-        c.readTimeout = if (controlPost) 30000 else readTimeout
+        c.readTimeout = postReadTimeout(c.url.path, readTimeout, controlPost)
         c.useCaches = false
         if (method == "POST") {
             c.doOutput = true
@@ -962,7 +1043,7 @@ class AgentLink(private val context: Context) {
                         reportedMacs ?: pcs.firstOrNull { it.id == id }?.macs ?: emptyList())
                     savePcs(pcs.filter { it.id != pc.id } + pc, pc.id)
                     factory = null
-                    preferredHost = 0
+                    preferredHosts.forget(pc.id)
                 }
                 return null
             } catch (e: javax.net.ssl.SSLException) {
@@ -1016,8 +1097,15 @@ class AgentLink(private val context: Context) {
         const val STREAM_READ_TIMEOUT = 8000
         /** A request without a deadline of its own: most answers take milliseconds. */
         const val REQUEST_READ_TIMEOUT = 4000
-        /** The longest wait a panel request can ask for (see [panelReadTimeout]). */
+        /** The longest wait an ordinary panel request can ask for (see [panelReadTimeout]). */
         const val MAX_REQUEST_READ_TIMEOUT = 20_000
+        /** Home Assistant voice requests give the widget 40 seconds to receive the complete response. */
+        const val VOICE_REQUEST_READ_TIMEOUT = 40_000
+
+        internal fun postReadTimeout(path: String, readTimeout: Int, controlPost: Boolean): Int {
+            val voice = path.substringBefore('?') == "/api/conversation/process"
+            return if (voice) readTimeout else if (controlPost) 30000 else readTimeout
+        }
 
         /**
          * The read timeout for a panel request: the deadline its `api()` call gives itself (X-PhoneBox-Timeout, in
@@ -1073,8 +1161,12 @@ class AgentLink(private val context: Context) {
         internal fun networkKey(links: List<LanLink>): String =
             links.map { "${it.address.hostAddress}/${it.prefixLength}" }.sorted().joinToString(",")
 
-        fun panelReadTimeout(header: String?): Int =
-            header?.trim()?.toIntOrNull()?.coerceIn(REQUEST_READ_TIMEOUT, MAX_REQUEST_READ_TIMEOUT) ?: REQUEST_READ_TIMEOUT
+        fun panelReadTimeout(header: String?, pathAndQuery: String? = null): Int {
+            val voice = pathAndQuery?.substringBefore('?') == "/api/conversation/process"
+            val maximum = if (voice) VOICE_REQUEST_READ_TIMEOUT else MAX_REQUEST_READ_TIMEOUT
+            return header?.trim()?.toIntOrNull()?.coerceIn(REQUEST_READ_TIMEOUT, maximum)
+                ?: if (voice) VOICE_REQUEST_READ_TIMEOUT else REQUEST_READ_TIMEOUT
+        }
         /** The paired computers' preferences. Each AgentLink reads them once, so the clipboard service watches them for changes. */
         const val PAIRING_PREFS = "pairing"
     }
@@ -1226,6 +1318,7 @@ class TrackpadSocket(private val link: AgentLink) {
                 writer.write("Connection: Upgrade\r\n")
                 writer.write("Sec-WebSocket-Key: $secKey\r\n")
                 writer.write("Sec-WebSocket-Version: 13\r\n")
+                writer.write("X-PhoneBox-Device: ${link.deviceId}\r\n")
                 writer.write("Authorization: Bearer $token\r\n\r\n")
                 writer.flush()
 
