@@ -377,3 +377,29 @@ test('Brat keeps narrow words proportional and joins timed syllables', async ({p
   });
   expect(tokens).toEqual([{ms:100,text:'sunlight '},{ms:700,text:'falls'}]);
 });
+
+test('Brat keeps Arabic words stable through clock jitter and follows a backward seek', async ({page}) => {
+  await page.route('**/demo.js*', async route => {
+    const response = await route.fetch();
+    const answer = {status:'ok', synced:'[00:00.00]نور جميل\n[00:03.00]ليل',
+      cues:[[{ms:0,text:'نور '},{ms:1000,text:'جميل'}],[{ms:3000,text:'ليل'}]]};
+    const body = (await response.text()).replace("if (path === '/api/lyrics') {",
+      "if (path === '/api/lyrics') { return json(" + JSON.stringify(answer) + ");");
+    await route.fulfill({response,body});
+  });
+  await showPage(page,[{id:'l',type:'lyrics',x:0,y:0,w:12,h:6,options:{lookup:true,theme:'brat',wallpaperOnly:true}}]);
+  await expect(page.locator('.brat-row').first()).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const main = await import('./main.js');
+    const read = (posMs,playing=true) => {
+      main.setMediaState({...main.media,playing,posMs,ageMs:0});
+      return Array.from(document.querySelectorAll('.brat-row'),x=>x.textContent).join(' ');
+    };
+    const start = read(300);
+    const first = document.querySelector('.brat-row');
+    const second = read(1030);
+    const stable = first === document.querySelector('.brat-row');
+    return [start,second,stable,read(975),read(3500),read(200),read(1050),read(975,false)];
+  });
+  expect(result).toEqual(['نور','نور جميل',true,'نور جميل','ليل','نور','نور جميل','نور']);
+});

@@ -232,8 +232,8 @@ export const bratLyrics = {
     const measure = stage && document.createElement('canvas').getContext('2d');
     if (measure) measure.font = '400 100px Arial, Helvetica, sans-serif';
     function balancedRows(words) {
-      const widths = words.map(word => measure.measureText(word).width);
-      const space = measure.measureText(' ').width;
+      const widths = words.map(wordWidth);
+      const space = wordWidth(' ');
       const total = widths.reduce((a,b) => a+b, 0) + space*(words.length-1);
       const target = Math.sqrt(total * 108);
       // Minimise the squared difference from the desired width, including the last row.
@@ -262,6 +262,10 @@ export const bratLyrics = {
       }
       return widthCache.get(word);
     }
+    // Keep complete words intact for shaping. Mixed-direction rows still use the
+    // browser's bidi algorithm, but a pure RTL phrase can reuse its word layers.
+    const rtl = /[\u0590-\u08ff]/u;
+    const rtlOnly = /^[\u0590-\u08ff\s،؟.!…]+$/u;
     function showPhrase(phrase, reset) {
       const text = phrase.trim().toLowerCase().replace(/\s+/gu, ' ');
       if (lastPhrase === text && !reset) return;
@@ -274,8 +278,7 @@ export const bratLyrics = {
       if (!groups.length) return;
       const width = viewWidth || stage.clientWidth, height = viewHeight || stage.clientHeight;
       if (!width || !height) return;
-      // Preserve bidirectional shaping. Otherwise move existing words independently.
-      const rows = groups.map(s => /[\u0590-\u08ff]/u.test(s) ? [s] : s.split(' '));
+      const rows = groups.map(s => rtl.test(s) && !rtlOnly.test(s) ? [s] : s.split(' '));
       const gap = wordWidth(' ');
       const lengths = rows.map(row => row.reduce((n,word) => n + gap + wordWidth(word), -gap));
       const widest = Math.max(...lengths);
@@ -286,6 +289,7 @@ export const bratLyrics = {
       rows.forEach((row,i) => {
         const sx = Math.min(sy*1.12, block/lengths[i]);
         const y = rowHeight*(i+.5-rows.length/2);
+        const direction = rtlOnly.test(groups[i]) ? -1 : 1;
         let x = -lengths[i]*sx/2;
         for (const word of row) {
           let node = stage.children[index++];
@@ -296,7 +300,7 @@ export const bratLyrics = {
           }
           const span = wordWidth(word)*sx;
           if (node.textContent !== word) node.textContent = word;
-          node.style.transform = 'translate(-50%, -50%) translate('+(x+span/2)+'px,'+y+'px) scale('+sx+','+sy+')';
+          node.style.transform = 'translate(-50%, -50%) translate('+((x+span/2)*direction)+'px,'+y+'px) scale('+sx+','+sy+')';
           x += span + gap*sx;
         }
       });
@@ -342,7 +346,8 @@ export const bratLyrics = {
       if (lines.length && hasPosition()) {
         box.classList.add('timed');
         timedShown = true;
-        rows = lines.map((l) => h('div', 'ly-line' + (l.text ? '' : ' gap'), l.text || icon('music')));
+        // Wallpaper mode only draws the active phrase. No hidden song-sized DOM.
+        if (!stage) rows = lines.map((l) => h('div', 'ly-line' + (l.text ? '' : ' gap'), l.text || icon('music')));
         list.replaceChildren(...rows);
         say('');
         follow(true);
@@ -389,10 +394,18 @@ export const bratLyrics = {
         if (on && !r.classList.contains('gap')) { r.tabIndex = 0; r.setAttribute('role', 'button'); } else { r.removeAttribute('tabindex'); r.removeAttribute('role'); }
       }
     };
+    let lastPosition = -Infinity;
     const follow = (jump = false) => {
-      if (!rows.length || !media) return;
-      markSeekable();
-      const pos = (stage ? lyricPosition(media) : mediaPosMs(media)) + offsetFor(perPlayer, media.app, offset);
+      if (!media || (stage ? !timedShown : !rows.length)) return;
+      if (!stage) markSeekable();
+      let pos = (stage ? lyricPosition(media) : mediaPosMs(media)) + offsetFor(perPlayer, media.app, offset);
+      if (stage) {
+        // An older progress sample should not briefly erase a word we just
+        // revealed. Do not smooth seeks, pauses or track changes.
+        if (!jump && media.playing && !media.hold && lastPosition > pos && lastPosition - pos < 120)
+          pos = lastPosition;
+        lastPosition = pos;
+      }
       const at = lyricAt(lines, pos);
       if (stage) {
         cancelCue();
@@ -520,7 +533,7 @@ export const bratLyrics = {
         if (key && result?.status === 'error' && !loading && Date.now() > retryAt) { fetchFor(key); return; }
         // the player started or stopped reporting a position: follow the lines, or show them as a page
         if (timedShown !== null && timedShown !== hasPosition()) { paint(); return; }
-        if (kind === 'fast' || kind === 'state') follow();
+        if (kind === 'fast' || kind === 'state' || (stage && kind === 'media')) follow();
       },
     };
   },
