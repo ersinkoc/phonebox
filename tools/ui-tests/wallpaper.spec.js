@@ -301,3 +301,26 @@ test('folder upload resizes large images without changing the originals', async 
   });
   expect(result).toEqual([[5,2880,1440,true,true], true]);
 });
+
+test('wallpaper gallery shows the current and next photos and opens a keyboard preview', async ({page}) => {
+  await page.route('**/api/wallpaper?file=*', route => route.fulfill({body:PNG,contentType:'image/png'}));
+  await page.goto('/settings/#general');
+  await expect(page.locator('#save')).toBeVisible();
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = async (url, options) => url === '/api/settings/wallpaper-gallery'
+      ? Response.json({ ids:['a.png','b.png','c.png'], current:'b.png', next:'c.png', changeAt:Date.now()+300000 })
+      : original(url, options);
+    return refreshWallpaper();
+  });
+  const photos = page.locator('#wallPhotos button');
+  await expect(photos).toHaveCount(3);
+  await expect(photos.nth(1)).toHaveText('Now');
+  await expect(photos.nth(2)).toHaveText('Next');
+  await photos.nth(1).click();
+  await expect(page.locator('#wallViewer')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#wallFull')).toHaveAttribute('src', /c\.png$/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#wallViewer')).toBeHidden();
+});

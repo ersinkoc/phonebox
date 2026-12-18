@@ -713,6 +713,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
 }
+#wallPhotos { display:grid;grid-template-columns:repeat(auto-fill,minmax(114px,1fr));gap:9px;max-height:320px;overflow:auto;padding:4px }
+#wallPhotos button { position:relative;padding:0;border:0;border-radius:9px;overflow:hidden;background:#14171c;cursor:zoom-in;aspect-ratio:16/9 }
+#wallPhotos img { width:100%;height:100%;object-fit:cover;display:block }
+#wallPhotos button:is(:focus-visible,:hover,[aria-current=true]) { outline:2px solid #8fe5cb;outline-offset:2px }
+#wallPhotos span { position:absolute;bottom:4px;left:4px;background:#000c;color:white;font-size:11px;padding:2px 6px;border-radius:5px }
+#wallViewer { background:#14171c;color:white;border:1px solid #ffffff29;border-radius:14px;padding:12px;max-width:92vw }
+#wallViewer::backdrop { background:#000c }
+#wallViewer img { width: min(85vw,1100px);height:70vh;object-fit:contain;display:block }
 </style>
 </head>
 <body>
@@ -1218,7 +1226,20 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperBlur">Blur (px)</label><input type="number" min="0" max="20" data-bind="display.wallpaper.blur" data-type="int"></div>
           </div>
           <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span>
-          <span class="hint" data-i18n="s.display.wallpaperFolderHint">Choose up to 100 JPEG, PNG or WebP images. Large photos are resized automatically for upload. Your originals stay unchanged.</span></div>
+          <span class="hint" data-i18n="s.display.wallpaperFolderHint">Choose up to 100 JPEG, PNG or WebP images. Large photos are resized automatically for upload. Your originals stay unchanged.</span>
+          <div id="wallGallery" hidden style="margin-top:14px">
+            <div id="wallSummary" style="margin-bottom:8px;font-size:13px"></div>
+            <div id="wallPhotos"></div>
+          </div>
+          <dialog id="wallViewer" aria-label="Wallpaper preview">
+            <img id="wallFull" alt="Selected wallpaper">
+            <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+              <button type="button" class="btn sm" id="wallPrev">Previous</button>
+              <span id="wallPosition" style="flex:1;text-align:center"></span>
+              <button type="button" class="btn sm" id="wallNext">Next</button>
+              <button type="button" class="btn sm" id="wallClose">Close</button>
+            </div>
+          </dialog></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.orientation">Orientation</label>
           <select data-bind="display.orientation"><option value="landscape" data-i18n="s.display.orientation.landscape">Landscape</option><option value="portrait" data-i18n="s.display.orientation.portrait">Portrait</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select>
           <span class="hint" data-i18n="s.display.orientationHint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
@@ -8971,9 +8992,61 @@ async function restorePictures() {
   }
   changed();
 }
+let wallTimer;
+async function refreshWallGallery(mine) {
+  clearTimeout(wallTimer);
+  const gallery = $('wallGallery'), photos = $('wallPhotos'), viewer = $('wallViewer');
+  try {
+    const res = await fetch('/api/settings/wallpaper-gallery', {cache:'no-store'});
+    if (!res.ok) throw new Error();
+    const {ids, current, next, changeAt} = await res.json();
+    if (mine !== wallpaperRefresh) return;
+    gallery.hidden = !ids.length;
+    photos.replaceChildren();
+    if (!ids.length) { viewer.close(); return; }
+    const time = new Date(changeAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    $('wallSummary').textContent = ids.length === 1 ? '1 photo · Add more to rotate hourly' : ids.length + ' photos · Changes hourly · Next at ' + time;
+    const url = id => '/api/wallpaper?file=' + encodeURIComponent(id);
+    let index = 0;
+    function show(i) {
+      index = (i + ids.length) % ids.length;
+      $('wallFull').src = url(ids[index]);
+      $('wallPosition').textContent = (index + 1) + ' / ' + ids.length + (ids[index] === current ? ' · Now' : '');
+      if (!viewer.open) viewer.showModal();
+    }
+    $('wallPrev').onclick = () => show(index-1);
+    $('wallNext').onclick = () => show(index+1);
+    $('wallClose').onclick = () => viewer.close();
+    viewer.onkeydown = e => {
+      if (e.key === 'ArrowRight') show(index+1);
+      if (e.key === 'ArrowLeft') show(index-1);
+    };
+    ids.forEach((id,i) => {
+      const button = document.createElement('button'), img = new Image();
+      button.type = 'button';
+      img.loading = 'lazy';
+      img.alt = 'Wallpaper ' + (i+1);
+      img.src = url(id);
+      button.append(img);
+      if (id === current || id === next) {
+        const badge = document.createElement('span');
+        badge.textContent = id === current ? 'Now' : 'Next';
+        button.append(badge);
+        if (id === current) button.setAttribute('aria-current','true');
+      }
+      button.onclick = () => show(i);
+      photos.append(button);
+    });
+    if (viewer.open) show(Math.max(0, ids.findIndex(id => $('wallFull').src.endsWith(url(id)))));
+    if (ids.length > 1) wallTimer = setTimeout(refreshWallpaper, Math.max(1000, changeAt-Date.now()+200));
+  } catch {
+    if (mine === wallpaperRefresh) gallery.hidden = true;
+  }
+}
 async function refreshWallpaper() {
   const img = $('wallpaperPreview');
   const mine = ++wallpaperRefresh;
+  refreshWallGallery(mine);
   try {
     const res = await fetch('/api/wallpaper?v=' + Date.now(), { cache: 'no-store' });
     if (mine !== wallpaperRefresh) return;

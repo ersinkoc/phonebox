@@ -221,7 +221,7 @@ export const bratLyrics = {
   needs: ['state', 'fast', 'media'],
   create(box, { o, page, w }) {
     const stage = o.wallpaperOnly ? h('div', 'brat-stage') : null;
-    let phraseTimer, phraseFrame, cues = [];
+    let phraseTimer, phraseFrame, cues = [], displayedCount = -1;
     const cancelCue = () => { clearTimeout(phraseTimer); cancelAnimationFrame(phraseFrame); };
     let lastPhrase = '';
     if (stage) {
@@ -402,7 +402,10 @@ export const bratLyrics = {
           cues = bratCues(lines[at], lines[at + 1]?.ms, media.durMs, result?.cues?.[at]);
         }
         const count = lyricAt(cues, pos) + 1;
-        showPhrase(cues.slice(0, count).map(p => p.text).join(''), changed);
+        if (changed || count !== displayedCount) {
+          displayedCount = count;
+          showPhrase(cues.slice(0, count).map(p => p.text).join(''), changed);
+        }
         // Recheck the actual player clock between the panel's 250 ms updates.
         const next = cues[count]?.ms ?? lines[at + 1]?.ms;
         const delay = (next - pos) / mediaRate(media);

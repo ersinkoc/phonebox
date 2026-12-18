@@ -1878,6 +1878,16 @@ app.MapGet("/api/wallpaper", (WallpaperStore wallpaper, PagePictures pagePicture
 // tells connected phones to load the config, and with it the new revision. A page picture needs a saved page.
 app.MapPost("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
     UploadWallpaperAsync(req, cfg, wallpaper, pagePictures, page));
+app.MapGet("/api/settings/wallpaper-gallery", (WallpaperStore wallpaper, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var ids = wallpaper.FolderImages().Select(image => image.Id).ToArray();
+    var now = DateTimeOffset.UtcNow;
+    var salt = string.Join("\n", ids);
+    string? Pick(DateTimeOffset time) => ids.Length == 0 ? null : ids[WallpaperStore.FolderIndex(time, ids.Length, salt)];
+    return Results.Json(new { ids, current = Pick(now), next = Pick(now.AddHours(1)),
+        changeAt = (now.ToUnixTimeSeconds() / 3600 + 1) * 3600000 });
+});
 app.MapPost("/api/settings/wallpaper-folder", UploadWallpaperFolderAsync);
 app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
 {

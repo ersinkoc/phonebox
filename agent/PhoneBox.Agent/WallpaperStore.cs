@@ -60,7 +60,7 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
     private string? SelectedFolderFile()
     {
         var files = FolderFiles();
-        return files.Count == 0 ? null : files[FolderIndex(DateTimeOffset.UtcNow, files.Count, FolderPath)];
+        return files.Count == 0 ? null : files[FolderIndex(DateTimeOffset.UtcNow, files.Count, string.Join("\n", files.Select(path => Path.GetFileName(path))))];
     }
 
     private List<string> FolderFiles()
