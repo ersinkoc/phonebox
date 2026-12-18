@@ -400,9 +400,12 @@ export const bratLyrics = {
       if (!stage) markSeekable();
       let pos = (stage ? lyricPosition(media) : mediaPosMs(media)) + offsetFor(perPlayer, media.app, offset);
       if (stage) {
+        // Submit the next frame one 60 Hz refresh ahead of presentation.
+        // Use song milliseconds so rate changes and user offsets still apply.
+        if (media.playing && !(media.hold > performance.now())) pos += (1000 / 60) * mediaRate(media);
         // An older progress sample should not briefly erase a word we just
         // revealed. Do not smooth seeks, pauses or track changes.
-        if (!jump && media.playing && !media.hold && lastPosition > pos && lastPosition - pos < 120)
+        if (!jump && media.playing && !(media.hold > performance.now()) && lastPosition > pos && lastPosition - pos < 120)
           pos = lastPosition;
         lastPosition = pos;
       }
@@ -422,10 +425,10 @@ export const bratLyrics = {
         // Recheck the actual player clock between the panel's 250 ms updates.
         const next = cues[count]?.ms ?? lines[at + 1]?.ms;
         const delay = (next - pos) / mediaRate(media);
-        if (media.playing && !document.hidden && delay > 0 && delay <= 300) {
+        if (media.playing && !document.hidden && delay > 0 && Number.isFinite(delay)) {
           const tick = () => { phraseFrame = requestAnimationFrame(() => follow()); };
           if (delay <= 20) tick();
-          else phraseTimer = setTimeout(tick, delay - 18);
+          else phraseTimer = setTimeout(tick, Math.min(delay - 18, 1000));
         }
         return;
       }
