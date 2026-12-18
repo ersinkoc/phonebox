@@ -381,6 +381,19 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   usage answer the IDE got from its service: the credits used, the limit, the reset date and the plan's name. PhoneBox
   sends no request for it and never opens Kiro's sign-in or tokens; the other fields of that log line (account ids,
   profile ARN) are not kept. The reading is as fresh as the IDE's last check, about once an hour while it runs.
+- **DSH permission prompts** (off by default; **Settings › General › DeepSeek Harness › Ask on the phone**): the DSH
+  phone-bridge plugin posts each tool call DSH asks about to the agent on `127.0.0.1` using the port from PhoneBox's
+  `dsh-bridge.json` — the tool name, the reason DSH gives for asking, DSH's own approval id and the tool call id,
+  never the tool arguments or the session's workspace. Pointing the bundle's `phoneboxUrl` at another host sends those
+  four values there instead, so leave it empty (auto) unless you mean it. The plugin also reports its local DSH home,
+  profile, version, sessions folder, process id and its own version to the agent on load and every 30 seconds; the
+  report stays in PhoneBox's local bridge-state file and contains no prompts or replies. Set `reportRuntime` to
+  `false` in the bundle's configuration to stop these reports. The phone gets the tool and that reason and
+  answers Allow or Deny, which travels back to DSH's approval seam; that is all the card can show, so an Allow on the
+  phone approves without showing the command or file. The phone stores nothing, and the agent's log records the
+  approval id and tool name (not the reason) when a card is offered and when it is decided. The switch stops the agent
+  from offering cards, but the bundle keeps posting while it is installed and enabled — removing or disabling the
+  bundle is what stops those transfers.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,
