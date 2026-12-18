@@ -275,3 +275,29 @@ test('settings: oversized wallpaper folders never start a transfer', async ({pag
   });
   expect(requests).toBe(0);
 });
+
+test('folder upload resizes large images without changing the originals', async ({page}) => {
+  await page.goto('/settings/#general');
+  await expect(page.locator('#save')).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 3600;
+    canvas.height = 1800;
+    const png = await new Promise(resolve => canvas.toBlob(resolve));
+    const original = new File([png, new Uint8Array(5 * 1024 * 1024)], 'big.png', {type:'image/png'});
+    const fetchOriginal = window.fetch;
+    let sizes;
+    window.fetch = async (url, opts) => {
+      if (!String(url).includes('wallpaper-folder')) return fetchOriginal(url, opts);
+      const files = opts.body.getAll('files');
+      const photo = await createImageBitmap(files[0]);
+      sizes = [files.length, photo.width, photo.height, files.every(f => f.size <= 4 * 1024 * 1024),
+        files.reduce((sum,f) => sum + f.size, 0) <= 24 * 1024 * 1024];
+      photo.close();
+      return new Response('{}');
+    };
+    await sendWallpaperFolder(Array.from({length:5}, () => new File([original], 'big.png', {type:'image/png'})));
+    return [sizes, original.size > 4 * 1024 * 1024];
+  });
+  expect(result).toEqual([[5,2880,1440,true,true], true]);
+});

@@ -1218,7 +1218,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperBlur">Blur (px)</label><input type="number" min="0" max="20" data-bind="display.wallpaper.blur" data-type="int"></div>
           </div>
           <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span>
-          <span class="hint" data-i18n="s.display.wallpaperFolderHint">Folder upload: up to 100 JPEG, PNG or WEBP pictures, 24 MB total (4 MB per picture).</span></div>
+          <span class="hint" data-i18n="s.display.wallpaperFolderHint">Choose up to 100 JPEG, PNG or WebP images. Large photos are resized automatically for upload. Your originals stay unchanged.</span></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.orientation">Orientation</label>
           <select data-bind="display.orientation"><option value="landscape" data-i18n="s.display.orientation.landscape">Landscape</option><option value="portrait" data-i18n="s.display.orientation.portrait">Portrait</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select>
           <span class="hint" data-i18n="s.display.orientationHint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
@@ -9013,16 +9013,59 @@ async function sendWallpaper(method, body, type) {
   } catch (err) { toast(err.message, true); }
   refreshWallpaper();
 }
+async function fitWallpaperUpload(file, limit) {
+  const image = new Image();
+  const url = URL.createObjectURL(file);
+  const canvas = document.createElement('canvas');
+  try {
+    image.src = url;
+    await image.decode();
+    const longest = Math.max(image.naturalWidth, image.naturalHeight);
+    let scale = Math.min(1, 2880 / longest);
+    for (let attempt = 0; attempt < 10; attempt++) {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', attempt ? .84 : .92));
+      if (!blob) break;
+      if (blob.size <= limit) {
+        const ext = blob.type === 'image/webp' ? '.webp' : '.png';
+        return new File([blob], file.name.replace(/\.[^.]+$/, ext), { type: blob.type });
+      }
+      scale *= Math.min(.88, Math.sqrt(limit / blob.size) * .95);
+    }
+    throw new Error('Image encoding failed');
+  } finally {
+    URL.revokeObjectURL(url);
+    canvas.width = canvas.height = 0;
+  }
+}
+
 async function sendWallpaperFolder(files) {
   // Validate the snapshot before sending a multipart body that the server will reject.
   files = files.filter(f => /\.(jpe?g|png|webp)$/i.test(f.name));
   const mb = 1024 * 1024;
   if (!files.length) return toast("Choose a folder with JPEG, PNG or WebP images.", true);
   if (files.length > 100) return toast("Select up to 100 wallpaper images.", true);
-  const large = files.find(f => f.size > 4 * mb);
-  if (large) return toast("Each wallpaper must be 4 MB or smaller.", true);
-  if (files.reduce((n, f) => n + f.size, 0) > 24 * mb)
-    return toast("Select a smaller wallpaper folder (24 MB total maximum).", true);
+  // Split the budget between large files, keeping small originals at full quality.
+  let remaining = 24 * mb;
+  const ordered = [...files].sort((a,b) => a.size - b.size);
+  const copies = new Map();
+  for (const [i, file] of ordered.entries()) {
+    const limit = Math.min(4 * mb, Math.floor(remaining / (ordered.length - i)));
+    if (file.size <= limit) { remaining -= file.size; continue; }
+    if (!copies.size) toast('Preparing wallpaper images…');
+    try {
+      const copy = await fitWallpaperUpload(file, limit);
+      copies.set(file, copy);
+      remaining -= copy.size;
+    } catch {
+      return toast('Could not resize ' + file.name + '. Check the image and try again.', true);
+    }
+  }
+  files = files.map(file => copies.get(file) || file);
   const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
   const body = new FormData();
   for (const file of files) body.append('files', file, file.name);
