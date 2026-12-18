@@ -174,6 +174,7 @@
       // wallpaperRev: the agent sets it while a wallpaper is uploaded; the demo serves no picture, so a config that
       // sets it also needs /agent/api/wallpaper mocked (see wallpaper.spec.js)
       wallpaperRev: c.wallpaperRev ?? null,
+      wallpaperFolder: c.wallpaperFolder ?? null,
       // customFont: the agent sets it while a custom font is uploaded; the demo serves no font, so a config that
       // sets it also needs /agent/api/font mocked (see custom-font.spec.js)
       customFont: c.customFont ?? null,

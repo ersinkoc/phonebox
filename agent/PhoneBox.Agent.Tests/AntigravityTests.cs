@@ -138,6 +138,19 @@ public sealed class AntigravityTests
     }
 
     [Fact]
+    public void DisabledWindowIsNotAvailableCredit()
+    {
+        using var doc = JsonDocument.Parse("""
+            {"groups":[{"name":"Gemini Models","buckets":[
+                {"window":"weekly","remaining_fraction":0},
+                {"window":"5h","disabled":true,"remaining_fraction":1}]}]}
+            """);
+        var weekly = Assert.Single(QuotaMonitor.ParseAntigravityLimits(doc.RootElement));
+        Assert.Equal("Weekly", weekly.Label);
+        Assert.Equal(100, weekly.Percent);
+    }
+
+    [Fact]
     public async Task SupportedCliReadsOnlyTheUsageCommandWithBoundedExecution()
     {
         var calls = 0;
@@ -146,7 +159,7 @@ public sealed class AntigravityTests
             calls++;
             Assert.Equal("true", start.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
             Assert.Equal("false", start.Environment["BROWSER"]);
-            Assert.InRange(timeout.TotalSeconds, 1, 20);
+            Assert.InRange(timeout.TotalSeconds, 1, calls == 1 ? 3 : 60);
             if (calls == 1) return Task.FromResult(new ToolProcess.Result(0, "1.5.3\n", ""));
             Assert.Equal(new[] { "-p", "/usage", "--output-format", "json", "--print-timeout", "15s" }, start.ArgumentList);
             return Task.FromResult(new ToolProcess.Result(0, """

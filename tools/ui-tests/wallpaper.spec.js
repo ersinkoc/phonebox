@@ -12,7 +12,7 @@ async function show(page, config = {}) {
       ...config, display: { idleReturnSec: 0, ...(config.display || {}) } }));
   }, config);
   await page.goto('/panel/');
-  await expect(page.locator('.w-note').first()).toBeVisible();
+  await expect(page.locator(config.pages ? '.w' : '.w-note').first()).toBeVisible();
 }
 
 test('without a wallpaper there is no layer and the album glow stays', async ({ page }) => {
@@ -45,9 +45,9 @@ test('a folder wallpaper changes to another image each hour', async ({ page }) =
   ] });
   const layer = page.locator('#wallpaper');
   await expect.poll(() => layer.evaluate(el => el.style.backgroundImage)).toContain('file=');
-  const before = await layer.evaluate(el => new URL(el.style.backgroundImage.slice(5, -2)).searchParams.get('file'));
+  const before = await layer.evaluate(el => new URL(el.style.backgroundImage.slice(5, -2), location.href).searchParams.get('file'));
   await page.clock.fastForward(60 * 60 * 1000);
-  await expect.poll(() => layer.evaluate(el => new URL(el.style.backgroundImage.slice(5, -2)).searchParams.get('file'))).not.toBe(before);
+  await expect.poll(() => layer.evaluate(el => new URL(el.style.backgroundImage.slice(5, -2), location.href).searchParams.get('file'))).toBe(before === 'first.png' ? 'second.png' : 'first.png');
 });
 
 test('out-of-range darkening and blur are clamped', async ({ page }) => {
@@ -164,7 +164,7 @@ test('settings: clicking the wallpaper thumbnail opens the crop; Revert and anot
   await expect.poll(thumb).toBe('scale(1)');
 });
 
-test('settings: choosing a folder sends all its files to the folder upload endpoint', async ({ page }) => {
+test('settings: choosing a folder sends all its files to the folder upload endpoint', async ({ page }, testInfo) => {
   await page.goto('/settings/#general');
   await expect(page.locator('#save')).toBeVisible();
   await page.evaluate((b64) => {
@@ -186,10 +186,11 @@ test('settings: choosing a folder sends all its files to the folder upload endpo
   await page.locator('#wallpaperFolderUpload').click();
   const chooser = await chooserPromise;
   expect(chooser.isMultiple()).toBe(true);
-  await chooser.setFiles([
-    { name: 'one.png', mimeType: 'image/png', buffer: PNG },
-    { name: 'two.jpg', mimeType: 'image/jpeg', buffer: PNG },
-  ]);
+  const fs = require('node:fs/promises');
+  const folder = testInfo.outputPath('wallpapers');
+  await fs.mkdir(folder, { recursive: true });
+  for (const name of ['one.png', 'two.jpg']) await fs.writeFile(testInfo.outputPath('wallpapers', name), PNG);
+  await chooser.setFiles(folder);
   await expect.poll(() => page.evaluate(() => window.__folderUploads.length)).toBe(1);
   expect(await page.evaluate(() => window.__folderUploads[0])).toEqual({ method: 'POST', files: ['one.png', 'two.jpg'] });
 });
@@ -221,4 +222,56 @@ test('settings: the crop dialog frames a blurred wallpaper like the panel does',
   await page.locator('.modal-box').evaluate((n) => Promise.all(n.getAnimations().map((a) => a.finished)));
   const dialog = await box(page.locator('#picCrop img'), '#picCrop');
   panel.forEach((v, i) => expect(dialog[i]).toBeCloseTo(v, 2));
+});
+
+for (const [name, left, right, ink] of [
+  ['light', '#fff', '#fff', 'black'],
+  ['dark', '#111', '#111', 'white'],
+  ['split', '#111', '#fff', 'black'],
+]) test('wallpaper contrast on ' + name + ' backgrounds', async ({ page }) => {
+  await page.route('**/agent/api/wallpaper*', route => route.fulfill({
+    contentType:'image/svg+xml',
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="400" height="400" fill="'+left+'"/><rect x="400" width="400" height="400" fill="'+right+'"/></svg>'
+  }));
+  await show(page, { wallpaperRev: name, display: {appearance:{style:'glass'}, wallpaper:{dim: 45}},
+    pages:[{id:'p',title:'Shortcuts',widgets:[{id:'keys',type:'shortcuts',x:0,y:0,w:12,h:6,options:{}}]}],
+    shortcuts:[{id:'calc',label:'Calculator',cmd:'calc.exe'}] });
+  await expect(page.locator('body')).toHaveAttribute('data-wall-ink',ink);
+  await expect(page.locator('.k-label').first()).toHaveCSS('color',ink==='black'?'rgb(0, 0, 0)':'rgb(255, 255, 255)');
+  if(name==='split') expect(await page.evaluate(()=>document.body.style.getPropertyValue('--wall-guard'))).not.toBe('transparent');
+});
+
+test('only the five home meters have a hairline outline', async ({page}) => {
+  const stats = ['cpu','cputemp','gpu','ram','net'].map((metric,i)=>({
+    id:'home-'+metric, type:metric==='gpu'?'gpu':'stat', x:[0,2,4,8,10][i], y:4, w:i===2?4:2, h:2, options:{metric}
+  }));
+  await show(page,{display:{appearance:{style:'glass'}},pages:[
+    {id:'home',title:'Home',widgets:[{id:'clock',type:'clock',x:0,y:0,w:6,h:4,options:{}},
+      {id:'media',type:'media',x:6,y:0,w:6,h:4,options:{}},...stats]},
+    {id:'system',title:'System',widgets:stats}
+  ]});
+  await expect(page.locator('.home-meter')).toHaveCount(5);
+  const widths = await page.locator('.grid > .w').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).outlineWidth));
+  expect(widths.filter(w=>w==='1px')).toHaveLength(5);
+  await expect(page.locator('.w-media')).toHaveCSS('outline-style','none');
+  await expect(page.locator('.w-media')).not.toHaveClass(/home-meter/);
+});
+
+test('settings: oversized wallpaper folders never start a transfer', async ({page}) => {
+  await page.goto('/settings/#general');
+  await expect(page.locator('#save')).toBeVisible();
+  const requests = await page.evaluate(async () => {
+    let count=0;
+    const original=window.fetch;
+    window.fetch=(url,options)=>{
+      if(String(url).includes('wallpaper-folder')) count++;
+      return original(url,options);
+    };
+    const image={ name:'image.jpg', size:4*1024*1024 };
+    await sendWallpaperFolder(Array(7).fill(image));
+    await sendWallpaperFolder([{...image, size:image.size+1}]);
+    await sendWallpaperFolder(Array(101).fill({...image,size:10}));
+    return count;
+  });
+  expect(requests).toBe(0);
 });

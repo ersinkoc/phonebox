@@ -1,4 +1,4 @@
-import { D, api, h, haptic, icon, media, mediaPosMs, scrollBehavior, seekMedia, t } from '../main.js';
+import { D, api, h, haptic, icon, media, mediaPosMs, mediaRate, lyricPosition, scrollBehavior, seekMedia, t } from '../main.js';
 import { W } from '../registry.js';
 
 // ---------------------------------------------------------------- lyrics (LRCLIB and Lyrics.ovh, asked by the agent)
@@ -15,6 +15,38 @@ export function parseLrc(text) {
     for (const m of stamps) lines.push({ ms: Math.round((+m[1] * 60 + parseFloat(m[2].replace(':', '.'))) * 1000), text: words });
   }
   return lines.sort((a, b) => a.ms - b.ms);
+}
+
+// Line-only LRC: divide the interval by word length, reserving a beat for punctuation.
+// Cap long instrumental gaps and the outro so they don't stretch a short phrase.
+export function bratCues(line, nextMs, duration, supplied) {
+  if (!line?.text) return [];
+  const words = line.text.match(/\S+\s*/gu) || [];
+  const real = supplied?.filter(p => Number.isFinite(p.ms) && typeof p.text === 'string');
+  if (real?.length && (words.length === 1 || real.some(p => p.ms !== real[0].ms))) {
+    // Group syllable timestamps by the original word boundaries, retaining punctuation.
+    const compact = s => s.replace(/\s+/gu, "");
+    if (compact(real.map(p => p.text).join("")) === compact(line.text)) {
+      let index = 0, chars = 0, start = 0;
+      return words.map(text => {
+        while (index < real.length-1 && chars + compact(real[index].text).length <= start)
+          chars += compact(real[index++].text).length;
+        start += compact(text).length;
+        return {ms:real[index].ms, text};
+      });
+    }
+    return real;
+  }
+  const weights = words.map(w => 1 + Math.min(9, w.trim().length) * .14 + (/[.,!?;:،؟…]\s*$/u.test(w) ? .55 : 0));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const available = (nextMs ?? duration) - line.ms;
+  const span = Math.min(available > 0 ? available : Infinity, total * 390);
+  let elapsed = 0;
+  return words.map((text, i) => {
+    const ms = line.ms + Math.round(span * elapsed / total);
+    elapsed += weights[i];
+    return { ms, text };
+  });
 }
 
 /** The index of the line being sung at `ms` (the last one that has started), or -1 before the first. */
@@ -143,7 +175,7 @@ export function openLyricsView(widgetRef, options = {}) {
     }
     loading = true; result = null; lines = []; paint();
     let answer;
-    try { answer = await api(`/lyrics?widget=${encodeURIComponent(widgetRef)}`, 'GET', 20_000); }
+    try { answer = await api(`/lyrics?widget=${encodeURIComponent(widgetRef)}`, 'GET', 45_000); }
     catch (_) { answer = { status: 'error' }; }
     if (closed || gen !== requestGen || key !== track) return;
     loading = false;
@@ -189,7 +221,94 @@ export function openLyricsView(widgetRef, options = {}) {
 W.lyrics = {
   needs: ['state', 'fast', 'media'],
   create(box, { o, page, w }) {
+    const stage = o.wallpaperOnly ? h('div', 'brat-stage') : null;
+    let phraseTimer, phraseFrame, cues = [];
+    const cancelCue = () => { clearTimeout(phraseTimer); cancelAnimationFrame(phraseFrame); };
+    let lastPhrase = '';
+    if (stage) {
+      box.classList.add('wallpaper-only');
+      box.append(stage);
+    }
+    // Measure the actual glyphs. A narrow "i" should never be widened to a square.
+    const measure = stage && document.createElement('canvas').getContext('2d');
+    if (measure) measure.font = '400 100px Arial, Helvetica, sans-serif';
+    function balancedRows(words) {
+      const widths = words.map(word => measure.measureText(word).width);
+      const space = measure.measureText(' ').width;
+      const total = widths.reduce((a,b) => a+b, 0) + space*(words.length-1);
+      const target = Math.sqrt(total * 108);
+      // Minimise the squared difference from the desired width, including the last row.
+      const costs = [0], cuts = [];
+      for (let end=1; end<=words.length; end++) {
+        costs[end] = Infinity;
+        let width = 0;
+        for (let start=end-1; start>=0; start--) {
+          width += widths[start] + (start===end-1 ? 0 : space);
+          const cost = costs[start] + (width-target)**2;
+          if (cost < costs[end]) { costs[end] = cost; cuts[end] = start; }
+          if (width > target*1.65) break;
+        }
+      }
+      const groups = [];
+      for (let end=words.length; end>0; end=cuts[end])
+        groups.push(words.slice(cuts[end],end).join(' '));
+      return groups.reverse();
+    }
+    let groups = [], viewWidth = 0, viewHeight = 0;
+    const widthCache = new Map();
+    function wordWidth(word) {
+      if (!widthCache.has(word)) {
+        if (widthCache.size > 256) widthCache.clear();
+        widthCache.set(word, Math.max(1, measure.measureText(word).width - Array.from(word).length * 3.2));
+      }
+      return widthCache.get(word);
+    }
+    function showPhrase(phrase, reset) {
+      const text = phrase.trim().toLowerCase().replace(/\s+/gu, ' ');
+      if (lastPhrase === text && !reset) return;
+      if (reset || !text) stage.replaceChildren();
+      lastPhrase = text;
+      groups = text ? balancedRows(text.split(' ')) : [];
+      fitPhrase();
+    }
+    function fitPhrase() {
+      if (!groups.length) return;
+      const width = viewWidth || stage.clientWidth, height = viewHeight || stage.clientHeight;
+      if (!width || !height) return;
+      // Preserve bidirectional shaping. Otherwise move existing words independently.
+      const rows = groups.map(s => /[\u0590-\u08ff]/u.test(s) ? [s] : s.split(' '));
+      const gap = wordWidth(' ');
+      const lengths = rows.map(row => row.reduce((n,word) => n + gap + wordWidth(word), -gap));
+      const widest = Math.max(...lengths);
+      const rowHeight = Math.min(height/rows.length, width*92/(widest*.72));
+      const sy = rowHeight/96;
+      const block = Math.min(width*.98, height*1.18, widest*sy*1.08);
+      let index = 0;
+      rows.forEach((row,i) => {
+        const sx = Math.min(sy*1.12, block/lengths[i]);
+        const y = rowHeight*(i+.5-rows.length/2);
+        let x = -lengths[i]*sx/2;
+        for (const word of row) {
+          let node = stage.children[index++];
+          if (!node) {
+            node = h('div','brat-row');
+            node.dir = 'auto';
+            stage.append(node);
+          }
+          const span = wordWidth(word)*sx;
+          if (node.textContent !== word) node.textContent = word;
+          node.style.transform = 'translate(-50%, -50%) translate('+(x+span/2)+'px,'+y+'px) scale('+sx+','+sy+')';
+          x += span + gap*sx;
+        }
+      });
+      while (stage.children.length > index) stage.lastElementChild.remove();
+    }
+    const resizeStage = stage && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(([entry]) => {
+      viewWidth = entry.contentRect.width; viewHeight = entry.contentRect.height; fitPhrase();
+    }) : null;
+    if (resizeStage) resizeStage.observe(stage);
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
+    if (o.theme === 'brat') box.classList.add('brat');
     const list = h('div', 'ly-list');
     const note = h('div', 'ly-note');
     const credit = h('div', 'ly-credit');
@@ -204,6 +323,8 @@ W.lyrics = {
     const say = (text) => { note.textContent = text; note.hidden = !text; };
     const asPage = (texts) => texts.map((l) => h('div', 'ly-line' + (l.trim() ? '' : ' gap'), l.trim() || ' '));
     const paint = () => {
+      cancelCue();
+      if (stage) showPhrase("");
       rows = []; shown = -2; timedShown = null; seekable = null;
       box.classList.remove('timed', 'plain');
       credit.textContent = result?.status === 'ok' ? (result.source || 'LRCLIB') : '';
@@ -272,8 +393,27 @@ W.lyrics = {
     const follow = (jump = false) => {
       if (!rows.length || !media) return;
       markSeekable();
-      const pos = mediaPosMs(media) + offsetFor(perPlayer, media.app, offset);
+      const pos = (stage ? lyricPosition(media) : mediaPosMs(media)) + offsetFor(perPlayer, media.app, offset);
       const at = lyricAt(lines, pos);
+      if (stage) {
+        cancelCue();
+        const changed = shown !== at;
+        if (changed) {
+          shown = at;
+          cues = bratCues(lines[at], lines[at + 1]?.ms, media.durMs, result?.cues?.[at]);
+        }
+        const count = lyricAt(cues, pos) + 1;
+        showPhrase(cues.slice(0, count).map(p => p.text).join(''), changed);
+        // Recheck the actual player clock between the panel's 250 ms updates.
+        const next = cues[count]?.ms ?? lines[at + 1]?.ms;
+        const delay = (next - pos) / mediaRate(media);
+        if (media.playing && !document.hidden && delay > 0 && delay <= 300) {
+          const tick = () => { phraseFrame = requestAnimationFrame(() => follow()); };
+          if (delay <= 20) tick();
+          else phraseTimer = setTimeout(tick, delay - 18);
+        }
+        return;
+      }
       if (at === shown && !jump) return;
       shown = at;
       rows.forEach((r, i) => { r.classList.toggle('now', i === at); r.classList.toggle('past', i < at); });
@@ -281,24 +421,93 @@ W.lyrics = {
       const top = el.offsetTop - list.clientHeight / 2 + el.offsetHeight / 2;
       if (jump) list.scrollTop = top; else list.scrollTo?.({ top, behavior: scrollBehavior() });
     };
+    const saved = () => {
+      try { return JSON.parse(localStorage.getItem('pb-song-cache') || '[]'); } catch { return []; }
+    };
+    function remember(key, value) {
+      const entries = saved().filter(([id]) => id !== key);
+      if (value) entries.unshift([key, value]);
+      try { localStorage.setItem('pb-song-cache', JSON.stringify(entries.slice(0, 40))); }
+      catch { return false; }
+      return true;
+    }
+    if (o.theme === 'brat') {
+      const colors = {
+        Brat: ['#8ace00', '#0b1100'], Midnight: ['#0c1017', '#fff'],
+        Paper: ['#fff5dc', '#211e18'], Rose: ['#ffb4ca', '#250917'],
+        Wallpaper: ['#080a1099', '#fff'],
+      };
+      function background(name) {
+        const [paper, ink] = colors[name] || colors.Brat;
+        box.style.setProperty('--paper', paper);
+        box.style.setProperty('--ink', ink);
+      }
+      background('Brat');
+      try { background(localStorage.getItem('pb-lyrics-bg')); } catch {}
+      const menu = h('button', 'ly-options', '•••');
+      menu.setAttribute('aria-label', 'Lyrics background and text');
+      menu.onclick = () => {
+        const key = track;
+        const editor = h('div', 'ly-editor');
+        const action = (label, fn) => {
+          const b = h('button', '', label);
+          b.onclick = fn;
+          editor.append(b);
+        };
+        if (!stage) for (const name of Object.keys(colors)) action(name, () => {
+          background(name);
+          try { localStorage.setItem('pb-lyrics-bg', name); } catch {}
+          editor.remove();
+        });
+        if (key) {
+          const input = h('textarea');
+          input.placeholder = 'Paste lyrics or timed LRC for this song';
+          input.maxLength = 64000;
+          if (result?.source === 'Local') input.value = result.synced || result.plain;
+          editor.append(input);
+          action('Save lyrics', () => {
+            const text = input.value.trim();
+            if (!text || key !== track) { input.placeholder = 'Select the song and paste lyrics first'; return; }
+            const custom = { status: 'ok', source: 'Local', plain: text, synced: parseLrc(text).length ? text : null };
+            if (!remember(key, custom)) { input.setCustomValidity('Storage full'); input.reportValidity(); return; }
+            requestGen++; loading = false; result = custom; lines = parseLrc(text); paint(); editor.remove();
+          });
+          action('Retry online', () => { if (key === track) { remember(key, null); fetchFor(key); } editor.remove(); });
+        }
+        action('Close', () => editor.remove());
+        box.append(editor);
+      };
+      box.append(menu);
+      if (stage) {
+        menu.hidden = true;
+        box.addEventListener("dblclick", () => { if (!box.querySelector(".ly-editor")) menu.click(); });
+      }
+    }
     const fetchFor = async (key) => {
       // only the newest request counts: after A → B → A, the first request for A must not overwrite the second's answer
       const gen = ++requestGen;
       // each widget keeps to its own option, even when another one on the page has the lookup on
       if (o.lookup !== true) { loading = false; result = { status: 'off' }; lines = []; paint(); return; }
+      const cached = saved().find(([id]) => id === key)?.[1];
+      if (cached?.status === "ok" && (!stage || cached.source === "Local" || cached.cues)) {
+        result = cached; lines = cached.synced ? parseLrc(cached.synced) : []; loading = false; paint(); return;
+      }
       loading = true; result = null; lines = []; paint();
       let answer;
-      try { answer = await api(`/lyrics?${wq}`, 'GET', 20_000); }
+      try { answer = await api(`/lyrics?${wq}`, 'GET', 45_000); }
       catch (_) { answer = { status: 'error' }; }
       if (gen !== requestGen || key !== track) return; // a newer request (or another song) is under way
       loading = false;
       result = answer && typeof answer === 'object' ? answer : { status: 'error' };
+      if (result.status === "ok" && (result.synced || result.plain)) remember(key, result);
+      if (cached?.status === 'ok' && ['error', 'notfound'].includes(result.status)) result = cached;
       if (result.status === 'error') retryAt = Date.now() + 30_000;
       lines = result.synced ? parseLrc(result.synced) : [];
       paint();
     };
     paint(); // nothing playing yet: the idle note until the first update brings a track
     return {
+      destroy() { cancelCue(); resizeStage?.disconnect(); requestGen++; },
       update(kind) {
         const key = trackKey(media);
         if (key !== track) {

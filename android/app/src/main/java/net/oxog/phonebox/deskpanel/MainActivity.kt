@@ -884,8 +884,10 @@ class MainActivity : Activity(), SensorEventListener {
         } catch (_: Throwable) {}
     }
 
+    private var usbMic: UsbMic? = null
     override fun onResume() {
         super.onResume()
+        if (Build.VERSION.SDK_INT == 29) usbMic = UsbMic(this).also { it.start() }
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true
@@ -924,6 +926,8 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     override fun onPause() {
+        usbMic?.stop()
+        usbMic = null
         // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
         // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
         synchronized(torch) {

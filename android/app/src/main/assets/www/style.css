@@ -2898,3 +2898,50 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .cb-row:focus-visible { outline: 2px solid var(--accent, #4c8dff); outline-offset: 1px; }
 .cb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .cb-row small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+
+/* One surface per action. The shelves and the full-page panels have no frames. */
+.w.w-shortcuts:has(.shortcut-dashboard), .w .shortcut-shelf, .w.w-hadash,
+.w.card.w-lyrics.brat {
+  border: 0 !important; box-shadow: none !important; background: transparent !important;
+  padding: 0; border-radius: 0 !important;
+}
+.w.w-hadash::before, .w.brat::before { display: none; }
+.shortcut-action-grid { grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); }
+.shortcut-dashboard .shortcut-shelf { padding: 0 6px; }
+.shortcut-dashboard .key { box-shadow: none !important; }
+.w.card.w-lyrics.brat {
+  position: relative; color: var(--ink); font-family: Arial,sans-serif; text-align: center;
+  background: var(--paper) !important; --text: var(--ink); --muted: var(--ink);
+}
+.brat .w-title, .brat.plain .ly-note { display: none; }
+.brat .ly-list { padding-inline: 7%; }
+.brat:not(.plain):not(.timed) .ly-list { flex: 0; }
+.brat .ly-note { margin: auto; color: inherit; }
+.brat .ly-line { color: inherit; opacity: .56; font-weight: 400; letter-spacing: -.035em; transform-origin: center; }
+.brat .ly-line.now, .brat.plain .ly-line { color: inherit; opacity: 1; }
+.brat .ly-line.now { font-weight: 700; }
+.brat .ly-credit { position:absolute; bottom:3px; right:8px; opacity:.65; color:inherit; }
+.ly-options { position:absolute; top:4px; right:6px; color:inherit; border:0; background:transparent; font-size:24px; width:44px; height:40px; z-index:2; }
+.ly-editor { position:absolute; inset:0; z-index:3; background:#14171c; color:white; padding:16px; overflow:auto; text-align:left; }
+.ly-editor button { padding:10px 12px; margin:3px; border:0; background:#323942; color:white; border-radius:8px; }
+.ly-editor textarea { display:block; width:100%; min-height:90px; margin:12px 0; padding:10px; color:white; background:#20242b; border:1px solid #535961; }
+/* Lyrics float over the existing wallpaper, without a tile or playbar. */
+body.lyrics-only #dots, body.lyrics-only #controls,
+.w.wallpaper-only .ly-credit, .w.wallpaper-only .ly-options,
+.w.wallpaper-only.timed .ly-list { display:none !important; }
+.w.card.w-lyrics.brat.wallpaper-only {
+  background:none !important; color:#fff; --ink:#fff;
+  text-shadow: 0 2px 9px #0009; overflow:hidden;
+}
+.brat-stage { position:absolute; inset:6% 3%; pointer-events:none; }
+.brat-row {
+  position:absolute; left:50%; top:50%; width:max-content; white-space:pre;
+  font:400 100px/1 Arial, Helvetica, sans-serif; letter-spacing:-.032em;
+  transform-origin:center;
+  text-shadow:0 1px 3px var(--wall-edge,#0006);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .brat-row { transition:transform 145ms cubic-bezier(.22,.8,.28,1); animation:brat-enter 85ms ease-out; }
+  @keyframes brat-enter { from { opacity:.48; } to { opacity:1; } }
+}
+.wallpaper-only.plain .ly-line { font:400 clamp(22px, 9cqh, 48px)/1.15 Arial,sans-serif; text-transform:lowercase; }

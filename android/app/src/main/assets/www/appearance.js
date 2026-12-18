@@ -9,7 +9,7 @@
     seamless: { radius: 0, gap: 0, padding: 12, border: true, shadow: false },
     // border and shadow stay unset: the glass surface draws its own rim and depth (appearance.css), and resolve()
     // drops a border or shadow inherited from an earlier layer
-    glass: { radius: 20, gap: 10, padding: 12 },
+    glass: { radius: 20, gap: 15, padding: 14 },
   });
   const fonts = Object.freeze({
     default: '',

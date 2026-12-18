@@ -184,6 +184,25 @@ public sealed class LyricsServiceTests : IDisposable
         Assert.Equal(2, lrclib.Asked.Count);
     }
 
+    [Theory]
+    [InlineData(true, "LyricsPlus")]
+    [InlineData(false, "Better Lyrics")]
+    public async Task ExtraProvidersSkipEmptyOrInvalidResponses(bool plus, string source)
+    {
+        var config = Config("lyrics");
+        config.Get().Pages[0].Widgets[0].Options!["extraProviders"] = JsonSerializer.SerializeToElement(true);
+        var handler = new Lrclib(req => req.RequestUri!.Host switch
+        {
+            "lyricsplus.binimum.org" when plus => Json("""{"lyrics":[{"time":1250,"text":"Example"}]}"""),
+            "lyricsplus.binimum.org" => Json("invalid"),
+            "api.betterlyrics.org" => Json("""{"ttml":"<tt><p begin='0:01.250'><span>Example</span></p></tt>"}"""),
+            _ => Json("[]")
+        });
+        using var lyrics = new LyricsService(config, NullLogger<LyricsService>.Instance, handler);
+        var found = await Ask(lyrics, Track("Song", "Artist"));
+        Assert.Equal(source, found.Source);
+        Assert.Equal("[00:01.25]Example", found.Synced);
+    }
     [Fact]
     public async Task LyricsOvhFollowsAnLrclibMissAndIsAttributedAndCached()
     {

@@ -126,3 +126,75 @@ body .w .deck-vertical .deck-slider::-webkit-slider-runnable-track {
 body .w .deck-vertical .deck-slider::-webkit-slider-thumb { margin: 0 0 0 -6px; }
 
 body.no-shadows .w[data-widget-shadow] { box-shadow: none !important; }
+
+/* Keep the wallpaper visible through Glass widgets and their nested surfaces. */
+body:not([data-theme="white"]) .page.has-glass {
+  --text: #fff; --muted: #e6e6e6; --dim: #ccc; --card: transparent;
+  --accent: #fff; --info: #fff; --up: #ddd; --ping: #ddd;
+  text-shadow: 0 1px 4px #000b;
+}
+body:not([data-theme="white"]):not(.has-wallpaper) .page.has-glass::before {
+  background: radial-gradient(ellipse at top left, #242424, #090909);
+}
+.page.has-glass .w.card[data-widget-surface="glass"]:not(.w-image, .w-note, .w-discord-bar),
+.page.has-glass .w[data-widget-surface="glass"] :is(.proc,.q-card) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.page.has-glass .w.card[data-widget-surface="glass"]::before { content: none !important; }
+.page.has-glass .w[data-widget-surface="glass"] .key {
+  background: rgba(255,255,255,.045);
+  border-color: transparent;
+  box-shadow: none;
+}
+.page.has-glass .w[data-widget-surface="glass"] .key:active { background: #ffffff26; }
+
+/* Wallpaper contrast is independent of the user's chosen accent and album art. */
+body[data-wall-ink="white"] { --wall-fg:#fff; --wall-edge:#0009; --wall-line:#ffffff42; }
+body[data-wall-ink="black"] { --wall-fg:#000; --wall-edge:#ffffff80; --wall-line:#0004; }
+body[data-wall-ink] #wallpaper::after {
+  background-image:linear-gradient(var(--wall-guard),var(--wall-guard));
+}
+body[data-wall-ink] .page.has-glass,
+body[data-wall-ink] .page.has-glass .w[data-widget-surface="glass"] {
+  --text:var(--wall-fg); --muted:var(--wall-fg); --dim:var(--wall-fg);
+  --accent:var(--wall-fg); --line:var(--wall-line); --ink:var(--wall-fg);
+  color:var(--wall-fg); text-shadow:0 1px 3px var(--wall-edge);
+}
+body[data-wall-ink] .page.has-glass :is(.k-label,.k-icon,.w-title,.m-title,.m-artist,.m-app,.m-lyrics,.m-controls button:not(.play),.shortcut-rail-nav,.ly-note,.brat-row,.ly-line,.proc,.s-label,.vol-val) {
+  color:var(--wall-fg);
+}
+body[data-wall-ink] #dots:not(.pagebar) { color:var(--wall-fg); --accent:var(--wall-fg); }
+body[data-wall-ink] #dots .dot i { background:var(--wall-fg); opacity:.44; }
+body[data-wall-ink] #dots .dot i.on { opacity:1; }
+body[data-wall-ink] .page.has-glass :focus-visible { outline:2px solid var(--wall-fg); outline-offset:2px; }
+.page.has-glass .shortcut-dashboard { gap:clamp(12px,4vh,22px); }
+.page.has-glass :is(.shortcut-apps-rail,.shortcut-action-grid) { gap:12px; }
+.page.has-glass .key { gap:clamp(6px,2vh,12px); }
+.page.has-glass .key .k-label { font-size:clamp(12px,3.6cqmin,15px); }
+.page.has-glass .shortcut-rail-nav { min-width:40px; min-height:40px; }
+@media (max-height:340px) {
+  .page.has-glass .shortcut-dashboard { gap:8px; }
+  .page.has-glass .key { gap:4px; }
+}
+body[data-wall-ink="black"] .page.has-glass .ic.play { background:#000; color:#fff; }
+body[data-wall-ink="white"] .page.has-glass .ic.play { background:#fff; color:#000; }
+body[data-wall-ink] #dots:not(.pagebar) .dot { width:clamp(12px,calc((100vw - 104px) / var(--n,8)),30px); height:28px; }
+@container (min-width:320px) and (min-height:160px) {
+  .page.has-glass .m-controls, .page.has-glass .m-text { gap:8px; }
+  .page.has-glass .m-app { gap:9px; }
+  .page.has-glass .m-lyrics { width:38px; height:38px; }
+}
+
+/* Inset outline leaves the small charts and their grid dimensions untouched. */
+.page .grid .w.home-meter:not(:focus-visible) {
+  outline: 1px solid var(--wall-line, rgba(255,255,255,.23));
+  outline-offset: -1px;
+}
+body[data-wall-ink] .page .home-meter :is(.t-label,.s-label) {
+  color:color-mix(in srgb, var(--c,var(--wall-fg)) 64%, var(--wall-fg));
+}
+body[data-wall-ink="black"] .page .home-meter :is(.t-label,.s-label) {
+  color:color-mix(in srgb, var(--c,#000) 36%, black);
+}

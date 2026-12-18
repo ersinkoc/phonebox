@@ -288,16 +288,25 @@ public sealed class PhoneMic : BackgroundService
     {
         var source = ScrcpyAudio.MicSources.Contains(c.Source) ? c.Source : "mic-camcorder";
         SetState("connecting", _problem);
-        await EnsureServer(adb, serial, c, ct);
+        var nativeMic = (await AdbReverse.Adb(adb, $"-s {serial} shell getprop ro.build.version.sdk", ct)).Trim() == "29";
+        if (nativeMic && Muted)
+        {
+            SetState("muted");
+            while (Muted && _cfg.Get().PhoneMic.Enabled && _adb?.DeviceList.FirstOrDefault() == serial)
+                await Task.Delay(150, ct);
+            return MinLiveMs;
+        }
+        if (!nativeMic) await EnsureServer(adb, serial, c, ct);
 
         var scid = RandomNumberGenerator.GetInt32(0, int.MaxValue);
         var port = UsbLink.FreeLoopbackPort();
-        await AdbReverse.Adb(adb, $"-s {serial} forward tcp:{port} localabstract:{ScrcpyAudio.SocketName(scid)}", ct);
+        await AdbReverse.Adb(adb, $"-s {serial} forward tcp:{port} localabstract:{(nativeMic ? "phonebox.usbmic.v1" : ScrcpyAudio.SocketName(scid))}", ct);
         Process? server = null;
         var started = Environment.TickCount64;
         try
         {
-            server = StartServer(adb, serial, scid, source);
+            if (nativeMic) source = "Android 10 AudioRecord";
+            if (!nativeMic) server = StartServer(adb, serial, scid, source);
             using var socket = await Connect(port, server, ct);
             using var stream = new NetworkStream(socket, ownsSocket: false);
             var meta = new byte[ScrcpyAudio.MetaLength];
@@ -319,6 +328,7 @@ public sealed class PhoneMic : BackgroundService
             var checkedAt = Environment.TickCount64;
             while (!ct.IsCancellationRequested)
             {
+                if (nativeMic && Muted) break;
                 if (Environment.TickCount64 - checkedAt >= ConfigCheckMs)
                 {
                     checkedAt = Environment.TickCount64;
@@ -401,14 +411,14 @@ public sealed class PhoneMic : BackgroundService
     /// adb accepts a forward at once and closes it when nothing listens on the phone yet, so a connection counts only
     /// once the server's dummy byte arrives.
     /// </summary>
-    private static async Task<Socket> Connect(int port, Process server, CancellationToken ct)
+    private static async Task<Socket> Connect(int port, Process? server, CancellationToken ct)
     {
         var deadline = Environment.TickCount64 + 8000;
         var one = new byte[1];
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            if (server.HasExited) throw new IOException("the phone's scrcpy server exited before accepting");
+            if (server?.HasExited == true) throw new IOException("the phone's scrcpy server exited before accepting");
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
             try
             {
@@ -419,7 +429,7 @@ public sealed class PhoneMic : BackgroundService
             }
             catch (Exception ex) when (ex is SocketException or OperationCanceledException && !ct.IsCancellationRequested) { }
             socket.Dispose();
-            if (Environment.TickCount64 > deadline) throw new IOException("the phone's scrcpy server did not answer");
+            if (Environment.TickCount64 > deadline) throw new IOException(server is null ? "Open PhoneBox on Android 10 and allow microphone access" : "the phone's scrcpy server did not answer");
             await Task.Delay(100, ct);
         }
     }

@@ -1320,6 +1320,13 @@ export function mediaFrom(prev, m) {
 // D.state.media stays the agent's own reading: the whole of D.state is handed to Custom HTML widgets, and the phone's song must
 // not reach their scripts. The widgets read the merged song from `media` (below), which is only for the panel's own code.
 let agentMedia = null;   // what the agent said last
+export function lyricPosition(m, now = performance.now()) {
+  // Keep local seeks and play/pause, but skip the 300 ms progress-bar dead band.
+  if (!agentMedia || !m || m.phone || !sameSong(m,agentMedia) || m.hold > now ||
+      m.playHold > now || m.playing !== agentMedia.playing || now-agentAt > 5000)
+    return mediaPosMs(m, now);
+  return mediaPosMs({...agentMedia, at:agentAt}, now);
+}
 let agentAt = 0;         // when that was true (its age counted in), so it can be counted on without taking it for a new reading
 let phoneMedia = null;   // what the phone plays (the app's media object, with phone: true), or null
 let phoneAt = 0;         // when it arrived: its position was true then, and is counted on from there
@@ -2383,6 +2390,8 @@ export function buildLayout() {
       const at = layout.at(w);
       if (!at) continue;
       const box = h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
+      if (p.id === "home" && ["home-cpu", "home-cputemp", "home-gpu", "home-ram", "home-net"].includes(w.id))
+        box.classList.add("home-meter");
       const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
       box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       grid.appendChild(box);
@@ -3268,6 +3277,7 @@ function showPageBar() {
   pageBarTimer = setTimeout(close, 5000);
 }
 export function applyPageBar() {
+  document.body.classList.toggle("lyrics-only", !!pages[curPage]?.widgets?.some(w => w.type === "lyrics" && w.options?.wallpaperOnly));
   const mode = pageBarMode();
   let side = pageBarSide(), edge = controlsSide();
   if (isShortcutDashboard(pages[curPage])) {
@@ -4025,6 +4035,67 @@ function scheduleWallpaperHour() {
 // The picture is loaded first and drawn only once it arrived. A load that fails (the phone started before its Wi-Fi
 // reached the computer) is tried again, later each time, instead of leaving the panel black until the picture
 // changes: the config the panel starts from is the same one, so nothing else would ask again (#1266).
+// Sample only the visible crop and only on picture, crop, dim or viewport changes.
+let wallpaperImage = null, sampledView = '';
+function sendWallpaperInk(frame) {
+  if (!frame.src || !frame.closest('.w-hadash')) return;
+  const origin = new URL(frame.src, location.href).origin;
+  if (origin !== 'null') frame.contentWindow?.postMessage({
+    type: 'phonebox-wallpaper-ink', ink: document.body.dataset.wallInk || 'white'
+  }, origin);
+}
+document.addEventListener('load', event => {
+  if (event.target instanceof HTMLIFrameElement) sendWallpaperInk(event.target);
+}, true);
+function updateWallpaperInk() {
+  const el = document.getElementById('wallpaper');
+  const img = wallpaperImage;
+  const body = document.body;
+  const light = body.dataset.theme === 'white';
+  const view = [wallpaperRev, innerWidth, innerHeight, light, el?.style.cssText].join('|');
+  if (view === sampledView) return;
+  sampledView = view;
+  let ink = '', guard = 'transparent';
+  if (el && img) {
+    const prop = name => parseFloat(el.style.getPropertyValue('--wp-' + name));
+    const dim = light ? Math.max(.6, prop('dim')) : prop('dim');
+    const [cx, cy] = el.style.getPropertyValue('--wp-crop').split(' ').map(v => parseFloat(v) / 100);
+    const bleed = 2 * prop('blur');
+    const scale = prop('zoom') * Math.max((innerWidth + 2*bleed) / img.naturalWidth, (innerHeight + 2*bleed) / img.naturalHeight);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 48; canvas.height = 32;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const sw = innerWidth/scale, sh = innerHeight/scale;
+      ctx.drawImage(img, (img.naturalWidth-(innerWidth+2*bleed)/scale)*cx+bleed/scale,
+        (img.naturalHeight-(innerHeight+2*bleed)/scale)*cy+bleed/scale, sw, sh, 0, 0, 48, 32);
+      const pixels = ctx.getImageData(0, 0, 48, 32).data;
+      const linear = v => v <= .04045 ? v / 12.92 : ((v+.055)/1.055) ** 2.4;
+      const levels = [];
+      for (let i=0; i<pixels.length; i+=4) {
+        const channel = n => linear((pixels[i+n]/255 * pixels[i+3]/255)*(1-dim) + (light ? dim : 0));
+        levels.push(.2126*channel(0) + .7152*channel(1) + .0722*channel(2));
+      }
+      levels.sort((a,b) => a-b);
+      // Choose the higher contrast of black and white. Protect outlying highlights
+      // or shadows on busy images with one neutral layer behind the entire panel.
+      const darkText = levels[levels.length >> 1] > .179;
+      ink = darkText ? 'black' : 'white';
+      if (darkText && levels[0] < .175) guard = 'rgba(255,255,255,.46)';
+      if (!darkText && levels[levels.length-1] > .183) {
+        const alpha = light ? .54 : Math.max(0, 1 - .46/(1-dim));
+        guard = 'rgba(0,0,0,' + alpha + ')';
+      }
+    } catch {
+      ink = light ? 'black' : 'white';
+      if (!light) guard = 'rgba(0,0,0,.54)';
+    }
+  }
+  body.style.setProperty('--wall-guard', guard);
+  if (ink) body.dataset.wallInk = ink; else delete body.dataset.wallInk;
+  document.querySelectorAll('.w-hadash iframe').forEach(sendWallpaperInk);
+}
+window.addEventListener('resize', updateWallpaperInk);
 function loadWallpaper(selection) {
   if (selection.key !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
   wallpaperWant = selection.key;
@@ -4040,6 +4111,8 @@ function loadWallpaper(selection) {
     if (!el) return;
     el.style.backgroundImage = `url("${url}")`;
     wallpaperRev = selection.key;
+    wallpaperImage = img;
+    updateWallpaperInk();
   };
   img.onerror = () => {
     if (wallpaperWant !== selection.key) return;
@@ -4053,7 +4126,7 @@ function applyWallpaper(w = {}) {
   const rev = selection?.key ?? null;
   let el = document.getElementById('wallpaper');
   document.body.classList.toggle('has-wallpaper', rev != null);
-  if (rev == null) { el?.remove(); wallpaperRev = wallpaperWant = null; clearTimeout(wallpaperRetry); clearTimeout(wallpaperHour); wallpaperHour = wallpaperWait = 0; return; }
+  if (rev == null) { el?.remove(); wallpaperImage = null; updateWallpaperInk(); wallpaperRev = wallpaperWant = null; clearTimeout(wallpaperRetry); clearTimeout(wallpaperHour); wallpaperHour = wallpaperWait = 0; return; }
   if (!el) {
     el = document.createElement('div');
     el.id = 'wallpaper';
@@ -4067,6 +4140,7 @@ function applyWallpaper(w = {}) {
   el.style.setProperty('--wp-crop', `${crop.x}% ${crop.y}%`);
   el.style.setProperty('--wp-zoom', String(crop.zoom));
   if (rev === wallpaperRev) {
+    updateWallpaperInk();
     // back to the picture on screen while another was loading: that load is no longer wanted
     if (wallpaperWant != null) { wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; }
   } else if (rev !== wallpaperWant) loadWallpaper(selection);

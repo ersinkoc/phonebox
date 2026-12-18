@@ -414,14 +414,14 @@ public sealed partial class QuotaMonitor
         ToolProcess.Result result;
         if (run is null)
         {
-            var usageRun = await RunAntigravityUsageProcessAsync(usageStart, TimeSpan.FromSeconds(20), ct);
+            var usageRun = await RunAntigravityUsageProcessAsync(usageStart, TimeSpan.FromSeconds(60), ct);
             if (usageRun.AuthRequired || usageRun.Result is null)
                 return new AntigravityCliRead(AntigravityCliOutcome.AuthRequired, null);
             result = usageRun.Result;
         }
         else
         {
-            result = await run(usageStart, TimeSpan.FromSeconds(20), ct);
+            result = await run(usageStart, TimeSpan.FromSeconds(60), ct);
             if (IsAntigravityAuthPrompt(result.Output) || IsAntigravityAuthPrompt(result.Error, allowJson: true))
                 return new AntigravityCliRead(AntigravityCliOutcome.AuthRequired, null);
         }
@@ -635,6 +635,8 @@ public sealed partial class QuotaMonitor
 
             foreach (var b in buckets.EnumerateArray())
             {
+                // agy reports a full fraction for a disabled window, even when the weekly quota is exhausted.
+                if (AntigravityProp(b, "disabled").ValueKind == JsonValueKind.True) continue;
                 var bucketId = Str(b, "bucketId") ?? Str(b, "id") ?? "";
                 var window = Str(b, "window") ?? "";
                 var is5h = window == "5h" || bucketId.Contains("5h", StringComparison.OrdinalIgnoreCase);

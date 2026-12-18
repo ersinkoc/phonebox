@@ -304,6 +304,10 @@ W.media = {
           ref: `${p.id}/${w.id}`, options: w.options || {},
         })))[0];
       haptic();
+      if (permission?.options.wallpaperOnly) {
+        const destination = resolvePage(permission.ref.split("/")[0]);
+        if (destination >= 0) { goPage(destination); return; }
+      }
       openLyricsView(permission?.ref || null, permission?.options || {});
     });
     // the card follows the finger, slides out on release and the next player's card slides in from the other side

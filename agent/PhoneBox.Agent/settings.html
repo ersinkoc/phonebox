@@ -5105,6 +5105,8 @@ function customIconField(s) {
     preview.style.visibility = 'hidden';
     preview.removeAttribute('src');
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+    const uploads = await deckUploadsKnown();
+    if (mine !== refreshSeq || uploads?.get(s.id) === false) return;
     try {
       const res = await fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true&v=${Date.now()}`);
       if (!res.ok || mine !== refreshSeq) return;
@@ -6483,6 +6485,15 @@ async function sendWallpaper(method, body, type) {
   refreshWallpaper();
 }
 async function sendWallpaperFolder(files) {
+  // Validate the snapshot before sending a multipart body that the server will reject.
+  files = files.filter(f => /\.(jpe?g|png|webp)$/i.test(f.name));
+  const mb = 1024 * 1024;
+  if (!files.length) return toast("Choose a folder with JPEG, PNG or WebP images.", true);
+  if (files.length > 100) return toast("Select up to 100 wallpaper images.", true);
+  const large = files.find(f => f.size > 4 * mb);
+  if (large) return toast("Each wallpaper must be 4 MB or smaller.", true);
+  if (files.reduce((n, f) => n + f.size, 0) > 24 * mb)
+    return toast("Select a smaller wallpaper folder (24 MB total maximum).", true);
   const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
   const body = new FormData();
   for (const file of files) body.append('files', file, file.name);
@@ -6495,7 +6506,7 @@ async function sendWallpaperFolder(files) {
     if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
     setCrop(cfg?.display?.wallpaper, { ...CROP_DEFAULT });
     toast(t('s.display.wallpaperSaved'));
-  } catch (err) { toast(err.message, true); }
+  } catch (err) { toast(err instanceof TypeError ? "Wallpaper upload interrupted. Check the PhoneBox connection and select the folder again." : err.message, true); }
   refreshWallpaper();
 }
 // the wallpaper is behind every page: its frame has the shape of the panel as the phone holds it (Orientation), not of

@@ -8,7 +8,8 @@ namespace PhoneBox.Agent;
 /// <param name="Status">ok, notfound, idle (nothing playing), off (the asking widget's lookup is turned off) or error.</param>
 /// <param name="Synced">LRC text ("[mm:ss.xx] line") when a provider has timed lyrics; the phone follows the position with it.</param>
 public sealed record LyricsResult(string Status, string? Title = null, string? Artist = null, string? Synced = null,
-    string? Plain = null, bool Instrumental = false, string? Source = null);
+    string? Plain = null, bool Instrumental = false, string? Source = null, IReadOnlyList<LyricCue[]>? Cues = null);
+public sealed record LyricCue(long Ms, string Text);
 
 /// <summary>
 /// Lyrics from LRCLIB (https://lrclib.net), followed by Lyrics.ovh (https://api.lyrics.ovh) when LRCLIB has no usable
@@ -84,8 +85,9 @@ public sealed partial class LyricsService : IDisposable
         }
         var (title, artist) = CleanQuery(media.Title, rawArtist);
         if (title.Length == 0) return new LyricsResult("idle");
+        var extended = PanelWidgets.Find(_config.Get(), deviceId, widget, "lyrics")?.Bool("extraProviders") == true;
         var seconds = media.DurMs > 0 ? (int)Math.Round(media.DurMs / 1000.0) : 0;
-        var key = KeyOf(title, artist, album, seconds, combined);
+        var key = KeyOf(title, artist, album, seconds, combined, extended);
         Task<LyricsResult> task;
         lock (_gate)
         {
@@ -97,7 +99,7 @@ public sealed partial class LyricsService : IDisposable
             // its answer cached (LookUp caches before it completes), and that answer has expired since: start a new one.
             if (!_pending.TryGetValue(key, out var running) || running.IsCompleted)
             {
-                running = Task.Run(() => LookUp(title, artist, album, seconds, combined));
+                running = Task.Run(() => LookUp(title, artist, album, seconds, combined, extended));
                 _pending[key] = running;
                 // forgotten once it is done (only this lookup: a newer one for the same song stays)
                 _ = running.ContinueWith(done =>
@@ -113,8 +115,11 @@ public sealed partial class LyricsService : IDisposable
         return result with { Title = title, Artist = artist };
     }
 
-    private async Task<LyricsResult> LookUp(string title, string artist, string album, int seconds, string? combined = null)
+    private async Task<LyricsResult> LookUp(string title, string artist, string album, int seconds, string? combined, bool extended)
     {
+        // The Brat display prefers genuine word timestamps over a line-only match.
+        if (extended && artist.Length > 0 && await AdditionalLyrics(title, artist, album, seconds, true) is { } words)
+            return Remember(title, artist, album, seconds, words, 6 * 3600_000L, combined, extended);
         var lrclibFailed = false;
         var lrclibBackoff = PausedFor();
         LyricsResult? result = null;
@@ -124,11 +129,11 @@ public sealed partial class LyricsService : IDisposable
             try
             {
                 result = await Fetch(title, artist, album, seconds, combined);
-                if (result.Status == "off") return Remember(title, artist, album, seconds, result, 0, combined);
+                if (result.Status == "off") return Remember(title, artist, album, seconds, result, 0, combined, extended);
                 if (result.Status == "ok")
                 {
                     lock (_gate) _failures = 0;
-                    return Remember(title, artist, album, seconds, result with { Source = "LRCLIB" }, 6 * 3600_000L, combined);
+                    return Remember(title, artist, album, seconds, result with { Source = "LRCLIB" }, 6 * 3600_000L, combined, extended);
                 }
                 lock (_gate) _failures = 0;
             }
@@ -155,7 +160,9 @@ public sealed partial class LyricsService : IDisposable
             }
         }
 
-        if (result?.Status == "off") return Remember(title, artist, album, seconds, result, 0, combined);
+        if (result?.Status == "off") return Remember(title, artist, album, seconds, result, 0, combined, extended);
+        if (extended && artist.Length > 0 && await AdditionalLyrics(title, artist, album, seconds, false) is { } timed)
+            return Remember(title, artist, album, seconds, timed, 6 * 3600_000L, combined, extended);
         var lyricsOvhBackoff = LyricsOvhPausedFor();
         var lyricsOvhFailed = false;
         if (artist.Length > 0)
@@ -168,7 +175,7 @@ public sealed partial class LyricsService : IDisposable
                     if (await FetchLyricsOvh(title, artist) is { } alternative)
                     {
                         lock (_gate) { _lyricsOvhFailures = 0; _lyricsOvhQuietUntil = 0; }
-                        return Remember(title, artist, album, seconds, alternative, 6 * 3600_000L, combined);
+                        return Remember(title, artist, album, seconds, alternative, 6 * 3600_000L, combined, extended);
                     }
                     lock (_gate) { _lyricsOvhFailures = 0; _lyricsOvhQuietUntil = 0; }
                 }
@@ -190,7 +197,7 @@ public sealed partial class LyricsService : IDisposable
         var failed = lrclibFailed || lyricsOvhFailed;
         result = new LyricsResult(failed ? "error" : "notfound");
         var keep = failed ? Math.Max(lrclibBackoff, lyricsOvhBackoff) : 30 * 60_000L;
-        return Remember(title, artist, album, seconds, result, keep, combined);
+        return Remember(title, artist, album, seconds, result, keep, combined, extended);
     }
 
     private async Task<LyricsResult?> FetchLyricsOvh(string title, string artist)
@@ -249,12 +256,12 @@ public sealed partial class LyricsService : IDisposable
     /// whenever lyrics are asked for (and here), so memory holds only answers that would still be used.
     /// </summary>
     // the whole artist field (when it was split) belongs to the key: it is one more search, so a lookup without it is another
-    private static string KeyOf(string title, string artist, string album, int seconds, string? combined) =>
-        string.Join('\n', artist, title, album, seconds, combined ?? "").ToLowerInvariant();
+    private static string KeyOf(string title, string artist, string album, int seconds, string? combined, bool extended) =>
+        string.Join('\n', artist, title, album, seconds, extended, combined ?? "").ToLowerInvariant();
 
-    private LyricsResult Remember(string title, string artist, string album, int seconds, LyricsResult result, long keep, string? combined = null)
+    private LyricsResult Remember(string title, string artist, string album, int seconds, LyricsResult result, long keep, string? combined, bool extended)
     {
-        var key = KeyOf(title, artist, album, seconds, combined);
+        var key = KeyOf(title, artist, album, seconds, combined, extended);
         lock (_gate)
         {
             var now = _clock();
@@ -403,7 +410,7 @@ public sealed partial class LyricsService : IDisposable
         return results.EnumerateArray()
             .Where(e => e.ValueKind == JsonValueKind.Object)
             .Select(e => (Entry: e, Result: FromEntry(e), Off: e.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? Math.Abs(d.GetDouble() - seconds) : 999))
-            .Where(x => x.Result is not null && (seconds <= 0 || x.Off <= 5))
+            .Where(x => x.Result is not null && (seconds <= 0 || x.Off <= 5 || (Same(x.Entry) == 3 && x.Off <= 10)))
             .OrderByDescending(x => Same(x.Entry))
             .ThenByDescending(x => x.Result!.Synced is not null)
             .ThenBy(x => seconds > 0 ? x.Off : 0)
