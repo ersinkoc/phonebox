@@ -9,6 +9,8 @@ public sealed class ControlDeckConfig
     public string ListenDevice { get; set; } = "";
     public bool AllowPower { get; set; }
     public bool AllowOnlineRadioLogos { get; set; }
+    /// <summary>Output device IDs hidden from the shared Control Deck device list. Inputs are unaffected.</summary>
+    public List<string> HiddenOutputs { get; set; } = [];
     /// <summary>
     /// Linux level meters (parec), off by default: reading what an output or application plays makes KDE Plasma's tray
     /// say the agent is using the microphone, so the user turns them on knowingly. Off, nothing starts parec. Windows

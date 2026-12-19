@@ -68,6 +68,8 @@ output port. Missing integrations display their setup state. See the [setup and 
 
 In **Application mixer**, turn on **Let the phone choose each app's output**, then tap an app's current output to choose another. The row follows the outputs the app is actually using.
 
+To hide outputs from the shared device list used by audio widgets, open **Settings → General → Control Deck** on the computer and untick them under **Audio outputs shown in PhoneBox**, then save. Hidden outputs can be turned back on there, even if temporarily disconnected. This changes the widgets' device list, not the operating system's devices or existing audio routes; emergency mute still acts on all outputs.
+
 ## Pages & templates
 
 Every page is a 12 × 6 grid. Start a page from one of the 36 templates (or from scratch) and change anything.

@@ -52,6 +52,35 @@ public sealed class ControlDeckCommandTests
     }
 
     [Fact]
+    public async Task HiddenOutputsAreOmittedFromSharedWidgetStateButInputsRemain()
+    {
+        using var f = new Fixture("""{"hiddenOutputs":["headset","disconnected"]}""");
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(await f.Deck.Snapshot(default));
+        var devices = json.GetProperty("audio").GetProperty("Devices").EnumerateArray()
+            .Select(x => x.GetProperty("Id").GetString()!).ToArray();
+        Assert.Equal(["speaker", "mic"], devices);
+        Assert.Equal(3, f.Native.Audio().Devices.Count); // the system and the settings picker retain the full list
+    }
+
+    [Fact]
+    public async Task NoHiddenOutputsPreservesAllDevices()
+    {
+        using var f = new Fixture();
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(await f.Deck.Snapshot(default));
+        Assert.Equal(3, json.GetProperty("audio").GetProperty("Devices").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task HidingAllOutputsDoesNotHideTheMicrophone()
+    {
+        using var f = new Fixture("""{"hiddenOutputs":["speaker","headset"]}""");
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(await f.Deck.Snapshot(default));
+        var devices = json.GetProperty("audio").GetProperty("Devices").EnumerateArray().ToArray();
+        Assert.Equal("mic", Assert.Single(devices).GetProperty("Id").GetString());
+        Assert.False(Lan.AllowedOverLan("/api/controls/output-devices"));
+    }
+
+    [Fact]
     public async Task MixerRoutesOnlyFromAnOptedInWidgetOnTheRequestingPhonesEnabledPages()
     {
         using var f = new Fixture(configFields: """

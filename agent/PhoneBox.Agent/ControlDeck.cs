@@ -142,7 +142,14 @@ public sealed partial class ControlDeck : BackgroundService
         if (wantLevels) _native.WantLevels();
         // the switch is off (or no page shows meters): what a phone asked for before stops now, not after IdleMs
         else if (!LevelsAllowed()) _native.DropLevels();
-        return ByApplication(Audio());
+        return FilterOutputs(ByApplication(Audio()), _config.Get().Controls.HiddenOutputs);
+    }
+
+    internal static DeckAudio FilterOutputs(DeckAudio audio, IReadOnlyCollection<string>? hidden)
+    {
+        if (hidden is not { Count: > 0 }) return audio;
+        var excluded = new HashSet<string>(hidden, StringComparer.Ordinal);
+        return audio with { Devices = audio.Devices.Where(d => d.Direction != "output" || !excluded.Contains(d.Id)).ToArray() };
     }
 
     /// <summary>The application streams as the phone sees them: one per application ("application:&lt;key&gt;"), with
@@ -202,9 +209,19 @@ public sealed partial class ControlDeck : BackgroundService
     /// typed <c>bool?</c> would answer 400 to <c>levels=1</c>, and the whole deck with it): "true" or "1" asks for
     /// levels, anything else does not.
     /// </summary>
-    internal static void MapState(IEndpointRouteBuilder app) =>
+    internal static void MapState(IEndpointRouteBuilder app)
+    {
         app.MapGet("/api/controls/state", async (string? levels, ControlDeck deck, CancellationToken ct) =>
             Results.Json(await deck.Snapshot(ct, WantsLevels(levels))));
+        // Desktop settings needs the unfiltered list so hidden devices can be made visible again. This endpoint is not
+        // on the LAN/phone allow-list and does not start audio meters.
+        app.MapGet("/api/controls/output-devices", (ControlDeck deck) =>
+        {
+            var audio = deck.Audio();
+            return audio.Available ? Results.Json(audio.Devices.Where(d => d.Direction == "output"))
+                : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        });
+    }
 
     /// <summary>
     /// GET /api/controls/levels: only the ids and peaks the controls state already sends (no names, no paths), for the
