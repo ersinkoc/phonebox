@@ -1055,7 +1055,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
   position: relative; min-width: 0; min-height: 0; width: 100%; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   border-radius: 16px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--k) 22%, transparent), rgba(255, 255, 255, .03));
+  /* Solid tint avoids Mali-G76 libGLES_mali.so SIGSEGV in glCopyTexSubImage2D triggered by angled linear-gradient on .key. */
+  background: color-mix(in srgb, var(--k) 22%, transparent);
   border: 1px solid color-mix(in srgb, var(--k) 35%, transparent);
   transition: transform .1s, filter .2s; overflow: hidden;
 }
@@ -1068,7 +1069,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
   .key:not(.toggle):not(.k-cover) { isolation: isolate; }
   .key:not(.toggle):not(.k-cover)::before {
     content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; border-radius: inherit;
-    border: 1px solid var(--k); background: linear-gradient(160deg, var(--k), transparent); opacity: .3;
+    border: 1px solid var(--k); background: var(--k); opacity: .3;
   }
   .key.toggle, .key.k-cover { border: 1px solid rgba(255, 255, 255, .14); }
   .key.toggle:not(.k-cover) { background: rgba(255, 255, 255, .05); }
