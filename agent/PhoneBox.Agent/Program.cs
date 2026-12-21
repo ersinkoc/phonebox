@@ -1872,6 +1872,9 @@ app.MapGet("/api/work/history", (string? window, long? beforeMs, string? beforeI
 // "Show the conversation on the phone" setting is on; only a session the monitor currently sees.
 app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigStore cfg, SessionMonitor sessions, CancellationToken ct) =>
 {
+    // an Antigravity conversation: live messages and tool-call steps from its local transcript.jsonl
+    if (id.StartsWith("antigravity:", StringComparison.Ordinal))
+        return Results.Json(AntigravityChat.ForPhone(cfg.Get().Antigravity.Sessions, id));
     // a Kiro session: its own log and its own switch (Settings › Kiro › "Show the conversation on the phone")
     if (id.StartsWith("kiro:", StringComparison.Ordinal))
         return Results.Json(KiroTranscript.ForPhone(cfg.Get().Kiro.ShareConversation, sessions.Snapshot(), id, sessions.KiroSessionDir));
@@ -1892,6 +1895,17 @@ app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigSt
     // a native extra-folder session is read from its own folder (ForPhone prefers claudeDir), so the WSL check doesn't apply
     usable |= claudeDir is not null;
     return Results.Json(ClaudeTranscript.ForPhone(cfg.Get().Claude.ShareConversation, usable ? rows : [], id, home, claudeDir));
+});
+
+app.MapPost("/api/work/prompt", async (HttpRequest req, CancellationToken ct) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    AntigravityChat.PromptRequest? body;
+    try { body = await req.ReadFromJsonAsync<AntigravityChat.PromptRequest>(ct); }
+    catch (JsonException) { return Results.BadRequest(new { error = "Invalid request." }); }
+    if (body is null) return Results.BadRequest(new { error = "Empty request." });
+    var (status, result) = await AntigravityChat.SendPromptAsync(body, ct);
+    return Results.Json(result, statusCode: status);
 });
 
 // Codex uses the same PermissionRequest decision contract, through ~/.codex/hooks.json.

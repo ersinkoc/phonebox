@@ -1,3 +1,4 @@
+import { createVoiceControls } from '../voice-input.js';
 import { goPage, isShortcutDashboard, resolvePage, $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, releaseArt, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
@@ -1410,7 +1411,98 @@ W.sessions = {
     // green, which is also the colour a fresh span would carry — a comparison against the DOM would skip that write.
     let painted = null;
     const sum = h('span', 'w-sum');
-    const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
+    const composeBtn = h('button', 'agent-new-btn', '+ Prompt');
+    composeBtn.type = 'button';
+    const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum, composeBtn);
+    const sendAgentPrompt = async (payload) => {
+      const r = await fetch(API + '/work/prompt', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { ...PANEL_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not send prompt.');
+      return d;
+    };
+    const buildComposer = (opts = {}) => {
+      const fixedAgent = opts.agent || null;
+      const sessionId = opts.sessionId || null;
+      let chosenAgent = fixedAgent || 'antigravity';
+      const wrap = h('div', 'agent-compose');
+      const status = h('div', 'agent-compose-status');
+      const ta = document.createElement('textarea');
+      ta.className = 'agent-compose-input';
+      ta.rows = opts.rows || 2;
+      ta.dir = 'auto';
+      ta.placeholder = opts.placeholder || 'Write or speak a prompt (English / عربي)…';
+      const voice = createVoiceControls(ta, (msg) => { status.textContent = msg; });
+      const sendBtn = h('button', 'agent-compose-send', opts.sendLabel || 'Send');
+      sendBtn.type = 'button';
+      if (!fixedAgent) {
+        const tabs = h('div', 'agent-compose-agents', [
+          ['antigravity', 'Antigravity'],
+          ['claude', 'Claude'],
+        ].map(([id, label]) => {
+          const b = h('button', 'agent-pill', label);
+          b.type = 'button';
+          b.dataset.agent = id;
+          b.setAttribute('aria-pressed', String(id === chosenAgent));
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            chosenAgent = id;
+            for (const x of tabs.children) x.setAttribute('aria-pressed', String(x.dataset.agent === chosenAgent));
+          });
+          return b;
+        }));
+        wrap.append(tabs);
+      }
+      const row = h('div', 'agent-compose-row', voice.el, sendBtn);
+      wrap.append(ta, row, status);
+      const doSend = async () => {
+        const text = ta.value.trim();
+        if (!text) { status.textContent = 'Enter or speak a prompt first.'; ta.focus(); return; }
+        voice.stop();
+        sendBtn.disabled = true;
+        status.textContent = 'Sending to ' + (chosenAgent === 'claude' ? 'Claude' : 'Antigravity') + '…';
+        try {
+          const res = await sendAgentPrompt({ agent: chosenAgent, prompt: text, sessionId });
+          ta.value = '';
+          status.textContent = chosenAgent === 'claude' ? 'Sent to Claude.' : 'Started! Opening live progress…';
+          toast(chosenAgent === 'claude' ? 'Prompt sent to Claude' : 'Prompt sent to Antigravity', 'ok');
+          if (opts.onSent) opts.onSent(res, chosenAgent);
+        } catch (e) {
+          status.textContent = e.message || 'Failed to send prompt.';
+        } finally {
+          sendBtn.disabled = false;
+        }
+      };
+      sendBtn.addEventListener('click', (e) => { e.stopPropagation(); doSend(); });
+      ta.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doSend(); }
+      });
+      for (const ev of ['pointerdown', 'touchstart', 'click']) wrap.addEventListener(ev, (e) => e.stopPropagation());
+      return { el: wrap, stop: voice.stop, focus: () => ta.focus() };
+    };
+    const inlineComposer = buildComposer({
+      onSent: (res, ag) => {
+        inlineWrap.hidden = true;
+        composeBtn.setAttribute('aria-expanded', 'false');
+        if (ag === 'antigravity' && res.id) {
+          openDetails({ id: res.id, tool: 'antigravity', project: 'Antigravity', title: 'New Antigravity chat', status: 'busy', since: Date.now() });
+        }
+      },
+    });
+    const inlineWrap = h('div', 'agent-compose-wrap', inlineComposer.el);
+    inlineWrap.hidden = true;
+    composeBtn.setAttribute('aria-expanded', 'false');
+    composeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      haptic();
+      inlineWrap.hidden = !inlineWrap.hidden;
+      composeBtn.setAttribute('aria-expanded', String(!inlineWrap.hidden));
+      if (!inlineWrap.hidden) inlineComposer.focus();
+      else inlineComposer.stop();
+    });
     // Grid (the default): as many sessions side by side as fit; List: one per row, with room for the whole title (#1147)
     const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
     // Edition filter, between the headline and the list (Step 3). The agent names the editions
@@ -1437,7 +1529,7 @@ W.sessions = {
       for (const b of wbFilter.children) b.setAttribute('aria-pressed', String(b.dataset.edition === edition));
     };
     paintEditions();
-    box.append(head, wbFilter, list);
+    box.append(head, inlineWrap, wbFilter, list);
     box.style.setProperty('--c', '#d97757');
 
     // WorkBuddy history fold-out: the time the user was away. Lives on its own path, keeps its own store,
@@ -1623,15 +1715,21 @@ W.sessions = {
       const refreshLabels = () => { for (const [el, st] of labels) el.textContent = stepAge(st); };
       const toolName = (n) => n.startsWith('mcp__') ? n.slice(5).replace(/__/g, ' › ') : n;
       const clip = (text, n) => text.length > n ? text.slice(0, n) + '…' : text;
-      const assistantLabel = () => s.tool === 'kiro' ? 'Kiro' : s.tool === 'opencode' ? 'OpenCode' : 'Claude';
-      const offNote = () => s.tool === 'kiro'
+      const assistantLabel = () => s.tool === 'antigravity' ? 'Antigravity' : s.tool === 'kiro' ? 'Kiro' : s.tool === 'opencode' ? 'OpenCode' : 'Claude';
+      const offNote = () => s.tool === 'antigravity'
+        ? tp('Enable Antigravity sessions in Settings to view conversations.')
+        : s.tool === 'kiro'
         ? tp('The conversation is off. Turn it on in Settings › General › Kiro sessions › Show the conversation on the phone.')
         : s.tool === 'opencode'
           ? tp('The conversation is off. Turn it on in Settings › General › OpenCode › Show the conversation on the phone.')
           : tp('The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.');
-      const message = (m, full) => h('div', 'conv-msg ' + m.role,
-        h('span', 'conv-who', m.role === 'user' ? tp('You') : assistantLabel()),
-        h('div', full ? 'conv-text' : 'conv-text clamp', full ? m.text : clip(m.text, 500)));
+      const message = (m, full) => {
+        const body = h('div', full ? 'conv-text' : 'conv-text clamp', full ? m.text : clip(m.text, 500));
+        body.setAttribute('dir', 'auto');
+        return h('div', 'conv-msg ' + m.role,
+          h('span', 'conv-who', m.role === 'user' ? tp('You') : assistantLabel()),
+          body);
+      };
       const render = () => {
         const prevList = box.querySelector('.conv-list');
         // a list read to its end follows the chat as new messages come in; one scrolled back stays where it is (#460)
@@ -1814,8 +1912,9 @@ W.sessions = {
       close.setAttribute('aria-label', tp('Close session details'));
       let stopConversation = () => {};
       let stopUsage = () => {}; // the usage block's frame follower, stopped with the panel
+      let stopVoice = () => {};
       const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
-      const dismiss = () => { stopConversation(); stopUsage(); backdrop.remove(); document.removeEventListener('keydown', onKey); if (openDetail && openDetail.dismiss === dismiss) openDetail = null; };
+      const dismiss = () => { stopConversation(); stopUsage(); stopVoice(); backdrop.remove(); document.removeEventListener('keydown', onKey); if (openDetail && openDetail.dismiss === dismiss) openDetail = null; };
       close.addEventListener('click', dismiss);
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
       panel.append(h('div', 'session-panel-head', h('span', null, toolIcon(s.tool) + ' ' + toolTitle(s.tool)), close), title);
@@ -1863,7 +1962,23 @@ W.sessions = {
         panel.append(list);
       }
       if (s.tool === 'kiro' && s.credits != null) panel.append(h('p', 'session-note', tp('Credits are for this session; the plan\'s usage is on the AI quotas widget.')));
-      if (s.tool === 'claude' || s.tool === 'kiro' || s.tool === 'opencode') stopConversation = conversationSection(panel, s);
+      if (s.tool === 'claude' || s.tool === 'kiro' || s.tool === 'opencode' || s.tool === 'antigravity') stopConversation = conversationSection(panel, s);
+      if (s.tool === 'claude' || s.tool === 'antigravity') {
+        const replyComp = buildComposer({
+          agent: s.tool,
+          sessionId: s.tool === 'claude' ? s.id : null,
+          rows: 2,
+          placeholder: s.tool === 'claude' ? 'Send follow-up to Claude (EN / عربي)…' : 'Start a new Antigravity prompt (EN / عربي)…',
+          sendLabel: s.tool === 'claude' ? 'Send' : 'New chat',
+          onSent: (res, ag) => {
+            if (ag === 'antigravity' && res.id) {
+              openDetails({ id: res.id, tool: 'antigravity', project: 'Antigravity', title: 'New Antigravity chat', status: 'busy', since: Date.now() });
+            }
+          },
+        });
+        stopVoice = replyComp.stop;
+        panel.append(replyComp.el);
+      }
       backdrop.append(panel);
       document.body.append(backdrop);
       close.focus();

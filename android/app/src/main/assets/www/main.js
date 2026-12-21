@@ -6,6 +6,7 @@ import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { startBrowserPanel } from './browser.js';
+import { createVoiceControls } from './voice-input.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
 import { batteryReminder } from './battery-reminder.js';
@@ -3055,6 +3056,10 @@ function sendCustomAnswer() {
 }
 $('apCustomSend').addEventListener('click', sendCustomAnswer);
 $('apCustomText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendCustomAnswer(); } });
+if ($('apCustom') && $('apCustomText')) {
+  const apVoice = createVoiceControls($('apCustomText'), (msg) => { if (msg) toast(msg, 'ok'); });
+  $('apCustom').insertBefore(apVoice.el, $('apCustomSend'));
+}
 
 export function handleEvent(e) {
   if (PREVIEW && (e.kind === 'goto' || e.kind === 'back' || e.kind === 'reload')) return; // the editor picks the page

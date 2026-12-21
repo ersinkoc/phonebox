@@ -1,0 +1,364 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace PhoneBox.Agent;
+
+/// <summary>
+/// Reads recent messages and live tool-call progress from an Antigravity conversation's transcript.jsonl,
+/// and sends new prompts from the phone/PWA to Antigravity (via ConversationService) or Claude Code CLI.
+/// </summary>
+public static partial class AntigravityChat
+{
+    private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private const int TailBytes = 4 * 1024 * 1024;
+    private const int MaxMessages = 30;
+    private const int MaxSteps = 12;
+    private const int MaxTextChars = 4000;
+
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private static readonly HttpClient LoopbackTlsHttp = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        ServerCertificateCustomValidationCallback = static (msg, _, _, _) =>
+            msg.RequestUri?.Host is "127.0.0.1" or "localhost" or "::1"
+    })
+    { Timeout = TimeSpan.FromSeconds(12) };
+
+    private sealed record CacheEntry(long Length, DateTime Written, ConversationView View, DateTime Used);
+    private static readonly ConcurrentDictionary<string, CacheEntry> Cache = new();
+
+    [GeneratedRegex("^[A-Za-z0-9-]{8,64}$")]
+    private static partial Regex ConvIdPattern();
+
+    [GeneratedRegex("<USER_REQUEST>\\s*(.*?)\\s*</USER_REQUEST>", RegexOptions.Singleline)]
+    private static partial Regex UserRequestTag();
+
+    public static string? FindTranscript(string convId, string? homeDir = null)
+    {
+        if (!ConvIdPattern().IsMatch(convId)) return null;
+        var root = homeDir ?? Home;
+        string[] candidates =
+        [
+            Path.Combine(root, ".gemini", "antigravity", "brain", convId, ".system_generated", "logs", "transcript.jsonl"),
+            Path.Combine(root, ".gemini", "antigravity-cli", "brain", convId, ".system_generated", "logs", "transcript.jsonl"),
+        ];
+        foreach (var path in candidates)
+            if (File.Exists(path)) return path;
+        return null;
+    }
+
+    public static object ForPhone(bool enabled, string id, string? homeDir = null)
+    {
+        if (!enabled) return new { enabled = false };
+        if (!id.StartsWith("antigravity:", StringComparison.Ordinal))
+            return new { enabled = true, messages = Array.Empty<ConversationMessage>(), steps = Array.Empty<ConversationStep>() };
+        var convId = id["antigravity:".Length..];
+        var file = FindTranscript(convId, homeDir);
+        var view = file is null ? new ConversationView([], []) : ReadTranscript(file);
+        return new { enabled = true, messages = view.Messages, steps = view.Steps };
+    }
+
+    public static ConversationView ReadTranscript(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists) return new([], []);
+            if (Cache.TryGetValue(path, out var hit) && hit.Length == info.Length && hit.Written == info.LastWriteTimeUtc)
+            {
+                Cache[path] = hit with { Used = DateTime.UtcNow };
+                return hit.View;
+            }
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var length = fs.Length;
+            var start = Math.Max(0, length - TailBytes);
+            fs.Seek(start, SeekOrigin.Begin);
+            var buf = new byte[length - start];
+            var read = 0;
+            while (read < buf.Length)
+            {
+                var n = fs.Read(buf, read, buf.Length - read);
+                if (n <= 0) break;
+                read += n;
+            }
+            var lines = Encoding.UTF8.GetString(buf, 0, read).Split('\n');
+            var view = ParseTranscript(start > 0 ? lines.Skip(1) : lines);
+            Cache[path] = new CacheEntry(length, info.LastWriteTimeUtc, view, DateTime.UtcNow);
+            if (Cache.Count > 10)
+            {
+                foreach (var old in Cache.OrderBy(k => k.Value.Used).Take(Cache.Count - 8).Select(k => k.Key).ToArray())
+                    Cache.TryRemove(old, out _);
+            }
+            return view;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new([], []);
+        }
+    }
+
+    internal static ConversationView ParseTranscript(IEnumerable<string> lines)
+    {
+        var messages = new List<ConversationMessage>();
+        var steps = new List<ConversationStep>();
+
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line[0] != '{') continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                var type = root.TryGetProperty("type", out var t) ? t.GetString() : null;
+                var status = root.TryGetProperty("status", out var st) ? st.GetString() : null;
+                var at = ParseTimeMs(root.TryGetProperty("created_at", out var ca) ? ca.GetString() : null);
+
+                if (type == "USER_INPUT")
+                {
+                    var source = root.TryGetProperty("source", out var src) ? src.GetString() : null;
+                    if (source is not (null or "USER_EXPLICIT")) continue;
+                    var content = root.TryGetProperty("content", out var c) ? c.GetString() : null;
+                    var text = ExtractUserPrompt(content);
+                    if (!string.IsNullOrWhiteSpace(text))
+                        messages.Add(new ConversationMessage("user", Clip(text, MaxTextChars), at));
+                }
+                else if (type == "PLANNER_RESPONSE")
+                {
+                    var content = root.TryGetProperty("content", out var c) ? c.GetString()?.Trim() : null;
+                    if (!string.IsNullOrWhiteSpace(content))
+                        messages.Add(new ConversationMessage("assistant", Clip(content, MaxTextChars), at));
+
+                    if (root.TryGetProperty("tool_calls", out var tcs) && tcs.ValueKind == JsonValueKind.Array)
+                    {
+                        var running = !string.Equals(status, "DONE", StringComparison.OrdinalIgnoreCase);
+                        foreach (var tc in tcs.EnumerateArray())
+                        {
+                            var name = tc.TryGetProperty("name", out var nm) ? nm.GetString() : null;
+                            if (string.IsNullOrWhiteSpace(name)) continue;
+                            var detail = ExtractToolDetail(tc);
+                            steps.Add(new ConversationStep(name, detail, at, running));
+                        }
+                    }
+                }
+            }
+            catch (JsonException) { }
+        }
+
+        if (messages.Count > MaxMessages) messages.RemoveRange(0, messages.Count - MaxMessages);
+        if (steps.Count > MaxSteps) steps.RemoveRange(0, steps.Count - MaxSteps);
+        return new ConversationView(messages, steps);
+    }
+
+    private static string ExtractUserPrompt(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return "";
+        var match = UserRequestTag().Match(content);
+        if (match.Success) return match.Groups[1].Value.Trim();
+        if (content.Contains("<SYSTEM_MESSAGE>", StringComparison.Ordinal)) return "";
+        return content.Trim();
+    }
+
+    private static string? ExtractToolDetail(JsonElement tc)
+    {
+        if (!tc.TryGetProperty("args", out var args) || args.ValueKind != JsonValueKind.Object) return null;
+        foreach (var key in new[] { "toolSummary", "focus", "Description", "query", "Path", "Url" })
+        {
+            if (args.TryGetProperty(key, out var val) && val.ValueKind == JsonValueKind.String)
+            {
+                var s = Unquote(val.GetString());
+                if (string.IsNullOrWhiteSpace(s)) continue;
+                if (key == "Path")
+                {
+                    var name = Path.GetFileName(s);
+                    return string.IsNullOrWhiteSpace(name) ? Clip(s, 80) : Clip(name, 80);
+                }
+                return Clip(s, 90);
+            }
+        }
+        return null;
+    }
+
+    private static string Unquote(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        s = s.Trim();
+        if (s.Length >= 2 && s[0] == '"' && s[^1] == '"')
+        {
+            try { return JsonSerializer.Deserialize<string>(s) ?? s[1..^1]; }
+            catch (JsonException) { return s[1..^1]; }
+        }
+        return s;
+    }
+
+    private static long ParseTimeMs(string? iso) =>
+        DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto)
+            ? dto.ToUnixTimeMilliseconds()
+            : 0;
+
+    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+
+    public sealed record PromptRequest(string? Agent, string? Prompt, string? SessionId, string? Title, string? Model);
+
+    public static async Task<(int Status, object Body)> SendPromptAsync(PromptRequest req, CancellationToken ct)
+    {
+        var prompt = req.Prompt?.Trim() ?? "";
+        if (prompt.Length == 0) return (400, new { error = "Enter a prompt first." });
+        if (prompt.Length > 8000) return (400, new { error = "Prompt is too long (max 8000 characters)." });
+
+        var agent = (req.Agent ?? "antigravity").Trim().ToLowerInvariant();
+        if (agent == "antigravity")
+            return await SendToAntigravityAsync(prompt, req.Title, req.Model, ct);
+        if (agent == "claude")
+            return SendToClaude(prompt, req.SessionId);
+
+        return (400, new { error = "Unsupported agent. Choose Antigravity or Claude." });
+    }
+
+    private static async Task<(int Status, object Body)> SendToAntigravityAsync(string prompt, string? title, string? model, CancellationToken ct)
+    {
+        var endpoints = QuotaMonitor.FindAntigravityEndpoints().Distinct().Take(8).ToArray();
+        if (endpoints.Length == 0)
+            return (503, new { error = "Antigravity is not running on this PC." });
+
+        QuotaMonitor.AntigravityEndpoint? active = null;
+        string? projectId = null;
+
+        foreach (var ep in endpoints)
+        {
+            var listDoc = await CallConversationServiceAsync(ep, "ListConversations", new { pageSize = 5 }, ct);
+            if (listDoc is null) continue;
+            using (listDoc)
+            {
+                active = ep;
+                if (listDoc.RootElement.TryGetProperty("conversations", out var convs) && convs.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var c in convs.EnumerateArray())
+                    {
+                        if (c.TryGetProperty("metadata", out var md) && md.TryGetProperty("projectId", out var pid) && pid.GetString() is { Length: > 0 } found)
+                        {
+                            projectId = found;
+                            break;
+                        }
+                    }
+                }
+                break;
+            }
+        }
+
+        if (active is null)
+            return (503, new { error = "Could not connect to Antigravity on this PC." });
+
+        var safeModel = model?.Trim().ToLowerInvariant() is "flash_lite" or "flash" or "pro" ? model.Trim().ToLowerInvariant() : "flash";
+        var payload = new Dictionary<string, object?>
+        {
+            ["model"] = safeModel,
+            ["prompt"] = new[] { new { text = prompt } },
+        };
+        if (!string.IsNullOrWhiteSpace(projectId)) payload["projectId"] = projectId;
+        if (!string.IsNullOrWhiteSpace(title)) payload["title"] = Clip(title.Trim(), 80);
+
+        using var created = await CallConversationServiceAsync(active.Value, "CreateConversation", payload, ct);
+        if (created is null)
+            return (502, new { error = "Antigravity did not accept the prompt." });
+
+        var convId = created.RootElement.TryGetProperty("conversation", out var conv) && conv.TryGetProperty("id", out var idEl)
+            ? idEl.GetString()
+            : null;
+        if (string.IsNullOrWhiteSpace(convId))
+            return (502, new { error = "Antigravity created no conversation id." });
+
+        return (200, new
+        {
+            ok = true,
+            agent = "antigravity",
+            id = "antigravity:" + convId,
+            conversationId = convId,
+        });
+    }
+
+    private static async Task<JsonDocument?> CallConversationServiceAsync(QuotaMonitor.AntigravityEndpoint ep, string method, object body, CancellationToken ct)
+    {
+        var host = ep.Host.Contains(':') && !ep.Host.StartsWith('[') ? $"[{ep.Host}]" : ep.Host;
+        var url = $"{ep.Scheme}://{host}:{ep.Port}/product.v1.ConversationService/{method}";
+        var client = string.Equals(ep.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? LoopbackTlsHttp : Http;
+        try
+        {
+            using var msg = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json")
+            };
+            msg.Headers.TryAddWithoutValidation("Connect-Protocol-Version", "1");
+            if (!string.IsNullOrEmpty(ep.CsrfToken))
+                msg.Headers.TryAddWithoutValidation("x-antigravity-csrf-token", ep.CsrfToken);
+            using var resp = await client.SendAsync(msg, ct);
+            if (!resp.IsSuccessStatusCode) return null;
+            var text = await resp.Content.ReadAsStringAsync(ct);
+            return JsonDocument.Parse(text);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static (int Status, object Body) SendToClaude(string prompt, string? sessionId)
+    {
+        var exe = FindClaudeCli();
+        if (exe is null)
+            return (503, new { error = "Claude Code CLI was not found on this PC." });
+
+        var psi = new ProcessStartInfo(exe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = Home,
+        };
+        psi.ArgumentList.Add("-p");
+        psi.ArgumentList.Add(prompt);
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            var bare = sessionId.StartsWith("claude:", StringComparison.Ordinal) ? sessionId["claude:".Length..] : sessionId;
+            if (ConvIdPattern().IsMatch(bare))
+            {
+                psi.ArgumentList.Add("--resume");
+                psi.ArgumentList.Add(bare);
+            }
+        }
+        try
+        {
+            var proc = Process.Start(psi);
+            if (proc is null) return (500, new { error = "Could not start Claude Code." });
+            _ = Task.Run(async () =>
+            {
+                try { await proc.WaitForExitAsync(); } catch { }
+                finally { proc.Dispose(); }
+            });
+            return (200, new { ok = true, agent = "claude", started = true, sessionId });
+        }
+        catch (Exception ex)
+        {
+            return (500, new { error = "Could not start Claude Code: " + ex.Message });
+        }
+    }
+
+    private static string? FindClaudeCli()
+    {
+        string[] candidates =
+        [
+            Path.Combine(Home, ".local", "bin", "claude.exe"),
+            Path.Combine(Home, ".local", "bin", "claude"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "claude.cmd"),
+        ];
+        foreach (var c in candidates)
+            if (File.Exists(c)) return c;
+        return null;
+    }
+}
