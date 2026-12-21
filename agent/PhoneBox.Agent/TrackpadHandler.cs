@@ -304,4 +304,4 @@ public static class TrackpadHandler
     }
 }
 
-public record TrackpadPayload(string? Type, string? Action, double? Dx, double? Dy, double? Delta);
+public record TrackpadPayload(string? Type, string? Action, double? Dx, double? Dy, double? Delta, string? Text = null, string? Key = null);

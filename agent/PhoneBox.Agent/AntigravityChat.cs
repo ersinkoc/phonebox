@@ -204,27 +204,129 @@ public static partial class AntigravityChat
 
     private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
 
-    public sealed record PromptRequest(string? Agent, string? Prompt, string? SessionId, string? Title, string? Model);
+    public sealed record PromptImage(string? MimeType, string? Data, string? Name);
+    public sealed record PromptRequest(
+        string? Agent,
+        string? Prompt,
+        string? SessionId,
+        string? Title,
+        string? Model,
+        string? Mode = null,
+        List<PromptImage>? Images = null);
+
+    public sealed record SavedImage(string MimeType, string Base64, string FilePath);
+
+    private static readonly HashSet<string> AllowedImageMimes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/png", "image/webp", "image/gif"
+    };
+
+    internal static (List<SavedImage> Images, string? Error) SaveUploadedImages(IReadOnlyList<PromptImage>? raw)
+    {
+        var list = new List<SavedImage>();
+        if (raw is null || raw.Count == 0) return (list, null);
+        if (raw.Count > 4) return (list, "You can attach up to 4 photos at a time.");
+
+        var uploadDir = Path.Combine(Path.GetTempPath(), "phonebox-uploads");
+        Directory.CreateDirectory(uploadDir);
+
+        foreach (var item in raw)
+        {
+            var mime = item.MimeType?.Trim().ToLowerInvariant() ?? "";
+            if (!AllowedImageMimes.Contains(mime))
+                return (list, "Only JPEG, PNG, WebP, or GIF photos are supported.");
+            var b64 = item.Data?.Trim() ?? "";
+            var comma = b64.IndexOf(',');
+            if (b64.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && comma > 0)
+                b64 = b64[(comma + 1)..];
+            if (b64.Length == 0)
+                return (list, "An attached photo was empty.");
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(b64); }
+            catch (FormatException) { return (list, "Invalid image encoding."); }
+            if (bytes.Length == 0 || bytes.Length > 4 * 1024 * 1024)
+                return (list, "Each photo must be under 4 MB.");
+
+            var ext = mime switch
+            {
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+                "image/gif" => ".gif",
+                _ => ".jpg",
+            };
+            var fileName = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}{ext}";
+            var fullPath = Path.Combine(uploadDir, fileName);
+            File.WriteAllBytes(fullPath, bytes);
+            list.Add(new SavedImage(mime, Convert.ToBase64String(bytes), fullPath));
+        }
+
+        return (list, null);
+    }
 
     public static async Task<(int Status, object Body)> SendPromptAsync(PromptRequest req, CancellationToken ct)
     {
+        var (images, imgError) = SaveUploadedImages(req.Images);
+        if (imgError is not null) return (400, new { error = imgError });
+
         var prompt = req.Prompt?.Trim() ?? "";
-        if (prompt.Length == 0) return (400, new { error = "Enter a prompt first." });
+        if (prompt.Length == 0 && images.Count == 0) return (400, new { error = "Enter a message or attach a photo first." });
+        if (prompt.Length == 0) prompt = "See attached photo.";
         if (prompt.Length > 8000) return (400, new { error = "Prompt is too long (max 8000 characters)." });
 
         var agent = (req.Agent ?? "antigravity").Trim().ToLowerInvariant();
-        if (agent == "antigravity")
-            return await SendToAntigravityAsync(prompt, req.SessionId, req.Title, req.Model, ct);
-        if (agent == "codex")
-            return await CodexChat.SendPromptAsync(prompt, req.SessionId, ct);
-        if (agent == "claude")
-            return SendToClaude(prompt, req.SessionId);
+        if (agent is not ("antigravity" or "codex" or "claude"))
+            return (400, new { error = "Unsupported agent. Choose Antigravity, Codex, or Claude." });
 
-        return (400, new { error = "Unsupported agent. Choose Antigravity, Codex, or Claude." });
+        var mode = (req.Mode ?? "now").Trim().ToLowerInvariant();
+        if (mode == "queue" && !string.IsNullOrWhiteSpace(req.SessionId))
+        {
+            if (await IsChatBusyAsync(agent, req.SessionId, ct) || ChatQueue.SnapshotForPhone(req.SessionId).Count > 0)
+                return ChatQueue.Enqueue(agent, req.SessionId, prompt, images);
+        }
+
+        return await DispatchPromptAsync(agent, prompt, req.SessionId, req.Title, req.Model, images, ct);
+    }
+
+    private static async Task<bool> IsChatBusyAsync(string agent, string sessionId, CancellationToken ct)
+    {
+        if (agent == "antigravity") return await IsConversationBusyAsync(sessionId, ct);
+        if (agent == "codex") return await CodexChat.IsThreadBusyAsync(sessionId, ct);
+        return false;
+    }
+
+    internal static async Task<(int Status, object Body)> DispatchPromptAsync(
+        string agent, string prompt, string? sessionId, string? title, string? model, IReadOnlyList<SavedImage> images, CancellationToken ct)
+    {
+        if (agent == "antigravity")
+            return await SendToAntigravityAsync(prompt, sessionId, title, model, images, ct);
+        if (agent == "codex")
+            return await CodexChat.SendPromptAsync(prompt, sessionId, images, ct);
+        if (agent == "claude")
+            return SendToClaude(prompt, sessionId, images);
+        return (400, new { error = "Unsupported agent." });
+    }
+
+    internal static async Task<bool> IsConversationBusyAsync(string sessionId, CancellationToken ct)
+    {
+        var convId = sessionId.StartsWith("antigravity:", StringComparison.Ordinal)
+            ? sessionId["antigravity:".Length..]
+            : sessionId;
+        if (!ConvIdPattern().IsMatch(convId)) return false;
+        foreach (var ep in QuotaMonitor.FindAntigravityEndpoints().Distinct().Take(12))
+        {
+            using var conv = await CallConversationServiceAsync(ep, "GetConversation", new { conversationId = convId }, ct);
+            if (conv is null) continue;
+            if (conv.RootElement.TryGetProperty("state", out var st)
+                && st.TryGetProperty("runState", out var rs)
+                && rs.GetString() == "RUN_STATE_RUNNING")
+                return true;
+            return false;
+        }
+        return false;
     }
 
     private static async Task<(int Status, object Body)> SendToAntigravityAsync(
-        string prompt, string? sessionId, string? title, string? model, CancellationToken ct)
+        string prompt, string? sessionId, string? title, string? model, IReadOnlyList<SavedImage> images, CancellationToken ct)
     {
         var endpoints = QuotaMonitor.FindAntigravityEndpoints().Distinct().Take(16).ToArray();
         if (endpoints.Length == 0)
@@ -237,7 +339,7 @@ public static partial class AntigravityChat
                 : sessionId;
             if (!ConvIdPattern().IsMatch(convId))
                 return (400, new { error = "Invalid Antigravity conversation ID." });
-            return await SendToExistingAntigravityAsync(endpoints, convId, prompt, ct);
+            return await SendToExistingAntigravityAsync(endpoints, convId, prompt, images, ct);
         }
 
         QuotaMonitor.AntigravityEndpoint? active = null;
@@ -269,10 +371,13 @@ public static partial class AntigravityChat
             return (503, new { error = "Could not connect to Antigravity on this PC." });
 
         var safeModel = model?.Trim().ToLowerInvariant() is "flash_lite" or "flash" or "pro" ? model.Trim().ToLowerInvariant() : "flash";
+        var fullPrompt = images.Count == 0
+            ? prompt
+            : prompt + "\n\n[Attached photo(s): " + string.Join(", ", images.Select(i => i.FilePath)) + "]";
         var payload = new Dictionary<string, object?>
         {
             ["model"] = safeModel,
-            ["prompt"] = new[] { new { text = prompt } },
+            ["prompt"] = new[] { new { text = fullPrompt } },
         };
         if (!string.IsNullOrWhiteSpace(projectId)) payload["projectId"] = projectId;
         if (!string.IsNullOrWhiteSpace(title)) payload["title"] = Clip(title.Trim(), 80);
@@ -298,7 +403,7 @@ public static partial class AntigravityChat
     }
 
     private static async Task<(int Status, object Body)> SendToExistingAntigravityAsync(
-        QuotaMonitor.AntigravityEndpoint[] endpoints, string convId, string prompt, CancellationToken ct)
+        QuotaMonitor.AntigravityEndpoint[] endpoints, string convId, string prompt, IReadOnlyList<SavedImage> images, CancellationToken ct)
     {
         var candidates = new List<QuotaMonitor.AntigravityEndpoint>();
         foreach (var ep in endpoints)
@@ -318,7 +423,7 @@ public static partial class AntigravityChat
         string? lastError = null;
         foreach (var ep in targets)
         {
-            var (ok, error) = await SendCascadeMessageAsync(ep, convId, prompt, ct);
+            var (ok, error) = await SendCascadeMessageAsync(ep, convId, prompt, images, ct);
             if (ok)
             {
                 return (200, new
@@ -362,18 +467,26 @@ public static partial class AntigravityChat
     }
 
     private static async Task<(bool Ok, string? Error)> SendCascadeMessageAsync(
-        QuotaMonitor.AntigravityEndpoint ep, string convId, string prompt, CancellationToken ct)
+        QuotaMonitor.AntigravityEndpoint ep, string convId, string prompt, IReadOnlyList<SavedImage> images, CancellationToken ct)
     {
         var host = ep.Host.Contains(':') && !ep.Host.StartsWith('[') ? $"[{ep.Host}]" : ep.Host;
         var url = $"{ep.Scheme}://{host}:{ep.Port}/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage";
         var client = string.Equals(ep.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? LoopbackTlsHttp : Http;
         try
         {
-            var payload = new
+            var payload = new Dictionary<string, object?>
             {
-                cascadeId = convId,
-                items = new[] { new { text = prompt } },
+                ["cascadeId"] = convId,
+                ["items"] = new[] { new { text = prompt } },
             };
+            if (images.Count > 0)
+            {
+                payload["media"] = images.Select(img => new
+                {
+                    mimeType = img.MimeType,
+                    inlineData = img.Base64,
+                }).ToArray();
+            }
             using var msg = new HttpRequestMessage(HttpMethod.Post, url)
             {
                 Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
@@ -424,11 +537,15 @@ public static partial class AntigravityChat
         }
     }
 
-    private static (int Status, object Body) SendToClaude(string prompt, string? sessionId)
+    private static (int Status, object Body) SendToClaude(string prompt, string? sessionId, IReadOnlyList<SavedImage> images)
     {
         var exe = FindClaudeCli();
         if (exe is null)
             return (503, new { error = "Claude Code CLI was not found on this PC." });
+
+        var fullPrompt = images.Count == 0
+            ? prompt
+            : prompt + "\n\n[Attached photo(s): " + string.Join(", ", images.Select(i => i.FilePath)) + " — inspect with Read]";
 
         var psi = new ProcessStartInfo(exe)
         {
@@ -439,7 +556,7 @@ public static partial class AntigravityChat
             WorkingDirectory = Home,
         };
         psi.ArgumentList.Add("-p");
-        psi.ArgumentList.Add(prompt);
+        psi.ArgumentList.Add(fullPrompt);
         if (!string.IsNullOrWhiteSpace(sessionId))
         {
             var bare = sessionId.StartsWith("claude:", StringComparison.Ordinal) ? sessionId["claude:".Length..] : sessionId;

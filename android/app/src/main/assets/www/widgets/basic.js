@@ -1424,28 +1424,143 @@ W.sessions = {
       if (!r.ok) throw new Error(d.error || 'Could not send prompt.');
       return d;
     };
+    const compressChatImage = (file) => new Promise((resolve, reject) => {
+      if (!file || !String(file.type || '').startsWith('image/')) {
+        reject(new Error('Unsupported file type.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read photo.'));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (file.type === 'image/gif' && file.size <= 2_500_000) {
+          const comma = rawUrl.indexOf(',');
+          resolve({ mimeType: 'image/gif', base64: comma >= 0 ? rawUrl.slice(comma + 1) : '', dataUrl: rawUrl, name: file.name || 'photo.gif' });
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.onload = () => {
+          const maxSide = 1600;
+          let w = img.naturalWidth || img.width || 0;
+          let h = img.naturalHeight || img.height || 0;
+          if (!w || !h) { reject(new Error('Empty image.')); return; }
+          if (w > maxSide || h > maxSide) {
+            const scale = maxSide / Math.max(w, h);
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx2 = canvas.getContext('2d');
+          if (!ctx2) { reject(new Error('Canvas unavailable.')); return; }
+          ctx2.drawImage(img, 0, 0, w, h);
+          const outMime = file.type === 'image/png' && file.size <= 500_000 && w <= 1200 && h <= 1200 ? 'image/png' : 'image/jpeg';
+          const outUrl = canvas.toDataURL(outMime, 0.85);
+          const comma = outUrl.indexOf(',');
+          resolve({ mimeType: outMime, base64: comma >= 0 ? outUrl.slice(comma + 1) : '', dataUrl: outUrl, name: file.name || 'photo.jpg' });
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
     const buildComposer = (opts = {}) => {
       const fixedAgent = opts.agent || null;
       const sessionId = opts.sessionId || null;
+      const allowQueue = !!opts.allowQueue;
       let chosenAgent = fixedAgent || 'antigravity';
+      let pendingImages = [];
       const wrap = h('div', 'agent-compose' + (opts.compact ? ' compact' : ''));
       const status = h('div', 'agent-compose-status');
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
+      const previews = h('div', 'agent-compose-previews');
+      previews.hidden = true;
+      const renderPreviews = () => {
+        if (!pendingImages.length) {
+          previews.hidden = true;
+          previews.replaceChildren();
+          return;
+        }
+        previews.hidden = false;
+        previews.replaceChildren(...pendingImages.map((img, idx) => {
+          const thumb = document.createElement('img');
+          thumb.className = 'agent-compose-thumb-img';
+          thumb.src = img.dataUrl;
+          thumb.alt = img.name || 'Photo';
+          const rm = h('button', 'agent-compose-thumb-rm', '✕');
+          rm.type = 'button';
+          rm.setAttribute('aria-label', 'Remove photo');
+          rm.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pendingImages.splice(idx, 1);
+            renderPreviews();
+          });
+          return h('div', 'agent-compose-thumb', thumb, rm);
+        }));
+      };
+      const addFiles = async (files) => {
+        const list = [...(files || [])].filter((f) => String(f.type || '').startsWith('image/'));
+        if (!list.length) return;
+        status.classList.remove('err');
+        const room = Math.max(0, 4 - pendingImages.length);
+        if (room <= 0) {
+          status.textContent = 'Maximum 4 photos per message.';
+          status.classList.add('err');
+          return;
+        }
+        for (const f of list.slice(0, room)) {
+          try {
+            pendingImages.push(await compressChatImage(f));
+          } catch (err) {
+            status.textContent = err?.message || 'Could not attach photo.';
+            status.classList.add('err');
+          }
+        }
+        renderPreviews();
+      };
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = 'image/*';
+      fileInput.multiple = true;
+      fileInput.hidden = true;
+      fileInput.addEventListener('change', async () => {
+        await addFiles(fileInput.files);
+        fileInput.value = '';
+      });
+      const attachBtn = h('button', 'agent-compose-attach', '📷');
+      attachBtn.type = 'button';
+      attachBtn.title = 'Attach photo';
+      attachBtn.setAttribute('aria-label', 'Attach photo');
+      attachBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
       const ta = document.createElement('textarea');
       ta.className = 'agent-compose-input';
       ta.rows = opts.rows || 2;
       ta.dir = 'auto';
       ta.enterKeyHint = 'send';
-      ta.placeholder = opts.placeholder || 'Write or speak a prompt (English / عربي)…';
+      ta.placeholder = opts.placeholder || 'Write, speak, or attach a photo…';
       const autoGrow = () => {
         ta.style.height = 'auto';
         ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
       };
       ta.addEventListener('input', autoGrow);
+      ta.addEventListener('paste', (e) => {
+        const items = [...(e.clipboardData?.items || [])];
+        const imgFiles = items.filter((it) => it.type?.startsWith('image/')).map((it) => it.getAsFile()).filter(Boolean);
+        if (imgFiles.length) {
+          e.preventDefault();
+          addFiles(imgFiles);
+        }
+      });
       const voice = createVoiceControls(ta, (msg) => { status.textContent = msg; autoGrow(); });
       const sendBtn = h('button', 'agent-compose-send', opts.sendLabel || 'Send');
       sendBtn.type = 'button';
+      const nowBtn = allowQueue ? h('button', 'agent-compose-send-now', '⚡ Now') : null;
+      if (nowBtn) {
+        nowBtn.type = 'button';
+        nowBtn.title = 'Send immediately without waiting in queue';
+      }
       if (!fixedAgent) {
         const tabs = h('div', 'agent-compose-agents', [
           ['antigravity', 'Antigravity'],
@@ -1466,37 +1581,69 @@ W.sessions = {
         wrap.append(tabs);
       }
       const agentName = (ag) => ag === 'claude' ? 'Claude' : ag === 'codex' ? 'Codex' : 'Antigravity';
-      const row = h('div', 'agent-compose-row', voice.el, sendBtn);
-      wrap.append(ta, row, status);
-      const doSend = async () => {
+      const actions = nowBtn
+        ? h('div', 'agent-compose-actions', nowBtn, sendBtn)
+        : sendBtn;
+      const row = h('div', 'agent-compose-row', h('div', 'agent-compose-tools', voice.el, attachBtn), actions);
+      wrap.append(fileInput, previews, ta, row, status);
+      const setBusy = (b) => {
+        sendBtn.disabled = b;
+        if (nowBtn) nowBtn.disabled = b;
+        attachBtn.disabled = b;
+      };
+      const doSend = async (mode) => {
         const text = ta.value.trim();
+        const imgs = pendingImages.slice();
         status.classList.remove('err');
-        if (!text) { status.textContent = 'Enter or speak a message first.'; status.classList.add('err'); ta.focus(); return; }
+        if (!text && !imgs.length) {
+          status.textContent = 'Enter a message or attach a photo first.';
+          status.classList.add('err');
+          ta.focus();
+          return;
+        }
         voice.stop();
-        sendBtn.disabled = true;
-        status.textContent = 'Sending to ' + agentName(chosenAgent) + '…';
-        if (opts.onSending) opts.onSending(text, chosenAgent);
+        setBusy(true);
+        const sendMode = allowQueue ? (mode || 'queue') : 'now';
+        status.textContent = sendMode === 'queue'
+          ? 'Sending / queueing for ' + agentName(chosenAgent) + '…'
+          : 'Sending to ' + agentName(chosenAgent) + '…';
+        if (opts.onSending) opts.onSending(text, chosenAgent, sendMode, imgs.map((x) => x.dataUrl));
         try {
-          const res = await sendAgentPrompt({ agent: chosenAgent, prompt: text, sessionId });
+          const payload = {
+            agent: chosenAgent,
+            prompt: text,
+            sessionId,
+            mode: sendMode,
+            images: imgs.length ? imgs.map((x) => ({ mimeType: x.mimeType, data: x.base64, name: x.name })) : undefined,
+          };
+          const res = await sendAgentPrompt(payload);
           ta.value = '';
+          pendingImages = [];
+          renderPreviews();
           autoGrow();
-          status.textContent = sessionId
-            ? 'Sent to ' + agentName(chosenAgent) + '.'
-            : 'Started in ' + agentName(chosenAgent) + '!';
-          if (opts.compact) setTimeout(() => { if (status.textContent.startsWith('Sent to ')) status.textContent = ''; }, 2500);
-          toast('Sent to ' + agentName(chosenAgent), 'ok');
+          if (res?.queued) {
+            status.textContent = 'Queued (#' + (res.position || 1) + ') — waiting for turn to finish.';
+            toast('Queued for ' + agentName(chosenAgent), 'ok');
+          } else {
+            status.textContent = sessionId
+              ? 'Sent to ' + agentName(chosenAgent) + '.'
+              : 'Started in ' + agentName(chosenAgent) + '!';
+            toast('Sent to ' + agentName(chosenAgent), 'ok');
+          }
+          if (opts.compact) setTimeout(() => { if (status.textContent && !status.classList.contains('err')) status.textContent = ''; }, 3000);
           if (opts.onSent) opts.onSent(res, chosenAgent, text);
         } catch (e) {
           status.textContent = e.message || 'Failed to send prompt.';
           status.classList.add('err');
           if (opts.onError) opts.onError(e);
         } finally {
-          sendBtn.disabled = false;
+          setBusy(false);
         }
       };
-      sendBtn.addEventListener('click', (e) => { e.stopPropagation(); doSend(); });
+      sendBtn.addEventListener('click', (e) => { e.stopPropagation(); doSend(allowQueue ? 'queue' : 'now'); });
+      if (nowBtn) nowBtn.addEventListener('click', (e) => { e.stopPropagation(); doSend('now'); });
       ta.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doSend(); }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doSend(allowQueue ? 'queue' : 'now'); }
       });
       for (const ev of ['pointerdown', 'touchstart', 'click']) wrap.addEventListener(ev, (e) => e.stopPropagation());
       return { el: wrap, stop: voice.stop, focus: () => ta.focus() };
@@ -1506,11 +1653,12 @@ W.sessions = {
         inlineWrap.hidden = true;
         composeBtn.setAttribute('aria-expanded', 'false');
         if (res?.id && (ag === 'antigravity' || ag === 'codex')) {
+          const titleRaw = text || 'Photo prompt';
           openDetails({
             id: res.id,
             tool: ag,
             project: ag === 'codex' ? 'Codex' : 'Antigravity',
-            title: text.length > 60 ? text.slice(0, 60) + '…' : text,
+            title: titleRaw.length > 60 ? titleRaw.slice(0, 60) + '…' : titleRaw,
             status: 'busy',
             since: Date.now(),
           });
@@ -1937,7 +2085,17 @@ W.sessions = {
         const who = m.role === 'user' ? tp('You') : assistantLabel();
         const time = m.pending ? tp('Sending…') : formatMsgTime(m.at);
         const head = h('div', 'chat-bubble-head', h('span', 'chat-bubble-who', who), time ? h('span', 'chat-bubble-time', time) : null);
-        return h('article', 'chat-bubble ' + m.role + (m.pending ? ' pending' : ''), head, renderReadableBody(m.text));
+        let photos = null;
+        if (Array.isArray(m.images) && m.images.length) {
+          photos = h('div', 'chat-msg-photos', m.images.map((src) => {
+            const im = document.createElement('img');
+            im.className = 'chat-msg-photo';
+            im.src = src;
+            im.alt = 'Photo';
+            return im;
+          }));
+        }
+        return h('article', 'chat-bubble ' + m.role + (m.pending ? ' pending' : ''), head, photos, m.text ? renderReadableBody(m.text) : null);
       };
       const renderSteps = (steps) => {
         labels = [];
@@ -1995,16 +2153,54 @@ W.sessions = {
           optimistic = optimistic.filter((o) => userCount <= o.baseUserCount);
         }
         const combined = [...rawMessages, ...optimistic];
+        const queued = Array.isArray(data?.queued) ? data.queued : [];
         const liveSession = (D.work?.sessions || []).find((x) => x.id === s.id);
         const working = (liveSession?.status || s.status) === 'busy';
-        const feedKey = JSON.stringify({ c: combined, w: working, e: !!data });
+        const feedKey = JSON.stringify({ c: combined, q: queued, w: working, e: !!data });
         if (feedKey === lastFeedKey && !forceBottom) return;
         lastFeedKey = feedKey;
-        if (!combined.length) {
+        if (!combined.length && !queued.length) {
           feed.replaceChildren(h('p', 'chat-empty', data ? tp('No messages yet. Say hello below!') : tp('Loading conversation…')));
         } else {
           const nodes = combined.map(bubble);
           if (working) nodes.push(h('div', 'chat-working', assistantLabel() + ' is working…'));
+          queued.forEach((q, idx) => {
+            const stateLabel = q.status === 'sending' ? 'Sending now…' : q.status === 'failed' ? 'Send failed' : `Queued #${idx + 1} · Waiting`;
+            const badge = q.imagesCount > 0 ? h('span', 'chat-queued-imgs', `📷 ${q.imagesCount}`) : null;
+            const textEl = q.text ? h('div', 'chat-queued-text', q.text) : (badge ? null : h('div', 'chat-queued-text', '(Photo)'));
+            const errEl = q.error ? h('div', 'chat-queued-err', q.error) : null;
+            const flushBtn = h('button', 'chat-queued-btn now', '⚡ Send now');
+            flushBtn.type = 'button';
+            flushBtn.disabled = q.status === 'sending';
+            flushBtn.addEventListener('click', async () => {
+              haptic();
+              flushBtn.disabled = true;
+              try {
+                await fetch(API + '/work/prompt/flush?id=' + encodeURIComponent(s.id) + '&itemId=' + encodeURIComponent(q.id), {
+                  method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: PANEL_HEADERS,
+                });
+                load(true);
+              } catch (_) { toast('Could not send now', 'err'); flushBtn.disabled = false; }
+            });
+            const cancelBtn = h('button', 'chat-queued-btn cancel', '✕ Cancel');
+            cancelBtn.type = 'button';
+            cancelBtn.disabled = q.status === 'sending';
+            cancelBtn.addEventListener('click', async () => {
+              haptic();
+              cancelBtn.disabled = true;
+              try {
+                await fetch(API + '/work/prompt/queue?id=' + encodeURIComponent(s.id) + '&itemId=' + encodeURIComponent(q.id), {
+                  method: 'DELETE', credentials: 'same-origin', cache: 'no-store', headers: PANEL_HEADERS,
+                });
+                load(false);
+              } catch (_) { toast('Could not cancel', 'err'); cancelBtn.disabled = false; }
+            });
+            nodes.push(h('div', 'chat-queued-card' + (q.state === 'failed' ? ' failed' : ''),
+              h('div', 'chat-queued-head', h('span', 'chat-queued-state', stateLabel), badge),
+              textEl,
+              errEl,
+              h('div', 'chat-queued-actions', flushBtn, cancelBtn)));
+          });
           feed.replaceChildren(...nodes);
         }
         if (atEnd) {
@@ -2039,9 +2235,9 @@ W.sessions = {
       const timer = setInterval(() => load(false), 2000);
       return {
         stop: () => { gone = true; clearInterval(timer); },
-        addOptimistic: (text) => {
+        addOptimistic: (text, images) => {
           const baseUserCount = (data?.messages || []).filter((m) => m.role === 'user').length;
-          optimistic.push({ role: 'user', text, at: Date.now(), pending: true, baseUserCount });
+          optimistic.push({ role: 'user', text, images, at: Date.now(), pending: true, baseUserCount });
           render(true);
         },
         markSent: () => {
@@ -2049,6 +2245,12 @@ W.sessions = {
           render(true);
           setTimeout(() => load(true), 600);
           setTimeout(() => load(false), 1800);
+        },
+        queuedSent: () => {
+          optimistic.pop();
+          render(true);
+          load(true);
+          setTimeout(() => load(true), 600);
         },
         dropOptimistic: () => {
           optimistic.pop();
@@ -2282,12 +2484,13 @@ W.sessions = {
         const replyComp = buildComposer({
           agent: s.tool,
           sessionId: s.id,
+          allowQueue: true,
           compact: true,
           rows: 1,
           placeholder: `Message ${label} in this chat (EN / عربي)…`,
           sendLabel: 'Send',
-          onSending: (text) => convHandle?.addOptimistic?.(text),
-          onSent: () => convHandle?.markSent?.(),
+          onSending: (text, _ag, _mode, images) => convHandle?.addOptimistic?.(text, images),
+          onSent: (res) => res?.queued ? convHandle?.queuedSent?.() : convHandle?.markSent?.(),
           onError: () => convHandle?.dropOptimistic?.(),
         });
         stopVoice = replyComp.stop;

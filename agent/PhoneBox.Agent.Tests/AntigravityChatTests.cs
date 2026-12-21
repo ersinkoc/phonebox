@@ -28,4 +28,29 @@ public class AntigravityChatTests
         Assert.Equal("edit_file", view.Steps[1].Tool);
         Assert.Equal("MobilePower.cs", view.Steps[1].Detail);
     }
+
+    [Fact]
+    public void SaveUploadedImagesValidatesMimeCountAndSavesTempFile()
+    {
+        var tinyPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        var (saved, err) = AntigravityChat.SaveUploadedImages([new AntigravityChat.PromptImage("image/png", tinyPng, "dot.png")]);
+        Assert.Null(err);
+        Assert.Single(saved);
+        Assert.True(File.Exists(saved[0].FilePath));
+        try { File.Delete(saved[0].FilePath); } catch { }
+
+        var (_, badMimeErr) = AntigravityChat.SaveUploadedImages([new AntigravityChat.PromptImage("image/svg+xml", tinyPng, "bad.svg")]);
+        Assert.NotNull(badMimeErr);
+
+        var five = Enumerable.Repeat(new AntigravityChat.PromptImage("image/png", tinyPng, "dot.png"), 5).ToList();
+        var (_, tooManyErr) = AntigravityChat.SaveUploadedImages(five);
+        Assert.NotNull(tooManyErr);
+    }
+
+    [Fact]
+    public async Task SendPromptRejectsEmptyPromptAndImages()
+    {
+        var (status, _) = await AntigravityChat.SendPromptAsync(new AntigravityChat.PromptRequest("antigravity", "   ", null, null, null), CancellationToken.None);
+        Assert.Equal(400, status);
+    }
 }

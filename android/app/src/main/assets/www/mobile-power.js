@@ -102,9 +102,37 @@ export function installPowerMenu(api, headers) {
   mouseBtn.title = 'Desktop mouse';
   mouseBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/></svg>';
   const savedSens = Number(localStorage.getItem('pb.mouseSens') || '1.4') || 1.4;
+  let showPcView = localStorage.getItem('pb.mouseView') !== '0';
+  let bigPcView = localStorage.getItem('pb.mouseViewBig') === '1';
   const mouseSheet = document.createElement('dialog');
   mouseSheet.id = 'pbMouseSheet';
-  mouseSheet.innerHTML = `<header><h2>Desktop mouse</h2><span class="pb-mouse-status">Connecting…</span><label class="pb-sens"><span>${savedSens.toFixed(1)}×</span><input type="range" min="0.6" max="2.6" step="0.2" value="${savedSens}"></label><button aria-label="Close" class="close">×</button></header>
+  if (bigPcView) mouseSheet.classList.add('pc-full');
+  mouseSheet.innerHTML = `<header><h2>Desktop mouse</h2><span class="pb-mouse-status">Connecting…</span><button type="button" class="pb-pc-toggle" aria-pressed="${showPcView}" title="Toggle live PC view">🖥</button><button type="button" class="pb-kbd-focus" title="Type with your keyboard">⌨</button><label class="pb-sens"><span>${savedSens.toFixed(1)}×</span><input type="range" min="0.6" max="2.6" step="0.2" value="${savedSens}"></label><button aria-label="Close" class="close">×</button></header>
+    <div class="pb-pc-view${bigPcView ? ' big' : ''}"${showPcView ? '' : ' hidden'}>
+      <img alt="Live PC screen" decoding="async" />
+      <button type="button" class="pb-pc-size" aria-label="Toggle full view">${bigPcView ? '⤡' : '⤢'}</button>
+    </div>
+    <div class="pb-kbd-bar">
+      <input type="text" class="pb-kbd-input" placeholder="Type here with your phone keyboard…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" />
+      <button type="button" class="pb-kbd-clear" hidden aria-label="Clear preview" title="Clear box">✕</button>
+      <button type="button" class="pb-kbd-bksp" aria-label="Backspace" title="Backspace">⌫</button>
+      <button type="button" class="pb-kbd-keys-toggle" aria-expanded="false" title="Special keys">Fn</button>
+    </div>
+    <div class="pb-kbd-extra" hidden>
+      <button type="button" data-k="esc">Esc</button>
+      <button type="button" data-k="tab">Tab</button>
+      <button type="button" data-k="backspace">⌫</button>
+      <button type="button" data-k="enter">↵</button>
+      <button type="button" data-k="left">←</button>
+      <button type="button" data-k="up">↑</button>
+      <button type="button" data-k="down">↓</button>
+      <button type="button" data-k="right">→</button>
+      <button type="button" data-k="ctrl+c">Ctrl+C</button>
+      <button type="button" data-k="ctrl+v">Ctrl+V</button>
+      <button type="button" data-k="ctrl+a">Ctrl+A</button>
+      <button type="button" data-k="ctrl+z">Ctrl+Z</button>
+      <button type="button" data-k="win">Win</button>
+    </div>
     <div class="pb-pad" aria-label="Touchpad"><span>Drag to move · Tap left click · 2-finger tap right click · 2-finger drag scroll</span></div>
     <div class="pb-mouse-btns">
       <button type="button" data-m="click">Left</button>
@@ -114,6 +142,67 @@ export function installPowerMenu(api, headers) {
       <button type="button" data-m="scroll-down" aria-label="Scroll down">↓</button>
     </div>`;
   document.body.append(mouseBtn, mouseSheet);
+
+  const pcViewBox = mouseSheet.querySelector('.pb-pc-view');
+  const pcViewImg = mouseSheet.querySelector('.pb-pc-view img');
+  const pcToggleBtn = mouseSheet.querySelector('.pb-pc-toggle');
+  const pcSizeBtn = mouseSheet.querySelector('.pb-pc-size');
+  const kbdFocusBtn = mouseSheet.querySelector('.pb-kbd-focus');
+  const kbdInput = mouseSheet.querySelector('.pb-kbd-input');
+  const kbdClearBtn = mouseSheet.querySelector('.pb-kbd-clear');
+  const kbdBkspBtn = mouseSheet.querySelector('.pb-kbd-bksp');
+  const kbdExtraBtn = mouseSheet.querySelector('.pb-kbd-keys-toggle');
+  const kbdExtraRow = mouseSheet.querySelector('.pb-kbd-extra');
+  let pcTimer = 0, pcGen = 0;
+
+  const stopPcView = () => {
+    pcGen++;
+    if (pcTimer) { clearTimeout(pcTimer); pcTimer = 0; }
+  };
+  const pollPcView = () => {
+    if (mClosed || !showPcView || !mouseSheet.open) return;
+    const gen = ++pcGen;
+    const img = new Image();
+    img.onload = () => {
+      if (gen !== pcGen || mClosed || !showPcView || !mouseSheet.open) return;
+      pcViewImg.src = img.src;
+      pcTimer = setTimeout(pollPcView, 160);
+    };
+    img.onerror = () => {
+      if (gen !== pcGen || mClosed || !showPcView || !mouseSheet.open) return;
+      pcTimer = setTimeout(pollPcView, 1200);
+    };
+    const width = bigPcView ? 1280 : 960;
+    const quality = bigPcView ? 65 : 60;
+    img.src = `${api}/browser/screen?w=${width}&q=${quality}&t=${Date.now()}`;
+  };
+  pcToggleBtn.onclick = (e) => {
+    e.stopPropagation();
+    showPcView = !showPcView;
+    try { localStorage.setItem('pb.mouseView', showPcView ? '1' : '0'); } catch (_) {}
+    pcToggleBtn.setAttribute('aria-pressed', String(showPcView));
+    pcViewBox.hidden = !showPcView;
+    if (showPcView) pollPcView();
+    else stopPcView();
+  };
+  pcSizeBtn.onclick = (e) => {
+    e.stopPropagation();
+    bigPcView = !bigPcView;
+    try { localStorage.setItem('pb.mouseViewBig', bigPcView ? '1' : '0'); } catch (_) {}
+    pcViewBox.classList.toggle('big', bigPcView);
+    mouseSheet.classList.toggle('pc-full', bigPcView);
+    pcSizeBtn.textContent = bigPcView ? '⤡' : '⤢';
+  };
+  kbdExtraBtn.onclick = (e) => {
+    e.stopPropagation();
+    const open = kbdExtraRow.hidden;
+    kbdExtraRow.hidden = !open;
+    kbdExtraBtn.setAttribute('aria-expanded', String(open));
+  };
+  kbdFocusBtn.onclick = (e) => {
+    e.stopPropagation();
+    kbdInput.focus();
+  };
 
   const mouseStatus = mouseSheet.querySelector('.pb-mouse-status');
   const setMouseStatus = (text, cls = '') => {
@@ -183,7 +272,36 @@ export function installPowerMenu(api, headers) {
   });
   const holdBtn = mouseSheet.querySelector('[data-m="drag"]');
   let pts = new Map(), origins = new Map(), moved = false, startAt = 0, maxFingers = 0, lastCenter = null;
-  let remX = 0, remY = 0;
+  let remX = 0, remY = 0, remScroll = 0, emaX = 0, emaY = 0;
+  let pendingDx = 0, pendingDy = 0, pendingScroll = 0, rafId = 0, lastSampleTs = 0;
+
+  const flushFrame = () => {
+    rafId = 0;
+    remX += pendingDx;
+    remY += pendingDy;
+    pendingDx = 0;
+    pendingDy = 0;
+    const sx = Math.trunc(remX), sy = Math.trunc(remY);
+    remX -= sx;
+    remY -= sy;
+    if (sx !== 0 || sy !== 0) mSend({ type: 'move', dx: sx, dy: sy });
+
+    remScroll += pendingScroll;
+    pendingScroll = 0;
+    const ss = Math.trunc(remScroll);
+    remScroll -= ss;
+    if (ss !== 0) mSend({ type: 'scroll', delta: ss });
+  };
+  const scheduleFlush = () => {
+    if (!rafId) rafId = requestAnimationFrame(flushFrame);
+  };
+  const resetMotion = () => {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    remX = 0; remY = 0; remScroll = 0;
+    emaX = 0; emaY = 0;
+    pendingDx = 0; pendingDy = 0; pendingScroll = 0;
+    lastSampleTs = 0;
+  };
 
   pad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -193,7 +311,7 @@ export function installPowerMenu(api, headers) {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     origins.set(e.pointerId, { x: e.clientX, y: e.clientY });
     maxFingers = Math.max(maxFingers, pts.size);
-    if (pts.size === 1) { moved = false; startAt = Date.now(); remX = 0; remY = 0; }
+    if (pts.size === 1) { moved = false; startAt = Date.now(); resetMotion(); lastSampleTs = performance.now(); }
     if (pts.size === 2) {
       const arr = [...pts.values()];
       lastCenter = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
@@ -203,24 +321,43 @@ export function installPowerMenu(api, headers) {
     if (!pts.has(e.pointerId)) return;
     e.preventDefault();
     e.stopPropagation();
-    const prev = pts.get(e.pointerId);
-    const orig = origins.get(e.pointerId) || prev;
-    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (Math.hypot(e.clientX - orig.x, e.clientY - orig.y) > 8) moved = true;
+    const samples = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+    const events = samples && samples.length ? samples : [e];
     const sens = Number(sensInput.value) || 1.4;
-    if (pts.size === 1 && maxFingers === 1 && moved) {
-      remX += dx * sens * 1.4;
-      remY += dy * sens * 1.4;
-      const sx = Math.trunc(remX), sy = Math.trunc(remY);
-      remX -= sx; remY -= sy;
-      if (sx !== 0 || sy !== 0) mSend({ type: 'move', dx: sx, dy: sy });
-    } else if (pts.size === 2 && lastCenter) {
-      const arr = [...pts.values()];
-      const c = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
-      const sdy = c.y - lastCenter.y;
-      lastCenter = c;
-      if (Math.abs(sdy) > 1.5) { moved = true; mSend({ type: 'scroll', delta: Math.round(sdy * 4) }); }
+    for (const s of events) {
+      const prev = pts.get(e.pointerId);
+      const orig = origins.get(e.pointerId) || prev;
+      const dx = s.clientX - prev.x, dy = s.clientY - prev.y;
+      pts.set(e.pointerId, { x: s.clientX, y: s.clientY });
+      if (!moved && Math.hypot(s.clientX - orig.x, s.clientY - orig.y) > 5) {
+        moved = true;
+        emaX = 0;
+        emaY = 0;
+        lastSampleTs = s.timeStamp || performance.now();
+        continue;
+      }
+      if (pts.size === 1 && maxFingers === 1 && moved) {
+        const nowTs = s.timeStamp || performance.now();
+        const dt = Math.max(4, Math.min(48, nowTs - (lastSampleTs || nowTs)));
+        lastSampleTs = nowTs;
+        const speed = Math.hypot(dx, dy) / dt; // px per ms
+        const accel = 1 + Math.min(1.4, speed * 0.55);
+        emaX = emaX * 0.28 + dx * 0.72;
+        emaY = emaY * 0.28 + dy * 0.72;
+        pendingDx += emaX * sens * 1.25 * accel;
+        pendingDy += emaY * sens * 1.25 * accel;
+        scheduleFlush();
+      } else if (pts.size === 2 && lastCenter) {
+        const arr = [...pts.values()];
+        const c = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
+        const sdy = c.y - lastCenter.y;
+        lastCenter = c;
+        if (Math.abs(sdy) > 0.5) {
+          moved = true;
+          pendingScroll += sdy * 3.4;
+          scheduleFlush();
+        }
+      }
     }
   });
   const onPadUp = (e) => {
@@ -230,6 +367,10 @@ export function installPowerMenu(api, headers) {
     pts.delete(e.pointerId);
     origins.delete(e.pointerId);
     if (pts.size === 0) {
+      if (rafId || pendingDx || pendingDy || pendingScroll) {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        flushFrame();
+      }
       pad.classList.remove('active');
       const dt = Date.now() - startAt;
       if (!moved && dt < 300) {
@@ -238,7 +379,7 @@ export function installPowerMenu(api, headers) {
       }
       maxFingers = 0;
       lastCenter = null;
-      remX = 0; remY = 0;
+      resetMotion();
     }
   };
   pad.addEventListener('pointerup', onPadUp);
@@ -258,6 +399,86 @@ export function installPowerMenu(api, headers) {
       else mSend({ type: act });
     };
   }
+  for (const b of mouseSheet.querySelectorAll('[data-k]')) {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      mSend({ type: 'key', key: b.dataset.k });
+    };
+  }
+  // Native phone keyboard bridge: keeps typed text visible on the phone while diff-streaming live to the PC
+  let kbdPrev = '';
+  let kbdComposing = false;
+  const syncClearBtn = () => { kbdClearBtn.hidden = !kbdInput.value; };
+  const syncKbdDiff = () => {
+    const cur = kbdInput.value || '';
+    syncClearBtn();
+    if (cur === kbdPrev) return;
+    let common = 0;
+    const lim = Math.min(kbdPrev.length, cur.length);
+    while (common < lim && kbdPrev[common] === cur[common]) common++;
+    const delCount = kbdPrev.length - common;
+    const added = cur.slice(common);
+    for (let i = 0; i < Math.min(delCount, 64); i++) mSend({ type: 'key', key: 'backspace' });
+    if (added.length > 0) mSend({ type: 'text', text: added });
+    kbdPrev = cur;
+  };
+  kbdClearBtn.onclick = (e) => {
+    e.stopPropagation();
+    kbdInput.value = '';
+    kbdPrev = '';
+    syncClearBtn();
+    kbdInput.focus();
+  };
+  kbdBkspBtn.onclick = (e) => {
+    e.stopPropagation();
+    mSend({ type: 'key', key: 'backspace' });
+    if (kbdInput.value.length > 0) {
+      kbdInput.value = kbdInput.value.slice(0, -1);
+      kbdPrev = kbdInput.value;
+      syncClearBtn();
+    }
+  };
+  kbdInput.addEventListener('focus', () => { kbdFocusBtn.setAttribute('aria-pressed', 'true'); });
+  kbdInput.addEventListener('blur', () => {
+    kbdFocusBtn.setAttribute('aria-pressed', 'false');
+    kbdComposing = false;
+  });
+  kbdInput.addEventListener('compositionstart', () => { kbdComposing = true; });
+  kbdInput.addEventListener('compositionend', () => {
+    kbdComposing = false;
+    syncKbdDiff();
+  });
+  kbdInput.addEventListener('input', (e) => {
+    if (e.isComposing || kbdComposing) { syncClearBtn(); return; }
+    syncKbdDiff();
+  });
+  kbdInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' && !kbdInput.value) {
+      e.preventDefault();
+      mSend({ type: 'key', key: 'backspace' });
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      kbdComposing = false;
+      syncKbdDiff();
+      mSend({ type: 'key', key: 'enter' });
+      kbdInput.value = '';
+      kbdPrev = '';
+      syncClearBtn();
+      return;
+    }
+    const navMap = { Tab: 'tab', Escape: 'esc', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+    if (navMap[e.key]) {
+      e.preventDefault();
+      mSend({ type: 'key', key: navMap[e.key] });
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.length === 1 && /^[a-z0-9]$/i.test(e.key)) {
+      e.preventDefault();
+      mSend({ type: 'key', key: `ctrl+${e.key.toLowerCase()}` });
+    }
+  });
   const closeMouse = () => {
     if (mHolding) {
       mHolding = false;
@@ -270,13 +491,14 @@ export function installPowerMenu(api, headers) {
       }).catch(() => {});
     }
     mClosed = true;
+    stopPcView();
     clearTimeout(mRetry);
     if (mws) { try { mws.close(); } catch (_) {} mws = null; }
   };
   mouseSheet.onclose = closeMouse;
   mouseSheet.addEventListener('click', (e) => { if (e.target === mouseSheet) mouseSheet.close(); });
   mouseSheet.querySelector('.close').onclick = () => mouseSheet.close();
-  mouseBtn.onclick = () => { mClosed = false; mConnect(); mouseSheet.showModal(); };
+  mouseBtn.onclick = () => { mClosed = false; mConnect(); mouseSheet.showModal(); if (showPcView) pollPcView(); };
 
   // ---- Switch Android Screens from PWA ----
   const androidBtn = document.createElement('button');

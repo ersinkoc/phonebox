@@ -225,6 +225,11 @@ public static partial class CodexChat
         {
             if (part.ValueKind != JsonValueKind.Object) continue;
             var partType = Str(part, "type");
+            if (partType is "input_image" or "local_image" or "image")
+            {
+                parts.Add("[Photo attached]");
+                continue;
+            }
             if (partType is not ("input_text" or "output_text" or "text")) continue;
             var txt = Str(part, "text");
             if (!string.IsNullOrWhiteSpace(txt)) parts.Add(txt);
@@ -319,7 +324,41 @@ public static partial class CodexChat
         return Clip(trimmed.ReplaceLineEndings(" "), 80);
     }
 
-    public static async Task<(int Status, object Body)> SendPromptAsync(string prompt, string? sessionId, CancellationToken ct)
+    public static async Task<bool> IsThreadBusyAsync(string sessionId, CancellationToken ct)
+    {
+        var codexExe = CodexQuota.Find();
+        if (codexExe is null) return false;
+        var match = ThreadIdPattern().Match(sessionId);
+        if (!match.Success) return false;
+        var threadId = match.Value.ToLowerInvariant();
+        try
+        {
+            var start = CodexQuota.StartInfo(codexExe, "app-server", "--listen", "stdio://");
+            start.WorkingDirectory = Path.GetTempPath();
+            start.UseShellExecute = false;
+            start.CreateNoWindow = true;
+            start.RedirectStandardInput = true;
+            start.RedirectStandardOutput = true;
+            start.RedirectStandardError = true;
+            start.StandardInputEncoding = Encoding.UTF8;
+            start.StandardOutputEncoding = Encoding.UTF8;
+            using var rpc = new CodexRpcSession(start);
+            rpc.Start();
+            await rpc.CallAsync("initialize", new { clientInfo = new { name = "phonebox", version = "1.0.0" } }, TimeSpan.FromSeconds(10), ct);
+            await rpc.NotifyAsync("initialized", new { }, ct);
+            using var readDoc = await rpc.CallAsync("thread/read", new { threadId, includeTurns = false }, TimeSpan.FromSeconds(10), ct);
+            return readDoc.RootElement.TryGetProperty("thread", out var thread)
+                && thread.TryGetProperty("status", out var statusObj)
+                && Str(statusObj, "type") == "active";
+        }
+        catch { return false; }
+    }
+
+    public static Task<(int Status, object Body)> SendPromptAsync(string prompt, string? sessionId, CancellationToken ct) =>
+        SendPromptAsync(prompt, sessionId, [], ct);
+
+    public static async Task<(int Status, object Body)> SendPromptAsync(
+        string prompt, string? sessionId, IReadOnlyList<AntigravityChat.SavedImage> images, CancellationToken ct)
     {
         var codexExe = CodexQuota.Find();
         if (codexExe is null)
@@ -407,10 +446,14 @@ public static partial class CodexChat
                 rolloutPath = Str(started, "path");
             }
 
+            var inputItems = new List<object> { new { type = "text", text = prompt } };
+            foreach (var img in images)
+                inputItems.Add(new { type = "localImage", path = img.FilePath });
+
             using var turnDoc = await rpc.CallAsync("turn/start", new
             {
                 threadId,
-                input = new[] { new { type = "text", text = prompt } }
+                input = inputItems
             }, TimeSpan.FromSeconds(25), ct);
 
             var turnId = turnDoc.RootElement.TryGetProperty("turn", out var turnObj) ? Str(turnObj, "id") : null;

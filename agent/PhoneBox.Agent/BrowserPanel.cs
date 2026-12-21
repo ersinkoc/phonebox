@@ -63,6 +63,7 @@ public static class BrowserPanel
     public static bool AllowedForBrowser(PathString path, string method) =>
         (path == MobilePower.PathName && HttpMethods.IsPost(method))
         || (path == "/api/browser/trackpad" && (HttpMethods.IsGet(method) || HttpMethods.IsPost(method)))
+        || (path == "/api/browser/screen" && HttpMethods.IsGet(method))
         || (path == "/api/browser/android-page" && HttpMethods.IsPost(method))
         || (path == "/api/shortcuts/windows-apps" && HttpMethods.IsGet(method))
         || ((path == "/api/shortcuts/windows-apps/add" || path == "/api/shortcuts/windows-apps/remove") && HttpMethods.IsPost(method))

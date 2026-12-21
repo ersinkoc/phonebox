@@ -603,7 +603,7 @@ app.Map("/api/browser/trackpad", async (HttpContext ctx, IHostApplicationLifetim
                     {
                         var msg = JsonSerializer.Deserialize<TrackpadPayload>(buffer.AsSpan(0, res.Count),
                             new JsonSerializerOptions(JsonSerializerDefaults.Web));
-                        if (msg is not null) TrackpadHandler.Execute(msg);
+                        if (msg is not null) ExecuteSmoothTrackpad(msg);
                     }
                     catch (JsonException) { }
                 }
@@ -625,13 +625,30 @@ app.Map("/api/browser/trackpad", async (HttpContext ctx, IHostApplicationLifetim
     try
     {
         var msg = await ctx.Request.ReadFromJsonAsync<TrackpadPayload>(ctx.RequestAborted);
-        if (msg is not null) TrackpadHandler.Execute(msg);
+        if (msg is not null) ExecuteSmoothTrackpad(msg);
         ctx.Response.StatusCode = StatusCodes.Status200OK;
     }
     catch (JsonException)
     {
         ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
     }
+});
+
+// Live compact PC screen snapshot for the paired browser's Desktop Mouse view
+app.MapGet("/api/browser/screen", (int? w, int? q, HttpRequest req, HttpResponse res) =>
+{
+    if (req.HttpContext.Connection.LocalPort == activeLanPort)
+    {
+        if (!req.IsHttps) return Results.NotFound();
+        var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
+            BrowserPanel.Request.From(req), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (auth.Verdict != BrowserPanel.Verdict.Session) return Results.StatusCode(401);
+    }
+    var jpeg = BrowserScreen.CaptureJpeg(w ?? 640, q ?? 55);
+    if (jpeg is null) return Results.StatusCode(501);
+    res.Headers.CacheControl = "no-store";
+    res.Headers["X-Content-Type-Options"] = "nosniff";
+    return Results.Bytes(jpeg, "image/jpeg");
 });
 
 // Switch screens on the connected Android PhoneBox app from the paired PWA without moving the PWA itself
@@ -1973,11 +1990,16 @@ app.MapGet("/api/work/history", (string? window, long? beforeMs, string? beforeI
 app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigStore cfg, SessionMonitor sessions, CancellationToken ct) =>
 {
     // an Antigravity conversation: live messages and tool-call steps from its local transcript.jsonl
+    ChatQueue.Attach(sessions);
+    var queued = ChatQueue.SnapshotForPhone(id);
     if (id.StartsWith("antigravity:", StringComparison.Ordinal))
-        return Results.Json(AntigravityChat.ForPhone(cfg.Get().Antigravity.Sessions, id));
+    {
+        var view = AntigravityChat.ForPhone(cfg.Get().Antigravity.Sessions, id);
+        return Results.Json(MergeQueued(view, queued));
+    }
     // a Codex session: human-readable messages and tool-call steps from its local rollout-*.jsonl
     if (id.StartsWith("codex:", StringComparison.Ordinal))
-        return Results.Json(CodexChat.ForPhone(id, cfg.Get().CodexBar.ExtraCodexHomes));
+        return Results.Json(MergeQueued(CodexChat.ForPhone(id, cfg.Get().CodexBar.ExtraCodexHomes), queued));
     // a Kiro session: its own log and its own switch (Settings › Kiro › "Show the conversation on the phone")
     if (id.StartsWith("kiro:", StringComparison.Ordinal))
         return Results.Json(KiroTranscript.ForPhone(cfg.Get().Kiro.ShareConversation, sessions.Snapshot(), id, sessions.KiroSessionDir));
@@ -1997,8 +2019,66 @@ app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigSt
     var (rows, claudeDir) = sessions.ConversationSource(id);
     // a native extra-folder session is read from its own folder (ForPhone prefers claudeDir), so the WSL check doesn't apply
     usable |= claudeDir is not null;
-    return Results.Json(ClaudeTranscript.ForPhone(cfg.Get().Claude.ShareConversation, usable ? rows : [], id, home, claudeDir));
+    return Results.Json(MergeQueued(ClaudeTranscript.ForPhone(cfg.Get().Claude.ShareConversation, usable ? rows : [], id, home, claudeDir), queued));
 });
+
+static object MergeQueued(object payload, IReadOnlyList<object> queued)
+{
+    if (queued.Count == 0) return payload;
+    var node = JsonSerializer.SerializeToNode(payload)?.AsObject();
+    if (node is null) return payload;
+    node["queued"] = JsonSerializer.SerializeToNode(queued);
+    return node;
+}
+
+static void ExecuteSmoothTrackpad(TrackpadPayload msg)
+{
+    var action = (msg.Type ?? msg.Action)?.ToLowerInvariant();
+    if (action == "text")
+    {
+        if (!string.IsNullOrEmpty(msg.Text) && msg.Text.Length <= 512)
+            KeySender.TypeText(msg.Text);
+        return;
+    }
+    if (action == "key")
+    {
+        if (!string.IsNullOrWhiteSpace(msg.Key) && msg.Key.Length <= 64)
+        {
+            try
+            {
+                foreach (var combo in KeySender.Parse(msg.Key))
+                    KeySender.SendCombo(combo);
+            }
+            catch (ArgumentException) { }
+        }
+        return;
+    }
+    if (action == "move")
+    {
+        var dx = msg.Dx is { } vx && double.IsFinite(vx) ? Math.Clamp((int)Math.Round(vx), -500, 500) : 0;
+        var dy = msg.Dy is { } vy && double.IsFinite(vy) ? Math.Clamp((int)Math.Round(vy), -500, 500) : 0;
+        if (dx == 0 && dy == 0) return;
+        var maxDelta = Math.Max(Math.Abs(dx), Math.Abs(dy));
+        if (maxDelta > 14)
+        {
+            var steps = Math.Clamp((maxDelta + 11) / 12, 2, 5);
+            int prevX = 0, prevY = 0;
+            for (var i = 1; i <= steps; i++)
+            {
+                var curX = (int)Math.Round(dx * (i / (double)steps));
+                var curY = (int)Math.Round(dy * (i / (double)steps));
+                var sx = curX - prevX;
+                var sy = curY - prevY;
+                prevX = curX;
+                prevY = curY;
+                if (sx != 0 || sy != 0) KeySender.MouseMove(sx, sy);
+                if (i < steps) Thread.Sleep(2);
+            }
+            return;
+        }
+    }
+    TrackpadHandler.Execute(msg);
+}
 
 app.MapPost("/api/work/prompt", async (HttpRequest req, CancellationToken ct) =>
 {
@@ -2008,6 +2088,20 @@ app.MapPost("/api/work/prompt", async (HttpRequest req, CancellationToken ct) =>
     catch (JsonException) { return Results.BadRequest(new { error = "Invalid request." }); }
     if (body is null) return Results.BadRequest(new { error = "Empty request." });
     var (status, result) = await AntigravityChat.SendPromptAsync(body, ct);
+    return Results.Json(result, statusCode: status);
+});
+
+app.MapPost("/api/work/prompt/flush", async (string id, string? itemId, HttpRequest req, CancellationToken ct) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    var (status, result) = await ChatQueue.FlushAsync(id, itemId, ct);
+    return Results.Json(result, statusCode: status);
+});
+
+app.MapDelete("/api/work/prompt/queue", (string id, string? itemId, HttpRequest req) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    var (status, result) = ChatQueue.Cancel(id, itemId);
     return Results.Json(result, statusCode: status);
 });
 

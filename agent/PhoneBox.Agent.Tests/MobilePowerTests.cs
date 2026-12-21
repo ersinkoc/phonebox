@@ -44,4 +44,15 @@ public class MobilePowerTests
         Assert.Equal("offline", await MobilePower.Apply("off","both", () => Task.FromResult<string?>("offline"),
             () => throw new InvalidOperationException()));
     }
+
+    [Fact]
+    public void BrowserScreenAndKeyboardTrackpadPermissionsAndKeyParsing()
+    {
+        Assert.True(BrowserPanel.AllowedForBrowser("/api/browser/screen", "GET"));
+        Assert.False(BrowserPanel.AllowedForBrowser("/api/browser/screen", "POST"));
+        Assert.True(BrowserPanel.AllowedForBrowser("/api/browser/trackpad", "GET"));
+        Assert.True(BrowserPanel.AllowedForBrowser("/api/browser/trackpad", "POST"));
+        Assert.Single(KeySender.Parse("backspace"));
+        Assert.Single(KeySender.Parse("ctrl+c"));
+    }
 }
