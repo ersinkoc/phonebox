@@ -1185,7 +1185,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        if (Build.VERSION.SDK_INT == 29) usbMic = UsbMic(this).also { it.start() }
+        if (Build.VERSION.SDK_INT == 29) usbMic = UsbMic(this, link).also { it.start() }
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true

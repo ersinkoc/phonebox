@@ -24,6 +24,25 @@ public sealed class PhoneMicTests
     }
 
     [Fact]
+    public void WifiMicHonorsMuteAndUsbOwnership()
+    {
+        using var on = new Temp("""{ "phoneMic": { "enabled": true, "startMuted": true } }""");
+        using var mic = new PhoneMic(new ConfigStore(on.Path), null, NullLogger<PhoneMic>.Instance, (_, _, _) => new NoOutput());
+        Assert.False(mic.WifiFrame("phone", []));
+        Assert.Equal("muted", mic.State);
+        mic.SetMuted(false);
+        Assert.True(mic.WifiFrame("phone", []));
+        Assert.True(mic.WifiFrame("phone", new byte[7680]));
+        Assert.Equal("live", mic.State);
+        Assert.False(mic.WifiFrame("other", new byte[7680]));
+        mic.CaptureForTest("USB");
+        Assert.False(mic.WifiFrame("phone", new byte[7680]));
+        mic.CaptureForTest(null);
+        mic.SetMuted(true);
+        Assert.False(mic.WifiFrame("phone", new byte[7680]));
+    }
+
+    [Fact]
     public void TheMetaGivesTheDeviceNameAndTheRawCodec()
     {
         // as read from the Galaxy A71: "SM-A715F", then 00 72 61 77

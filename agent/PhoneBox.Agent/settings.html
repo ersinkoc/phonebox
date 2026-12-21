@@ -1246,7 +1246,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.phoneMic.title">Phone mic</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.enabled" aria-labelledby="phoneMicEnabledLabel"><span></span></label> <span id="phoneMicEnabledLabel" data-i18n="s.phoneMic.enable">Use the phone's microphone as a computer microphone</span></div>
         <div class="row" style="margin-bottom:8px"><button class="btn sm" id="phoneMicSetup" data-setup="/api/phone-mic/setup" data-i18n="s.phoneMic.setup">Set up</button><span class="hint" id="phoneMicSetupState" aria-live="polite"></span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. The phone must be on USB. More options: Advanced › JSON (phoneMic).</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.phoneMic.hint">The phone's mic plays into a virtual cable such as VB-CABLE; apps pick the cable's other end (CABLE Output) as their microphone. Set up checks for the cable, downloads scrcpy-server 5.0.1 from GitHub if it is missing, and turns the mic on. On the Mi MIX 2S, keep PhoneBox open. It uses USB first and switches to paired Wi-Fi when USB disconnects. More options: Advanced › JSON (phoneMic).</p>
         <div class="row" style="margin:4px 0 8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.startMuted" aria-labelledby="phoneMicMutedLabel"><span></span></label> <span id="phoneMicMutedLabel" data-i18n="s.phoneMic.startMuted">Start muted</span></div>
         <div class="row" style="margin:4px 0 4px"><label class="switch"><input type="checkbox" data-bind="phoneMic.bluetooth" aria-labelledby="phoneMicBluetoothLabel"><span></span></label> <span id="phoneMicBluetoothLabel" data-i18n="s.phoneMic.bluetooth">Use the Bluetooth headset's microphone</span></div>
         <p class="hint" style="margin:0 0 8px" data-i18n="s.phoneMic.bluetoothHint">While the mic is on and not muted, the phone keeps a call link to the connected Bluetooth headset and records from its microphone. Meanwhile everything the headset plays, computer audio included, has call quality; mute the mic to get music quality back.</p>
@@ -1510,6 +1510,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
       <div class="card" data-status="batteries.corsair,batteries.sonix,batteries.vgn,batteries.logitech,batteries.linuxReceivers" data-area="device" id="deviceBatteriesCard">
         <h3 data-i18n="s.devBatteries.title">Device batteries</h3>
+        <p><a href="/battery" target="_blank" rel="noopener">View Windows and phone batteries · Set up iPhone reporting</a></p>
         <div id="windowsBatteries">
           <p class="hint" style="margin:0 0 12px" data-i18n="s.devBatteries.corsairHint">Show Corsair wireless headsets, mice and keyboards on the Device batteries widget (off by default). PhoneBox then asks their USB receiver, or the device on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.</p>
           <div class="row" style="margin-bottom:12px"><label class="switch"><input type="checkbox" data-bind="batteries.corsair" aria-labelledby="corsairBatteriesLabel"><span></span></label> <span id="corsairBatteriesLabel" data-i18n="s.devBatteries.corsair">Read Corsair device batteries</span></div>
@@ -6371,6 +6372,7 @@ async function renderPhoneMicState() {
     const r = await (await fetch('/api/phone-mic', { cache: 'no-store' })).json();
     const m = r.mic;
     const parts = [m.output && m.state === 'live' ? m.text + ' → ' + m.output : m.text];
+    if (m.transport) parts.push(m.transport);
     if (m.problem) parts.push(m.problem);
     if (m.outputProblem && m.enabled) parts.push(m.outputProblem);
     if (m.reconnects) parts.push(t('s.phoneMic.reconnects', { n: m.reconnects, ms: m.lastRecoveryMs }));

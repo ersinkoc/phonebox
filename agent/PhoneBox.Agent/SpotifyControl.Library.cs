@@ -183,7 +183,34 @@ public sealed partial class SpotifyControl
             if (HandedOut("liked|", id) is not { } page) return new(false, LibraryGone);
             body = new() { ["uris"] = new JsonArray(page.Uris[Array.IndexOf(page.Uris, id)..].Select(u => (JsonNode?)u).ToArray()) };
         }
-        await Request(HttpMethod.Put, "me/player/play" + DeviceQuery(), body, ct, (generation, auth));
+        var launched = false;
+        if (OperatingSystem.IsWindows() && string.IsNullOrEmpty(DeviceQuery()))
+        {
+            var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe");
+            var players = System.Diagnostics.Process.GetProcessesByName("Spotify");
+            foreach (var player in players) player.Dispose();
+            if (players.Length == 0 && File.Exists(exe))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose();
+                    launched = true;
+                }
+                catch (System.ComponentModel.Win32Exception) { /* a different Connect player may be available */ }
+            }
+        }
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await Request(HttpMethod.Put, "me/player/play" + DeviceQuery(), body, ct, (generation, auth));
+                break;
+            }
+            catch (RefusedException ex) when (launched && ex.Status == 404 && attempt < 5)
+            {
+                await Task.Delay(1200, ct);
+            }
+        }
         return null;
     }
 }

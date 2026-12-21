@@ -619,6 +619,12 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
         }
     }
 
+    internal fun micFrame(pc: Pc, pcm: ByteArray): Boolean {
+        if (route != Route.WIFI || activePc()?.id != pc.id) return false
+        val result = wifi("POST", "/api/phone/mic", 900, pcm, "application/octet-stream", pc) ?: return false
+        return result.body.use { result.code == 200 }
+    }
+
     private fun wifi(method: String, pathAndQuery: String, readTimeout: Int = 4000): Reply? =
         wifi(method, pathAndQuery, readTimeout, null, null)
 
@@ -1103,7 +1109,7 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
 
         internal fun postReadTimeout(path: String, readTimeout: Int, controlPost: Boolean): Int {
             val voice = path.substringBefore('?') == "/api/conversation/process"
-            return if (voice) readTimeout else if (controlPost) 30000 else readTimeout
+            return if (voice || path == "/api/phone/mic") readTimeout else if (controlPost) 30000 else readTimeout
         }
 
         /**

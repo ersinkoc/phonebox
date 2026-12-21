@@ -42,7 +42,7 @@ public sealed partial class SystemMonitor
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
 
-    private static PcBatteryReading? ReadWindowsPcBattery() =>
+    internal static PcBatteryReading? ReadWindowsPcBattery() =>
         GetSystemPowerStatus(out var status)
             ? ParseWindowsPcBattery(status.AcLineStatus, status.BatteryFlag, status.BatteryLifePercent, status.BatteryLifeTime)
             : null;

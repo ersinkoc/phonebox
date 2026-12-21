@@ -1472,6 +1472,8 @@ const spotifyLibraryText = text => ({
   'Spotify lists the tracks only of playlists you own or collaborate on': t('w.spl.notOwn'),
   'That item is no longer available; refresh the list': t('w.spl.gone'),
 })[text] || text;
+// Preserve the selected collection and reading position when rotation rebuilds the grid.
+let spotifyView;
 W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
   box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en('Spotify library')));
   const tabs = h('div', 'spl-tabs'), root = h('div', 'deck-list sq'); box.append(tabs, root);
@@ -1529,9 +1531,17 @@ W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
     if (more) { const m = button(t('w.spl.more'), () => load(page + 1)); m.classList.add('spl-more'); nodes.push(m); }
     root.replaceChildren(...nodes);
   }
-  open('playlists');
+  const saved = spotifyView;
+  if (saved) {
+    collection = saved.collection;
+    collectionKind = saved.collectionKind;
+    view = saved.view;
+    load(saved.page, true).then(() => {
+      if (alive && view === saved.view && collection === saved.collection) root.scrollTop = saved.top;
+    });
+  } else open('playlists');
   // retry errors (10-60 s), reread a shown list every 10 min so taps stay inside the agent's 15 min window
-  return { update() { if (alive && wait && Date.now() - stamp > wait) load(page, true); }, destroy() { alive = false; } };
+  return { update() { if (alive && wait && Date.now() - stamp > wait) load(page, true); }, destroy() { spotifyView = { view, collection, collectionKind, page, top: root.scrollTop }; alive = false; } };
 } };
 integrationWidget('media-favorites', 'Spotify favorites', 'spotify/state', (root,data,send)=>{
   root.append(h('div','deck-track',data.current?.name || t('w.nothingPlaying')),h('div','deck-caption',data.current?.artist || ''));

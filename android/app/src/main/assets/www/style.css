@@ -4474,3 +4474,17 @@ body[data-theme="white"] .chat-queued-btn.cancel { background: rgba(0, 0, 0, .06
   0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
   50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
 }
+
+.shortcut-winapps-row { display:flex; gap:8px; align-items:center }
+.shortcut-winapps-row .shortcut-winapps-name { flex:1; min-width:0; overflow-wrap:anywhere }
+.w-spotify-library .spl-tabs { display:flex; flex-wrap:nowrap; overflow-x:auto; flex-shrink:0 }
+.w-spotify-library .spl-tabs button { flex-shrink:0 }
+.w-spotify-library .deck-list { min-height:0; overflow-y:auto; overscroll-behavior:contain }
+@media (orientation: landscape) and (min-width: 700px) {
+  .w-spotify-library .deck-list.sq { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; grid-auto-rows:max-content; gap:6px 14px }
+  .w-spotify-library .deck-list.sq > :is(.spl-more,.spl-back,.deck-note) { grid-column:1/-1 }
+}
+
+.device-levels { display:flex; flex-wrap:wrap; gap:2px 12px; font-size:clamp(10px,2.8vmin,14px); font-weight:600; font-variant-numeric:tabular-nums; margin-top:4px }
+.device-levels:empty { display:none }
+.clock-centered .device-levels { justify-content:center }

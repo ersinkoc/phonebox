@@ -66,7 +66,7 @@ public static class BrowserPanel
         || (path == "/api/browser/screen" && HttpMethods.IsGet(method))
         || (path == "/api/browser/android-page" && HttpMethods.IsPost(method))
         || (path == "/api/shortcuts/windows-apps" && HttpMethods.IsGet(method))
-        || ((path == "/api/shortcuts/windows-apps/add" || path == "/api/shortcuts/windows-apps/remove") && HttpMethods.IsPost(method))
+        || ((path == "/api/shortcuts/windows-apps/open" || path == "/api/shortcuts/windows-apps/add" || path == "/api/shortcuts/windows-apps/remove") && HttpMethods.IsPost(method))
         || IsPushRead(path, method)
         || AllowedForBrowser(path);
 
@@ -90,7 +90,7 @@ public static class BrowserPanel
             || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/dictate") || path == "/api/conversation/process"
             || path.StartsWithSegments("/api/camera/video") || path.StartsWithSegments("/api/camera/displays")
             || path == "/api/controls/listen" || path == "/api/pair/claim" || path == "/api/app/apk"
-            || path == "/api/wake/macs" || path.StartsWithSegments("/api/phone/battery"));
+            || path == "/api/wake/macs" || path == "/api/phone/mic" || path.StartsWithSegments("/api/phone/battery"));
     }
 
     /// <summary>The narrow write that resizes one card (<see cref="PlaceEdit"/>). Routing ignores a trailing slash,

@@ -91,13 +91,24 @@ W.clock = {
     const wx = o.weather !== false ? wxBlock() : null;
     box.classList.toggle('clock-centered', o.align === 'center');
     box.classList.toggle('no-colon-blink', o.blinkColon === false);
-    box.append(status || '', h('div', 'clock', hh, colon, mm, ss, ap), date || '', wx || '');
-    box.style.setProperty('--tf', (0.84 - (status ? 0.1 : 0) - (date ? 0.11 : 0) - (wx ? 0.2 : 0)).toFixed(2));
+    const levels = h('div', 'device-levels');
+    levels.dir = 'ltr';
+    let nextLevels = 0;
+    box.append(status || '', h('div', 'clock', hh, colon, mm, ss, ap), date || '', wx || '', levels);
+    box.style.setProperty('--tf', (0.77 - (status ? 0.1 : 0) - (date ? 0.11 : 0) - (wx ? 0.2 : 0)).toFixed(2));
     return {
       // without the weather line the clock must not make the panel fetch the weather
       needs: wx ? W.clock.needs : W.clock.needs.filter((k) => k !== 'weather'),
       update(kind) {
         if (kind === 'tick') {
+          if (Date.now() >= nextLevels) {
+            nextLevels = Date.now() + 15000;
+            api('/batteries/panel', 'GET', 4000).then(d => {
+              const pct = n => Number.isFinite(n) ? n + '%' : '–';
+              levels.replaceChildren(...[['PC',d.pc],['Mi',d.mi],['iPhone',d.iphone]].map(
+                ([label,value]) => h('span', '', label + ' ' + pct(value))));
+            }).catch(() => levels.replaceChildren());
+          }
           const now = new Date();
           const H = now.getHours(), h12 = hour12();
           hh.textContent = h12 ? String(H % 12 || 12) : pad(H);
@@ -3121,7 +3132,7 @@ function showShortcutDashboard(box, list) {
       pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', winApps ? 'No matching Windows apps.' : 'Loading Windows apps…'));
       return;
     }
-    const rows = items.slice(0, 80).map(app => {
+    const rows = items.map(app => {
       const btn = h('button', 'shortcut-winapps-action' + (app.removable ? ' remove' : app.added ? ' added' : ''),
         app.removable ? 'Remove' : app.added ? 'Added' : '+ Add');
       btn.type = 'button';
@@ -3147,11 +3158,21 @@ function showShortcutDashboard(box, list) {
           renderPicker();
         }
       });
-      return h('div', 'shortcut-winapps-row', h('span', 'shortcut-winapps-name', app.name), btn);
+      const launch = h('button', 'shortcut-winapps-action', 'Open');
+      launch.type = 'button';
+      launch.setAttribute('aria-label', 'Open ' + app.name);
+      launch.addEventListener('click', async () => {
+        launch.disabled = true;
+        try {
+          const r = await fetch(API + '/shortcuts/windows-apps/open?id=' + encodeURIComponent(app.id),
+            { method: 'POST', headers: PANEL_HEADERS, credentials: 'same-origin' });
+          if (!r.ok) throw Error();
+          toast('Opening ' + app.name, 'ok');
+        } catch { toast('Could not open ' + app.name, 'err'); }
+        finally { launch.disabled = false; }
+      });
+      return h('div', 'shortcut-winapps-row', h('span', 'shortcut-winapps-name', app.name), launch, btn);
     });
-    if (items.length > 80) {
-      rows.push(h('div', 'shortcut-winapps-empty', `Showing 80 of ${items.length} apps — search to filter`));
-    }
     pickerList.replaceChildren(...rows);
     if (winAppPickerState.scrollTop) pickerList.scrollTop = winAppPickerState.scrollTop;
   };

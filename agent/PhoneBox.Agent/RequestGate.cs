@@ -145,6 +145,14 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
             // The phone's key opens the panel API; the separate webhook key opens only the webhook endpoints, in a header
             // or, for senders that cannot set headers, in ?token= (URLs end up in logs, so it must not be the phone's key).
             var lan = config.Get().Lan;
+            // The Apple Shortcut key is write-only and never grants panel or phone access.
+            if (ctx.Request.Path == "/api/iphone-level" && HttpMethods.IsPost(ctx.Request.Method))
+            {
+                if (!lan.Enabled || origin != "" || !DeviceLevels.Allowed(ctx.Request.Headers.Authorization))
+                { ctx.Response.StatusCode = 403; return; }
+                await next();
+                return;
+            }
             if (browsers is not null && ownHosts is not null)
             {
                 // the browser panel: its files, its pairing claim and its cookie (never with an Authorization header)

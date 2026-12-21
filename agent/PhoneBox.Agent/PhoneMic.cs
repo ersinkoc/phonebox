@@ -61,6 +61,38 @@ public sealed class PhoneMic : BackgroundService
     /// <summary>The adb serial of the phone being recorded (or reconnected to); null while no phone is.</summary>
     private volatile string? _captured;
     private long _liveSince, _lostAt;
+    private readonly object _wifiLock = new();
+    private volatile string? _wifiDevice;
+    private long _wifiSeen;
+    private bool WifiRecent => _wifiDevice != null && Environment.TickCount64 - Interlocked.Read(ref _wifiSeen) < 1800;
+
+    // An empty packet checks whether capture is wanted before Android opens AudioRecord.
+    internal bool WifiFrame(string device, byte[] pcm)
+    {
+        lock (_wifiLock)
+        {
+            if (!Enabled || AdbReverse.SessionEnding || _captured != null || _adb?.DeviceList.Length > 0 ||
+                (WifiRecent && _wifiDevice != device)) return false;
+            if (!WifiRecent) Buffer.Clear();
+            _wifiDevice = device;
+            Interlocked.Exchange(ref _wifiSeen, Environment.TickCount64);
+            if (Muted) { SetState("muted"); return false; }
+            if (pcm.Length > 0)
+            {
+                Buffer.Write(pcm);
+                SetState("live");
+            }
+            else SetState("connecting");
+            return true;
+        }
+    }
+
+    private void ReleaseWifi()
+    {
+        if (_wifiDevice == null) return;
+        _wifiDevice = null;
+        Buffer.Clear();
+    }
     public int Reconnects { get; private set; }
     /// <summary>How long the last reconnect took, from losing the stream to audio again (ms), or -1.</summary>
     public long LastRecoveryMs { get; private set; } = -1;
@@ -116,6 +148,7 @@ public sealed class PhoneMic : BackgroundService
     public object Snapshot() => new
     {
         enabled = _cfg.Get().PhoneMic.Enabled,
+        transport = WifiRecent ? "Wi-Fi" : _captured != null ? "USB" : null,
         level = LevelDb,
         state = _state,
         text = StateText,
@@ -161,6 +194,7 @@ public sealed class PhoneMic : BackgroundService
             if (!c.Enabled)
             {
                 // a later session after turning it back on is a first connection, not a reconnect
+                lock (_wifiLock) ReleaseWifi();
                 SetState("off"); failures = 0; refused = 0; Interlocked.Exchange(ref _lostAt, 0);
                 await Delay(1000, ct);
                 continue;
@@ -180,12 +214,19 @@ public sealed class PhoneMic : BackgroundService
             }
             if (adb is null || serial is null)
             {
-                SetState("waiting", adb is null ? "adb not found" : null);
+                lock (_wifiLock)
+                {
+                    if (!WifiRecent)
+                    {
+                        ReleaseWifi();
+                        SetState("waiting", adb is null ? "adb not found" : null);
+                    }
+                }
                 await Delay(700, ct);
                 continue;
             }
             var liveMs = -1L;
-            _captured = serial;
+            lock (_wifiLock) { ReleaseWifi(); _captured = serial; }
             try { liveMs = await RunSession(adb, serial, c, ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (PhoneMicUnsupportedException ex)

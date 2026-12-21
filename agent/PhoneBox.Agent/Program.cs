@@ -685,6 +685,20 @@ app.MapPost("/api/browser/android-page", (HttpRequest req, PushStore push) =>
 // Installed Windows Start Menu apps for adding/removing app shortcuts directly from the Shortcuts & Apps page
 app.MapGet("/api/shortcuts/windows-apps", (ConfigStore cfg) =>
     Results.Json(WindowsAppsCatalog.ListForPhone(cfg.Get())));
+app.MapPost("/api/shortcuts/windows-apps/open", (string id, HttpRequest req) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    if (!OperatingSystem.IsWindows()) return Results.NotFound();
+    var app = WindowsAppsCatalog.Scan().FirstOrDefault(x => x.Id == id);
+    if (app == null || !File.Exists(app.Path)) return Results.NotFound();
+    try
+    {
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(app.Path) { UseShellExecute = true })?.Dispose();
+        return Results.Ok();
+    }
+    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+    { return Results.BadRequest(new { error = "Windows could not open this shortcut." }); }
+});
 app.MapPost("/api/shortcuts/windows-apps/add", (string id, HttpRequest req, ConfigStore cfg, PushStore push) =>
 {
     if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
@@ -1064,6 +1078,21 @@ app.MapGet("/api/guba", async (ConfigStore cfg, string? code, int? count) =>
 });
 
 // Phone mic status for the settings page and scripts (local port only: not a phone path, see Lan.AllowedOverLan).
+// Paired native phones only. A browser cookie cannot authorize audio injection.
+app.MapPost("/api/phone/mic", async (HttpRequest req, PhoneMic mic, ConfigStore cfg, CancellationToken ct) =>
+{
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    if (!req.IsHttps || req.HttpContext.Connection.LocalPort != activeLanPort ||
+        device.Length is 0 or > 64 || !req.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.Ordinal) ||
+        Lan.AuthorizeRequest(cfg.Get().Lan, "POST", req.Path, req.Headers.Origin.ToString(), req.Headers.Authorization, null) != Lan.LanAccess.Phone)
+        return Results.StatusCode(403);
+    if (req.ContentLength is not long size || size < 0 || size > 19200 || size % 4 != 0)
+        return Results.BadRequest();
+    var pcm = new byte[(int)size];
+    await req.Body.ReadExactlyAsync(pcm, ct);
+    return Results.StatusCode(mic.WifiFrame(device, pcm) ? 200 : 204);
+});
+
 app.MapGet("/api/phone-mic", (PhoneMic mic) => Results.Json(new { mic = mic.Snapshot() }));
 app.MapPost("/api/phone-mic/mute", (bool? muted, PhoneMic mic) =>
 {
@@ -1663,6 +1692,41 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
 });
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
+app.MapGet("/api/batteries/panel", (HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return Results.Json(DeviceLevels.Snapshot());
+});
+app.MapPost("/api/iphone-level", (HttpRequest req, int level) =>
+{
+    if (req.HttpContext.Connection.LocalPort != activeLanPort || !req.IsHttps ||
+        !DeviceLevels.Allowed(req.Headers.Authorization)) return Results.StatusCode(403);
+    if (level is < 0 or > 100) return Results.BadRequest();
+    DeviceLevels.Update(level);
+    return Results.NoContent();
+});
+app.MapGet("/battery", (HttpRequest req, HttpResponse res) =>
+{
+    if (req.HttpContext.Connection.LocalPort != Port) return Results.NotFound();
+    res.Headers.CacheControl = "no-store";
+    res.Headers["X-Frame-Options"] = "DENY";
+    var host = Lan.Addresses().FirstOrDefault(x => x.StartsWith("192.168.", StringComparison.Ordinal)) ?? Lan.Addresses().FirstOrDefault();
+    return Results.Content($$"""
+        <!doctype html><meta charset="utf-8"><title>PhoneBox batteries</title>
+        <style>body{background:#111517;color:#f3f4f5;font:17px/1.6 system-ui;max-width:740px;margin:7vh auto;padding:20px}code,output{color:#95e2ca;overflow-wrap:anywhere}output{font-size:22px}li{margin:.8em 0}</style>
+        <h1>Device batteries</h1><output id="levels">Reading…</output>
+        <h2>Connect your iPhone</h2>
+        <ol><li>In Shortcuts, create a shortcut named PhoneBox Battery. Add <b>Get Battery Level</b>.</li>
+        <li>Add <b>Get Contents of URL</b>. Paste this address and insert the Battery Level variable after the equals sign.<br>
+        <code>https://{{System.Net.WebUtility.HtmlEncode(host)}}:{{activeLanPort}}/api/iphone-level?level=</code></li>
+        <li>Choose <b>POST</b>. Under Headers, add <b>Authorization</b> with this private value.<br><code>Bearer {{DeviceLevels.SetupKey}}</code></li>
+        <li>Run it on your home Wi-Fi. Choose Allow when asked. In Automation, run it immediately when PhoneBox or Shortcuts opens, the charger connects or disconnects, or battery level crosses your chosen thresholds.</li></ol>
+        <p>iPhone readings expire after an hour. A dash means there is no recent reading.</p>
+        <script>async function refresh(){const d=await(await fetch('/api/batteries/panel')).json();const pct=n=>n==null?'–':n+'%';
+        document.querySelector('output').textContent='Windows '+pct(d.pc)+' · Xiaomi '+pct(d.mi)+' · iPhone '+pct(d.iphone)}
+        refresh();setInterval(refresh,15000)</script>
+        """, "text/html; charset=utf-8");
+});
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));
 
 // Clipboard history widget: the texts copied while a widget allows recording (memory only); the phone picks one by id

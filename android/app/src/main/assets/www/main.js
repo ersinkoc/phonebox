@@ -3114,6 +3114,15 @@ function rememberFullscreenWebFrame() {
 // Rotation and system-bar changes resize the panel underneath the video. Rebuilding it while fullscreen
 // would destroy the iframe that owns the fullscreen surface.
 let fullscreenLayoutPending = false;
+let rotationTimer;
+function settleRotation() {
+  clearTimeout(rotationTimer);
+  rotationTimer = setTimeout(() => {
+    if (!document.fullscreenElement && !document.activeElement?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) layoutResizedPanel();
+  }, 320);
+}
+window.addEventListener('orientationchange', settleRotation);
+window.visualViewport?.addEventListener('resize', settleRotation);
 function layoutResizedPanel() {
   fullscreenLayoutPending = false;
   buildLayout();
@@ -4916,6 +4925,7 @@ window.addEventListener('resize', () => {
     return;
   }
   layoutResizedPanel();
+  settleRotation();
 });
 
 let lastMoveTouch = 0;

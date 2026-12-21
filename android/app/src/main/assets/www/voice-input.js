@@ -1,4 +1,6 @@
 /* Arabic & English speech-to-text controls for PhoneBox prompt and approval inputs. */
+import { bridge } from './main.js';
+import { dictationSessions } from './widgets/dictation-session.js';
 const LANG_KEY = 'pb_voice_lang';
 const LANGS = [
   { code: 'en-US', label: 'EN', title: 'English voice input' },
@@ -8,7 +10,10 @@ const LANGS = [
 export function createVoiceControls(input, onStatus) {
   if (input) input.setAttribute('dir', 'auto');
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let langIdx = localStorage.getItem(LANG_KEY) === 'ar-EG' ? 1 : 0;
+  const choices = bridge ? LANGS : [...LANGS, {code:'keyboard', label:'⌨', title:'Keyboard dictation'}];
+  let langIdx = 0;
+  try { langIdx = Math.max(0, choices.findIndex(l => l.code === localStorage.getItem(LANG_KEY))); } catch {}
+  let nativeId = 0;
   let rec = null;
   let listening = false;
   let baseText = '';
@@ -27,7 +32,7 @@ export function createVoiceControls(input, onStatus) {
   micBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>';
 
   const syncLang = () => {
-    const cur = LANGS[langIdx];
+    const cur = choices[langIdx];
     langBtn.textContent = cur.label;
     langBtn.title = cur.title;
     langBtn.setAttribute('aria-label', cur.title);
@@ -36,6 +41,11 @@ export function createVoiceControls(input, onStatus) {
   syncLang();
 
   const stop = () => {
+    if (nativeId) {
+      dictationSessions.delete(nativeId);
+      bridge.cancelListening(nativeId);
+      nativeId = 0;
+    }
     listening = false;
     micBtn.classList.remove('listening');
     micBtn.setAttribute('aria-pressed', 'false');
@@ -50,25 +60,55 @@ export function createVoiceControls(input, onStatus) {
     e.stopPropagation();
     const wasListening = listening;
     if (wasListening) stop();
-    langIdx = (langIdx + 1) % LANGS.length;
+    langIdx = (langIdx + 1) % choices.length;
     syncLang();
-    if (onStatus) onStatus(LANGS[langIdx].code === 'ar-EG' ? 'Voice: العربية' : 'Voice: English');
+    if (onStatus) onStatus(choices[langIdx].code === 'keyboard' ? 'Keyboard dictation' : choices[langIdx].code === 'ar-EG' ? 'Voice: العربية' : 'Voice: English');
     if (wasListening) start();
   });
 
   const start = () => {
+    const choice = choices[langIdx];
+    if (choice.code === 'keyboard') {
+      input?.focus();
+      onStatus?.('Tap the microphone on the keyboard for Arabic or English.');
+      return;
+    }
+    if (bridge?.canListen?.()) {
+      stop();
+      baseText = (input?.value || '').trim();
+      nativeId = bridge.listen(choice.code, false);
+      if (!nativeId) { onStatus?.('Voice unavailable. Use the keyboard microphone.'); return; }
+      listening = true;
+      micBtn.classList.add('listening');
+      micBtn.setAttribute('aria-pressed', 'true');
+      onStatus?.(choice.code === 'ar-EG' ? 'جارٍ الاستماع…' : 'Listening…');
+      dictationSessions.set(nativeId, (kind, text, id) => {
+        if (nativeId !== id) return;
+        if ((kind === 'partial' || kind === 'final') && text && input) {
+          input.value = [baseText,text].filter(Boolean).join(' ');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (kind === 'final' || kind === 'error') {
+          dictationSessions.delete(id);
+          nativeId = 0;
+          stop();
+          onStatus?.(kind === 'error' ? 'Try again or use the keyboard mic.' : '');
+        }
+      });
+      return;
+    }
     if (!SR) {
       if (onStatus) onStatus('Browser speech recognition unavailable — use keyboard mic.');
       if (input) input.focus();
       return;
     }
     stop();
-    const cur = LANGS[langIdx];
+    const cur = choices[langIdx];
     baseText = (input?.value || '').trim();
     const instance = new SR();
     instance.lang = cur.code;
     instance.interimResults = true;
-    instance.continuous = false;
+    instance.continuous = true;
     instance.maxAlternatives = 1;
     rec = instance;
     listening = true;
@@ -80,7 +120,7 @@ export function createVoiceControls(input, onStatus) {
       if (rec !== instance) return;
       let transcript = '';
       for (let i = 0; i < ev.results.length; i++) {
-        transcript += ev.results[i][0]?.transcript || '';
+        transcript += ' ' + (ev.results[i][0]?.transcript || '').trim();
       }
       transcript = transcript.trim();
       if (input && transcript) {
@@ -121,6 +161,7 @@ export function createVoiceControls(input, onStatus) {
   micBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (listening) {
+      if (nativeId) { bridge.stopListening(nativeId); return; }
       stop();
       if (onStatus) onStatus('');
     } else {
