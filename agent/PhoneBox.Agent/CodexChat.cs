@@ -18,7 +18,9 @@ public static partial class CodexChat
     private const int TailBytes = 4 * 1024 * 1024;
     private const int MaxMessages = 40;
     private const int MaxSteps = 12;
-    private const int MaxTextChars = 4000;
+    internal const int MaxTextChars = 64_000;
+    // The app-server expects the first byte of each line to be JSON, including initialize.
+    internal static readonly Encoding RpcEncoding = new UTF8Encoding(false);
 
     private sealed record CacheEntry(long Length, DateTime Written, ConversationView View, DateTime Used);
     private static readonly ConcurrentDictionary<string, CacheEntry> Cache = new();
@@ -243,9 +245,28 @@ public static partial class CodexChat
         var cleaned = BoilerplateTagPattern().Replace(text, "");
         if (role == "user")
         {
-            const string marker = "## My request for Codex:";
-            var idx = cleaned.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-            if (idx >= 0) cleaned = cleaned[(idx + marker.Length)..];
+            if (cleaned.TrimStart().StartsWith("<send_user_message_question_reply>", StringComparison.Ordinal))
+            {
+                var json = cleaned.Trim().Replace("<send_user_message_question_reply>", "")
+                    .Replace("</send_user_message_question_reply>", "");
+                try
+                {
+                    using var doc = JsonDocument.Parse(json);
+                    if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                        return string.Join("\n", doc.RootElement.EnumerateArray()
+                            .Where(x => x.ValueKind == JsonValueKind.Object)
+                            .Select(x => Str(x, "answer")).Where(x => !string.IsNullOrWhiteSpace(x)));
+                }
+                catch (JsonException) { }
+            }
+            foreach (var marker in new[] { "## My request for Codex:", "## My request:" })
+            {
+                var idx = cleaned.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                if (idx < 0 || (idx > 0 && !cleaned[..idx].Contains("# Files mentioned by the user:", StringComparison.OrdinalIgnoreCase)
+                    && marker == "## My request:")) continue;
+                cleaned = cleaned[(idx + marker.Length)..];
+                break;
+            }
         }
         return cleaned.Trim();
     }
@@ -275,7 +296,7 @@ public static partial class CodexChat
             {
                 using var doc = JsonDocument.Parse(trimmed);
                 var obj = doc.RootElement;
-                foreach (var key in new[] { "toolSummary", "description", "path", "file_path", "cmd", "command", "query", "pattern", "q", "url" })
+                foreach (var key in new[] { "toolSummary", "description", "path", "file_path", "query", "pattern", "q", "url" })
                 {
                     if (!obj.TryGetProperty(key, out var val) || val.ValueKind != JsonValueKind.String) continue;
                     var s = val.GetString()?.Trim();
@@ -301,9 +322,10 @@ public static partial class CodexChat
             }
             if (trimmed.StartsWith("text(await tools.", StringComparison.Ordinal))
                 return "Wait for command";
-            if (trimmed.Contains("eval(load(", StringComparison.Ordinal))
-                return "Workspace command";
+            return "Workspace command";
         }
+
+        if (name is "exec_command" or "shell" or "shell_command") return "Workspace command";
 
         if (name == "apply_patch")
         {
@@ -340,7 +362,7 @@ public static partial class CodexChat
             start.RedirectStandardInput = true;
             start.RedirectStandardOutput = true;
             start.RedirectStandardError = true;
-            start.StandardInputEncoding = Encoding.UTF8;
+            start.StandardInputEncoding = RpcEncoding;
             start.StandardOutputEncoding = Encoding.UTF8;
             using var rpc = new CodexRpcSession(start);
             rpc.Start();
@@ -383,7 +405,7 @@ public static partial class CodexChat
             start.RedirectStandardInput = true;
             start.RedirectStandardOutput = true;
             start.RedirectStandardError = true;
-            start.StandardInputEncoding = Encoding.UTF8;
+            start.StandardInputEncoding = RpcEncoding;
             start.StandardOutputEncoding = Encoding.UTF8;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
@@ -599,8 +621,8 @@ public static partial class CodexChat
                             {
                                 if (root.TryGetProperty("error", out var err))
                                 {
-                                    doc.Dispose();
                                     tcs.TrySetException(MapRpcError(err));
+                                    doc.Dispose();
                                 }
                                 else if (root.TryGetProperty("result", out var res))
                                 {
@@ -657,7 +679,7 @@ public static partial class CodexChat
                 return new CodexRpcException(409, "This chat is open in another Codex window. Reply there or wait for it to finish.");
             if (raw.Contains("authentication", StringComparison.Ordinal) || raw.Contains("sign in", StringComparison.Ordinal) || raw.Contains("login", StringComparison.Ordinal))
                 return new CodexRpcException(401, "Sign in to Codex on this PC, then try again.");
-            var msg = err.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+            var msg = err.ValueKind == JsonValueKind.Object && err.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
             return new CodexRpcException(502, string.IsNullOrWhiteSpace(msg) ? "Codex declined the request." : msg);
         }
 

@@ -4,6 +4,34 @@ using Xunit;
 public class CodexChatTests
 {
     [Fact]
+    public async Task LongPromptRoundTripsAndExcessIsRejected()
+    {
+        var text = new string('x', 64000);
+        var line = System.Text.Json.JsonSerializer.Serialize(new {
+            type = "response_item", payload = new { type = "message", role = "user",
+                content = new[] { new { type = "input_text", text } } }
+        });
+        Assert.Equal(text, Assert.Single(CodexChat.ParseRollout([line]).Messages).Text);
+        var request = new AntigravityChat.PromptRequest("codex", text + "x", null, null, null);
+        var (status, _) = await AntigravityChat.SendPromptAsync(request, CancellationToken.None);
+        Assert.Equal(400, status);
+    }
+
+    [Fact]
+    public void CodexStdinHasNoByteOrderMark()
+    {
+        Assert.Empty(CodexChat.RpcEncoding.GetPreamble());
+        Assert.Equal("مرحبا", System.Text.Encoding.UTF8.GetString(CodexChat.RpcEncoding.GetBytes("مرحبا")));
+    }
+
+    [Theory]
+    [InlineData("# Files mentioned by the user:\nphoto.png\n## My request:\nDescribe this", "Describe this")]
+    [InlineData("Keep ## My request: in this example", "Keep ## My request: in this example")]
+    [InlineData("""<send_user_message_question_reply>[{"answer":"Yes"},{"answer":"Later"}]</send_user_message_question_reply>""", "Yes\nLater")]
+    public void ReadableUserMessages(string raw, string expected) =>
+        Assert.Equal(expected, CodexChat.CleanHumanText("user", raw));
+
+    [Fact]
     public void ParseRolloutExtractsHumanReadableMessagesAndSteps()
     {
         string[] lines =

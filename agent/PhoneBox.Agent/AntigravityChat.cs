@@ -271,9 +271,10 @@ public static partial class AntigravityChat
         var prompt = req.Prompt?.Trim() ?? "";
         if (prompt.Length == 0 && images.Count == 0) return (400, new { error = "Enter a message or attach a photo first." });
         if (prompt.Length == 0) prompt = "See attached photo.";
-        if (prompt.Length > 8000) return (400, new { error = "Prompt is too long (max 8000 characters)." });
 
         var agent = (req.Agent ?? "antigravity").Trim().ToLowerInvariant();
+        var limit = agent == "codex" ? CodexChat.MaxTextChars : 8000;
+        if (prompt.Length > limit) return (400, new { error = $"Prompt is too long (max {limit} characters)." });
         if (agent is not ("antigravity" or "codex" or "claude"))
             return (400, new { error = "Unsupported agent. Choose Antigravity, Codex, or Claude." });
 
