@@ -37,8 +37,9 @@ public sealed partial class SpotifyControl : IDisposable
     private string CredentialPath => _config.Path + ".spotify.json";
     public string RedirectUri => $"http://127.0.0.1:{_endpoint.Port}/api/controls/spotify/callback";
 
+    private readonly bool _desktopPlayback;
     public SpotifyControl(ConfigStore config, AgentEndpoint endpoint) : this(config, endpoint,
-        new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) }) { }
+        new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) }) { _desktopPlayback = OperatingSystem.IsWindows(); }
     internal SpotifyControl(ConfigStore config, AgentEndpoint endpoint, HttpClient http)
     {
         _config = config; _endpoint = endpoint; _http = http;

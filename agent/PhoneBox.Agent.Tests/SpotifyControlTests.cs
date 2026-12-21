@@ -8,6 +8,18 @@ using Xunit;
 
 public sealed class SpotifyControlTests
 {
+    [Fact]
+    public void DesktopDeviceOnlyTargetsAnAvailableMatchingComputer()
+    {
+        var list = JsonNode.Parse("""
+            {"devices":[{"type":"Smartphone","name":"PC","id":"phone"},
+                        {"type":"Computer","name":"PC","is_restricted":true,"id":"blocked"},
+                        {"type":"Computer","name":"Pc","id":"local","is_active":false}]}
+            """);
+        Assert.Equal("local", SpotifyControl.DesktopDevice(list, "PC"));
+        Assert.Null(SpotifyControl.DesktopDevice(list, "other"));
+    }
+
     private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => respond(request);

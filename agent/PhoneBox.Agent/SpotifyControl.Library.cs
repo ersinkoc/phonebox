@@ -158,6 +158,19 @@ public sealed partial class SpotifyControl
     }
 
     // no context = liked song, plays with the rest of its page
+    internal static string? DesktopDevice(JsonNode? result, string hostname)
+    {
+        if (result?["devices"] is not JsonArray devices) return null;
+        foreach (var device in devices.OfType<JsonObject>())
+        {
+            if (device["type"]?.GetValue<string>() != "Computer" ||
+                device["is_restricted"]?.GetValue<bool>() == true ||
+                !string.Equals(device["name"]?.GetValue<string>(), hostname, StringComparison.OrdinalIgnoreCase)) continue;
+            if (device["id"]?.GetValue<string>() is { Length: > 0 } id) return id;
+        }
+        return null;
+    }
+
     private async Task<DeckResult?> PlayFromLibrary(string action, string? id, string? context, CancellationToken ct)
     {
         if (!LibraryShown(_config.Get())) return new(false, NoLibraryWidget);
@@ -184,7 +197,7 @@ public sealed partial class SpotifyControl
             body = new() { ["uris"] = new JsonArray(page.Uris[Array.IndexOf(page.Uris, id)..].Select(u => (JsonNode?)u).ToArray()) };
         }
         var launched = false;
-        if (OperatingSystem.IsWindows() && string.IsNullOrEmpty(DeviceQuery()))
+        if (_desktopPlayback && string.IsNullOrEmpty(DeviceQuery()))
         {
             var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe");
             var players = System.Diagnostics.Process.GetProcessesByName("Spotify");
@@ -199,16 +212,27 @@ public sealed partial class SpotifyControl
                 catch (System.ComponentModel.Win32Exception) { /* a different Connect player may be available */ }
             }
         }
+        var target = DeviceQuery();
         for (var attempt = 0; ; attempt++)
         {
+            // A newly started Connect client can be listed for several seconds before it is active.
+            if (launched || attempt > 0)
+            {
+                if (launched) await Task.Delay(1100, ct);
+                var devices = await Request(HttpMethod.Get, "me/player/devices", null, ct, (generation, auth));
+                var desktop = DesktopDevice(devices, Environment.MachineName);
+                if (desktop != null) target = "?device_id=" + Uri.EscapeDataString(desktop);
+                else if (launched && attempt < 7) continue;
+            }
             try
             {
-                await Request(HttpMethod.Put, "me/player/play" + DeviceQuery(), body, ct, (generation, auth));
+                await Request(HttpMethod.Put, "me/player/play" + target, body, ct, (generation, auth), answer: false);
                 break;
             }
-            catch (RefusedException ex) when (launched && ex.Status == 404 && attempt < 5)
+            catch (RefusedException ex) when (_desktopPlayback && ex.Status == 404 &&
+                (launched ? attempt < 7 : attempt == 0 && target.Length == 0))
             {
-                await Task.Delay(1200, ct);
+                // Refresh the device ID before retrying.
             }
         }
         return null;
