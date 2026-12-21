@@ -235,7 +235,11 @@ internal sealed class WindowsSessionFollower : IDisposable
     {
         var task = _policy.HandleAsync(signal, _stop.Token);
         // Windows does not wait for the agent when it goes to sleep: the sleep key gets a moment, then the handler returns
-        if (signal == SessionSignal.Suspend) task.Wait(_policy.SuspendBudget + TimeSpan.FromMilliseconds(500));
+        if (signal == SessionSignal.Suspend)
+        {
+            try { task.Wait(_policy.SuspendBudget + TimeSpan.FromMilliseconds(500)); }
+            catch (Exception) { }
+        }
     }
 
     public void Dispose()
@@ -280,8 +284,8 @@ internal sealed class WindowsSessionEvents : ISessionEventSource
 
     public void Dispose()
     {
-        Microsoft.Win32.SystemEvents.SessionSwitch -= OnSwitch;
-        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower;
+        try { Microsoft.Win32.SystemEvents.SessionSwitch -= OnSwitch; } catch { }
+        try { Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower; } catch { }
     }
 }
 #endif

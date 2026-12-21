@@ -343,126 +343,135 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         {
             while (!ct.IsCancellationRequested && !_stopping)
             {
-                // while the session is ending nothing is started; the loop goes on, for a shutdown that is cancelled
-                if (SessionEnding)
+                try
                 {
-                    await CloseTrackerAsync();
-                    await DelayNextRoundAsync();
-                    continue;
-                }
-
-                var endpoint = UseTrackDevices ? ResolveTrackEndpoint() : null;
-                if (endpoint is null)
-                {
-                    await CloseTrackerAsync();
-                    await FallbackRoundAsync();
-                    await DelayNextRoundAsync();
-                    continue;
-                }
-
-                if (!TryFindAdb(out var preflightAdb))
-                {
-                    await CloseTrackerAsync();
-                    await DelayNextRoundAsync();
-                    continue;
-                }
-
-                if (preflightAdb is null)
-                {
-                    await CloseTrackerAsync();
-                    await FallbackRoundAsync();
-                    await DelayNextRoundAsync();
-                    continue;
-                }
-
-                if (trackStream is null)
-                {
-                    try
-                    {
-                        (trackStream, trackCts, trackedDevices) = await OpenTrackerAsync(endpoint, rounds.Token);
-                        trackerLost = false;
-                        Recheck();
-                        Watchdog.Answered();
-                        validateTrackerAt = Environment.TickCount64 + (long)TrackHealthInterval.TotalMilliseconds;
-                    }
-                    catch (TimeoutException ex)
+                    // while the session is ending nothing is started; the loop goes on, for a shutdown that is cancelled
+                    if (SessionEnding)
                     {
                         await CloseTrackerAsync();
-                        await _round.WaitAsync(ct);
-                        try
-                        {
-                            if (_stopping) return;
-                            if (_restarted) { _restarted = false; log.LogWarning("adb server still does not answer after the restart"); }
-                            if (TryFindAdb(out var adbExe) && adbExe is not null && RestartDue(Environment.TickCount64))
-                                await RestartAdbServerAsync(adbExe, rounds.Token);
-                            Report($"adb error: {ex.Message}");
-                        }
-                        finally { _round.Release(); }
                         await DelayNextRoundAsync();
                         continue;
                     }
-                    catch (Exception ex) when (ex is IOException or SocketException)
+
+                    var endpoint = UseTrackDevices ? ResolveTrackEndpoint() : null;
+                    if (endpoint is null)
                     {
-                        // the connect failed: the server may be gone because the session is ending, so the grace applies here too
-                        trackerLost = true;
                         await CloseTrackerAsync();
-                        if (ex is SocketException && !_stopping) await StartDetachedServer(preflightAdb, rounds.Token);
                         await FallbackRoundAsync();
                         await DelayNextRoundAsync();
                         continue;
                     }
-                }
 
-                if (!await RunRoundAsync(trackedDevices))
-                {
-                    await CloseTrackerAsync();
-                    await DelayNextRoundAsync();
-                    continue;
-                }
-
-                pendingTrackRead ??= ReadTrackFrameAsync(trackStream, trackCts!.Token);
-                var emptySnapshot = DevicesOf(trackedDevices!).Length == 0;
-                (string Serial, string State)[]? nextDevices;
-                using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(rounds.Token);
-                var delayTask = Task.Delay(emptySnapshot
-                    ? TimeSpan.FromMilliseconds(Math.Clamp(validateTrackerAt - Environment.TickCount64, 0, int.MaxValue))
-                    : PollInterval, delayCts.Token);
-                if (await Task.WhenAny(pendingTrackRead, delayTask) == delayTask)
-                {
-                    await delayTask;
-                    // Selected phones answer maintenance calls below; an empty or filtered cache must periodically prove the tracker still answers.
-                    if (emptySnapshot || (Environment.TickCount64 >= validateTrackerAt
-                        && !Connected
-                        && !DevicesOf(trackedDevices).Any(d => OriginalKey(d) is not null && !StandbyOn(d))))
+                    if (!TryFindAdb(out var preflightAdb))
+                    {
                         await CloseTrackerAsync();
-                    continue;
-                }
-                delayCts.Cancel();
-                try { await delayTask; }
-                catch (OperationCanceledException) when (!rounds.IsCancellationRequested) { }
-                var completedRead = pendingTrackRead;
-                pendingTrackRead = null;
-                try { nextDevices = await completedRead; }
-                catch (Exception ex) when (ex is IOException or SocketException)
-                {
-                    Report($"adb error: {ex.Message}");
+                        await DelayNextRoundAsync();
+                        continue;
+                    }
+
+                    if (preflightAdb is null)
+                    {
+                        await CloseTrackerAsync();
+                        await FallbackRoundAsync();
+                        await DelayNextRoundAsync();
+                        continue;
+                    }
+
+                    if (trackStream is null)
+                    {
+                        try
+                        {
+                            (trackStream, trackCts, trackedDevices) = await OpenTrackerAsync(endpoint, rounds.Token);
+                            trackerLost = false;
+                            Recheck();
+                            Watchdog.Answered();
+                            validateTrackerAt = Environment.TickCount64 + (long)TrackHealthInterval.TotalMilliseconds;
+                        }
+                        catch (TimeoutException ex)
+                        {
+                            await CloseTrackerAsync();
+                            await _round.WaitAsync(ct);
+                            try
+                            {
+                                if (_stopping) return;
+                                if (_restarted) { _restarted = false; log.LogWarning("adb server still does not answer after the restart"); }
+                                if (TryFindAdb(out var adbExe) && adbExe is not null && RestartDue(Environment.TickCount64))
+                                    await RestartAdbServerAsync(adbExe, rounds.Token);
+                                Report($"adb error: {ex.Message}");
+                            }
+                            finally { _round.Release(); }
+                            await DelayNextRoundAsync();
+                            continue;
+                        }
+                        catch (Exception ex) when (ex is IOException or SocketException)
+                        {
+                            // the connect failed: the server may be gone because the session is ending, so the grace applies here too
+                            trackerLost = true;
+                            await CloseTrackerAsync();
+                            if (ex is SocketException && !_stopping) await StartDetachedServer(preflightAdb, rounds.Token);
+                            await FallbackRoundAsync();
+                            await DelayNextRoundAsync();
+                            continue;
+                        }
+                    }
+
+                    if (!await RunRoundAsync(trackedDevices))
+                    {
+                        await CloseTrackerAsync();
+                        await DelayNextRoundAsync();
+                        continue;
+                    }
+
+                    pendingTrackRead ??= ReadTrackFrameAsync(trackStream, trackCts!.Token);
+                    var emptySnapshot = DevicesOf(trackedDevices!).Length == 0;
+                    (string Serial, string State)[]? nextDevices;
+                    using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(rounds.Token);
+                    var delayTask = Task.Delay(emptySnapshot
+                        ? TimeSpan.FromMilliseconds(Math.Clamp(validateTrackerAt - Environment.TickCount64, 0, int.MaxValue))
+                        : PollInterval, delayCts.Token);
+                    if (await Task.WhenAny(pendingTrackRead, delayTask) == delayTask)
+                    {
+                        await delayTask;
+                        // Selected phones answer maintenance calls below; an empty or filtered cache must periodically prove the tracker still answers.
+                        if (emptySnapshot || (Environment.TickCount64 >= validateTrackerAt
+                            && !Connected
+                            && !DevicesOf(trackedDevices).Any(d => OriginalKey(d) is not null && !StandbyOn(d))))
+                            await CloseTrackerAsync();
+                        continue;
+                    }
+                    delayCts.Cancel();
+                    try { await delayTask; }
+                    catch (OperationCanceledException) when (!rounds.IsCancellationRequested) { }
+                    var completedRead = pendingTrackRead;
+                    pendingTrackRead = null;
+                    try { nextDevices = await completedRead; }
+                    catch (Exception ex) when (ex is IOException or SocketException)
+                    {
+                        Report($"adb error: {ex.Message}");
+                        await CloseTrackerAsync();
+                        await DelayNextRoundAsync();
+                        continue;
+                    }
+
+                    if (nextDevices is not null)
+                    {
+                        Recheck(); // a phone came, went or changed state: its rule may be gone (adb binds it to the connection)
+                        Watchdog.Answered();
+                        validateTrackerAt = Environment.TickCount64 + (long)TrackHealthInterval.TotalMilliseconds;
+                        trackedDevices = nextDevices;
+                        continue;
+                    }
+
+                    // Keep the last snapshot until a new connection reports its first frame, avoiding a false unplug/replug.
                     await CloseTrackerAsync();
                     await DelayNextRoundAsync();
-                    continue;
                 }
-
-                if (nextDevices is not null)
+                catch (Exception ex) when (ex is not OperationCanceledException && !ct.IsCancellationRequested && !rounds.IsCancellationRequested && !_stopping)
                 {
-                    Recheck(); // a phone came, went or changed state: its rule may be gone (adb binds it to the connection)
-                    Watchdog.Answered();
-                    validateTrackerAt = Environment.TickCount64 + (long)TrackHealthInterval.TotalMilliseconds;
-                    trackedDevices = nextDevices;
-                    continue;
+                    log.LogWarning(ex, "adb monitor loop error");
+                    await CloseTrackerAsync();
+                    await DelayNextRoundAsync();
                 }
-
-                // Keep the last snapshot until a new connection reports its first frame, avoiding a false unplug/replug.
-                await CloseTrackerAsync();
-                await DelayNextRoundAsync();
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested || rounds.IsCancellationRequested || _stopping) { }

@@ -44,12 +44,16 @@ try { firstInstance = single.WaitOne(waitMs); }
 catch (AbandonedMutexException) { firstInstance = true; }
 if (!firstInstance)
 {
-    // the installed agent listens on the port it started on: a port saved since then waits for its restart (#682)
-    var running = endpoint.FromArgument ? endpoint
-        : endpoint with { Port = HookPorts.ReadPort(Path.Combine(configDir, HookPorts.RunningPortFile)) ?? endpoint.Port };
-    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(running.SettingsUrl) { UseShellExecute = true }); } catch { }
+    if (!args.Contains("--background"))
+    {
+        // the installed agent listens on the port it started on: a port saved since then waits for its restart (#682)
+        var running = endpoint.FromArgument ? endpoint
+            : endpoint with { Port = HookPorts.ReadPort(Path.Combine(configDir, HookPorts.RunningPortFile)) ?? endpoint.Port };
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(running.SettingsUrl) { UseShellExecute = true }); } catch { }
+    }
     return;
 }
+try { File.Delete(AppPaths.TrayQuitPath); } catch { }
 
 // #1030: started without a terminal (launchd, systemd, PhoneBox.app), the agent leads a process group no terminal
 // owns. A tree kill can leave a stopped child in it, and the kernel then sends SIGHUP to the whole group.

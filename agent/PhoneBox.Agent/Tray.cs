@@ -112,6 +112,12 @@ public sealed class Tray : IHostedService
         quit.Click += (_, _) =>
         {
             quit.Enabled = false;
+            try
+            {
+                Directory.CreateDirectory(AppPaths.LocalDir);
+                File.WriteAllText(AppPaths.TrayQuitPath, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+            }
+            catch { }
             // USB cleanup can wait for adb. Keep the tray's message loop free while the host stops.
             _ = Task.Run(_life.StopApplication);
         };
@@ -140,7 +146,7 @@ public sealed class Tray : IHostedService
         _icon.DoubleClick += (_, _) => OpenUrl(SettingsUrl);
         _adb.StateChanged += () =>
         {
-            try { host.BeginInvoke(() => _icon.Text = Tooltip(UiCulture())); } catch { }
+            try { host.BeginInvoke(() => { try { if (_icon is not null) _icon.Text = Tooltip(UiCulture()); } catch { } }); } catch { }
         };
         // a USB phone that waits for Trust (UsbTrust): said once each time it is plugged in; a click opens the settings
         _icon.BalloonTipClicked += (_, _) => OpenUrl(SettingsUrl);
@@ -150,8 +156,13 @@ public sealed class Tray : IHostedService
             {
                 host.BeginInvoke(() =>
                 {
-                    var culture = UiCulture();
-                    _icon.ShowBalloonTip(10_000, "PhoneBox", string.Format(culture, Text("usbWaiting", culture), serial), ToolTipIcon.Warning);
+                    try
+                    {
+                        if (_icon is null) return;
+                        var culture = UiCulture();
+                        _icon.ShowBalloonTip(10_000, "PhoneBox", string.Format(culture, Text("usbWaiting", culture), serial), ToolTipIcon.Warning);
+                    }
+                    catch { }
                 });
             }
             catch { }
@@ -166,8 +177,13 @@ public sealed class Tray : IHostedService
         using var linkTimer = new System.Windows.Forms.Timer { Interval = 3000 };
         linkTimer.Tick += (_, _) =>
         {
-            var text = Tooltip(UiCulture());
-            if (_icon.Text != text) _icon.Text = text;
+            try
+            {
+                if (_icon is null) return;
+                var text = Tooltip(UiCulture());
+                if (_icon.Text != text) _icon.Text = text;
+            }
+            catch { }
         };
         linkTimer.Start();
 

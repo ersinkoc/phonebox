@@ -30,6 +30,7 @@ public static class AppPaths
 
     public static readonly string ConfigPath = Path.Combine(ConfigDir, "config.json");
     public static readonly string LogPath = Path.Combine(LocalDir, "agent.log");
+    internal static readonly string TrayQuitPath = Path.Combine(LocalDir, "tray-quit");
 
     /// <summary>Where install scripts put the agent; self-update only works for this copy.</summary>
     public static readonly string InstallDir = Path.Combine(LocalDir, "app");

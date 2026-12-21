@@ -506,4 +506,19 @@ public sealed class WindowsSessionTests : IDisposable
         Assert.Equal(2, t.Calls().Count(c => c.EndsWith("KEYCODE_SLEEP")));
         Assert.DoesNotContain(t.Calls(), c => c.Contains("am start"));
     }
+
+    [Fact]
+    public void SuspendSignalDoesNotThrowFromFollowerWhenPolicyOrSleepFails()
+    {
+        var events = new FakeEvents();
+        var phones = new FakePhones { OnSleep = (_, _) => throw new InvalidOperationException("boom") };
+        var policy = new WindowsSessionPolicy(() => true, () => false, phones, NullLogger.Instance)
+        {
+            ResumeSettle = TimeSpan.Zero,
+            SuspendBudget = TimeSpan.FromMilliseconds(50),
+        };
+        using var follower = new WindowsSessionFollower(events, policy);
+        var ex = Record.Exception(() => events.Raise(SessionSignal.Suspend));
+        Assert.Null(ex);
+    }
 }
