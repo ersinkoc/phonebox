@@ -1368,8 +1368,8 @@ integrationWidget('obs-transition', 'OBS transition', 'obs', (root,data,send)=>{
 integrationWidget('obs-camera', 'OBS virtual camera', 'obs', (root,data,send)=>{
   const b=button(data.cameraActive?tp('Stop virtual camera'):tp('Start virtual camera'),()=>send('camera'));b.disabled=!data.cameraAvailable;root.append(b);
 });
-// Spotify's image server only (the agent passes nothing else); the phone loads covers itself while the option is on.
-const SPOTIFY_COVER = /^https:\/\/i\.scdn\.co\/image\/[A-Za-z0-9]+$/;
+// Spotify's image servers only (the agent passes nothing else); the phone loads covers itself while the option is on.
+const SPOTIFY_COVER = /^https:\/\/(?:i\.scdn\.co|mosaic\.scdn\.co|[a-z0-9-]+\.spotifycdn\.com)\/[A-Za-z0-9/_-]+$/;
 function spotifyCover(url, o) {
   if (o.covers === false) return null; // no cover column at all: more room for the titles
   const c = h('span','sq-cover');
@@ -1475,14 +1475,14 @@ const spotifyLibraryText = text => ({
 W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
   box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en('Spotify library')));
   const tabs = h('div', 'spl-tabs'), root = h('div', 'deck-list sq'); box.append(tabs, root);
-  let alive = true, view = 'playlists', playlist = null, items = [], page = 0, more = false, note = '', stamp = 0, wait = 0, shownAt = 0, seq = 0;
-  const tab = (name, label) => { const b = button(label, () => { playlist = null; open(name); }); tabs.append(b); return [name, b]; };
-  const tabButtons = [tab('playlists', t('w.spl.playlists')), tab('liked', t('w.spl.liked'))];
+  let alive = true, view = 'playlists', collection = null, collectionKind = '', items = [], page = 0, more = false, note = '', stamp = 0, wait = 0, shownAt = 0, seq = 0;
+  const tab = (name, label) => { const b = button(label, () => { collection = null; collectionKind = ''; open(name); }); tabs.append(b); return [name, b]; };
+  const tabButtons = [tab('playlists', t('w.spl.playlists')), tab('albums', tp('Albums')), tab('liked', t('w.spl.liked'))];
   const text = item => h('div', 'sq-txt', h('div', 'sq-name', item.name || ''), item.artist ? h('div', 'sq-artist', item.artist) : null);
   const play = (action, args) => { haptic(); integrationCommand('spotify/action/' + action, args).catch(e => toast(spotifyLibraryText(e?.message) || tp('The computer did not answer'), 'err')); };
   const query = n => {
-    const q = new URLSearchParams({ view: playlist ? 'playlist' : view, page: String(n) });
-    if (playlist) q.set('id', playlist.id);
+    const q = new URLSearchParams({ view: collection ? collectionKind : view, page: String(n) });
+    if (collection) q.set('id', collection.id);
     return api('/controls/spotify/library?' + q, 'GET', 20000);
   };
   // again: reload pages 0..next in place, so the list stays as it is
@@ -1509,20 +1509,21 @@ W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
   }
   function open(name) { view = name; items = []; page = 0; more = false; note = ''; root.replaceChildren(); render(); load(0); }
   function render() {
-    for (const [name, b] of tabButtons) b.classList.toggle('selected', !playlist && name === view);
+    for (const [name, b] of tabButtons) b.classList.toggle('selected', !collection && name === view);
     const nodes = [];
-    if (playlist) {
-      const back = h('button', 'sq-item spl-back', h('span', 'spl-arrow', '‹'), text(playlist));
-      back.type = 'button'; back.setAttribute('aria-label', t('w.spl.back')); back.onclick = () => { playlist = null; open('playlists'); };
-      nodes.push(back, button(t('w.spl.playAll'), () => play('play-playlist', { id: playlist.id })));
+    if (collection) {
+      const back = h('button', 'sq-item spl-back', h('span', 'spl-arrow', '‹'), spotifyCover(collection.image, o), text(collection));
+      back.type = 'button'; back.setAttribute('aria-label', t('w.spl.back')); back.onclick = () => { const prev = collectionKind === 'album' ? 'albums' : 'playlists'; collection = null; collectionKind = ''; open(prev); };
+      nodes.push(back, button(t('w.spl.playAll'), () => play('play-playlist', { id: collection.id })));
     }
     if (note || !items.length) nodes.push(h('div', 'deck-empty', note || t('w.spl.empty')));
     for (const item of items) {
-      const b = h('button', 'sq-item', spotifyCover(item.image, o), text(item));
+      const b = h('button', 'sq-item', spotifyCover(item.image || (collectionKind === 'album' ? collection?.image : ''), o), text(item));
       b.type = 'button'; b.setAttribute('aria-label', item.name + (item.artist ? ' · ' + item.artist : ''));
-      // tap a playlist to open it, a track to play it
-      b.onclick = view === 'playlists' && !playlist ? () => { haptic(); playlist = item; open('playlists'); }
-        : () => play('play-track', playlist ? { id: item.id, playlist: playlist.id } : { id: item.id });
+      // tap a playlist or album to open it, a track to play it
+      b.onclick = (view === 'playlists' || view === 'albums') && !collection
+        ? () => { haptic(); collection = item; collectionKind = view === 'albums' ? 'album' : 'playlist'; open(view); }
+        : () => play('play-track', collection ? { id: item.id, playlist: collection.id } : { id: item.id });
       nodes.push(b);
     }
     if (more) { const m = button(t('w.spl.more'), () => load(page + 1)); m.classList.add('spl-more'); nodes.push(m); }

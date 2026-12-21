@@ -54,6 +54,7 @@ public sealed partial class SpotifyControl
 
     private static JsonObject LibraryError(string message) => new() { ["connected"] = false, ["error"] = message };
     private static bool PlaylistUri(string? uri) => uri is not null && uri.StartsWith("spotify:playlist:", StringComparison.Ordinal) && PlaybackUri(uri);
+    private static bool AlbumUri(string? uri) => uri is not null && uri.StartsWith("spotify:album:", StringComparison.Ordinal) && PlaybackUri(uri);
 
     internal static JsonObject? PlaylistOf(JsonNode? playlist)
     {
@@ -62,14 +63,14 @@ public sealed partial class SpotifyControl
         return value;
     }
 
-    // view: "playlists", "liked" or "playlist" (id must be a listed playlist)
+    // view: "playlists", "albums", "liked", "playlist" or "album"
     public async Task<JsonObject> Library(string? view, string? id, int page, CancellationToken ct)
     {
         if (!LibraryShown(_config.Get())) return LibraryError(NoLibraryWidget);
-        if (view is not ("playlists" or "liked" or "playlist")) return LibraryError("Unknown Spotify library view");
-        var cap = view == "playlists" ? PlaylistPages : TrackPages;
+        if (view is not ("playlists" or "albums" or "liked" or "playlist" or "album")) return LibraryError("Unknown Spotify library view");
+        var cap = view is "playlists" or "albums" ? PlaylistPages : TrackPages;
         if (page < 0 || page >= cap) return LibraryError("No more items");
-        if (view == "playlist" ? !PlaylistShown(id) : id is not null) return LibraryError(LibraryGone);
+        if (view == "playlist" ? !PlaylistShown(id) : view == "album" ? !AlbumShown(id) : id is not null) return LibraryError(LibraryGone);
         var auth = CurrentAuth();
         var key = view + "|" + id + "|" + page;
         lock (_library)
@@ -89,13 +90,21 @@ public sealed partial class SpotifyControl
             var path = view switch
             {
                 "playlists" => "me/playlists?",
+                "albums" => "me/albums?",
                 "liked" => "me/tracks?",
+                "album" => "albums/" + id!["spotify:album:".Length..] + "/tracks?",
                 // Feb 2026 API: /items, entries under "item"
                 _ => "playlists/" + id!["spotify:playlist:".Length..] + "/items?additional_types=track,episode&",
             };
             var answer = await Request(HttpMethod.Get, path + $"limit={LibraryPageSize}&offset={page * LibraryPageSize}", null, ct);
             var items = (answer?["items"] as JsonArray ?? []).Take(LibraryPageSize)
-                .Select(i => view == "playlists" ? PlaylistOf(i) : TrackOf(i?["item"] ?? i?["track"]))
+                .Select(i => view switch
+                {
+                    "playlists" => PlaylistOf(i),
+                    "albums" => TrackOf(i?["album"]),
+                    "album" => TrackOf(i),
+                    _ => TrackOf(i?["item"] ?? i?["track"]),
+                })
                 // skip local files / unplayable
                 .Where(i => i?["id"] is JsonValue v && v.TryGetValue<string>(out var uri) && PlaybackUri(uri)).ToArray();
             uris = items.Select(i => i!["id"]!.GetValue<string>()).ToArray();
@@ -133,6 +142,14 @@ public sealed partial class SpotifyControl
         lock (_library) return _library.Any(e => e.Key.StartsWith(prefix, StringComparison.Ordinal) && Valid(e.Value, auth));
     }
 
+    private bool AlbumShown(string? id)
+    {
+        if (!AlbumUri(id)) return false;
+        if (HandedOut("albums|", id!) is not null) return true;
+        var auth = CurrentAuth(); var prefix = "album|" + id + "|";
+        lock (_library) return _library.Any(e => e.Key.StartsWith(prefix, StringComparison.Ordinal) && Valid(e.Value, auth));
+    }
+
     private LibraryEntry? HandedOut(string prefix, string uri)
     {
         var auth = CurrentAuth();
@@ -151,13 +168,14 @@ public sealed partial class SpotifyControl
         JsonObject body;
         if (action == "play-playlist")
         {
-            if (!PlaylistShown(id)) return new(false, LibraryGone);
+            if (!PlaylistShown(id) && !AlbumShown(id)) return new(false, LibraryGone);
             body = new() { ["context_uri"] = id };
         }
         else if (context is not null)
         {
-            if (!PlaylistShown(context) || HandedOut("playlist|" + context + "|", id) is null)
-                return new(false, LibraryGone);
+            var ok = (PlaylistShown(context) && HandedOut("playlist|" + context + "|", id) is not null)
+                || (AlbumShown(context) && HandedOut("album|" + context + "|", id) is not null);
+            if (!ok) return new(false, LibraryGone);
             body = new() { ["context_uri"] = context, ["offset"] = new JsonObject { ["uri"] = id } };
         }
         else
