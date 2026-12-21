@@ -542,6 +542,19 @@ app.MapPost(BrowserPanel.ClaimPath, (HttpRequest req, HttpResponse res, ConfigSt
 // The panel asks this first: 401 (from the gate) shows its pairing screen. On the local port (the live preview) it is
 // simply there.
 app.MapGet(BrowserPanel.SessionPath, () => Results.Json(new { ok = true }));
+var mobilePower = new MobilePower();
+var mobileTarget = Path.Combine(configDir, "mobile-power-device.txt");
+app.MapPost(MobilePower.PathName, async (HttpRequest req) =>
+{
+    if (!req.IsHttps || req.HttpContext.Connection.LocalPort != activeLanPort || !File.Exists(mobileTarget))
+        return Results.NotFound();
+    var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
+        BrowserPanel.Request.From(req), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    if (auth.Verdict != BrowserPanel.Verdict.Session || auth.Id is null) return Results.StatusCode(403);
+    var serial = (await File.ReadAllTextAsync(mobileTarget)).Trim();
+    if (serial.Length == 0 || !serial.All(char.IsAsciiLetterOrDigit)) return Results.NotFound();
+    return await mobilePower.Handle(req, auth.Id, serial, adbReverse);
+});
 
 app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
 {

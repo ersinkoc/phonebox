@@ -60,7 +60,7 @@ public static class BrowserPanel
     /// state and the live stream, the phone-safe config view, quotas, widgets' data and pictures.
     /// Plus <see cref="SessionPath"/>, which only says whether the cookie is valid.
     /// </summary>
-    public static bool AllowedForBrowser(PathString path, string method) => IsPushRead(path, method) || AllowedForBrowser(path);
+    public static bool AllowedForBrowser(PathString path, string method) => (path == MobilePower.PathName && HttpMethods.IsPost(method)) || IsPushRead(path, method) || AllowedForBrowser(path);
 
     /// <summary>
     /// A GET (or HEAD) of the pushed values, all of them or one by key: what the panel reads to draw a Push value or a Custom

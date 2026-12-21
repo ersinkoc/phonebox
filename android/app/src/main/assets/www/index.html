@@ -6,7 +6,7 @@
 <title>PhoneBox</title>
 <!-- the browser panel (#41): Add to Home Screen opens the panel full screen, like an app -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#06080b">
+<meta name="theme-color" content="#080d19">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -23,6 +23,23 @@
 <link rel="stylesheet" href="safe-gfx.css">
 </head>
 <body>
+<script>
+if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && window.top===window) {
+  const css=document.createElement('link');
+  css.rel='stylesheet';css.href='mobile-panel.css';document.head.append(css);
+  const splash=document.createElement('div');
+  splash.id='pbLaunch';splash.setAttribute('role','status');
+  splash.innerHTML='<img src="icon-180.png" alt=""><span>PhoneBox</span><i></i>';
+  document.body.append(splash);
+  const start=Date.now();
+  const poll=setInterval(()=>{
+    const age=Date.now()-start;
+    if(age>6500 || (age>550 && (document.querySelector('.w-clock,.page .w,#browserPair') || window.__pbUp))){
+      clearInterval(poll);splash.style.opacity='0';setTimeout(()=>splash.remove(),280);
+    }
+  },80);
+}
+</script>
 <!-- Pages and widgets are built by main.js and widgets/*.js from the layout designed in the agent's settings page. -->
 <div id="pager"></div>
 

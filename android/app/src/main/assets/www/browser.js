@@ -79,6 +79,7 @@ function pairingScreen(api, t) {
  * @param {{ api: string, headers: Record<string, string>, t: (key: string) => string }} env
  */
 export function startBrowserPanel({ api, headers, t }) {
+  let controls = false;
   keepAwake();
   document.addEventListener('visibilitychange', keepAwake);
   // some browsers grant the lock only after a tap
@@ -88,7 +89,11 @@ export function startBrowserPanel({ api, headers, t }) {
   const check = () => {
     if (document.getElementById('browserPair') || document.hidden) return;
     fetch(api + '/browser/session', { cache: 'no-store', credentials: 'same-origin', headers })
-      .then((r) => { if (r.status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t); })
+      .then((r) => { if (r.status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t);
+        if (r.ok && !controls) {
+          controls = true;
+          import('./mobile-power.js').then(m=>m.installPowerMenu(api,headers)).catch(()=>{controls=false;});
+        } })
       .catch(() => { /* not reachable: the panel says "PC not connected" itself */ });
   };
   check();
