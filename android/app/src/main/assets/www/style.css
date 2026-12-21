@@ -153,6 +153,10 @@ body.no-page-swipe #pager { touch-action: pan-y; }
   padding: max(10px, var(--shift-clear-top, 0px)) var(--pad-r)
     max(17px, var(--shift-clear-bottom, 0px)) var(--pad-l);
 }
+/* Settings › Display › Use the cutout strip (#1940): the page's sides without the safe-area insets, so pages reach
+   into the strip the window already draws under. The 10 / 17 px floors that keep the page dots clear, page buttons on
+   a side, a sub-page's back button and the burn-in shift keep their clearances. */
+body.page-edges-cutout .page { --pad-l: 14px; --pad-r: 14px; }
 .grid {
   height: 100%;
   display: grid;
@@ -175,7 +179,7 @@ body.no-page-swipe #pager { touch-action: pan-y; }
 [dir="rtl"] .grid > .w { direction: rtl; }
 [dir="rtl"] input[type="range"] { direction: ltr; }
 /* Charts and playback controls use physical x coordinates; command output keeps its terminal order. */
-[dir="rtl"] :where(canvas, .bar, .times, .track, .deck-meter, .cmd-o, .fh-days) { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] :where(canvas, .bar, .times, .track, .qr-bar-track, .deck-meter, .cmd-o, .fh-days) { direction: ltr; unicode-bidi: isolate; }
 .w {
   --tile-card: rgba(var(--card-rgb), calc(var(--card-alpha) * var(--tile-fill, 1)));
   position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: size;
@@ -471,6 +475,73 @@ body.night #navCard, body.night #navChip { display: none; }
 .toast.open { max-width: min(92vw, 460px); align-items: stretch; }
 .toast.reply-open { max-width: min(92vw, 460px); align-items: stretch; }
 .toast.reply-open .tmsg { white-space: pre-wrap; overflow: visible; text-overflow: clip; max-height: 40vh; overflow-y: auto; }
+
+/* The full-screen card for a session's messages (Settings › Display › Finished message, #2076): over the panel, its
+   sheets and the toast, and under the night screen (30), the dimmer and an approval prompt, as the toast is. It rises
+   from the bottom; with Reduce motion it only fades, and on e-ink it just appears. */
+.fcard {
+  --fc: var(--ok);
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 25; display: flex; align-items: center;
+  justify-content: center; padding: 4vh 4vw; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  /* The colour has its own line: before color-mix() (Chrome 111) the gradient's line gives no image, and the card stays
+     opaque without the tint. */
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 80%, color-mix(in srgb, var(--fc) 18%, transparent), transparent 65%);
+  opacity: 0; transition: opacity .3s ease;
+}
+.fcard[hidden] { display: none; }
+.fcard[data-kind="wait"] { --fc: var(--warn); }
+.fcard[data-kind="err"] { --fc: var(--err); }
+.fcard.on { opacity: 1; }
+.fcard:focus-visible { outline: none; }
+.fcard:focus-visible .fc-box { outline: 2px solid var(--fc); outline-offset: 4px; }
+.fc-box {
+  position: relative; display: flex; align-items: center; gap: 4.5vmin; width: min(92vw, 1100px); max-height: 100%;
+  box-sizing: border-box; padding: 6vmin 6vmin 7vmin; border-radius: 6vmin; overflow: hidden;
+  background-color: var(--bg);
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--fc) 16%, transparent), transparent 55%),
+    linear-gradient(var(--card-hi), var(--card-hi));
+  border: 1px solid color-mix(in srgb, var(--fc) 35%, transparent);
+  transform: translateY(18vh) scale(.92); opacity: 0;
+  transition: transform .5s cubic-bezier(.2, .9, .25, 1.1), opacity .3s ease;
+}
+.fcard.on .fc-box { transform: none; opacity: 1; }
+.fcard.closing .fc-box { transform: translateY(8vh) scale(.96); opacity: 0; transition: transform .35s ease-in, opacity .3s ease-in; }
+.fc-icon {
+  flex: 0 0 auto; width: 30vmin; height: 30vmin; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  color: var(--fc); background: color-mix(in srgb, var(--fc) 16%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fc) 55%, transparent) inset;
+}
+.fc-icon .ico { width: 58%; height: 58%; }
+.fc-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1.6vmin; }
+.fc-top { display: flex; align-items: center; gap: 2vmin; min-width: 0; font-size: clamp(13px, 4vmin, 30px); font-weight: 700; color: var(--muted); }
+.fc-meta { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fc-more { flex: 0 0 auto; padding: .1em .55em; border-radius: 999px; color: var(--fc); background: color-mix(in srgb, var(--fc) 22%, transparent); }
+.fc-more:empty, .fc-detail:empty { display: none; }
+.fc-name {
+  font-size: clamp(30px, 14vmin, 120px); font-weight: 800; line-height: 1.05; color: var(--text); overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+}
+.fc-state { font-size: clamp(18px, 7vmin, 56px); font-weight: 700; color: var(--fc); }
+.fc-detail { font-size: clamp(14px, 4.5vmin, 36px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-bar { position: absolute; left: 6vmin; right: 6vmin; bottom: 3vmin; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
+.fc-bar[hidden] { display: none; }
+.fc-bar i { display: block; height: 100%; background: var(--fc); transform-origin: left center; }
+html[dir="rtl"] .fc-bar i { transform-origin: right center; }
+.fc-bar.run i { animation-name: fc-time; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes fc-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (orientation: portrait) {
+  .fc-box { flex-direction: column; text-align: center; }
+  .fc-top { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-box, .fcard.closing .fc-box { transform: none; transition: opacity .2s linear; }
+}
+/* Before color-mix() (Chrome 111), a value with var() and color-mix() falls back to the property's initial value, not
+   to an earlier line: the card would lose its lighter layer and its frame. Give it both without the tint. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .fc-box { background-image: linear-gradient(var(--card-hi), var(--card-hi)); border: 1px solid var(--line); }
+}
 .tchg { display: grid; gap: 1px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); text-align: start; }
 .tchg-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px; font-size: 12px; color: var(--text); }
 .tchg-a { font-style: normal; font-size: 10px; color: var(--dim); }
@@ -809,8 +880,9 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; transform: rotate(-90deg); overflow: visible;
   width: 100%; height: 100%; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
 }
-.q-dial .pace-outline { display: none; }
-.q-dial .pace { stroke: rgba(255, 255, 255, .85); stroke-width: 2.5; stroke-linecap: round; }
+.q-dial .pace-outline, .g-dial .pace-outline { display: none; }
+/* plain selectors: an engine without :is() (Chromium < 88) keeps the Quotas pace marker */
+.q-dial .pace, .g-dial .pace { stroke: rgba(255, 255, 255, .85); stroke-width: 2.5; stroke-linecap: round; }
 .q-pct {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
   font-size: 24px; font-size: max(12px, calc(min(100cqw, 100cqh) * .21)); font-weight: 500; letter-spacing: -0.02em;
@@ -839,10 +911,11 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .q-ov-val { font-size: clamp(18px, 8cqh, 26px); font-weight: 600; color: var(--text); white-space: nowrap; }
 /* A short card keeps the rings and drops the extras, least useful first. A tall, narrow card stacks its rings.
    The Overview card has no rings to make room for: it keeps its details and footer down to a 200px card, as when the
-   widget's height decided it (a query measures the card's content box: 200px less 10px padding and 1px border a side). */
+   widget's height decided it (a query measures the card's content box: 200px less 10px padding and 1px border a side,
+   so the query drops them below 178px, not at it: the List layout gives a card 200px, #1716). */
 @container (max-height: 300px) { .q-card:not(.q-overview-card) .q-details { display: none; } }
 @container (max-height: 230px) { .q-pace { display: none; } }
-@container (max-height: 178px) { .q-overview-card :is(.q-details, .q-foot) { display: none; } }
+@container (height < 178px) { .q-overview-card :is(.q-details, .q-foot) { display: none; } }
 @container (max-height: 175px) { .q-reset, .q-left, .q-card:not(.q-overview-card) .q-foot { display: none; } }
 @container (max-height: 120px) { .q-meta { display: none; } .q-rings:not(.q-rings-grid) { grid-template-rows: minmax(0, var(--q-col)); } }
 @container (max-aspect-ratio: 3 / 4) {
@@ -916,6 +989,27 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .sess.stale .st { background: #9ca3af; box-shadow: none; }
 .sess.stale { opacity: .5; }
 .stale-badge { flex: 0 0 auto; padding: 1px 6px; border-radius: 8px; background: #9ca3af; color: #111418; font-size: 9px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+/* The edition badge (Step 3): names the chat's edition, drawn only while both editions
+   run beside each other. Same size and shape as the stale badge beside it.
+   Global keeps its blue; the CN badge is red (#2027 left CN unbadged) — the deep
+   red carries the white 9px text at a 4.83:1 contrast, where #ef4444 misses it. */
+.edition-badge { flex: 0 0 auto; padding: 1px 6px; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 9px; font-weight: 600; letter-spacing: .04em; }
+.edition-badge.edition-cn { background: #dc2626; }
+/* The badge never shrinks and the name column can (min-width: 0),
+   so a narrow column lets the badge eat the name's whole width —
+   the column keeps a few characters' worth before the ellipsis
+   starts. The floor sits on .sess-main, not the name: a min-width
+   on the name alone is outgrown by its shrinkable parent, and the
+   name then draws across the duration and the badge. */
+.sess-main { min-width: 8ch; }
+.sess .nm { min-width: 0; }
+/* The edition filter between the headline and the session list: three small
+   toggles (all / China Edition / Global Edition), shown only where the agent
+   reports both editions installed (#1979). Reuses the row-dot palette. */
+.wb-editions { display: flex; gap: 4px; margin: -2px 0 6px; flex-wrap: wrap; }
+.wb-editions[hidden] { display: none; }
+.wb-edition { padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; white-space: nowrap; }
+.wb-edition[aria-pressed="true"] { background: rgba(255, 255, 255, .08); color: var(--text); border-color: transparent; font-weight: 600; }
 .wb-check { display: flex; flex-direction: column; gap: 2px; }
 .wb-check-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .wb-check-row span { color: var(--muted); }
@@ -978,6 +1072,11 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .gh-pr .rv.CHANGES_REQUESTED { background: rgba(248, 113, 113, .15); color: #fca5a5; }
 .gh-pr.draft .tt { color: var(--muted); font-style: italic; }
 .gh-err { font-size: 11px; color: #fca5a5; margin-top: auto; }
+.gh-counters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; font-size: 11px; }
+.gh-counter { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 5px; background: rgba(255, 255, 255, .06); }
+.gh-counter .gh-c-label { color: var(--muted); white-space: nowrap; }
+.gh-counter .gh-c-value { color: var(--text); font-weight: 600; }
+.gh-lists { display: flex; flex-direction: column; gap: 0; }
 
 /* ---------- processes ---------- */
 .w-processes { background: none; border: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -1426,7 +1525,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cam-img.on { visibility: visible; }
 /* Tap to enlarge (#1628): one camera over the whole page, under the night screen and the permission prompt */
 .w.cam.cam-tap { cursor: zoom-in; }
-.cam-big { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: #000; cursor: zoom-out; }
+.cam-big { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: #000; cursor: zoom-out; overflow: hidden; }
 .cam-big .cam-img { object-fit: contain !important; }
 .cam-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .cam-note[hidden] { display: none; }
@@ -1434,7 +1533,67 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cam-live { position: absolute; top: 6px; left: 8px; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; font-weight: 600; }
 .cam-live[hidden] { display: none; }
 .cam-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, .8); }
+.cam-meter { position: absolute; top: 6px; left: 70px; padding: 2px 8px; border: 0; border-radius: 6px; background: rgba(0, 0, 0, .6);
+  color: #a7f3d0; font: 600 12px/1.4 ui-monospace, monospace; font-variant-numeric: tabular-nums; z-index: 4; touch-action: manipulation; }
+.cam-meter.slow { color: #fbbf24; }
+.cam-meter[hidden] { display: none; }
 .cam-cap { position: absolute; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Control this computer: the enlarged screen is its mouse (a finger on it is the pointer) and its keyboard */
+.cam-hint { position: absolute; top: 6px; right: 8px; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; pointer-events: none; }
+.cam-hint svg { width: 14px; height: 14px; }
+.cam-big .cam-hint { display: none; }
+.cam-big.cam-ctl { cursor: default; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cam-big.cam-ctl .cam-img { bottom: var(--cam-tools, 64px); height: auto; }
+.cam-big.cam-ctl.cam-keys-open .cam-img { bottom: var(--cam-tools, 112px); }
+.cam-big.cam-video-on .cam-img:not(.cam-video) { visibility: hidden; }
+/* the app decodes the screen onto a layer under the panel (screen-video.js): only the enlarged view stays, see-through */
+html.pb-native-video, html.pb-native-video body { background: transparent !important; }
+html.pb-native-video body { visibility: hidden; }
+html.pb-native-video .cam-big { visibility: visible; background: transparent; }
+html.pb-native-video .cam-video { visibility: hidden !important; }
+/* with the app's decoder the element has no picture of its own to take a height from, and still marks the spot */
+/* --cam-tools: the bar's and rows' measured height (camera.js fitBar), the fixed values only until it is measured */
+.cam-big.cam-ctl .cam-img.cam-video { height: calc(100% - var(--cam-tools, 64px)); }
+.cam-big.cam-ctl.cam-keys-open .cam-img.cam-video, .cam-big.cam-ctl.cam-clip-open .cam-img.cam-video { height: calc(100% - var(--cam-tools, 112px)); }
+.cam-big.cam-ctl.cam-clip-open .cam-img { bottom: var(--cam-tools, 112px); }
+/* Keys: the shortcut row above the key row */
+.cam-big.cam-ctl.cam-combos-open .cam-img { bottom: var(--cam-tools, 160px); }
+.cam-big.cam-ctl.cam-combos-open .cam-img.cam-video { height: calc(100% - var(--cam-tools, 160px)); }
+.cam-aim { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; pointer-events: none;
+  border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(0, 0, 0, .35); z-index: 3; }
+.cam-aim::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
+.cam-tools { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 8px 10px; touch-action: manipulation; }
+.cam-bar { display: flex; gap: 8px; padding: 6px; border-radius: 14px; background: rgba(12, 15, 20, .85); border: 1px solid rgba(255, 255, 255, .12); }
+.cam-btn, .cam-key { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
+.cam-btn svg { width: 18px; height: 18px; }
+.cam-btn.on, .cam-key.on { background: rgba(96, 165, 250, .22); border-color: rgba(96, 165, 250, .6); color: #bfdbfe; }
+.cam-btn[hidden], .cam-keys[hidden] { display: none; }
+.cam-pad { position: absolute; right: 18px; bottom: calc(var(--cam-tools, 64px) + 20px); display: flex; align-items: center; gap: 14px; touch-action: none;
+  transform: scale(var(--cam-pad-scale, 1)); transform-origin: right bottom; }
+.cam-big.cam-ctl.cam-keys-open .cam-pad, .cam-big.cam-ctl.cam-clip-open .cam-pad { bottom: calc(var(--cam-tools, 112px) + 20px); }
+.cam-big.cam-ctl.cam-combos-open .cam-pad { bottom: calc(var(--cam-tools, 160px) + 20px); }
+.cam-pad[hidden] { display: none; }
+.cam-pad-keys { display: flex; flex-direction: column; gap: 12px; }
+.cam-pad-btn { width: 62px; height: 62px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .18); background: rgba(12, 15, 20, .72); color: var(--text); }
+.cam-pad-btn svg { width: 24px; height: 24px; }
+.cam-pad-btn.on { background: rgba(96, 165, 250, .35); border-color: rgba(96, 165, 250, .7); }
+.cam-stick { position: relative; width: 150px; height: 150px; border-radius: 50%; background: rgba(12, 15, 20, .55); border: 1px solid rgba(255, 255, 255, .18); display: flex; align-items: center; justify-content: center; }
+.cam-knob { width: 62px; height: 62px; border-radius: 50%; background: rgba(255, 255, 255, .22); border: 1px solid rgba(255, 255, 255, .4); box-shadow: 0 4px 14px rgba(0, 0, 0, .4); pointer-events: none; }
+.cam-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
+/* a phone held upright: the bar's buttons keep their icons (each has its label for screen readers) and wrap */
+@media (max-width: 640px) {
+  .cam-bar { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+  .cam-btn > span { display: none; }
+  .cam-btn { padding: 0 11px; }
+}
+.cam-key { min-width: 52px; padding: 0 10px; }
+/* a bar too wide for the view: icons only, as upright (camera.js fitBar) */
+.cam-bar-icons .cam-btn > span { display: none; }
+.cam-bar-icons .cam-btn { padding: 0 11px; }
+/* a modifier tapped twice stays held: underlined as well as lit */
+.cam-key.lock { box-shadow: inset 0 -3px 0 #60a5fa; }
+/* the phone's keyboard types into this field: in the page so it can take the focus, never seen */
+.cam-type { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; resize: none; pointer-events: none; }
 .pf-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .html-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
 /* a plugin widget (#40): its frame fills the card, and the start-up self-test frame is one invisible pixel (old Chromium: no shorthand for the offsets) */
@@ -2010,7 +2169,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 /* a 3 × 2 tile is about 158 × 88 px inside on a phone, a 4 × 3 widget 219 × 142: the 4 × 3 keeps the full view */
 @container (max-height: 120px) or (max-width: 180px) {
   .kp-card { gap: 4px; }
-  .kp-card > :not(.kp-head):not(.kp-mini):not(.st-error) { display: none; }
+  .kp-card:not(.tn-card) > :not(.kp-head):not(.kp-mini):not(.st-error) { display: none; }
   .kp-mini { display: flex; flex-direction: column; gap: 5px; }
   .kp-head { font-size: 12px; gap: 6px; }
   .kp-head .mq-dot { width: 8px; height: 8px; }
@@ -2025,6 +2184,88 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
   .kp-mini-left { font-size: 12px; }
   .kp-mini-sub { display: none; }
   .kp-head .mq-dot { display: none; }
+}
+/* TrueNAS (widgets/truenas.js): one server, its overview or its pools; the head and texts are the printers' (kp-*) */
+.w-truenas { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.tn-card { flex: 1; gap: 7px; }
+.tn-health { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; max-width: 100%; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.tn-health > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tn-health .mq-dot { width: 7px; height: 7px; background: var(--ok); }
+.tn-health.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.tn-health.warn .mq-dot { background: var(--warn); }
+.tn-health.err { border-color: color-mix(in srgb, var(--err) 45%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); }
+.tn-health.err .mq-dot { background: var(--err); }
+.tn-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tn-meter { display: flex; flex-direction: column; min-width: 0; }
+.tn-k { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-meter.cpu .tn-k { color: var(--cpu); }
+.tn-meter.ram .tn-k { color: var(--ram); }
+.tn-meter.net .tn-k { color: var(--net); }
+/* an Unraid server's meters: its space, its unread warnings and alerts (coloured when there are some), its disks */
+.tn-meter.space .tn-k { color: var(--ram); }
+.tn-meter.alerts .tn-k { color: var(--cpu); }
+.tn-meter.disks .tn-k { color: var(--net); }
+.tn-meter.warn .tn-v { color: var(--warn); }
+.tn-meter.err .tn-v { color: var(--err); }
+.tn-v { font-size: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-s { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-pools { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden auto; }
+.tn-pool { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tn-pool + .tn-pool { padding-top: 8px; border-top: 1px solid var(--line); }
+.tn-pool-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tn-pool-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; }
+.tn-pool-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.tn-pool.small .tn-pool-name { font-size: 12px; }
+.tn-l1 { font-size: 13px; }
+.tn-tag { font-size: 9.5px; font-weight: 700; letter-spacing: .05em; padding: 1px 5px; border-radius: 5px; flex: none;
+  color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent); }
+.tn-tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.tn-tag.err { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+.tn-ring { position: relative; width: 56px; height: 56px; flex: none; }
+.tn-pool.small .tn-ring { width: 36px; height: 36px; }
+.tn-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.tn-ring circle { fill: none; stroke-width: 3.5; }
+.tn-ring .tn-track { stroke: rgba(255, 255, 255, .1); }
+.tn-ring .tn-fill { stroke: var(--accent, var(--ok)); stroke-linecap: round; }
+.tn-ring.warn .tn-fill { stroke: var(--warn); }
+.tn-ring.err .tn-fill { stroke: var(--err); }
+.tn-tag.unk { color: var(--muted); border-color: var(--line); }
+.tn-ring.unk .tn-fill { stroke: var(--muted); }
+.tn-ring > b { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 13px; font-weight: 500; }
+.tn-pool.small .tn-ring > b { font-size: 10px; }
+.tn-health.unk { border-color: var(--line); background: transparent; }
+.tn-health.unk .mq-dot { background: var(--muted); }
+.tn-note { color: var(--muted); font-size: 12px; }
+/* the alerts and the disks: a list that scrolls when it is longer than the tile */
+.tn-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden auto; }
+.tn-alert { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.tn-alert .mq-dot { width: 7px; height: 7px; margin-top: 5px; flex: none; background: var(--muted); }
+.tn-alert.warn .mq-dot { background: var(--warn); }
+.tn-alert.err .mq-dot { background: var(--err); }
+.tn-alert.ok .mq-dot { background: var(--ok); } /* a running container */
+.tn-alert-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tn-msg { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.tn-disk { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tn-disk + .tn-disk { padding-top: 6px; border-top: 1px solid var(--line); }
+.tn-disk-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tn-disk-text .kp-info { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-temp { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.tn-temp b { font-size: 18px; font-weight: 500; color: var(--ok); }
+.tn-temp.warn b { color: var(--warn); }
+.tn-temp.err b { color: var(--err); }
+.tn-temp.unk b { color: var(--muted); }
+/* a 3 × 2 tile: the head, the health and the meters' values; the pools without their detail lines */
+@container (max-height: 120px) or (max-width: 180px) {
+  .tn-card { gap: 4px; }
+  /* the boot pool stays when it is the server's only pool */
+  .tn-card > .kp-info, .tn-s, .tn-pool .kp-info, .tn-pool.small:not(:only-child), .tn-list .kp-info { display: none; }
+  .tn-msg { -webkit-line-clamp: 1; font-size: 12px; }
+  .tn-temp b { font-size: 15px; }
+  .tn-v { font-size: 15px; }
+  .tn-ring { width: 36px; height: 36px; }
+  .tn-ring > b { font-size: 10px; }
+  .w-truenas .st-error { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
 }
 /* Bambu Lab printers: one card per printer, sharing the height */
 .w-bambu { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
@@ -2096,7 +2337,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ap-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   grid-auto-rows: 88px; gap: 6px; scrollbar-width: none; align-content: start; }
 .ap-grid::-webkit-scrollbar { display: none; }
-.ap-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; min-width: 0;
+.ap-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; min-width: 0;
   border-radius: 12px; border: 1px solid transparent; background: rgba(255, 255, 255, .04); color: inherit; font: inherit; cursor: pointer; }
 .ap-tile:active { transform: scale(.96); background: rgba(255, 255, 255, .09); }
 .ap-tile.busy { opacity: .55; }
@@ -2105,6 +2346,14 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ap-ico { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
 .ap-letter { display: grid; place-items: center; border-radius: 11px; background: rgba(167, 139, 250, .2); font-size: 20px; font-weight: 700; }
 .ap-name { max-width: 100%; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a notification badge at the icon's top corner: 22px is half the icon's width */
+.ap-badge { position: absolute; top: 5px; left: calc(50% + 22px); transform: translateX(-60%); box-sizing: border-box; border-radius: 999px;
+  background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.ap-badge.count { min-width: 18px; height: 18px; padding: 0 5px; }
+.ap-badge.dot { width: 11px; height: 11px; }
+.ap-badge[hidden] { display: none; }
+.ap-hint { flex-shrink: 0; padding: 6px 10px; border: 0; border-radius: 10px; background: rgba(167, 139, 250, .16); color: inherit; font: inherit; font-size: 12px; }
+.ap-hint[hidden] { display: none; }
 /* the phone's own apps: the empty or loading line sits under the search box instead of the grid */
 .w-phoneapps > .empty { flex: 1; min-height: 0; height: auto; }
 /* a short tile keeps a row of apps in view: first without the search box (kept while it holds a query, so the
@@ -2158,7 +2407,58 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 .oa-sub { font-size: clamp(10px, 9cqh, 14px); color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .w-onair.on .oa-sub { color: #fecaca; }
 .w-battery, .w-quotaring { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px; gap: 1px; }
-.g-sub.hot { color: #f87171; }
+.g-sub.hot, .qr-bar-reset.hot { color: #f87171; }
+/* Single keeps the ring and label it had before Dual and Bars (#1574): the sizing rules below name only those modes. */
+.w-quotaring.qr-dual-mode .g-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.qr-dual-dial { height: min(56cqh, 80cqw); }
+/* plain selectors: Chromium 80 has no :is() and would drop the rule, leaving two 9-wide rings that overlap */
+.qr-dual-dial .bg, .qr-dual-dial .fg { stroke-width: 7; }
+.qr-dual-val { flex-direction: column; line-height: 1.05; font-size: initial; }
+.qr-v1 { font-size: min(11cqh, 16cqw); font-weight: 600; }
+.qr-v2 { font-size: min(8.5cqh, 12.5cqw); font-weight: 500; }
+.qr-dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; margin-inline-end: 4px; vertical-align: .08em; }
+.qr-v1 small, .qr-v2 small { font-size: .6em; color: var(--muted); margin-left: 1px; }
+.qr-dual-subs { display: flex; flex-direction: column; align-items: center; max-width: 100%; min-width: 0; }
+.qr-dual-sub { line-height: 1.2; }
+/* a line with its reset time: the limit's name gives way first (ellipsis), the dot and the time stay whole */
+.qr-dual-sub.has-rst { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.qr-dual-sub.has-rst .qr-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-dual-sub.has-rst .qr-sep, .qr-dual-sub.has-rst .qr-rst { flex: none; white-space: pre; }
+.qr-dual-sub.no-lbl .qr-lbl, .qr-dual-sub.no-lbl .qr-sep { display: none; }
+.w-quotaring.qr-bars-mode { align-items: stretch; justify-content: flex-start; padding: 7px 10px; gap: 4px; }
+.qr-head { display: flex; align-items: baseline; gap: 5px; font-size: clamp(10px, 6.5cqh, 13px); font-weight: 700; min-width: 0; flex: none; }
+.qr-logo { color: var(--q, var(--text)); flex: none; }
+.qr-name { color: var(--q, var(--text)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.qr-empty { flex: 1; display: grid; place-items: center; text-align: center; font-size: clamp(10px, 6cqh, 12px); color: var(--muted); }
+.qr-bars { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: clamp(5px, 3.5cqh, 10px); }
+.qr-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px 6px; min-width: 0; }
+.qr-bar-lbl { grid-column: 1; grid-row: 1; font-size: clamp(9.5px, 6cqh, 12.5px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.qr-bar-reset { grid-column: 2; grid-row: 1; font-size: clamp(9px, 5.5cqh, 11.5px); color: var(--muted); white-space: nowrap; }
+.qr-bar-pct { grid-column: 3; grid-row: 1; font-size: clamp(9.5px, 6cqh, 12.5px); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qr-bar-track { grid-column: 1 / -1; grid-row: 2; position: relative; height: clamp(5px, 5cqh, 10px); border-radius: 999px; background: rgba(255, 255, 255, .08); }
+.qr-bar-fill { display: block; height: 100%; border-radius: 999px; transition: width .6s ease; }
+.qr-bar-pace { position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 1px; background: rgba(255, 255, 255, .9); transform: translateX(-50%); pointer-events: none; }
+@container (max-width: 190px) {
+  .qr-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 4px; }
+  .qr-bar-pct { grid-column: 2; grid-row: 1; }
+  .qr-bar-reset { grid-column: 1 / -1; grid-row: 3; font-size: 8.5px; white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+  .qr-bar-lbl { font-size: 9px; white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+  .qr-bar-pct { font-size: 9px; }
+  .qr-bar-track { height: 4px; }
+}
+@container (max-width: 190px) and (max-height: 135px) {
+  .qr-bars[data-n="3"] .qr-bar-reset { display: none; }
+}
+@container (max-width: 165px) {
+  .w-quotaring.qr-bars-mode { padding: 5px 7px; gap: 2px; }
+  .w-quotaring.qr-dual-mode .qr-dual-dial { height: min(48cqh, 68cqw); }
+  .w-quotaring.qr-dual-mode .g-label { font-size: clamp(8.5px, 7.2cqw, 11px); letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+  .w-quotaring.qr-dual-mode .g-sub { font-size: clamp(8.5px, 7cqw, 10.5px); white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+  .qr-dual-sub.has-rst .qr-lbl, .qr-dual-sub.has-rst .qr-sep { display: none; }
+}
+@container (max-height: 95px) {
+  .w-quotaring.qr-dual-mode .qr-dual-subs { display: none; }
+}
 
 /* ---------- top processes ---------- */
 .w-topprocs { padding: 9px 12px; display: flex; flex-direction: column; gap: 5px; }
@@ -2381,67 +2681,75 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 /* ---------- permission prompt ---------- */
 #approval { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; background: rgba(4, 5, 8, .88); display: flex; align-items: center; justify-content: center; padding: 14px var(--pad-r) 14px var(--pad-l); }
 .ap-card {
-  width: 100%; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 14px 18px;
+  width: 100%; height: 100%; display: flex; flex-direction: column; gap: calc(6px * var(--approval-scale, 1)); padding: calc(14px * var(--approval-scale, 1)) calc(18px * var(--approval-scale, 1));
   border-radius: 22px; background: #10131a; border: 1px solid rgba(217, 119, 87, .55);
   box-shadow: 0 0 0 4px rgba(217, 119, 87, .12), 0 20px 60px rgba(0, 0, 0, .6);
 }
-.ap-head { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
-.ap-logo { color: #d97757; font-size: 16px; }
+.ap-head { display: flex; align-items: center; gap: calc(7px * var(--approval-scale, 1)); font-size: calc(13px * var(--approval-scale, 1)); color: var(--muted); }
+.ap-logo { color: #d97757; font-size: calc(16px * var(--approval-scale, 1)); }
 .ap-logo.opencode { color: #a78bfa; }
 .ap-logo.codex { color: #67e8f9; }
 .ap-logo.claude { color: #d97757; }
 .ap-logo.workbuddy { color: #34d399; }
 .ap-logo.agent { color: #a78bfa; }
 .ap-sep { color: var(--dim); }
-.ap-context { min-width: 0; display: flex; align-items: baseline; gap: 7px; font-size: 12px; color: var(--muted); }
-#apProject { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 13px; font-weight: 650; }
-#apCwd { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--muted); font: 11.5px/1.3 "Roboto Mono", monospace; white-space: normal; overflow-wrap: anywhere; }
+.ap-context { min-width: 0; display: flex; align-items: baseline; gap: calc(7px * var(--approval-scale, 1)); font-size: calc(12px * var(--approval-scale, 1)); color: var(--muted); }
+#apProject { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: calc(13px * var(--approval-scale, 1)); font-weight: 650; }
+#apCwd { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--muted); font: calc(11.5px * var(--approval-scale, 1))/1.3 "Roboto Mono", monospace; white-space: normal; overflow-wrap: anywhere; }
 #apCwd:empty { display: none; }
 /* a card from Claude Code on another machine */
 .ap-remote[hidden] { display: none; }
-.ap-remote { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px;
+.ap-remote { font-size: calc(11px * var(--approval-scale, 1)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: calc(2px * var(--approval-scale, 1)) calc(7px * var(--approval-scale, 1)); border-radius: 6px;
   color: #93c5fd; background: rgba(96, 165, 250, .14); border: 1px solid rgba(96, 165, 250, .35); }
 .ap-count:empty { display: none; }
-.ap-count { margin-inline-start: auto; font-size: 12px; padding: 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, .08); }
-.ap-tool { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
-.ap-desc { font-size: 13px; color: var(--muted); }
+.ap-count { margin-inline-start: auto; font-size: calc(12px * var(--approval-scale, 1)); padding: calc(2px * var(--approval-scale, 1)) calc(8px * var(--approval-scale, 1)); border-radius: 8px; background: rgba(255, 255, 255, .08); }
+.ap-tool { font-size: calc(26px * var(--approval-scale, 1)); font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ap-desc { font-size: calc(13px * var(--approval-scale, 1)); color: var(--muted); }
 .ap-desc:empty { display: none; }
-.ap-risk { padding: 6px 10px; border-radius: 10px; background: rgba(239, 68, 68, .12); border: 1px solid rgba(239, 68, 68, .4); color: #fca5a5; font-size: 12px; font-weight: 600; }
-.ap-detail { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 10px 12px; border-radius: 12px; background: #06080b; border: 1px solid var(--line);
-  font: 12.5px/1.45 "Roboto Mono", monospace; color: #d5dce5; white-space: pre-wrap; word-break: break-word; touch-action: pan-y; -webkit-user-select: text; user-select: text; }
-.ap-detail-toggle { margin: -4px 0 0; padding: 4px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; text-align: start; cursor: pointer; }
+.ap-risk { padding: calc(6px * var(--approval-scale, 1)) calc(10px * var(--approval-scale, 1)); border-radius: 10px; background: rgba(239, 68, 68, .12); border: 1px solid rgba(239, 68, 68, .4); color: #fca5a5; font-size: calc(12px * var(--approval-scale, 1)); font-weight: 600; }
+.ap-detail { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: calc(10px * var(--approval-scale, 1)) calc(12px * var(--approval-scale, 1)); border-radius: 12px; background: #06080b; border: 1px solid var(--line);
+  font: calc(12.5px * var(--approval-scale, 1))/1.45 "Roboto Mono", monospace; color: #d5dce5; white-space: pre-wrap; word-break: break-word; touch-action: pan-y; -webkit-user-select: text; user-select: text; }
+.ap-detail-toggle { margin: calc(-4px * var(--approval-scale, 1)) 0 0; padding: calc(4px * var(--approval-scale, 1)); border: 0; background: transparent; color: var(--muted); font-size: calc(12px * var(--approval-scale, 1)); font-weight: 600; text-align: start; cursor: pointer; }
 .ap-detail-toggle:active { color: var(--text); }
 /* What Allow always would save (OpenCode's proposed pattern), shown so the card says what it agrees to. */
-.ap-pattern { font-size: 12px; color: var(--muted); }
+.ap-pattern { font-size: calc(12px * var(--approval-scale, 1)); color: var(--muted); }
 .ap-pattern:empty { display: none; }
-.ap-foot { display: flex; align-items: center; gap: 12px; }
-.ap-time { flex: 1; font-size: 12px; color: var(--dim); }
-.ap-btn { min-width: 150px; padding: 14px 22px; border-radius: 14px; font-size: 17px; font-weight: 700; }
+.ap-foot { display: flex; align-items: center; gap: calc(12px * var(--approval-scale, 1)); }
+.ap-time { flex: 1; font-size: calc(12px * var(--approval-scale, 1)); color: var(--dim); }
+.ap-btn { min-width: 150px; padding: calc(14px * var(--approval-scale, 1)) calc(22px * var(--approval-scale, 1)); border-radius: 14px; font-size: calc(17px * var(--approval-scale, 1)); font-weight: 700; }
 .ap-btn.deny { background: rgba(239, 68, 68, .16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, .4); }
 .ap-btn.always { background: rgba(34, 197, 94, .13); color: #86efac; border: 1px solid rgba(34, 197, 94, .4); }
 .ap-btn.allow { background: #22c55e; color: #052e14; }
+#approval.with-choices #apSkip { background: transparent; color: var(--muted); border: 1px solid var(--line); }
 .ap-btn:active { transform: scale(.96); }
 .ap-btn:disabled { opacity: .4; }
 /* OpenCode's third button (Allow always): three buttons share the row, so they give up
    their fixed width; the countdown stays visible, shrunken. */
-#approval.with-always .ap-btn { min-width: 0; flex: 1; padding: 14px 8px; }
+#approval.with-always .ap-btn { min-width: 0; flex: 1; padding: calc(14px * var(--approval-scale, 1)) calc(8px * var(--approval-scale, 1)); }
 /* Agent questions (OpenCode forms): the question steps aside and the answers take the space. */
 #approval.with-choices .ap-detail { flex: 0 0 auto; max-height: 26%; }
-#approval.with-choices .ap-choices { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
-.ap-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; padding: 12px 16px; border-radius: 14px;
-  background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--text); font-size: 15px; font-weight: 600; }
-.ap-opt small { font-size: 12px; font-weight: 400; color: var(--muted); }
+#approval.with-choices .ap-choices { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(8px * var(--approval-scale, 1)); touch-action: pan-y; }
+.ap-opt { display: flex; flex-direction: column; align-items: flex-start; gap: calc(2px * var(--approval-scale, 1)); text-align: start; padding: calc(12px * var(--approval-scale, 1)) calc(16px * var(--approval-scale, 1)); border-radius: 14px;
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--text); font-size: calc(15px * var(--approval-scale, 1)); font-weight: 600; }
+.ap-opt small { font-size: calc(12px * var(--approval-scale, 1)); font-weight: 400; color: var(--muted); }
 .ap-opt:active { transform: scale(.98); }
 .ap-opt:disabled { opacity: .4; }
-.ap-custom { display: flex; gap: 8px; align-items: stretch; }
-.ap-custom input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; background: #06080b; border: 1px solid var(--line);
-  color: var(--text); font: inherit; font-size: 15px; -webkit-user-select: text; user-select: text; }
+.ap-custom { display: flex; gap: calc(8px * var(--approval-scale, 1)); align-items: stretch; }
+.ap-custom input { flex: 1; min-width: 0; padding: calc(12px * var(--approval-scale, 1)) calc(14px * var(--approval-scale, 1)); border-radius: 14px; background: #06080b; border: 1px solid var(--line);
+  color: var(--text); font: inherit; font-size: calc(15px * var(--approval-scale, 1)); -webkit-user-select: text; user-select: text; }
 .ap-custom input:focus { outline: none; border-color: rgba(34, 197, 94, .5); }
-.ap-custom .ap-btn { min-width: 0; padding: 12px 18px; font-size: 15px; }
+.ap-custom .ap-btn { min-width: 0; padding: calc(12px * var(--approval-scale, 1)) calc(18px * var(--approval-scale, 1)); font-size: calc(15px * var(--approval-scale, 1)); }
 
 /* ---------- night ---------- */
 #night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; color: #4a3a33; }
 body.night #night { display: flex; }
+/* Settings › Night mode › Night screen text (#2010): the warm brown suits a bedroom; a desk clock by day needs more */
+body.night-text-white #night, body.night-text-white #torch { color: #d4d4d8; }
+body.night-text-white #nTorch { border-color: #52525b; }
+body.night-text-accent #night, body.night-text-accent #torch { color: var(--accent); }
+body.night-text-accent #nTorch { border-color: currentColor; }
+/* a theme's own clock colour (Terminal's phosphor green) gives way to a colour the user chose; specificity beats the theme */
+html body.night-text-white #night #nClock, html body.night-text-accent #night #nClock { color: inherit; }
 /* the night flashlight (Settings › Night mode): a dim icon under the clock, and the layer that is up while it is on */
 #nTorch { margin-top: 6vmin; width: 56px; height: 56px; border-radius: 50%; border: 1px solid #2a211d; background: none; color: inherit; display: flex; align-items: center; justify-content: center; }
 #nTorch[hidden], #torch[hidden] { display: none; }
@@ -2474,6 +2782,14 @@ body.shifted #night > * { transform: translate(var(--night-x, 0), var(--night-y,
 body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 85; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s ease; }
 body.dimmed::after { opacity: .65; pointer-events: auto; }
 body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s ease; }
+/* New Year fireworks (fireworks.js): over the pages and the idle dim, under a permission prompt, and never takes a touch */
+#fireworks { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 86; pointer-events: none; background: rgba(0, 0, 0, .4); opacity: 0; transition: opacity 1.5s ease; }
+#fireworks.show { opacity: 1; }
+#fireworks canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#fireworks .fw-year { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 26vmin; font-weight: 700; line-height: 1;
+  color: #fff; letter-spacing: .02em; white-space: nowrap; text-shadow: 0 0 2vmin rgba(255, 214, 140, .9), 0 0 7vmin rgba(255, 140, 60, .55);
+  opacity: 0; animation: fw-year 3s ease 1.5s forwards; }
+@keyframes fw-year { from { opacity: 0; transform: translate(-50%, -50%) scale(.8); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 /* by height, and by width for the characters shown (--n, set with the text): a 5-character time gets 26vw (#1207) */
 #nClock { font-size: 34vh; font-size: min(34vh, calc(130vw / var(--n, 5))); font-weight: 200; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; }
 #nDate { font-size: 16px; margin-top: 6px; text-transform: capitalize; }
@@ -2734,6 +3050,17 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .ac-knob::after { content: ""; position: absolute; top: 8%; left: 50%; width: 4px; height: 22%; margin-left: -2px; border-radius: 2px; background: var(--accent, #60a5fa); }
 .ac-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .ac-note[hidden] { display: none; }
+/* numpad (#909): a PC keypad, + and Enter two rows tall and 0 two columns wide, in the order of the keys */
+.w.np { position: relative; display: flex; }
+.np-grid { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); grid-gap: 6px; min-height: 0; }
+.np-key { border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 18px; padding: 0; min-width: 0; min-height: 0; overflow: hidden; white-space: nowrap; }
+.np-key.np-digit { background: rgba(255, 255, 255, .1); font-size: 20px; }
+.np-key[data-key="numlock"] { font-size: 13px; }
+.np-key.np-tall { grid-row: span 2; }
+.np-key.np-wide { grid-column: span 2; }
+.np-key:active { background: rgba(255, 255, 255, .18); }
+.np-key:disabled { opacity: .45; }
+.np-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; background: rgba(0, 0, 0, .55); border-radius: inherit; }
 /* dictation: a big microphone button, what was heard, and a status line */
 .w.dc { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px; }
 .dc-mic { width: 84px; height: 84px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .07); color: var(--text); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -2781,7 +3108,7 @@ body.controls-top #ptitle { top: 34px; }
 body.controls-top .page { padding-top: max(17px, var(--shift-clear-top, 0px)); padding-bottom: 10px; }
 /* the header stays first; the buttons come right after it, above the request */
 body.controls-top .ap-head { order: -2; }
-body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
+body.controls-top .ap-foot { order: -1; margin-bottom: calc(4px * var(--approval-scale, 1)); }
 /* Settings › Display › controls on a side (#1116): the same controls stacked down the left or right edge */
 #dots.dots-vertical {
   flex-direction: column; top: 50%; bottom: auto; transform: translateY(-50%); padding: 4px 0;
@@ -2801,25 +3128,25 @@ body.controls-left:not(.pagebar-docked):not(.dots-hidden) .page { padding-left: 
 body.controls-right:not(.pagebar-docked):not(.dots-hidden) .page { padding-right: max(calc(env(safe-area-inset-right) + 26px), var(--shift-clear-right, 0px)); padding-bottom: 10px; }
 /* the prompt's buttons get a column of their own beside the request */
 body.controls-left .ap-card, body.controls-right .ap-card { --ap-col: clamp(88px, 24vw, 160px); position: relative; }
-body.controls-left .ap-card { padding-left: calc(var(--ap-col) + 30px); }
-body.controls-right .ap-card { padding-right: calc(var(--ap-col) + 30px); }
+body.controls-left .ap-card { padding-left: calc(var(--ap-col) + 30px * var(--approval-scale, 1)); }
+body.controls-right .ap-card { padding-right: calc(var(--ap-col) + 30px * var(--approval-scale, 1)); }
 body.controls-left .ap-foot, body.controls-right .ap-foot {
-  position: absolute; top: 14px; bottom: 14px; left: 18px; width: var(--ap-col);
+  position: absolute; top: calc(14px * var(--approval-scale, 1)); bottom: calc(14px * var(--approval-scale, 1)); left: calc(18px * var(--approval-scale, 1)); width: var(--ap-col);
   flex-direction: column; justify-content: center; align-items: stretch;
 }
-body.controls-right .ap-foot { left: auto; right: 18px; }
+body.controls-right .ap-foot { left: auto; right: calc(18px * var(--approval-scale, 1)); }
 body.controls-left .ap-foot .ap-time, body.controls-right .ap-foot .ap-time { flex: none; text-align: center; }
 body.controls-left .ap-foot .ap-btn, body.controls-right .ap-foot .ap-btn,
 body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.with-always .ap-btn {
-  flex: none; min-width: 0; padding: 14px 6px; overflow-wrap: anywhere;
+  flex: none; min-width: 0; padding: calc(14px * var(--approval-scale, 1)) calc(6px * var(--approval-scale, 1)); overflow-wrap: anywhere;
 }
 /* too short for a column of up to three buttons: the prompt keeps its usual row along the bottom */
 @media (max-height: 300px) {
-  body.controls-left .ap-card, body.controls-right .ap-card { padding: 14px 18px; }
+  body.controls-left .ap-card, body.controls-right .ap-card { padding: calc(14px * var(--approval-scale, 1)) calc(18px * var(--approval-scale, 1)); }
   body.controls-left .ap-foot, body.controls-right .ap-foot { position: static; width: auto; flex-direction: row; align-items: center; }
   body.controls-left .ap-foot .ap-time, body.controls-right .ap-foot .ap-time { flex: 1; text-align: start; }
   body.controls-left .ap-foot .ap-btn, body.controls-right .ap-foot .ap-btn,
-  body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.with-always .ap-btn { flex: 1; padding: 14px 8px; }
+  body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.with-always .ap-btn { flex: 1; padding: calc(14px * var(--approval-scale, 1)) calc(8px * var(--approval-scale, 1)); }
 }
 
 /* Spectrum bars (widgets/spectrum.js) */
@@ -3199,6 +3526,8 @@ body[data-theme="white"] .w-lyrics.staged { background: #0e0d12; border-color: t
 .gm-session-len { font-weight: 700; }
 .gm-session-fps { color: var(--muted); }
 .gm-idle { margin: auto; text-align: center; color: var(--muted); font-size: 13px; }
+/* the idle column is as wide as its content, so a cover as wide as the column would have no size of its own and could grow */
+.gm-idle .gm-cover { width: 188px; margin: 0 auto; }
 .gm-today { font-size: clamp(28px, 10cqh, 44px); font-weight: 800; line-height: 1; }
 .gm-note { margin: auto; max-width: 340px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .gm-note code { color: var(--text); }
@@ -3207,8 +3536,8 @@ body[data-theme="white"] .w-lyrics.staged { background: #0e0d12; border-color: t
   .w-games .gm-tabs { display: flex; }
   .w-games .gm-body { flex-direction: column; overflow-x: hidden; overflow-y: auto; }
   .w-games .gm-col { width: auto; flex: none; }
-  .w-games .gm-id, .w-games .gm-fpscol, .w-games .gm-totals, .w-games .gm-sys { display: none; }
-  .w-games .gm-root[data-tab="session"] .gm-id, .w-games .gm-root[data-tab="session"] .gm-fpscol { display: flex; }
+  .w-games .gm-id, .w-games .gm-fpscol, .w-games .gm-totals, .w-games .gm-sys, .w-games .gm-col.gm-idle { display: none; }
+  .w-games .gm-root[data-tab="session"] .gm-id, .w-games .gm-root[data-tab="session"] .gm-fpscol, .w-games .gm-root[data-tab="session"] .gm-col.gm-idle { display: flex; }
   .w-games .gm-root[data-tab="totals"] .gm-totals { display: flex; flex: 1; }
   .w-games .gm-root[data-tab="pc"] .gm-sys { display: flex; flex: 1; }
   .w-games .gm-cover { width: 132px; }
@@ -3390,18 +3719,23 @@ body[data-theme="white"] .q-dot:not(.active) { background: var(--line); }
 /* Gauge colours set by a widget can be too light against white, even in grayscale. */
 body[data-theme="white"] .w .q-card { background: var(--card); }
 body[data-theme="white"] :is(.q-logo, .q-plan, .g-label) { color: var(--text); }
+body[data-theme="white"] .qr-logo, body[data-theme="white"] .qr-name { color: var(--text); }
 body[data-theme="white"] .q-plan { background: var(--card-hi); }
 
 body[data-theme="white"] .q-pace.over { font-weight: 700; }
+body[data-theme="white"] .qr-bar-reset.hot { color: var(--err); }
 body[data-theme="white"] :is(.q-dial, .g-dial) .bg { stroke: var(--line); stroke-width: 6; }
+body[data-theme="white"] .qr-dual-dial .bg { stroke-width: 5; }
 body[data-theme="white"] :is(.q-dial, .g-dial) .fg { filter: none; }
-body[data-theme="white"] .q-dial .pace-outline {
+body[data-theme="white"] .q-dial .pace-outline, body[data-theme="white"] .g-dial .pace-outline {
   display: inline;
   stroke: var(--text);
   stroke-width: 4.5;
   stroke-linecap: round;
 }
-body[data-theme="white"] .q-dial .pace { stroke: var(--bg); }
+body[data-theme="white"] .q-dial .pace, body[data-theme="white"] .g-dial .pace { stroke: var(--bg); }
+body[data-theme="white"] .qr-bar-track { background: var(--line); }
+body[data-theme="white"] .qr-bar-pace { width: 3px; background: var(--bg); border: 1px solid var(--text); }
 
 /* Colours a widget or the art sets for dark surfaces. Titles stay muted, except a pushed value's title, whose colour
    is its level; text in the accent or the album colour is darkened so it keeps its hue on white. */
@@ -3664,3 +3998,17 @@ body.lyrics-only #dots, body.lyrics-only #controls,
   @keyframes brat-enter { from { opacity:.48; } to { opacity:1; } }
 }
 .wallpaper-only.plain .ly-line { font:400 clamp(22px, 9cqh, 48px)/1.15 Arial,sans-serif; text-transform:lowercase; }
+
+/* The optional Minimize button (Settings › Display): a small pill in the bottom-right corner, at the top with the controls
+   there. Kept off the night screen and the always-on display, like the page dots. */
+#minBtn {
+  position: fixed; right: max(26px, calc(env(safe-area-inset-right, 0px) + 18px)); bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 26px));
+  z-index: 7; width: 32px; height: 24px; padding: 0; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  opacity: .38; transition: opacity .15s, transform .12s;
+}
+#minBtn[hidden], body.night #minBtn, body.aod #minBtn { display: none; }
+#minBtn:active { opacity: .95; transform: scale(.92); }
+#minBtn .ico { width: 14px; height: 14px; }
+body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inset-top, 0px) + 26px)); }

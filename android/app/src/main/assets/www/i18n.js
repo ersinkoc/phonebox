@@ -800,6 +800,7 @@
       's.display.wallpaperSaved': 'Wallpaper saved.',
       's.display.wallpaperRemoved': 'Wallpaper removed.',
       's.opencode.shareSessionTitles': 'Show OpenCode session titles on the phone (OpenCode draws them from the conversation)',
+      's.opencode.shareConversation': 'Show the OpenCode conversation on the phone (recent prompts and replies from the local service)',
       's.approvals.title': 'AI coding agent permission prompts',
       's.approvals.hint': 'When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.',
       's.approvals.confirmHighRiskSecondTap': 'Confirm high-risk Allow with a second tap',
@@ -1315,7 +1316,7 @@
       "s.display.widgetFill": "Widget arka plan dolgusu",
       's.phoneMic.title': 'Telefon mikrofonu',
       's.phoneMic.enable': 'Telefonun mikrofonunu bilgisayar mikrofonu olarak kullan',
-      's.phoneMic.hint': 'Telefonun mikrofonu VB-CABLE gibi sanal bir kabloya çalınır; uygulamalar kablonun diğer ucunu (CABLE Output) mikrofon olarak seçer. Kur, kabloyu denetler, eksikse scrcpy-server 5.0.1\'i GitHub\'dan indirir ve mikrofonu açar. Telefon USB ile bağlı olmalı. Diğer seçenekler: Gelişmiş › JSON (phoneMic).',
+      's.phoneMic.hint': 'Telefonun mikrofon sesi VB-CABLE gibi sanal bir kabloya aktarılır; uygulamalar kablonun diğer ucunu (CABLE Output) mikrofon olarak seçer. Kur, kabloyu denetler, eksikse scrcpy-server 5.0.1\'i GitHub\'dan indirir ve mikrofonu açar. Telefon USB ile bağlı olmalı. Diğer seçenekler: Gelişmiş › JSON (phoneMic).',
       's.phoneMic.setup': 'Kur',
       's.phoneMic.settingUp': 'Kuruluyor…',
       's.phoneMic.saveFirst': 'Önce diğer değişikliklerinizi kaydedin ya da geri alın, sonra Kur\'a basın.',
@@ -1335,11 +1336,11 @@
       'panel.stay': 'Kal',
       'panel.goNow': 'Şimdi git',
       'panel.nobodyAround': 'Kimse yok',
-      'panel.done': 'Tamamlandı',
+      'panel.done': 'Bitti',
       'panel.pageSwitch': 'Sayfa geçişi',
       'panel.switchingTo': '{target} sayfasına geçiliyor',
       'panel.backTo': '{target} sayfasına dönülüyor',
-      'panel.moreWaiting': '{n} kişi daha bekliyor',
+      'panel.moreWaiting': '{n} istek daha bekliyor',
       'panel.pagePause': 'Sayfa geçişini duraklat',
       'panel.pagePaused': 'Sayfa geçişi duraklatıldı (devam için dokunun)',
       'panel.pagePausedWait': 'sayfa duraklatıldı',
@@ -1508,7 +1509,7 @@
       's.feeds.add': '＋ Akış ekle',
       's.feeds.hint': 'Haber akışları widget\'ı için RSS veya Atom akışları. Bu bilgisayar her birini en fazla 15 dakikada bir, yalnızca bir sayfada Haber akışları widget\'ı varken çeker; adresler burada kalır.',
       's.camera.title': 'Kameralar',
-      's.camera.hint': 'Kamera widget\'ı için IP kameralar: bir ad ve kameranın RTSP adresi (rtsp://kullanıcı:parola@adres:554/…, kılavuzunda ya da uygulamasında yazar). Bu bilgisayar bir kamerayı yalnızca bir Kamera widget\'ı onu gösterirken ffmpeg ile çeker ve telefona saniyede birkaç görüntü gönderir. Adresler bu bilgisayarda kalır, ancak bir kamera çalışırken işlem listesinde görünür.',
+      's.camera.hint': 'Kamera widget\'ı için IP kameralar: bir ad ve kameranın RTSP adresi (rtsp://kullanıcı:parola@adres:554/…, kılavuzunda ya da uygulamasında yazar). Bu bilgisayar bir kamerayı yalnızca bir Kamera widget\'ı onu gösterirken ffmpeg ile çeker ve telefona saniyede birkaç görüntü gönderir (her kameranın yanında ayarlanır). Adresler bu bilgisayarda kalır, ancak bir kamera çalışırken işlem listesinde görünür.',
       's.camera.add': '＋ Kamera ekle',
       's.camera.ffmpeg': 'ffmpeg (tam yol; boş = PATH içinde ara)',
       's.camera.name': 'Ad, örn. Ön kapı',
@@ -1561,12 +1562,12 @@
       'w.discord.soundsJoin': 'Ses çalmak için bir ses kanalına katılın',
       'w.discord.soundsNone': 'Burada çalınacak ses yok',
       'w.discord.soundsUnavailable': 'Discord\'un ses panosu kullanılamıyor',
-      'w.discord.soundsControl': 'Ses çalmak için bileşenin Kontrol seçeneğini açın',
+      'w.discord.soundsControl': 'Ses çalmak için widget\'ın Kontrol seçeneğini açın',
       'w.discord.addWidget': 'Bir sayfaya Discord widget\'ı ekle',
       'w.discord.openInDiscord': 'Discord\'da aç',
       'w.discord.noMessages': 'Henüz mesaj yok',
       'w.discord.turnOn': 'Discord\'u Ayarlar › Genel bölümünden açın',
-      'w.discord.failed': 'Discord bunu yapmadı',
+      'w.discord.failed': 'Discord isteği yerine getirmedi',
       'w.discord.otherServer': 'Diğer',
       'w.discord.channel': '{n} kanal',
       'w.discord.channels': '{n} kanal',
@@ -1578,9 +1579,9 @@
       's.discord.allowControl': 'Kısayolların ve özel widget\'ların Discord\'u Discord widget\'ı olmadan kontrol etmesine izin ver',
       's.discord.allowControlHint': 'Ajanın /api/discord eylemleri için: sessize alma, sağırlaştırma, giriş modu, ayrılma ve katılma. Kapalı: yalnızca etkin bir sayfada Kontrol\'ü açık bir Discord widget\'ı varken çalışırlar. Açık: widget olmadan da çalışırlar. Her iki durumda da yalnızca widget değil, ajanı çağırabilen her şey bunları kullanabilir: eşleştirilmiş telefon (USB veya Wi-Fi) ve bu bilgisayardaki programlar.',
       's.discord.screenShare': 'Discord ekran paylaşımını telefondan başlat ve durdur',
-      's.discord.screenShareHint': 'Discord\'dan ekran paylaşımı başlatma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Paylaşım görünümü telefonda açıkken PhoneBox bu bilgisayarda penceresi olan uygulamaları listeler (yalnızca adları). Neyi doğrudan paylaşabileceğine Discord karar verir; diğerleri için bilgisayardaki seçicisini kullanın. Kontrol\'ü açık bir Discord widget\'ı de gerekir.',
+      's.discord.screenShareHint': 'Discord\'dan ekran paylaşımı başlatma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Paylaşım görünümü telefonda açıkken PhoneBox bu bilgisayarda penceresi olan uygulamaları listeler (yalnızca adları). Neyi doğrudan paylaşabileceğine Discord karar verir; diğerleri için bilgisayardaki seçicisini kullanın. Kontrol\'ü açık bir Discord widget\'ı da gerekir.',
       's.discord.chat': 'Discord sohbetini ve yeni mesaj noktalarını telefonda göster (salt okunur)',
-      's.discord.chatHint': 'Discord widget\'ında açtığınız kanalların — ve ekranda Discord hızlı görünüm widget\'ı varken seçili sohbetin ya da aktif ses kanalı veya aramanızın — metnini telefona gönderir. Discord\'dan mesajları okuma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Metin yalnızca bellekte kalır (asla dosyada ya da günlükte değil) ve Discord bağlantısı kesildiğinde ya da bu kapatıldığında silinir. Reddederseniz yalnızca sohbet kapalı kalır.',
+      's.discord.chatHint': 'Discord widget\'ında açtığınız kanalların — ve ekranda Discord hızlı bakış widget\'ı varken seçili sohbetin ya da aktif ses kanalı veya aramanızın — metnini telefona gönderir. Discord\'dan mesajları okuma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Metin yalnızca bellekte kalır (asla dosyada ya da günlükte değil) ve Discord bağlantısı kesildiğinde ya da bu kapatıldığında silinir. Reddederseniz yalnızca sohbet kapalı kalır.',
       'w.steam.turnOn': 'Steam\'i Ayarlar › Genel bölümünden bağlayın',
       'w.steam.stale': 'Steam yenilenemedi; eski veriler gösteriliyor',
       'w.steam.onlineCount': '{online} çevrimiçi · {total} arkadaş',
@@ -1827,7 +1828,7 @@
       's.display.finishToastSec': 'Bitti mesajı ne kadar kalsın (saniye)',
       's.display.finishToastSec.tap': 'Dokunulana kadar',
       's.r.sound': 'Ses',
-      's.r.soundHint': 'Görünüm ayarlarında bildirim sesi kapalı olsa bile ses çalar',
+      's.r.soundHint': 'Ekran ayarlarında bildirim sesi kapalı olsa bile ses çalar',
       's.display.finishSoundVolume': 'Ses seviyesi (telefonun medya ses seviyesinin %\'si)',
       's.display.volumeKeys': 'Telefonun ses tuşları sayfa değiştirsin',
       's.display.autoBrightness': 'Parlaklık ortamı izlesin (ışık sensörü)',
@@ -1861,6 +1862,7 @@
       's.opencode.askOnPhone': 'Telefonda sor',
       's.opencode.sessions': 'OpenCode oturumlarını göster',
       's.opencode.shareSessionTitles': 'OpenCode oturum başlıklarını telefonda göster (OpenCode başlıkları sohbetten türetir)',
+      's.opencode.shareConversation': 'OpenCode sohbetini telefonda göster (yerel hizmetteki son istemler ve yanıtlar)',
       's.opencode.watchWsl': 'OpenCode\'u WSL içinde de izle (kapalı dağıtımlar bunun için asla başlatılmaz)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Cursor için telefonda sor',
@@ -2551,6 +2553,7 @@
       's.opencode.askOnPhone': 'Auf dem Telefon fragen',
       's.opencode.sessions': 'OpenCode-Sitzungen zeigen',
       's.opencode.shareSessionTitles': 'OpenCode-Sitzungstitel auf dem Telefon zeigen (OpenCode leitet sie aus dem Gespräch ab)',
+      's.opencode.shareConversation': 'OpenCode-Gespräch auf dem Telefon zeigen (letzte Eingaben und Antworten des lokalen Dienstes)',
       's.opencode.watchWsl': 'OpenCode auch in WSL beobachten (gestoppte Distributionen werden dafür nie gestartet)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Bei Cursor auf dem Telefon fragen',
@@ -2672,20 +2675,20 @@
       's.idx.nav': 'Paramètres',
       's.phoneMic.title': 'Micro du téléphone',
       's.phoneMic.enable': 'Utiliser le micro du téléphone comme micro de l\'ordinateur',
-      's.phoneMic.hint': 'Le micro du téléphone est joué dans un câble virtuel comme VB-CABLE ; les applications choisissent l\'autre extrémité du câble (CABLE Output) comme micro. Configurer vérifie le câble, télécharge scrcpy-server 5.0.1 depuis GitHub s\'il manque et active le micro. Le téléphone doit être branché en USB. Autres options : Avancé › JSON (phoneMic).',
+      's.phoneMic.hint': 'Le son du micro du téléphone est envoyé dans un câble virtuel comme VB-CABLE ; les applications choisissent l\'autre extrémité du câble (CABLE Output) comme micro. Configurer vérifie le câble, télécharge scrcpy-server 5.0.1 depuis GitHub s\'il manque et active le micro. Le téléphone doit être branché en USB. Autres options : Avancé › JSON (phoneMic).',
       's.phoneMic.setup': 'Configurer',
       's.phoneMic.settingUp': 'Configuration…',
       's.phoneMic.saveFirst': 'Enregistrez ou annulez d\'abord vos autres modifications, puis appuyez sur Configurer.',
       's.phoneMic.setupFailed': 'Impossible de joindre l\'agent.',
       's.phoneMic.startMuted': 'Démarrer en sourdine',
-      's.phoneMic.toggle': 'Couper / rétablir le son',
+      's.phoneMic.toggle': 'Couper / réactiver le micro',
       's.phoneMic.muteNote': 'La sourdine coupe le micro seulement sur cet ordinateur ; tant que le micro du téléphone est activé, le téléphone continue d\'enregistrer. Désactivez-le pour arrêter l\'enregistrement.',
-      's.phoneMic.reconnects': 'reconnecté {n}×, la dernière en {ms} ms',
-      'lang.auto': 'Langue du système',
+      's.phoneMic.reconnects': 'reconnecté {n}×, dernière reconnexion en {ms} ms',
+      'lang.auto': 'Comme le système',
       'lang.label': 'Langue',
 
       'panel.allPages': 'Toutes les pages',
-      'panel.overviewHint': 'touchez pour ouvrir · touches de volume pour naviguer · appui long pour revenir ici',
+      'panel.overviewHint': 'touchez pour ouvrir · touches de volume pour naviguer · appui long sur une page pour revenir ici',
       'panel.close': 'Fermer',
       'panel.dismiss': 'Ignorer',
       'panel.dismissWebview': 'Fermer l\'avis WebView',
@@ -2698,7 +2701,7 @@
       'panel.backTo': 'Retour à {target}',
       'panel.moreWaiting': '{n} de plus en attente',
       'panel.pagePause': 'Mettre en pause le changement de page',
-      'panel.pagePaused': 'Changement de page en pause (toucher pour reprendre)',
+      'panel.pagePaused': 'Changement de page en pause (touchez pour reprendre)',
       'panel.pagePausedWait': 'page en pause',
 
       'panel.pcNotConnected': 'PC non connecté',
@@ -2707,8 +2710,8 @@
       'panel.wake': 'Réveiller le PC',
       'panel.waking': 'Réveil en cours…',
       'panel.wakeFailed': 'Pas de réveil. Ne fonctionne que sur le réseau du PC lui-même ; vérifiez le BIOS et les réglages de la carte réseau (guide PhoneBox : Wake-on-LAN).',
-      'panel.offlineHelp': 'L\'agent PhoneBox est-il lancé ? Branchez le câble USB ou jumelez en Wi-Fi : dans les paramètres PhoneBox sur l\'ordinateur, choisissez Wi-Fi & Tailscale › Jumeler un téléphone en Wi-Fi et scannez le QR code.',
-      'panel.webviewWarn': 'WebView obsolète — mettez à jour Android System WebView ou Google Chrome.',
+      'panel.offlineHelp': 'L\'agent PhoneBox est-il lancé ? Branchez le câble USB ou jumelez en Wi-Fi : dans les paramètres PhoneBox sur l\'ordinateur, choisissez Wi-Fi & Tailscale › Jumeler un téléphone en Wi-Fi et scannez le QR code avec l\'appareil photo de ce téléphone.',
+      'panel.webviewWarn': 'WebView obsolète — mettez à jour Android System WebView ou Google Chrome pour que les widgets s\'affichent à la bonne taille.',
       'panel.switchingPc': 'Passage à {name}…',
       'panel.otherComputer': 'l\'autre ordinateur',
       'panel.computer': 'Ordinateur',
@@ -2717,7 +2720,7 @@
       'panel.endAll': 'Tout terminer',
       'panel.endAllN': 'Tout terminer ({n})',
       'panel.confirm': 'Confirmer',
-      'panel.tapToConfirm': 'Appuyez encore pour confirmer',
+      'panel.tapToConfirm': 'Touchez à nouveau pour confirmer',
       'panel.instanceOne': '{n} instance',
       'panel.instanceMany': '{n} instances',
       'panel.systemProcess': 'processus système',
@@ -2759,7 +2762,7 @@
       'panel.pcNoAnswer': 'Le PC n\'a pas répondu',
       'panel.valueRefused': 'Le PC a refusé ce nombre',
       'panel.rulesPausedUntil': 'Règles en pause jusqu\'à {time} · reprendre',
-      'panel.pauseRules1h': 'Pause règles 1 h',
+      'panel.pauseRules1h': 'Suspendre les règles 1 h',
       'panel.aod': 'AOD',
       'panel.aodExit': 'Quitter l\'AOD',
       'panel.aodHint': 'Écran toujours allumé : l\'heure et la météo, jusqu\'à ce que vous l\'éteigniez',
@@ -2778,7 +2781,7 @@
       'time.yesterday': 'Hier',
       'pace.limitReached': 'Limite atteinte',
       'pace.plentyLeft': 'Large marge',
-      'pace.fullIn': 'À ce rythme : plein dans {dur}',
+      'pace.fullIn': 'À ce rythme : épuisé dans {dur}',
       'pace.ahead': 'En avance',
       'pace.onPace': 'Dans les temps',
 
@@ -2787,7 +2790,7 @@
       'w.lyrics.title': 'Paroles synchronisées',
       'w.lyrics.idle': 'Rien en cours de lecture',
       'w.lyrics.loading': 'Recherche des paroles…',
-      'w.lyrics.off': 'Active « Chercher les paroles sur LRCLIB » dans les options de ce widget',
+      'w.lyrics.off': 'Activez « Chercher les paroles sur LRCLIB » dans les options de ce widget',
       'w.lyrics.error': 'Paroles indisponibles pour le moment',
       'w.lyrics.notFound': 'Aucune parole trouvée pour ce morceau',
       'w.lyrics.instrumental': 'Instrumental',
@@ -2830,7 +2833,7 @@
       'w.camera.busy': 'Trop de caméras en même temps',
       'w.camera.save': 'Enregistrez cette page pour voir la caméra',
       'w.spectrum.waiting': 'En attente du son du PC…',
-      'w.spectrum.unavailable': 'Impossible de capter le son du PC (Windows, ou Linux avec les niveaux sonores activés)',
+      'w.spectrum.unavailable': 'Impossible de capter le son du PC (Windows, ou Linux avec « Afficher les niveaux sonores sous Linux » activé)',
       'w.spectrum.save': 'Enregistrez cette page pour voir le son du PC',
       's.photos.title': 'Cadre photo',
       's.photos.hint': 'Pour le widget Cadre photo : un dossier de photos sur cet ordinateur. Un dossier OneDrive, Dropbox ou iCloud synchronisé convient aussi ; les photos qui ne sont que dans le cloud sont ignorées. Sous Windows et macOS, les grandes photos sont réduites ici avant d\'aller au téléphone, et le chemin reste sur cet ordinateur.',
@@ -2853,7 +2856,7 @@
       's.js.immichNone': 'Aucun album sur ce serveur',
       's.js.immichFailed': 'Vérification impossible',
       'w.upNext': 'À suivre',
-      'w.nowPlaying': 'En cours de lecture',
+      'w.nowPlaying': 'Lecture en cours',
       'w.mediaSwitch': 'Basculer entre l’ordinateur et le téléphone',
       'w.nothingPlaying': 'Aucune lecture en cours',
       'w.feeds.addInSettings': 'Ajoutez un flux dans Paramètres › Général',
@@ -2865,7 +2868,7 @@
       's.feeds.add': '＋ Ajouter un flux',
       's.feeds.hint': 'Flux RSS ou Atom pour le widget Flux d\'actualités. Cet ordinateur récupère chacun au plus toutes les 15 minutes, seulement quand une page affiche un widget Flux d\'actualités ; les adresses restent ici.',
       's.camera.title': 'Caméras',
-      's.camera.hint': 'Caméras IP pour le widget Caméra : un nom et l’adresse RTSP de la caméra (rtsp://utilisateur:motdepasse@adresse:554/…, dans sa notice ou son appli). Cet ordinateur ne récupère une caméra avec ffmpeg que pendant qu’un widget Caméra l’affiche, et envoie au téléphone quelques images par seconde. Les adresses restent sur cet ordinateur, mais pendant qu’une caméra tourne elles sont visibles dans sa liste de processus.',
+      's.camera.hint': 'Caméras IP pour le widget Caméra : un nom et l’adresse RTSP de la caméra (rtsp://utilisateur:motdepasse@adresse:554/…, dans sa notice ou son appli). Cet ordinateur ne récupère une caméra avec ffmpeg que pendant qu’un widget Caméra l’affiche, et envoie au téléphone quelques images par seconde (à régler à côté de chaque caméra). Les adresses restent sur cet ordinateur, mais pendant qu’une caméra tourne elles sont visibles dans sa liste de processus.',
       's.camera.add': '＋ Ajouter une caméra',
       's.camera.ffmpeg': 'ffmpeg (chemin complet ; vide = le chercher dans le PATH)',
       's.camera.name': 'Nom, par ex. Porte d’entrée',
@@ -2881,7 +2884,7 @@
       'w.discord.favMissing': 'N\'est plus dans la liste de Discord',
       'w.discord.share': 'Partage d\'écran',
       'w.discord.closeShare': 'Retour',
-      'w.discord.shareOff': 'Activez le partage d\'écran dans Réglages › Général › Discord',
+      'w.discord.shareOff': 'Activez le partage d\'écran dans Paramètres › Général › Discord',
       'w.discord.shareApprove': 'Autorisez PhoneBox dans Discord pour partager votre écran',
       'w.discord.sharePick': 'Choisir sur le PC',
       'w.discord.shareStop': 'Arrêter le partage',
@@ -2896,7 +2899,7 @@
       'w.discord.shareRefused': 'Ce Discord ne permet pas à PhoneBox de suivre les partages d\'écran',
       'w.discord.chat': 'Discussion',
       'w.discord.closeChat': 'Retour aux salons',
-      'w.discord.chatOff': 'Activez la discussion dans Réglages › Général › Discord',
+      'w.discord.chatOff': 'Activez la discussion dans Paramètres › Général › Discord',
       'w.discord.chatApprove': 'Autorisez PhoneBox dans Discord pour voir la discussion',
       'w.discord.pickChannel': 'Choisir un salon',
       'w.discord.voiceChat': 'Discussion du salon vocal',
@@ -2933,11 +2936,11 @@
       's.discord.clientId': 'ID client',
       's.discord.clientSecret': 'Secret client',
       's.discord.allowControl': 'Permettre aux raccourcis et aux widgets personnalisés de contrôler Discord, sans widget Discord',
-      's.discord.allowControlHint': 'Pour les actions /api/discord de l\'agent : couper le micro, couper le son, mode d\'entrée, quitter et rejoindre. Désactivé : elles ne marchent que si un widget Discord dont le contrôle est activé se trouve sur une page activée. Activé : elles marchent sans widget. Dans les deux cas, tout ce qui peut appeler l\'agent peut les utiliser, pas seulement le widget : le téléphone appairé (USB ou Wi-Fi) et les programmes de cet ordinateur.',
+      's.discord.allowControlHint': 'Pour les actions /api/discord de l\'agent : couper le micro, couper le son, mode d\'entrée, quitter et rejoindre. Désactivé : elles ne marchent que si un widget Discord dont le contrôle est activé se trouve sur une page activée. Activé : elles marchent sans widget. Dans les deux cas, tout ce qui peut appeler l\'agent peut les utiliser, pas seulement le widget : le téléphone jumelé (USB ou Wi-Fi) et les programmes de cet ordinateur.',
       's.discord.screenShare': 'Démarrer et arrêter les partages d\'écran Discord depuis le téléphone',
       's.discord.screenShareHint': 'Demande à Discord l\'autorisation de démarrer des partages d\'écran : Discord vous demande donc d\'autoriser PhoneBox une fois de plus. Tant que la vue de partage est ouverte sur le téléphone, PhoneBox liste les applis qui ont une fenêtre sur cet ordinateur (noms seulement). Discord décide de ce qu\'il peut partager directement ; pour le reste, utilisez son sélecteur sur l\'ordinateur. Nécessite aussi un widget Discord dont le contrôle est activé.',
       's.discord.chat': 'Afficher la discussion Discord et les points de nouveaux messages sur le téléphone (lecture seule)',
-      's.discord.chatHint': 'Envoie au téléphone le texte des salons ouverts dans le widget Discord — ainsi que, lorsqu\'un widget Vue rapide Discord est affiché, le salon choisi ou votre salon vocal ou appel actif. Demande à Discord l\'autorisation de lire les messages : Discord vous demande donc d\'autoriser PhoneBox une fois de plus. Le texte reste en mémoire uniquement (jamais dans un fichier ni le journal) et disparaît quand Discord se déconnecte ou quand ceci est désactivé. Si vous refusez, seule la discussion reste désactivée.',
+      's.discord.chatHint': 'Envoie au téléphone le texte des salons ouverts dans le widget Discord — ainsi que, lorsqu\'un widget Aperçu rapide Discord est affiché, le salon choisi ou votre salon vocal ou appel actif. Demande à Discord l\'autorisation de lire les messages : Discord vous demande donc d\'autoriser PhoneBox une fois de plus. Le texte reste en mémoire uniquement (jamais dans un fichier ni le journal) et disparaît quand Discord se déconnecte ou quand ceci est désactivé. Si vous refusez, seule la discussion reste désactivée.',
       'w.steam.turnOn': 'Connectez Steam dans Paramètres › Général',
       'w.steam.stale': 'Échec de l’actualisation Steam ; anciennes données affichées',
       'w.steam.onlineCount': '{online} en ligne · {total} amis',
@@ -2955,7 +2958,7 @@
       'w.steam.activity.title': 'Activité des amis',
       'w.steam.activity.empty': 'Aucune activité récente des amis',
       'w.steamlib.title': 'Bibliothèque de jeux',
-      'w.steamlib.off': 'Place ce widget sur une page activée pour lire la bibliothèque',
+      'w.steamlib.off': 'Placez ce widget sur une page activée pour lire la bibliothèque',
       'w.steamlib.notFound': 'Steam est introuvable sur cet ordinateur',
       'w.steamlib.unreadable': 'Impossible de lire la bibliothèque Steam',
       'w.steamlib.empty': 'Aucun jeu installé trouvé',
@@ -2966,42 +2969,42 @@
       'w.steamlib.paused': 'Mise à jour en pause',
       'w.steamlib.pausedPct': 'En pause à {n} %',
       'w.steamlib.queued': 'Mise à jour en attente',
-      'w.steamlib.tapAgain': 'Touche à nouveau pour jouer',
+      'w.steamlib.tapAgain': 'Touchez à nouveau pour jouer',
       'w.steamlib.starting': 'Lancement de {game}',
       'w.steamlib.startFailed': 'Impossible de lancer {game}',
       'w.steamlib.alreadyRunning': '{game} est déjà lancé',
       'w.steamlib.notInstalled': '{game} n’est plus installé',
-      'w.steamlib.launchOff': 'Active « Le téléphone peut lancer des jeux » dans les options de ce widget',
-      'w.steamlib.launchOthersOff': 'Active « Le téléphone peut lancer les jeux trouvés hors de Steam » dans les options de ce widget',
+      'w.steamlib.launchOff': 'Activez « Le téléphone peut lancer des jeux » dans les options de ce widget',
+      'w.steamlib.launchOthersOff': 'Activez « Le téléphone peut lancer les jeux trouvés hors de Steam » dans les options de ce widget',
       'w.steam.activity.online': 'Est passé en ligne',
       'w.steam.activity.playing': 'A commencé à jouer à {game}',
       'w.steam.activity.offline': 'Est passé hors ligne',
       'w.steam.title': 'Steam',
-      'w.steam.user': 'utilisateur Steam',
+      'w.steam.user': 'Utilisateur Steam',
       's.steam.title': 'Steam',
-      's.steam.enable': 'Connecter Steam (pour le widget des amis Steam)',
-      's.steam.hint': 'Créez une clé Web API sur steamcommunity.com/dev/apikey et saisissez votre SteamID64 ou l’URL de votre profil. Les noms de profil personnalisés sont résolus à l’enregistrement ; seule la SteamID64 est conservée. Pour GetFriendList, votre liste d’amis doit être visible avec cette clé API ; rendez les détails des jeux publics pour afficher les jeux. La clé reste sur cet ordinateur. Pas à pas : docs/STEAM.md.',
+      's.steam.enable': 'Connecter Steam (pour le widget Amis Steam)',
+      's.steam.hint': 'Créez une clé Web API utilisateur sur steamcommunity.com/dev/apikey et saisissez votre SteamID64 ou l’URL de votre profil. Les noms de profil personnalisés sont résolus à l’enregistrement ; seul le SteamID64 est conservé. Pour GetFriendList, votre liste d’amis doit être visible avec cette clé API ; rendez les détails des jeux publics pour afficher les jeux. La clé reste sur cet ordinateur. Pas à pas : docs/STEAM.md.',
       's.steam.id': 'SteamID64 ou URL du profil',
-      's.steam.key': 'Clé utilisateur Web API',
+      's.steam.key': 'Clé Web API utilisateur',
       'w.offline': 'Hors ligne',
       'w.unavailable': 'Indisponible',
       'w.ha.empty': 'Ajoutez des entités dans les réglages du widget, par ex. light.desk',
-      'w.hadash.setup': 'Indiquez l\'adresse de Home Assistant dans Réglages › Général ou dans ce widget',
+      'w.hadash.setup': 'Indiquez l\'adresse de Home Assistant dans Paramètres › Général ou dans ce widget',
       'w.hadash.offline': 'Home Assistant ne répond pas. Nouvel essai…',
       'w.running': 'En cours…',
       'w.noOutput': '(aucune sortie)',
-      'w.noDataYet': 'Aucune donnée',
+      'w.noDataYet': 'Pas encore de données',
       'w.weatherUnavailable': 'Météo indisponible',
       'w.risesIn': 'se lève dans {dur}',
       'w.afterSunset': 'après le coucher du soleil',
-      'w.lightLeft': '{dur} de jour restant',
+      'w.lightLeft': 'encore {dur} de jour',
       'w.day': 'Jour',
       'w.euroAqi': 'IQA européen',
       'w.ratesUnavailable': 'Taux indisponibles',
       "w.chartUnknownMetrics": "Mesures inconnues : {metrics}. Vérifiez si une mise à jour de l’application est disponible.",
       'w.pricesUnavailable': 'Prix indisponibles',
-      'w.setImageUrl': 'Définir une adresse d\'image (https://…) dans les paramètres',
-      'w.tapToStart': 'Toucher pour démarrer',
+      'w.setImageUrl': 'Indiquez une adresse d\'image (https://…) dans les réglages',
+      'w.tapToStart': 'Touchez pour démarrer',
       'w.a.start': 'Démarrer',
       'w.a.pause': 'Pause',
       'w.a.restart': 'Redémarrer',
@@ -3011,17 +3014,17 @@
       'w.a.mute': 'Couper le son',
       'w.a.muteMic': 'Couper le micro',
       'w.a.unmuteMic': 'Réactiver le micro',
-      'w.a.deafen': 'Couper le casque',
-      'w.a.undeafen': 'Réactiver le casque',
-      'w.a.usePushToTalk': 'Passer en Appuyer pour parler',
-      'w.a.useVoiceActivity': 'Passer en Détection de la voix',
+      'w.a.deafen': 'Couper le son',
+      'w.a.undeafen': 'Réactiver le son',
+      'w.a.usePushToTalk': 'Passer en mode Appuyer pour parler',
+      'w.a.useVoiceActivity': 'Passer en mode Détection de la voix',
       'w.discord.pttNoKey': 'Appuyer pour parler est activé mais aucune touche n\'est définie dans Discord : personne ne vous entend',
       'w.a.leave': 'Quitter l’appel',
       'w.a.sessionsToday': 'Sessions terminées aujourd’hui : {n}',
       'w.focusHistTitle': 'Concentration · 7 derniers jours',
       'w.focusMin': '{n} min',
       'w.a.focusWeek': 'Minutes de concentration sur les 7 derniers jours : {list}',
-      'w.nowLeft': 'maintenant · {dur} restant',
+      'w.nowLeft': 'maintenant · encore {dur}',
       'w.noReviews': 'Aucune revue en attente',
       'w.noPrs': 'Aucune pull request ouverte',
       'w.procsWait': 'Les processus apparaîtront une fois l\'ordinateur connecté.',
@@ -3029,7 +3032,7 @@
       'w.processes': 'Processus',
       'w.memory': 'Mémoire',
       'w.noOpenSessions': 'Aucune session ouverte',
-      'w.noAiSessions': 'Aucune session Claude Code / Codex ouverte',
+      'w.noAiSessions': 'Aucune session Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity ouverte',
       'w.note.cancel': 'Annuler',
       'w.note.save': 'Enregistrer',
       'w.note.failed': 'Impossible d’enregistrer',
@@ -3045,17 +3048,17 @@
       'w.checklist.changed': 'La liste a été modifiée ailleurs',
       'w.checklist.failed': 'Impossible d’enregistrer la modification',
       'w.measuring': 'Mesure…',
-      'w.procsSummary': '{n} processus · {apps} apps · toucher pour détails',
+      'w.procsSummary': '{n} processus · {apps} apps · touchez-en une pour les détails',
       'w.procsSummaryShort': '{n} processus',
-      'w.shortcutsMissing': 'Aucun des raccourcis choisis n\'existe encore.',
-      'w.shortcutsWait': 'Les raccourcis se chargent une fois connecté.\nModifiez-les via l\'icône › Paramètres.',
-      'w.pickShortcut': 'Choisir un raccourci dans les paramètres',
-      'w.focus': 'Focus',
+      'w.shortcutsMissing': 'Aucun des raccourcis choisis n\'existe plus.',
+      'w.shortcutsWait': 'Les raccourcis se chargent une fois l\'ordinateur connecté.\nModifiez-les via l\'icône de la zone de notification › Paramètres.',
+      'w.pickShortcut': 'Choisissez un raccourci dans les réglages',
+      'w.focus': 'Concentration',
       'w.break': 'Pause',
       'w.longBreak': 'Longue pause',
       'w.noSessionsToday': 'Aucune session aujourd\'hui',
-      'w.setDateFormat': 'Format de date : AAAA-MM-JJ HH:MM',
-      'w.notifyEmpty': 'Rien pour l\'instant.\nEnvoyez via POST /api/notify',
+      'w.setDateFormat': 'Indiquez une date au format AAAA-MM-JJ HH:MM',
+      'w.notifyEmpty': 'Rien pour l\'instant.\nEnvoyez-en une via POST /api/notify',
       'w.noEvents': 'Aucun événement à venir',
 
       's.phoneStatus': 'Téléphone…',
@@ -3070,7 +3073,7 @@
       's.nav.webhooks': 'Webhooks',
       's.nav.general': 'Général',
       's.nav.advanced': 'Avancé',
-      's.pages.lead': 'Chaque page est une grille 12 × 6 de widgets. Choisissez une page à gauche, disposez ses widgets sur le téléphone ci-dessous et réglez leurs options. Faites glisser les pages pour les réordonner ; la première est la page d\'accueil vers laquelle le panneau revient au repos. Sur le téléphone, balayez, utilisez les touches de volume ou touchez un point pour aller à sa page (ou glissez le long des points pour en choisir une) ; touchez le point actuel ou le bouton grille à côté des points, ou maintenez un endroit vide d\'une page, pour avoir une vue de toutes les pages.',
+      's.pages.lead': 'Chaque page est une grille 12 × 6 de widgets. Choisissez une page à gauche, disposez ses widgets sur le téléphone ci-dessous et réglez leurs options. Faites glisser les pages pour les réordonner ; la première est la page d\'accueil vers laquelle le panneau revient au repos. Sur le téléphone, balayez, utilisez les touches de volume ou touchez un point pour aller à sa page (ou glissez le long des points pour en choisir une) ; touchez le point actuel ou le bouton grille à côté des points, ou faites un appui long sur un endroit vide d\'une page, pour avoir une vue de toutes les pages.',
       's.pages.layout': 'Disposition',
       's.pages.livePreview': 'Aperçu en direct',
       's.pages.screen.phone': 'Téléphone',
@@ -3090,19 +3093,19 @@
       's.lhm.checking': "Vérification de la source des capteurs…",
       's.lhm.connected': "Source des capteurs connectée",
       's.lhm.unavailable': "Source des capteurs indisponible",
-      's.lhm.setup': "Pour la température et la puissance du processeur et les mesures GPU supplémentaires sous Windows, activez Options › Remote Web Server › Run sur le port {port}.",
+      's.lhm.setup': "Pour la température CPU, la puissance CPU et des mesures GPU supplémentaires sous Windows, activez Options › Remote Web Server › Run sur le port {port}.",
       's.gpu.nvidiaSmi': "Lire les cartes NVIDIA avec nvidia-smi",
       's.gpu.nvidiaSmiHint': "Désactivez cette option si vos écrans deviennent noirs un instant pendant que PhoneBox fonctionne. nvidia-smi n’est alors jamais lancé, et LibreHardwareMonitor (ou Windows) fournit les mesures du GPU.",
-      's.devBatteries.title': "Batteries pour appareils",
+      's.devBatteries.title': "Batteries des appareils",
       's.devBatteries.corsair': "Lire les batteries des appareils Corsair",
-      's.devBatteries.corsairHint': "Affiche les casques, souris et claviers sans fil Corsair dans le widget « Batteries pour appareils » (désactivé par défaut). PhoneBox demande alors le niveau de batterie et l’état de charge à leur récepteur USB, ou à l’appareil branché par son câble. Rien n’est modifié sur l’appareil et iCUE continue de fonctionner.",
+      's.devBatteries.corsairHint': "Affiche les casques, souris et claviers sans fil Corsair dans le widget « Batteries des appareils » (désactivé par défaut). PhoneBox demande alors le niveau de batterie et l’état de charge à leur récepteur USB, ou à l’appareil branché par son câble. Rien n’est modifié sur l’appareil et iCUE continue de fonctionner.",
       's.lhm.port': 'Port',
       's.pages.screenHidden': '{n} widgets sont sur des lignes que cet écran n\'affiche pas.',
       's.display.tabletRows': 'Plus de lignes sur une tablette',
-      's.display.tabletRowsHint': 'Une tablette en paysage garde les 12 colonnes et reçoit plus de lignes (environ 8 à 10, selon son écran), donc une page contient plus de widgets ; à la verticale, elle en aligne 12. Les widgets sous les 6 premières lignes ne s\'affichent que sur une tablette : un téléphone les omet sans le signaler. Mettez d\'abord à jour l\'application PhoneBox sur la tablette : une ancienne version entasse ces widgets sur des lignes en plus.',
+      's.display.tabletRowsHint': 'Une tablette en paysage garde les 12 colonnes et reçoit plus de lignes (environ 8 à 10, selon son écran), donc une page contient plus de widgets ; à la verticale, elle les dispose sur 12 colonnes. Les widgets sous les 6 premières lignes ne s\'affichent que sur une tablette : un téléphone les omet sans le signaler. Mettez d\'abord à jour l\'application PhoneBox sur la tablette : une ancienne version entasse ces widgets sur des lignes en plus.',
       's.pages.screenRowsVary': 'Le nombre réel de lignes dépend de l\'écran de la tablette, par exemple 7 en 1280 × 720 ou 9 en 1200 × 800.',
-      's.shortcuts.lead': 'Les touches affichées par les widgets « Shortcut grid » et « Big button ». Cliquez sur une touche pour la modifier, faites-la glisser pour la réordonner. Le téléphone n\'envoie que l\'identifiant de la touche ; les commandes ne quittent jamais cet ordinateur.',
-      's.rules.lead': 'Laissez le panneau réagir à ce qui se passe sur cet ordinateur : affichez la page AI quand Claude a besoin de vous, la page musique quand quelque chose joue, un panneau « à l\'antenne » pendant les appels. Une règle se déclenche quand sa condition commence ; avec « seulement tant qu\'elle dure », le téléphone revient là où il était (et une valeur poussée est retirée) quand la condition se termine.',
+      's.shortcuts.lead': 'Les touches affichées par les widgets « Grille de raccourcis » et « Grand bouton ». Cliquez sur une touche pour la modifier, faites-la glisser pour la réordonner. Le téléphone n\'envoie que l\'identifiant de la touche ; les commandes ne quittent jamais cet ordinateur.',
+      's.rules.lead': 'Laissez le panneau réagir à ce qui se passe sur cet ordinateur : affichez la page IA quand Claude a besoin de vous, la page musique quand quelque chose joue, un panneau « à l\'antenne » pendant les appels. Une règle se déclenche quand sa condition commence ; avec « seulement tant que cela dure », le téléphone revient là où il était (et une valeur poussée est retirée) quand la condition se termine.',
       's.rules.add': 'Ajouter une règle',
       's.rules.pause1h': 'Mettre toutes les règles en pause (1 h)',
       's.general.lead': 'Météo, mode nuit, affichage et connexion du téléphone.',
@@ -3144,7 +3147,7 @@
       's.ha.allowSwitch': 'Autoriser la commande depuis le téléphone',
       's.ha.none': 'Aucune entité pour l\'instant.',
       's.ha.add': 'Ajouter une entité',
-      's.ha.hint': 'Choisissez dans la liste ou saisissez un identifiant d\'entité. Le sélecteur nécessite Home Assistant configuré dans Réglages › Général.',
+      's.ha.hint': 'Choisissez dans la liste ou saisissez un identifiant d\'entité. Le sélecteur nécessite Home Assistant configuré dans Paramètres › Général.',
       's.test': 'Tester',
       's.obs.title': 'OBS Studio',
       's.obs.password': 'Mot de passe',
@@ -3184,9 +3187,9 @@
       's.display.finishToastSec': 'Durée d\'affichage du message de fin (secondes)',
       's.display.finishToastSec.tap': 'Jusqu\'à un appui',
       's.r.sound': 'Son',
-      's.r.soundHint': 'Joue le son même si le son des notifications est désactivé dans les réglages d\'affichage',
+      's.r.soundHint': 'Joue le son même si le son des notifications est désactivé dans les paramètres d\'affichage',
       's.display.finishSoundVolume': 'Volume sonore (% du volume média du téléphone)',
-      's.display.volumeKeys': 'Les touches de volume changent de page',
+      's.display.volumeKeys': 'Les touches de volume du téléphone changent de page',
       's.display.autoBrightness': 'Luminosité automatique (capteur de lumière)',
       's.display.nightWhenDark': 'Afficher l\'écran de nuit dans le noir',
       's.display.nightWhenUnreachable': 'Afficher l’écran de nuit lorsque l’ordinateur est inaccessible',
@@ -3206,7 +3209,7 @@
       's.display.pageBarSide.left': 'À gauche',
       's.display.pageBarSide.right': 'À droite',
       's.display.pageBarHint': 'La barre de pages montre l\'icône et le nom de chaque page ; touchez-en une pour y aller. Toujours affichée, elle occupe une bande de l\'écran et les pages rapetissent un peu.',
-      's.oled.title': 'Protection OLED',
+      's.oled.title': 'Protection contre le marquage OLED',
       's.oled.pixelShift': 'Décaler le panneau de quelques pixels toutes les 2 minutes, et l\'horloge de nuit sur l\'écran',
       's.oled.idleDim': 'Assombrir le panneau après (minutes sans contact, 0 = jamais)',
       's.pageSwitch.title': 'Changement de page',
@@ -3214,23 +3217,24 @@
       's.phones.homeDefault': 'Comme pour tous les appareils',
       's.kiosk.title': 'Kiosque',
       's.battery.title': 'Soin de la batterie',
-      's.opencode.hint': 'Les demandes de permission d\'OpenCode et les questions des agents arrivent sur le téléphone pendant que son service d\'arrière-plan tourne. Éteint jusqu\'à ce que vous l\'activiez ici. « Toujours autoriser » enregistre le motif demandé pour le projet, aussi le bouton ne s\'arme qu\'après un court compte à rebours.',
+      's.opencode.hint': 'Les demandes d\'autorisation d\'OpenCode et les questions des agents arrivent sur le téléphone pendant que son service d\'arrière-plan tourne. Désactivé jusqu\'à ce que vous l\'activiez ici. « Toujours autoriser » enregistre le motif demandé pour le projet, aussi le bouton ne s\'arme qu\'après un court compte à rebours.',
       's.opencode.askOnPhone': 'Demander sur le téléphone',
       's.opencode.sessions': 'Afficher les sessions OpenCode',
       's.opencode.shareSessionTitles': 'Afficher les titres de sessions OpenCode sur le téléphone (OpenCode les tire de la conversation)',
+      's.opencode.shareConversation': 'Afficher la conversation OpenCode sur le téléphone (dernières demandes et réponses du service local)',
       's.opencode.watchWsl': 'Surveiller aussi OpenCode dans WSL (les distributions arrêtées ne sont jamais démarrées pour cela)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Demander sur le téléphone pour Cursor',
       's.claude.timeoutReinstall': 'Chaque hook garde le nombre de secondes de son installation : après une modification, supprimez le hook et réinstallez-le.',
       's.cursor.approvalsHint': 'Le hook de Cursor s\'exécute avant chaque commande shell et chaque appel d\'outil MCP de son agent, y compris ceux qu\'il lancerait de lui-même. Tant qu\'un téléphone est connecté, chacun y attend Autoriser ou Refuser ; sans téléphone, ou sans réponse, Cursor continue comme d\'habitude. Avec « Surveiller aussi Cursor dans WSL » activé, le hook est aussi installé dans les distributions en cours d\'exécution (les projets ouverts avec Remote - WSL y exécutent leurs hooks).',
       's.claude.watchWsl': 'Surveiller aussi Claude Code dans WSL : ses sessions, et sa connexion pour le quota quand Windows n\'en a pas (une distribution arrêtée n\'est jamais démarrée pour cela)',
-      's.claude.extraDirs': 'Autres comptes Claude Code pour le quota, les sessions et les demandes d’autorisation : un libellé et le dossier utilisé comme CLAUDE_CONFIG_DIR. Seul le libellé est envoyé au téléphone. Le libellé fait partie de l\'identifiant de la carte : le renommer change l\'identifiant, choisissez à nouveau le compte dans les widgets réglés dessus.',
+      's.claude.extraDirs': 'Autres comptes Claude Code pour le quota, les sessions et les demandes d’autorisation : un libellé et le dossier utilisé comme CLAUDE_CONFIG_DIR. Seul le libellé est envoyé au téléphone. Le libellé fait partie de l\'identifiant de la carte : le renommer change l\'identifiant ; choisissez donc à nouveau le compte dans les widgets réglés dessus.',
       's.claude.extraDirsAdd': '＋ Ajouter un compte',
-      's.claude.hookTargets': 'Installer le hook et Retirer le hook écrivent dans ces fichiers :',
+      's.claude.hookTargets': '« Installer le hook » et « Supprimer le hook » écrivent dans ces fichiers :',
       's.claude.hookTargetMissing': 'dossier introuvable, ignoré',
       's.claude.hookTargetStopped': 'distribution arrêtée',
       's.claude.wslHookHint': 'Dans WSL, les hooks n\'atteignent PhoneBox qu\'avec le réseau en miroir (networkingMode=mirrored dans .wslconfig) et curl installé dans la distribution.',
-      's.claude.hookRemoveFirst': 'Retirez le hook avant de supprimer un compte : Retirer n’atteint que les dossiers listés ici.',
+      's.claude.hookRemoveFirst': 'Supprimez le hook avant de supprimer un compte : « Supprimer le hook » n’atteint que les dossiers listés ici.',
       's.cursor.watchWsl': 'Surveiller aussi Cursor dans WSL (projets ouverts avec Remote - WSL ; une distribution arrêtée n\'est jamais démarrée pour cela)',
       's.display.wallpaper': 'Fond d\'écran',
       's.display.wallpaperUpload': 'Choisir une image…',
@@ -3254,7 +3258,7 @@
       's.wifi.enable': 'Autoriser la connexion sans câble USB',
       's.wifi.port': 'Port',
       's.wifi.pair': 'Jumeler un téléphone en Wi-Fi',
-      's.wifi.newKey': 'Nouvelle clé (dissocier)',
+      's.wifi.newKey': 'Nouvelle clé (dissocier les téléphones)',
       's.localPort.title': 'Port local',
       's.localPort.lead': 'L\'adresse de cette page et de l\'API locale : 127.0.0.1 sur ce port, 8765 par défaut. Ne le changez que si un autre programme a besoin du 8765. Un nouveau port s\'applique après un redémarrage : cette page s\'ouvre alors à la nouvelle adresse et les hooks des agents IA installés le suivent. Le pont GitHub Copilot CLI ne le suit pas : réglez vous-même son PHONEBOX_URL sur la nouvelle adresse. L\'adresse de redirection de Spotify contient le port : modifiez-la aussi dans votre application Spotify. Les téléphones ne sont pas concernés. Une distribution WSL arrêtée garde ses hooks sur l\'ancien port : démarrez-la, puis redémarrez l\'agent.',
       's.updates.title': 'Mises à jour',
@@ -3263,10 +3267,10 @@
       's.updates.apply': 'Mettre à jour',
       's.updTop': 'Mettre à jour vers {v}',
       's.updTop.busy': 'Mise à jour…',
-      's.webhooks.lead': 'Poussez des données vers le panneau depuis des scripts, des tâches CI, Home Assistant, cron … Les valeurs apparaissent dans les widgets « Pushed value » (clé = dernière partie de l\'URL), les notifications dans un toast sur le téléphone et dans le widget « Notifications ». Les valeurs survivent aux redémarrages.',
+      's.webhooks.lead': 'Poussez des données vers le panneau depuis des scripts, des tâches CI, Home Assistant, cron … Les valeurs apparaissent dans les widgets « Valeur poussée » (clé = dernière partie de l\'URL), les notifications dans un toast sur le téléphone et dans le widget « Notifications ». Les valeurs survivent aux redémarrages.',
       's.webhooks.tryIt': 'Essayer',
       's.webhooks.testNotify': 'Envoyer une notification test',
-      's.webhooks.testPush': 'Envoyer une valeur test ("demo")',
+      's.webhooks.testPush': 'Pousser une valeur test (clé « demo »)',
       's.webhooks.refresh': 'Rafraîchir le panneau',
       's.webhooks.reload': 'Recharger le panneau',
       's.webhooks.examples': 'Exemples',
@@ -3276,7 +3280,7 @@
       's.adv.lead': 'Les réglages bruts. « Appliquer JSON » charge vos modifications dans le formulaire ; Enregistrer les écrit sur le disque.',
       's.adv.applyJson': 'Appliquer JSON',
       's.adv.download': 'Télécharger les paramètres',
-      's.adv.upload': 'Charger un fichier…',
+      's.adv.upload': 'Charger un fichier de paramètres…',
       's.cancel': 'Annuler',
 
       'wx.clear': 'Dégagé',
@@ -3885,6 +3889,7 @@
       's.opencode.askOnPhone': 'Preguntar en el teléfono',
       's.opencode.sessions': 'Mostrar las sesiones de OpenCode',
       's.opencode.shareSessionTitles': 'Mostrar los títulos de las sesiones de OpenCode en el teléfono (OpenCode los saca de la conversación)',
+      's.opencode.shareConversation': 'Mostrar la conversación de OpenCode en el teléfono (últimas consultas y respuestas del servicio local)',
       's.opencode.watchWsl': 'Vigilar también OpenCode en WSL (las distribuciones apagadas nunca se inician para esto)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Preguntar en el teléfono para Cursor',
@@ -4552,6 +4557,7 @@
       's.opencode.askOnPhone': 'Chiedi sul telefono',
       's.opencode.sessions': 'Mostra le sessioni OpenCode',
       's.opencode.shareSessionTitles': 'Mostra i titoli delle sessioni OpenCode sul telefono (OpenCode li ricava dalla conversazione)',
+      's.opencode.shareConversation': 'Mostra la conversazione di OpenCode sul telefono (ultime richieste e risposte del servizio locale)',
       's.opencode.watchWsl': 'Controlla anche OpenCode in WSL (le distribuzioni fermate non vengono mai avviate per farlo)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Chiedi sul telefono per Cursor',
@@ -5219,6 +5225,7 @@
       's.opencode.askOnPhone': 'Perguntar no telefone',
       's.opencode.sessions': 'Mostrar as sessões OpenCode',
       's.opencode.shareSessionTitles': 'Mostrar os títulos das sessões OpenCode no telefone (o OpenCode tira-os da conversa)',
+      's.opencode.shareConversation': 'Mostrar a conversa do OpenCode no telemóvel (últimos pedidos e respostas do serviço local)',
       's.opencode.watchWsl': 'Vigiar também o OpenCode em WSL (as distribuições paradas nunca são iniciadas para isso)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Perguntar no telemóvel para o Cursor',
@@ -5846,6 +5853,7 @@
       's.opencode.askOnPhone': 'Perguntar no telefone',
       's.opencode.sessions': 'Mostrar as sessões do OpenCode',
       's.opencode.shareSessionTitles': 'Mostrar os títulos das sessões do OpenCode no telefone (o OpenCode tira-os da conversa)',
+      's.opencode.shareConversation': 'Mostrar a conversa do OpenCode no celular (últimas solicitações e respostas do serviço local)',
       's.opencode.watchWsl': 'Vigiar também o OpenCode em WSL (as distribuições paradas nunca são iniciadas para isso)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Perguntar no celular para o Cursor',
@@ -7095,6 +7103,7 @@
       's.opencode.askOnPhone': 'Vraag op de telefoon',
       's.opencode.sessions': 'OpenCode-sessies tonen',
       's.opencode.shareSessionTitles': 'OpenCode-sessietitels op de telefoon tonen (OpenCode haalt ze uit het gesprek)',
+      's.opencode.shareConversation': 'OpenCode-gesprek op de telefoon tonen (recente vragen en antwoorden van de lokale service)',
       's.opencode.watchWsl': 'Ook OpenCode in WSL volgen (gestopte distro\'s worden hiervoor nooit gestart)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Op de telefoon vragen voor Cursor',
@@ -7763,6 +7772,7 @@
       's.opencode.askOnPhone': 'Pytaj na telefonie',
       's.opencode.sessions': 'Pokazuj sesje OpenCode',
       's.opencode.shareSessionTitles': 'Pokazuj tytuły sesji OpenCode na telefonie (OpenCode tworzy je z rozmowy)',
+      's.opencode.shareConversation': 'Pokazuj rozmowę OpenCode na telefonie (ostatnie pytania i odpowiedzi z lokalnej usługi)',
       's.opencode.watchWsl': 'Obserwuj także OpenCode w WSL (zatrzymane dystrybucje nie są dla tego uruchamiane)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Pytaj na telefonie o Cursor',
@@ -8434,6 +8444,7 @@
       's.opencode.askOnPhone': 'Спрашивать на телефоне',
       's.opencode.sessions': 'Показывать сеансы OpenCode',
       's.opencode.shareSessionTitles': 'Показывать названия сеансов OpenCode на телефоне (OpenCode берёт их из переписки)',
+      's.opencode.shareConversation': 'Показывать переписку OpenCode на телефоне (последние запросы и ответы локальной службы)',
       's.opencode.watchWsl': 'Следить и за OpenCode в WSL (остановленные дистрибутивы для этого не запускаются)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Спрашивать на телефоне для Cursor',
@@ -9733,6 +9744,7 @@
       's.display.wallpaperSaved': 'Η ταπετσαρία αποθηκεύτηκε.',
       's.display.wallpaperRemoved': 'Η ταπετσαρία αφαιρέθηκε.',
       's.opencode.shareSessionTitles': 'Εμφάνιση των τίτλων συνεδριών OpenCode στο τηλέφωνο (το OpenCode τους βγάζει από τη συνομιλία)',
+      's.opencode.shareConversation': 'Εμφάνιση συνομιλίας OpenCode στο τηλέφωνο (πρόσφατα αιτήματα και απαντήσεις της τοπικής υπηρεσίας)',
     },
     vi: {
       "s.ap.widgetSettingsTab": "Cài đặt",
@@ -10477,6 +10489,7 @@
       's.display.wallpaperSaved': 'Đã lưu hình nền.',
       's.display.wallpaperRemoved': 'Đã xóa hình nền.',
       's.opencode.shareSessionTitles': 'Hiện tiêu đề phiên OpenCode trên điện thoại (OpenCode lấy tiêu đề từ cuộc trò chuyện)',
+      's.opencode.shareConversation': 'Hiện cuộc trò chuyện OpenCode trên điện thoại (yêu cầu và phản hồi gần đây từ dịch vụ cục bộ)',
       's.approvals.title': 'Yêu cầu cấp quyền của tác nhân lập trình AI',
       's.approvals.hint': 'Khi Codex hoặc Claude Code xin quyền, điện thoại sẽ hiện yêu cầu với nút <b>Cho phép</b> và <b>Từ chối</b>. Hãy cài hook cho từng tác nhân bạn dùng; các tệp hook hiện có được giữ nguyên và sao lưu.',
       's.approvals.codex': 'Codex',
@@ -11534,6 +11547,7 @@
       's.opencode.askOnPhone': '在手机上询问',
       's.opencode.sessions': '显示 OpenCode 会话',
       's.opencode.shareSessionTitles': '在手机上显示 OpenCode 会话标题（OpenCode 从对话中生成标题）',
+      's.opencode.shareConversation': '在手机上显示 OpenCode 对话（本地服务中的近期提示和回复）',
       's.opencode.watchWsl': '同时监视 WSL 中的 OpenCode（不会为此启动已停止的发行版）',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Cursor 在手机上询问',
@@ -11709,7 +11723,7 @@
       's.appearance.global': 'Genel görünüm',
       's.appearance.showPreview': 'Canlı görünüm önizlemesini göster',
       's.appearance.hidePreview': 'Canlı görünüm önizlemesini gizle',
-      's.appearance.reset': 'Miras alınan görünüme sıfırla',
+      's.appearance.reset': 'Devralınan görünüme sıfırla',
     },
     de: {
       'w.stackEmpty': 'Smart Stack: keine aktiven Widgets',
@@ -11747,10 +11761,10 @@
     },
     fr: {
       'w.stackEmpty': 'Pile intelligente : aucun widget actif',
-      'w.stackPaused': 'Rotation en pause (toucher pour reprendre)',
+      'w.stackPaused': 'Rotation en pause (touchez pour reprendre)',
       'w.stackPause': 'Mettre en pause la rotation',
-      'w.mute': 'Muet',
-      'w.unmute': 'Son activé',
+      'w.mute': 'Couper le son',
+      'w.unmute': 'Rétablir le son',
       'w.enable': 'Activer',
       'w.disable': 'Désactiver',
       'w.listen': 'Écouter',
@@ -11759,7 +11773,7 @@
       'w.listeningOn': 'Écoute de l\'audio du PC',
       'w.enableDucking': 'Activer l\'atténuation',
       'w.disableDucking': 'Désactiver l\'atténuation',
-      'w.noSleepTimer': 'Aucune minuterie',
+      'w.noSleepTimer': 'Aucun minuteur',
       'w.noMonitors': 'Aucun écran détecté',
       'w.queueEmpty': 'La file est vide',
       'w.start': 'Démarrer',
@@ -11777,7 +11791,7 @@
       's.appearance.global': 'Apparence globale',
       's.appearance.showPreview': 'Afficher l\'aperçu en direct',
       's.appearance.hidePreview': 'Masquer l\'aperçu en direct',
-      's.appearance.reset': 'Réinitialiser l\'apparence',
+      's.appearance.reset': 'Revenir à l\'apparence héritée',
     },
     es: {
       'w.stackEmpty': 'Pila inteligente: sin widgets activos',
@@ -14671,6 +14685,7 @@
       'Additional limit': 'Limite adicional',
       'model': 'modelo',
       'The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.': 'A conversa está desligada. Ative em Configurações › Claude Code › Mostrar a conversa no celular.',
+      'The conversation is off. Turn it on in Settings › General › OpenCode › Show the conversation on the phone.': 'A conversa está desligada. Ative em Configurações › Geral › OpenCode › Mostrar a conversa no celular.',
       'No messages yet.': 'Nenhuma mensagem ainda.',
       'Could not read the conversation.': 'Não foi possível ler a conversa.',
       'Token totals are for this local session, not your account allowance.': 'Os totais de tokens são desta sessão local, não do limite da sua conta.',
@@ -14924,14 +14939,14 @@
       'Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.': 'Alertes récentes lorsque vos amis se connectent, commencent à jouer ou se déconnectent. Les messages Steam ne sont pas accessibles via l’API Web publique.',
       'Game library': 'Bibliothèque de jeux',
       'Your installed games: Steam\'s and the ones found on this computer (Epic, EA, GOG, Ubisoft, Rockstar, the drives), your favorites first, with covers. Read from this computer\'s own files: no API key or sign-in needed.': 'Vos jeux installés : ceux de Steam et ceux trouvés sur cet ordinateur (Epic, EA, GOG, Ubisoft, Rockstar, les disques), vos favoris d\'abord, avec leurs jaquettes. Lus dans les fichiers de cet ordinateur : ni clé d\'API ni connexion.',
-      'Favorite games (shown first, in the order you tick them)': 'Jeux favoris (affichés en premier, dans l’ordre où tu les coches)',
+      'Favorite games (shown first, in the order you tick them)': 'Jeux favoris (affichés en premier, dans l’ordre où vous les cochez)',
       'Show only the favorite games': 'Afficher uniquement les jeux favoris',
       'Other games: shortcuts shown as games, after the favorites': 'Autres jeux : des raccourcis affichés comme jeux, après les favoris',
       'Games shown': 'Jeux affichés',
       'Covers from the Steam store for the games found outside Steam (sends their names to the store)': 'Jaquettes de la boutique Steam pour les jeux trouvés hors de Steam (envoie leurs noms à la boutique)',
       'Let the phone start games (off: the library is only shown)': 'Le téléphone peut lancer des jeux (désactivé : la bibliothèque est seulement affichée)',
       'Let the phone start the games found outside Steam': 'Le téléphone peut lancer les jeux trouvés hors de Steam',
-      'Ask before starting (tap a game twice)': 'Demander avant de lancer (toucher un jeu deux fois)',
+      'Ask before starting (tap a game twice)': 'Demander avant de lancer (touchez deux fois un jeu)',
     },
     es: {
       'Steam friends': 'Amigos de Steam',
@@ -15891,9 +15906,9 @@
   // Home Assistant voice, Tap to talk: only these new keys and catalog texts are added.
   const HA_VOICE_STRINGS = {
     en: ['Tap to talk to Home Assistant', 'Home Assistant did not provide a spoken reply', 'That was too long. Speak it in shorter parts', 'Update the PhoneBox app to use Home Assistant voice', 'The Home Assistant voice widget is not enabled', 'Nothing was recognized', 'Set up Home Assistant in Settings › General', 'Home Assistant returned too much text', 'Home Assistant did not answer in time', 'Home Assistant returned an unreadable answer', 'Home Assistant did not answer'],
-    tr: ['Home Assistant ile konuşmak için dokunun', 'Home Assistant konuşulan bir yanıt vermedi', 'Bu çok uzun oldu. Daha kısa bölümler halinde konuşun', 'Home Assistant sesli komutunu kullanmak için PhoneBox uygulamasını güncelleyin', 'Home Assistant sesli widget’ı etkin değil', 'Hiçbir şey algılanmadı', 'Ayarlar > Genel bölümünden Home Assistant’ı kurun', 'Home Assistant çok fazla metin döndürdü', 'Home Assistant zamanında yanıt vermedi', 'Home Assistant okunamayan bir yanıt döndürdü', 'Home Assistant yanıt vermedi'],
+    tr: ['Home Assistant ile konuşmak için dokunun', 'Home Assistant sesli bir yanıt vermedi', 'Bu çok uzun oldu. Daha kısa bölümler halinde konuşun', 'Home Assistant sesli komutunu kullanmak için PhoneBox uygulamasını güncelleyin', 'Home Assistant sesli widget’ı etkin değil', 'Hiçbir şey algılanmadı', 'Ayarlar › Genel bölümünden Home Assistant’ı kurun', 'Home Assistant çok fazla metin döndürdü', 'Home Assistant zamanında yanıt vermedi', 'Home Assistant okunamayan bir yanıt döndürdü', 'Home Assistant yanıt vermedi'],
     de: ['Tippen, um mit Home Assistant zu sprechen', 'Home Assistant hat keine gesprochene Antwort gegeben', 'Das war zu lang. Sprich in kürzeren Abschnitten', 'Aktualisieren Sie PhoneBox, um die Home Assistant-Sprachsteuerung zu verwenden', 'Das Sprach-Widget für Home Assistant ist nicht aktiviert', 'Es wurde nichts erkannt', 'Richten Sie Home Assistant unter Einstellungen › Allgemein ein', 'Home Assistant hat zu viel Text zurückgegeben', 'Home Assistant hat nicht rechtzeitig geantwortet', 'Home Assistant hat eine unlesbare Antwort zurückgegeben', 'Home Assistant hat nicht geantwortet'],
-    fr: ['Touchez pour parler à Home Assistant', 'Home Assistant n’a fourni aucune réponse parlée', 'C’était trop long. Parlez en plusieurs parties plus courtes', 'Mettez à jour PhoneBox pour utiliser la voix de Home Assistant', 'Le widget vocal Home Assistant n’est pas activé', 'Rien n’a été reconnu', 'Configurez Home Assistant dans Réglages › Général', 'Home Assistant a renvoyé trop de texte', 'Home Assistant n’a pas répondu à temps', 'Home Assistant a renvoyé une réponse illisible', 'Home Assistant n’a pas répondu'],
+    fr: ['Touchez pour parler à Home Assistant', 'Home Assistant n’a fourni aucune réponse parlée', 'C’était trop long. Parlez en plusieurs parties plus courtes', 'Mettez à jour l’application PhoneBox pour utiliser la voix de Home Assistant', 'Le widget vocal Home Assistant n’est pas activé', 'Rien n’a été reconnu', 'Configurez Home Assistant dans Paramètres › Général', 'Home Assistant a renvoyé trop de texte', 'Home Assistant n’a pas répondu à temps', 'Home Assistant a renvoyé une réponse illisible', 'Home Assistant n’a pas répondu'],
     es: ['Toca para hablar con Home Assistant', 'Home Assistant no proporcionó una respuesta hablada', 'Eso fue demasiado largo. Habla en partes más cortas', 'Actualiza PhoneBox para usar la voz de Home Assistant', 'El widget de voz de Home Assistant no está activado', 'No se reconoció nada', 'Configura Home Assistant en Ajustes › General', 'Home Assistant devolvió demasiado texto', 'Home Assistant no respondió a tiempo', 'Home Assistant devolvió una respuesta ilegible', 'Home Assistant no respondió'],
     it: ['Tocca per parlare con Home Assistant', 'Home Assistant non ha fornito una risposta parlata', 'Era troppo lungo. Parla in parti più brevi', 'Aggiorna PhoneBox per usare la voce di Home Assistant', 'Il widget vocale di Home Assistant non è attivo', 'Non è stato riconosciuto nulla', 'Configura Home Assistant in Impostazioni › Generali', 'Home Assistant ha restituito troppo testo', 'Home Assistant non ha risposto in tempo', 'Home Assistant ha restituito una risposta illeggibile', 'Home Assistant non ha risposto'],
     pt: ['Toque para falar com o Home Assistant', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi demasiado longo. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant', 'O widget de voz do Home Assistant não está ativado', 'Nada foi reconhecido', 'Configure o Home Assistant em Definições › Geral', 'O Home Assistant devolveu demasiado texto', 'O Home Assistant não respondeu a tempo', 'O Home Assistant devolveu uma resposta ilegível', 'O Home Assistant não respondeu'],
@@ -15922,7 +15937,7 @@
 
   const HA_VOICE_CONTROL_OFF = {
     en: 'Turn on “Allow voice requests to Home Assistant from the phone” in this widget’s settings',
-    tr: 'Bu widget’ın ayarlarında “Telefon üzerinden Home Assistant’a sesli istek gönderme izni ver” seçeneğini açın',
+    tr: 'Bu widget’ın ayarlarında “Telefon üzerinden Home Assistant’a sesli istek gönderilmesine izin ver” seçeneğini açın',
     de: 'Schalte „Sprachanfragen vom Telefon an Home Assistant erlauben“ in den Einstellungen dieses Widgets ein',
     fr: 'Activez « Autoriser les requêtes vocales vers Home Assistant depuis le téléphone » dans les réglages de ce widget',
     es: 'Activa «Permitir solicitudes de voz a Home Assistant desde el teléfono» en los ajustes de este widget',
@@ -15952,9 +15967,9 @@
 
   const HA_SETTINGS_STRINGS = {
     en: ['To process voice commands, configure an <b>Assistant</b> in Home Assistant. Without this setup, the widget can receive commands but cannot interpret or execute the requested actions.', 'Set up Home Assistant Assist', 'Checking…', 'Could not check', 'For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security › <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list. (Home Assistant can also push values and notifications to the panel, see Webhooks.)'],
-    tr: ['Sesli komutları işlemek için Home Assistant\'ta bir <b>Assistant</b> yapılandırın. Bu kurulum olmadan widget komutları alabilir ancak yorumlayamaz veya istenen işlemleri gerçekleştiremez.', 'Home Assistant Assist’i kur', 'Kontrol ediliyor…', 'Kontrol edilemedi', '<b>Home Assistant</b> widget\'ı için. Home Assistant › profiliniz › Güvenlik › <i>Uzun ömürlü erişim belirteçleri</i> bölümünden bir belirteç oluşturun. Belirteç bu bilgisayarda kalır; telefon yalnızca widget\'ların listelediği varlıkları görür. (Home Assistant ayrıca değerleri ve bildirimleri panoya gönderebilir, Webhooks bölümüne bakın.)'],
+    tr: ['Sesli komutları işlemek için Home Assistant\'ta bir <b>Assistant</b> yapılandırın. Bu kurulum olmadan widget komutları alabilir ancak yorumlayamaz veya istenen işlemleri gerçekleştiremez.', 'Home Assistant Assist’i kur', 'Kontrol ediliyor…', 'Kontrol edilemedi', '<b>Home Assistant</b> widget\'ı için. Home Assistant › profiliniz › Güvenlik › <i>Uzun ömürlü erişim belirteçleri</i> bölümünde bir belirteç oluşturun. Belirteç bu bilgisayarda kalır; telefon yalnızca widget\'larının listelediği varlıkları görür. (Home Assistant panele değer ve bildirim de gönderebilir, bkz. Webhook\'lar.)'],
     de: ['Um Sprachbefehle zu verarbeiten, richten Sie einen <b>Assistant</b> in Home Assistant ein. Ohne diese Einrichtung kann das Widget Befehle empfangen, sie aber nicht verstehen oder die angeforderten Aktionen ausführen.', 'Home Assistant Assist einrichten', 'Wird geprüft…', 'Prüfung fehlgeschlagen', 'Für das <b>Home Assistant</b>-Widget. Erstellen Sie ein Token in Home Assistant › Ihr Profil › Sicherheit › <i>Langfristige Zugriffstoken</i>. Das Token bleibt auf diesem Computer; das Telefon sieht nur die Entitäten, die seine Widgets auflisten. (Home Assistant kann Werte und Benachrichtigungen auch an das Panel senden; siehe Webhooks.)'],
-    fr: ['Pour traiter les commandes vocales, configurez un <b>Assistant</b> dans Home Assistant. Sans cette configuration, le widget peut recevoir les commandes, mais ne peut ni les interpréter ni effectuer les actions demandées.', 'Configurer Home Assistant Assist', 'Vérification…', 'Impossible de vérifier', 'Pour le widget <b>Home Assistant</b>. Créez un jeton dans Home Assistant › votre profil › Sécurité › <i>Jetons d’accès longue durée</i>. Le jeton reste sur cet ordinateur ; le téléphone ne voit que les entités listées par ses widgets. (Home Assistant peut aussi envoyer des valeurs et notifications au panneau, voir Webhooks.)'],
+    fr: ['Pour traiter les commandes vocales, configurez un <b>Assistant</b> dans Home Assistant. Sans cette configuration, le widget peut recevoir les commandes, mais ne peut ni les interpréter ni effectuer les actions demandées.', 'Configurer Home Assistant Assist', 'Vérification…', 'Impossible de vérifier', 'Pour le widget <b>Home Assistant</b>. Créez un jeton dans Home Assistant › votre profil › Sécurité › <i>Jetons d’accès longue durée</i>. Le jeton reste sur cet ordinateur ; le téléphone ne voit que les entités listées par ses widgets. (Home Assistant peut aussi pousser des valeurs et des notifications vers le panneau, voir Webhooks.)'],
     es: ['Para procesar comandos de voz, configura un <b>Assistant</b> en Home Assistant. Sin esta configuración, el widget puede recibir los comandos, pero no podrá interpretarlos ni ejecutar las acciones solicitadas.', 'Configurar Home Assistant Assist', 'Comprobando…', 'No se pudo comprobar', 'Para el widget de <b>Home Assistant</b>. Crea un token en Home Assistant › tu perfil › Seguridad › <i>Tokens de acceso de larga duración</i>. El token permanece en este ordenador; el teléfono solo ve las entidades que muestran sus widgets. (Home Assistant también puede enviar valores y notificaciones al panel; consulta Webhooks.)'],
     it: ['Per elaborare i comandi vocali, configura un <b>Assistant</b> in Home Assistant. Senza questa configurazione, il widget può ricevere i comandi, ma non può interpretarli o eseguire le azioni richieste.', 'Configura Home Assistant Assist', 'Controllo…', 'Impossibile controllare', 'Per il widget <b>Home Assistant</b>. Crea un token in Home Assistant › il tuo profilo › Sicurezza › <i>Token di accesso a lunga durata</i>. Il token resta su questo computer; il telefono vede solo le entità elencate dai widget. (Home Assistant può anche inviare valori e notifiche al pannello, vedi Webhooks.)'],
     pt: ['Para processar comandos de voz, configure um <b>Assistant</b> no Home Assistant. Sem esta configuração, o widget pode receber os comandos, mas não consegue interpretá-los nem executar as ações solicitadas.', 'Configurar o Home Assistant Assist', 'A verificar…', 'Não foi possível verificar', 'Para o widget <b>Home Assistant</b>. Crie um token no Home Assistant › o seu perfil › Segurança › <i>Tokens de acesso de longa duração</i>. O token fica neste computador; o telefone só vê as entidades listadas pelos widgets. (O Home Assistant também pode enviar valores e notificações para o painel; consulte Webhooks.)'],
@@ -15983,9 +15998,9 @@
 
   const HA_VOICE_CATALOG = {
     en: ['Home Assistant voice', 'Tap to speak freely to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'],
-    tr: ['Home Assistant sesi', 'Bu kullanıcının Home Assistant\'ına serbestçe konuşup yanıtını ekranda gösterin.', 'Başlık', 'Dil (ör. en-US; boş = telefonun dili)', 'Yalnızca telefonda tanı (Android 12+, çevrimdışı dil ile)', 'Home Assistant yanıtını telefonda söyle'],
+    tr: ['Home Assistant sesi', 'Bu kullanıcının Home Assistant\'ına serbestçe konuşup yanıtını ekranda gösterin.', 'Başlık', 'Dil (ör. en-US; boş = telefonun dili)', 'Yalnızca telefonda tanı (Android 12+, çevrimdışı dil ile)', 'Home Assistant yanıtını telefonda seslendir'],
     de: ['Home Assistant-Stimme', 'Tippen Sie, um frei mit diesem Home Assistant zu sprechen und die Antwort anzuzeigen.', 'Titel', 'Sprache (z. B. en-US; leer = Sprache des Telefons)', 'Nur auf dem Telefon erkennen (Android 12+, mit Offline-Sprache)', 'Antwort von Home Assistant auf dem Telefon sprechen'],
-    fr: ['Voix Home Assistant', 'Touchez pour parler librement à Home Assistant et afficher sa réponse.', 'Titre', 'Langue (ex. en-US; vide = langue du téléphone)', 'Reconnaître uniquement sur le téléphone (Android 12+, avec langue hors ligne)', 'Lire la réponse de Home Assistant sur le téléphone'],
+    fr: ['Voix Home Assistant', 'Touchez pour parler librement à Home Assistant et afficher sa réponse.', 'Titre', 'Langue (ex. en-US ; vide = langue du téléphone)', 'Reconnaître uniquement sur le téléphone (Android 12+, avec langue hors ligne)', 'Lire à voix haute la réponse de Home Assistant sur le téléphone'],
     es: ['Voz de Home Assistant', 'Toca para hablar libremente con el Home Assistant de este usuario y mostrar su respuesta hablada.', 'Título', 'Idioma (p. ej. en-US; vacío = idioma del teléfono)', 'Reconocer solo en el teléfono (Android 12+, con idioma sin conexión)', 'Hablar la respuesta de Home Assistant en el teléfono'],
     it: ['Voce di Home Assistant', 'Tocca per parlare liberamente con Home Assistant e mostrare la risposta parlata.', 'Titolo', 'Lingua (es. en-US; vuoto = lingua del telefono)', 'Riconosci solo sul telefono (Android 12+, con lingua offline)', 'Pronuncia sul telefono la risposta di Home Assistant'],
     pt: ['Voz do Home Assistant', 'Toque para falar livremente com o Home Assistant deste utilizador e mostrar a resposta falada.', 'Título', 'Idioma (p. ex. en-US; vazio = idioma do telefone)', 'Reconhecer apenas no telefone (Android 12+, com idioma offline)', 'Falar a resposta do Home Assistant no telefone'],
@@ -16095,7 +16110,7 @@
       "Display mode": "Mode d’affichage",
       "Price list": "Liste des cours",
       "Intraday charts": "Graphiques intrajournaliers",
-      "Chart grid (rows × columns)": "Grille (lignes × colonnes)",
+      "Chart grid (rows × columns)": "Grille des graphiques (lignes × colonnes)",
       "Stock watchlist": "Liste de suivi des actions",
       "Symbols (one per line, up to 20)": "Symboles (un par ligne, 20 maximum)",
       "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Utilisez sh, sz ou bj pour la Chine continentale, hk pour Hong Kong et us pour les actions américaines.",
@@ -16427,6 +16442,10 @@
       STRINGS[lang]['s.stocks.hint'] = entries['Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.'];
     }
   }
+  // The WorkBuddy strings are derived from other dictionaries (OpenCode's sessions label plus the per-language
+  // label tables below), so they can be rebuilt at any time: the panel loads the per-language packs lazily (#1652)
+  // and re-derives once they have merged. Exposed on PhoneBoxI18n for that; called here for the boot dictionaries.
+  var deriveStrings = function () {
   for (const strings of Object.values(STRINGS)) {
     if (strings['s.opencode.sessions'])
       strings['s.workbuddy.sessions'] = strings['s.opencode.sessions'].replace('OpenCode', 'WorkBuddy');
@@ -16551,7 +16570,7 @@
     en: 'Full — every step expanded under the row',
     tr: 'Tam — her adım satırın altında',
     de: 'Voll — jeder Schritt unter der Zeile',
-    fr: 'Complet — chaque étape sous la ligne',
+    fr: 'Complet — chaque étape dépliée sous la ligne',
     es: 'Completo — cada paso bajo la fila',
     it: 'Completo — ogni passaggio sotto la riga',
     pt: 'Completo — cada passo sob a linha',
@@ -16650,6 +16669,8 @@
     if (strings['s.workbuddy.showProgress'] && !strings['s.workbuddy.showUsage'])
       strings['s.workbuddy.showUsage'] = WORKBUDDY_USAGE_LABEL[lang] || WORKBUDDY_USAGE_LABEL.en;
   }
+  };
+  deriveStrings();
   const WORKBUDDY_APPROVAL_LABEL = {
     "tr": "WorkBuddy onaylarına telefonda izin ver",
     "de": "WorkBuddy-Freigaben am Telefon erlauben",
@@ -16736,6 +16757,46 @@
   };
   for (const [lang, label] of Object.entries(WORKBUDDY_HISTORY_LABEL)) {
     CATALOG[lang] = { ...CATALOG[lang], 'WorkBuddy history': label };
+  }
+  // The edition filter and the badge it badges with (Step 3, #1979): the sessions
+  // widget's three filter buttons and the Global edition's row badge. Labels follow
+  // the official product names — "China Edition" / "Global Edition". The filter
+  // appears only where both editions run, but every language carries the words.
+  // Written into PANEL beside the exchange panel entries, so tp() finds them.
+  const WORKBUDDY_EDITION_PANEL = {
+    en: ['All', 'China Edition', 'Global Edition'],
+    tr: ['Tümü', 'China Edition', 'Global Edition'],
+    de: ['Alle', 'China Edition', 'Global Edition'],
+    fr: ['Tout', 'China Edition', 'Global Edition'],
+    es: ['Todos', 'China Edition', 'Global Edition'],
+    it: ['Tutti', 'China Edition', 'Global Edition'],
+    pt: ['Todos', 'China Edition', 'Global Edition'],
+    'pt-BR': ['Todos', 'China Edition', 'Global Edition'],
+    ro: ['Toate', 'China Edition', 'Global Edition'],
+    nl: ['Alles', 'China Edition', 'Global Edition'],
+    pl: ['Wszystko', 'China Edition', 'Global Edition'],
+    ru: ['Все', 'China Edition', 'Global Edition'],
+    el: ['Όλα', 'China Edition', 'Global Edition'],
+    vi: ['Tất cả', 'China Edition', 'Global Edition'],
+    zh: ['全部', '中国版', '国际版'],
+    ja: ['すべて', 'China Edition', 'Global Edition'],
+    ko: ['전체', 'China Edition', 'Global Edition'],
+    id: ['Semua', 'China Edition', 'Global Edition'],
+    th: ['ทั้งหมด', 'China Edition', 'Global Edition'],
+    uk: ['Усі', 'China Edition', 'Global Edition'],
+    hi: ['सभी', 'China Edition', 'Global Edition'],
+    cs: ['Vše', 'China Edition', 'Global Edition'],
+    ar: ['الكل', 'China Edition', 'Global Edition'],
+    fa: ['همه', 'China Edition', 'Global Edition'],
+    'zh-Hant': ['全部', '中國版', '國際版'],
+  };
+  for (const [lang, [all, cn, global]] of Object.entries(WORKBUDDY_EDITION_PANEL)) {
+    // English is skipped: PANEL has no en table (tp() falls back to the literal itself),
+    // and creating one here would make the coverage test read a three-key en table as
+    // an incomplete dictionary.
+    if (lang === 'en') continue;
+    if (!PANEL[lang]) PANEL[lang] = {};
+    Object.assign(PANEL[lang], { 'All': all, 'China Edition': cn, 'Global Edition': global });
   }
   const GUBA_CATALOG = {
     "en": {
@@ -17331,7 +17392,7 @@
     en: ['USB battery reminders', 'Dismiss reminders after three seconds', 'Plug in your device', 'Unplug your device', 'Snooze for 15 minutes', 'Mute until next USB connection'],
     tr: ['USB pil hatırlatmaları', 'Hatırlatmaları üç saniye sonra kapat', 'Cihazı şarja takın', 'Cihazı şarjdan çıkarın', '15 dakika ertele', 'Bir sonraki USB bağlantısına kadar sustur'],
     de: ['USB-Akkuerinnerungen', 'Erinnerungen nach drei Sekunden ausblenden', 'Gerät anschließen', 'Gerät vom Strom trennen', '15 Minuten später erinnern', 'Bis zur nächsten USB-Verbindung stummschalten'],
-    fr: ['Rappels de batterie USB', 'Fermer les rappels après trois secondes', 'Branchez votre appareil', 'Débranchez votre appareil', 'Rappeler dans 15 minutes', 'Couper jusqu’à la prochaine connexion USB'],
+    fr: ['Rappels de batterie USB', 'Fermer les rappels après trois secondes', 'Branchez votre appareil', 'Débranchez votre appareil', 'Rappeler dans 15 minutes', 'Ne plus rappeler avant la prochaine connexion USB'],
     es: ['Recordatorios de batería USB', 'Cerrar los recordatorios tras tres segundos', 'Conecta el dispositivo', 'Desconecta el dispositivo', 'Posponer 15 minutos', 'Silenciar hasta la próxima conexión USB'],
     it: ['Promemoria batteria USB', 'Chiudi i promemoria dopo tre secondi', 'Collega il dispositivo', 'Scollega il dispositivo', 'Rimanda di 15 minuti', 'Silenzia fino alla prossima connessione USB'],
     pt: ['Lembretes de bateria USB', 'Fechar os lembretes após três segundos', 'Ligue o dispositivo à alimentação', 'Desligue o dispositivo da alimentação', 'Adiar por 15 minutos', 'Silenciar até à próxima ligação USB'],
@@ -17460,6 +17521,8 @@
   }
   // OpenCode in the widgets' Providers lists (#1613): a product name, the same in every language.
   for (const lang of Object.keys(STRINGS)) CATALOG[lang] = { ...CATALOG[lang], OpenCode: 'OpenCode' };
+  // Kilo in the widgets' Providers lists (#1964): a product name, the same in every language.
+  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = { ...CATALOG[lang], Kilo: 'Kilo' };
 
   // MiniMax quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
@@ -17467,7 +17530,7 @@
     en: ['MiniMax (off by default) needs a Token Plan subscription key (a pay-as-you-go API key is refused): create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site). The key is write-only: this page never shows it again. PhoneBox asks minimax.io (minimaxi.com for a China key) only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.', 'MiniMax API key', 'Remove the saved key'],
     tr: ['MiniMax (varsayılan olarak kapalı) bir Token Plan abonelik anahtarı gerektirir (kullandıkça öde API anahtarı reddedilir): platform.minimax.io adresinde oluşturup aşağıya yapıştırın veya MINIMAX_API_KEY ortam değişkenini ayarlayın (Çin sitesi için MINIMAX_CN_API_KEY). Anahtar yalnızca yazılabilir: bu sayfa onu bir daha göstermez. PhoneBox, minimax.io’ya (Çin anahtarıyla minimaxi.com’a) yalnızca etkin bir sayfa MiniMax kotalarını gösterirken sorar ve anahtarı asla telefona veya günlüğe göndermez.', 'MiniMax API anahtarı', 'Kayıtlı anahtarı kaldır'],
     de: ['MiniMax (standardmäßig aus) braucht einen API-Schlüssel: Erstelle einen unter platform.minimax.io (Token Plan) und füge ihn unten ein, oder setze die Umgebungsvariable MINIMAX_API_KEY. Der Schlüssel ist nur schreibbar: Diese Seite zeigt ihn nie wieder an. PhoneBox fragt minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) nur, solange eine aktive Seite MiniMax-Kontingente zeigt, und sendet den Schlüssel nie an das Telefon oder ins Protokoll.', 'MiniMax-API-Schlüssel', 'Gespeicherten Schlüssel entfernen'],
-    fr: ['MiniMax (désactivé par défaut) a besoin d’une clé API : créez-en une sur platform.minimax.io (Token Plan) et collez-la ci-dessous, ou définissez la variable d’environnement MINIMAX_API_KEY. La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) que lorsqu’une page active affiche les quotas MiniMax, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API MiniMax', 'Supprimer la clé enregistrée'],
+    fr: ['MiniMax (désactivé par défaut) a besoin d’une clé d’abonnement Token Plan (une clé API à l’usage est refusée) : créez-en une sur platform.minimax.io et collez-la ci-dessous, ou définissez la variable d’environnement MINIMAX_API_KEY (MINIMAX_CN_API_KEY pour le site chinois). La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge minimax.io (minimaxi.com pour une clé chinoise) que lorsqu’une page active affiche les quotas MiniMax, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API MiniMax', 'Supprimer la clé enregistrée'],
     es: ['MiniMax (desactivado por defecto) necesita una clave de API: créala en platform.minimax.io (Token Plan) y pégala abajo, o define la variable de entorno MINIMAX_API_KEY. La clave es de solo escritura: esta página no vuelve a mostrarla. PhoneBox solo consulta minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) mientras una página activa muestra cuotas de MiniMax y nunca envía la clave al teléfono ni al registro.', 'Clave de API de MiniMax', 'Quitar la clave guardada'],
     it: ['MiniMax (disattivato per impostazione predefinita) richiede una chiave API: creala su platform.minimax.io (Token Plan) e incollala qui sotto, oppure imposta la variabile d’ambiente MINIMAX_API_KEY. La chiave è di sola scrittura: questa pagina non la mostra più. PhoneBox interroga minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) solo mentre una pagina attiva mostra le quote di MiniMax e non invia mai la chiave al telefono né al registro.', 'Chiave API di MiniMax', 'Rimuovi la chiave salvata'],
     pt: ['O MiniMax (desativado por predefinição) precisa de uma chave de API: crie uma em platform.minimax.io (Token Plan) e cole-a abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é só de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) enquanto uma página ativa mostra quotas do MiniMax e nunca envia a chave para o telemóvel nem para o registo.', 'Chave de API do MiniMax', 'Remover a chave guardada'],
@@ -17503,7 +17566,7 @@
   // The quota card's labels for Ollama's limits: a legacy plan's Session, and a current plan's Monthly credits
   // (Monthly is the label Grok's monthly credit window uses too), and a current plan's subtitle, the dollars left.
   const quotaLabels = {
-    tr: ['Oturum', 'Aylık', '${n} kaldı', 'Satın alınan ${n}'], de: ['Sitzung', 'Monatlich', '${n} übrig', 'Gekauft ${n}'], fr: ['Session', 'Mensuel', '${n} restants', 'Acheté ${n}'],
+    tr: ['Oturum', 'Aylık', '${n} kaldı', 'Satın alınan ${n}'], de: ['Sitzung', 'Monatlich', '${n} übrig', 'Gekauft ${n}'], fr: ['Session', 'Mensuel', '{n} $ restants', 'Achats : {n} $'],
     es: ['Sesión', 'Mensual', 'Quedan ${n}', 'Comprado ${n}'], it: ['Sessione', 'Mensile', '${n} rimanenti', 'Acquistato ${n}'], pt: ['Sessão', 'Mensal', 'Restam ${n}', 'Comprado ${n}'],
     'pt-BR': ['Sessão', 'Mensal', 'Restam ${n}', 'Comprado ${n}'], ro: ['Sesiune', 'Lunar', '${n} rămași', 'Cumpărat ${n}'], nl: ['Sessie', 'Maandelijks', '${n} over', 'Gekocht ${n}'],
     pl: ['Sesja', 'Miesięczny', 'Pozostało ${n}', 'Zakupione ${n}'], ru: ['Сессия', 'Ежемесячно', 'Осталось ${n}', 'Куплено ${n}'], el: ['Συνεδρία', 'Μηνιαίο', 'Απομένουν ${n}', 'Αγορασμένα ${n}'],
@@ -17617,6 +17680,9 @@
 
   let pref = 'auto';
   let active = 'en';
+  // The user's corrections (Settings › System › Translations), by language and key: dictionary keys as they are, catalog
+  // and panel entries as "tc:" and "tp:" followed by their English text. Only those that pass overrideProblem are kept.
+  let OVERRIDES = {};
 
   try {
     const saved = localStorage.getItem('pb-lang');
@@ -17666,9 +17732,13 @@
   function getPref() { return pref; }
   function getLocale() { return BY_CODE.get(active).locale; }
 
-  function t(key, vars) {
+  function t(key, vars) { return translate(key, vars, true); }
+
+  // own: the user's correction first, if there is one; the shipped text otherwise
+  function translate(key, vars, own) {
     const dict = STRINGS[active] || STRINGS.en;
-    let s = dict[key];
+    let s = own ? overrideOf(key) : undefined;
+    if (s === undefined) s = dict[key];
     if (s === undefined) s = STRINGS.en[key];
     if (s === undefined) return key;
     if (vars) {
@@ -17684,6 +17754,8 @@
    *  English text. The catalog itself has no keys; anything missing stays English. */
   function tc(text) {
     if (!text) return text;
+    const own = overrideOf('tc:' + text);
+    if (own !== undefined) return own;
     const dict = CATALOG[active];
     // own entries only: text such as "constructor" must not pick up Object's inherited members
     if (!dict || !Object.prototype.hasOwnProperty.call(dict, text)) return text;
@@ -17726,10 +17798,74 @@
   /** Translate a panel literal by its English text (see PANEL); anything missing stays English. */
   function tp(text) {
     if (!text) return text;
+    const own = overrideOf('tp:' + text);
+    if (own !== undefined) return own;
     const dict = PANEL[active];
     // own entries only: text such as "constructor" must not pick up Object's inherited members
     if (!dict || !Object.prototype.hasOwnProperty.call(dict, text)) return text;
     return dict[text];
+  }
+
+  // ---- the user's corrections ------------------------------------------------------------------------------------
+  // A correction is text only, as the agent checks when it saves one (TranslationOverrides.cs): it holds exactly the
+  // placeholders ({n}) of the English text it replaces, in any order, and nothing that could open markup, and a text
+  // whose English holds a tag cannot be corrected. Checked again here against the English this bundle ships, which a
+  // hand-edited config.json cannot change: a correction that fails shows the shipped text instead.
+  const OVERRIDE_MAX = 1500; // TranslationOverrides.MaxText
+  const PLACEHOLDER = /\{\w+\}/g;
+  const TAG = /<\/?[A-Za-z][^<>]*>/;
+  const opensMarkup = (s) => /<(?:[A-Za-z/!?]|$)/.test(s);
+  const braces = (s) => (s.match(/[{}]/g) || []).length;
+
+  /** The English text a correction's key stands for, or undefined when the key is not one of the interface. */
+  function englishOf(key) {
+    if (typeof key !== 'string') return undefined;
+    if (key.startsWith('tc:') || key.startsWith('tp:')) return key.length > 3 ? key.slice(3) : undefined;
+    return Object.prototype.hasOwnProperty.call(STRINGS.en, key) ? STRINGS.en[key] : undefined;
+  }
+
+  /** Why `text` cannot stand for `english`: null when it can, or { kind, tokens } with kind html (the English holds a
+   *  tag), empty, long, keep (placeholders lost), remove (placeholders added), markup or unclosed. */
+  function overrideProblem(english, text) {
+    if (typeof english !== 'string' || typeof text !== 'string') return { kind: 'empty', tokens: [] };
+    if (TAG.test(english)) return { kind: 'html', tokens: [] };
+    if (!text) return { kind: 'empty', tokens: [] };
+    if (text.length > OVERRIDE_MAX) return { kind: 'long', tokens: [], max: OVERRIDE_MAX };
+    const count = (s) => (s.match(PLACEHOLDER) || []).reduce((m, p) => m.set(p, (m.get(p) || 0) + 1), new Map());
+    const want = count(english), have = count(text);
+    const lost = [...want].filter(([p, n]) => (have.get(p) || 0) < n).map(([p]) => p);
+    if (lost.length) return { kind: 'keep', tokens: lost };
+    const extra = [...have].filter(([p, n]) => (want.get(p) || 0) < n).map(([p]) => p);
+    if (extra.length) return { kind: 'remove', tokens: extra };
+    const rest = text.replace(PLACEHOLDER, '');
+    if (opensMarkup(rest)) return { kind: 'markup', tokens: [] };
+    // a brace of its own would make a placeholder the English text does not have
+    if (braces(rest) > braces(english.replace(PLACEHOLDER, ''))) return { kind: 'unclosed', tokens: [] };
+    return null;
+  }
+
+  /** Use the corrections in `all`: the settings' { lang: { key: { text } } }, or { lang: { key: text } }. Returns true
+   *  when what the active language shows changed. */
+  function setOverrides(all) {
+    const before = JSON.stringify(OVERRIDES[active] || {});
+    const next = {};
+    for (const [lang, map] of Object.entries(all && typeof all === 'object' ? all : {})) {
+      if (lang === 'en' || !BY_CODE.has(lang) || !map || typeof map !== 'object') continue;
+      const kept = {};
+      for (const [key, value] of Object.entries(map)) {
+        const text = typeof value === 'string' ? value : typeof value?.text === 'string' ? value.text : undefined;
+        const english = englishOf(key);
+        if (english !== undefined && text !== undefined && !overrideProblem(english, text)) kept[key] = text;
+      }
+      if (Object.keys(kept).length) next[lang] = kept;
+    }
+    OVERRIDES = next;
+    return JSON.stringify(OVERRIDES[active] || {}) !== before;
+  }
+
+  function overrideOf(key) {
+    const map = OVERRIDES[active];
+    return map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
   }
 
   function applyDom(root = document) {
@@ -17739,9 +17875,10 @@
     }
     // A paragraph that carries inline <b>, <i>, <code> or a <span id> cannot use data-i18n: textContent would drop the
     // markup. Those elements are marked data-i18n-html and their translation is the original markup (with the English
-    // replaced), so the installed copy is written as HTML. The source is a static file in this bundle, not input.
+    // replaced), so the installed copy is written as HTML. The source is a static file in this bundle, not input: never
+    // the user's correction, which is text only.
     for (const el of root.querySelectorAll('[data-i18n-html]')) {
-      const html = t(el.dataset.i18nHtml);
+      const html = translate(el.dataset.i18nHtml, undefined, false);
       if (html !== el.dataset.i18nHtml) el.innerHTML = html;
     }
     for (const el of root.querySelectorAll('[data-i18n-placeholder]')) {
@@ -17785,7 +17922,7 @@
     'en': 'Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.',
     'tr': 'Cline (varsayılan olarak kapalı) bu bilgisayardaki Cline CLI oturumunu kullanır (cline auth). PhoneBox bu belirteci yenilemeden okur ve yalnızca etkin bir sayfa Cline kotalarını gösterirken api.cline.bot adresine sorar.',
     'de': 'Cline (standardmäßig aus) nutzt die Anmeldung der Cline CLI auf diesem Computer (cline auth). PhoneBox liest dieses Token, ohne es zu erneuern, und fragt api.cline.bot nur, solange eine aktive Seite Cline-Kontingente zeigt.',
-    'fr': 'Cline (désactivé par défaut) utilise la connexion du CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
+    'fr': 'Cline (désactivé par défaut) utilise la connexion de la CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
     'es': 'Cline (desactivado por defecto) usa el inicio de sesión del CLI de Cline en este equipo (cline auth). PhoneBox lee ese token sin renovarlo y solo consulta api.cline.bot mientras una página activa muestra cuotas de Cline.',
     'it': 'Cline (disattivato per impostazione predefinita) usa l’accesso della CLI di Cline su questo computer (cline auth). PhoneBox legge quel token senza rinnovarlo e interroga api.cline.bot solo mentre una pagina attiva mostra le quote di Cline.',
     'pt': 'O Cline (desativado por predefinição) usa a sessão iniciada da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem o renovar e só consulta api.cline.bot enquanto uma página ativa mostra quotas do Cline.',
@@ -17829,5 +17966,9 @@
     tp,
     applyDom,
     populateSelect,
+    setOverrides,
+    overrideProblem,
+    englishOf,
+    deriveStrings,
   });
 })();

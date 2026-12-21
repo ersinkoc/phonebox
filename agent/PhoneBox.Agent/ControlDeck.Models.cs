@@ -64,7 +64,9 @@ public sealed record DeckItem(string Id, string Name, string Kind, string? State
 public sealed record DeckDevice(string Id, string Name, string Direction, bool Default, int Volume, bool Muted,
     double Peak, int Channels, bool CanControl = true, IReadOnlyList<int>? ChannelVolumes = null);
 public sealed record DeckSession(string Id, string Name, int Pid, string DeviceId, int Volume, bool Muted, double Peak,
-    string? ProcessName = null, bool Active = true);
+    string? ProcessName = null, bool Active = true,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? OutputDeviceIds = null);
 public sealed record DeckAudio(bool Available, string? Error, IReadOnlyList<DeckDevice> Devices, IReadOnlyList<DeckSession> Sessions,
     IReadOnlyDictionary<string, string>? Defaults = null);
 public sealed record DeckMedia(string Id, string Name, string Title, bool Playing, long Position, long Duration,
@@ -87,6 +89,10 @@ internal interface IDeckNative : IDisposable
     bool Device(string id, int? volume, bool? muted, int? channel = null);
     bool Session(string id, int? volume, bool? muted);
     bool DefaultDevice(string id, int? role = null);
+    /// <summary>Whether a profile level saved for the device "default" is the default output's: on macOS, where profiles
+    /// captured before the Core Audio devices were listed saved the system output under that id. Elsewhere the id stays
+    /// as it is: a Pulse sink can itself be named "default", and a profile whose device is gone is refused.</summary>
+    bool SavedDefaultIsTheDefaultOutput => false;
     /// <summary>Whether this backend moves applications between outputs itself (pactl on Linux); on Windows routing goes
     /// through SoundVolumeView instead.</summary>
     bool CanRouteApplications => false;
