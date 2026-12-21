@@ -290,4 +290,176 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
         ".webp" => b.Length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P',
         _ => false,
     };
+
+    /// <summary>
+    /// Syncs valid JPEG/PNG/WEBP images from a local directory into this store's folder, updating disk only when
+    /// the set of content hashes changed.
+    /// </summary>
+    public (bool Changed, int Count, string? Error) SyncFromDirectory(string? directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath))
+        {
+            var hadAny = FolderImages().Count > 0;
+            if (hadAny) Remove();
+            return (hadAny, 0, null);
+        }
+        var full = directoryPath.Trim();
+        if (full.StartsWith('~'))
+            full = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), full[1..].TrimStart('/', '\\'));
+        if (!Directory.Exists(full))
+            return (false, FolderImages().Count, "Folder does not exist.");
+
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        long total = 0;
+        try
+        {
+            foreach (var path in Directory.EnumerateFiles(full).Order(StringComparer.OrdinalIgnoreCase))
+            {
+                var ext = Path.GetExtension(path);
+                if (!ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+                    && !ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+                    && !ext.Equals(".png", StringComparison.OrdinalIgnoreCase)
+                    && !ext.Equals(".webp", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                byte[] bytes;
+                try
+                {
+                    var info = new FileInfo(path);
+                    if (info.Length == 0 || info.Length > MaxBytes) continue;
+                    bytes = File.ReadAllBytes(path);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+                var validExt = ExtensionByContentType.Values.FirstOrDefault(e => LooksValid(e, bytes));
+                if (validExt is null) continue;
+                if (total + bytes.Length > MaxFolderBytes) break;
+                var id = FolderImageId(validExt, bytes);
+                if (files.TryAdd(id, bytes))
+                {
+                    total += bytes.Length;
+                    if (files.Count >= MaxFolderImages) break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (false, FolderImages().Count, "Could not read folder: " + ex.Message);
+        }
+
+        var existing = FolderImages().Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        if (files.Count == 0)
+        {
+            if (existing.Count == 0) return (false, 0, null);
+            Remove();
+            return (true, 0, null);
+        }
+        if (existing.Count == files.Count && files.Keys.All(existing.Contains))
+            return (false, files.Count, null);
+
+        var err = SaveFolder(files.Values.ToArray());
+        return (err is null, err is null ? files.Count : existing.Count, err);
+    }
+}
+
+/// <summary>Dedicated store for portrait / vertical-only wallpapers (synced from a watched folder).</summary>
+public sealed class VerticalWallpaperStore(string? dir = null)
+{
+    public WallpaperStore Store { get; } = new(dir, name: "wallpaper-vertical", noun: "vertical wallpaper");
+}
+
+/// <summary>
+/// Watches <see cref="WallpaperConfig.VerticalFolderPath"/> with FileSystemWatcher (plus a periodic fallback)
+/// and syncs newly added, changed, or deleted photos automatically to connected phones and the iPhone PWA.
+/// </summary>
+public sealed class VerticalWallpaperSyncService(ConfigStore config, VerticalWallpaperStore vertical, ILogger<VerticalWallpaperSyncService> log) : BackgroundService
+{
+    private FileSystemWatcher? _watcher;
+    private string? _watchedPath;
+    private volatile bool _dirty = true;
+    private long _lastEventMs;
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        var lastFallback = 0L;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var path = ExpandPath(config.Get().Display.Wallpaper.VerticalFolderPath);
+                EnsureWatcher(path);
+                var now = Environment.TickCount64;
+                var dueFromEvent = _dirty && (now - Volatile.Read(ref _lastEventMs) >= 800);
+                var dueFallback = now - lastFallback >= 20_000;
+                if (dueFromEvent || dueFallback)
+                {
+                    _dirty = false;
+                    lastFallback = now;
+                    var (changed, count, err) = vertical.Store.SyncFromDirectory(path);
+                    if (err is not null) log.LogDebug("Vertical wallpaper sync ({Path}): {Error}", path, err);
+                    else if (changed)
+                    {
+                        log.LogInformation("Vertical wallpaper folder synced ({Count} image(s))", count);
+                        config.Touch();
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogDebug("Vertical wallpaper watcher: {Message}", ex.Message);
+            }
+            try { await Task.Delay(500, ct); } catch (OperationCanceledException) { break; }
+        }
+        DisposeWatcher();
+    }
+
+    private static string? ExpandPath(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var trimmed = raw.Trim();
+        return trimmed.StartsWith('~')
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), trimmed[1..].TrimStart('/', '\\'))
+            : trimmed;
+    }
+
+    private void EnsureWatcher(string? path)
+    {
+        if (string.Equals(_watchedPath, path, StringComparison.OrdinalIgnoreCase) && _watcher is not null)
+            return;
+        DisposeWatcher();
+        _watchedPath = path;
+        _dirty = true;
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
+        try
+        {
+            var w = new FileSystemWatcher(path)
+            {
+                IncludeSubdirectories = false,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                EnableRaisingEvents = true,
+            };
+            FileSystemEventHandler onChange = (_, _) => { Volatile.Write(ref _lastEventMs, Environment.TickCount64); _dirty = true; };
+            RenamedEventHandler onRename = (_, _) => { Volatile.Write(ref _lastEventMs, Environment.TickCount64); _dirty = true; };
+            w.Created += onChange;
+            w.Changed += onChange;
+            w.Deleted += onChange;
+            w.Renamed += onRename;
+            w.Error += (_, _) => { _dirty = true; };
+            _watcher = w;
+        }
+        catch (Exception ex)
+        {
+            log.LogDebug("Could not watch vertical wallpaper folder {Path}: {Message}", path, ex.Message);
+        }
+    }
+
+    private void DisposeWatcher()
+    {
+        try { _watcher?.Dispose(); } catch { }
+        _watcher = null;
+    }
+
+    public override void Dispose()
+    {
+        DisposeWatcher();
+        base.Dispose();
+    }
 }

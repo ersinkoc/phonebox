@@ -5405,22 +5405,31 @@ function folderWallpaperIndex(hour, salt, count) {
   }
   return order[((hour % count) + count) % count];
 }
-function wallpaperSelection() {
-  const images = Array.isArray(cfg.wallpaperFolder) ? cfg.wallpaperFolder
+function isVerticalWallpaperView() {
+  return innerHeight > innerWidth || document.body.classList.contains('upright');
+}
+function activeWallpaperList() {
+  const vertical = isVerticalWallpaperView() && Array.isArray(cfg.verticalWallpaperFolder) && cfg.verticalWallpaperFolder.length > 0;
+  const raw = vertical ? cfg.verticalWallpaperFolder : cfg.wallpaperFolder;
+  const images = Array.isArray(raw) ? raw
     .filter((image) => image && typeof image.id === 'string' && image.id.length > 0)
     .slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : [];
+  return { vertical, images };
+}
+function wallpaperSelection() {
+  const { vertical, images } = activeWallpaperList();
   if (images.length) {
     const hour = Math.floor(Date.now() / 3_600_000), salt = images.map((image) => image.id).join('\n');
     const index = folderWallpaperIndex(hour, salt, images.length);
     const image = images[index], revision = typeof image.rev === 'string' && image.rev ? image.rev : image.id;
-    return { key: `file:${image.id}:${revision}`, revision, file: image.id };
+    return { key: `${vertical ? 'vfile' : 'file'}:${image.id}:${revision}`, revision, file: image.id, orientation: vertical ? 'vertical' : null };
   }
   const revision = cfg.wallpaperRev ?? null;
-  return revision == null ? null : { key: `revision:${String(revision)}`, revision, file: null };
+  return revision == null ? null : { key: `revision:${String(revision)}`, revision, file: null, orientation: null };
 }
 function scheduleWallpaperHour() {
   clearTimeout(wallpaperHour);
-  if (!Array.isArray(cfg.wallpaperFolder) || cfg.wallpaperFolder.length < 2) { wallpaperHour = 0; return; }
+  if (activeWallpaperList().images.length < 2) { wallpaperHour = 0; return; }
   wallpaperHour = setTimeout(() => { wallpaperHour = 0; applyWallpaper(cfg.display?.wallpaper); }, 3_600_000 - (Date.now() % 3_600_000));
 }
 
@@ -5487,12 +5496,16 @@ function updateWallpaperInk() {
   if (ink) body.dataset.wallInk = ink; else delete body.dataset.wallInk;
   document.querySelectorAll('.w-hadash iframe').forEach(sendWallpaperInk);
 }
-window.addEventListener('resize', updateWallpaperInk);
+window.addEventListener('resize', () => {
+  if (Array.isArray(cfg.verticalWallpaperFolder) && cfg.verticalWallpaperFolder.length) applyWallpaper(cfg.display?.wallpaper);
+  else updateWallpaperInk();
+});
 function loadWallpaper(selection) {
   if (selection.key !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
   wallpaperWant = selection.key;
   clearTimeout(wallpaperRetry);
   const url = `${API}/wallpaper?v=${encodeURIComponent(String(selection.revision))}`
+    + (selection.orientation ? `&orientation=${encodeURIComponent(selection.orientation)}` : '')
     + (selection.file == null ? '' : `&file=${encodeURIComponent(selection.file)}`);
   const img = new Image();
   img.onload = () => {

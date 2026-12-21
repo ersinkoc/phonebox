@@ -40,7 +40,8 @@ public sealed partial class SpotifyControl
         }
     }
 
-    internal static bool LibraryShown(AgentConfig cfg) => cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "spotify-library");
+    internal static bool LibraryShown(AgentConfig cfg) => cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "spotify-library"
+        || (cfg.Lan.Enabled && cfg.Lan.BrowserPanel && w.Type == "hadash" && w.Str("browserWidget") == "spotify-library"));
 
     // null for a manual token (scopes unknown)
     private bool? LibraryAllowed()

@@ -42,6 +42,9 @@ function pairingScreen(api, t) {
   const code = el('input', { id: 'bpCode', type: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '16', inputmode: 'text', required: '' });
   const name = el('input', { id: 'bpName', type: 'text', autocomplete: 'off', maxlength: '40' });
   name.value = guessName();
+  code.placeholder = 'XXXX-XXXX';
+  code.value = window.__phoneBoxPair || '';
+  delete window.__phoneBoxPair;
   const button = el('button', { type: 'submit', text: t('bp.pair') });
   const form = el('form', {
     onsubmit: async (e) => {
@@ -67,11 +70,12 @@ function pairingScreen(api, t) {
   button, status);
   const screen = el('div', { id: 'browserPair', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'bpTitle' },
     el('div', { class: 'bp-card' },
+      el('img', {src:'phonebox-touch-v3.png',width:'76',height:'76',alt:'PhoneBox'}),
       el('h1', { id: 'bpTitle', text: t('bp.title') }),
       el('p', { text: t('bp.lead') }),
       form));
   document.body.append(screen);
-  code.focus();
+  if (code.value) button.focus(); else code.focus();
 }
 
 /**
@@ -79,7 +83,27 @@ function pairingScreen(api, t) {
  * @param {{ api: string, headers: Record<string, string>, t: (key: string) => string }} env
  */
 export function startBrowserPanel({ api, headers, t }) {
-  let controls = false;
+  const build = document.querySelector('meta[name="phonebox-build"]')?.content;
+  let controls = false, checking = false, retry, updating = false;
+  async function updateOnOpen() {
+    if (checking || updating || document.hidden || !/^[a-f0-9]{32}$/.test(build)) return;
+    checking = true;
+    clearTimeout(retry);
+    const ctrl = new AbortController(), limit = setTimeout(()=>ctrl.abort(),5000);
+    try {
+      const res = await fetch('./version.json', {cache:'no-store',signal:ctrl.signal});
+      if (!res.ok) throw Error();
+      const current = (await res.json()).build;
+      if (/^[a-f0-9]{32}$/.test(current) && current !== build) {
+        updating = true;
+        location.reload();
+      }
+    } catch { retry = setTimeout(updateOnOpen, 10000); }
+    finally { checking = false; clearTimeout(limit); }
+  }
+  updateOnOpen();
+  for (const event of ['pageshow','online','focus']) window.addEventListener(event,updateOnOpen);
+  document.addEventListener('visibilitychange',updateOnOpen);
   keepAwake();
   document.addEventListener('visibilitychange', keepAwake);
   // some browsers grant the lock only after a tap
@@ -98,6 +122,9 @@ export function startBrowserPanel({ api, headers, t }) {
   };
   check();
   setInterval(check, 60_000);
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('online',check);
+  window.addEventListener('pageshow',e=>{if(e.persisted)check()});
 }
 
 /** True when a web-page widget's address is on this page's own origin: in a browser it would share the panel's session. */

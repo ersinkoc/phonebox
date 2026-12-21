@@ -1315,6 +1315,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div id="wallSummary" style="margin-bottom:8px;font-size:13px"></div>
             <div id="wallPhotos"></div>
           </div>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+            <label for="verticalWallPath">Vertical wallpaper folder (portrait only, auto-sync)</label>
+            <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
+              <input type="text" id="verticalWallPath" placeholder="e.g. C:\Users\lolko7ol\Pictures\VerticalWallpapers" style="flex:1;min-width:220px">
+              <button class="btn sm" type="button" id="verticalWallSave">Save &amp; Sync</button>
+              <button class="btn sm" type="button" id="verticalWallClear">Clear</button>
+            </div>
+            <span class="hint" id="verticalWallStatus">Point to a Windows folder of vertical JPEG, PNG or WebP images. New photos dropped in this folder sync automatically to portrait view.</span>
+          </div>
           <dialog id="wallViewer" aria-label="Wallpaper preview">
             <img id="wallFull" alt="Selected wallpaper">
             <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
@@ -1874,7 +1883,7 @@ codex</pre>
             <textarea id="lanBrowserHosts" rows="2" data-bind="lan.browserHosts" data-type="lines" aria-describedby="lanBrowserHostsHint" spellcheck="false" autocomplete="off" placeholder="pc.tailnet.ts.net"></textarea>
             <p id="lanBrowserHostsHint" class="hint" style="margin:6px 0 0" data-i18n="s.browser.hostsHint">Host names the panel may be opened at besides this computer's addresses and name, such as its Tailscale name (pc.tailnet.ts.net). One per line, up to 6.</p>
           </div>
-          <div class="row" style="margin-top:8px"><button class="btn" id="browserAdd" data-i18n="s.browser.add">Add a browser</button></div>
+          <div class="row" style="margin-top:8px"><a href="/pair" class="btn" target="_blank" rel="noopener">Scan to pair</a><button class="btn" id="browserAdd" data-i18n="s.browser.add">Add a browser</button></div>
           <div class="field" style="margin-top:10px"><label data-i18n="s.browser.list">Paired browsers</label><div id="browserList"><p class="hint" data-i18n="s.browser.none">No browser is paired.</p></div></div>
         </div>
       </div>
@@ -9920,6 +9929,45 @@ async function forgetWorkBuddyAlways(key) {
 }
 $('workBuddyAlwaysClear').onclick = () => forgetWorkBuddyAlways(null);
 
+async function refreshVerticalWallpaper() {
+  const input = document.getElementById('verticalWallPath');
+  const status = document.getElementById('verticalWallStatus');
+  if (!input || !status) return;
+  try {
+    const res = await fetch('/api/settings/vertical-wallpaper-folder');
+    if (!res.ok) return;
+    const data = await res.json();
+    input.value = data.path || '';
+    status.textContent = data.path
+      ? `Auto-syncing ${data.count} vertical photo(s) from ${data.path}. Any photo added or removed syncs automatically.`
+      : 'Point to a Windows folder of vertical JPEG, PNG or WebP images. New photos dropped in this folder sync automatically to portrait view.';
+  } catch {}
+}
+document.getElementById('verticalWallSave')?.addEventListener('click', async () => {
+  const input = document.getElementById('verticalWallPath');
+  const status = document.getElementById('verticalWallStatus');
+  const path = (input?.value || '').trim();
+  status.textContent = 'Syncing vertical wallpaper folder…';
+  try {
+    const res = await fetch('/api/settings/vertical-wallpaper-folder', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) { status.textContent = data.error || 'Could not sync folder.'; return; }
+    status.textContent = data.path
+      ? `Synced ${data.count} vertical photo(s) from ${data.path}. Watching folder for new photos.`
+      : 'Vertical wallpaper folder cleared.';
+  } catch { status.textContent = 'Could not reach PhoneBox agent.'; }
+});
+document.getElementById('verticalWallClear')?.addEventListener('click', async () => {
+  const input = document.getElementById('verticalWallPath');
+  const status = document.getElementById('verticalWallStatus');
+  try {
+    const res = await fetch('/api/settings/vertical-wallpaper-folder', { method: 'DELETE' });
+    if (res.ok) { if (input) input.value = ''; status.textContent = 'Vertical wallpaper folder cleared.'; }
+  } catch { status.textContent = 'Could not reach PhoneBox agent.'; }
+});
+
 // ---------------------------------------------------------------- wallpaper (Settings › Display)
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.
@@ -10044,6 +10092,7 @@ async function sendWallpaper(method, body, type) {
     toast(t(method === 'DELETE' ? 's.display.wallpaperRemoved' : 's.display.wallpaperSaved'));
   } catch (err) { toast(err.message, true); }
   refreshWallpaper();
+refreshVerticalWallpaper();
 }
 async function fitWallpaperUpload(file, limit) {
   const image = new Image();
@@ -10112,6 +10161,7 @@ async function sendWallpaperFolder(files) {
     toast(t('s.display.wallpaperSaved'));
   } catch (err) { toast(err instanceof TypeError ? "Wallpaper upload interrupted. Check the PhoneBox connection and select the folder again." : err.message, true); }
   refreshWallpaper();
+refreshVerticalWallpaper();
 }
 // the wallpaper is behind every page: its frame has the shape of the panel as the phone holds it (Orientation), not of
 // the layout being edited under Pages
@@ -10590,6 +10640,7 @@ $('wallpaperFolderFile').onchange = (e) => {
 $('wallpaperCrop').onclick = () => openCrop($('wallpaperPreview').src, cfg.display.wallpaper, wallpaperScreen(), (c) => setCrop(cfg.display.wallpaper, c), 'wallpaperCrop');
 $('wallpaperRemove').onclick = () => queuePicture(() => sendWallpaper('DELETE'));
 refreshWallpaper();
+refreshVerticalWallpaper();
 $('customFontFile').onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = '';

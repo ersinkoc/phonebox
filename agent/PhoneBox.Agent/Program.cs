@@ -117,6 +117,8 @@ builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDi
 builder.Services.AddSingleton(_ => new OutputIcons(Path.Combine(configDir, "icons", "outputs")));
 builder.Services.AddSingleton(_ => new SoundUploads(Path.Combine(configDir, "sounds")));
 builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
+builder.Services.AddSingleton(_ => new VerticalWallpaperStore(configDir));
+builder.Services.AddHostedService<VerticalWallpaperSyncService>();
 builder.Services.AddSingleton(_ => new FontStore(configDir));
 // installed plugins (#40, stage 1): <config dir>/plugins, approvals in config.json; a bad folder never stops the agent
 builder.Services.AddSingleton(sp => new PluginStore(configDir, sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<PluginStore>>()));
@@ -389,6 +391,8 @@ app.MapPost("/api/controls/radio-directory/check", async (HttpRequest req, Cance
 app.Use((ctx, next) =>
 {
     var browserPort = activeLanPort is { } wifi && ctx.Connection.LocalPort == wifi && configStore.Get().Lan.BrowserPanel;
+    if (browserPort && ctx.Request.Path.Value is "/apple-touch-icon.png" or "/apple-touch-icon-precomposed.png" or "/favicon.ico")
+        ctx.Request.Path = "/panel/phonebox-touch-v3.png";
     if ((ctx.Connection.LocalPort == Port || browserPort) && ctx.Request.Path.StartsWithSegments("/agent/api", out var rest))
         ctx.Request.Path = "/api" + rest;
     return next(ctx);
@@ -509,11 +513,21 @@ app.MapPost("/api/pair/claim", (HttpRequest req, ConfigStore cfg, PairingCodes c
 // ---------------------------------------------------------------- browser panel (#41, see BrowserPanel.cs)
 // Settings › Wi-Fi & Tailscale › Add a browser: a short one-time code and the addresses to open (local only: not on any
 // phone list). The browser trades the code for its own key in a cookie at POST /api/pair/browser on the Wi-Fi port.
-app.MapPost("/api/browsers/start", (ConfigStore cfg) =>
+app.MapGet("/pair", (HttpRequest req, HttpResponse res) =>
+{
+    if (req.HttpContext.Connection.LocalPort != Port) return Results.NotFound();
+    res.Headers.CacheControl = "no-store";
+    res.Headers["X-Frame-Options"] = "DENY";
+    res.Headers["Referrer-Policy"] = "no-referrer";
+    using var reader = new StreamReader(AppPaths.Resource("pair-device.html")!);
+    return Results.Content(reader.ReadToEnd(), "text/html; charset=utf-8");
+});
+app.MapPost("/api/browsers/start", (ConfigStore cfg, HttpRequest req, HttpResponse res) =>
 {
     var lan = cfg.Get().Lan;
     if (!lan.Enabled || lanCert is null || !lan.BrowserPanel)
         return Results.Json(new { enabled = false, wifi = lan.Enabled && lanCert is not null, panel = lan.BrowserPanel });
+    res.Headers.CacheControl = "no-store";
     var (code, expiresAt, attempt) = browserCodes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     var urls = BrowserPanel.Urls(BrowserPanel.NormalizeHosts(lan.BrowserHosts).Concat(Lan.Addresses(lan.ExtraHosts)).Distinct(), lanCfg.Port);
     return Results.Json(new
@@ -524,7 +538,7 @@ app.MapPost("/api/browsers/start", (ConfigStore cfg) =>
         attempt,
         claims = browserCodes.Claims,
         urls,
-        qr = urls.Count > 0 ? PairingCodes.Svg(urls[0]) : null,
+        qr = urls.Count > 0 ? PairingCodes.Svg(urls[0] + (req.Query["scan"] == "true" ? "#pair=" + BrowserPanel.DisplayCode(code) : "")) : null,
         check = PairingCodes.Check(Lan.Fingerprint(lanCert)),
     });
 });
@@ -608,10 +622,27 @@ app.MapGet("/", () =>
 });
 // The phone's panel (embedded at build time) for the live preview in the layout editor, and for the browser panel on the
 // Wi-Fi port while it is on (#41; the gate serves these files there without a session, see BrowserPanel).
-app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
+var panelBuild = typeof(AppPaths).Module.ModuleVersionId.ToString("N");
+app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =>
 {
     if (string.IsNullOrEmpty(file) && !req.Path.Value!.EndsWith('/')) return Results.Redirect("/panel/" + req.QueryString);
     file = string.IsNullOrEmpty(file) ? "index.html" : file;
+    if (req.HttpContext.Connection.LocalPort == activeLanPort)
+    {
+        res.Headers.CacheControl = "no-store";
+        if (file == "version.json") return Results.Json(new { build = panelBuild });
+        if (file == "index.html")
+        {
+            using var html = new StreamReader(AppPaths.Resource("www/index.html")!);
+            return Results.Content(html.ReadToEnd().Replace("__PHONEBOX_BUILD__", panelBuild), "text/html; charset=utf-8");
+        }
+        // The embedded resources and module ID change together. Revalidate all
+        // imports on an open without retransmitting unchanged files.
+        var tag = "\"" + panelBuild + "\"";
+        res.Headers.CacheControl = "no-cache, must-revalidate";
+        res.Headers.ETag = tag;
+        if (req.Headers.IfNoneMatch.ToString() == tag) return Results.StatusCode(304);
+    }
     // index.html, main.js, style.css…, the widget modules in widgets/ and the font files in fonts/ (PanelFiles)
     if (PanelFiles.ContentType(file) is not { } type) return Results.NotFound();
     return AppPaths.Resource("www/" + file) is { } s ? Results.Stream(s, type) : Results.NotFound();
@@ -1999,7 +2030,7 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? force, CommandRunner runner) =>
     runner.Get(page, widget, force == true) is { } r ? Results.Json(r) : Results.NotFound());
 
-app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore) =>
+app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, VerticalWallpaperStore verticalWallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore) =>
 {
     var (settings, version) = cfg.GetLive();
     // the phone the request came from (its tunnel key) is the one "Phone to use" names, also by a remembered phone's
@@ -2013,7 +2044,9 @@ app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads
         config = settings.ToPublic(device,
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
             pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info(),
-            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t), wallpaperFolder: wallpaper.FolderImages())
+            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t),
+            wallpaperFolder: wallpaper.FolderImages(), verticalWallpaperFolder: verticalWallpaper.Store.FolderImages(),
+            browser: req.HttpContext.Connection.LocalPort == activeLanPort && req.Cookies.ContainsKey(BrowserPanel.CookieName))
     });
 });
 
@@ -2044,8 +2077,8 @@ app.MapDelete("/api/settings/font", (HttpRequest req, ConfigStore cfg, FontStore
 
 // The panel's wallpaper (Settings › Display), or with ?page=<id> that page's own picture (its photo background's "A
 // picture for this page", Settings › Pages). The panel asks with ?v=<revision>, so the picture may be kept for good.
-app.MapGet("/api/wallpaper", (WallpaperStore wallpaper, PagePictures pagePictures, ConfigStore cfg, HttpResponse res, string? v, string? page, string? file) =>
-    WallpaperFile(wallpaper, pagePictures, cfg, res, v, page, file));
+app.MapGet("/api/wallpaper", (WallpaperStore wallpaper, VerticalWallpaperStore verticalWallpaper, PagePictures pagePictures, ConfigStore cfg, HttpResponse res, string? v, string? page, string? file, string? orientation) =>
+    WallpaperFile(string.Equals(orientation, "vertical", StringComparison.OrdinalIgnoreCase) ? verticalWallpaper.Store : wallpaper, pagePictures, cfg, res, v, page, file));
 // Uploading and removing it: under /api/settings, so local only like the rest of the settings API. The version bump
 // tells connected phones to load the config, and with it the new revision. A page picture needs a saved page.
 app.MapPost("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
@@ -2061,6 +2094,49 @@ app.MapGet("/api/settings/wallpaper-gallery", (WallpaperStore wallpaper, HttpRes
         changeAt = (now.ToUnixTimeSeconds() / 3600 + 1) * 3600000 });
 });
 app.MapPost("/api/settings/wallpaper-folder", UploadWallpaperFolderAsync);
+app.MapGet("/api/settings/vertical-wallpaper-folder", (ConfigStore cfg, VerticalWallpaperStore verticalWallpaper) =>
+{
+    var path = cfg.Get().Display.Wallpaper.VerticalFolderPath ?? "";
+    var imgs = verticalWallpaper.Store.FolderImages();
+    return Results.Json(new { path, count = imgs.Count, files = imgs });
+});
+app.MapPost("/api/settings/vertical-wallpaper-folder", async (HttpRequest req, ConfigStore cfg, VerticalWallpaperStore verticalWallpaper) =>
+{
+    if (req.HttpContext.Connection.LocalPort != Port) return Results.NotFound();
+    JsonElement body;
+    try { body = await req.ReadFromJsonAsync<JsonElement>(); }
+    catch { return Results.BadRequest(new { ok = false, error = "Invalid JSON." }); }
+    var path = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String
+        ? p.GetString()?.Trim() : null;
+    if (!string.IsNullOrWhiteSpace(path))
+    {
+        var expanded = path.StartsWith('~')
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[1..].TrimStart('/', '\\'))
+            : path;
+        if (!Directory.Exists(expanded))
+            return Results.BadRequest(new { ok = false, error = "Folder does not exist on this PC." });
+    }
+    var (live, ver) = cfg.GetLive();
+    var copy = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(live, ConfigStore.WriteOpts), ConfigStore.WriteOpts)!;
+    copy.Display.Wallpaper.VerticalFolderPath = string.IsNullOrWhiteSpace(path) ? null : path;
+    var saveErr = cfg.Save(JsonSerializer.Serialize(copy, ConfigStore.WriteOpts), ver, out _);
+    if (saveErr is not null) return Results.Conflict(new { ok = false, error = saveErr });
+    var (_, count, syncErr) = verticalWallpaper.Store.SyncFromDirectory(copy.Display.Wallpaper.VerticalFolderPath);
+    cfg.Touch();
+    return Results.Json(new { ok = syncErr is null, path = copy.Display.Wallpaper.VerticalFolderPath ?? "", count, error = syncErr });
+});
+app.MapDelete("/api/settings/vertical-wallpaper-folder", (HttpRequest req, ConfigStore cfg, VerticalWallpaperStore verticalWallpaper) =>
+{
+    if (req.HttpContext.Connection.LocalPort != Port) return Results.NotFound();
+    var (live, ver) = cfg.GetLive();
+    var copy = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(live, ConfigStore.WriteOpts), ConfigStore.WriteOpts)!;
+    copy.Display.Wallpaper.VerticalFolderPath = null;
+    var saveErr = cfg.Save(JsonSerializer.Serialize(copy, ConfigStore.WriteOpts), ver, out _);
+    if (saveErr is not null) return Results.Conflict(new { ok = false, error = saveErr });
+    verticalWallpaper.Store.Remove();
+    cfg.Touch();
+    return Results.Json(new { ok = true, count = 0 });
+});
 app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, WallpaperStore wallpaper, PagePictures pagePictures, string? page) =>
 {
     lock (IconCommit)

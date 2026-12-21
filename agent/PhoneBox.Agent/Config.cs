@@ -258,7 +258,8 @@ public sealed class AgentConfig
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
         FontInfo? customFont = null, IReadOnlyList<PluginAnnouncement>? plugins = null,
-        Func<string, (int MinW, int MinH)>? minSize = null, IReadOnlyList<WallpaperStore.FolderImage>? wallpaperFolder = null) => new
+        Func<string, (int MinW, int MinH)>? minSize = null, IReadOnlyList<WallpaperStore.FolderImage>? wallpaperFolder = null,
+        IReadOnlyList<WallpaperStore.FolderImage>? verticalWallpaperFolder = null, bool browser = false) => new
     {
         // the plugins (#40) this phone may fetch with GET /api/plugin, and the plugin API versions this agent speaks
         plugins = (plugins ?? []).Select(p => new { p.Id, p.Rev, p.Api, p.Widgets }),
@@ -275,6 +276,7 @@ public sealed class AgentConfig
         homePage = HomePageFor(deviceId),
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         wallpaperFolder = wallpaperFolder is { Count: > 0 } ? wallpaperFolder : null,
+        verticalWallpaperFolder = verticalWallpaperFolder is { Count: > 0 } ? verticalWallpaperFolder : null,
         // the uploaded custom font (null without one), for the widgets whose appearance font is "custom"
         customFont = Program.PublicFont(customFont),
         soundRevs = soundRev is null ? null : new
@@ -289,7 +291,7 @@ public sealed class AgentConfig
             // the page's own picture (photo background "A picture for this page"): its revision goes in the address
             pictureRev = p.PhotoBg is { Enabled: true, Source: PhotoBgConfig.ImageSource } && pagePicture?.Invoke(p.Id) is { } pictureRev
                 ? pictureRev.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
-            widgets = (p.Widgets ?? []).Select(w => new
+            widgets = (p.Widgets ?? []).Select(widget => browser ? widget.ForBrowser() : widget).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright, w.LandscapeHidden,
                 // the smallest size the agent accepts for this widget: the panel's resize stops there (PlaceEdit checks it again)
@@ -546,6 +548,8 @@ public sealed class WallpaperConfig
     public double CropY { get; set; } = 50;
     [JsonConverter(typeof(CropZoomJsonConverter))]
     public double CropZoom { get; set; } = 100;
+    /// <summary>Optional local Windows folder path synced automatically for vertical/portrait view only (stays on PC).</summary>
+    public string? VerticalFolderPath { get; set; }
 }
 
 /// <summary>
@@ -1363,6 +1367,8 @@ public sealed class PhotoBgConfig
     /// <summary>How far the page's own picture is zoomed in, 100–400 % (100: as large as it takes to fill the page).</summary>
     [JsonConverter(typeof(CropZoomJsonConverter))]
     public double CropZoom { get; set; } = 100;
+    /// <summary>Optional local Windows folder path synced automatically for vertical/portrait view only (stays on PC).</summary>
+    public string? VerticalFolderPath { get; set; }
 }
 
 public sealed class WidgetConfig
@@ -1386,6 +1392,22 @@ public sealed class WidgetConfig
     public int? Int(string key) => Opt(key) is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var d) ? (int)d : null;
     public bool? Bool(string key) => Opt(key) is { } v ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null;
     public void Set(string key, object? value) => (Options ??= [])[key] = JsonSerializer.SerializeToElement(value);
+    // Local Android dashboards use adb reverse. Their optional browser equivalents
+    // use authenticated panel APIs instead of the browser device's loopback address.
+    internal WidgetConfig ForBrowser()
+    {
+        if (Type != "hadash" || Str("browserWidget") is not ("spotify-library" or "quotas" or "sessions")) return this;
+        var copy = Clone();
+        copy.Type = Str("browserWidget")!;
+        copy.Options = copy.Type switch
+        {
+            "quotas" => new() { ["rotate"] = JsonSerializer.SerializeToElement(false), ["showRemaining"] = JsonSerializer.SerializeToElement(true) },
+            "sessions" => new() { ["layout"] = JsonSerializer.SerializeToElement("list") },
+            _ => new() { ["covers"] = JsonSerializer.SerializeToElement(true) }
+        };
+        return copy;
+    }
+
     public WidgetConfig Clone() => new() { Id = Id, Type = Type, X = X, Y = Y, W = W, H = H, Appearance = Appearance?.Clone(), Options = Options?.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()), Upright = Upright?.Clone(), LandscapeHidden = LandscapeHidden };
 }
 

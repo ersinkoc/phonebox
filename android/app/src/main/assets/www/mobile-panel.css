@@ -19,3 +19,36 @@
 #pbPowerSheet [data-command=off],#pbPowerSheet .danger {background:#582932;color:#ffd3ce}
 #pbPowerSheet button:disabled {opacity:.6}
 @media(prefers-reduced-motion:reduce){#pbLaunch i:before{animation:none}}
+/* Safari and installed Home Screen layout */
+#browserPair {background:radial-gradient(ellipse at 28% 0%,#183948,transparent 62%),#080e19;color:#f0f6ff;padding:max(24px,env(safe-area-inset-top)) 26px max(22px,env(safe-area-inset-bottom));overflow:auto;box-sizing:border-box;align-items:flex-start;touch-action:pan-y}
+#browserPair .bp-card {margin:auto;font:16px/1.5 system-ui;text-align:left}
+#browserPair .bp-card img {border-radius:20px;box-shadow:0 12px 38px #06162580}
+#browserPair h1 {font:650 31px/1.12 system-ui;letter-spacing:-1.2px;margin:18px 0 12px}
+#browserPair p,#browserPair label {color:#b3c6d8}
+#browserPair label {font-weight:600;margin-top:8px}
+#browserPair input {color:white;border:1px solid #ffffff29;background:#ffffff09;padding:14px;border-radius:13px;min-width:0}
+#browserPair input:focus {outline:2px solid #70ead2;outline-offset:2px}
+#browserPair #bpCode {font:650 23px ui-monospace,monospace;letter-spacing:3px;text-transform:uppercase}
+#browserPair button {background:#83ecd6;color:#092720;min-height:52px;border-radius:14px;margin-top:15px}
+#browserPair .bp-status {color:#ffadad}
+@media(orientation:portrait) {
+  #pbPower {top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:40px;height:40px;background:rgba(14,20,28,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:rgba(255,255,255,.22)}
+  #pager>.page {padding-top:max(54px,calc(env(safe-area-inset-top) + 46px));padding-bottom:max(40px,calc(env(safe-area-inset-bottom) + 30px));padding-inline:10px;gap:10px;height:100dvh}
+  #pager>.page .w {border-radius:16px}
+  #pager>.page .w-clock {min-height:140px;padding:12px 14px}
+  #pager>.page .w-clock .clock {font-size:min(18vw,78px)}
+  #pager>.page .w-media {min-height:165px}
+  #pager>.page .w-gpu {min-height:118px;padding:10px 12px}
+  #pager>.page .w-stat {min-height:84px;padding:10px 12px}
+  #pager>.page .w-spotify-library {min-height:calc(100dvh - 110px);height:100%}
+  #pager>.page .shortcut-dashboard {grid-template-rows:auto auto;align-content:center;gap:clamp(18px,5vh,48px)}
+  .shortcut-dashboard .shortcut-apps-rail {grid-auto-columns:clamp(92px,30%,146px);height:clamp(112px,19vh,170px);flex:none}
+  .shortcut-dashboard .shortcut-action-grid {grid-auto-rows:clamp(86px,14vh,132px);max-height:32vh;flex:none}
+  .shortcut-dashboard .shortcut-shelf {padding:0}
+  .shortcut-dashboard .shortcut-shelf-head {margin-bottom:12px}
+  .shortcut-dashboard .shortcut-shelf-head h2 {font-size:17px}
+  #dots:not(.pagebar) {bottom:max(8px,env(safe-area-inset-bottom))}
+  #pager .w-spotify-library .spl-tabs {overflow-x:auto;flex-wrap:nowrap;touch-action:pan-x}
+  #pager .w-spotify-library .spl-tabs button {flex-shrink:0}
+  body.lyrics-only #pbPower {opacity:.45}
+}
