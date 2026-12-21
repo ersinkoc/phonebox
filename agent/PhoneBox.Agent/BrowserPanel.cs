@@ -60,7 +60,14 @@ public static class BrowserPanel
     /// state and the live stream, the phone-safe config view, quotas, widgets' data and pictures.
     /// Plus <see cref="SessionPath"/>, which only says whether the cookie is valid.
     /// </summary>
-    public static bool AllowedForBrowser(PathString path, string method) => (path == MobilePower.PathName && HttpMethods.IsPost(method)) || IsPushRead(path, method) || AllowedForBrowser(path);
+    public static bool AllowedForBrowser(PathString path, string method) =>
+        (path == MobilePower.PathName && HttpMethods.IsPost(method))
+        || (path == "/api/browser/trackpad" && (HttpMethods.IsGet(method) || HttpMethods.IsPost(method)))
+        || (path == "/api/browser/android-page" && HttpMethods.IsPost(method))
+        || (path == "/api/shortcuts/windows-apps" && HttpMethods.IsGet(method))
+        || ((path == "/api/shortcuts/windows-apps/add" || path == "/api/shortcuts/windows-apps/remove") && HttpMethods.IsPost(method))
+        || IsPushRead(path, method)
+        || AllowedForBrowser(path);
 
     /// <summary>
     /// A GET (or HEAD) of the pushed values, all of them or one by key: what the panel reads to draw a Push value or a Custom

@@ -10,9 +10,11 @@ internal sealed class MobilePower
     private readonly object gate = new();
     private readonly Dictionary<string, (Guid Token, string Action, string Target, long Until)> pending = new();
 
+    private static bool ValidAction(string action) => action is "wake" or "screen-off" or "lock" or "off";
+
     internal Guid Prepare(string session, string action, string target, long now)
     {
-        if (action is not ("wake" or "lock" or "off") || target is not ("pc" or "phone" or "both")) return Guid.Empty;
+        if (!ValidAction(action) || target is not ("pc" or "phone" or "both")) return Guid.Empty;
         lock (gate)
         {
             var token = Guid.NewGuid();
@@ -30,7 +32,7 @@ internal sealed class MobilePower
 
     internal static async Task<string?> Apply(string action, string target, Func<Task<string?>> phone, Func<string?> pc)
     {
-        if (action is not ("wake" or "lock" or "off") || target is not ("pc" or "phone" or "both")) return "Invalid command.";
+        if (!ValidAction(action) || target is not ("pc" or "phone" or "both")) return "Invalid command.";
         if (target != "pc" && await phone() is { } error) return error;
         return target == "phone" ? null : pc();
     }
@@ -41,7 +43,7 @@ internal sealed class MobilePower
         var action = q["action"].ToString();
         var target = q["target"].ToString();
         if (req.Headers["X-PhoneBox-Panel"] != "1" || !OperatingSystem.IsWindows()) return Results.StatusCode(403);
-        if (action is not ("wake" or "lock" or "off") || target is not ("phone" or "pc" or "both")) return Results.BadRequest();
+        if (!ValidAction(action) || target is not ("phone" or "pc" or "both")) return Results.BadRequest();
         var now = Environment.TickCount64;
         if (target != "pc" && !adb.DeviceList.Contains(serial))
             return Results.Conflict(new { error = "Connect your Mi MIX 2S to the PC by USB." });
@@ -76,11 +78,11 @@ internal sealed class MobilePower
             var open = await ToolProcess.RunAsync(AdbStart(path, "-s", serial, "shell", "am", "start", "-n", "net.oxog.phonebox.deskpanel/.MainActivity", "--ez", "agentWake", "true"), TimeSpan.FromSeconds(8), CancellationToken.None);
             return wake.ExitCode == 0 || open.ExitCode == 0 ? null : "Could not wake the phone screen. Check USB connection.";
         }
-        string[] args = action == "lock" ? ["-s", serial, "shell", "input", "keyevent", "KEYCODE_SLEEP"]
+        string[] args = action is "lock" or "screen-off" ? ["-s", serial, "shell", "input", "keyevent", "KEYCODE_SLEEP"]
             : ["-s", serial, "shell", "svc", "power", "shutdown"];
         var result = await ToolProcess.RunAsync(AdbStart(path, args), TimeSpan.FromSeconds(8), CancellationToken.None);
         if (result.ExitCode == 0 && string.IsNullOrWhiteSpace(result.Error) && string.IsNullOrWhiteSpace(result.Output)) return null;
-        return action == "lock" ? "MIUI refused screen sleep. Check USB debugging (Security settings) on the phone."
+        return action is "lock" or "screen-off" ? "MIUI refused screen sleep. Check USB debugging (Security settings) on the phone."
             : "Android did not confirm shutdown. Check the phone.";
     }
 
@@ -96,6 +98,13 @@ internal sealed class MobilePower
 #if WINDOWS
             Shortcuts.MonitorPower(-1);
             KeySender.NudgeInput();
+#endif
+            return null;
+        }
+        if (action == "screen-off")
+        {
+#if WINDOWS
+            Shortcuts.MonitorPower(2);
 #endif
             return null;
         }

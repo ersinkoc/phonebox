@@ -570,6 +570,106 @@ app.MapPost(MobilePower.PathName, async (HttpRequest req) =>
     return await mobilePower.Handle(req, auth.Id, serial, adbReverse);
 });
 
+// Paired browser desktop mouse / trackpad (WebSocket + POST fallback)
+app.Map("/api/browser/trackpad", async (HttpContext ctx, IHostApplicationLifetime life) =>
+{
+    var isLan = ctx.Connection.LocalPort == activeLanPort;
+    if (isLan)
+    {
+        if (!ctx.Request.IsHttps) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+        var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
+            BrowserPanel.Request.From(ctx.Request), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (auth.Verdict != BrowserPanel.Verdict.Session) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+    }
+    if (ctx.WebSockets.IsWebSocketRequest)
+    {
+        using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+        var buffer = new byte[4096];
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
+        try
+        {
+            while (ws.State == System.Net.WebSockets.WebSocketState.Open && !linked.IsCancellationRequested)
+            {
+                var res = await ws.ReceiveAsync(buffer, linked.Token);
+                if (res.MessageType == System.Net.WebSockets.WebSocketMessageType.Close)
+                {
+                    if (ws.State == System.Net.WebSockets.WebSocketState.CloseReceived)
+                        await ws.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "Closing", linked.Token);
+                    break;
+                }
+                if (res.MessageType == System.Net.WebSockets.WebSocketMessageType.Text && res.Count > 0)
+                {
+                    try
+                    {
+                        var msg = JsonSerializer.Deserialize<TrackpadPayload>(buffer.AsSpan(0, res.Count),
+                            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                        if (msg is not null) TrackpadHandler.Execute(msg);
+                    }
+                    catch (JsonException) { }
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (System.Net.WebSockets.WebSocketException) { }
+        finally
+        {
+            try { KeySender.MouseUp(); } catch { }
+        }
+        return;
+    }
+    if (!HttpMethods.IsPost(ctx.Request.Method) || ctx.Request.Headers["X-PhoneBox-Panel"] != "1")
+    {
+        ctx.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+        return;
+    }
+    try
+    {
+        var msg = await ctx.Request.ReadFromJsonAsync<TrackpadPayload>(ctx.RequestAborted);
+        if (msg is not null) TrackpadHandler.Execute(msg);
+        ctx.Response.StatusCode = StatusCodes.Status200OK;
+    }
+    catch (JsonException)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+    }
+});
+
+// Switch screens on the connected Android PhoneBox app from the paired PWA without moving the PWA itself
+app.MapPost("/api/browser/android-page", (HttpRequest req, PushStore push) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    if (req.HttpContext.Connection.LocalPort == activeLanPort)
+    {
+        if (!req.IsHttps) return Results.NotFound();
+        var auth = BrowserPanel.Decide(configStore.Get().Lan, browserSessions, BrowserOwnHosts(),
+            BrowserPanel.Request.From(req), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (auth.Verdict != BrowserPanel.Verdict.Session) return Results.StatusCode(401);
+    }
+    var step = req.Query["step"].ToString();
+    if (step is "next" or "prev")
+        return Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { step, androidOnly = true })));
+    var page = req.Query["page"].ToString().Trim();
+    if (string.IsNullOrEmpty(page) || page.Length > 64)
+        return Results.BadRequest(new { error = "Missing page id." });
+    return Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { page, countdown = 0, androidOnly = true })));
+});
+
+// Installed Windows Start Menu apps for adding/removing app shortcuts directly from the Shortcuts & Apps page
+app.MapGet("/api/shortcuts/windows-apps", (ConfigStore cfg) =>
+    Results.Json(WindowsAppsCatalog.ListForPhone(cfg.Get())));
+app.MapPost("/api/shortcuts/windows-apps/add", (string id, HttpRequest req, ConfigStore cfg, PushStore push) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    var (status, body) = WindowsAppsCatalog.AddShortcut(id, cfg, push);
+    return Results.Json(body, statusCode: status);
+});
+app.MapPost("/api/shortcuts/windows-apps/remove", (string id, HttpRequest req, ConfigStore cfg, PushStore push) =>
+{
+    if (req.Headers["X-PhoneBox-Panel"] != "1") return Results.StatusCode(403);
+    var (status, body) = WindowsAppsCatalog.RemoveShortcut(id, cfg, push);
+    return Results.Json(body, statusCode: status);
+});
+
 app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
 {
     configured = cfg.Get().Lan.Enabled,
@@ -1875,6 +1975,9 @@ app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigSt
     // an Antigravity conversation: live messages and tool-call steps from its local transcript.jsonl
     if (id.StartsWith("antigravity:", StringComparison.Ordinal))
         return Results.Json(AntigravityChat.ForPhone(cfg.Get().Antigravity.Sessions, id));
+    // a Codex session: human-readable messages and tool-call steps from its local rollout-*.jsonl
+    if (id.StartsWith("codex:", StringComparison.Ordinal))
+        return Results.Json(CodexChat.ForPhone(id, cfg.Get().CodexBar.ExtraCodexHomes));
     // a Kiro session: its own log and its own switch (Settings › Kiro › "Show the conversation on the phone")
     if (id.StartsWith("kiro:", StringComparison.Ordinal))
         return Results.Json(KiroTranscript.ForPhone(cfg.Get().Kiro.ShareConversation, sessions.Snapshot(), id, sessions.KiroSessionDir));

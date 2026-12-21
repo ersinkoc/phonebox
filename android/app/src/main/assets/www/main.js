@@ -3067,6 +3067,7 @@ export function handleEvent(e) {
   else if (e.kind === 'push' && e.data) applyPushChange(e.data);
   else if (e.kind === 'notify' && e.data) handleNotify(e.data);
   else if (e.kind === 'goto' && e.data) {
+    if (e.data.androidOnly && BROWSER) return;
     // "next" and "prev" are relative: the panel alone knows which page it shows, so they step without a queue (#616).
     // They carry e.data.step, not e.data.page: a page id called "next" or "prev" must keep working through the queue.
     if (e.data.step === 'next' || e.data.step === 'prev') stepPage(e.data.step);

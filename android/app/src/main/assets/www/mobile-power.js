@@ -4,6 +4,7 @@ export function installPowerMenu(api, headers) {
   launcher.id = 'pbPower';
   launcher.type = 'button';
   launcher.setAttribute('aria-label','Device power');
+  launcher.title = 'Device power';
   launcher.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v10M6.8 5.4a9 9 0 1 0 10.4 0"/></svg>';
   const dialog = document.createElement('dialog');
   dialog.id = 'pbPowerSheet';
@@ -34,6 +35,7 @@ export function installPowerMenu(api, headers) {
   }
   launcher.onclick=()=>{ if(!busy){device='pc';reset();dialog.showModal();} };
   dialog.onclose=()=>reset();
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   find('.close').onclick=()=>dialog.close();
   find('.cancel').onclick=()=>reset();
   for (const button of dialog.querySelectorAll('[data-device]')) button.onclick=()=>{device=button.dataset.device;reset();};
@@ -91,4 +93,275 @@ export function installPowerMenu(api, headers) {
     finally {busy=false;find('.cancel').disabled=false;}
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden && dialog.open)dialog.close();});
+
+  // ---- Desktop Mouse / Trackpad in PWA ----
+  const mouseBtn = document.createElement('button');
+  mouseBtn.id = 'pbMouse';
+  mouseBtn.type = 'button';
+  mouseBtn.setAttribute('aria-label', 'Desktop mouse');
+  mouseBtn.title = 'Desktop mouse';
+  mouseBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/></svg>';
+  const savedSens = Number(localStorage.getItem('pb.mouseSens') || '1.4') || 1.4;
+  const mouseSheet = document.createElement('dialog');
+  mouseSheet.id = 'pbMouseSheet';
+  mouseSheet.innerHTML = `<header><h2>Desktop mouse</h2><span class="pb-mouse-status">Connecting…</span><label class="pb-sens"><span>${savedSens.toFixed(1)}×</span><input type="range" min="0.6" max="2.6" step="0.2" value="${savedSens}"></label><button aria-label="Close" class="close">×</button></header>
+    <div class="pb-pad" aria-label="Touchpad"><span>Drag to move · Tap left click · 2-finger tap right click · 2-finger drag scroll</span></div>
+    <div class="pb-mouse-btns">
+      <button type="button" data-m="click">Left</button>
+      <button type="button" data-m="drag" aria-pressed="false">Hold</button>
+      <button type="button" data-m="rightclick">Right</button>
+      <button type="button" data-m="scroll-up" aria-label="Scroll up">↑</button>
+      <button type="button" data-m="scroll-down" aria-label="Scroll down">↓</button>
+    </div>`;
+  document.body.append(mouseBtn, mouseSheet);
+
+  const mouseStatus = mouseSheet.querySelector('.pb-mouse-status');
+  const setMouseStatus = (text, cls = '') => {
+    mouseStatus.textContent = text;
+    mouseStatus.className = 'pb-mouse-status' + (cls ? ' ' + cls : '');
+  };
+  let mws = null, mClosed = true, mRetry = null, mDraining = false, mHolding = false;
+  const mQueue = [];
+  const mOpen = () => mws && mws.readyState === WebSocket.OPEN;
+  const mConnect = () => {
+    if (mClosed) return;
+    setMouseStatus('Connecting…');
+    try {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      mws = new WebSocket(`${proto}//${location.host}/api/browser/trackpad`);
+      mws.onopen = () => setMouseStatus('Live', 'live');
+      mws.onclose = () => {
+        if (!mClosed) {
+          setMouseStatus('Reconnecting…');
+          mRetry = setTimeout(mConnect, 1500);
+        }
+      };
+      mws.onerror = () => { try { mws.close(); } catch (_) {} };
+    } catch (_) {
+      if (!mClosed) { setMouseStatus('HTTP'); mRetry = setTimeout(mConnect, 1500); }
+    }
+  };
+  const mDrain = async () => {
+    if (mDraining) return;
+    mDraining = true;
+    while (mQueue.length) {
+      const msg = mQueue.shift();
+      if (mOpen()) { mws.send(JSON.stringify(msg)); continue; }
+      try {
+        const r = await fetch(api + '/browser/trackpad', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(msg),
+        });
+        if (r.status === 401) setMouseStatus('Pair again', 'err');
+        else if (!r.ok) setMouseStatus('Offline', 'err');
+        else setMouseStatus('HTTP', 'live');
+      } catch (_) {
+        setMouseStatus('Offline', 'err');
+      }
+    }
+    mDraining = false;
+  };
+  const mSend = (msg) => {
+    if (!mDraining && !mQueue.length && mOpen()) { mws.send(JSON.stringify(msg)); return; }
+    const last = mQueue[mQueue.length - 1];
+    if (last?.type === 'move' && msg.type === 'move') {
+      mQueue[mQueue.length - 1] = { type: 'move', dx: last.dx + msg.dx, dy: last.dy + msg.dy };
+    } else if (last?.type === 'scroll' && msg.type === 'scroll') {
+      mQueue[mQueue.length - 1] = { type: 'scroll', delta: last.delta + msg.delta };
+    } else mQueue.push(msg);
+    mDrain();
+  };
+
+  const pad = mouseSheet.querySelector('.pb-pad');
+  const sensInput = mouseSheet.querySelector('input[type=range]');
+  const sensLabel = mouseSheet.querySelector('.pb-sens span');
+  sensInput.addEventListener('input', () => {
+    const v = Number(sensInput.value) || 1.4;
+    sensLabel.textContent = v.toFixed(1) + '×';
+    try { localStorage.setItem('pb.mouseSens', String(v)); } catch (_) {}
+  });
+  const holdBtn = mouseSheet.querySelector('[data-m="drag"]');
+  let pts = new Map(), origins = new Map(), moved = false, startAt = 0, maxFingers = 0, lastCenter = null;
+  let remX = 0, remY = 0;
+
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    pad.setPointerCapture?.(e.pointerId);
+    pad.classList.add('active', 'used');
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    origins.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    maxFingers = Math.max(maxFingers, pts.size);
+    if (pts.size === 1) { moved = false; startAt = Date.now(); remX = 0; remY = 0; }
+    if (pts.size === 2) {
+      const arr = [...pts.values()];
+      lastCenter = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
+    }
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const prev = pts.get(e.pointerId);
+    const orig = origins.get(e.pointerId) || prev;
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (Math.hypot(e.clientX - orig.x, e.clientY - orig.y) > 8) moved = true;
+    const sens = Number(sensInput.value) || 1.4;
+    if (pts.size === 1 && maxFingers === 1 && moved) {
+      remX += dx * sens * 1.4;
+      remY += dy * sens * 1.4;
+      const sx = Math.trunc(remX), sy = Math.trunc(remY);
+      remX -= sx; remY -= sy;
+      if (sx !== 0 || sy !== 0) mSend({ type: 'move', dx: sx, dy: sy });
+    } else if (pts.size === 2 && lastCenter) {
+      const arr = [...pts.values()];
+      const c = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
+      const sdy = c.y - lastCenter.y;
+      lastCenter = c;
+      if (Math.abs(sdy) > 1.5) { moved = true; mSend({ type: 'scroll', delta: Math.round(sdy * 4) }); }
+    }
+  });
+  const onPadUp = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pts.delete(e.pointerId);
+    origins.delete(e.pointerId);
+    if (pts.size === 0) {
+      pad.classList.remove('active');
+      const dt = Date.now() - startAt;
+      if (!moved && dt < 300) {
+        if (maxFingers >= 2) mSend({ type: 'rightclick' });
+        else mSend({ type: 'click' });
+      }
+      maxFingers = 0;
+      lastCenter = null;
+      remX = 0; remY = 0;
+    }
+  };
+  pad.addEventListener('pointerup', onPadUp);
+  pad.addEventListener('pointercancel', onPadUp);
+
+  for (const b of mouseSheet.querySelectorAll('[data-m]')) {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const act = b.dataset.m;
+      if (act === 'drag') {
+        mHolding = !mHolding;
+        holdBtn.setAttribute('aria-pressed', String(mHolding));
+        pad.classList.toggle('holding', mHolding);
+        mSend({ type: mHolding ? 'mousedown' : 'mouseup' });
+      } else if (act === 'scroll-up') mSend({ type: 'scroll', delta: 120 });
+      else if (act === 'scroll-down') mSend({ type: 'scroll', delta: -120 });
+      else mSend({ type: act });
+    };
+  }
+  const closeMouse = () => {
+    if (mHolding) {
+      mHolding = false;
+      holdBtn.setAttribute('aria-pressed', 'false');
+      pad.classList.remove('holding');
+      fetch(api + '/browser/trackpad', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'mouseup' }),
+      }).catch(() => {});
+    }
+    mClosed = true;
+    clearTimeout(mRetry);
+    if (mws) { try { mws.close(); } catch (_) {} mws = null; }
+  };
+  mouseSheet.onclose = closeMouse;
+  mouseSheet.addEventListener('click', (e) => { if (e.target === mouseSheet) mouseSheet.close(); });
+  mouseSheet.querySelector('.close').onclick = () => mouseSheet.close();
+  mouseBtn.onclick = () => { mClosed = false; mConnect(); mouseSheet.showModal(); };
+
+  // ---- Switch Android Screens from PWA ----
+  const androidBtn = document.createElement('button');
+  androidBtn.id = 'pbAndroid';
+  androidBtn.type = 'button';
+  androidBtn.setAttribute('aria-label', 'Switch Android screen');
+  androidBtn.title = 'Switch Android screen';
+  androidBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
+  const androidSheet = document.createElement('dialog');
+  androidSheet.id = 'pbAndroidSheet';
+  androidSheet.innerHTML = `<header><h2>Android screen</h2><button aria-label="Close" class="close">×</button></header>
+    <div class="pb-android-step"><button type="button" data-step="prev">‹ Prev screen</button><button type="button" data-step="next">Next screen ›</button></div>
+    <div class="pb-android-pages"></div>
+    <p class="pb-android-status" role="status"></p>`;
+  document.body.append(androidBtn, androidSheet);
+
+  const aPages = androidSheet.querySelector('.pb-android-pages');
+  const aStatus = androidSheet.querySelector('.pb-android-status');
+  let aGen = 0, aCurrentId = null;
+  const paintAndroidCurrent = () => {
+    for (const b of aPages.querySelectorAll('button[data-page]')) {
+      b.setAttribute('aria-current', String(b.dataset.page === aCurrentId));
+    }
+  };
+  const switchAndroid = async (params, label) => {
+    const mine = ++aGen;
+    aStatus.textContent = 'Switching Android to ' + label + '…';
+    try {
+      const r = await fetch(api + '/browser/android-page?' + new URLSearchParams(params), {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { ...headers },
+      });
+      const data = await r.json().catch(() => ({}));
+      if (mine !== aGen) return;
+      if (!r.ok) throw new Error(data.error || (r.status === 401 ? 'Pair this browser again.' : 'Could not switch Android screen.'));
+      if (params.page) { aCurrentId = params.page; paintAndroidCurrent(); }
+      aStatus.textContent = 'Android switched to ' + label + '.';
+    } catch (e) {
+      if (mine === aGen) aStatus.textContent = e.message || 'Could not switch Android screen.';
+    }
+  };
+  for (const b of androidSheet.querySelectorAll('[data-step]')) {
+    b.onclick = () => switchAndroid({ step: b.dataset.step }, b.dataset.step === 'prev' ? 'previous screen' : 'next screen');
+  }
+  const loadAndroidPages = async () => {
+    aStatus.textContent = '';
+    if (!aPages.childElementCount) {
+      aPages.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#9fb2c7;padding:12px">Loading pages…</div>';
+    }
+    try {
+      const r = await fetch(api + '/config', { credentials: 'same-origin', cache: 'no-store', headers: { ...headers } });
+      if (!r.ok) throw new Error(r.status === 401 ? 'Pair this browser again.' : 'Could not load pages.');
+      const d = await r.json();
+      const list = (d.pages || []).filter(p => p.enabled !== false && !p.subPage);
+      aPages.replaceChildren(...list.map(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.page = p.id;
+        const iconPrefix = p.icon && !/^[a-z0-9-]+$/i.test(p.icon) ? p.icon + ' ' : '';
+        b.textContent = iconPrefix + (p.title || p.id);
+        b.onclick = () => switchAndroid({ page: p.id }, p.title || p.id);
+        return b;
+      }));
+      paintAndroidCurrent();
+    } catch (e) {
+      aStatus.textContent = e.message || 'Could not load pages.';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.style.gridColumn = '1 / -1';
+      retry.style.textAlign = 'center';
+      retry.textContent = 'Retry';
+      retry.onclick = loadAndroidPages;
+      aPages.replaceChildren(retry);
+    }
+  };
+  androidSheet.addEventListener('click', (e) => { if (e.target === androidSheet) androidSheet.close(); });
+  androidSheet.querySelector('.close').onclick = () => androidSheet.close();
+  androidBtn.onclick = () => { loadAndroidPages(); androidSheet.showModal(); };
+
+  for (const type of ['pointerdown', 'touchstart', 'click']) {
+    for (const el of [mouseBtn, mouseSheet, androidBtn, androidSheet]) el.addEventListener(type, e => e.stopPropagation());
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (mouseSheet.open) mouseSheet.close();
+      if (androidSheet.open) androidSheet.close();
+    }
+  });
 }

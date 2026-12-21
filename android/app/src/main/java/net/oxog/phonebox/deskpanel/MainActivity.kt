@@ -489,11 +489,25 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    private fun allowShowOverLockScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        }
+    }
+
     /** The agent starts the panel with agentWake=true right after the wake key and wm dismiss-keyguard it sends
      *  when the computer is back (AdbReverse.LightPanel; standby on, named phone only). That mark is the only
      *  thing that lets this app touch the keyguard: no mark, no dismissal. */
     private fun standbyNoteAgentWake(i: Intent?) {
         if (i?.getBooleanExtra("agentWake", false) != true) return
+        allowShowOverLockScreen()
         standbyAgentWakeAt = SystemClock.elapsedRealtime()
         standbyDismissKeyguard()   // the display is usually lit already, so no screen-on edge will follow
     }
@@ -533,6 +547,7 @@ class MainActivity : Activity(), SensorEventListener {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        allowShowOverLockScreen()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         decideGraphics() // before the WebView is made: it is drawn in software from its first frame
         link = AgentLink(this) { standbyHandler.post { updateStandbyMode() } }

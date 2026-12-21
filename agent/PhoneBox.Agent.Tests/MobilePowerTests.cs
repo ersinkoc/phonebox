@@ -28,7 +28,7 @@ public class MobilePowerTests
     public async Task OnlySelectedDevicesReceiveAction(string target, string expected)
     {
         var calls = new List<string>();
-        foreach (var action in new[] { "wake", "lock", "off" })
+        foreach (var action in new[] { "wake", "screen-off", "lock", "off" })
         {
             calls.Clear();
             var error = await MobilePower.Apply(action,target, () => { calls.Add("phone"); return Task.FromResult<string?>(null); },

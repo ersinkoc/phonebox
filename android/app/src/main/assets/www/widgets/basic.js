@@ -1428,19 +1428,28 @@ W.sessions = {
       const fixedAgent = opts.agent || null;
       const sessionId = opts.sessionId || null;
       let chosenAgent = fixedAgent || 'antigravity';
-      const wrap = h('div', 'agent-compose');
+      const wrap = h('div', 'agent-compose' + (opts.compact ? ' compact' : ''));
       const status = h('div', 'agent-compose-status');
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
       const ta = document.createElement('textarea');
       ta.className = 'agent-compose-input';
       ta.rows = opts.rows || 2;
       ta.dir = 'auto';
+      ta.enterKeyHint = 'send';
       ta.placeholder = opts.placeholder || 'Write or speak a prompt (English / عربي)…';
-      const voice = createVoiceControls(ta, (msg) => { status.textContent = msg; });
+      const autoGrow = () => {
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+      };
+      ta.addEventListener('input', autoGrow);
+      const voice = createVoiceControls(ta, (msg) => { status.textContent = msg; autoGrow(); });
       const sendBtn = h('button', 'agent-compose-send', opts.sendLabel || 'Send');
       sendBtn.type = 'button';
       if (!fixedAgent) {
         const tabs = h('div', 'agent-compose-agents', [
           ['antigravity', 'Antigravity'],
+          ['codex', 'Codex'],
           ['claude', 'Claude'],
         ].map(([id, label]) => {
           const b = h('button', 'agent-pill', label);
@@ -1456,22 +1465,31 @@ W.sessions = {
         }));
         wrap.append(tabs);
       }
+      const agentName = (ag) => ag === 'claude' ? 'Claude' : ag === 'codex' ? 'Codex' : 'Antigravity';
       const row = h('div', 'agent-compose-row', voice.el, sendBtn);
       wrap.append(ta, row, status);
       const doSend = async () => {
         const text = ta.value.trim();
-        if (!text) { status.textContent = 'Enter or speak a prompt first.'; ta.focus(); return; }
+        status.classList.remove('err');
+        if (!text) { status.textContent = 'Enter or speak a message first.'; status.classList.add('err'); ta.focus(); return; }
         voice.stop();
         sendBtn.disabled = true;
-        status.textContent = 'Sending to ' + (chosenAgent === 'claude' ? 'Claude' : 'Antigravity') + '…';
+        status.textContent = 'Sending to ' + agentName(chosenAgent) + '…';
+        if (opts.onSending) opts.onSending(text, chosenAgent);
         try {
           const res = await sendAgentPrompt({ agent: chosenAgent, prompt: text, sessionId });
           ta.value = '';
-          status.textContent = chosenAgent === 'claude' ? 'Sent to Claude.' : 'Started! Opening live progress…';
-          toast(chosenAgent === 'claude' ? 'Prompt sent to Claude' : 'Prompt sent to Antigravity', 'ok');
-          if (opts.onSent) opts.onSent(res, chosenAgent);
+          autoGrow();
+          status.textContent = sessionId
+            ? 'Sent to ' + agentName(chosenAgent) + '.'
+            : 'Started in ' + agentName(chosenAgent) + '!';
+          if (opts.compact) setTimeout(() => { if (status.textContent.startsWith('Sent to ')) status.textContent = ''; }, 2500);
+          toast('Sent to ' + agentName(chosenAgent), 'ok');
+          if (opts.onSent) opts.onSent(res, chosenAgent, text);
         } catch (e) {
           status.textContent = e.message || 'Failed to send prompt.';
+          status.classList.add('err');
+          if (opts.onError) opts.onError(e);
         } finally {
           sendBtn.disabled = false;
         }
@@ -1484,11 +1502,18 @@ W.sessions = {
       return { el: wrap, stop: voice.stop, focus: () => ta.focus() };
     };
     const inlineComposer = buildComposer({
-      onSent: (res, ag) => {
+      onSent: (res, ag, text) => {
         inlineWrap.hidden = true;
         composeBtn.setAttribute('aria-expanded', 'false');
-        if (ag === 'antigravity' && res.id) {
-          openDetails({ id: res.id, tool: 'antigravity', project: 'Antigravity', title: 'New Antigravity chat', status: 'busy', since: Date.now() });
+        if (res?.id && (ag === 'antigravity' || ag === 'codex')) {
+          openDetails({
+            id: res.id,
+            tool: ag,
+            project: ag === 'codex' ? 'Codex' : 'Antigravity',
+            title: text.length > 60 ? text.slice(0, 60) + '…' : text,
+            status: 'busy',
+            since: Date.now(),
+          });
         }
       },
     });
@@ -1529,7 +1554,10 @@ W.sessions = {
       for (const b of wbFilter.children) b.setAttribute('aria-pressed', String(b.dataset.edition === edition));
     };
     paintEditions();
-    box.append(head, inlineWrap, wbFilter, list);
+    const listView = h('div', 'sess-list-view', head, inlineWrap, wbFilter, list);
+    const detailView = h('div', 'sess-detail-view');
+    detailView.hidden = true;
+    box.append(listView, detailView);
     box.style.setProperty('--c', '#d97757');
 
     // WorkBuddy history fold-out: the time the user was away. Lives on its own path, keeps its own store,
@@ -1545,7 +1573,7 @@ W.sessions = {
     const histBody = h('div', 'wb-history-body');
     histBody.hidden = true;
     histWrap.append(histToggle, histBody);
-    if (histOn) box.append(histWrap);
+    if (histOn) listView.append(histWrap);
     let histOpen = false;
     let histLoaded = false;
     let histCursor = null;
@@ -1703,19 +1731,200 @@ W.sessions = {
     // "Show Hermes session titles" is on; without a title the folder is the label, as before.
     const titleOf = (s) => s.title || s.project || s.name;
     const folderOf = (s) => (s.title ? s.project : '');
-    // A Claude Code or Kiro chat's recent steps, last exchange and message list. The agent sends them only when "Show the
-    // conversation on the phone" is on (Settings › Claude Code, or Settings › Kiro sessions). Returns the function that
-    // stops the refresh.
-    const conversationSection = (panel, s) => {
-      const box = h('div', 'session-conv');
-      panel.append(box);
-      let data = null, expanded = false, gone = false, asked = 0, applied = 0;
-      let labels = []; // the time label of each step on screen, so they can move on without drawing everything again
+    const appendInlineRich = (el, text) => {
+      const rx = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[([^\]\n]+)\]\(((?:[^()\s]+|\([^()\s]*\))+)\)|(https?:\/\/[^\s<>()]+))/g;
+      let last = 0, m;
+      while ((m = rx.exec(text)) !== null) {
+        if (m.index > last) el.append(text.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('`')) {
+          const code = h('code', 'chat-inline-code', tok.slice(1, -1));
+          code.setAttribute('dir', 'ltr');
+          el.append(code);
+        } else if (tok.startsWith('**')) {
+          const strong = h('strong', null);
+          appendInlineRich(strong, tok.slice(2, -2));
+          el.append(strong);
+        } else if (m[2] && m[3]) {
+          const label = m[2], url = m[3];
+          if (/^https?:\/\//i.test(url)) {
+            const a = h('a', 'chat-link', label);
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            el.append(a);
+          } else {
+            const chip = h('span', 'chat-file-chip', label);
+            chip.setAttribute('dir', 'ltr');
+            el.append(chip);
+          }
+        } else if (m[4]) {
+          const a = h('a', 'chat-link', m[4]);
+          a.href = m[4];
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.setAttribute('dir', 'ltr');
+          el.append(a);
+        }
+        last = rx.lastIndex;
+      }
+      if (last < text.length) el.append(text.slice(last));
+    };
+    const renderReadableBody = (raw) => {
+      const clean = String(raw || '')
+        .replace(/<(?:ADDITIONAL_METADATA|USER_SETTINGS_CHANGE|environment_context|SYSTEM_MESSAGE)\b[^>]*>[\s\S]*?<\/(?:ADDITIONAL_METADATA|USER_SETTINGS_CHANGE|environment_context|SYSTEM_MESSAGE)>/gi, '')
+        .trim();
+      const wrap = h('div', 'chat-bubble-body');
+      if (!clean) return wrap;
+      // Split fenced code blocks, including an unclosed trailing fence while streaming
+      const fenceRx = /```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g;
+      let pos = 0, fm;
+      const segments = [];
+      while ((fm = fenceRx.exec(clean)) !== null) {
+        if (fm.index > pos) segments.push({ type: 'prose', text: clean.slice(pos, fm.index) });
+        segments.push({ type: 'code', lang: (fm[1] || '').trim(), text: fm[2].replace(/\n$/, '') });
+        pos = fenceRx.lastIndex;
+      }
+      if (pos < clean.length) segments.push({ type: 'prose', text: clean.slice(pos) });
+
+      for (const seg of segments) {
+        if (seg.type === 'code') {
+          if (seg.text) {
+            const pre = h('pre', 'chat-code-block', h('code', null, seg.text));
+            pre.setAttribute('dir', 'ltr');
+            wrap.append(pre);
+          }
+          continue;
+        }
+        if (!seg.text.trim()) continue;
+        const lines = seg.text.split('\n');
+        let listEl = null, listTag = null, paraLines = [], quoteLines = [], tableRows = [];
+        const flushPara = () => {
+          if (!paraLines.length) return;
+          const p = h('p', 'chat-p');
+          p.setAttribute('dir', 'auto');
+          appendInlineRich(p, paraLines.join('\n'));
+          wrap.append(p);
+          paraLines = [];
+        };
+        const flushList = () => {
+          if (listEl) { wrap.append(listEl); listEl = null; listTag = null; }
+        };
+        const flushQuote = () => {
+          if (!quoteLines.length) return;
+          const bq = h('blockquote', 'chat-quote');
+          bq.setAttribute('dir', 'auto');
+          appendInlineRich(bq, quoteLines.join('\n'));
+          wrap.append(bq);
+          quoteLines = [];
+        };
+        const flushTable = () => {
+          if (!tableRows.length) return;
+          const table = document.createElement('table');
+          table.className = 'chat-table';
+          tableRows.forEach((cells, idx) => {
+            const tr = document.createElement('tr');
+            const tag = idx === 0 ? 'th' : 'td';
+            for (const c of cells) {
+              const cell = document.createElement(tag);
+              cell.setAttribute('dir', 'auto');
+              appendInlineRich(cell, c);
+              tr.append(cell);
+            }
+            table.append(tr);
+          });
+          wrap.append(h('div', 'chat-table-wrap', table));
+          tableRows = [];
+        };
+        const flushAll = () => { flushPara(); flushList(); flushQuote(); flushTable(); };
+        for (const line of lines) {
+          const tLine = line.trim();
+          if (!tLine) { flushAll(); continue; }
+          if (/^[-*_]{3,}$/.test(tLine)) { flushAll(); wrap.append(h('hr', 'chat-hr')); continue; }
+          if (tLine.startsWith('|') && tLine.endsWith('|') && tLine.length > 2) {
+            flushPara(); flushList(); flushQuote();
+            const cells = tLine.slice(1, -1).split('|').map((c) => c.trim());
+            if (!cells.every((c) => /^:?-{2,}:?$/.test(c))) tableRows.push(cells);
+            continue;
+          }
+          flushTable();
+          if (tLine.startsWith('> ')) {
+            flushPara(); flushList();
+            quoteLines.push(tLine.slice(2));
+            continue;
+          }
+          flushQuote();
+          const headMatch = tLine.match(/^(#{1,6})\s+(.+)$/);
+          if (headMatch) {
+            flushPara(); flushList();
+            const hd = h('div', 'chat-h');
+            hd.setAttribute('dir', 'auto');
+            appendInlineRich(hd, headMatch[2]);
+            wrap.append(hd);
+            continue;
+          }
+          const ulMatch = tLine.match(/^[-*•]\s+(.+)$/);
+          if (ulMatch) {
+            flushPara();
+            if (listTag !== 'ul') { flushList(); listEl = h('ul', 'chat-list'); listEl.setAttribute('dir', 'auto'); listTag = 'ul'; }
+            const li = document.createElement('li');
+            li.setAttribute('dir', 'auto');
+            appendInlineRich(li, ulMatch[1]);
+            listEl.append(li);
+            continue;
+          }
+          const olMatch = tLine.match(/^\d+[.)]\s+(.+)$/);
+          if (olMatch) {
+            flushPara();
+            if (listTag !== 'ol') { flushList(); listEl = h('ol', 'chat-list'); listEl.setAttribute('dir', 'auto'); listTag = 'ol'; }
+            const li = document.createElement('li');
+            li.setAttribute('dir', 'auto');
+            appendInlineRich(li, olMatch[1]);
+            listEl.append(li);
+            continue;
+          }
+          flushList();
+          paraLines.push(line);
+        }
+        flushAll();
+      }
+      return wrap;
+    };
+    const humanStepTool = (n) => {
+      if (!n) return 'Step';
+      if (n.startsWith('mcp__')) return n.slice(5).replace(/__/g, ' › ');
+      const map = {
+        run_command: 'Run command', read_file: 'Read file', view_file: 'View file',
+        edit_file: 'Edit file', replace_file_content: 'Edit file', multi_replace_file_content: 'Edit file',
+        write_file: 'Write file', write_to_file: 'Write file', list_dir: 'List folder',
+        grep_search: 'Search code', find_by_name: 'Find files', search_web: 'Web search',
+        invoke_subagent: 'Subagent', command_status: 'Command status', send_command_input: 'Terminal input',
+      };
+      return map[n] || n.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    };
+    const formatMsgTime = (at) => {
+      if (!at) return '';
+      try {
+        return new Date(at).toLocaleTimeString(LOCALE || [], { hour: 'numeric', minute: '2-digit' });
+      } catch (_) { return ''; }
+    };
+    // Live inline conversation feed + compact steps strip, expanded by default on the page.
+    const conversationSection = (container, s) => {
+      const box = h('div', 'sess-chat-body');
+      const stepsBox = h('div', 'sess-chat-steps');
+      stepsBox.hidden = true;
+      const feed = h('div', 'sess-chat-feed');
+      const jumpBtn = h('button', 'chat-jump-latest', '↓ ' + tp('Latest'));
+      jumpBtn.type = 'button';
+      jumpBtn.hidden = true;
+      box.append(stepsBox, feed, jumpBtn);
+      container.append(box);
+      let data = null, stepsOpen = false, gone = false, asked = 0, applied = 0;
+      let optimistic = [], lastFeedKey = '';
+      let labels = [];
       const stepAge = (st) => (st.running ? (st.at ? 'running ' + shortDur(Date.now() - st.at) : 'running') : st.at ? ageText(st.at) : '');
       const refreshLabels = () => { for (const [el, st] of labels) el.textContent = stepAge(st); };
-      const toolName = (n) => n.startsWith('mcp__') ? n.slice(5).replace(/__/g, ' › ') : n;
-      const clip = (text, n) => text.length > n ? text.slice(0, n) + '…' : text;
-      const assistantLabel = () => s.tool === 'antigravity' ? 'Antigravity' : s.tool === 'kiro' ? 'Kiro' : s.tool === 'opencode' ? 'OpenCode' : 'Claude';
+      const assistantLabel = () => s.tool === 'antigravity' ? 'Antigravity' : s.tool === 'codex' ? 'Codex' : s.tool === 'kiro' ? 'Kiro' : s.tool === 'opencode' ? 'OpenCode' : 'Claude';
       const offNote = () => s.tool === 'antigravity'
         ? tp('Enable Antigravity sessions in Settings to view conversations.')
         : s.tool === 'kiro'
@@ -1723,73 +1932,129 @@ W.sessions = {
         : s.tool === 'opencode'
           ? tp('The conversation is off. Turn it on in Settings › General › OpenCode › Show the conversation on the phone.')
           : tp('The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.');
-      const message = (m, full) => {
-        const body = h('div', full ? 'conv-text' : 'conv-text clamp', full ? m.text : clip(m.text, 500));
-        body.setAttribute('dir', 'auto');
-        return h('div', 'conv-msg ' + m.role,
-          h('span', 'conv-who', m.role === 'user' ? tp('You') : assistantLabel()),
-          body);
+      const nearBottom = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight < 36;
+      const bubble = (m) => {
+        const who = m.role === 'user' ? tp('You') : assistantLabel();
+        const time = m.pending ? tp('Sending…') : formatMsgTime(m.at);
+        const head = h('div', 'chat-bubble-head', h('span', 'chat-bubble-who', who), time ? h('span', 'chat-bubble-time', time) : null);
+        return h('article', 'chat-bubble ' + m.role + (m.pending ? ' pending' : ''), head, renderReadableBody(m.text));
       };
-      const render = () => {
-        const prevList = box.querySelector('.conv-list');
-        // a list read to its end follows the chat as new messages come in; one scrolled back stays where it is (#460)
-        const atEnd = !prevList || prevList.scrollHeight - prevList.scrollTop - prevList.clientHeight < 24;
-        const top = prevList && !atEnd ? prevList.scrollTop : null;
+      const renderSteps = (steps) => {
         labels = [];
-        if (!data.enabled) {
-          box.replaceChildren(h('p', 'session-note', offNote()));
-          return;
-        }
-        if (data.unavailable) {
-          box.replaceChildren(h('p', 'session-note', tp('Could not read the conversation.')));
-          return;
-        }
-        const messages = data.messages || [], steps = data.steps || [];
-        const kids = [];
-        if (steps.length) {
-          kids.push(h('div', 'conv-h', tp('Recent steps')));
-          for (const st of [...steps].reverse().slice(0, 6)) {
-            const age = h('span', 'cs-a', stepAge(st));
-            labels.push([age, st]);
-            kids.push(h('div', 'conv-step' + (st.running ? ' on' : ''), h('span', 'cs-t', toolName(st.tool)), h('span', 'cs-d', st.detail || ''), age));
+        if (!steps.length) { stepsBox.hidden = true; stepsBox.replaceChildren(); return; }
+        stepsBox.hidden = false;
+        const rev = [...steps].reverse().slice(0, 6);
+        const latest = rev[0];
+        const age = h('span', 'cs-a', stepAge(latest));
+        labels.push([age, latest]);
+        const summary = h('button', 'sess-steps-toggle' + (latest.running ? ' on' : ''),
+          h('span', 'step-pulse'),
+          h('span', 'cs-t', humanStepTool(latest.tool)),
+          h('span', 'cs-d', latest.detail || ''),
+          age,
+          rev.length > 1 ? h('span', 'cs-more', stepsOpen ? '▴' : `+${rev.length - 1}`) : null);
+        summary.type = 'button';
+        summary.addEventListener('click', () => {
+          if (rev.length <= 1) return;
+          haptic();
+          stepsOpen = !stepsOpen;
+          renderSteps(steps);
+        });
+        const kids = [summary];
+        if (stepsOpen && rev.length > 1) {
+          const drawer = h('div', 'sess-steps-drawer');
+          for (const st of rev.slice(1)) {
+            const stAge = h('span', 'cs-a', stepAge(st));
+            labels.push([stAge, st]);
+            drawer.append(h('div', 'conv-step' + (st.running ? ' on' : ''),
+              h('span', 'cs-t', humanStepTool(st.tool)), h('span', 'cs-d', st.detail || ''), stAge));
           }
+          kids.push(drawer);
         }
-        if (!messages.length) kids.push(h('p', 'session-note', tp('No messages yet.')));
-        else if (expanded) {
-          kids.push(h('div', 'conv-h', tp('Conversation')), h('div', 'conv-list', messages.map((m) => message(m, true))));
-        } else {
-          const lastOf = (role) => [...messages].reverse().find((m) => m.role === role);
-          kids.push(h('div', 'conv-h', tp('Last exchange')));
-          for (const m of [lastOf('user'), lastOf('assistant')]) if (m) kids.push(message(m, false));
-        }
-        if (messages.length) {
-          const toggle = h('button', 'conv-toggle', expanded ? tp('Hide the conversation') : tpv('Show the conversation ({n})', { n: messages.length }));
-          toggle.type = 'button';
-          toggle.addEventListener('click', () => { haptic(); expanded = !expanded; render(); });
-          kids.push(toggle);
-        }
-        box.replaceChildren(...kids);
-        const list = box.querySelector('.conv-list');
-        if (list) list.scrollTop = top ?? list.scrollHeight; // a new view starts at the newest message, and keeps up with it
+        stepsBox.replaceChildren(...kids);
       };
-      const load = async () => {
+      const render = (forceBottom = false) => {
+        const atEnd = forceBottom || !feed.childElementCount || nearBottom();
+        const prevTop = feed.scrollTop;
+        if (data && !data.enabled) {
+          stepsBox.hidden = true;
+          feed.replaceChildren(h('p', 'chat-empty', offNote()));
+          return;
+        }
+        if (data?.unavailable) {
+          stepsBox.hidden = true;
+          feed.replaceChildren(h('p', 'chat-empty', tp('Could not read the conversation.')));
+          return;
+        }
+        const rawMessages = data?.messages || [];
+        const steps = data?.steps || [];
+        renderSteps(steps);
+        const userCount = rawMessages.filter((m) => m.role === 'user').length;
+        // Drop optimistic messages only once a new user message arrives after send time
+        if (optimistic.length) {
+          optimistic = optimistic.filter((o) => userCount <= o.baseUserCount);
+        }
+        const combined = [...rawMessages, ...optimistic];
+        const liveSession = (D.work?.sessions || []).find((x) => x.id === s.id);
+        const working = (liveSession?.status || s.status) === 'busy';
+        const feedKey = JSON.stringify({ c: combined, w: working, e: !!data });
+        if (feedKey === lastFeedKey && !forceBottom) return;
+        lastFeedKey = feedKey;
+        if (!combined.length) {
+          feed.replaceChildren(h('p', 'chat-empty', data ? tp('No messages yet. Say hello below!') : tp('Loading conversation…')));
+        } else {
+          const nodes = combined.map(bubble);
+          if (working) nodes.push(h('div', 'chat-working', assistantLabel() + ' is working…'));
+          feed.replaceChildren(...nodes);
+        }
+        if (atEnd) {
+          feed.scrollTop = feed.scrollHeight;
+          jumpBtn.hidden = true;
+        } else {
+          feed.scrollTop = prevTop;
+          jumpBtn.hidden = false;
+        }
+      };
+      feed.addEventListener('scroll', () => { if (nearBottom()) jumpBtn.hidden = true; });
+      jumpBtn.addEventListener('click', () => { feed.scrollTop = feed.scrollHeight; jumpBtn.hidden = true; });
+      for (const ev of ['touchstart', 'touchmove']) feed.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+      const load = async (forceBottom = false) => {
         const mine = ++asked;
         try {
           const d = await api('/work/conversation?id=' + encodeURIComponent(s.id), 'GET', 5000);
-          // A slower earlier request can finish after a newer one: its answer is older, and must not replace it (for
-          // example a "turned off" answer that has already been shown).
           if (gone || mine < applied) return;
           applied = mine;
-          // the messages are drawn again only when they changed, to keep the scroll position and the focus; the ages
-          // of the steps move on with the clock either way
-          if (JSON.stringify(d) !== JSON.stringify(data)) { data = d; render(); } else refreshLabels();
+          if (JSON.stringify(d) !== JSON.stringify(data)) { data = d; render(forceBottom); } else refreshLabels();
         } catch (_) {
-          if (!gone && !data) box.replaceChildren(h('p', 'session-note', tp('Could not read the conversation.')));
+          if (!gone && !data) {
+            const retry = h('button', 'shortcut-add-btn', tp('Retry'));
+            retry.type = 'button';
+            retry.addEventListener('click', () => load(true));
+            feed.replaceChildren(h('div', 'chat-empty', h('p', null, tp('Could not read the conversation.')), retry));
+          }
         }
       };
-      load();
-      const timer = setInterval(load, 3000);
-      return () => { gone = true; clearInterval(timer); };
+      render(true);
+      load(true);
+      const timer = setInterval(() => load(false), 2000);
+      return {
+        stop: () => { gone = true; clearInterval(timer); },
+        addOptimistic: (text) => {
+          const baseUserCount = (data?.messages || []).filter((m) => m.role === 'user').length;
+          optimistic.push({ role: 'user', text, at: Date.now(), pending: true, baseUserCount });
+          render(true);
+        },
+        markSent: () => {
+          for (const m of optimistic) m.pending = false;
+          render(true);
+          setTimeout(() => load(true), 600);
+          setTimeout(() => load(false), 1800);
+        },
+        dropOptimistic: () => {
+          optimistic.pop();
+          render(false);
+        },
+      };
     };
     // WorkBuddy's setup check: three lines — the hook, the approval switch and the heartbeat's
     // age. All of them come from the agent's own "work" frame (D.work.workbuddy: booleans the
@@ -1903,87 +2168,148 @@ W.sessions = {
     const openDetails = (s) => {
       haptic();
       if (openDetail) { const prev = openDetail; openDetail = null; prev.dismiss(); }
-      const backdrop = h('div', 'session-backdrop');
-      const panel = h('div', 'session-panel');
-      panel.setAttribute('role', 'dialog');
-      panel.setAttribute('aria-modal', 'true');
-      const title = h('h2', null, titleOf(s));
-      const close = h('button', 'session-close', icon('x'));
-      close.setAttribute('aria-label', tp('Close session details'));
-      let stopConversation = () => {};
-      let stopUsage = () => {}; // the usage block's frame follower, stopped with the panel
+      let convHandle = null;
+      let stopUsage = () => {};
       let stopVoice = () => {};
       const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
-      const dismiss = () => { stopConversation(); stopUsage(); stopVoice(); backdrop.remove(); document.removeEventListener('keydown', onKey); if (openDetail && openDetail.dismiss === dismiss) openDetail = null; };
-      close.addEventListener('click', dismiss);
-      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
-      panel.append(h('div', 'session-panel-head', h('span', null, toolIcon(s.tool) + ' ' + toolTitle(s.tool)), close), title);
-      const rows = [
-        ['Folder', folderOf(s) || null],
-        ['Status', statusText(s)],
-        ['Started', s.startedAt ? ageText(s.startedAt) : null],
-        ['Last activity', s.since ? ageText(s.since) : null],
-        ['Current turn', s.status === 'busy' && s.turnStartedAt ? shortDur(Date.now() - s.turnStartedAt) : null],
-        ['Model', s.model], ['Reasoning', s.effort],
-        ['Session tokens', s.totalTokens != null ? tokens(s.totalTokens) : null],
-        ['Input / output', s.inputTokens != null || s.outputTokens != null ? `${tokens(s.inputTokens)} / ${tokens(s.outputTokens)}` : null],
-        ['Cached input', s.cachedInputTokens != null ? tokens(s.cachedInputTokens) : null],
-        ['Reasoning output', s.reasoningTokens != null ? tokens(s.reasoningTokens) : null],
-        ['Last input / context window', s.lastInputTokens != null && s.contextWindow ? `${tokens(s.lastInputTokens)} / ${tokens(s.contextWindow)}` : null],
-        // Pi (and friends) without a known context window: the current context size on its own
-        ['Context', s.lastInputTokens != null && s.contextWindow == null ? tokens(s.lastInputTokens) : null],
-        // Vibe reports the context window without a last-input figure
-        ['Context window', s.lastInputTokens == null && s.contextWindow != null ? tokens(s.contextWindow) : null],
-        // Kiro bills in credits and reports how full its context is as a share, not in tokens
-        ['Session credits', s.credits != null ? (Math.round(s.credits * 100) / 100).toString() : null],
-        ['Context used', s.contextPercent != null ? Math.round(s.contextPercent) + '%' : null],
-        ['Recent tool', s.lastTool],
-      ];
-      // a small label over each value, four to a row: the facts take one line instead of four
-      panel.append(h('div', 'session-grid', rows.filter(([, value]) => value != null)
-        .map(([label, value]) => h('div', 'session-cell', h('span', null, tp(label)), h('strong', null, value)))));
-      if (s.tool === 'codex' || s.tool === 'grok' || s.tool === 'vibe' || (s.tool === 'antigravity' && s.totalTokens != null) || ((s.tool === 'pi' || s.tool === 'gentle-shell' || s.tool === 'hermes') && s.totalTokens != null)) panel.append(h('p', 'session-note', tp('Token totals are for this local session, not your account allowance.')));
+      const dismiss = () => {
+        convHandle?.stop?.();
+        stopUsage();
+        stopVoice();
+        document.removeEventListener('keydown', onKey);
+        box.classList.remove('in-detail', 'chat-expanded');
+        detailView.hidden = true;
+        detailView.replaceChildren();
+        listView.hidden = false;
+        if (openDetail && openDetail.dismiss === dismiss) openDetail = null;
+      };
+
+      const backBtn = h('button', 'sess-chat-back', '←');
+      backBtn.type = 'button';
+      backBtn.setAttribute('aria-label', tp('Back to sessions'));
+      backBtn.addEventListener('click', () => { haptic(); dismiss(); });
+
+      const statusDot = h('span', 'sess-chat-dot ' + (s.status || 'idle'));
+      const titleEl = h('div', 'sess-chat-title', titleOf(s));
+      const subText = (cur) => [toolIcon(cur.tool) + ' ' + toolTitle(cur.tool), statusText(cur), folderOf(cur), cur.model].filter(Boolean).join(' · ');
+      const subEl = h('div', 'sess-chat-sub', subText(s));
+      const headMain = h('div', 'sess-chat-head-main', titleEl, subEl);
+
+      const expandBtn = h('button', 'sess-chat-icon-btn', '⤢');
+      expandBtn.type = 'button';
+      expandBtn.setAttribute('aria-label', 'Expand chat on page');
+      expandBtn.setAttribute('aria-pressed', 'false');
+      expandBtn.addEventListener('click', () => {
+        haptic();
+        const expanded = box.classList.toggle('chat-expanded');
+        expandBtn.setAttribute('aria-pressed', String(expanded));
+        expandBtn.textContent = expanded ? '⤡' : '⤢';
+      });
+
+      const infoDrawer = h('div', 'sess-chat-info');
+      infoDrawer.hidden = true;
+      const infoBtn = h('button', 'sess-chat-icon-btn', 'ⓘ');
+      infoBtn.type = 'button';
+      infoBtn.setAttribute('aria-label', tp('Session details'));
+      infoBtn.setAttribute('aria-expanded', 'false');
+      infoBtn.addEventListener('click', () => {
+        haptic();
+        infoDrawer.hidden = !infoDrawer.hidden;
+        infoBtn.setAttribute('aria-expanded', String(!infoDrawer.hidden));
+      });
+
+      const header = h('div', 'sess-chat-head', backBtn, statusDot, headMain, expandBtn, infoBtn);
+
+      const fillInfo = (cur) => {
+        const rows = [
+          ['Folder', folderOf(cur) || null],
+          ['Status', statusText(cur)],
+          ['Started', cur.startedAt ? ageText(cur.startedAt) : null],
+          ['Last activity', cur.since ? ageText(cur.since) : null],
+          ['Current turn', cur.status === 'busy' && cur.turnStartedAt ? shortDur(Date.now() - cur.turnStartedAt) : null],
+          ['Model', cur.model], ['Reasoning', cur.effort],
+          ['Session tokens', cur.totalTokens != null ? tokens(cur.totalTokens) : null],
+          ['Input / output', cur.inputTokens != null || cur.outputTokens != null ? `${tokens(cur.inputTokens)} / ${tokens(cur.outputTokens)}` : null],
+          ['Cached input', cur.cachedInputTokens != null ? tokens(cur.cachedInputTokens) : null],
+          ['Reasoning output', cur.reasoningTokens != null ? tokens(cur.reasoningTokens) : null],
+          ['Last input / context window', cur.lastInputTokens != null && cur.contextWindow ? `${tokens(cur.lastInputTokens)} / ${tokens(cur.contextWindow)}` : null],
+          ['Context', cur.lastInputTokens != null && cur.contextWindow == null ? tokens(cur.lastInputTokens) : null],
+          ['Context window', cur.lastInputTokens == null && cur.contextWindow != null ? tokens(cur.contextWindow) : null],
+          ['Session credits', cur.credits != null ? (Math.round(cur.credits * 100) / 100).toString() : null],
+          ['Context used', cur.contextPercent != null ? Math.round(cur.contextPercent) + '%' : null],
+          ['Recent tool', cur.lastTool],
+        ];
+        const parts = [h('div', 'session-grid', rows.filter(([, value]) => value != null)
+          .map(([label, value]) => h('div', 'session-cell', h('span', null, tp(label)), h('strong', null, value))))];
+        if (cur.tool === 'codex' || cur.tool === 'grok' || cur.tool === 'vibe' || (cur.tool === 'antigravity' && cur.totalTokens != null) || ((cur.tool === 'pi' || cur.tool === 'gentle-shell' || cur.tool === 'hermes') && cur.totalTokens != null)) {
+          parts.push(h('p', 'session-note', tp('Token totals are for this local session, not your account allowance.')));
+        }
+        if (cur.tool === 'kiro' && cur.credits != null) {
+          parts.push(h('p', 'session-note', tp('Credits are for this session; the plan\'s usage is on the AI quotas widget.')));
+        }
+        infoDrawer.replaceChildren(...parts);
+      };
+      fillInfo(s);
+
+      detailView.replaceChildren(header, infoDrawer);
+
       if (s.tool === 'workbuddy') {
-        stopConversation = workbuddyCheck(panel, s);
-        // this task's own usage under the check card, fetched from that task's transcript
-        stopUsage = workbuddyUsage(panel, s);
+        const wbStop = workbuddyCheck(detailView, s);
+        convHandle = { stop: wbStop };
+        stopUsage = workbuddyUsage(detailView, s);
       }
-      // WorkBuddy step list: each step's name and status, shown when titles are shared
       const prog = D.work?.progress?.[s.id];
       if (prog && prog.steps && prog.steps.length > 0) {
-        panel.append(h('div', 'session-section', tp('Steps')));
-        const list = h('div', 'session-steps');
+        const stepsSec = h('div', 'sess-wb-steps', h('div', 'session-section', tp('Steps')));
+        const sList = h('div', 'session-steps');
         for (const step of prog.steps) {
           const mark = step.status === 'completed' ? '✓' : step.status === 'in_progress' ? '◌' : '○';
-          const cls = 'step-row step-' + step.status;
-          const sub = step.subject || '—';
-          list.append(h('div', cls, h('span', 'step-mark', mark), h('span', 'step-subject', sub)));
+          sList.append(h('div', 'step-row step-' + step.status, h('span', 'step-mark', mark), h('span', 'step-subject', step.subject || '—')));
         }
-        panel.append(list);
+        stepsSec.append(sList);
+        detailView.append(stepsSec);
       }
-      if (s.tool === 'kiro' && s.credits != null) panel.append(h('p', 'session-note', tp('Credits are for this session; the plan\'s usage is on the AI quotas widget.')));
-      if (s.tool === 'claude' || s.tool === 'kiro' || s.tool === 'opencode' || s.tool === 'antigravity') stopConversation = conversationSection(panel, s);
-      if (s.tool === 'claude' || s.tool === 'antigravity') {
+
+      if (s.tool === 'claude' || s.tool === 'kiro' || s.tool === 'opencode' || s.tool === 'antigravity' || s.tool === 'codex') {
+        convHandle = conversationSection(detailView, s);
+      } else if (s.tool !== 'workbuddy') {
+        infoDrawer.hidden = false;
+        infoBtn.setAttribute('aria-expanded', 'true');
+      }
+
+      if (s.tool === 'claude' || s.tool === 'antigravity' || s.tool === 'codex') {
+        const label = s.tool === 'codex' ? 'Codex' : s.tool === 'claude' ? 'Claude' : 'Antigravity';
         const replyComp = buildComposer({
           agent: s.tool,
-          sessionId: s.tool === 'claude' ? s.id : null,
-          rows: 2,
-          placeholder: s.tool === 'claude' ? 'Send follow-up to Claude (EN / عربي)…' : 'Start a new Antigravity prompt (EN / عربي)…',
-          sendLabel: s.tool === 'claude' ? 'Send' : 'New chat',
-          onSent: (res, ag) => {
-            if (ag === 'antigravity' && res.id) {
-              openDetails({ id: res.id, tool: 'antigravity', project: 'Antigravity', title: 'New Antigravity chat', status: 'busy', since: Date.now() });
-            }
-          },
+          sessionId: s.id,
+          compact: true,
+          rows: 1,
+          placeholder: `Message ${label} in this chat (EN / عربي)…`,
+          sendLabel: 'Send',
+          onSending: (text) => convHandle?.addOptimistic?.(text),
+          onSent: () => convHandle?.markSent?.(),
+          onError: () => convHandle?.dropOptimistic?.(),
         });
         stopVoice = replyComp.stop;
-        panel.append(replyComp.el);
+        detailView.append(h('div', 'sess-chat-composer', replyComp.el));
       }
-      backdrop.append(panel);
-      document.body.append(backdrop);
-      close.focus();
+
+      listView.hidden = true;
+      detailView.hidden = false;
+      box.classList.add('in-detail');
       document.addEventListener('keydown', onKey);
-      openDetail = { id: s.id, titleEl: title, hadTitle: !!s.title, dismiss };
+      openDetail = {
+        id: s.id,
+        titleEl,
+        hadTitle: !!s.title,
+        sync: (cur) => {
+          titleEl.textContent = titleOf(cur);
+          subEl.textContent = subText(cur);
+          statusDot.className = 'sess-chat-dot ' + (cur.status || 'idle');
+          fillInfo(cur);
+        },
+        dismiss,
+      };
     };
     // The edition filter's buttons repaint the list through this (#2027): the method
     // form below is not in scope where the buttons are built, so a named function
@@ -2138,7 +2464,7 @@ W.sessions = {
         if (openDetail) {
           const s = sessions.find((x) => x.id === openDetail.id);
           if (s && openDetail.hadTitle && !s.title) { const d = openDetail; openDetail = null; d.dismiss(); }
-          else if (s) { openDetail.titleEl.textContent = titleOf(s); openDetail.hadTitle = !!s.title; }
+          else if (s) { openDetail.sync?.(s); openDetail.hadTitle = !!s.title; }
         }
     };
     return { update };
@@ -2555,6 +2881,8 @@ function isPcControl(shortcut) {
   return shortcut.isControl ?? (shortcut.toggle || shortcut.cycle || legacyControls.test(shortcut.id));
 }
 
+const winAppPickerState = { open: false, query: '', scrollTop: 0 };
+
 function showShortcutDashboard(box, list) {
   const apps = list.filter(s => !isPcControl(s));
   const controls = list.filter(isPcControl);
@@ -2563,18 +2891,124 @@ function showShortcutDashboard(box, list) {
   previous.textContent = '‹'; next.textContent = '›';
   previous.setAttribute('aria-label', tp('Previous apps'));
   next.setAttribute('aria-label', tp('More apps'));
+
+  const addBtn = h('button', 'shortcut-add-btn', winAppPickerState.open ? 'Done' : '+ Add app');
+  addBtn.type = 'button';
+  addBtn.setAttribute('aria-expanded', String(winAppPickerState.open));
+  const picker = h('div', 'shortcut-winapps-picker');
+  picker.hidden = !winAppPickerState.open;
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.className = 'shortcut-winapps-search';
+  search.placeholder = 'Search installed Windows apps…';
+  search.setAttribute('aria-label', 'Search installed Windows apps');
+  search.value = winAppPickerState.query;
+  const pickerList = h('div', 'shortcut-winapps-list');
+  const pickerStatus = h('div', 'shortcut-winapps-status');
+  picker.append(search, pickerStatus, pickerList);
+  for (const ev of ['pointerdown', 'touchstart', 'click']) picker.addEventListener(ev, (e) => e.stopPropagation());
+
+  let winApps = null;
+  let loadingApps = false;
+  const renderPicker = () => {
+    winAppPickerState.query = search.value;
+    const q = search.value.trim().toLowerCase();
+    const items = (winApps || []).filter(a => !q || a.name.toLowerCase().includes(q));
+    if (!items.length) {
+      pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', winApps ? 'No matching Windows apps.' : 'Loading Windows apps…'));
+      return;
+    }
+    const rows = items.slice(0, 80).map(app => {
+      const btn = h('button', 'shortcut-winapps-action' + (app.removable ? ' remove' : app.added ? ' added' : ''),
+        app.removable ? 'Remove' : app.added ? 'Added' : '+ Add');
+      btn.type = 'button';
+      btn.disabled = app.added && !app.removable;
+      btn.addEventListener('click', async () => {
+        haptic();
+        pickerStatus.textContent = '';
+        btn.disabled = true;
+        const op = app.removable ? 'remove' : 'add';
+        btn.textContent = op === 'add' ? 'Adding…' : 'Removing…';
+        try {
+          const r = await fetch(API + '/shortcuts/windows-apps/' + op + '?id=' + encodeURIComponent(app.id), {
+            method: 'POST', credentials: 'same-origin', cache: 'no-store',
+            headers: { ...PANEL_HEADERS },
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'Could not update shortcuts.');
+          if (op === 'add') { app.added = true; app.removable = true; toast('Added ' + app.name, 'ok'); }
+          else { app.added = false; app.removable = false; toast('Removed ' + app.name, 'ok'); }
+          renderPicker();
+        } catch (e) {
+          pickerStatus.textContent = e.message || 'Could not update shortcuts.';
+          renderPicker();
+        }
+      });
+      return h('div', 'shortcut-winapps-row', h('span', 'shortcut-winapps-name', app.name), btn);
+    });
+    if (items.length > 80) {
+      rows.push(h('div', 'shortcut-winapps-empty', `Showing 80 of ${items.length} apps — search to filter`));
+    }
+    pickerList.replaceChildren(...rows);
+    if (winAppPickerState.scrollTop) pickerList.scrollTop = winAppPickerState.scrollTop;
+  };
+  pickerList.addEventListener('scroll', () => { winAppPickerState.scrollTop = pickerList.scrollTop; }, { passive: true });
+  const loadWinApps = async () => {
+    if (loadingApps) return;
+    loadingApps = true;
+    pickerStatus.textContent = '';
+    if (!winApps) pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', 'Loading installed Windows apps…'));
+    try {
+      const d = await api('/shortcuts/windows-apps', 'GET', 8000);
+      if (!d.supported) {
+        pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', 'Windows app catalog is only available on Windows PCs.'));
+        return;
+      }
+      winApps = d.apps || [];
+      renderPicker();
+    } catch (_) {
+      pickerStatus.textContent = 'Could not load installed Windows apps.';
+      const retry = h('button', 'shortcut-add-btn', 'Retry');
+      retry.type = 'button';
+      retry.addEventListener('click', loadWinApps);
+      pickerList.replaceChildren(h('div', 'shortcut-winapps-empty', retry));
+    } finally {
+      loadingApps = false;
+    }
+  };
+  search.addEventListener('input', renderPicker);
+
   const rail = h('div', 'shortcut-apps-rail', ...apps.map(keyButton));
   rail.setAttribute('role', 'region');
   rail.setAttribute('aria-label', tp('Apps'));
-  const panels = h('div', 'shortcut-dashboard',
-    h('section', 'shortcut-shelf',
-      h('header', 'shortcut-shelf-head', h('h2', null, tp('Apps')),
-        apps.length ? h('div', 'shortcut-rail-tools', previous, next) : null),
-      apps.length ? rail : h('div', 'empty', tp('Add app shortcuts in Settings.'))),
-    h('section', 'shortcut-shelf',
-      h('header', 'shortcut-shelf-head', h('h2', null, tp('PC controls'))),
-      controls.length ? h('div', 'shortcut-action-grid', ...controls.map(keyButton))
-        : h('div', 'empty', tp('Add PC controls in Settings.'))));
+  const headTools = h('div', 'shortcut-rail-tools', addBtn, apps.length ? previous : null, apps.length ? next : null);
+  const appsShelf = h('section', 'shortcut-shelf shortcut-apps-shelf',
+    h('header', 'shortcut-shelf-head', h('h2', null, tp('Apps')), headTools),
+    picker,
+    apps.length ? rail : h('div', 'empty', tp('Add app shortcuts with + Add app.')));
+  const controlsShelf = h('section', 'shortcut-shelf shortcut-controls-shelf',
+    h('header', 'shortcut-shelf-head', h('h2', null, tp('PC controls'))),
+    controls.length ? h('div', 'shortcut-action-grid', ...controls.map(keyButton))
+      : h('div', 'empty', tp('Add PC controls in Settings.')));
+  const panels = h('div', 'shortcut-dashboard' + (winAppPickerState.open ? ' picker-open' : ''), appsShelf, controlsShelf);
+  const syncPickerLayout = () => {
+    panels.classList.toggle('picker-open', winAppPickerState.open);
+    picker.hidden = !winAppPickerState.open;
+    addBtn.setAttribute('aria-expanded', String(winAppPickerState.open));
+    addBtn.textContent = winAppPickerState.open ? 'Done' : '+ Add app';
+  };
+  addBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    haptic();
+    winAppPickerState.open = !winAppPickerState.open;
+    if (!winAppPickerState.open) { winAppPickerState.query = ''; winAppPickerState.scrollTop = 0; search.value = ''; }
+    syncPickerLayout();
+    if (winAppPickerState.open) {
+      loadWinApps();
+      if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) search.focus();
+    }
+  });
+  if (winAppPickerState.open) loadWinApps();
   box.append(panels);
   if (apps.length) {
     const syncNav = () => {
@@ -2582,7 +3016,7 @@ function showShortcutDashboard(box, list) {
       const at = Math.abs(rail.scrollLeft);
       previous.disabled = at < 2;
       next.disabled = at >= max - 2;
-      previous.parentElement.hidden = max < 2;
+      previous.hidden = next.hidden = max < 2;
     };
     const slide = (forward) => {
       const direction = getComputedStyle(rail).direction === 'rtl' ? -1 : 1;

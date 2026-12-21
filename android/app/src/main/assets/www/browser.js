@@ -49,20 +49,23 @@ function pairingScreen(api, t) {
   const form = el('form', {
     onsubmit: async (e) => {
       e.preventDefault();
+      const prevLabel = button.textContent;
       button.disabled = true;
+      button.textContent = 'Pairing…';
       status.textContent = '';
       try {
         const r = await fetch(api + '/pair/browser', {
           method: 'POST', cache: 'no-store', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-PhoneBox-Panel': '1' },
-          body: JSON.stringify({ code: code.value, name: name.value }),
+          body: JSON.stringify({ code: code.value.trim(), name: name.value.trim() }),
         });
         if (r.ok) { location.reload(); return; }
         status.textContent = t(r.status === 403 ? 'bp.wrong' : 'bp.failed');
       } catch (_) {
-        status.textContent = t('bp.failed');
+        status.textContent = t( 'bp.failed');
       }
       button.disabled = false;
+      button.textContent = prevLabel;
     },
   },
   el('label', { for: 'bpCode', text: t('bp.code') }), code,
