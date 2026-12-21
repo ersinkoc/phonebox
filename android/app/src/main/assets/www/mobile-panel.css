@@ -33,12 +33,16 @@
 #browserPair .bp-status {color:#ffadad}
 @media(orientation:portrait) {
   #pbPower {top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:38px;height:38px;background:rgba(12,16,24,.56);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-color:rgba(255,255,255,.2)}
-  #pager>.page {padding-top:max(48px,calc(env(safe-area-inset-top) + 40px));padding-bottom:max(46px,calc(env(safe-area-inset-bottom) + 36px));padding-inline:10px;gap:10px;height:100dvh}
-  #pager>.page .w {border-radius:16px}
-  #pager>.page .w-clock {padding:10px 14px}
-  #pager>.page .w-clock .clock {font-size:min(19vw,78px)}
-  #pager>.page .w-gpu {padding:10px 14px}
-  #pager>.page .w-stat {padding:10px 12px}
+  #pager>.page {padding-top:max(44px,calc(env(safe-area-inset-top) + 34px));padding-bottom:max(60px,calc(env(safe-area-inset-bottom) + 54px));padding-inline:10px;gap:8px;height:100dvh}
+  #pager>.page .w {border-radius:16px;overflow:hidden}
+  #pager>.page .w-clock {padding:6px 12px}
+  #pager>.page .w-clock .clock {font-size:min(16vw,64px);line-height:.94}
+  #pager>.page .w-media {padding:10px 12px;gap:6px}
+  #pager>.page .w-media .m-play {width:46px;height:46px}
+  #pager>.page .w-media .m-art {width:60px;height:60px}
+  #pager>.page .w-gpu {padding:8px 12px;gap:3px}
+  #pager>.page .w-gpu .gd-big {font-size:18px}
+  #pager>.page .w-stat {padding:8px 11px}
   #pager>.page .shortcut-dashboard {grid-template-rows:auto auto;align-content:center;gap:clamp(18px,5vh,44px)}
   .shortcut-dashboard .shortcut-apps-rail {grid-auto-columns:clamp(92px,30%,146px);height:clamp(112px,19vh,170px);flex:none}
   .shortcut-dashboard .shortcut-action-grid {grid-auto-rows:clamp(86px,14vh,132px);max-height:32vh;flex:none}
@@ -49,9 +53,10 @@
   #dots:not(.pagebar) {
     bottom:max(10px,env(safe-area-inset-bottom));
     padding:5px 12px;border-radius:999px;
-    background:rgba(12,16,24,.42);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    border:1px solid rgba(255,255,255,.12);
+    background:rgba(10,14,22,.62);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,.16);
+    box-shadow:0 6px 20px rgba(0,0,0,.38);
     max-width:calc(100vw - 24px);
   }
   #dots.pagebar:not(.pb-vertical) {
@@ -59,11 +64,11 @@
     max-width:calc(100vw - 20px);
     padding:5px 6px;gap:4px;
     border-radius:20px;
-    background:rgba(12,16,24,.76);
+    background:rgba(10,14,22,.82);
     backdrop-filter:blur(22px) saturate(150%);
     -webkit-backdrop-filter:blur(22px) saturate(150%);
-    border:1px solid rgba(255,255,255,.16);
-    box-shadow:0 12px 32px rgba(0,0,0,.46);
+    border:1px solid rgba(255,255,255,.18);
+    box-shadow:0 12px 32px rgba(0,0,0,.48);
     overflow-x:auto;overflow-y:hidden;justify-content:flex-start;
     scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;
   }
