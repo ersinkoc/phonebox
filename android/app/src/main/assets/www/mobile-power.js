@@ -13,7 +13,7 @@ export function installPowerMenu(api, headers) {
       <button data-device="pc">Windows PC</button><button data-device="phone">Mi MIX 2S</button><button data-device="both">Both</button>
     </div>
     <p role="status"></p>
-    <section class="actions"><button data-command="lock">Lock screen</button><button data-command="off">Shut down</button></section>
+    <section class="actions"><button data-command="wake">Open screen</button><button data-command="lock">Lock screen</button><button data-command="off">Shut down</button></section>
     <section class="verify" hidden><button class="cancel">Cancel</button><button class="execute" disabled>Confirm</button></section>`;
   document.body.append(launcher,dialog);
   const find = s => dialog.querySelector(s);
@@ -50,13 +50,21 @@ export function installPowerMenu(api, headers) {
     } finally {clearTimeout(timeout);}
   }
   for (const button of dialog.querySelectorAll('[data-command]')) button.onclick=async()=>{
-    const action=button.dataset.command, target=device, id=++generation, off=action==='off';
+    const action=button.dataset.command, target=device, id=++generation, off=action==='off', wake=action==='wake';
     for(const b of dialog.querySelectorAll('button[data-device],button[data-command]')) b.disabled=true;
-    status.textContent='Checking connection…';
+    status.textContent=wake?'Waking '+names[target]+'…':'Checking connection…';
     try {
       const {token}=await send('prepare',action,target);
       if (id!==generation || !dialog.open) return;
       if(!token) throw new Error('Pair this browser again.');
+      if (wake) {
+        busy=true;
+        try {
+          await send('confirm',action,target,token);
+          reset('Opened screen on '+names[target]+'.');
+        } finally { busy=false; }
+        return;
+      }
       pending={token,action,target}; actions.hidden=true;verify.hidden=false;
       status.textContent=(off?'Shut down ':'Lock ')+names[target]+'?'+
         (off && target!=='pc'?' The power button is broken. Plugging in may not start the phone. Scheduled startup is 7 AM.':'')+
