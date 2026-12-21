@@ -34,19 +34,21 @@ if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && /
 </script>
 <script>
 if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && window.top===window) {
+  const build=document.querySelector('meta[name="phonebox-build"]')?.content||'';
+  const qs=/^[a-f0-9]{32}$/.test(build)?('?v='+build):'';
   const css=document.createElement('link');
-  css.rel='stylesheet';css.href='mobile-panel.css';document.head.append(css);
+  css.rel='stylesheet';css.href='mobile-panel.css'+qs;document.head.append(css);
   const splash=document.createElement('div');
   splash.id='pbLaunch';splash.setAttribute('role','status');
-  splash.innerHTML='<img src="icon-180.png" alt=""><span>PhoneBox</span><i></i>';
+  splash.style.cssText='position:fixed;inset:0;z-index:2147483645;background:#0a0a0a;color:#fff;display:grid;place-content:center;justify-items:center;gap:14px;font:650 22px system-ui;letter-spacing:-.5px;transition:opacity .18s';
+  splash.innerHTML='<img src="icon-180.png'+qs+'" width="84" height="84" style="border-radius:20px" alt=""><span>PhoneBox</span><i></i>';
   document.body.append(splash);
   const start=Date.now();
+  const hide=()=>{clearInterval(poll);splash.style.opacity='0';setTimeout(()=>splash.remove(),190);};
   const poll=setInterval(()=>{
     const age=Date.now()-start;
-    if(age>6500 || (age>550 && (document.querySelector('.w-clock,.page .w,#browserPair') || window.__pbUp))){
-      clearInterval(poll);splash.style.opacity='0';setTimeout(()=>splash.remove(),280);
-    }
-  },80);
+    if(age>3500 || (age>80 && (document.querySelector('.w-clock,.page .w,#browserPair') || window.__pbUp))) hide();
+  },50);
 }
 </script>
 <!-- Pages and widgets are built by main.js and widgets/*.js from the layout designed in the agent's settings page. -->
@@ -499,25 +501,30 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
   };
-  var pending = 0;
-  for (var code in PACKS) {
-    if (code === active) continue;
-    pending++;
-    var s = document.createElement('script');
-    s.src = PACKS[code];
-    s.onload = s.onerror = function () {
-      merge();
-      if (--pending === 0) {
-        // the packs changed the dictionaries: rebuild what i18n derives from them (WorkBuddy's labels come from
-        // OpenCode's), re-apply the static texts, and only then let the boot watchdog and the tests see the merge
-        if (I.deriveStrings) I.deriveStrings();
-        I.applyDom();
-        window.__pbLocalesReady = true;
-      }
-    };
-    document.head.appendChild(s);
-  }
-  if (!pending) window.__pbLocalesReady = true;
+  var loadOtherPacks = function () {
+    var pending = 0;
+    for (var code in PACKS) {
+      if (code === active) continue;
+      pending++;
+      var s = document.createElement('script');
+      s.src = PACKS[code];
+      s.onload = s.onerror = function () {
+        merge();
+        if (--pending === 0) {
+          // the packs changed the dictionaries: rebuild what i18n derives from them (WorkBuddy's labels come from
+          // OpenCode's), re-apply the static texts, and only then let the boot watchdog and the tests see the merge
+          if (I.deriveStrings) I.deriveStrings();
+          I.applyDom();
+          window.__pbLocalesReady = true;
+        }
+      };
+      document.head.appendChild(s);
+    }
+    if (!pending) window.__pbLocalesReady = true;
+  };
+  var isPwa = location.protocol === 'https:' && location.pathname.startsWith('/panel/');
+  if (isPwa) setTimeout(loadOtherPacks, 4000);
+  else loadOtherPacks();
   delete window.__pbLocalePacks;
 }, { once: true });
 </script>

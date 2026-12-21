@@ -172,6 +172,12 @@ if (OperatingSystem.IsLinux())
     builder.Services.AddHostedService(sp => sp.GetRequiredService<ComputerNotifications>());
 }
 #endif
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes
+        .Concat(["application/javascript", "text/javascript", "application/json", "image/svg+xml"]);
+});
 builder.Services.AddSingleton<CommandRunner>();
 builder.Services.AddSingleton<ApprovalStore>();
 builder.Services.AddSingleton<CopilotApprovals>();
@@ -238,6 +244,7 @@ builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHosted
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
+app.UseResponseCompression();
 StateParts.Log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("PhoneBox.Agent.StateParts");
 
 // The first start of a version with trusted USB phones keeps the phones the agent already used, and, for a moment, those
@@ -751,14 +758,26 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =
         if (file == "index.html")
         {
             using var html = new StreamReader(AppPaths.Resource("www/index.html")!);
-            return Results.Content(html.ReadToEnd().Replace("__PHONEBOX_BUILD__", panelBuild), "text/html; charset=utf-8");
+            var body = html.ReadToEnd().Replace("__PHONEBOX_BUILD__", panelBuild);
+            body = System.Text.RegularExpressions.Regex.Replace(
+                body,
+                @"(?<prefix>\b(?:src|href)=""(?<path>[A-Za-z0-9._/\-]+\.(?:css|js|png|svg|woff2?)))""",
+                m => $"{m.Groups["prefix"].Value}?v={panelBuild}\"");
+            return Results.Content(body, "text/html; charset=utf-8");
         }
-        // The embedded resources and module ID change together. Revalidate all
-        // imports on an open without retransmitting unchanged files.
+        // Versioned asset URLs (?v=<panelBuild>) are immutable for this build so repeat PWA opens
+        // skip 100+ revalidation round-trips; unversioned ES module imports still revalidate via ETag.
         var tag = "\"" + panelBuild + "\"";
-        res.Headers.CacheControl = "no-cache, must-revalidate";
         res.Headers.ETag = tag;
-        if (req.Headers.IfNoneMatch.ToString() == tag) return Results.StatusCode(304);
+        if (req.Query["v"].ToString() == panelBuild)
+        {
+            res.Headers.CacheControl = "private, max-age=31536000, immutable";
+        }
+        else
+        {
+            res.Headers.CacheControl = "no-cache, must-revalidate";
+            if (req.Headers.IfNoneMatch.ToString() == tag) return Results.StatusCode(304);
+        }
     }
     // index.html, main.js, style.css…, the widget modules in widgets/ and the font files in fonts/ (PanelFiles)
     if (PanelFiles.ContentType(file) is not { } type) return Results.NotFound();
