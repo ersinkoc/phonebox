@@ -759,9 +759,11 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =
         {
             using var html = new StreamReader(AppPaths.Resource("www/index.html")!);
             var body = html.ReadToEnd().Replace("__PHONEBOX_BUILD__", panelBuild);
+            // Append ?v=<panelBuild> to classic scripts, stylesheets, and icons so repeat PWA opens hit
+            // immutable cache. Keep main.js unversioned so ES module imports ('./main.js') share one instance.
             body = System.Text.RegularExpressions.Regex.Replace(
                 body,
-                @"(?<prefix>\b(?:src|href)=""(?<path>[A-Za-z0-9._/\-]+\.(?:css|js|png|svg|woff2?)))""",
+                @"(?<prefix>\b(?:src|href)=""(?<path>(?!main\.js\b)[A-Za-z0-9._/\-]+\.(?:css|js|png|svg|woff2?)))""",
                 m => $"{m.Groups["prefix"].Value}?v={panelBuild}\"");
             return Results.Content(body, "text/html; charset=utf-8");
         }
