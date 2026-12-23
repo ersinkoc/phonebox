@@ -433,6 +433,41 @@ export function remapTicks(before, done, after) {
   return [...keep].sort((a, b) => a - b);
 }
 
+// A row's daily streak: `end` is the last day it was ticked, `run` the days in a row up to it, `days` its last ticked
+// days (CL_DAYS at most), all as day numbers of the local calendar, so they turn at the ticks' midnight. Null for a row
+// that was never ticked.
+const CL_DAYS = 14;
+const CL_FIRST_DAY = 20454; // 1 January 2026: a clock before it is a phone that has not got the time yet
+const clDay = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+// how many of `days` are in a row up to the last one
+const clRow = (days) => { let n = 1; while (n < days.length && days[days.length - n - 1] === days[days.length - 1] - n) n++; return n; };
+/**
+ * A streak as it stands on day `today`. Days after it (a clock that ran ahead and was put right, a flight west) don't
+ * count: the streak goes back to the last ticked day before them, as long as its kept days show.
+ */
+export function streakOn(s, today) {
+  if (!s || s.end <= today) return s || null;
+  const days = s.days.filter((d) => d <= today);
+  if (!days.length) return null;
+  const end = days[days.length - 1], gone = s.end - end;
+  const unbroken = s.run > gone && gone === s.days.length - days.length;
+  return { end, run: unbroken ? s.run - gone : clRow(days), days };
+}
+/** The streak with day `today` ticked, or its tick taken back, which leaves the one before it. */
+export function streakTick(stored, today, on) {
+  if (today < CL_FIRST_DAY) return stored || null;
+  const s = streakOn(stored, today);
+  if (on) {
+    if (s?.end === today) return s;
+    return { end: today, run: s?.end === today - 1 ? s.run + 1 : 1, days: [...(s?.days || []), today].slice(-CL_DAYS) };
+  }
+  if (s?.end !== today) return s;
+  const days = s.days.slice(0, -1);
+  if (!days.length) return null;
+  const end = days[days.length - 1];
+  return { end, run: end === today - 1 ? Math.max(1, s.run - 1) : clRow(days), days };
+}
+
 W.checklist = {
   needs: ['tick'],
   create(box, { o, page, w }) {
@@ -451,33 +486,76 @@ W.checklist = {
       st.items = [...items];
       migrated = true;
     }
+    const streaks = !!o.streaks && o.daily !== false;
+    // Each streak follows its row's text, as the ticks do.
+    const moveStreaks = (before, kept, after) => {
+      const out = [];
+      kept.forEach((s, i) => { if (s) remapTicks(before, [i], after).forEach((j) => { out[j] = s; }); });
+      return Array.from(after, (_, i) => out[i] || null);
+    };
     // The ticks are row indexes, kept with the texts they were ticked against (st.items): when the list changed since
     // (edited on another phone or in Settings), they follow their texts rather than stay on the same rows. A state
     // saved before the texts were kept keeps its indexes.
     const sync = () => {
       if (!Array.isArray(st.items)) st.items = [...items];
-      else if (!sameList(st.items, items)) { st.done = remapTicks(st.items, st.done, items); st.items = [...items]; }
+      else if (!sameList(st.items, items)) {
+        st.done = remapTicks(st.items, st.done, items);
+        if (st.streaks) st.streaks = moveStreaks(st.items, st.streaks, items);
+        st.items = [...items];
+      }
       else return false;
       return true;
     };
     if ((sync() || migrated) && stored && !PREVIEW) store.set(key, st);
-    const fresh = () => { if (o.daily !== false && st.day !== day()) st = { day: day(), done: [], items: [...items] }; };
+    // A new day starts with nothing ticked, its streaks kept. A day that comes again (a flight west) has its ticks back.
+    const fresh = () => {
+      if (o.daily === false || st.day === day()) return;
+      const today = clDay(), kept = st.streaks;
+      st = { day: day(), done: streaks && kept ? kept.map((s, i) => (streakOn(s, today)?.end === today ? i : -1)).filter((i) => i >= 0) : [], items: Array.isArray(st.items) ? st.items : [...items] };
+      if (kept) st.streaks = kept;
+    };
+    // a row already ticked today when the option was turned on counts today
+    const countTicked = () => {
+      const today = clDay(), had = st.streaks || [];
+      if (!streaks || today < CL_FIRST_DAY || !items.some((_, i) => st.done.includes(i) && streakOn(had[i], today)?.end !== today)) return false;
+      st.streaks = items.map((_, i) => (st.done.includes(i) ? streakTick(had[i], today, true) : had[i] || null));
+      return true;
+    };
+    const streakView = (stored, today) => {
+      const s = streakOn(stored, today);
+      const dots = h('span', 'cl-days');
+      for (let d = today - CL_DAYS + 1; d <= today; d++) dots.append(h('i', s?.days.includes(d) ? 'on' : ''));
+      // still alive when yesterday was the last day: today is not over yet
+      const run = s && s.end >= today - 1 ? s.run : 0;
+      const count = h('span', 'cl-run', String(run));
+      dots.setAttribute('aria-hidden', 'true');
+      count.setAttribute('aria-hidden', 'true');
+      return [dots, count, h('span', 'sr-only', ' ' + t('w.checklist.streak', { n: run }))];
+    };
     const head = h('span', 'w-sub');
     const list = h('div', 'cl-list');
     const title = h('div', 'w-title', o.title || t('time.today'), head);
     box.append(title, list);
     const render = () => {
       fresh();
-      if (sync() && !PREVIEW && store.get(key, null)) store.set(key, st);
+      const moved = sync();
+      if ((countTicked() || moved) && !PREVIEW && store.get(key, null)) store.set(key, st);
       const n = items.filter((_, i) => st.done.includes(i)).length;
       head.textContent = `${n} / ${items.length}`;
       box.classList.toggle('all', n === items.length && n > 0);
+      box.classList.toggle('streaks', streaks);
+      const today = clDay();
       list.replaceChildren(...items.map((it, i) => {
         const done = st.done.includes(i);
         const row = h('button', 'cl-i' + (done ? ' done' : ''), h('span', 'cl-box', done ? icon('check') : ''), h('span', 'cl-t', it));
+        if (streaks) row.append(...streakView(st.streaks?.[i], today));
         row.addEventListener('click', () => {
           haptic();
           fresh();
+          if (streaks) {
+            st.streaks = Array.from(items, (_, j) => st.streaks?.[j] || null);
+            st.streaks[i] = streakTick(st.streaks[i], clDay(), !st.done.includes(i));
+          }
           st.done = st.done.includes(i) ? st.done.filter((x) => x !== i) : [...st.done, i];
           st.day = day();
           st.items = [...items];
@@ -517,12 +595,16 @@ W.checklist = {
       // the list the editor showed may be newer than the ticks (a conflict reloaded it): first move the ticks onto it
       if (!current && Array.isArray(s.done) && Array.isArray(s.items) && !sameList(s.items, before)) {
         s.done = remapTicks(s.items, s.done, before);
+        if (s.streaks) s.streaks = moveStreaks(s.items, s.streaks, before);
         s.items = [...before];
       }
       if (!current && Array.isArray(s.done) && sameList(s.items, before)) {
         // this phone's own change, by its index: a removed row's tick goes, the ticks below it move up, and a renamed
         // row keeps its tick. A snapshot of another list is left to the text remap in sync().
-        if (op === 'remove') s.done = s.done.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
+        if (op === 'remove') {
+          s.done = s.done.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
+          s.streaks?.splice(index, 1);
+        }
         s.items = [...after];
       }
       st = s;
