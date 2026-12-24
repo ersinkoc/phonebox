@@ -316,7 +316,7 @@ already off, turn *Stay awake* back on in the phone's Developer options, or run
 | Control Deck: display brightness | ✓ (DDC/CI, laptop panel) | KDE Plasma 6.2 or later (its own brightness service: laptop panel and external monitors) | — |
 | Processes, end one / all | ✓ | ✓ (your own) | ✓ (your own) |
 | App icons | ✓ | ✓ (icon theme; SVG-only icons, as most KDE and GNOME apps have, need `rsvg-convert` from `librsvg2-bin` or ImageMagick) | ✓ (app bundles) |
-| Shortcuts, lock, screen off | ✓ (and `builtin:screens`: off and back on from one key, per monitor over DDC/CI) | ✓ (`loginctl`; screen off: `xset` on X11, `kscreen-doctor` on KDE Plasma Wayland, Mutter over D-Bus on GNOME Wayland) | ✓ (`open`, `pmset`) |
+| Shortcuts, lock, screen off | ✓ (and `builtin:screens`: off and back on from one key, per monitor over DDC/CI) | ✓ (`loginctl`; screen off: `xset` on X11, `kscreen-doctor` on KDE Plasma Wayland, Mutter over D-Bus on GNOME Wayland, `hyprctl` on Hyprland) | ✓ (`open`, `pmset`) |
 | Command widgets | PowerShell | bash | zsh |
 | Claude / Codex quotas & sessions, GitHub, webhooks | ✓ | ✓ | ✓ (Claude token from the Keychain) |
 | Tray icon | ✓ | — (settings in the browser) | Menu bar icon when run as `PhoneBox.app`; none for the agent `setup.sh` starts |
@@ -602,16 +602,18 @@ Some phone GPU drivers (seen with MediaTek Helio and Mali: `adb logcat -b crash`
 inside `/vendor/lib64/egl/libGLES_mali.so`, called from `glCopyTexSubImage2D`) seem to crash when the WebView draws blur,
 glass or filter effects (the exact trigger varies with the driver). The crash takes the whole app with it and nothing in the app can catch it, so it starts again
 and crashes again. From Android 11, PhoneBox notices this: after two native crashes within 15 minutes it switches
-itself to **safe graphics** for the following launches and shows a message once. Safe graphics draw the panel in
-software and turn off blur, glass (backdrop filter), blend and filter effects and the fades of large layers; the panel
-looks plainer but works the same.
+itself to **safe graphics** for the following launches and shows a message once. Safe graphics turn off blur, glass
+(backdrop filter), blend and filter effects and the fades of large layers, and the panel keeps drawing on the GPU; it
+looks plainer but works the same. If the app crashes twice more within 15 minutes with the effects off, the panel is
+also drawn in software from the next launch, which can be slower, and a second message says so.
 
 To choose it yourself, long-press the page dots to open the page overview and tap **Graphics**: **Automatic** (the
 default: switch after two crashes, then stay on until you choose again), **Hardware** (never switch) or **Safe**
-(always). The choice is kept on that phone only. On Android 10 and older the app cannot tell why it ended, so it never
-switches by itself: pick **Safe** there. Choosing **Automatic** again forgets an earlier automatic switch and tries
-hardware drawing once more. Safe graphics are not a cure for a phone that closes the app for other reasons (low
-memory, a battery saver); `adb logcat -b crash` tells which it is.
+(always; software drawing too after crashes with the effects off, as in Automatic). The choice is kept on that phone
+only. On Android 10 and older the app cannot tell why it ended, so it never switches by itself: pick **Safe** there.
+Choosing **Automatic** again forgets an earlier automatic switch, software drawing included, and tries the effects
+once more. Safe graphics are not a cure for a phone that closes the app for other reasons (low memory, a battery
+saver); `adb logcat -b crash` tells which it is.
 </details>
 
 <details><summary><b>I want the volume keys to change the phone's volume.</b></summary>

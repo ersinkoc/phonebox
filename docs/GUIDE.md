@@ -68,6 +68,8 @@ output port. Missing integrations display their setup state. See the [setup and 
 
 In **Application mixer**, turn on **Let the phone choose each app's output**, then tap an app's current output to choose another. The row follows the outputs the app is actually using.
 
+To leave outputs out of the audio widgets' lists, untick them in **Settings › General › Control Deck** under **Audio outputs shown in PhoneBox** on the computer, then save. An output that is not connected now stays listed there, so it can be shown again. Nothing changes on the computer itself: a volume widget that follows the default output keeps working when that output is hidden, a widget the output was picked on still shows it, an app playing on it keeps its name in the **Application mixer**, and emergency mute still mutes every output.
+
 ## Pages & templates
 
 Every page is a 12 × 6 grid. Start a page from one of the 36 templates (or from scratch) and change anything.
@@ -127,8 +129,13 @@ Choose **Computer battery** in a **Metric tile**, **Gauge** or **Chart** to see 
 charging or power status, and time remaining when the system reports it (Windows, macOS and Linux). macOS reads the
 system's power-source information in the agent itself; Linux reads `/sys/class/power_supply` and leaves out device
 batteries such as a mouse's. Without a battery reading, the metric is empty. The agent reads it locally, once a second,
-only while an enabled page shows the metric. This is separate from the phone's **Battery care** and the
-**Device batteries** widget.
+only while an enabled page shows the metric or an enabled rule watches it. This is separate from the phone's
+**Battery care** and the **Device batteries** widget.
+
+The **a device battery is below** rule condition also watches the computer's own battery: at or below its percentage
+while not charging, the rule holds for *This computer* — with no device named in the rule, and also when the rule names
+the computer (`computer`, `pc` or `laptop`). A rule that names a device, such as a mouse, still only watches that
+device, and a device battery that is low is still the one named when both are low.
 
 | Category | Widgets |
 |---|---|
@@ -347,13 +354,20 @@ already shows, so a ring set to Grok still asks for Grok quotas after Grok is tu
 app keeps its own sign-in to itself, so with only the desktop app the widget shows the plan and says so; its sessions
 still show up in the Sessions widget.
 
-**Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads the token in `~/.grok/auth.json`
-(`GROK_HOME` overrides that folder) and asks `cli-chat-proxy.grok.com` for the credit window, only while an enabled
-page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Grok). It does
-not refresh the token, start `grok`, or send the token to the phone. When the file holds several sign-ins, a SuperGrok
-(`auth.x.ai`) sign-in comes before a legacy one, and among sign-ins of the same kind the one that expires last (the
-one the Grok CLI refreshed most recently) is used. The bar is the weekly or monthly included credits. A prepaid
-balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
+**Grok quotas** need the Grok CLI sign-in (`grok login`). PhoneBox reads `~/.grok/auth.json`
+(`GROK_HOME` overrides that folder) only while an enabled page shows Grok quotas (a Quotas, CodexBar or Quota ring
+widget, or a Clock status line, that includes Grok). A live SuperGrok (`auth.x.ai`) or legacy
+(`accounts.x.ai`) token is sent to `cli-chat-proxy.grok.com` for the credit window. Grok Build 2.x keeps the live
+sign-in in `cursor::session`; that token is not a billing bearer. **Read Grok Build quotas with the Grok CLI** is
+off by default. Turn it on in **Settings › General › AI quotas & CodexBar** to run `grok usage --json` when only a
+Grok Build sign-in is live, or when Grok refuses a live xAI token, and show the plan window the CLI prints.
+PhoneBox looks for the CLI in `GROK_HOME/bin` or `~/.grok/bin` first, then on PATH. If that file exists but cannot
+be started, PATH is not used.
+It does not refresh either token, and it does not send a token to the phone. When the
+file holds several xAI sign-ins, a SuperGrok sign-in comes before a legacy one, and among sign-ins of the same kind
+the one that expires last is used. The bar is the weekly or monthly
+included credits. A prepaid balance is shown in dollars only when the billing reply includes one. The included
+credits stay a percentage.
 
 **Vibe quotas** use the Vibe CLI sign-in on this computer (`vibe --setup` or `MISTRAL_API_KEY`). PhoneBox reads that key from
 `MISTRAL_API_KEY` env, `$VIBE_HOME/.env` (`~/.vibe/.env` by default), or the OS keyring entry service `ai.mistral.vibe`
@@ -410,9 +424,11 @@ never written to the log or sent to the phone.
 
 **Kimi for Coding quotas** are off by default. Paste the API key of your Kimi for Coding plan in **Kimi for Coding API key** below **Settings > General > AI quotas & CodexBar**, or set the `KIMI_CODE_API_KEY` environment variable (on Windows, `setx KIMI_CODE_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user, without a restart, unless the agent itself started with `KIMI_CODE_API_KEY` set; then restart it after changing or removing the key). Then tick **Kimi for Coding** in that list (or pick it in a widget): a saved key alone does not show the card. The key is write-only: the page never shows it again, and **Remove the saved key** clears it. PhoneBox asks `api.kimi.com/coding/v1/usages` every 3 minutes, only while an enabled page shows Kimi quotas. The card shows the 5-hour, weekly and monthly windows already used, with the reset time. The key is never written to the log or sent to the phone.
 
+**StepFun quotas** are off by default. Paste the API key of your StepFun Step Plan in **StepFun API key** below **Settings > General > AI quotas & CodexBar**, or set the `STEP_API_KEY` environment variable (on Windows, `setx STEP_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user, without a restart, unless the agent itself started with `STEP_API_KEY` set; then restart it after changing or removing the key). Then tick **StepFun** in that list (or pick it in a widget): a saved key alone does not show the card. The key is write-only: the page never shows it again, and **Remove the saved key** clears it. PhoneBox asks `api.stepfun.com/step_plan/v1/usage` every 3 minutes, only while an enabled page shows StepFun quotas. The card shows the plan name, the share of each credit bucket already used, the credits left and the reset or expiry time. The key is never written to the log or sent to the phone.
+
 **Other accounts** keep more than one account of a provider. Add them in **Settings › General › AI quotas & CodexBar ›
 Other accounts**: pick the provider, name the account (the card reads "Z.ai · work") and either paste that account's
-API key (Z.ai, Ollama Cloud, the MiniMax Token Plan, OpenCode Go, Kimi for Coding) or type the folder or file
+API key (Z.ai, Ollama Cloud, the MiniMax Token Plan, OpenCode Go, Kimi for Coding, StepFun) or type the folder or file
 of its sign-in (Cline: its CLI data folder holding settings/providers.json, or its providers.json; Command Code: its
 app-state.json, or the folder that holds it). A key is write-only like the provider's own key: the page never shows it
 again; leaving the field untouched keeps the saved key, and clearing it removes the key. Every account gets a card of
@@ -423,6 +439,16 @@ so, and nothing is asked for it. A path must be a full one (`C:\Users\you\.cline
 relative path would depend on the folder the agent was started in, so such an account also gets a card that says so,
 is not read, and stays in the list to be fixed. Like the provider's own key, an account is read only while an enabled
 page shows that provider's quotas. Renaming an account keeps its key; removing the account removes it.
+
+To keep single accounts out of one widget, give that widget its own list (untick **Follow my AI providers**) and untick
+the accounts under the provider: with the provider ticked, its accounts show as ticked and unticking one hides just that
+card, while the provider's own card stays. The widget saves them as `hiddenAccounts` (`provider@label` ids, at most 32).
+Unticking the provider hides it with all its accounts, as before. A card hidden in one widget is still read while another
+widget shows it, and not once no widget does. An extra Codex home that no widget mentions is still read, for the quota
+rules; hidden this way, it is not. An extra Claude Code folder is the exception, read whatever the widgets show, and its own **No quota card** box stops that. A hidden account keeps its box in the
+widget's list, so it can be ticked again. Widgets that follow the shared list show every account of the providers
+ticked under **Tracked AI services**. An app version that doesn't know `hiddenAccounts` shows a hidden card only while
+the agent still reads it, that is while another widget shows it.
 
 **Command Code quotas** are off by default: tick **Command Code** in **Settings › General › AI quotas & CodexBar** (or pick
 it in a widget). PhoneBox reads the account summary the Command Code app keeps on this computer
@@ -817,19 +843,23 @@ section.
   In the **Pages** list, sub pages sit together under **Sub pages**, each with the key that opens it or a warning when none
   does. Click the heading to fold or unfold them; with more than three they start folded.
 - **Webhooks**: the webhook key, copy-paste examples, test buttons and the values pushed so far.
-- **General**: weather location search, the temperature unit (°C or °F, which the computer's sensor temperatures and the phone battery's follow too) and the forecast model; calendars (ICS links from Google, Outlook or iCloud; on macOS also *Add a calendar of this Mac*, which reads the Calendar app's calendars, including ones without an ICS link such as a work Exchange calendar, after macOS asks once for access), Home Assistant, OBS, [MQTT](MQTT.md), [Bambu Lab printers](BAMBU.md), [Klipper printers](KLIPPER.md), [OctoPrint printers](OCTOPRINT.md), [NAS servers](TRUENAS.md), [Website status](WEBSITES.md), [Jellyfin](JELLYFIN.md), [Trello](TRELLO.md), [Mail](MAIL.md) and [Gitea](GITEA.md)
+- **General**: weather location search, the weather temperature unit (°C or °F), **Hardware temperature unit** (CPU, GPU and phone battery temperatures follow weather by default, or choose °C or °F separately) and the forecast model; calendars (ICS links from Google, Outlook or iCloud; on macOS also *Add a calendar of this Mac*, which reads the Calendar app's calendars, including ones without an ICS link such as a work Exchange calendar, after macOS asks once for access), Home Assistant, OBS, [MQTT](MQTT.md), [Bambu Lab printers](BAMBU.md), [Klipper printers](KLIPPER.md), [OctoPrint printers](OCTOPRINT.md), [NAS servers](TRUENAS.md), [Website status](WEBSITES.md), [Jellyfin](JELLYFIN.md), [Trello](TRELLO.md), [Mail](MAIL.md) and [Gitea](GITEA.md)
   connections; night mode, with an optional flashlight icon on the night screen (the phone's flash, or a white screen when
-  it has none; a tap, the chosen 1, 5 or 15 minutes, or leaving the app turns it off); theme and accent colour, the album art tint (*Off*, *Subtle*, *Vivid* or *Immersive*, see [Appearance](APPEARANCE.md#album-art-tint); a page can have its own in **Page appearance**), orientation (landscape, portrait or follow the phone; how a page looks upright is set in **Pages**), clock seconds,
+  it has none; a tap, the chosen 1, 5 or 15 minutes, or leaving the app turns it off), and the night screen at other times:
+  whenever the room is dark (light sensor), when the computer is unreachable, and a hand near the phone to wake it; theme and accent colour, the album art tint (*Off*, *Subtle*, *Vivid* or *Immersive*, see [Appearance](APPEARANCE.md#album-art-tint); a page can have its own in **Page appearance**), orientation (landscape, portrait or follow the phone; how a page looks upright is set in **Pages**), clock seconds,
   vibration, including the **Completion vibration pattern** and **Completion vibration strength** in Display.
   Android phones can play the selected pattern at their normal strength, with adjustable strength on compatible models.
-  Display also controls the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), volume-key paging and the phone's sensors (brightness that follows the room, the night screen when the
-  room goes dark, wave to wake it); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
-  kiosk options (screen pinning, the panel as the phone's home screen so it starts after a reboot, keep the phone
+  Display also controls the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), volume-key paging and brightness that follows the room (light sensor); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
+  kiosk options (screen pinning, the panel as the phone's home screen so it starts after a reboot, open an app's call screen
+  when it rings over the panel (internet calls such as Telegram or WhatsApp; needs Notification access on the phone), keep the phone
   awake on the charger (or let it sleep when the computer is gone: [power standby](#power-standby)), open the
   panel when the phone is plugged in, which you can turn off for a phone you also
-  use for app testing; no root needed); on macOS, optionally follow the computer lock (sleep the phone on lock,
+  use for app testing; no root needed); on macOS and Linux, optionally follow the computer lock (sleep the phone on lock,
   wake it and open PhoneBox on unlock, with an ADB connection; phones secured by a PIN or password must be unlocked
-  manually). Lock sync needs the agent to run in the macOS GUI session; on Windows, optionally follow the computer's
+  manually). On macOS lock sync needs the agent to run in the GUI session; on Linux it reads `org.freedesktop.login1`
+  (`LockedHint`) and, where the compositor reports it (such as Hyprland `hyprctl monitors -j` or Sway
+  `swaymsg -t get_outputs`), monitor power-off (DPMS), acting only on the chosen USB phone (nothing when unplugged); on
+  Windows, optionally follow the computer's
   [lock, sleep and resume](#follow-the-computers-lock-sleep-and-resume-windows); [battery care](#rules);
   [AI agent permission prompts](#ai-agent-permission-prompts);
   phones (several at once, each with its own pages and home page); Wi-Fi & Tailscale; updates.
@@ -1312,6 +1342,18 @@ other machines (each machine keeps its limit of 20 waiting cards), but not the r
 holds the turn while it waits, nor the other agents, whose hooks may wait for the answer. With a long time to answer
 (up to 3600 seconds, set for the hook too) a phone that was away for a while still gets the prompt.
 
+**Show prompts waiting on my other computers** (Settings › General › Display; off by default) is
+for a phone paired with more than one computer. While the panel is on screen (not in standby, on the night screen or
+in the background), the phone asks its other paired computers, one at a time and at most every 15 seconds, how many
+prompts wait there, and shows a banner over the top edge such as "Ubuntu PC is asking: Run a command in app", with
+**Switch**. Switch is the same as picking that computer in the overview: the panel reloads from it and its card rings
+as usual. The banner has no Allow or Deny, and it never shows a prompt's text: that stays on its computer until you
+switch. For Claude Code, the other computer needs **Keep prompts waiting while the phone is away** turned on to hold the card
+until you switch: without it, a prompt made while the phone shows another computer goes to the terminal at once, and
+there is nothing to switch to. The other tools keep their own rules for a phone that is away. The phone reaches the other computers at the addresses stored when it was paired with them, and a
+computer that does not answer is asked less often (up to every 5 minutes). Asking never counts as the phone being
+there, so the other computer sends it nothing more because of it. No banner shows while the panel is served over the USB cable: picking another computer does not move a cabled panel off its computer. The switch is read from the computer the phone shows.
+
 **Reply from the phone when Claude Code finishes a turn** (Settings › General, next to the Claude Code options; off by
 default) turns the end of a turn into a card with a text field. What you type and send becomes Claude Code's next
 instruction: *Install hook* also adds a `Stop` hook, which answers with `{"decision":"block","reason":"<your reply>"}`,
@@ -1449,6 +1491,18 @@ turned off (once the distro runs: a stopped distro is never started for it). Wit
 installed in a distro, the settings page does not look into WSL at all. That hook reaches the agent on `127.0.0.1`,
 which works when WSL shares the loopback with Windows
 (`networkingMode=mirrored` in `.wslconfig`); otherwise it fails and Cursor goes on as usual.
+
+Antigravity uses its documented `PreToolUse` hook in `~/.gemini/config/hooks.json`
+([Antigravity Hooks](https://antigravity.google/docs/hooks)). Prompts are off until you turn on **Ask on the phone for
+Antigravity** and press *Install hook* next to Antigravity in **Settings › General › AI coding agent permission
+prompts**: PhoneBox merges one `phonebox-approvals` entry into `~/.gemini/config/hooks.json` (preserving all other hooks
+and writing `hooks.json.phonebox.bak` first), and *Remove hook* removes only that entry. The default matcher covers
+mutating and external tools (`run_command`, `write_file`, `edit_file`, `call_mcp_tool`, `mcp_*`, `browser_*`,
+`manage_task`, `schedule`); read-only tools pass through to Antigravity untouched. While a phone is connected, each
+matched call waits for **Allow** or **Deny** on the phone; Allow returns `{"decision":"auto_approve"}` and Deny blocks
+execution with a reason. Without a phone, with the switch off, on timeout, or with PhoneBox closed, the hook prints
+nothing and fails open to Antigravity's own prompt. Start a new Antigravity session after installing or removing the
+hook so it reloads `hooks.json`.
 
 OpenCode needs no hook: prompts are off until you turn them on — press the **Ask on the phone** switch under
 **Settings › General › AI coding agent permission prompts** (or set `"phoneApprovals": true` in the `opencode` section
@@ -1652,8 +1706,8 @@ See [Voice channel rules](DISCORD.md#voice-channel-rules) for filters and exampl
 | OBS is recording or streaming | |
 | the CPU stays above a percentage for 15 s | |
 | the CPU temperature stays at or above a limit (85 °C by default) for 15 s, read from the hardware sensors; no reading, no trigger | |
-| the phone's battery temperature is at or above a limit (40 °C by default), from the battery report the Android app sends every 30 s; a report older than 3 minutes no longer counts. The iOS app sends no battery report, so this never fires for an iOS panel | |
-| the phone's battery level is at or below a limit (20 % by default) while the phone is not charging (it ends as soon as charging starts, so to act while the phone charges use Battery care), or at or above a limit (80 % by default), charging or not: from the same battery report, so a report older than 3 minutes no longer counts and an iOS panel never triggers them | |
+| the phone's battery temperature is at or above a limit (40 °C by default), from the battery report the phone app sends every 30 s; a report older than 3 minutes no longer counts. iOS gives apps no battery temperature, so this never fires for an iOS panel | |
+| the phone's battery level is at or below a limit (20 % by default) while the phone is not charging (it ends as soon as charging starts, so to act while the phone charges use Battery care), or at or above a limit (80 % by default), charging or not: from the same battery report (the iOS app sends one too), so a report older than 3 minutes no longer counts | |
 | you have been away from the keyboard for N minutes | |
 | it is between two times (`22:00-07:00`) | |
 | a pushed value is on, or above / at least / below / at most / equal to a value (a webhook from Home Assistant, a doorbell…) | run a shortcut |
@@ -1723,7 +1777,10 @@ scale out and back in on the new page. A finger swipe always slides, and reduced
 
 **Automatic rotation** (Settings › Display › Page switching) steps through the pages on their own, for a desk panel that
 always shows something different. **Pages in the rotation** picks which pages cycle; the rest stay one swipe away and
-can still be opened by hand. Each step scrolls straight to the next page: no countdown card, no vibration, no waking a
+can still be opened by hand. Each checked page has a seconds field of its own: leave it empty to use **Rotate every**
+(shown as the placeholder), or set a time (5 to 3600 s) for a page that needs longer or shorter on screen. A page's time
+counts from when it is shown: any page change restarts it, while a recent touch or a rule holding the page only delays
+the step and does not restart the time. Each step scrolls straight to the next page: no countdown card, no vibration, no waking a
 dimmed panel, and it does not count as a touch, so the dim still comes on. A step that cannot happen now is skipped
 instead of waiting: while the panel has been touched recently, the pause is on, the overview or a sheet is open, the
 night screen is up, a rule holds its own page (within *A rule keeps its page at most*), the rules are paused, or a fade

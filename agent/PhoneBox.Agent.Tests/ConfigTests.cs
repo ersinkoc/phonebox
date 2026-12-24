@@ -333,6 +333,44 @@ public class ConfigTests
         Assert.Null(Load("{\"display\":{\"rotationPages\":[\"no-such-page\"]}}").Display.RotationPages);
     }
 
+    [Theory]
+    [InlineData(2, 5)]        // below the minimum
+    [InlineData(40, 40)]
+    [InlineData(99999, 3600)] // above the maximum
+    public void RotationPageTimeIsClamped(int configured, int expected)
+    {
+        var known = Load("{}").Pages[0].Id;
+        var d = Load($"{{\"display\":{{\"rotationPageSec\":{{\"{known}\":{configured}}}}}}}").Display;
+        Assert.Equal(expected, d.RotationPageSec![known]);
+    }
+
+    [Fact]
+    public void RotationPageTimeDropsUnknownPagesAndEmptiesToNull()
+    {
+        var known = Load("{}").Pages[0].Id;
+        var d = Load($"{{\"display\":{{\"rotationPageSec\":{{\"{known}\":30,\"no-such-page\":30,\"\":30}}}}}}").Display;
+        Assert.Equal([known], d.RotationPageSec!.Keys);
+        Assert.Null(Load("{\"display\":{\"rotationPageSec\":{\"no-such-page\":30}}}").Display.RotationPageSec);
+        Assert.Null(Load("{\"display\":{\"rotationPageSec\":{}}}").Display.RotationPageSec);
+    }
+
+    [Fact]
+    public void RotationPageTimeDropsAPageTakenOutOfTheRotation()
+    {
+        var pages = Load("{}").Pages;
+        var in1 = pages[0].Id;
+        var in2 = pages[1].Id;
+        var out1 = pages[2].Id;
+        var d = Load($"{{\"display\":{{\"rotationPages\":[\"{in1}\",\"{in2}\"],\"rotationPageSec\":{{\"{in1}\":20,\"{out1}\":20}}}}}}").Display;
+        Assert.Equal([in1], d.RotationPageSec!.Keys);
+    }
+
+    [Fact]
+    public void RotationPageTimeIsNotWrittenWhenEmpty()
+    {
+        Assert.DoesNotContain("rotationPageSec", JsonSerializer.Serialize(Load("{}").Display, ConfigStore.WriteOpts));
+    }
+
     // The panel converts the forecast itself, so the only values the agent hands it are the two it knows how to show.
     [Theory]
     [InlineData("""{"weather":{"city":"Tallinn","lat":59.437,"lon":24.745}}""", "celsius")]
@@ -468,6 +506,28 @@ public class ConfigTests
             Assert.Equal(41, store.Get().WorkBuddy.TimeoutSec);
         }
         finally { File.Delete(path); }
+    }
+
+    /// <summary>A hand-edited quickReplies value must not cost the rest of workBuddy: a non-list reads as empty
+    /// and non-text entries are dropped, then Normalize trims, drops empty/overlong/repeats and keeps six.</summary>
+    [Fact]
+    public void BadQuickRepliesDoNotDiscardOtherWorkBuddySettings()
+    {
+        // (a) a string instead of a list reads as empty, and the sibling setting still loads
+        var asString = Load("""{"workBuddy":{"quickReplies":"","timeoutSec":41}}""");
+        Assert.Empty(asString.WorkBuddy.QuickReplies);
+        Assert.Equal(41, asString.WorkBuddy.TimeoutSec);
+
+        // (b) a non-text entry is dropped, the text survives, and the sibling setting still loads
+        var withNumber = Load("""{"workBuddy":{"quickReplies":["OK",42],"timeoutSec":41}}""");
+        Assert.Equal(["OK"], withNumber.WorkBuddy.QuickReplies);
+        Assert.Equal(41, withNumber.WorkBuddy.TimeoutSec);
+
+        // (c) trim, drop null/number/blank/overlong/repeats, keep the first six, sibling intact
+        var overlong = new string('x', 81);
+        var mixed = Load($$$"""{"workBuddy":{"quickReplies":["  A  ",null,42,"   ","B","B","C ","{{{overlong}}}","D","E","F","G"],"timeoutSec":41}}""");
+        Assert.Equal(["A", "B", "C", "D", "E", "F"], mixed.WorkBuddy.QuickReplies);
+        Assert.Equal(41, mixed.WorkBuddy.TimeoutSec);
     }
 
     [Theory]
@@ -737,6 +797,26 @@ public class ConfigTests
         Assert.True(display.GetProperty("ringPages").GetBoolean());
     }
 
+    // #2246: the page-wrap vibration is on by default, can be turned off, and reaches the phone through ToPublic
+    [Fact]
+    public void VibratePageWrapDefaultsOnAndIsPublic()
+    {
+        Assert.True(Load("{}").Display.VibratePageWrap);
+        Assert.True(Load("""{ "display": { "vibratePageWrap": true } }""").Display.VibratePageWrap);
+        var off = Load("""{ "display": { "vibratePageWrap": false, "idleReturnSec": 41 } }""");
+        Assert.False(off.Display.VibratePageWrap);
+        Assert.Equal(41, off.Display.IdleReturnSec);
+        var display = JsonSerializer.SerializeToElement(off.ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
+        Assert.False(display.GetProperty("vibratePageWrap").GetBoolean());
+        // a malformed value reads as on and leaves the rest of the file in use
+        foreach (var bad in new[] { "null", "\"false\"", "0", "{ \"a\": [1] }" })
+        {
+            var c = Load($$"""{ "display": { "vibratePageWrap": {{bad}}, "idleReturnSec": 41 } }""");
+            Assert.True(c.Display.VibratePageWrap);
+            Assert.Equal(41, c.Display.IdleReturnSec);
+        }
+    }
+
     // #1940: page edges in the cutout strip stay off by default and reach the phone through ToPublic
     [Fact]
     public void PageEdgesCutoutDefaultsOffAndIsPublic()
@@ -788,6 +868,50 @@ public class ConfigTests
         c.Display.ApprovalTextSize = stored;
         var display = JsonSerializer.SerializeToElement(c.ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
         Assert.Equal(read, display.GetProperty("approvalTextSize").GetInt32());
+    }
+
+    [Fact]
+    public void ToastSizesDefaultTo100AndStayOnTheSlidersSteps()
+    {
+        var d = Load("{}").Display;
+        Assert.Equal(100, d.ToastTextSize);
+        Assert.Equal(100, d.ToastSize);
+        foreach (var bad in new[] { "0", "99", "201", "-150", "null", "\"big\"", "true", "[150]" })
+        {
+            var c = Load($$"""{ "display": { "toastTextSize": {{bad}}, "toastSize": {{bad}}, "idleReturnSec": 41 } }""");
+            Assert.Equal(100, c.Display.ToastTextSize);
+            Assert.Equal(100, c.Display.ToastSize);
+            Assert.Equal(41, c.Display.IdleReturnSec);
+        }
+        var on = Load("""{ "display": { "toastTextSize": 155, "toastSize": 120 } }""");
+        Assert.Equal(160, on.Display.ToastTextSize);
+        Assert.Equal(120, on.Display.ToastSize);
+        var display = JsonSerializer.SerializeToElement(on.ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
+        Assert.Equal(160, display.GetProperty("toastTextSize").GetInt32());
+        Assert.Equal(120, display.GetProperty("toastSize").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("\"#FF1F3D\"", "#ff1f3d")]
+    [InlineData("\"#1c1a2b\"", "#1c1a2b")]
+    [InlineData("\"\"", "")]
+    [InlineData("\"red\"", "")]
+    [InlineData("\"#fff\"", "")]
+    [InlineData("\"#ff1f3d\\n\"", "")]
+    [InlineData("\"#ff1f3d; background: url(https://example.com/x)\"", "")]
+    [InlineData("\"url(https://example.com/x)\"", "")]
+    [InlineData("42", "")]
+    [InlineData("null", "")]
+    [InlineData("{}", "")]
+    public void ToastColoursKeepOnlyASixDigitHexColour(string stored, string read)
+    {
+        var c = Load($$"""{ "display": { "toastBackground": {{stored}}, "toastTextColor": {{stored}}, "idleReturnSec": 41 } }""");
+        Assert.Equal(read, c.Display.ToastBackground);
+        Assert.Equal(read, c.Display.ToastTextColor);
+        Assert.Equal(41, c.Display.IdleReturnSec);
+        var display = JsonSerializer.SerializeToElement(c.ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
+        Assert.Equal(read, display.GetProperty("toastBackground").GetString());
+        Assert.Equal(read, display.GetProperty("toastTextColor").GetString());
     }
 
     [Fact]
@@ -1399,9 +1523,9 @@ public class ConfigConcurrencyTests
 
     private static string With(ConfigStore s, Action<AgentConfig> edit)
     {
-        var c = System.Text.Json.JsonSerializer.Deserialize<AgentConfig>(System.Text.Json.JsonSerializer.Serialize(s.Get(), ConfigStore.WriteOpts), ConfigStore.WriteOpts)!;
+        var c = JsonSerializer.Deserialize<AgentConfig>(System.Text.Json.JsonSerializer.Serialize(s.Get(), ConfigStore.WriteOpts), ConfigStore.WriteOpts)!;
         edit(c);
-        return System.Text.Json.JsonSerializer.Serialize(c, ConfigStore.WriteOpts);
+        return JsonSerializer.Serialize(c, ConfigStore.WriteOpts);
     }
 
     [Fact]
@@ -1514,6 +1638,27 @@ public class ConfigConcurrencyTests
             Thread.Sleep(20);
             Assert.Null(s.Save(With(s, c => c.Night.Start = "02:22"), null));        // scripts and backups send no version
             Assert.Equal("02:22", s.Get().Night.Start);
+        }
+        finally { File.Delete(path); File.Delete(path + ".bak"); }
+    }
+
+    [Theory]
+    [InlineData("{}", "weather")]
+    [InlineData("""{"sensorTemperatureUnit":"fahrenheit"}""", "fahrenheit")]
+    [InlineData("""{"sensorTemperatureUnit":"celsius"}""", "celsius")]
+    [InlineData("""{"sensorTemperatureUnit":"unknown"}""", "weather")]
+    [InlineData("""{"sensorTemperatureUnit":true}""", "weather")]
+    [InlineData("""{"sensorTemperatureUnit":null}""", "weather")]
+    public void SensorTemperatureUnitSurvivesSaveAndReachesThePanel(string display, string expected)
+    {
+        var (store, path) = NewStore();
+        try
+        {
+            Assert.Null(store.Save("{\"display\":" + display + "}"));
+            var saved = new ConfigStore(path).Get();
+            Assert.Equal(expected, saved.Display.SensorTemperatureUnit);
+            var publicConfig = JsonSerializer.SerializeToElement(saved.ToPublic(), ConfigStore.WriteOpts);
+            Assert.Equal(expected, publicConfig.GetProperty("display").GetProperty("sensorTemperatureUnit").GetString());
         }
         finally { File.Delete(path); File.Delete(path + ".bak"); }
     }

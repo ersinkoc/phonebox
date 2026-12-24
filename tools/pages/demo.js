@@ -68,7 +68,7 @@
       deviceSerial: null, adbPath: null,
       weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
       night: { enabled: false, start: '00:30', end: '07:30', brightness: 0.02 },
-      display: { appearance: null, showSeconds: true, newYearShow: true, hour12: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, accent: '#2dd4bf',
+      display: { appearance: null, showSeconds: true, newYearShow: true, hour12: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, otherPcsAsking: false, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, accent: '#2dd4bf',
         pixelShift: false, idleDimMin: 0,
         artTint: true, autoBrightness: false, nightWhenDark: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, pin: false, homeScreen: false, keepAwake: true, openOnConnect: true, followComputerLock: false,
         homePage: null, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30 },
@@ -138,8 +138,11 @@
   // off is dropped unless the source is the page's own picture (kept, so turning it on again brings it back)
   const clampInt = (v, def, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(0, Math.trunc(+v))) : def;
   const cropNum = (v, def, min, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : def;
+  const pbFit = (v) => typeof v === 'string' && v.trim().toLowerCase() === 'contain' ? 'contain' : 'cover';
+  const pbPos = (v) => { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return s === 'top' || s === 'bottom' ? s : 'center'; };
   const photoBgFor = (pb) => pb && (pb.enabled || pb.source === 'image') ? { enabled: !!pb.enabled, dim: clampInt(pb.dim, 45, 90),
     blur: clampInt(pb.blur, 0, 20), source: pb.source === 'image' ? 'image' : 'photos',
+    fit: pbFit(pb.fit), position: pbPos(pb.position),
     cropX: cropNum(pb.cropX, 50, 0, 100), cropY: cropNum(pb.cropY, 50, 0, 100), cropZoom: cropNum(pb.cropZoom, 100, 100, 400) } : null;
   // a saved config without a Discord section keeps the simulated connection; an explicit enabled: false turns it off
   const dcOn = (c) => c.discord?.enabled !== false;
@@ -341,7 +344,7 @@
   function state(since) {
     const [title, artist, album, dur] = TRACKS[player.track];
     return {
-      update: window.__demoUpdate || null, ts: now(), host: 'DESK-PC', os: window.__demoOs || 'windows', phoneMic: window.__demoPhoneMic || null, cfgVersion: cfgVersion(), pushVersion, evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
+      update: window.__demoUpdate || null, ts: now(), host: 'DESK-PC', os: window.__demoOs || 'windows', phoneMic: window.__demoPhoneMic || null, cfgVersion: cfgVersion(), pushVersion, ...(window.__demoNoAgentVersion ? {} : { agentVersion: '__demoAgentVersion' in window ? window.__demoAgentVersion : VERSION }), evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
       events: since == null ? [] : events.filter((e) => e.seq > since),
       pc: {
         cpu: Math.max(1, wave(37, 8, 46, 0, 6)), cpuName: 'AMD Ryzen 9 7950X 16-Core Processor', cpuTemp: wave(60, 52, 68), cpuPower: wave(41, 38, 96, 2, 4),
@@ -694,7 +697,12 @@
   const macDeckAudio = () => window.__demoOs === 'macos';
   // a monitor's speakers on macOS: listed, can be the default output, but with no volume the Mac can set
   const macDisplay = { id: 'display-audio', name: 'Desk display', direction: 'output', default: false, volume: 100, muted: false, peak: 0, channels: 1, canControl: false };
+  // a conference microphone on macOS with a mute but no volume: its mute works, it has no volume to set
+  const macMic = { id: 'conference-mic', name: 'Conference microphone', direction: 'input', default: false, volume: 100, muted: false, peak: 0, channels: 1, canControl: true, hasVolume: false };
   const basicDeckAudio = () => !['windows', 'macos'].includes(window.__demoOs || 'windows') && !window.__demoPulse;
+  // every device the agent lists: on macOS also the display and the conference microphone, so state, the device and
+  // default commands, push-to-talk, the bulk mutes and "Unmute microphones" all see the same ones
+  const deckDevices = () => macDeckAudio() ? [...deck.audio.devices, macDisplay, macMic] : deck.audio.devices;
   // AudioEqualizer: a ten-band equalizer on the computer's PipeWire; elsewhere the agent only says it is unavailable
   const eq = { enabled: !!window.__demoEqOn, freqs: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], gains: new Array(10).fill(0) };
   const equalizerState = () => (window.__demoOs || 'windows') === 'linux'
@@ -712,28 +720,33 @@
     const deckAudio = window.__demoPulse === 'down' ? { available: false, error: 'The sound server did not answer (pactl)', devices: [], sessions: [] }
       : portable ? { ...deck.audio, sessions: [], devices: [{ id: 'default', name: 'System output', direction: 'output',
         default: true, volume: audio.volume, muted: audio.muted, peak: 0, channels: 1, canControl: true }] }
-      : macDeckAudio() ? { ...deck.audio, sessions: [], devices: [...deck.audio.devices.map(d => ({ ...d, peak: 0, channels: 1, channelVolumes: null })),
-        { ...macDisplay }] }
+      : macDeckAudio() ? { ...deck.audio, sessions: [], devices: deckDevices().map(d => ({ ...d, peak: 0, channels: 1, channelVolumes: null })) }
       : deck.audio;
     const platform = window.__demoOs || deck.platform;
     const canRouteApplications = platform === 'windows' || (platform === 'linux' && !!window.__demoPulse && deckAudio.available);
-    return { ...deck, platform, audio: deckAudio, canRouteApplications, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
+    // ControlDeck.MarkHidden
+    const hidden = Array.isArray(controls.hiddenOutputs) ? controls.hiddenOutputs : [];
+    const shownAudio = { ...deckAudio, devices: deckAudio.devices.map(d => (d.direction === 'output' && hidden.includes(d.id) ? { ...d, hidden: true } : d)) };
+    return { ...deck, platform, audio: shownAudio, canRouteApplications, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
       // ControlDeck.Describe / DescribeShortcut: ids, labels and kinds only
       actions: (controls.actions || []).filter((a) => a.enabled !== false).map((a) => ({ id: a.id, name: a.label, kind: a.kind, state: actionState[a.id] ?? (/^(app|project|shortcut|focus)$/.test(a.kind) ? (c.shortcuts.some((x) => x.id === a.target) ? 'Ready' : 'Shortcut is missing') : null),
         available: !/^(app|project|shortcut|focus)$/.test(a.kind) || c.shortcuts.some((x) => x.id === a.target) })),
       shortcuts: (c.shortcuts || []).map((x) => ({ id: x.id, name: x.label, kind: { 'builtin:keys': 'keys', 'builtin:text': 'text', 'builtin:macro': 'macro' }[x.cmd] || (String(x.cmd).startsWith('builtin:') ? 'shortcut' : 'app'), state: null, available: true })),
       profiles: (controls.profiles || []).map((x) => ({ id: x.id, name: x.label, kind: 'profile', state: null, available: true })),
-      micsToUnmute: portable ? 0 : deck.audio.devices.filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length,
+      micsToUnmute: portable ? 0 : deckDevices().filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length,
       equalizer: equalizerState() };
   }
   const deckLeases = new Map();
+  // MicrophoneLeases: one original mute state per microphone, put back when its last hold ends, so overlapping holds
+  // on the same microphone don't take each other's opening for the state to go back to
+  const deckHeld = new Map();
   // ControlDeck._micsToReopen (#645): the microphones panic or "Mics off" closed while they were open; a held
   // push-to-talk key's own opening does not count, like MicrophoneLeases.AbandonAll's originals
   const deckReopen = new Set();
   const closeMics = () => {
-    const held = new Map([...deckLeases.values()].map((l) => [l.mic.id, l.muted]));
-    deckLeases.clear();
-    deck.audio.devices.filter((d) => d.direction === 'input').forEach((d) => {
+    const held = new Map([...deckHeld].map(([id, h]) => [id, h.muted]));
+    deckLeases.clear(); deckHeld.clear();
+    deckDevices().filter((d) => d.direction === 'input' && d.canControl !== false).forEach((d) => {
       if (!(held.has(d.id) ? held.get(d.id) : d.muted)) deckReopen.add(d.id);
       d.muted = true;
     });
@@ -826,9 +839,10 @@
       const portable = basicDeckAudio();
       const item = portable ? (kind === 'device' && id === 'default' && op !== 'left' && op !== 'right' ? deck.audio.devices[0] : null)
         // MacDeckAudio: devices only, and no channel volumes
-        : macDeckAudio() ? (kind === 'device' && op !== 'left' && op !== 'right' ? deck.audio.devices.find(x => x.id === id && x.canControl) : null)
+        : macDeckAudio() ? (kind === 'device' && op !== 'left' && op !== 'right' ? deckDevices().find(x => x.id === id && x.canControl) : null)
         : (kind === 'device' ? deck.audio.devices : deck.audio.sessions).find(x => x.id === id);
       if (!item) return { ok: false, error: 'Device unavailable' };
+      if (value != null && item.hasVolume === false) return { ok: false, error: 'Device unavailable' };
       if (value != null) {
         if(kind==='device' && (op==='left'||op==='right'))item.channelVolumes[op==='left'?0:1]=value;
         else item.volume = Math.max(0, Math.min(100, value));
@@ -836,7 +850,7 @@
       if (q.has('muted')) { item.muted = q.get('muted') === 'true'; if (kind === 'device') deckReopen.delete(item.id); }
       if (item === deck.audio.devices[0]) Object.assign(audio, { volume: item.volume, muted: item.muted });
     } else if (kind === 'default') {
-      const devices = macDeckAudio() ? [...deck.audio.devices, macDisplay] : deck.audio.devices;
+      const devices = deckDevices();
       const item = devices.find(d => d.id === id); if (!item) return { ok: false, error: 'Device unavailable' };
       const roles=op==='media'?[1]:op==='communications'?[2]:op==='console'?[0]:[0,1,2];
       for(const role of roles)deck.audio.defaults[item.direction+':'+role]=id;
@@ -850,18 +864,24 @@
       if (op === 'repeat') item.repeat = ['None', 'Track', 'List'][value];
     } else if (kind === 'ptt') {
       if (op === 'begin') {
-        const mic = deck.audio.devices.find(d => d.id === id && d.direction === 'input'); if (!mic) return { ok: false, error: 'No microphone' };
-        const lease = 'demo-' + Math.random(); deckLeases.set(lease, { mic, muted: mic.muted }); mic.muted = false;
+        const mic = deckDevices().find(d => d.id === id && d.direction === 'input' && d.canControl !== false); if (!mic) return { ok: false, error: 'No microphone' };
+        const lease = 'demo-' + Math.random(); deckLeases.set(lease, { mic });
+        const held = deckHeld.get(mic.id); if (held) held.count++; else deckHeld.set(mic.id, { muted: mic.muted, count: 1 });
+        mic.muted = false;
         return { ok: true, lease };
       }
       const lease = deckLeases.get(q.get('lease')); if (!lease) return { ok: false, error: 'Expired lease' };
-      if (op === 'end') { lease.mic.muted = lease.muted; deckLeases.delete(q.get('lease')); }
+      if (op === 'end') {
+        deckLeases.delete(q.get('lease'));
+        const held = deckHeld.get(lease.mic.id);
+        if (held && --held.count === 0) { lease.mic.muted = held.muted; deckHeld.delete(lease.mic.id); }
+      }
     } else if (kind === 'duck') deck.ducking = op !== 'off';
     else if (kind === 'brightness') deck.monitors[0].brightness = Math.max(0, Math.min(100, value));
-    else if (kind === 'panic') { closeMics(); deck.audio.devices.forEach(d => d.muted = true); audio.muted = true; }
+    else if (kind === 'panic') { closeMics(); deckDevices().filter(d => d.canControl !== false).forEach(d => d.muted = true); audio.muted = true; }
     else if (kind === 'mics-on') {
       // ControlDeck.MicsOn: only the microphones panic or "Mics off" closed
-      const mics = deck.audio.devices.filter((d) => d.direction === 'input' && deckReopen.has(d.id));
+      const mics = deckDevices().filter((d) => d.direction === 'input' && deckReopen.has(d.id));
       if (!mics.length || basicDeckAudio()) return { ok: false, error: 'No microphone muted by PhoneBox to unmute', mics: 'none' };
       mics.forEach((d) => { d.muted = false; deckReopen.delete(d.id); });
       return { ok: true, mics: 'unmuted' };
@@ -978,7 +998,7 @@
     if (path === '/api/controls/spotify/connect') return json({ error: 'Spotify sign-in needs the installed computer agent' }, 400);
     if (path === '/api/controls/spotify/disconnect') return json({ ok: true });
     if (path === '/api/controls/capture') return json({ id: 'profile-' + Date.now().toString(36), label: 'Captured preview profile',
-      levels: [...deck.audio.devices.map((d) => ({ kind: 'device', id: d.id, volume: d.volume, muted: d.muted })), ...deck.audio.sessions.map((d) => ({ kind: 'session', id: d.id, volume: d.volume, muted: d.muted }))],
+      levels: [...deckDevices().filter((d) => d.canControl !== false).map((d) => ({ kind: 'device', id: d.id, volume: d.volume, muted: d.muted })), ...(basicDeckAudio() || macDeckAudio() ? [] : deck.audio.sessions).map((d) => ({ kind: 'session', id: d.id, volume: d.volume, muted: d.muted }))],
       actions: [], output: null, input: null, defaults: { ...deck.audio.defaults } });
     if (path.startsWith('/api/controls/task-output/')) return new Response(actionState[decodeURIComponent(path.split('/').pop())] ? '> made-up output: the demo runs no commands\n' : '', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     if (path === '/api/controls/state') return json(await deckState());
@@ -1428,7 +1448,7 @@
       const GB = 1e9, TB = 1e12, day = 86400000;
       const disk = (name, role, temp, size, more = {}) => ({ name, role, pool: role === 'pool' ? 'cache' : null, status: 'DISK_OK', healthy: true, temp, errors: 0,
         size, spinning: true, rotational: role !== 'pool', ...more });
-      const app = (name, state, healthy, autoStart = true) => ({ name, state, healthy, autoStart });
+      const app = (name, state, healthy, autoStart = true, upSec = null, stoppedSec = null, exitCode = null) => ({ name, state, healthy, autoStart, upSec, stoppedSec, exitCode });
       // Unraid: an array of three data disks and a parity disk, one of them spun down, a two-SSD cache pool and a few containers
       const unraid = (s) => !on ? { name: String(s.name || '').trim() || 'Unraid', type: 'unraid', state: 'off', errorKind: null, updated: null,
         info: null, array: null, pools: null, disks: null, notices: null, alerts: null, docker: null } : {
@@ -1441,8 +1461,8 @@
           disk('disk3', 'data', null, 8.0 * TB, { spinning: false }), disk('cache', 'pool', 41, 1.0 * TB), disk('cache2', 'pool', 43, 1.0 * TB)],
         notices: { info: 2, warning: 1, alert: 0 },
         alerts: [{ level: 'WARNING', subject: 'Disk 2 temperature', text: 'Disk 2 reached 46 °C', at: t - 5 * 3600000 }],
-        docker: [app('backup', 'EXITED', null, false), app('database', 'RUNNING', true), app('downloads', 'RUNNING', null),
-          app('streaming', 'RUNNING', true), app('photos', 'RUNNING', false), app('web', 'RUNNING', null)],
+        docker: [app('backup', 'EXITED', null, false, null, 9 * 86400, 0), app('database', 'RUNNING', true, true, 2 * 86400), app('downloads', 'RUNNING', null, true, 47 * 3600),
+          app('streaming', 'RUNNING', true, true, 2 * 86400), app('photos', 'RUNNING', false, true, 10 * 3600), app('web', 'RUNNING', null, true, 300)],
       };
       return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
         name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'connected', errorKind: null, updated: t - 20000,
@@ -1670,7 +1690,9 @@
     }
     // spectrum bars and Custom HTML with spectrum enabled: like the agent, frames only for a widget on an enabled page; a made-up beat with a bass kick here
     if (path === '/api/spectrum') {
-      const shown = shownWidgets(await config()).some((w) => w.type === 'spectrum' || (w.type === 'html' && w.options?.spectrum === true));
+      // and a Pet's screen face that reacts to sound (not a PNG character): SpectrumAnalyzer.Shown()
+      const singingPet = (w) => w.type === 'pet' && w.options?.look === 'screen' && w.options?.reactMusic !== false && !String(w.options?.sprites || '').trim();
+      const shown = shownWidgets(await config()).some((w) => w.type === 'spectrum' || (w.type === 'html' && w.options?.spectrum === true) || singingPet(w));
       const s = Date.now() / 1000, kick = Math.max(0, Math.cos(s * Math.PI * 2 * 2)) ** 6;
       const b = shown ? Array.from({ length: 48 }, (_, i) => Math.round(Math.max(0, Math.min(100,
         78 - i * 0.7 + (i < 8 ? kick * 22 : 0) + 14 * Math.sin(s * (2.1 + i * 0.37) + i) + 6 * Math.sin(s * 9.7 + i * 1.3))))) : null;
@@ -1950,6 +1972,7 @@
     if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json' });
     // the Pet widget's own Claude Code hook (Settings › AI), off until installed
     if (path === '/api/pet/hook') return json({ installed: false, path: '' });
+    if (path === '/api/antigravity/hook') return json({ installed: false, path: '~/.gemini/config/hooks.json' });
     if (path === '/api/codex/mcp/copy' && method === 'POST') return new Response(null, { status: 204 });
     if (path === '/api/codex/mcp/registration' || path === '/api/codex/mcp/registration/status') {
       if (path.endsWith('/registration') && (method === 'POST' || method === 'DELETE')) store.set('pb-demo-codex-mcp', method === 'POST');

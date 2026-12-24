@@ -12,6 +12,7 @@ import './tones.js';
 import { batteryReminder } from './battery-reminder.js';
 import { newYearFireworks } from './fireworks.js';
 import { showFinishCard, closeTopFinishCard } from './finish-card.js';
+import { watchOtherPcs } from './other-pcs.js';
 import { cached } from './widgets/helpers.js';
 import './widgets/basic.js';
 import './widgets/stack.js';
@@ -95,9 +96,9 @@ export const ROWS = 6;
 export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
-const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setOrientation',
+const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setCallScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
-  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel'];
+  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -122,7 +123,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -465,6 +466,7 @@ const ICONS = {
   'alarm-clock': 'M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0|M12 9v4l2 2|M5 3 2 6|m22 6-3-3|M6.38 18.7 4 21|M17.64 18.67 20 21',
   'app-window': 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z|M10 4v4|M2 8h20|M6 4v4',
   'arrow-left-right': 'M8 3 4 7l4 4|M4 7h16|m16 21 4-4-4-4|M20 17H4',
+  'arrow-down': 'M12 5v14|m19 12-7 7-7-7',
   'arrow-up': 'm5 12 7-7 7 7|M12 19V5',
   'asterisk': 'M12 6v12|M17.196 9 6.804 15|m6.804 9 10.392 6',
   'battery': 'M4 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z|M22 11L22 13',
@@ -498,6 +500,7 @@ const ICONS = {
   'coffee': 'M10 2v2|M14 2v2|M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1|M6 2v2',
   'coins': 'M2 8a6 6 0 1 0 12 0a6 6 0 1 0 -12 0|M18.09 10.37A6 6 0 1 1 10.34 18|M7 6h1v4|m16.71 13.88.7.71-2.82 2.82',
   'container': 'M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z|M10 21.9V14L2.1 9.1|m10 14 11.9-6.9|M14 19.8v-8.1|M18 17.5V9.4',
+  'cpu': 'M12 20v2|M12 2v2|M17 20v2|M17 2v2|M2 12h2|M2 17h2|M2 7h2|M20 12h2|M20 17h2|M20 7h2|M7 20v2|M7 2v2|M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z|M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z',
   'door-open': 'M13 4h3a2 2 0 0 1 2 2v14|M2 20h3|M13 20h9|M10 12v.01|M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z',
   'droplet': 'M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z',
   'egg-fried': 'M8 12.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0|M3 8c0-3.5 2.5-6 6.5-6 5 0 4.83 3 7.5 5s5 2 5 6c0 4.5-2.5 6.5-7 6.5-2.5 0-2.5 2.5-6 2.5s-7-2-7-5.5c0-3 1.5-3 1.5-5C3.5 10 3 9 3 8Z',
@@ -526,10 +529,12 @@ const ICONS = {
   'mail': 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z|m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',
   'mailbox': 'M22 17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9.5C2 7 4 5 6.5 5H18c2.2 0 4 1.8 4 4v8Z|M15 9L18 9L18 11|M6.5 5C9 5 11 7 11 9.5V17a2 2 0 0 1-2 2|M6 10L7 10',
   'message-square': 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  'memory-stick': 'M6 19v-3|M10 19v-3|M14 19v-3|M18 19v-3|M8 11V9|M16 11V9|M12 11V9|M2 15h20|M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.837V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.1a2 2 0 0 0 0-3.837Z',
   'minus': 'M5 12h14',
   'moon': 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
   'mouse': 'M12 2h0a7 7 0 0 1 7 7v6a7 7 0 0 1 -7 7h-0a7 7 0 0 1 -7 -7v-6a7 7 0 0 1 7 -7z|M12 6v4',
   'music': 'M9 18V5l12-2v13|M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0|M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+  'network': 'M17 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z|M3 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z|M10 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z|M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3|M12 12V8',
   'newspaper': 'M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2|M18 14h-8|M15 18h-5|M10 6h8v4h-8V6Z',
   'notebook-pen': 'M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4|M2 6h4|M2 10h4|M2 14h4|M2 18h4|M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z',
   'package': 'M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z|M12 22V12|m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7|m7.5 4.27 9 5.15',
@@ -780,6 +785,35 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null, p
   if (!sticky) toastTimer = setTimeout(dismiss, Math.max(1, seconds) * 1000);
 }
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const TOAST_LEVEL_INKS = { '--toast-ok': ['#bbf7d0', '#17613a'], '--toast-warn': ['#fde68a', '#825306'], '--toast-err': ['#fecaca', '#a3212a'] };
+const hexLuminance = (hex) => luminanceOf(cssColour(hex).map((c) => toLinear(c / 255)));
+function readableOn(bg, inks) {
+  const under = hexLuminance(bg);
+  const contrast = (ink) => { const over = hexLuminance(ink); return (Math.max(over, under) + 0.05) / (Math.min(over, under) + 0.05); };
+  return inks.find((ink) => contrast(ink) >= 4.5) || (contrast('#ffffff') >= contrast('#000000') ? '#ffffff' : '#000000');
+}
+function applyToastLook(d) {
+  const style = document.body.style;
+  const scaleVar = (name, size) => {
+    if (Number.isInteger(size) && size > 100 && size <= 200) style.setProperty(name, String(size / 100));
+    else style.removeProperty(name);
+  };
+  scaleVar('--toast-text-scale', d.toastTextSize);
+  scaleVar('--toast-scale', d.toastSize);
+  const bg = typeof d.toastBackground === 'string' && HEX_COLOR.test(d.toastBackground) ? d.toastBackground : null;
+  const ownFg = typeof d.toastTextColor === 'string' && HEX_COLOR.test(d.toastTextColor) ? d.toastTextColor : null;
+  const fg = ownFg || (bg && readableOn(bg, ['#eef2f6', '#14181e']));
+  for (const [name, inks] of Object.entries(TOAST_LEVEL_INKS)) {
+    if (bg) style.setProperty(name, readableOn(bg, inks)); else style.removeProperty(name);
+  }
+  if (bg) style.setProperty('--toast-bg', bg); else style.removeProperty('--toast-bg');
+  if (fg) style.setProperty('--toast-fg', fg); else style.removeProperty('--toast-fg');
+  document.body.classList.toggle('toast-wrap', !!style.getPropertyValue('--toast-text-scale'));
+  document.body.classList.toggle('toast-bg', !!bg);
+  document.body.classList.toggle('toast-fg', !!fg);
+}
+
 // How long a finished-session toast stays (#1164): Settings › Display, 3 to 30 seconds, or 0 for "until tapped".
 // Only the finished toasts follow it: a session that needs input, a failure or a notification keeps its own timing.
 function finishToastSeconds() {
@@ -959,11 +993,11 @@ const memText = (m) => `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`;
 export const gpuPower = (g) => (g?.power != null ? `${Math.round(g.power)} ${tp("W")}` : g?.powerPct != null ? tpv('{n}% power', { n: Math.round(g.powerPct) }) : null);
 /** The fan: its duty in percent when the card reports one, otherwise its speed. */
 export const gpuFan = (g) => (g?.fan != null ? tpv('Fan {n}%', { n: Math.round(g.fan) }) : g?.fanRpm != null ? tpv('Fan {n} rpm', { n: Math.round(g.fanRpm) }) : null);
-// The agent and the phone report sensor temperatures in °C. They follow the same unit setting as the weather (Settings ›
-// General › Weather › Temperature unit), converted only where the number is drawn: history, scales and warning
-// thresholds stay in °C, so a gauge fills and turns red at the same heat in either unit and a unit switch never leaves
-// a chart with two scales in it.
-const fahrenheit = () => cfg.weather?.unit === 'fahrenheit';
+// Convert only at display time. Sensor history, gauge scales and warning thresholds stay in °C.
+const fahrenheit = () => {
+  const unit = cfg.display?.sensorTemperatureUnit;
+  return unit === 'celsius' || unit === 'fahrenheit' ? unit === 'fahrenheit' : cfg.weather?.unit === 'fahrenheit';
+};
 /** A sensor temperature (°C) rounded in the configured unit. */
 export const pcDeg = (c) => Math.round(fahrenheit() ? c * 9 / 5 + 32 : c);
 /** The configured unit's symbol: °C or °F. */
@@ -975,6 +1009,8 @@ export const cpuSensors = (pc) => [pc?.cpuTemp != null ? degText(pc.cpuTemp) : n
   pc?.cpuPower != null ? `${Math.round(pc.cpuPower)} ${tp('W')}` : null].filter(Boolean).join(' · ');
 export const netMax = () => Math.max(1, ...hist.down, ...hist.up) * 1.15;
 
+/** A disk's unique id: the agent's full path when it sends one, else its (short) name — an older agent's only key. */
+export const diskId = (d) => (typeof d?.id === 'string' && d.id ? d.id : typeof d?.name === 'string' ? d.name : null);
 /**
  * The disk a widget's Drive option names, from pc.disks. Empty is the system drive, the one the agent marks isSystem
  * (Windows' own drive, whatever its letter; "/" elsewhere). An agent from before that mark: "/", else C:, else the
@@ -982,11 +1018,12 @@ export const netMax = () => Math.max(1, ...hist.down, ...hist.up) * 1.15;
  */
 export function diskOf(s, drive) {
   const disks = Array.isArray(s?.pc?.disks) ? s.pc.disks.filter((d) => d && typeof d.name === 'string' && d.totalGb > 0) : [];
-  if (typeof drive === 'string' && drive) return disks.find((d) => d.name === drive) || null;
+  // a saved drive is an id; a config saved against an older agent holds the name, which still matches when unique
+  if (typeof drive === 'string' && drive) return disks.find((d) => diskId(d) === drive) || disks.find((d) => d.name === drive) || null;
   return disks.find((d) => d.isSystem === true) || disks.find((d) => d.name === '/') || disks.find((d) => /^c:$/i.test(d.name)) || disks[0] || null;
 }
 const diskPct = (d) => (d && Number.isFinite(d.usedGb) ? Math.min(100, Math.max(0, (d.usedGb / d.totalGb) * 100)) : null);
-export const diskHistKey = (name) => 'disk:' + name;
+export const diskHistKey = (disk) => 'disk:' + (typeof disk === 'string' ? disk : diskId(disk) || '');
 /** The disk usage metric for one drive (see diskOf); METRICS.disk is the system drive's. */
 export function diskMetric(drive) {
   const pick = (s) => diskOf(s, drive);
@@ -997,7 +1034,7 @@ export function diskMetric(drive) {
     title: (s) => { const d = pick(s); return d && d.name !== '/' ? d.name : ''; },
     get hist() {
       const d = pick(D.state);
-      const k = diskHistKey(d ? d.name : '');
+      const k = diskHistKey(d);
       if (!hist[k]) hist[k] = [];
       return k;
     } };
@@ -1240,8 +1277,28 @@ export function phoneBattery() {
 }
 
 export function quotaProviders() { return D.quotas?.providers || []; }
-// An extra account's card is `claude@<label>`: a widget set to `claude` shows every Claude account, or it names one.
-export const quotaWanted = (want, id) => want.includes(id) || want.includes(String(id).split('@')[0]);
+// An extra account's card is `claude@<label>`: a widget set to `claude` shows every Claude account, or it names one, and
+// `hidden` (see hiddenAccountsFor) keeps single accounts out. Without it this is the match the panel always made.
+export const quotaWanted = (want, id, hidden = []) =>
+  !hidden.includes(id) && (want.includes(id) || want.includes(String(id).split('@')[0]));
+/** The most accounts one widget can hide (#2141). */
+export const MAX_HIDDEN_ACCOUNTS = 32;
+/**
+ * The cards a widget with its own Providers list keeps out (#2141): its `hiddenAccounts`. Only `provider@label` ids count,
+ * so the main account is never hidden this way (unticking the provider does that). Trimmed, each once, the first 32. A
+ * widget that follows the shared list has nothing to hide from, and anything that is not a list hides nothing. The agent
+ * reads the option the same way (HiddenAccounts in Config.cs), and an app that doesn't know it just shows the card.
+ */
+export function hiddenAccountsFor(o = {}) {
+  if (!Array.isArray(o.providers) || !Array.isArray(o.hiddenAccounts)) return [];
+  const ids = o.hiddenAccounts
+    .filter((x) => typeof x === 'string')
+    // ASCII white space only, as Config.cs HiddenAccounts and settings.html trim: String.trim and .NET's Trim disagree on
+    // U+FEFF and U+0085, and a hand-edited id must hide the same card in the panel as in the agent
+    .map((x) => x.replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, ''))
+    .filter((x) => { const at = x.indexOf('@'); return at > 0 && at < x.length - 1; });
+  return [...new Set(ids)].slice(0, MAX_HIDDEN_ACCOUNTS);
+}
 // The default shared list. Ollama stays out of it: it is off until ticked (the agent's default list leaves it out too).
 export const ALL_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
 /**
@@ -1286,9 +1343,10 @@ export function renderStatus(el, o = {}) {
   const kids = [h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')), h('span', null, name)];
   const bat = phoneBattery();
   if (bat) kids.push(h('span', 'sep', '·'), h('span', null, bat));
+  const wanted = providersFor(o), hidden = hiddenAccountsFor(o);
   for (const p of quotaProviders()) {
     const l = p.limits?.[0];
-    if (!l || !quotaWanted(providersFor(o), p.id)) continue;
+    if (!l || !quotaWanted(wanted, p.id, hidden)) continue;
     const s = h('span', 'qm', h('span', 'sep', '·'), p.name + ' ', h('b', null, Math.round(l.percent) + '%'));
     if (l.percent >= 95) s.style.color = '#f87171'; else if (l.percent >= 80) s.style.color = '#fbbf24';
     kids.push(s);
@@ -1610,6 +1668,9 @@ export function mediaFrom(prev, m) {
         ? { ...next, posMs: prev.posMs, at: prev.at, hold: prev.hold, seek: prev.seek }
         : { ...next, posMs: target, at: now, hold: prev.hold, seek: prev.seek };
     }
+    // the sample has the new position: the hold ends, but the seek's mark stays for this one reading, or a widget that
+    // has not drawn since the seek would never see that there was one
+    next.seek = prev.seek;
   }
   if (!prev || !prev.playing || !m.playing || prev.title !== m.title || prev.app !== m.app || prev.durMs !== m.durMs || mediaRate(prev) !== mediaRate(next)) return next;
   const shown = mediaPosMs(prev, now);
@@ -2172,6 +2233,7 @@ export const Q_STYLE = {
   minimax: { color: '#f472b6', light: '#831843', logo: '◆' },
   opencodego: { color: '#5eead4', light: '#115e59', logo: '◈' },
   kimi: { color: '#f0abfc', light: '#86198f', logo: '◐' },
+  stepfun: { color: '#60a5fa', light: '#1e40af', logo: '跃' },
   cline: { color: '#7dd3fc', light: '#075985', logo: '⬡' },
   vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },
   kiro: { color: '#a78bfa', light: '#5b21b6', logo: 'ᗣ' },
@@ -3255,6 +3317,8 @@ export function buildLayout() {
       const shade = h('div', 'page-bg-dim');
       shade.style.setProperty('--pb-dim', String(dim / 100));
       bg.style.setProperty('--pb-blur', `${pageBgBlur(p.photoBg)}px`);
+      bg.style.setProperty('--pb-fit', pageBgFit(p.photoBg));
+      bg.style.setProperty('--pb-crop', pageBgPos(p.photoBg));
       bg.append(...imgs, shade);
       sec.prepend(bg);
       // the tick drives the slideshow: fetch the list, then a new picture every minute on this page only
@@ -3287,7 +3351,9 @@ export function activeSet() {
   // in a ring the first and last pages are neighbours too: the one that comes in under the finger is already up to date
   return ringOn() && curPage < n ? new Set([(curPage + n - 1) % n, curPage, (curPage + 1) % n]) : new Set([curPage - 1, curPage, curPage + 1]);
 }
-export const pageOf = (kind) => mounted.filter((m) => m.pi === curPage && m.def.needs.includes(kind)).length > 0;
+// a pinned widget (pinned(): a Pet that fills the screen) is on screen whichever page is current
+const pinned = (m) => { try { return m.inst?.pinned?.() === true; } catch (_) { return false; } };
+export const pageOf = (kind) => mounted.filter((m) => (m.pi === curPage || pinned(m)) && m.def.needs.includes(kind)).length > 0;
 export const anyNeeds = (kind) => mounted.some((m) => m.def.needs.includes(kind));
 
 export function runUpdate(m, kind, background = false) {
@@ -3301,7 +3367,7 @@ export function emit(kind, alarmsOnly = false) {
     if (!m.def.needs.includes(kind)) continue;
     if (alarmsOnly) { if (m.def.always && kind === 'tick') runUpdate(m, kind, true); continue; }
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
-    if (act.has(m.pi)) runUpdate(m, kind);
+    if (act.has(m.pi) || pinned(m)) runUpdate(m, kind);
     else if (m.def.always && kind === 'tick') runUpdate(m, kind, true);
     else m.dirty = true;
   }
@@ -3310,7 +3376,7 @@ export function emit(kind, alarmsOnly = false) {
 export function setActive(all = false) {
   const act = activeSet();
   for (const m of mounted) {
-    if ((m.dirty || all) && act.has(m.pi)) {
+    if ((m.dirty || all) && (act.has(m.pi) || pinned(m))) {
       m.dirty = false;
       for (const k of m.def.needs) runUpdate(m, k);
     }
@@ -3387,6 +3453,13 @@ const photoBg = new Map(); // page id -> { layer, front, inflight, nextAt, urls,
 function pageBgDim(pb) { return pb?.dim != null && Number.isFinite(+pb.dim) ? Math.max(0, Math.min(90, +pb.dim)) : 45; }
 // A photo background's blur, 0-20 px like the wallpaper's; anything else reads as none.
 function pageBgBlur(pb) { return Number.isFinite(+pb?.blur) ? Math.max(0, Math.min(20, +pb.blur)) : 0; }
+// A photo background's fit ("cover" by default, or "contain"); anything else reads as "cover".
+function pageBgFit(pb) { return typeof pb?.fit === 'string' && pb.fit.trim().toLowerCase() === 'contain' ? 'contain' : 'cover'; }
+// A photo background's vertical position ("top", "center" by default, or "bottom") as CSS object-position.
+function pageBgPos(pb) {
+  const v = typeof pb?.position === 'string' ? pb.position.trim().toLowerCase() : '';
+  return v === 'top' ? '50% 0%' : v === 'bottom' ? '50% 100%' : '50% 50%';
+}
 // The crop of a page's own picture or of the wallpaper: its place in percent (the middle when unset) and its zoom, 1-4. The picture grows
 // from that same place, so 0 and 100 stay the picture's edges at any zoom.
 function pictureCrop(pb) {
@@ -4075,7 +4148,9 @@ export function rotationDue(now = Date.now()) {
   if (PREVIEW) return null;
   const d = dsp();
   if (!d.rotationEnabled) return null;
-  const sec = Math.min(3600, Math.max(5, +d.rotationSec || 15));
+  // the page on screen may have its own time; every other page uses the global one
+  const own = d.rotationPageSec ? +d.rotationPageSec[pages[curPage]?.id] : 0;
+  const sec = Math.min(3600, Math.max(5, own || +d.rotationSec || 15));
   const dwell = d.minDwellSec ?? 15;
   // paced by its own steps: the interval, or the minimum automatic-switch gap, whichever is longer
   if (now - rotAt < Math.max(sec * 1000, dwell > 0 ? dwell * 1000 : 0)) return null;
@@ -4246,6 +4321,25 @@ function renderMinimizeEntries() {
   }
 }
 
+/**
+ * The app's own version in the All pages overview (#2199), read-only. Hidden where the app can't say: a browser panel,
+ * the live preview, an app from before the bridge call.
+ */
+function renderAppVersion() {
+  const el = $('ovVer');
+  if (!el) return;
+  let v = '';
+  try { if (!PREVIEW) v = bridge?.version?.() || ''; } catch (_) {}
+  // when the computer's agent is another version than this app, say both; the agent's version rides in the state the phone gets.
+  // Only the plain numbers are compared: a suffix on a local build ("0.12.0-dev") is not a difference.
+  const plain = (x) => (/^\d+(?:\.\d+)*/.exec(x) || [x])[0];
+  const agent = typeof D.state?.agentVersion === 'string' ? D.state.agentVersion.trim() : '';
+  const drift = !!v && !!agent && plain(agent) !== plain(v);
+  el.hidden = !v;
+  el.dir = drift ? 'auto' : 'ltr'; // translated words may read right to left; "PhoneBox 0.12.0" is always left to right
+  el.textContent = !v ? '' : drift ? t('panel.appAgentVersion', { app: `\u2068${v}\u2069`, agent: `\u2068${agent}\u2069` }) : `PhoneBox ${v}`;
+}
+
 export function openOverview() {
   haptic();
   const ov = $('overview');
@@ -4269,6 +4363,7 @@ export function openOverview() {
   renderRulesBtn();
   renderAodBtn();
   renderGraphicsBtn();
+  renderAppVersion();
   // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
   // says it has a bridge (macOS). A Windows or Linux agent, or one from before the bridge, sends no such flag: no button.
   const ob = $('ovBridge');
@@ -4733,7 +4828,8 @@ let wrapping = false;
  */
 function wrapTo(i, dir) {
   if (wrapping) return;
-  haptic();
+  // Settings › Display › Vibrate on page wrap (#2246): off drops only the vibration; the Tap sound still plays as for any tap
+  if (cfg.display?.vibratePageWrap === false) tapClick(); else haptic();
   if (scrollBehavior() === 'auto' || typeof pager.animate !== 'function') { goPage(i, true); return; }
   wrapping = true;
   const at = (s) => `translateX(${s * 8}%)`;
@@ -5045,6 +5141,7 @@ export function setNight(on) {
   applyBrightness(true);
   if (on) invalidateMediaFlight();
   else watchMedia(true);
+  watchOtherPcs(); // the other computers are not asked while the night screen is up
 }
 
 /** Turns AOD on (the night screen now, until turned off) or off (back to the page, like a tap on the night screen). */
@@ -5719,6 +5816,7 @@ export function applyDisplay() {
   const langChanged = (I18n ? I18n.setLang(d.language || 'auto') : false) || textChanged;
   LOCALE = I18n ? I18n.getLocale() : 'en-GB';
   I18n?.applyDom();
+  if (langChanged) renderAppVersion(); // the words of an open overview's "App · Agent" line follow the language
   const theme = applyTheme();
   applyEInk(d.eInk === true);
   applyNightText();
@@ -5746,6 +5844,7 @@ export function applyDisplay() {
   // Approval card text size (#1924): the card's text, padding and buttons scale together (fitApproval)
   approvalScale = Number.isInteger(d.approvalTextSize) && d.approvalTextSize > 100 && d.approvalTextSize <= 200 ? d.approvalTextSize / 100 : 1;
   fitApproval();
+  applyToastLook(d);
   applyPageSwipe();
   if (langChanged) { buildLayout(); renderApproval(); }
   ringSettle(); // the ring switched on or off, or reduced motion changed under it
@@ -5757,6 +5856,7 @@ export function applyDisplay() {
   try { bridge.setPinned && bridge.setPinned(d.pin === true); } catch (_) {}
   try { bridge.setOrientation && bridge.setOrientation(['portrait', 'auto'].includes(d.orientation) ? d.orientation : 'landscape'); } catch (_) {}
   try { bridge.setHomeScreen && bridge.setHomeScreen(d.homeScreen === true); } catch (_) {}
+  try { bridge.setCallScreen?.(d.callScreen === true); } catch (_) {}
   // standby is opt-in: an absent or older agent leaves the stock behaviour alone
   try { bridge.setStandby && bridge.setStandby(d.standby || 'off', +(d.standbyGraceSec ?? 30)); } catch (_) {}
   applyBrightness(true);
@@ -5799,6 +5899,7 @@ export async function loadConfig() {
         // default one, shown before the first config arrives) must not take the next touch
         reconcileUnreachableNight();
       }
+      watchOtherPcs(); // Settings › Display › Show prompts waiting on my other computers
       loadWeather();
     }
     pager.querySelectorAll('.key, .deck-chooser .deck-button').forEach(b => b._panelPictureAttempt?.retry?.());
@@ -5977,7 +6078,10 @@ export function applyState(s, replayGen = null) {
   if (fresh || replayGen === evGen) for (const e of s.events || []) evOffer(e);
   if (!fresh) return replayGen === evGen;
   const shownMedia = effectiveMedia(s.media); // s.media stays the agent's own reading (see above)
+  // the overview may be open before the first frame or when the agent changes (an update): its version label follows
+  const agentWas = D.state?.agentVersion;
   D.state = s;
+  if (s.agentVersion !== agentWas && $('overview') && !$('overview').hidden) renderAppVersion();
   media = shownMedia;
   setOnline(true);
   if (s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
@@ -6032,12 +6136,19 @@ export function applyState(s, replayGen = null) {
         if (!hist[key]) hist[key] = [];
         pushHist(key, value);
       }
-      // one series per drive, so a chart of any drive has its history whichever one a widget picks
+      // one series per drive, keyed by its unique id, so a chart of any drive has its history whichever one a
+      // widget picks — two mounts sharing a short label (/mnt/a/data, /mnt/b/data) keep separate series;
+      // drop series for drives no longer reported so a drive returning later does not show stale history as recent
+      const seenDisks = new Set();
       for (const dk of Array.isArray(pc.disks) ? pc.disks : []) {
         if (!dk || typeof dk.name !== 'string' || !(dk.totalGb > 0)) continue;
-        const k = diskHistKey(dk.name);
+        const k = diskHistKey(dk);
+        seenDisks.add(k);
         if (!hist[k]) hist[k] = [];
         pushHist(k, diskPct(dk));
+      }
+      for (const key of Object.keys(hist)) {
+        if (key.startsWith('disk:') && !seenDisks.has(key)) delete hist[key];
       }
     }
   }
@@ -6073,10 +6184,12 @@ window.onAppPause = (paused) => {
   appPaused = !!paused;
   if (appPaused) { clearActiveInput(); setTorch(false); invalidateMediaFlight(); }
   if (was && !idle()) wokeUp();
+  watchOtherPcs();
 };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { clearActiveInput(); invalidateMediaFlight(); }
   else if (!appPaused) wokeUp();
+  watchOtherPcs();
 });
 // what the paused panel skipped is fetched at once, not at the next interval
 function wokeUp() {

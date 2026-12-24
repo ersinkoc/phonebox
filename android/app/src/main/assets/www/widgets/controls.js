@@ -189,6 +189,8 @@ function supportsVerticalRange() {
 // a saved "default" is the default output, unless a device is itself named "default" (a Pulse sink can be)
 const pickedDevice = (d, device, devices) => d.id === device
   || device === 'default' && !devices.some(x => x.id === 'default') && d.direction === 'output' && d.default;
+// an output hidden in Settings › Control Deck is left out of the lists; one picked on the widget itself still shows
+const listed = d => !d.hidden;
 const microphoneInputs = (devices, device) =>
   devices.filter(d => d.direction === 'input' && (device ? d.id === device : d.default));
 
@@ -277,6 +279,7 @@ function audioView(box, options, mode, widget) {
     if (mode === 'mic') items = microphoneInputs(items, options.device);
     if (mode === 'output') items = items.filter(d => d.direction === 'output');
     if (mode !== 'mic' && options.device) items = items.filter(d => pickedDevice(d, options.device, data.audio.devices || []));
+    else if (mode !== 'balance') items = items.filter(listed);
     if (options.application) { const want = options.application.toLowerCase(); items = items.filter(d => [d.name, d.processName].some(n => n?.toLowerCase().includes(want))); }
     if (mode === 'balance') items = items.filter(d => d.direction === 'output' && d.channels >= 2 && (options.device || d.default));
     outputs = routeEnabled && data.canRouteApplications ? data.audio.devices.filter(d => d.direction === 'output') : [];
@@ -306,7 +309,7 @@ function audioView(box, options, mode, widget) {
           el.append(h('div', 'deck-mic-big-controls', fader, mute), signal);
         } else {
           if (routeEnabled) {
-            route = button('', () => chooseAppOutput(box, row, outputs, widget));
+            route = button('', () => chooseAppOutput(box, row, outputs.filter(listed), widget));
             route.classList.add('deck-app-output');
             route.setAttribute('aria-haspopup', 'dialog');
             el.append(h('div', 'deck-app-output-head', name, route));
@@ -324,7 +327,7 @@ function audioView(box, options, mode, widget) {
       }
       row.item = item; if (row.name) row.name.textContent = item.name;
       if (row.route) {
-        row.route.hidden = !outputs.length || item.pid <= 0;
+        row.route.hidden = !outputs.some(listed) || item.pid <= 0;
         const observed = (item.outputDeviceIds || [item.deviceId]).map(id =>
           outputs.find(device => device.id === id)?.name || t('w.appOutputUnknown'));
         row.route.textContent = [...new Set(observed)].join(', ');
@@ -336,9 +339,11 @@ function audioView(box, options, mode, widget) {
       row.mute.replaceChildren(icon(item.muted ? 'volume-x' : 'volume-2'));
       row.mute.title = muteAction;
       row.mute.setAttribute('aria-label', muteAction + ' ' + item.name);
-      row.controls.input.disabled = item.canControl === false; row.mute.disabled = item.canControl === false;
-      // a device the computer can't set (a monitor's speakers on macOS) says so instead of a dead slider at 100
-      if (item.canControl === false) row.controls.number.textContent = t('w.unavailable');
+      // a device whose volume the computer can't set says so instead of a dead slider at 100, on every platform: a
+      // monitor's speakers, or a microphone with only a mute (hasVolume false), which keeps its mute button
+      const noVolume = item.canControl === false || item.hasVolume === false;
+      row.controls.input.disabled = noVolume; row.mute.disabled = item.canControl === false;
+      if (noVolume) row.controls.number.textContent = t('w.unavailable');
       row.balance.forEach((slider, channel) => { const value = item.channelVolumes?.[channel]; slider.input.disabled = value == null; slider.set(value || 0); if (value == null) slider.number.textContent = 'n/a'; });
       row.mute.setAttribute('aria-pressed', String(item.muted));
       row.el.classList.toggle('deck-muted', item.muted); showLevel(row.signal, item.peak);
@@ -400,7 +405,7 @@ function chooser(box, options, which) {
     const chosen = which === 'media' ? selectedPlayer(data, options)?.id : roleIndex != null && ['input','output'].includes(which)
       ? data.audio?.defaults?.[which+':'+roleIndex] : items.find(d => d.default || d.state === 'Active')?.id;
     // filtered after the default is found, so a hidden default device is not replaced by a shown one
-    if (want.length) items = items.filter(d => want.includes(d.id));
+    items = items.filter(d => want.length ? want.includes(d.id) : listed(d));
     // Switching the default only changes the pressed state. Keep loaded pictures and focus in place.
     const icons = which === 'output' ? options.outputIcons : null;
     const key = JSON.stringify([items.map(i => [i.id, i.name]), layout, [...labels], want, icons]);

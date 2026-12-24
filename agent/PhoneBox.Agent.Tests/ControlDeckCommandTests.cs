@@ -7,17 +7,26 @@ public sealed class ControlDeckCommandTests
     private sealed class Native : IDeckNative
     {
         public readonly List<string> Writes=[];
+        public readonly List<(string Id,int? Volume,bool? Muted)> DeviceWrites=[];
+        public List<DeckDevice> More=[];
         public List<DeckSession> Sessions=[];
         public Dictionary<string,string> Defaults=new(){{"output:1","speaker"}};
         public bool SavedDefaultIsTheDefaultOutput { get; set; }
-        public DeckAudio Audio()=>new(true,null,[new("speaker","Speaker","output",true,40,false,0,2),new("headset","Headset","output",false,60,false,0,2),new("mic","Mic","input",true,70,true,0,1)],Sessions.ToArray(),Defaults);
+        public DeckAudio Audio()=>new(true,null,[new("speaker","Speaker","output",true,40,false,0,2),
+            new("headset","Headset","output",false,60,false,0,2),new("mic","Mic","input",true,70,true,0,1),..More],
+            Sessions.ToArray(),Defaults);
         public bool CanRouteApplications => true;
         public int? RouteApplication(string application, string deviceId, CancellationToken ct)
         {
             Writes.Add($"route:{application}:{deviceId}");
             return 1;
         }
-        public bool Device(string id,int? volume,bool? muted,int? channel=null){Writes.Add("device:"+id);return true;}
+        public bool Device(string id,int? volume,bool? muted,int? channel=null)
+        {
+            Writes.Add("device:"+id);
+            DeviceWrites.Add((id,volume,muted));
+            return true;
+        }
         public bool Session(string id,int? volume,bool? muted){Writes.Add("session:"+id);Sessions=Sessions.Select(s=>s.Id==id?s with{Volume=volume??s.Volume,Muted=muted??s.Muted}:s).ToList();return true;}
         public bool DefaultDevice(string id,int? role=null){Writes.Add("default:"+id+":"+role);return true;}
         public IReadOnlyList<DeckMonitor> Monitors()=>[];
@@ -38,6 +47,7 @@ public sealed class ControlDeckCommandTests
     }
     private sealed class Fixture : IDisposable
     {
+        public ConfigStore Config { get; }
         private readonly string _directory=Path.Combine(Path.GetTempPath(),"phonebox-controls-"+Guid.NewGuid().ToString("N"));
         public readonly Native Native=new();
         public readonly ControlDeck Deck;
@@ -46,10 +56,49 @@ public sealed class ControlDeckCommandTests
         {
             Directory.CreateDirectory(_directory);var path=Path.Combine(_directory,"config.json");
             File.WriteAllText(path,"{\"controls\":"+controls+configFields+"}");
-            Deck=new(new ConfigStore(path),Native,NullLogger<ControlDeck>.Instance,()=>Now);
+            Config=new ConfigStore(path);
+            Deck=new(Config,Native,NullLogger<ControlDeck>.Instance,()=>Now);
         }
         public Task<DeckResult> Act(string kind,string id,int? value=null,string? op=null)=>Deck.Act(kind,id,op,value,null,null,default);
         public void Dispose(){Deck.Dispose();Directory.Delete(_directory,true);}
+    }
+
+    [Fact]
+    public async Task HiddenOutputsAreMarkedAndStaySentForTheDefaultAndTheRoutes()
+    {
+        using var f = new Fixture("""{"hiddenOutputs":["speaker","mic","disconnected"]}""");
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(await f.Deck.Snapshot(default));
+        var devices = json.GetProperty("audio").GetProperty("Devices").EnumerateArray().ToArray();
+        Assert.Equal(3, devices.Length); // a volume widget on the default output still finds it when it is hidden
+        // an input with a listed id is not hidden, and only a hidden output carries the mark
+        Assert.Equal(["speaker"], devices.Where(x => x.TryGetProperty("Hidden", out var h) && h.GetBoolean()).Select(x => x.GetProperty("Id").GetString()!));
+    }
+
+    [Fact]
+    public async Task NoHiddenOutputsPreservesAllDevices()
+    {
+        using var f = new Fixture();
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(await f.Deck.Snapshot(default));
+        var devices = json.GetProperty("audio").GetProperty("Devices").EnumerateArray().ToArray();
+        Assert.Equal(3, devices.Length);
+        Assert.DoesNotContain(devices, x => x.TryGetProperty("Hidden", out _));
+    }
+
+    [Fact]
+    public void HiddenOutputsAreKeptOnceAndABadListReadsAsNone()
+    {
+        using var f = new Fixture("""{"hiddenOutputs":["speaker",null," ","speaker","headset"]}""");
+        Assert.Equal(["speaker", "headset"], f.Config.Get().Controls.HiddenOutputs);
+        // a malformed list costs only itself: the rest of the section is still read
+        foreach (var bad in new[] { "null", "42", "\"speaker\"", "{}" })
+        {
+            using var g = new Fixture($$"""{"hiddenOutputs":{{bad}},"allowPower":true}""");
+            Assert.Empty(g.Config.Get().Controls.HiddenOutputs);
+            Assert.True(g.Config.Get().Controls.AllowPower);
+        }
+        using var mixed = new Fixture("""{"hiddenOutputs":["speaker",42],"allowPower":true}""");
+        Assert.Equal(["speaker"], mixed.Config.Get().Controls.HiddenOutputs);
+        Assert.True(mixed.Config.Get().Controls.AllowPower);
     }
 
     [Fact]
@@ -164,6 +213,23 @@ public sealed class ControlDeckCommandTests
         using var f=new Fixture("""{"profiles":[{"id":"profile","levels":[{"kind":"device","id":"default","volume":20,"muted":false}]}]}""");
         Assert.False((await f.Act("profile","profile")).Ok);
         Assert.Empty(f.Native.Writes);
+    }
+    [Fact]
+    public void ACapturedProfileKeepsOnlyTheMuteChoiceOfAMicrophoneWithOnlyAMute()
+    {
+        using var f=new Fixture();
+        f.Native.More.Add(new("conf","Conference mic","input",false,100,true,0,1,HasVolume:false));
+        var level=Assert.Single(f.Deck.CaptureProfile().Levels,l=>l.Id=="conf");
+        Assert.True(level.Muted);
+    }
+    [Fact]
+    public async Task AnOlderProfileLevelForAMicrophoneWithOnlyAMuteSetsOnlyItsMute()
+    {
+        using var f=new Fixture(
+            """{"profiles":[{"id":"profile","levels":[{"kind":"device","id":"conf","volume":100,"muted":true}]}]}""");
+        f.Native.More.Add(new("conf","Conference mic","input",false,100,false,0,1,HasVolume:false));
+        Assert.True((await f.Act("profile","profile")).Ok);
+        Assert.Equal([("conf",(int?)null,(bool?)true)],f.Native.DeviceWrites);
     }
     [Fact]
     public async Task ExplicitProfileOutputOverridesCapturedRoleSelection()

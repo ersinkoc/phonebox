@@ -89,6 +89,43 @@ public sealed class MacDeckAudioTests
     }
 
     [Fact]
+    public void A_device_that_could_not_be_read_is_left_out_and_the_listing_is_incomplete()
+    {
+        var (audio, fake, advance) = Create();
+        Assert.True(audio.Read()!.Complete);
+        fake.Devices.RemoveAt(3); // the built-in microphone's UID or streams cannot be read now
+        fake.Devices.Add(new(48, "", "", "", false, 0, null, false, Unread: true));
+        advance(MacDeckAudio.CacheMs);
+        var listed = audio.Read()!;
+        Assert.True(listed.Available);
+        Assert.False(listed.Complete);
+        Assert.Equal(4, listed.Devices.Count);
+        Assert.DoesNotContain(listed.Devices, d => d.Name == "" || d.Name == "MacBook Pro Microphone");
+        Assert.Null(audio.MicrophoneMuted("input:BuiltInMicrophoneDevice"));
+        Assert.False(audio.Device("input:BuiltInMicrophoneDevice", null, true));
+    }
+
+    [Fact]
+    public void A_microphone_with_only_a_mute_is_controllable_but_has_no_volume()
+    {
+        var (audio, fake, _) = Create();
+        fake.Devices.Add(new(77, "ConferenceMic", "Conference microphone", "input", false, 100, false, true,
+            HasVolume: false));
+        var mic = Assert.Single(audio.Read()!.Devices, d => d.Name == "Conference microphone");
+        Assert.True(mic.CanControl);
+        Assert.False(mic.HasVolume);
+        Assert.True(Assert.Single(audio.Read()!.Devices, d => d.Name == "MacBook Pro Microphone").HasVolume);
+        // its mute is written, a volume never is
+        Assert.False(audio.Device("input:ConferenceMic", 40, null));
+        Assert.Empty(fake.LevelWrites);
+        // a mute sent with a volume is still written, without the volume, and the request fails
+        Assert.False(audio.Device("input:ConferenceMic", 40, true));
+        Assert.Equal([(77u, "input", (int?)null, (bool?)true)], fake.LevelWrites);
+        Assert.True(audio.Device("input:ConferenceMic", null, false));
+        Assert.Equal((77u, "input", (int?)null, (bool?)false), fake.LevelWrites[^1]);
+    }
+
+    [Fact]
     public void Keeps_the_listing_for_a_moment_and_reads_again_after()
     {
         var (audio, fake, advance) = Create();
@@ -242,6 +279,26 @@ public sealed class MacDeckAudioTests
         Assert.Equal(exists ? 1 : 0, writes);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void A_mute_already_as_asked_is_done_without_a_write(bool muted, bool current)
+    {
+        var writes = 0;
+        // the write would fail, as on a fixed mute: one that already matches must not fail the request
+        Assert.True(MacDeckAudio.MuteDone(muted, true, () => { writes++; return false; }, current));
+        Assert.Equal(0, writes);
+    }
+
+    [Fact]
+    public void A_mute_that_differs_or_could_not_be_read_is_written()
+    {
+        var writes = 0;
+        Assert.False(MacDeckAudio.MuteDone(true, true, () => { writes++; return false; }, current: false));
+        Assert.True(MacDeckAudio.MuteDone(true, true, () => { writes++; return true; }, current: null));
+        Assert.Equal(2, writes);
+    }
+
     [Fact]
     public void The_portable_deck_lists_and_switches_through_core_audio()
     {
@@ -314,4 +371,15 @@ public sealed class MacDeckAudioTests
         // it can still be made the default
         Assert.True(audio.DefaultDevice("output:LG-HDMI-1"));
     }
+
+    [Theory]
+    [InlineData(true, true, true, true, true)]      // both channels can be set
+    [InlineData(true, true, false, false, true)]    // one channel, and it can be set
+    [InlineData(false, true, true, true, true)]     // a channel that cannot be read is not written
+    [InlineData(true, true, true, false, false)]    // one channel is fixed: the write would move the other, then fail
+    [InlineData(true, false, true, true, false)]
+    [InlineData(false, false, false, false, false)] // no channel to write
+    public void The_channel_fallback_counts_only_when_every_channel_it_writes_can_be_set(bool read1, bool set1,
+        bool read2, bool set2, bool expected) =>
+        Assert.Equal(expected, MacDeckAudio.ChannelsSettable([(read1, set1), (read2, set2)]));
 }

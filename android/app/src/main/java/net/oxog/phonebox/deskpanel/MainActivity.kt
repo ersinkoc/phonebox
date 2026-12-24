@@ -112,6 +112,17 @@ class MainActivity : Activity(), SensorEventListener {
     }
     private val haVoiceTts by haVoiceTtsLazy
     private lateinit var link: AgentLink
+    // The other paired computers' waiting cards, for the panel's banner (#2169): asked only while the panel is on screen
+    // and not released by standby, and only while the panel wants them (its Display switch, not the night screen)
+    private val otherPcsWatchLazy = lazy {
+        OtherPcsWatch(link, { resumed && !destroyed && (standbyMode == "off" || standbyHostAlive) }) { json ->
+            runOnUiThread {
+                if (!destroyed && resumed && hasWeb)
+                    web.evaluateJavascript("window.onOtherPcsWaiting && window.onOtherPcsWaiting(${JSONObject.quote(json.toString())})", null)
+            }
+        }
+    }
+    private val otherPcsWatch by otherPcsWatchLazy
     private lateinit var stream: AgentStream
     private val haVoiceRequestGate = Any()
     private val haVoiceRequests = mutableMapOf<Int, Future<*>>()
@@ -233,6 +244,7 @@ class MainActivity : Activity(), SensorEventListener {
         // own, so after clearFlags the old keep-awake wakelock would linger and the screen would never sleep
         // (measured on Android 11). One layout request is enough - the traversal follows.
         window.decorView.requestLayout()
+        if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.update() // a released screen asks the other computers nothing
     }
 
     /** The panel pushes the configured standby mode and grace from its bridge thread. */
@@ -717,8 +729,11 @@ class MainActivity : Activity(), SensorEventListener {
             softwareGraphics = decision.software
             if (decision.state != saved) SafeGraphics.save(panelPreferences, decision.state)
             if (decision.safe) Log.w("PhoneBox", "safe graphics on (mode ${decision.state.mode.value}, software ${decision.software}, native crashes: " +
-                "${SafeGraphics.nativeCrashes(exits, now, packageName, saved.modeSetAtMs)})")
-            if (decision.tellUser) Toast.makeText(this, pairingContext().getString(R.string.safe_graphics_on), Toast.LENGTH_LONG).show()
+                "${SafeGraphics.nativeCrashes(exits, now, packageName, SafeGraphics.since(saved))})")
+            decision.notice?.let { notice ->
+                val text = if (notice == SafeGraphics.Notice.SOFTWARE) R.string.safe_graphics_software else R.string.safe_graphics_on
+                Toast.makeText(this, pairingContext().getString(text), Toast.LENGTH_LONG).show()
+            }
         } catch (e: Throwable) {
             Log.w("PhoneBox", "safe graphics: could not decide", e)
         }
@@ -1203,6 +1218,7 @@ class MainActivity : Activity(), SensorEventListener {
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true
+        panelInFront = true
         AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
         if (standbyMode != "off") {
             standbyHandler.removeCallbacks(standbyTick)
@@ -1216,6 +1232,7 @@ class MainActivity : Activity(), SensorEventListener {
         notifySystemTheme(web) // the phone's light/dark setting may have changed meanwhile
         link.searchesAutomatically = true // the automatic Wi-Fi search runs from here only, while the panel is on screen
         stream.start()
+        if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.update()
         // the phone's own music for the Now playing widget: told about every change while the panel is on screen, and
         // handed what is playing now (the page also asks once when it starts)
         PhoneMediaMonitor.clearReturnWatch()
@@ -1251,6 +1268,7 @@ class MainActivity : Activity(), SensorEventListener {
         usbMic = null
         // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
         // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
+        panelInFront = false
         synchronized(torch) {
             resumed = false
             torch.set(false)
@@ -1265,6 +1283,7 @@ class MainActivity : Activity(), SensorEventListener {
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
+        if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.update()
         // WebView.onPause() leaves JavaScript running: tell the panel to stop polling and refreshing while nobody sees it
         if (hasWeb) {
             web.evaluateJavascript("window.onAppPause && window.onAppPause(true)", null)
@@ -1276,6 +1295,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onDestroy() {
         destroyed = true
         resumed = false
+        panelInFront = false
         dismissFullscreenView(restoreFocus = false)
         cancelHaVoiceRequests()
         haVoiceExecutor.shutdownNow()
@@ -1287,6 +1307,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyUsbReceiver?.let { runCatching { unregisterReceiver(it) } }
         standbyScreenReceiver?.let { runCatching { unregisterReceiver(it) } }
         standbyProbes.shutdownNow()
+        if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.close()
         fdChecks.shutdownNow()
         dictation.cancel(0)
         if (bluetoothMicLazy.isInitialized()) bluetoothMic.release()
@@ -2005,6 +2026,15 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
 
+        /**
+         * The panel's banner for the other paired computers (#2169): on while its Display switch is on and the night screen
+         * is off. Only their count and the banner's fields are asked for, at most every 15 s, while the panel is on screen.
+         */
+        @JavascriptInterface
+        fun watchOtherPcs(key: String, on: Boolean) {
+            if (ok(key) && !destroyed && ::link.isInitialized) otherPcsWatch.want(on)
+        }
+
         @JavascriptInterface
         fun forgetPc(key: String, id: String) {
             if (!ok(key)) return
@@ -2047,6 +2077,13 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 if (requestedOrientation != want) requestedOrientation = want
             }
+        }
+
+        /** Open an app's call screen when it rings while the panel is in front (Settings › Kiosk, #2112). */
+        @JavascriptInterface
+        fun setCallScreen(key: String, on: Boolean) {
+            if (!ok(key)) return
+            BridgePrefs.setCallScreenEnabled(applicationContext, on)
         }
 
         /** Offers the panel as a home app (see HomeAlias in the manifest); the agent can then make it the default. */
@@ -2244,6 +2281,8 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     companion object {
+        /** The panel is in front (resumed): an app's call screen may be opened over it ([CallScreen]). */
+        @Volatile @JvmStatic var panelInFront = false
         private const val ASSET_HOST = "appassets.androidplatform.net"
         private const val PANEL_ORIGIN = "http://$ASSET_HOST"
         private const val STORAGE_MOVED = "storage-moved-to-http"

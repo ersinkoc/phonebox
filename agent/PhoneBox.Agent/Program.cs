@@ -818,6 +818,8 @@ app.MapGet("/cast", (HttpRequest req) =>
     return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
 });
 app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Results.Stream(s, "image/x-icon") : Results.NotFound());
+// Safari shows no icon from an ICO whose entries are PNG, as phonebox.ico's are: the settings page names this one first (#2201)
+app.MapGet("/favicon-32.png", () => AppPaths.Resource("favicon-32.png") is { } s ? Results.Stream(s, "image/png") : Results.NotFound());
 
 // The version lets the settings page save only over what it loaded (X-Config-Version, see ConfigStore.Save).
 app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res) =>
@@ -834,6 +836,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     MiniMaxConfig.Redact(settings); // and the MiniMax subscription key: "apiKeySet" instead
     OpenCodeGoConfig.Redact(settings); // and the OpenCode Go API key: "apiKeySet" instead
     KimiConfig.Redact(settings); // and the Kimi for Coding API key: "apiKeySet" instead
+    StepFunConfig.Redact(settings); // and the StepFun API key: "apiKeySet" instead
     QuotaAccountsConfig.Redact(settings); // and the keys of the other accounts: "apiKeySet" instead
     KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
     BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
@@ -853,9 +856,6 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     using var r = new StreamReader(req.Body);
     long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null; // scripts may leave it out
     var body = await r.ReadToEndAsync();
-    AgentConfig? proposed = null;
-    try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
-    catch (JsonException) { }
     var current = cfg.GetLive().Config;
     // a bad port would otherwise turn into 8765 without a word, a taken one would stop the agent at its restart, and one
     // equal to the Wi-Fi port would leave Wi-Fi off. The agent's own listeners are not checked: the Wi-Fi port, which the
@@ -869,59 +869,27 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     var nextLocalPort = endpoint.PortAfterRestart(body);
     if (LanPortCollidesWithLocal(body, nextLocalPort))
         return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({nextLocalPort})" });
-    // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
-    // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
-    if (SettingsSecrets.Keep(proposed, current, body))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // the trusted USB phones change only through Trust (UsbTrustApi): a save from a page that loaded them earlier, or from a
-    // script that leaves them out, keeps them as they are
-    if (UsbTrustApi.KeepTrusted(proposed, current))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
-    if (LanKeysShared(body))
-        return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
-    // the page never has the MQTT password, the Slack token, the Ollama or Jellyfin key or the printers' keys and codes: a save without one keeps it
-    // (a printer's or Jellyfin's only for the address it was saved for), an empty one removes it
-    if (ConfigStore.KeepWriteOnly(proposed, current))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // a typed site that cannot be used must not be dropped on save: report it while the user can still fix it
-    if (WebsiteConfig.Invalid(proposed?.Websites) is { } siteError)
-        return Results.BadRequest(new { error = siteError });
-    if (JellyfinConfig.Invalid(proposed?.Jellyfin, current.Jellyfin) is { } jellyfinError)
-        return Results.BadRequest(new { error = jellyfinError });
-    if (proposed?.MediaArtworkOrigin is { } artOrigin && !string.IsNullOrWhiteSpace(artOrigin)
-        && ConfigStore.NormalizeMediaArtworkOrigin(artOrigin) is null)
-        return Results.BadRequest(new { error = "Enter an HTTP(S) artwork server origin with only a scheme, host and optional port." });
-    if (ComputerTimeConfig.Invalid(proposed?.ComputerTime) is { } timeError)
-        return Results.BadRequest(new { error = timeError });
-    // a translation correction that breaks the rules is refused, never dropped
-    if (TranslationOverrides.Invalid(proposed?.Translations) is { } translationError)
-        return Results.BadRequest(new { error = translationError });
-    if (proposed?.Steam is { } steam)
+    // the keys, tokens and trusted phones a save without them keeps, and the checks that read them: checked here against
+    // the settings read now, so a bad save is refused before anything waits on the commit lock, and done again under it
+    var first = SettingsSave.Prepare(body, current);
+    if (first.Error is { } prepareError) return Results.BadRequest(new { error = prepareError });
+    string? steamId = null;
+    if (first.Steam is { } lookup)
     {
-        steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
-        if (steam.SteamId is { } profile && (profile.Length != 17 || !profile.All(char.IsAsciiDigit)))
-        {
-            if (!steam.Enabled || !SteamMonitor.WidgetWanted(proposed))
-                return Results.BadRequest(new { error = "Add a Steam widget to an enabled page and enable Steam before saving a profile URL" });
-            if (string.IsNullOrWhiteSpace(steam.ApiKey))
-                return Results.BadRequest(new { error = "Enter your Steam Web API key before saving a profile URL" });
-            try
-            {
-                steam.SteamId = await SteamMonitor.ResolveAccountId(profile, steam.ApiKey, ct);
-                body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (Exception ex) { return Results.BadRequest(new { error = SteamMonitor.Redact(SteamMonitor.UserError(ex), steam.ApiKey) }); }
-        }
+        try { steamId = await SteamMonitor.ResolveAccountId(lookup.Profile, lookup.ApiKey, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { return Results.BadRequest(new { error = SteamMonitor.Redact(SteamMonitor.UserError(ex), lookup.ApiKey) }); }
     }
     string? err;
     long savedVersion;
+    AgentConfig? proposed;
     lock (IconCommit)
     {
         var pagesBefore = cfg.Get().Pages.Select(p => p.Id).ToList();
         var workbuddySessionsBefore = cfg.Get().WorkBuddy.Sessions;
-        err = cfg.Save(body, expected, out savedVersion);
+        // the stored keys are read again here: a save that ended while this one waited (another tab, a script, a phone
+        // blocked) keeps what it wrote, instead of getting the settings read above back
+        (err, savedVersion, proposed) = SettingsSave.Commit(cfg, body, expected, steamId);
         // Turning the WorkBuddy sessions switch off must drop any cached history immediately, just as a
         // disabled read does — otherwise a stale page could answer until the stamp or TTL invalidates it.
         if (err is null && workbuddySessionsBefore && !cfg.Get().WorkBuddy.Sessions)
@@ -1206,6 +1174,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         os = AppPaths.Os, // the Trackpad's gesture vibration is only for the computers that act on a gesture (macOS)
         cfgVersion = cfgStore.CachedVersion.ToString(), // from the stat cache: no stat per frame (#1620)
         pushVersion = push.Version,
+        agentVersion = AppPaths.Version, // read-only: the overview shows it beside the app's own when the two differ (#2199)
         evSeq = push.Seq,
         events = ev is { } since ? push.Since(since).Where(e => e.Reaches(device)).ToList() : [],
         pc = sp.GetRequiredService<SystemMonitor>().Read(), // a panel reads it: GPU data is wanted (#1474)
@@ -2242,6 +2211,19 @@ app.MapPost(CursorHook.Endpoint, async (HttpRequest req, ConfigStore cfg, Approv
 app.MapGet("/api/cursor/hook", (ConfigStore cfg) => Results.Json(CursorHook.Status(cfg.Get().Cursor.WatchWsl)));
 app.MapPost("/api/cursor/hook", (ConfigStore cfg) => CursorHook.ConfigureAll(true, Port, cfg.Get().Claude.TimeoutSec, cfg.Get().Cursor.WatchWsl) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/cursor/hook", (ConfigStore cfg) => CursorHook.ConfigureAll(false, Port, cfg.Get().Claude.TimeoutSec, cfg.Get().Cursor.WatchWsl) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+
+// Antigravity PreToolUse hook (local only): the same phone decision in Antigravity's own shape.
+app.MapPost(AntigravityHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
+{
+    JsonElement input;
+    try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
+    catch (JsonException) { return Results.Text(""); }
+    var output = await AntigravityHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
+    return output is null ? Results.Text("") : Results.Json(output);
+});
+app.MapGet("/api/antigravity/hook", () => Results.Json(AntigravityHook.Status()));
+app.MapPost("/api/antigravity/hook", (ConfigStore cfg) => AntigravityHook.Configure(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+app.MapDelete("/api/antigravity/hook", (ConfigStore cfg) => AntigravityHook.Configure(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
 // WorkBuddy answers the same Claude-protocol PermissionRequest hook; its settings file is ~/.workbuddy/settings.json
 // and the endpoint is its own one, so WorkBuddy's prompts follow WorkBuddy's switches, not Claude's.
