@@ -704,9 +704,11 @@ repository shows *Not found, or not public*.
 
 The **Stocks** widget (Web & data) shows quotes for a watchlist, as a price list or as intraday charts (its **Display
 mode** option). List the symbols in **Settings › General › Stock watchlist**, one per line, up to 20, each with its
-market's prefix: `us` for US stocks (`usaapl`), `hk` for Hong Kong (`hk00700`), and `sh`, `sz` or `bj` for mainland
-China (`sh000001`). Then add the widget. The agent reads the quotes from Tencent's public quote feed, with no key or
-account, only while a Stocks widget is on an enabled page; it sends the feed the symbols and nothing about you.
+market's prefix: `us` for US stocks (`usaapl`), `hk` for Hong Kong (`hk00700`), `sh`, `sz` or `bj` for mainland
+China (`sh000001`), `kr` for South Korea (`kr005930`), and `tw` for Taiwan (`tw3702`). Then add the widget. The agent
+reads quotes from Tencent's public quote feed and the Taiwan Stock Exchange feed, with no key or account, only while a
+Stocks widget is on an enabled page; intraday charts for South Korea and Taiwan use Yahoo Finance. It sends the feed
+the symbols and nothing about you.
 
 ### Widgets that hide when they have nothing to show
 
