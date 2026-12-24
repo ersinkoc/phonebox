@@ -3144,11 +3144,16 @@ W.push = {
       let body;
       if (style === 'list') {
         const items = v.items || (v.value != null ? [v.value] : []);
-        body = h('div', 'push-list', items.slice(0, 30).map((x) => {
+        body = h('div', 'push-list', items.slice(0, 30).map((x, i) => {
           if (x && typeof x === 'object') {
             const li = h('div', 'pl-i', h('span', 'pl-l', x.label ?? x.title ?? x.name ?? ''), h('span', 'pl-v', fmtValue(x.value ?? x.status ?? '')));
             const lc = LEVEL_COLOR[x.level || levelOf({ value: x.value ?? x.status })];
             if (lc) li.style.setProperty('--lc', lc);
+            // an item that carries its own web address (the mail headers' Gmail link) opens it on the PC
+            if (typeof x.url === 'string' && /^https?:/i.test(x.url)) {
+              li.classList.add('link');
+              li.onclick = () => { haptic(); api('/push/open?key=' + encodeURIComponent(key) + '&id=' + i, 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
+            }
             return li;
           }
           return h('div', 'pl-i', h('span', 'pl-l', fmtValue(x)));

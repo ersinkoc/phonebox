@@ -26,7 +26,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "net.oxog.phonebox.deskpanel"
+        // an optional suffix so a side-loaded debug build can coexist with the installed release one
+        applicationId = "net.oxog.phonebox.deskpanel" + ((project.findProperty("appIdSuffix") as String?) ?: "")
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
         versionCode = 85

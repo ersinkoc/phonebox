@@ -606,50 +606,82 @@ W.stocks = {
       };
       box.append(status, grid);
       let lastKey = '';
+      let all = [];
+      let offset = 0;
+      let lastRotate = Date.now();
+      const rotateOn = () => o.rotate !== false;
+      const rotateSec = () => { const n = +o.rotateInterval; return Number.isFinite(n) && n > 0 ? n : 8; };
+      // the window of symbols on screen; with more symbols than the grid holds it steps every
+      // rotateInterval seconds, like the AI-quotas grid, and the dots jump straight to a page
+      const windowQuotes = () => all.length > count
+        ? Array.from({ length: count }, (_, i) => all[(offset + i) % all.length])
+        : all;
+      const dotsEl = () => {
+        const dots = h('div', 'q-dots');
+        const pages = Math.ceil(all.length / count);
+        for (let i = 0; i < pages; i++) {
+          const dot = h('span', 'q-dot' + (Math.floor(offset / count) === i ? ' active' : ''));
+          dot.onclick = (e) => { e.stopPropagation(); offset = i * count; lastRotate = Date.now(); renderTiles(); haptic(); };
+          dots.appendChild(dot);
+        }
+        return dots;
+      };
+      const makeTile = (q) => {
+        const cell = h('div', 'sc-tile');
+        cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
+        cell.classList.add('link');
+        cell.onclick = () => { haptic(); api('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
+        const head = h('div', 'sc-h');
+        head.style.cssText = 'display:flex;justify-content:space-between;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
+        const canvas = h('canvas');
+        canvas.style.cssText = 'flex:1;width:100%;height:100%;min-height:0;display:block';
+        const name = h('b', 'sc-name', stockName(q));
+        name.style.cssText = 'overflow:hidden;text-overflow:ellipsis';
+        const pct = h('span', 'sc-pct', quotePercent(q.changePct));
+        pct.style.color = quoteColor(q.changePct);
+        head.append(name, pct);
+        cell.append(head, canvas);
+        tiles.push({ canvas, pct, q });
+        return cell;
+      };
+      const renderTiles = () => {
+        const quotes = windowQuotes();
+        const key = quotes.map(q => q.code).join(',');
+        if (key === lastKey) {
+          quotes.forEach((q, i) => {
+            const tile = tiles[i];
+            if (!tile) return;
+            tile.q = { ...tile.q, ...q };
+            tile.pct.textContent = quotePercent(q.changePct);
+            tile.pct.style.color = quoteColor(q.changePct);
+          });
+          return;
+        }
+        lastKey = key;
+        tiles.length = 0;
+        grid.replaceChildren(...quotes.map(makeTile), ...(rotateOn() && all.length > count ? [dotsEl()] : []));
+        updateStatus();
+      };
+      const maybeRotate = () => {
+        if (!rotateOn() || all.length <= count) return;
+        if (Date.now() - lastRotate >= rotateSec() * 1000) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); }
+      };
       const load = every(60_000, async () => {
         try {
           const d = await api('/stocks', 'GET', 6000);
-          const quotes = (d.quotes || []).slice(0, count);
-          quoteError = Boolean(d.error && quotes.length);
-          if (!quotes.length) {
+          all = d.quotes || [];
+          quoteError = Boolean(d.error && all.length);
+          if (!all.length) {
             lastKey = '';
+            offset = 0;
             tiles.length = 0;
             updateStatus();
             grid.replaceChildren(h('div', 'empty', t('w.ratesUnavailable')));
             return false;
           }
-          const key = quotes.map(q => q.code).join(',');
-          if (key === lastKey) {
-            quotes.forEach((q, i) => {
-              const tile = tiles[i];
-              tile.q = { ...tile.q, ...q };
-              tile.pct.textContent = quotePercent(q.changePct);
-              tile.pct.style.color = quoteColor(q.changePct);
-            });
-            updateStatus();
-            loadMinutes();
-            return;
-          }
-          lastKey = key;
-          tiles.length = 0;
-          grid.replaceChildren(...quotes.map((q) => {
-            const cell = h('div', 'sc-tile');
-            cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
-            const head = h('div', 'sc-h');
-            head.style.cssText = 'display:flex;justify-content:space-between;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
-            const canvas = h('canvas');
-            canvas.style.cssText = 'flex:1;width:100%;height:100%;min-height:0;display:block';
-            const name = h('b', 'sc-name', stockName(q));
-            name.style.cssText = 'overflow:hidden;text-overflow:ellipsis';
-            const pct = h('span', 'sc-pct', quotePercent(q.changePct));
-            pct.style.color = quoteColor(q.changePct);
-            head.append(name, pct);
-            cell.append(head, canvas);
-            tiles.push({ canvas, pct, q });
-            return cell;
-          }));
-          updateStatus();
+          renderTiles();
           loadMinutes();
+          return true;
         } catch (_) {
           quoteError = Boolean(lastKey);
           updateStatus();
@@ -677,7 +709,7 @@ W.stocks = {
         for (const tile of tiles) drawTile(tile, tile.q);
       });
       ro.observe(grid);
-      return { update: load, destroy() { ro.disconnect(); tiles.length = 0; } };
+      return { update() { maybeRotate(); load(); }, destroy() { ro.disconnect(); tiles.length = 0; } };
     }
     // ---- list mode ----
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
@@ -743,6 +775,8 @@ W.stocks = {
           const row = h('div', 'fx-i', name, h('span', 'fx-v', price.format(q.price)), pct,
             h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
           row.style.color = col;
+          row.classList.add('link');
+          row.onclick = () => { haptic(); api('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
           return row;
         }));
         fitNameColumn();

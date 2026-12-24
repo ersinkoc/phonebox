@@ -2812,18 +2812,23 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 .hn-t { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hn-m { font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* a column, so the list gets the height that is left and scrolls within it */
-.w-feeds { display: flex; flex-direction: column; }
-.fd-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.w-feeds { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+/* the news block in a Smart Stack leaves room for the dots along its bottom edge */
+.stack-item .w-feeds { padding-bottom: 30px; }
+/* the Smart Stack also carries a 9px appearance padding so older app bundles (without this feed card's own padding)
+   keep the title and rows off the rounded edge; with this build's stylesheet the outer 9px is already the top inset,
+   the card adds 3px at the sides, and 21px more at the bottom leaves 30px in all for the stack dots */
+.stack-item .w-feeds.has-widget-padding { padding: 0 3px 21px !important; }
+.fd-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
 .fd-list::-webkit-scrollbar { display: none; }
-.fd-i { flex: none; height: 30px; min-width: 0; border-inline-start: 2px solid transparent; padding-inline-start: 6px; }
+.fd-i { flex: none; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 9px; border-radius: 8px; background: rgba(255, 255, 255, .035); border-inline-start: 3px solid transparent; }
 /* the accent bar: an article this phone hasn't opened yet */
 .fd-i.link { border-inline-start-color: var(--c); cursor: pointer; }
 .fd-i.link.read { border-inline-start-color: transparent; }
 .fd-i.read .fd-t { opacity: .65; }
-.fd-list.wrap .fd-i { height: auto; padding-top: 1px; padding-bottom: 1px; }
-.fd-list.wrap .fd-t { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--fl, 2); line-height: 1.25; }
-.fd-i.link:active { background: rgba(255, 255, 255, .06); }
-.fd-t { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-list.wrap .fd-t { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--fl, 2); line-height: 1.3; }
+.fd-i.link:active { background: rgba(255, 255, 255, .07); }
+.fd-t { font-size: 12.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fd-m { font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-exchange, .w-crypto { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; --c: #34d399; }
 .w-crypto { --c: #f7931a; }
@@ -2836,6 +2841,14 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 .chg.down { color: #f87171; }
 .fx-sp { width: 100%; height: 22px; }
 @container (max-width: 260px) { .fx-i { grid-template-columns: var(--fx-name, 3.4em) minmax(0, 1fr) auto; } .fx-sp { display: none; } }
+/* tappable rows open their matching page on the computer (email, calendar, stocks), like the news rows */
+.pl-i.link, .ag-row.link, .ag-big-t.link, .fx-i.link, .sc-tile.link { cursor: pointer; }
+.pl-i.link:active, .ag-row.link:active, .ag-big-t.link:active, .fx-i.link:active { background: rgba(255, 255, 255, .06); }
+/* the stocks widget gets the news feeds' inset, so its title clears the card edge on the phone */
+.w-stocks { padding: 9px 12px; }
+/* stock rows boxed like the news rows */
+.w-stocks .fx-list { gap: 5px; }
+.w-stocks .fx-i { background: rgba(255, 255, 255, .035); border-radius: 8px; padding: 6px 9px; }
 
 /* ---------- image ---------- */
 .w-image { background: #000; }

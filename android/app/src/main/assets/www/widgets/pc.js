@@ -2375,6 +2375,7 @@ W.agenda = {
     const showEndTime = o.showEndTime !== false;
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     let lastKey = '';
+    const openEvent = (idx) => { haptic(); api('/calendar/open?i=' + idx, 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
     const hm = (ms) => fmtHM(new Date(ms));
     const currentEventSubtitle = (event) => showEndTime
       ? tpv('Now · until {time}', { time: hm(event.end) })
@@ -2399,6 +2400,7 @@ W.agenda = {
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
       const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
       hideWhenEmpty(!!cal?.updated && !list.length);
+      const ix = new Map((cal?.events || []).map((e, i) => [e, i]));
       const small = box.clientHeight < 110;
       const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
       if (key === lastKey) return;
@@ -2413,9 +2415,11 @@ W.agenda = {
         const e = cur || next || list[0];
         if (!e) { box.replaceChildren(h('div', 'ag-big-t', tp('No events')), h('div', 'ag-big-s', tpv('next {n} days', { n: days }))); return; }
         box.style.setProperty('--c', e.color);
+        const bigTitle = h('div', 'ag-big-t link', e.title);
+        bigTitle.onclick = () => openEvent(ix.get(e));
         box.replaceChildren(
           h('div', 'ag-big-s', e === cur ? currentEventSubtitle(e) : e.allDay ? dayName(e.start) + tp(' · all day') : `${showCountdown && dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
-          h('div', 'ag-big-t', e.title));
+          bigTitle);
         return;
       }
       const rows = [];
@@ -2433,6 +2437,8 @@ W.agenda = {
           h('span', 'ag-when', isNow && showEndTime ? tpv('until {time}', { time: hm(e.end) })
             : showCountdown && e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
+        row.classList.add('link');
+        row.onclick = () => openEvent(ix.get(e));
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
       }
@@ -2917,42 +2923,54 @@ W.chargecare = {
 };
 
 // The next calendar event, big, with a countdown (or how much of the current one is left).
+// The Next-up tile: the schedule of the next 30 days, today excluded (today's events belong to the Agenda
+// tile), as a scrollable day-grouped list; a row opens the event's page on the computer.
 W.nextup = {
   needs: ['calendar', 'tick'],
   create(box, ctx) {
     const { o } = ctx;
     const hideWhenEmpty = emptyHider(ctx);
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-    const when = h('div', 'nu-when'), title = h('div', 'nu-title'), meta = h('div', 'nu-meta'), bar = h('i'), track = h('div', 'track nu-track', bar);
-    box.append(h('div', 'w-title', o.title || en('Next up')), when, title, meta, track);
-    let key = '';
+    const days = 30;
+    box.append(h('div', 'w-title', o.title || en('Next up')));
+    const body = h('div', 'ag-list');
+    box.appendChild(body);
+    const openEvent = (idx) => { haptic(); api('/calendar/open?i=' + idx, 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
     const hm = (ms) => fmtHM(new Date(ms));
+    const dayName = (ms) => {
+      const d = new Date(ms), now = new Date();
+      const diff = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 864e5);
+      return diff === 0 ? t('time.today') : diff === 1 ? t('time.tomorrow') : d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+    };
+    let key = '';
     return {
       update() {
         const cal = D.calendar, now = Date.now();
-        const evs = (cal?.events || []).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
-        const cur = evs.find((e) => e.start <= now), next = evs.find((e) => e.start > now);
-        const ev = cur || next;
-        hideWhenEmpty(!ev && !!(cal?.updated || evs.length));
-        const k = JSON.stringify([ev?.start, ev?.title, Math.floor(now / 15000), !!cal]);
+        const midnight = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+        const today0 = midnight(now);
+        // tomorrow 00:00 through 30 days out, today's events excluded
+        const list = (cal?.events || []).map((e, i) => [e, i])
+          .filter(([e]) => e.start >= today0 + 864e5 && e.start < today0 + days * 864e5 && (!only.length || only.includes(e.calendar.toLowerCase())))
+          .sort((a, b) => a[0].start - b[0].start);
+        hideWhenEmpty(!list.length && !!cal);
+        const k = JSON.stringify(list.map(([e]) => e.start + e.title));
         if (k === key) return;
         key = k;
-        box.classList.toggle('now', !!cur);
-        track.hidden = !cur;
-        if (!ev) {
-          when.textContent = ''; meta.textContent = '';
-          title.textContent = !cal ? t('w.loading') : cal.updated || evs.length ? t('w.noEvents') : tp('Add a calendar in Settings › General');
-          return;
+        const rows = [];
+        let lastDay = '';
+        for (const [e, idx] of list) {
+          const dk = new Date(e.start).toDateString();
+          if (dk !== lastDay) { rows.push(h('div', 'ag-day', dayName(e.start))); lastDay = dk; }
+          const row = h('div', 'ag-row link',
+            h('span', 'ag-dot'),
+            h('span', 'ag-time', e.allDay ? tp('all day') : hm(e.start)),
+            h('span', 'ag-title', e.title, o.location !== false && e.location ? h('small', null, ' · ' + e.location) : null),
+            h('span', 'ag-when', ''));
+          row.style.setProperty('--c', e.color);
+          row.onclick = () => openEvent(idx);
+          rows.push(row);
         }
-        const left = Math.round(((cur ? ev.end : ev.start) - now) / 60000);
-        const dur = left < 60 ? t('time.min', { m: Math.max(1, left) }) : fmtDur((cur ? ev.end : ev.start) - now);
-        const sameDay = new Date(ev.start).toDateString() === new Date().toDateString();
-        when.textContent = cur ? t('w.nowLeft', { dur }) : sameDay || left < 12 * 60 ? t('time.inDur', { dur }) : new Date(ev.start).toLocaleDateString(LOCALE, { weekday: 'long' });
-        title.textContent = ev.title;
-        meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location,
-          cur && next ? tpv('then {title} at {time}', { title: next.title, time: hm(next.start) }) : ''].filter(Boolean).join(' · ');
-        if (cur) bar.style.width = Math.min(100, ((now - ev.start) / (ev.end - ev.start)) * 100) + '%';
-        box.style.setProperty('--nu', ev.color || 'rgb(var(--ambient))');
+        body.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.noEvents'))]));
       },
     };
   },
