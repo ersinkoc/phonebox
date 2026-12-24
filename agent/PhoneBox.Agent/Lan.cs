@@ -194,7 +194,7 @@ public static class Lan
     public static bool AllowedOverLan(PathString path) =>
         path == "/api/controls/spotify/state" || path.StartsWithSegments("/api/controls/spotify/action")
         // Spotify library widget (#1283)
-        || path == "/api/controls/spotify/library"
+        || path == "/api/controls/spotify/library" || path.StartsWithSegments("/api/controls/spotify/panel")
         || path.StartsWithSegments("/api/shortcuts/windows-apps")
         || path == "/api/controls/plex/state" || path.StartsWithSegments("/api/controls/plex/action")
         || path == "/api/controls/state" || path == "/api/controls/levels" || path == "/api/controls/listen" || path.StartsWithSegments("/api/controls/radio-logo") || path.StartsWithSegments("/api/controls/command") || path.StartsWithSegments("/api/controls/obs")

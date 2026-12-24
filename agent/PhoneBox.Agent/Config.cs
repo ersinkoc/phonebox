@@ -1403,7 +1403,7 @@ public sealed class WidgetConfig
         {
             "quotas" => new() { ["rotate"] = JsonSerializer.SerializeToElement(false), ["showRemaining"] = JsonSerializer.SerializeToElement(true) },
             "sessions" => new() { ["layout"] = JsonSerializer.SerializeToElement("list") },
-            _ => new() { ["covers"] = JsonSerializer.SerializeToElement(true) }
+            _ => new() { ["covers"] = JsonSerializer.SerializeToElement(true), ["sharedPanel"] = JsonSerializer.SerializeToElement(true) }
         };
         return copy;
     }

@@ -635,7 +635,14 @@ class MainActivity : Activity(), SensorEventListener {
                 // A panel page only as the app's own page, never inside a frame: a widget's page (allow-same-origin)
                 // could otherwise open a copy of the panel in a frame of its own, which the asset loader answers
                 // without the network, and that copy would run in the panel's origin.
-                if (r != null && !request.isForMainFrame && r.mimeType in DOCUMENT_TYPES) return FORBIDDEN()
+                if (r != null && !request.isForMainFrame && r.mimeType in DOCUMENT_TYPES) {
+                    // Only the bundled Spotify subview can be framed, exclusively by our own origin.
+                    if (url.toString() != "$PANEL_ORIGIN/assets/www/spotify.html") return FORBIDDEN()
+                    r.responseHeaders = mapOf(
+                        "X-Frame-Options" to "SAMEORIGIN",
+                        "Content-Security-Policy" to "frame-ancestors 'self'; default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+                    )
+                }
                 // The panel's own host never goes to the network: over plain http someone on the network could answer
                 // it, and such a page would run in the panel's origin (with the bridge key).
                 if (r == null && url.host == ASSET_HOST) return FORBIDDEN()
@@ -951,7 +958,14 @@ class MainActivity : Activity(), SensorEventListener {
         val path = req.url.encodedPath!!.removePrefix("/agent")
         val query = req.url.encodedQuery?.let { "?$it" } ?: ""
         val wait = req.requestHeaders.entries.firstOrNull { it.key.equals(TIMEOUT_HEADER, ignoreCase = true) }?.value
-        val r = link.request(req.method, path + query, AgentLink.panelReadTimeout(wait, path + query))
+        // WebResourceRequest does not expose POST bodies. Only this bundled widget uses
+        // the encoded JSON header, and only the Spotify adapter can receive it.
+        val payload = if (req.method == "POST" && path.startsWith("/api/controls/spotify/panel/"))
+            req.requestHeaders.entries.firstOrNull { it.key.equals("X-Spotify-Body", true) }?.value else null
+        val r = if (payload != null) {
+            if (payload.length > 16384) return FORBIDDEN()
+            link.request("POST", path + query, android.net.Uri.decode(payload).toByteArray(), "application/json", 30000)
+        } else link.request(req.method, path + query, AgentLink.panelReadTimeout(wait, path + query))
         if (r.code < 400) markHostAnswer()
         val ct = r.contentType ?: "application/octet-stream"
         val mime = ct.substringBefore(';').trim()
@@ -2244,7 +2258,7 @@ class MainActivity : Activity(), SensorEventListener {
         /** The panel stream's longest wait between failed attempts (#1035); [AgentStream] starts at 2 s and doubles. */
         const val PANEL_STREAM_RETRY_MAX_MS = 30_000L
         private const val FD_CENSUS_KEY = "fd-census"
-        private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
+        private val READ_ONLY_IMAGES = setOf("/agent/api/controls/spotify/panel/cover", "/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
             "/agent/api/steam/cover", "/agent/api/wallpaper")
         private val PASSED_HEADERS = setOf("content-security-policy", "x-content-type-options")
         private val DOCUMENT_TYPES = setOf("text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml")

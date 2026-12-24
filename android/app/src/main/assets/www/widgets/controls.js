@@ -1,5 +1,6 @@
 import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
+import { spotifyPanel } from './spotify-panel.js';
 import { trackpadLink } from './trackpad-link.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -1474,7 +1475,8 @@ const spotifyLibraryText = text => ({
 })[text] || text;
 // Preserve the selected collection and reading position when rotation rebuilds the grid.
 let spotifyView;
-W['spotify-library'] = { needs: ['tick'], create(box, {o}) {
+W['spotify-library'] = { needs: ['tick'], create(box, {o, page: hostPage, w}) {
+  if (o.sharedPanel) return spotifyPanel(box, hostPage, w);
   box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en('Spotify library')));
   const tabs = h('div', 'spl-tabs'), root = h('div', 'deck-list sq'); box.append(tabs, root);
   let alive = true, view = 'playlists', collection = null, collectionKind = '', items = [], page = 0, more = false, note = '', stamp = 0, wait = 0, shownAt = 0, seq = 0;

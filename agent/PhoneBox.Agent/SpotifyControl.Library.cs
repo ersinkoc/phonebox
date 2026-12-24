@@ -196,22 +196,7 @@ public sealed partial class SpotifyControl
             if (HandedOut("liked|", id) is not { } page) return new(false, LibraryGone);
             body = new() { ["uris"] = new JsonArray(page.Uris[Array.IndexOf(page.Uris, id)..].Select(u => (JsonNode?)u).ToArray()) };
         }
-        var launched = false;
-        if (_desktopPlayback && string.IsNullOrEmpty(DeviceQuery()))
-        {
-            var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe");
-            var players = System.Diagnostics.Process.GetProcessesByName("Spotify");
-            foreach (var player in players) player.Dispose();
-            if (players.Length == 0 && File.Exists(exe))
-            {
-                try
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose();
-                    launched = true;
-                }
-                catch (System.ComponentModel.Win32Exception) { /* a different Connect player may be available */ }
-            }
-        }
+        var launched = StartDesktop();
         var target = DeviceQuery();
         for (var attempt = 0; ; attempt++)
         {
@@ -234,6 +219,42 @@ public sealed partial class SpotifyControl
             {
                 // Refresh the device ID before retrying.
             }
+        }
+        return null;
+    }
+    private bool StartDesktop()
+    {
+        var launched = false;
+        if (_desktopPlayback && string.IsNullOrEmpty(DeviceQuery()))
+        {
+            var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe");
+            var players = System.Diagnostics.Process.GetProcessesByName("Spotify");
+            foreach (var player in players) player.Dispose();
+            if (players.Length == 0 && File.Exists(exe))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose();
+                    launched = true;
+                }
+                catch (System.ComponentModel.Win32Exception) { /* a different Connect player may be available */ }
+            }
+        }
+        return launched;
+    }
+
+    internal async Task<string?> PanelDevice(CancellationToken ct)
+    {
+        if (!_desktopPlayback) return null;
+        if (_config.Get().Controls.SpotifyDevice is { Length: > 0 } configured) return configured;
+        var launched = StartDesktop();
+        for (var i = 0; i < (launched ? 8 : 1); i++)
+        {
+            if (launched) await Task.Delay(1000, ct);
+            var devices = await Request(HttpMethod.Get, "me/player/devices", null, ct);
+            if (!launched && devices?["devices"] is JsonArray list &&
+                list.OfType<JsonObject>().Any(d => d["is_active"]?.GetValue<bool>() == true)) return null;
+            if (DesktopDevice(devices, Environment.MachineName) is { } id) return id;
         }
         return null;
     }

@@ -1,5 +1,6 @@
 import { $, API, BROWSER, D, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
+import { spotifyPanel } from './spotify-panel.js';
 import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
 import { sameOriginFrame } from '../browser.js';
 import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
@@ -208,8 +209,9 @@ let haParking = null;
 const framesMove = typeof Element !== 'undefined' && typeof Element.prototype.moveBefore === 'function';
 
 W.hadash = {
-  needs: [],
+  needs: ['tick'],
   create(box, { o, page, w }) {
+    if (o.browserWidget === 'spotify-library') return spotifyPanel(box, page, w);
     if (o.transparent !== false) box.classList.add('bare-html');
     const own = httpUrl(o.address);
     // read on each check: the other addresses of a .local name may change without the page being built again

@@ -5455,7 +5455,7 @@ function scheduleWallpaperHour() {
 // Sample only the visible crop and only on picture, crop, dim or viewport changes.
 let wallpaperImage = null, sampledView = '';
 function sendWallpaperInk(frame) {
-  if (!frame.src || !frame.closest('.w-hadash')) return;
+  if (!frame.src || !frame.closest('.w-hadash,.spotify-panel')) return;
   const origin = new URL(frame.src, location.href).origin;
   if (origin !== 'null') frame.contentWindow?.postMessage({
     type: 'phonebox-wallpaper-ink', ink: document.body.dataset.wallInk || 'white'

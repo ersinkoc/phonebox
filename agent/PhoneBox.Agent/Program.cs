@@ -772,6 +772,12 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =
     if (req.HttpContext.Connection.LocalPort == activeLanPort)
     {
         res.Headers.CacheControl = "no-store";
+        // Only the bundled Spotify document may be framed by this same-origin dashboard.
+        if (file == "spotify.html")
+        {
+            res.Headers["X-Frame-Options"] = "SAMEORIGIN";
+            res.Headers["Content-Security-Policy"] = "frame-ancestors 'self'; default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+        }
         if (file == "version.json") return Results.Json(new { build = panelBuild });
         if (file == "index.html")
         {
@@ -1692,6 +1698,7 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
 });
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
+app.MapMethods("/api/controls/spotify/panel/{**operation}", ["GET", "POST"], SpotifyPanel.Handle);
 app.MapGet("/api/batteries/panel", (HttpResponse res) =>
 {
     res.Headers.CacheControl = "no-store";
