@@ -53,6 +53,26 @@ public sealed partial class PushStore : IDisposable
     private const int MaxItems = 200;
 
     /// <summary>
+    /// The http(s) URL of the <c>items[id]</c> entry of a pushed payload, or null when the payload, the entry or its URL
+    /// is missing or not a web address. The phone only ever asks by index; the address opened is the one stored here.
+    /// </summary>
+    public static string? ResolveUrl(JsonElement data, int id)
+    {
+        if (id < 0 || data.ValueKind != JsonValueKind.Object) return null;
+        if (!data.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) return null;
+        var i = 0;
+        foreach (var entry in items.EnumerateArray())
+        {
+            if (i++ != id) continue;
+            if (entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("url", out var url)
+                && url.ValueKind == JsonValueKind.String
+                && Uri.TryCreate(url.GetString(), UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)) return uri.ToString();
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Removes the "source" property from a JSON object to prevent spoofing.
     /// Any "source" property is removed at the /api/notify ingress so the computer marker cannot be forged by a webhook sender.
     /// </summary>

@@ -199,7 +199,9 @@ public static class Lan
         || path == "/api/controls/state" || path == "/api/controls/levels" || path == "/api/controls/listen" || path.StartsWithSegments("/api/controls/radio-logo") || path.StartsWithSegments("/api/controls/command") || path.StartsWithSegments("/api/controls/obs")
         || path.StartsWithSegments("/api/state") || path.StartsWithSegments("/api/config") || path.StartsWithSegments("/api/art")
         || path.StartsWithSegments("/api/media") || path.StartsWithSegments("/api/volume") || path.StartsWithSegments("/api/quotas")
-        || path == "/api/stocks" || path == "/api/stocks/minutes"
+        || path == "/api/stocks" || path == "/api/stocks/minutes" || path == "/api/stocks/open"
+        // opening a page on the computer is a paired-phone action; the webhook token must not force the browser
+        || path == "/api/push/open"
         || path == "/api/guba"
         // Home Assistant voice is a paired-phone action. The URL and token stay on this computer; recognized speech
         // is sent as free text to the local Agent and then to this user's Home Assistant conversation API. /api/ha/test
@@ -280,7 +282,9 @@ public static class Lan
 
     /// <summary>The webhook API: other machines on the network (or Tailscale) may push data with the same token.</summary>
     public static bool IsWebhook(PathString path) =>
-        path.StartsWithSegments("/api/push") || path.StartsWithSegments("/api/notify")
+        // "/api/push/open" is the phone-only "open on the computer" action, not a webhook data write
+        (path.StartsWithSegments("/api/push", out var pushRest) && !pushRest.Value!.Equals("/open", StringComparison.OrdinalIgnoreCase))
+        || path.StartsWithSegments("/api/notify")
         || path.StartsWithSegments("/api/goto") || path.StartsWithSegments("/api/refresh")
         // Copilot CLI remote approval: the bridge registers, polls and cancels its request; only the phone decides
         || IsCopilotBridge(path);

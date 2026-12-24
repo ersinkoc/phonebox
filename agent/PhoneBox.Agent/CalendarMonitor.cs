@@ -6,6 +6,13 @@ namespace PhoneBox.Agent;
 public sealed record CalendarEvent(string Title, long Start, long End, bool AllDay, string? Location, string Calendar, string Color)
 {
     /// <summary>
+    /// The event's own page when its ICS carries one (the holiday feeds do); the phone opens it on this computer by
+    /// index. Null for events whose ICS has no URL (a personal Google export): the agent then opens a Google Calendar
+    /// search for the title instead.
+    /// </summary>
+    public string? Url { get; init; }
+
+    /// <summary>
     /// Which feed the event came from, for telling events apart when two feeds share a name (or have none): a hash of
     /// the feed's address, so the address itself never shows. Internal, so it stays out of what the phone receives.
     /// </summary>
@@ -52,6 +59,28 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         : _public ??= new HttpClient(Handler ?? FeedHttp.CreateHandler(allowPrivate: false), disposeHandler: Handler is null) { Timeout = Timeout.InfiniteTimeSpan };
 
     public CalendarSnapshot Snapshot() => _snap;
+
+    /// <summary>Opening an event's page starts the browser on this computer, like the feeds' "open".</summary>
+    internal Action<Uri> Opener { get; init; } = FeedMonitor.OpenInBrowser;
+
+    /// <summary>
+    /// Opens the page of the event at <paramref name="index"/> of the current snapshot on this computer; returns an
+    /// error message, or null when it worked. The address opened is the event's own when its ICS carries one, otherwise
+    /// a Google Calendar search for its title: an address derived here, never taken from the request.
+    /// </summary>
+    public string? Open(int index)
+    {
+        var events = Snapshot().Events;
+        if (index < 0 || index >= events.Count) return "That event is no longer in the list";
+        Uri uri;
+        if (events[index].Url is { } url && Uri.TryCreate(url, UriKind.Absolute, out var own)
+            && (own.Scheme == Uri.UriSchemeHttp || own.Scheme == Uri.UriSchemeHttps)) uri = own;
+        else uri = new Uri("https://calendar.google.com/calendar/r/search?q=" + Uri.EscapeDataString(events[index].Title));
+        try { Opener(uri); }
+        catch (Exception ex) { log.LogWarning("calendar: could not open the event page: {Msg}", ex.Message); return "Could not open it on the computer"; }
+        log.LogInformation("calendar event opened from the phone");
+        return null;
+    }
 
     public override void Dispose()
     {
@@ -302,6 +331,7 @@ public static class Ics
             var title = Unescape(e.FirstOrDefault(p => p.Name == "SUMMARY")?.Value ?? "(no title)");
             var location = e.FirstOrDefault(p => p.Name == "LOCATION")?.Value is { Length: > 0 } loc ? Unescape(loc) : null;
             var uid = e.FirstOrDefault(p => p.Name == "UID")?.Value ?? "";
+            var url = e.FirstOrDefault(p => p.Name == "URL")?.Value;
             var rrule = e.FirstOrDefault(p => p.Name == "RRULE")?.Value;
             var isOverride = e.Any(p => p.Name == "RECURRENCE-ID");
 
@@ -327,7 +357,7 @@ public static class Ics
                     var f = s + length;
                     if (f <= fromUtc && !(length == TimeSpan.Zero && s >= fromUtc)) continue;
                     if (s >= toUtc) break;
-                    result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", ""));
+                    result.Add(new CalendarEvent(title, Ms(s), Ms(f), allDay, location, "", "") { Url = string.IsNullOrWhiteSpace(url) ? null : url });
                 }
             }
             catch (ArgumentOutOfRangeException)

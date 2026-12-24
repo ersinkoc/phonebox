@@ -957,6 +957,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <textarea id="stockSymbols" data-bind="stocks" data-type="stock-symbols" rows="3" spellcheck="false" placeholder="sh000001&#10;hk00700&#10;usaapl"></textarea>
           <span class="hint" data-i18n="s.stocks.hint">Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.</span>
         </div>
+        <div class="field"><label for="stockSourceSel" data-i18n="s.stocks.source">Quote source</label>
+          <select id="stockSourceSel" data-bind="stockSource">
+            <option value="auto" data-i18n="s.stocks.srcAuto">Automatic: Yahoo where it has a page, Tencent for the A-share markets</option>
+            <option value="yahoo" data-i18n="s.stocks.srcYahoo">Yahoo Finance</option>
+            <option value="tencent" data-i18n="s.stocks.srcTencent">Tencent</option>
+          </select>
+          <span class="hint" data-i18n="s.stocks.srcHint">Where the watchlist quotes come from; a code whose first source fails falls back to the other one.</span>
+        </div>
       </div>
 
       <div class="card" data-area="data">

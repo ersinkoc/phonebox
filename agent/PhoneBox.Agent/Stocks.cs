@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
@@ -8,7 +9,8 @@ public sealed record StockQuote(
     string Code, string Name, double Price, double PrevClose,
     double Change, double ChangePct, string Market, string Time, string? EnglishName = null);
 
-/// <summary>Live quotes for the Stocks widget, pulled from Tencent's qt.gtimg.cn feed
+/// <summary>Live quotes for the Stocks widget. Yahoo Finance is the source for the codes it covers
+/// (US, KR, TW, HK); Tencent's qt.gtimg.cn answers the A-share markets and any code Yahoo fails for,
 /// for the watchlist in Config.Stocks. Quotes are fetched on demand and cached for ~15 s;
 /// a failed fetch serves the last good answer with a flag.</summary>
 public sealed partial class StockService(ConfigStore config, ILogger<StockService> log)
@@ -25,8 +27,15 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     private string? _error;
     private string _symbolsKey = "";
 
-    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
-        { Timeout = TimeSpan.FromMilliseconds(TimeoutMs), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
+    private static readonly HttpClient Http = CreateHttp();
+
+    private static HttpClient CreateHttp()
+    {
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromMilliseconds(TimeoutMs), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0");
+        return client;
+    }
 
     internal StockService(ConfigStore config, ILogger<StockService> log, HttpClient http) : this(config, log)
         => _http = http;
@@ -34,13 +43,45 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     [GeneratedRegex(@"v_(\w+)=""([^""]*)""")]
     private static partial Regex LineRe();
 
-    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|us[a-z][a-z0-9]{0,7})\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|kr[0-9]{6}|tw[0-9]{4,6}[a-z]?|us[a-z][a-z0-9]{0,7})\z", RegexOptions.CultureInvariant)]
     private static partial Regex CodePattern();
+
+    private static bool IsTaiwan(string code) => code.StartsWith("tw", StringComparison.Ordinal);
 
     internal static string? NormalizeCode(string? code)
     {
         var value = code?.Trim().ToLowerInvariant();
         return value is not null && CodePattern().IsMatch(value) ? value : null;
+    }
+
+    /// <summary>
+    /// The Yahoo Finance symbol of a watchlist code (US: plain ticker, KR: <c>.KS</c>, TW: <c>.TW</c>, HK: <c>.HK</c>),
+    /// or null when Yahoo has no page for it (the A-share markets).
+    /// </summary>
+    internal static string? YahooSymbol(string? code)
+    {
+        var n = NormalizeCode(code);
+        return n is null ? null : n[..2] switch
+        {
+            "us" => n[2..].ToUpperInvariant(),
+            "kr" => n[2..] + ".KS",
+            "tw" => n[2..] + ".TW",
+            "hk" => n[2..] + ".HK",
+            _ => null,
+        };
+    }
+
+    /// <summary>Opens a watchlist symbol's Yahoo Finance page on this computer; an error message, or null.</summary>
+    public string? Open(string? code)
+    {
+        var n = NormalizeCode(code);
+        if (n is null || !config.Get().Stocks.Contains(n, StringComparer.Ordinal)) return "That symbol is not in the watchlist";
+        var symbol = YahooSymbol(n);
+        if (symbol is null) return "Yahoo has no page for this symbol";
+        try { FeedMonitor.OpenInBrowser(new Uri("https://finance.yahoo.com/quote/" + Uri.EscapeDataString(symbol) + "/")); }
+        catch (Exception ex) { log.LogWarning("stocks: could not open the quote page: {Msg}", ex.Message); return "Could not open it on the computer"; }
+        log.LogInformation("stock quote opened from the phone: {Symbol}", symbol);
+        return null;
     }
 
     /// <summary>Quotes for the watchlist saved on the agent.</summary>
@@ -67,36 +108,161 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
 
     private void Fetch(string[] symbols, long now)
     {
+        var next = new Dictionary<string, StockQuote>();
+        // The stock source is a setting (stockSource): "auto" and "yahoo" lead with Yahoo for the codes it covers
+        // (US, KR, TW, HK) and keep Tencent/TWSE for the A-share markets; "tencent" keeps the legacy split.
+        // A code whose first source fails falls back to the other one.
+        var source = config.Get().StockSource;
+        var yahoo = source == "tencent" ? [] : symbols.Where(s => YahooSymbol(s) is not null).ToArray();
+        var tencent = source == "tencent" ? symbols.Where(s => !IsTaiwan(s)).ToArray()
+            : symbols.Where(s => !IsTaiwan(s) && YahooSymbol(s) is null).ToArray();
+        var got = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var q in FetchYahoo(yahoo)) { next[q.Code] = q; got.Add(q.Code); }
+        foreach (var c in yahoo.Where(c => !got.Contains(c)))
+        {
+            var q = IsTaiwan(c) ? FetchTaiwan(c) : FetchTencentOne(c);
+            if (q is not null) next[q.Code] = q;
+        }
+        if (source == "tencent")
+            foreach (var tw in symbols.Where(IsTaiwan))
+            {
+                var q = FetchTaiwan(tw);
+                if (q is not null) next[q.Code] = q;
+            }
         try
         {
-            var url = "https://qt.gtimg.cn/q=" + string.Join(",", symbols.Select(Sanitize));
-            var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
-            // qt.gtimg.cn answers in GB18030 (some HK names use chars outside GB2312)
-            var text = Encoding.GetEncoding("GB18030").GetString(bytes);
-            var next = new Dictionary<string, StockQuote>();
-            foreach (Match m in LineRe().Matches(text))
+            if (tencent.Length > 0)
             {
-                var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
-                if (q is not null && symbols.Contains(q.Code, StringComparer.Ordinal)) next[q.Code] = q;
+                var url = "https://qt.gtimg.cn/q=" + string.Join(",", tencent.Select(Sanitize));
+                var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
+                // qt.gtimg.cn answers in GB18030 (some HK names use chars outside GB2312)
+                var text = Encoding.GetEncoding("GB18030").GetString(bytes);
+                foreach (Match m in LineRe().Matches(text))
+                {
+                    var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
+                    if (q is not null && tencent.Contains(q.Code, StringComparer.Ordinal)) next[q.Code] = q;
+                }
             }
-            if (next.Count == 0)
-            {
-                _error = "no quotes";
-                return;
-            }
-            foreach (var (code, q) in next) _cache[code] = q;
-            if (next.Count == symbols.Length)
-            {
-                _updatedAt = now;
-                _error = null;
-            }
-            else _error = "incomplete quotes";
         }
         catch (Exception ex)
         {
             log.LogWarning(ex, "stock fetch failed");
-            _error = "fetch failed";
         }
+        if (next.Count == 0)
+        {
+            _error = "no quotes";
+            return;
+        }
+        foreach (var (code, q) in next) _cache[code] = q;
+        if (next.Count == symbols.Length)
+        {
+            _updatedAt = now;
+            _error = null;
+        }
+        else _error = "incomplete quotes";
+    }
+
+    /// <summary>Yahoo Finance quotes for the codes Yahoo covers, all at once; a code Yahoo fails for returns nothing
+    /// and the caller falls back to the old source for it.</summary>
+    private List<StockQuote> FetchYahoo(IReadOnlyList<string> codes)
+    {
+        if (codes.Count == 0) return [];
+        var pending = codes.Select(async c =>
+        {
+            try { return await FetchYahooOneAsync(c).ConfigureAwait(false); }
+            catch (Exception ex) { log.LogDebug("yahoo quote fetch failed: {Msg}", ex.Message); return null; }
+        }).ToList();
+        var quotes = new List<StockQuote>();
+        foreach (var p in pending)
+        {
+            var q = p.GetAwaiter().GetResult();
+            if (q is not null) quotes.Add(q);
+        }
+        return quotes;
+    }
+
+    private async Task<StockQuote?> FetchYahooOneAsync(string code)
+    {
+        var symbol = YahooSymbol(code);
+        if (symbol is null) return null;
+        var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range=1d&interval=1d";
+        var json = await _http.GetStringAsync(url).ConfigureAwait(false);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var results = doc.RootElement.GetProperty("chart").GetProperty("result");
+        if (results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0) return null;
+        var meta = results[0].GetProperty("meta");
+        var price = ParseJsonD(meta, "regularMarketPrice");
+        if (price <= 0) return null;
+        var prev = ParseJsonD(meta, "chartPreviousClose");
+        if (prev <= 0) prev = ParseJsonD(meta, "previousClose");
+        var name = meta.TryGetProperty("shortName", out var sn) && sn.ValueKind == JsonValueKind.String ? sn.GetString() : code;
+        if (string.IsNullOrWhiteSpace(name)) name = code;
+        var pct = ParseJsonD(meta, "regularMarketChangePercent");
+        if (pct == 0 && prev > 0) pct = (price - prev) / prev * 100;
+        var market = code[..2] switch { "us" => "US", "kr" => "KR", "hk" => "HK", _ => "TW" };
+        return new StockQuote(code, name, price, prev, price - prev, pct, market, "");
+    }
+
+    /// <summary>One code from Tencent's qt.gtimg.cn, the fallback when Yahoo fails for it.</summary>
+    private StockQuote? FetchTencentOne(string code)
+    {
+        try
+        {
+            var url = "https://qt.gtimg.cn/q=" + Sanitize(code);
+            var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
+            var text = Encoding.GetEncoding("GB18030").GetString(bytes);
+            foreach (Match m in LineRe().Matches(text))
+            {
+                if (!string.Equals(m.Groups[1].Value, code, StringComparison.OrdinalIgnoreCase)) continue;
+                var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
+                if (q is not null) return q;
+            }
+        }
+        catch (Exception ex)
+        {
+            log.LogDebug("tencent fallback fetch failed: {Msg}", ex.Message);
+        }
+        return null;
+    }
+
+    private StockQuote? FetchTaiwan(string code)
+    {
+        var local = code[2..].ToUpperInvariant();
+        var symbol = "tse_" + local + ".tw";
+        var url = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + Uri.EscapeDataString(symbol);
+        var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
+        using var doc = JsonDocument.Parse(bytes);
+        if (!doc.RootElement.TryGetProperty("msgArray", out var arr) || arr.ValueKind != JsonValueKind.Array) return null;
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            var c = item.TryGetProperty("c", out var cp) && cp.ValueKind == JsonValueKind.String ? cp.GetString() : null;
+            if (!string.Equals(c, local, StringComparison.OrdinalIgnoreCase)) continue;
+            var price = ParseJsonD(item, "z");
+            if (price <= 0) price = ParseJsonD(item, "pz");
+            if (price <= 0) return null;
+            var prev = ParseJsonD(item, "y");
+            if (prev <= 0) prev = price;
+            var change = price - prev;
+            var pct = prev > 0 ? change / prev * 100 : 0;
+            var name = item.TryGetProperty("n", out var np) && np.ValueKind == JsonValueKind.String ? np.GetString()?.Trim() : null;
+            var time = item.TryGetProperty("%", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() ?? "" : "";
+            var date = item.TryGetProperty("d", out var dp) && dp.ValueKind == JsonValueKind.String ? dp.GetString() ?? "" : "";
+            return new StockQuote(code, string.IsNullOrWhiteSpace(name) ? code : name, price, prev, change, pct,
+                "TW", string.IsNullOrEmpty(date) ? time : $"{date} {time}");
+        }
+        return null;
+    }
+
+    private static double ParseJsonD(JsonElement obj, string key)
+    {
+        if (!obj.TryGetProperty(key, out var v)) return 0;
+        if (v.ValueKind == JsonValueKind.Number)
+            return v.TryGetDouble(out var n) && double.IsFinite(n) ? n : 0;
+        if (v.ValueKind == JsonValueKind.String &&
+            double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d))
+            return d;
+        return 0;
     }
 
     /// <summary>Intraday minute prices ("分时图") for one symbol, as [hhmm, price] pairs,
@@ -127,6 +293,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
 
     private async Task<MinuteResult> FetchMinutesAsync(string code, MinuteResult? previous, long now)
     {
+        if (code.StartsWith("kr", StringComparison.Ordinal) || code.StartsWith("tw", StringComparison.Ordinal))
+            return await FetchYahooMinutesAsync(code, previous, now);
         try
         {
             // The general endpoint returns only the most recent minute for US symbols.
@@ -164,6 +332,54 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         }
     }
 
+    private async Task<MinuteResult> FetchYahooMinutesAsync(string code, MinuteResult? previous, long now)
+    {
+        try
+        {
+            var local = code[2..].ToUpperInvariant();
+            var symbol = code.StartsWith("kr", StringComparison.Ordinal) ? local + ".KS" : local + ".TW";
+            var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range=1d&interval=1m";
+            var json = await _http.GetStringAsync(url);
+            using var doc = JsonDocument.Parse(json);
+            var results = doc.RootElement.GetProperty("chart").GetProperty("result");
+            if (results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
+                throw new InvalidDataException("no chart result");
+            var root = results[0];
+            var meta = root.GetProperty("meta");
+            var offset = TimeSpan.FromSeconds(meta.TryGetProperty("gmtoffset", out var gm) && gm.TryGetInt32(out var g) ? g : 0);
+            var prev = ParseJsonD(meta, "chartPreviousClose");
+            if (prev <= 0) prev = ParseJsonD(meta, "previousClose");
+            var pts = new List<object[]>();
+            var date = "";
+            if (root.TryGetProperty("timestamp", out var tsNode) && tsNode.ValueKind == JsonValueKind.Array &&
+                root.TryGetProperty("indicators", out var ind) && ind.TryGetProperty("quote", out var quotes) &&
+                quotes.ValueKind == JsonValueKind.Array && quotes.GetArrayLength() > 0 &&
+                quotes[0].TryGetProperty("close", out var closes) && closes.ValueKind == JsonValueKind.Array)
+            {
+                var stamps = tsNode.EnumerateArray().ToArray();
+                var values = closes.EnumerateArray().ToArray();
+                var count = Math.Min(stamps.Length, values.Length);
+                for (var i = 0; i < count; i++)
+                {
+                    if (!stamps[i].TryGetInt64(out var sec)) continue;
+                    if (values[i].ValueKind != JsonValueKind.Number || !values[i].TryGetDouble(out var price)) continue;
+                    if (!double.IsFinite(price) || price <= 0) continue;
+                    var localTime = DateTimeOffset.FromUnixTimeSeconds(sec).ToOffset(offset);
+                    if (date.Length == 0) date = localTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                    pts.Add([localTime.ToString("HHmm", CultureInfo.InvariantCulture), price]);
+                }
+            }
+            if (pts.Count == 0) throw new InvalidDataException("No usable minute prices");
+            if (prev <= 0) prev = ParseJsonD(meta, "regularMarketPrice");
+            return new MinuteResult(pts, prev, date, now, null);
+        }
+        catch (Exception ex)
+        {
+            log.LogDebug("stock minutes fetch failed: {Error}", ex.GetType().Name);
+            return previous?.Points is not null ? previous with { Error = "stale" } : new(null, 0, "", 0, "fetch failed");
+        }
+    }
+
     private static string Sanitize(string code) =>
         // the feed expects lowercase exchange prefixes and a plain symbol
         code.StartsWith("us") ? "us" + code[2..].ToUpperInvariant() : code;
@@ -181,8 +397,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             if (price <= 0) return null;
             var change = ParseD(f[31]);
             var pct = ParseD(f[32]);
-            var market = normalized[..2] switch { "hk" => "HK", "us" => "US", _ => "A" };
-            var englishName = market is "HK" or "US" && f.Length > 46 ? f[46].Trim() : "";
+            var market = normalized[..2] switch { "hk" => "HK", "us" => "US", "kr" => "KR", _ => "A" };
+            var englishName = (market is "HK" or "US" or "KR") && f.Length > 46 ? f[46].Trim() : "";
             return new StockQuote(normalized, name, price, prev, change, pct, market, f[30],
                 englishName.Length > 0 ? englishName : null);
         }

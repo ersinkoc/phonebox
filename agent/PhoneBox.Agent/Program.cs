@@ -831,6 +831,23 @@ app.MapGet("/api/stocks/minutes", async (StockService stocks, ConfigStore cfg, s
         ? Results.Json(new { error = error ?? "no data" }, statusCode: 404)
         : Results.Json(new { points, prevClose = prev, date, updated, error });
 });
+// Opening the matching page on this computer from a tapped row, like the feeds' open: a calendar event's own address
+// (or a Google Calendar search for it), a pushed email's stored web link, or a watchlist symbol's Yahoo Finance page.
+app.MapPost("/api/calendar/open", (int? i, CalendarMonitor cal) =>
+    cal.Open(i ?? -1) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+app.MapPost("/api/push/open", (string? key, int? id, PushStore push) =>
+    PushStore.ResolveUrl(push.Get(key ?? "")?.Data ?? default, id ?? -1) is not { } url
+        ? Results.BadRequest(new { error = "That message is no longer in the list" })
+        : OpenOnPc(url));
+app.MapPost("/api/stocks/open", (string? s, StockService stocks) =>
+    stocks.Open(s) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+static IResult OpenOnPc(string url)
+{
+    try { FeedMonitor.OpenInBrowser(new Uri(url)); }
+    catch (Exception) { return Results.BadRequest(new { error = "Could not open it on the computer" }); }
+    return Results.Ok(new { ok = true });
+}
 
 // Guba (East Money stock forum) latest posts for one stock code, e.g. "002317".
 app.MapGet("/api/guba", async (ConfigStore cfg, string? code, int? count) =>

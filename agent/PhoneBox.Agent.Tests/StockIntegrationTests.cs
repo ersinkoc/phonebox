@@ -12,11 +12,11 @@ public sealed class StockIntegrationTests : IDisposable
     {
         var path = Path.Combine(_root, "config.json");
         File.WriteAllText(path, """
-            {"stocks":[" SH000001 ","sh000001","HK00700","usAAPL","hk5","usMicrosoft","sh123456?"]}
+            {"stocks":[" SH000001 ","sh000001","HK00700","usAAPL","kr005930","tw3702","hk5","usMicrosoft","sh123456?","tw12"]}
             """);
         var cfg = new ConfigStore(path).Get();
 
-        Assert.Equal(["sh000001", "hk00700", "usaapl"], cfg.Stocks);
+        Assert.Equal(["sh000001", "hk00700", "usaapl", "kr005930", "tw3702"], cfg.Stocks);
     }
 
     [Fact]
@@ -85,6 +85,89 @@ public sealed class StockIntegrationTests : IDisposable
                 Assert.Equal("上证指数", quote.Name);
                 Assert.Null(quote.EnglishName);
             });
+    }
+
+    [Fact]
+    public void StockSourceTencentKeepsTheTencentFeedForUsCodes()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"tencent"}"""));
+        using var feed = new QuoteFeed { Body = Quote("usNVDA", "130.10", "NVDA") };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Equal("NVDA", snap.Quotes.Single().Name);
+    }
+
+    [Fact]
+    public void StockSourceAutoUsesYahooWhenItAnswers()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"auto"}"""));
+        using var feed = new QuoteFeed
+        {
+            Reply = uri => uri.Host.Contains("query1.finance.yahoo.com")
+                ? """{"chart":{"result":[{"meta":{"shortName":"NVIDIA Corp","regularMarketPrice":130.1,"chartPreviousClose":128.9,"regularMarketChangePercent":0.93}}]}}"""
+                : Quote("usNVDA", "1.0")
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Equal("NVIDIA Corp", snap.Quotes.Single().Name);
+        Assert.Equal(130.1, snap.Quotes.Single().Price);
+    }
+
+    private static string YahooJson(string shortName, double price, double prev) =>
+        "{\"chart\":{\"result\":[{\"meta\":{\"shortName\":\"" + shortName
+        + "\",\"regularMarketPrice\":" + price.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + ",\"chartPreviousClose\":" + prev.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}]}}";
+
+    [Fact]
+    public void StockSourceAutoPrefersYahooForCoveredCodes()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usaapl","sh600000"]}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed
+        {
+            Reply = uri =>
+            {
+                asked.Add(uri.Host);
+                return uri.Host.Contains("yahoo", StringComparison.OrdinalIgnoreCase)
+                    ? YahooJson("Apple Inc.", 355.58, 350.0)
+                    : Quote("sh600000", "3375.21", "上证指数");
+            }
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snapshot = stocks.Snapshot();
+        Assert.Equal(2, snapshot.Quotes.Count);
+        var us = snapshot.Quotes.First(q => q.Code == "usaapl");
+        Assert.Equal("Apple Inc.", us.Name);
+        Assert.True(asked.Any(h => h.Contains("yahoo", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void StockSourceTencentNeverAsksYahoo()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usaapl","hk00700"],"stockSource":"tencent"}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed
+        {
+            Reply = uri =>
+            {
+                asked.Add(uri.Host);
+                return uri.Host.Contains("yahoo", StringComparison.OrdinalIgnoreCase)
+                    ? throw new InvalidOperationException("yahoo must not be asked in tencent mode")
+                    : Quote("usAAPL", "10") + Quote("hk00700", "10");
+            }
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snapshot = stocks.Snapshot();
+        Assert.DoesNotContain(asked, h => h.Contains("yahoo", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, snapshot.Quotes.Count);
     }
 
     private static string Quote(string code, string price, string? name = null, string? englishName = null)

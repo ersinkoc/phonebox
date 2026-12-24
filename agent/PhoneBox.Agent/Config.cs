@@ -68,6 +68,12 @@ public sealed class AgentConfig
     public ClaudeConfig Claude { get; set; } = new();
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
     public List<string> Stocks { get; set; } = [];
+    /// <summary>
+    /// Settings › General: where the Stocks widget's quotes come from. "auto" (default) uses Yahoo Finance for the
+    /// codes Yahoo covers (us, kr, tw, hk) and Tencent for the rest, falling back to the other source per code when
+    /// one fails; "yahoo" prefers Yahoo for the covered codes; "tencent" keeps the old Tencent/TWSE path for all.
+    /// </summary>
+    public string StockSource { get; set; } = "auto";
     /// <summary>WorkBuddy sessions and phone approvals (off by default).</summary>
     public WorkBuddyConfig WorkBuddy { get; set; } = new();
     /// <summary>Cursor agent-transcript sessions on the AI sessions widget (off by default).</summary>
@@ -2538,6 +2544,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.ToastTextColor = c.Display.ToastTextColor is { } textColor && HexColor().IsMatch(textColor) ? textColor.ToLowerInvariant() : "";
         c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" or "umber" or "slate" or "paper" or "system" ? c.Display.Theme : "default";
         c.Display.FontStyle = c.Display.FontStyle is "rounded" or "serif" or "mono" ? c.Display.FontStyle : "system";
+        c.StockSource = c.StockSource is "yahoo" or "tencent" ? c.StockSource : "auto";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.ArtTint = ArtTintJsonConverter.Normalize(c.Display.ArtTint);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
