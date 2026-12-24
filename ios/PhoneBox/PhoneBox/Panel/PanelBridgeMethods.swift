@@ -44,7 +44,7 @@ final class PanelBridge: @unchecked Sendable {
     private let motion = CMMotionManager()
     #endif
 
-    init(webView: WKWebView?) { self.webView = webView }
+    init(webView: WKWebView? = nil) { self.webView = webView }
 
     /// Sets the web view once the shell has it, so state pushes can reach the page.
     func attach(webView: WKWebView?) { self.webView = webView }
