@@ -60,3 +60,7 @@ __pycache__/
 acp-sessions/
 !/.wrongstack/
 !/.wrongstack/project.json
+
+# Rebuildable test coverage reports
+/coverage/
+/.temp-ui-coverage.json
