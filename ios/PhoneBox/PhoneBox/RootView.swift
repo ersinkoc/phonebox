@@ -111,6 +111,9 @@ private struct PanelBody: View {
             onSelect: { id in pairing.choose(id, from: computer.id) }
         )
         .onReceive(usb.$isConnected) { status.isConnected = $0 }
+        // Full-bleed: the panel reaches the screen edges (iPhone X and later included); the page's own padding
+        // keeps content clear of the cutout through the safe-area insets the web view reports to CSS.
+        .ignoresSafeArea(.all, edges: .all)
     }
 }
 

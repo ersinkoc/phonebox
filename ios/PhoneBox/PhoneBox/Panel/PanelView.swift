@@ -104,6 +104,8 @@ struct PanelView: UIViewRepresentable {
             webView.navigationDelegate = self
             webView.uiDelegate = self
             webView.isOpaque = false
+            // The shell already places the web view full-bleed; the scroll view must not add a second inset.
+            webView.scrollView.contentInsetAdjustmentBehavior = .never
             nativeBridge.attach(webView: webView)
             nativeBridge.startSensors()
             webView.backgroundColor = .black
