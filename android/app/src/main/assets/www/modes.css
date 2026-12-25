@@ -1,0 +1,48 @@
+/* Personal multi-mode navigation. The original PhoneBox page navigation remains intact. */
+#pbModeBar {
+  position: fixed;
+  z-index: 35;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100vw - 20px);
+  padding: 5px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 15px;
+  background: rgba(10, 14, 25, .88);
+  color: #eef2ff;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  font: 600 11px/1 system-ui, sans-serif;
+}
+#pbModeBar button {
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #aab6cc;
+  background: transparent;
+  font: inherit;
+  letter-spacing: .045em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#pbModeBar button.active {
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  box-shadow: 0 3px 12px rgba(59,130,246,.28);
+}
+#pbModeBar button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+#pbModeBar .pb-mode-status { display: none; }
+@media (max-width: 420px) {
+  #pbModeBar { gap: 2px; padding: 4px; }
+  #pbModeBar button { padding: 9px 9px; font-size: 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #pbModeBar button { transition: background .16s ease, color .16s ease, transform .16s ease; }
+  #pbModeBar button:active { transform: scale(.96); }
+}
