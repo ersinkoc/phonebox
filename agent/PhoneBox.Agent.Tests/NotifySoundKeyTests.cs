@@ -79,10 +79,10 @@ public sealed class NotifySoundKeyTests : IDisposable
     }
 
     [Fact]
-    public void ARuleSwitchesTheToggleBackButNotAKeyThatSetsAValue()
+    public void ARuleRunsTheKeyOnceAndUndoesNothing()
     {
         Shortcut Key(string id) => _store.Get().Shortcuts.Single(s => s.Id == id);
-        Assert.True(Shortcuts.SwitchesBack(Key("snd")));
+        Assert.False(Shortcuts.SwitchesBack(Key("snd")));
         Assert.False(Shortcuts.SwitchesBack(Key("on")));
         Assert.False(Shortcuts.SwitchesBack(Key("off")));
         Assert.False(Shortcuts.SwitchesBack(Key("bad")));

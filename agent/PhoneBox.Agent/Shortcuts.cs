@@ -23,10 +23,10 @@ public static class Shortcuts
     internal static Func<bool>? NotifySoundOn { get; set; }
 
     /// <summary>
-    /// A key a rule may switch on for as long as it is active and off again after it. A notification sound key with on or
-    /// off as its arguments only sets the value, however often it runs, so a rule runs it once and has nothing to undo.
+    /// A key a rule may switch on for as long as it is active and off again after it. Not the notification sound
+    /// key: it changes a saved setting, which a rule must not leave at a guess of what it was before.
     /// </summary>
-    internal static bool SwitchesBack(Shortcut sc) => sc.Cmd == NotifySoundCmd ? NotifySoundValue(sc.Args) is (true, null) : sc.Toggle || sc.Cmd == "builtin:mute";
+    internal static bool SwitchesBack(Shortcut sc) => sc.Cmd != NotifySoundCmd && (sc.Toggle || sc.Cmd == "builtin:mute");
 
     private static (bool Known, bool? On) NotifySoundValue(string? args) => (args ?? "").Trim().ToLowerInvariant() switch
     {
