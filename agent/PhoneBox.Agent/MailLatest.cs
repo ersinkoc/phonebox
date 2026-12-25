@@ -11,6 +11,9 @@ namespace PhoneBox.Agent;
 /// when it arrived (Unix ms). Never the body, the recipients or a header beyond these.</summary>
 public sealed record MailMessage(string Sender, string Subject, string Folder, long Date);
 
+/// <summary>An unread message as read: what the phone may get, and who sent it, cleaned, for the rules on this computer.</summary>
+internal sealed record MailHeader(MailMessage Message, string Name, string Address);
+
 /// <summary>
 /// The latest unread senders and subjects of the Mail widget (#981), behind its option "Show the latest unread senders
 /// and subjects" (off by default). Read only for the accounts a widget with the option on lists, from headers alone:
@@ -20,7 +23,9 @@ public sealed record MailMessage(string Sender, string Subject, string Folder, l
 internal static partial class MailLatest
 {
     internal const string Option = "latest", CountOption = "latestCount";
-    internal const int DefaultCount = 3, MaxCount = 10, SenderMax = 100, SubjectMax = 200;
+    internal const int DefaultCount = 3, MaxCount = 10, SenderMax = 100, SubjectMax = 200, AddressMax = 320;
+    /// <summary>How many of the newest unread messages of an account a "there is unread mail from" rule looks through.</summary>
+    internal const int RuleCount = 50;
     /// <summary>The newest UIDs searched first, and once more, wider, when they hold too few unread messages: a folder
     /// with tens of thousands of unread messages is never searched whole.</summary>
     internal const uint FirstWindow = 500, SecondWindow = 20_000;
@@ -113,14 +118,25 @@ internal static partial class MailLatest
         or (>= 0x2060 and <= 0x2069) or 0xFEFF or 0x180E || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format;
 
     /// <summary>The newest <paramref name="n"/> of them, across the account's folders.</summary>
-    internal static IReadOnlyList<MailMessage> Newest(IEnumerable<MailMessage> all, int n) =>
-        all.OrderByDescending(m => m.Date).Take(n).ToList();
+    internal static List<MailHeader> Newest(IEnumerable<MailHeader> all, int n) =>
+        all.OrderByDescending(m => m.Message.Date).Take(n).ToList();
+
+    /// <summary>
+    /// Whether a message is from <paramref name="who"/>, one name of a "there is unread mail from" rule, any letter case: a
+    /// whole address ("ana@example.com"), everyone at a domain ("@example.com"), or a part of the sender's name or address.
+    /// </summary>
+    internal static bool From(MailHeader m, string who) => who.IndexOf('@') switch
+    {
+        < 0 => m.Name.Contains(who, StringComparison.OrdinalIgnoreCase) || m.Address.Contains(who, StringComparison.OrdinalIgnoreCase),
+        0 => who.Length > 1 && m.Address.EndsWith(who, StringComparison.OrdinalIgnoreCase),
+        _ => string.Equals(m.Address, who, StringComparison.OrdinalIgnoreCase),
+    };
 
     /// <summary>
     /// The newest unread messages of a folder that has some: EXAMINE, UID SEARCH UNSEEN among the newest UIDs (widened once),
     /// UID FETCH of ENVELOPE and INTERNALDATE for the newest <paramref name="n"/>.
     /// </summary>
-    internal static async Task<List<MailMessage>> ReadAsync(IMailFolder folder, string name, int n, CancellationToken ct)
+    internal static async Task<List<MailHeader>> ReadAsync(IMailFolder folder, string name, int n, CancellationToken ct)
     {
         // EXAMINE: read-only, so nothing in it can be marked read or expunged
         await folder.OpenAsync(FolderAccess.ReadOnly, ct);
@@ -140,8 +156,8 @@ internal static partial class MailLatest
         {
             var from = m.Envelope?.From?.Mailboxes.FirstOrDefault();
             var date = m.InternalDate ?? m.Envelope?.Date;
-            return new MailMessage(Sender(from?.Name, from?.Address), Clean(m.Envelope?.Subject, SubjectMax), name,
-                date?.ToUnixTimeMilliseconds() ?? 0);
+            return new MailHeader(new MailMessage(Sender(from?.Name, from?.Address), Clean(m.Envelope?.Subject, SubjectMax), name,
+                date?.ToUnixTimeMilliseconds() ?? 0), Clean(from?.Name, SenderMax), Clean(from?.Address, AddressMax));
         }).ToList();
     }
 }

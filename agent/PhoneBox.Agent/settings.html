@@ -2177,6 +2177,7 @@ codex</pre>
 <script src="../panel/locale-zz-gitea.js"></script>
 <script src="../panel/locale-zz-mail.js"></script>
 <script src="../panel/locale-zz-mail-latest.js"></script>
+<script src="../panel/locale-zz-mail-from.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-isp.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
@@ -7796,6 +7797,7 @@ const TRIGGERS = {
   'website-down': { label: 'a website is down', match: 'any site (or: home|blog)' },
   'trello-due': { label: 'a Trello card is due (today or overdue)', match: 'any board (or: work|home)' },
   'mail-unread': { label: 'there is unread mail', match: 'any account (or: work|home)' },
+  'mail-from': { labelKey: 's.r.sn.c.mail-from', matchKey: 's.r.mailFromMatch' },
   always: { label: 'always (use the days and hours below)' },
   'discord-joined': { labelKey: 's.r.sn.c.discord-joined', matchKey: 's.r.discordMatch' },
   'discord-left': { labelKey: 's.r.sn.c.discord-left', matchKey: 's.r.discordMatch' },

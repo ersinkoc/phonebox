@@ -347,6 +347,68 @@ public sealed class MailMonitorTests : IDisposable
         _imap.Unseen["INBOX"] = messages.Count(m => !m.Seen);
     }
 
+    /// <summary>The account Work, with no Mail widget and a rule for unread mail from <paramref name="match"/>.</summary>
+    private string WithSenderRule(string match, bool on = true, string mail = "true") => $$"""
+        {"mail":{"enabled":{{mail}},"everySec":60,"accounts":[{{JsonSerializer.Serialize(Account())}}]},
+         "pages":[{"id":"home","title":"Home","enabled":true,"widgets":[]}],
+         "rules":[{"id":"r","name":"Boss","enabled":{{(on ? "true" : "false")}},"when":"mail-from","match":{{JsonSerializer.Serialize(match)}},"then":"notify"}]}
+        """;
+
+    [Fact]
+    public async Task TheSenderRuleCountsTheUnreadMailOfTheSendersItNames()
+    {
+        Inbox(new FakeMessage(1, false, "Ana Lima", "ana@example.test", "SUBJECT-1", Day), new FakeMessage(2, true, "Ana Lima", "ana@example.test", "read", Day),
+            new FakeMessage(3, false, "Shop", "news@shop.example", "SUBJECT-3", Day), new FakeMessage(4, false, null, "it@example.test", "SUBJECT-4", Day));
+        var store = Store(WithSenderRule("ana@example.test"));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        await Until(() => monitor.UnreadFrom(["ANA@example.test"]), n => n > 0);
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        Assert.Equal(2, monitor.UnreadFrom(["@example.test"]));
+        Assert.Equal(2, monitor.UnreadFrom(["lima", "shop"]));
+        Assert.Equal(0, monitor.UnreadFrom(["na@example.test"])); // a whole address, not its end
+        Assert.Equal(0, monitor.UnreadFrom(["@"]));
+        Assert.Equal(0, monitor.UnreadFrom([]));
+        // the phone's answer has the count, and nothing of what the rule reads
+        var answer = JsonSerializer.Serialize(monitor.Snapshot(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.DoesNotContain("ana", answer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("SUBJECT", answer);
+        Assert.All(_log.Lines, l => Assert.DoesNotContain("example.test", l));
+        await monitor.StopAsync(CancellationToken.None);
+        Assert.Equal(0, monitor.UnreadFrom(["@example.test"]));
+        Assert.DoesNotContain(_imap.Commands, c => Verb(c) is "SELECT" or "STORE" or "UID STORE" || c.Contains("BODY", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("ana@example.test", true, "true", true)]
+    [InlineData("ana@example.test", false, "true", false)] // the rule is off
+    [InlineData("", true, "true", false)] // it names nobody
+    [InlineData(" | ", true, "true", false)]
+    public void SendersAreReadOnlyForAnEnabledRuleThatNamesOne(string match, bool on, string mail, bool read)
+    {
+        var c = Store(WithSenderRule(match, on, mail)).Get();
+        Assert.Equal(read, MailMonitor.SendersWanted(c));
+        Assert.Equal(read ? 1 : 0, MailMonitor.InUse(c).Count());
+    }
+
+    [Fact]
+    public async Task HeadersThatCannotBeReadLeaveTheSenderRuleAsItWas()
+    {
+        Inbox(new FakeMessage(1, false, "Ana Lima", "ana@example.test", "Hello", Day));
+        var monitor = Monitor(Store(WithSenderRule("ana@example.test")));
+        await monitor.StartAsync(CancellationToken.None);
+        await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 1);
+        _imap.FailFetchWith = "not now";
+        var before = _imap.Commands.Count(c => Verb(c) == "LOGOUT");
+        await Until(() => _imap.Commands.Count(c => Verb(c) == "LOGOUT"), n => n >= before + 3);
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        // read on another device: the next count that works ends it
+        _imap.FailFetchWith = null;
+        Inbox(new FakeMessage(1, true, "Ana Lima", "ana@example.test", "Hello", Day));
+        await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 0);
+        await monitor.StopAsync(CancellationToken.None);
+    }
+
     private static string Verb(string command) => command.Split(' ', 3) switch
     {
         [_, var v, var rest] when v.Equals("UID", StringComparison.OrdinalIgnoreCase) => ("UID " + rest.Split(' ')[0]).ToUpperInvariant(),
