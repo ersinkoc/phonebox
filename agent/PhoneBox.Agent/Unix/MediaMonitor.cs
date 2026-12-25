@@ -89,13 +89,14 @@ public sealed class MediaMonitor : BackgroundService
     // forks the whole agent to start each one. A panel on screen asks for the snapshot every second (the live stream's
     // state), and so does a "media-playing" rule while one exists. With nobody asking (the phone's screen is off, it is
     // unplugged, no panel is open) a reading every IdlePoll is enough, and the first request after that reads at once.
-    internal static readonly TimeSpan ActivePoll = TimeSpan.FromSeconds(1);
-    internal static readonly TimeSpan IdlePoll = TimeSpan.FromSeconds(10);
-    internal const long WantedForMs = 15_000;
+    // the same rule as on Windows (MediaPolling)
+    internal static readonly TimeSpan ActivePoll = MediaPolling.ActivePoll;
+    internal static readonly TimeSpan IdlePoll = MediaPolling.IdlePoll;
+    internal const long WantedForMs = MediaPolling.WantedForMs;
     private long _lastRequest = -WantedForMs; // nobody has asked yet
     // when the last reading finished; a control acts on that reading, so it reads again first when this is old
     private long _lastReading = long.MinValue / 2;
-    internal const long FreshForMs = 2_000;
+    internal const long FreshForMs = MediaPolling.FreshForMs;
     private readonly SemaphoreSlim _wake = new(0, 1);
     // Linux: while something asks (Snapshot), one `playerctl --follow` reports changes and wakes the reader, which then
     // reads every IdlePoll instead of every second. It stops once nothing asked for WantedForMs; one that could not start,
@@ -155,22 +156,9 @@ public sealed class MediaMonitor : BackgroundService
     private MediaSnapshot? Reading() =>
         Volatile.Read(ref _follow) is not null ? AsOfNow(_snap, System.Diagnostics.Stopwatch.GetTimestamp()) : _snap;
 
-    /// <summary>
-    /// A playing reading carried forward to <paramref name="now"/> (Stopwatch ticks) once it is over a second old. The panel
-    /// adds the age it is sent only up to 5 s (a bogus age must not jump its bar), so a reading kept for 10 s while
-    /// <c>playerctl --follow</c> reports no change would move the bar back; the follower wakes the reader for a seek or a stall.
-    /// </summary>
-    internal static MediaSnapshot? AsOfNow(MediaSnapshot? s, long now)
-    {
-        if (s is not { Playing: true, SampledAt: not 0, DurMs: > 0 }) return s;
-        var ageMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(s.SampledAt, now).TotalMilliseconds;
-        if (ageMs < 1000) return s;
-        var pos = s.PosMs + (long)(ageMs * MediaTimeline.NormalizePlaybackRate(s.PlaybackRate));
-        return s with { PosMs = Math.Min(pos, s.DurMs), SampledAt = now };
-    }
-
-    internal static bool IsIdle(long lastRequest, long now) => now - lastRequest >= WantedForMs;
-    internal static bool IsStale(long lastReading, long now) => now - lastReading > FreshForMs;
+    internal static MediaSnapshot? AsOfNow(MediaSnapshot? s, long now) => MediaPolling.AsOfNow(s, now);
+    internal static bool IsIdle(long lastRequest, long now) => MediaPolling.IsIdle(lastRequest, now);
+    internal static bool IsStale(long lastReading, long now) => MediaPolling.IsStale(lastReading, now);
     private bool Idle => IsIdle(Interlocked.Read(ref _lastRequest), Environment.TickCount64);
 
     /// <summary>A request came back after a quiet spell and the next reading will not wait out IdlePoll.</summary>

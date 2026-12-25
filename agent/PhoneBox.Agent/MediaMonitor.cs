@@ -15,17 +15,38 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private long _revision;
     // the player picked by a swipe on Now Playing (its app id); null: Windows' current one
     private volatile string? _selected;
+    // every second while something asks, every 10 s while nothing does, and at once when Windows reports a change
+    private readonly MediaPacer _pacer = new();
+    // when the last reading was taken; a control acts on that reading, so it reads again first when this is old
+    private long _lastReading = long.MinValue / 2;
 
     public AlbumArt? Art => _art.Current;
-    public MediaSnapshot? Snapshot() => _snap;
-    /// <summary>The same as Snapshot here: Windows hears about changes, it does not poll (see Unix/MediaMonitor).</summary>
-    public MediaSnapshot? Peek() => _snap;
+
+    /// <summary>Asks for the media: the reader reads every second while something asks (see <see cref="MediaPolling"/>).</summary>
+    public MediaSnapshot? Snapshot()
+    {
+        _pacer.Ask();
+        return Reading();
+    }
+
+    /// <summary>
+    /// The last reading, without asking for the next one: the state frame every panel gets each second uses this, so a panel
+    /// on screen does not keep the reader at the full rate by itself. A widget that shows the media asks through Snapshot
+    /// (GET /api/media) while it is on screen (#523).
+    /// </summary>
+    public MediaSnapshot? Peek() => Reading();
+
+    /// <summary>How many readings the loop made; for measurements.</summary>
+    internal long Reads => _pacer.Reads;
+
+    // a reading can be up to IdlePoll old while nothing asks: a playing one is carried forward, so the bar does not jump back
+    private MediaSnapshot? Reading() => MediaPolling.AsOfNow(_snap, System.Diagnostics.Stopwatch.GetTimestamp());
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         try
         {
-            while (!ct.IsCancellationRequested)
+            await _pacer.RunAsync(async token =>
             {
                 try
                 {
@@ -34,17 +55,17 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
                         _mgr = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
                         _mgr.CurrentSessionChanged += SessionChanged;
                     }
-                    await Poll(ct);
+                    await Poll(token);
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
                     log.LogDebug("media: {Msg}", ex.Message);
                     _snap = null;
                 }
-                await Task.Delay(1000, ct);
-            }
+            }, ct);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         finally
         {
             if (_mgr is not null) _mgr.CurrentSessionChanged -= SessionChanged;
@@ -53,21 +74,46 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         }
     }
 
-    private void SessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args) => Interlocked.Increment(ref _revision);
-    private void PropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args) => Interlocked.Increment(ref _revision);
+    // A new player or track is read at once, and every second while its title and artwork settle; a play or a pause is read
+    // at once. The timeline is not followed: players report it several times a second, and the position is carried
+    // forward (Reading), so a seek while nothing asks waits for the next reading.
+    private void SessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
+    {
+        Interlocked.Increment(ref _revision);
+        _pacer.Changed(settle: true);
+    }
+    private void PropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
+    {
+        Interlocked.Increment(ref _revision);
+        _pacer.Changed(settle: true);
+    }
+    private void PlaybackChanged(GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args) => _pacer.Changed(settle: false);
     private void Observe(GlobalSystemMediaTransportControlsSession? session)
     {
         if (ReferenceEquals(session, _observed)) return;
-        if (_observed is not null) _observed.MediaPropertiesChanged -= PropertiesChanged;
+        if (_observed is not null)
+        {
+            _observed.MediaPropertiesChanged -= PropertiesChanged;
+            _observed.PlaybackInfoChanged -= PlaybackChanged;
+        }
         _observed = session;
-        if (_observed is not null) _observed.MediaPropertiesChanged += PropertiesChanged;
+        if (_observed is not null)
+        {
+            _observed.MediaPropertiesChanged += PropertiesChanged;
+            _observed.PlaybackInfoChanged += PlaybackChanged;
+        }
     }
 
     private async Task Poll(CancellationToken ct = default)
     {
         await _pollGate.WaitAsync(ct);
-        var before = _snap;
-        try { await PollCore(ct); }
+        var before = Reading(); // carried forward: a reading 10 s after the last is not a seek
+        var asked = Environment.TickCount64;
+        try
+        {
+            await PollCore(ct);
+            Interlocked.Exchange(ref _lastReading, asked);
+        }
         finally
         {
             _pollGate.Release();
@@ -181,8 +227,20 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         };
     }
 
+    /// <summary>
+    /// While nothing asks, the last reading can be up to IdlePoll old: a control (a rule, a macro, the deck) reads again before
+    /// it acts on it, so it acts on the player that is current now.
+    /// </summary>
+    private async Task RefreshIfStale()
+    {
+        if (!MediaPolling.IsStale(Interlocked.Read(ref _lastReading), Environment.TickCount64)) return;
+        try { await Poll(); }
+        catch (Exception ex) { log.LogDebug("media: {Msg}", ex.Message); }
+    }
+
     public async Task<bool> Control(string action, long? ms)
     {
+        await RefreshIfStale();
         var s = _control;
         if (s is null)
         {
@@ -204,6 +262,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     public async Task<bool> PauseAsync()
     {
+        await RefreshIfStale();
         var s = _control;
         if (s is null || s.GetPlaybackInfo().PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
             return false;
