@@ -192,6 +192,10 @@ PhoneBox afterwards so it finds ffmpeg in PATH, or enter ffmpeg's full path in t
 a Camera widget for it is on the phone's screen, at 5 frames a second by default; pick 1 to 10 next to the camera (smoother costs more CPU on the PC and more data to the phone), and expect a short delay. Choose
 **UDP** for a camera that doesn't stream over TCP. At most 4 cameras play at the same time.
 
+If the camera speaks ONVIF, you don't need to know its path: press **Search the network** in its row and choose it (or
+type its address, such as `192.168.1.20`), press **Ask the camera…**, enter its user name and password, and choose a
+stream. That fills the address field; press **Save**. ONVIF often has to be switched on in the camera's own app first.
+
 With the widget's **Tap to enlarge** option (off by default), a tap shows that camera over the whole page and a
 second tap, Back or Escape puts the page back as it was. While one camera is enlarged, the other Camera widgets on the
 page stop asking for pictures (the PC stops pulling them 10 seconds later) and start again afterwards.
