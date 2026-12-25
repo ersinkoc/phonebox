@@ -3405,6 +3405,85 @@ function pageLayout(page, viewport, designed) {
   return { cols: viewport.cols, rows: packed.rows, at: (w) => packed.pos.get(w) };
 }
 
+let frameKey = ''; // the part of layoutKey that is not the widgets themselves
+let grids = [];    // the grid of each page, as in `pages`
+const widgetKey = (w, at, cols) => JSON.stringify([w, at, cols]);
+
+/** Builds one widget; `place` puts its box on the page before the widget draws in it. */
+function mountWidget(p, pi, w, def, at, cols, place) {
+  const box = h('div', `w w-${typeClass(w.type)}${def.bare ? ' bare' : ' card'}`);
+  const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
+  box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
+  box.dataset.wid = w.id; // card-edit.js finds the saved widget by it
+  place(box);
+  const ctx = { page: p, w, o: w.options || {}, box, appearance, at, cols, reflow: () => reflowPage(pi) };
+  let inst;
+  try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
+  PhoneBoxAppearance.widget(box, appearance, w.appearance);
+  return { pi, key: widgetKey(w, at, cols), def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true };
+}
+
+/**
+ * The same pages with other widgets on them: only the widgets that changed, came or went are built or taken away. The
+ * others stay as they are, never detached (that would reload their frames). The page objects stay too, as widgets
+ * compare theirs with pages[curPage]. False, with nothing touched, when the widgets can't be told apart by their ids
+ * or stand in another order: then everything is built again.
+ */
+function updateWidgets(next, viewport, designed, theme) {
+  const plan = [], kept = new Set();
+  for (let pi = 0; pi < next.length; pi++) {
+    const layout = pageLayout(next[pi], viewport, designed);
+    const old = mounted.filter((m) => m.pi === pi), ids = new Set();
+    const want = [];
+    let last = -1;
+    for (const w of next[pi].widgets) {
+      const def = widgetDef(w.type), at = def && layout.at(w);
+      if (!at) continue;
+      if (!w.id || ids.has(w.id)) return false;
+      ids.add(w.id);
+      const key = widgetKey(w, at, layout.cols), i = old.findIndex((m) => m.key === key);
+      if (i >= 0) {
+        if (i < last) return false;
+        last = i;
+        kept.add(old[i]);
+      }
+      want.push({ w, def, at, m: old[i] });
+    }
+    plan.push({ layout, want, touched: old.some((m) => !kept.has(m)) || want.some((x) => !x.m) });
+  }
+  closeSheet();
+  const gone = mounted.filter((m) => !kept.has(m));
+  mounted = mounted.filter((m) => kept.has(m));
+  for (const m of gone) {
+    try { m.inst.destroy?.(); } catch (_) {}
+    m.ctx.box.remove();
+  }
+  plan.forEach(({ layout, want, touched }, pi) => {
+    pages[pi].widgets = next[pi].widgets;
+    if (!touched) return;
+    const grid = grids[pi];
+    if (viewport.portrait) grid.style.gridTemplateRows = `repeat(${layout.rows}, minmax(0, 1fr))`;
+    let before = null;
+    for (const x of want) {
+      if (!x.m) {
+        x.m = mountWidget(pages[pi], pi, x.w, x.def, x.at, layout.cols, (box) => grid.insertBefore(box, before ? before.nextSibling : grid.firstChild));
+        mounted.push(x.m);
+      }
+      before = x.m.ctx.box;
+    }
+    grid.parentElement.classList.toggle('has-glass', want.some((x) => x.m.ctx.appearance.style === 'glass'));
+    reflowPage(pi); // a widget that hides itself may have given its cells away, and the page may be drawn mirrored
+  });
+  mounted = [].concat(...plan.map((x) => x.want.map((y) => y.m)));
+  repaintWidgets(theme);
+  paintNoteAlerts();
+  applyCustomFont();
+  // as after a full build: until the panel leaves the page it opened on, the settings' home page is the one to show
+  if (openedOnHome && homeIndex() !== curPage) goPage(homeIndex(), true);
+  requestAnimationFrame(() => setActive());
+  return true;
+}
+
 export function buildLayout() {
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
@@ -3420,9 +3499,17 @@ export function buildLayout() {
   // Home Assistant address, which the dashboard widget reads once (of the address only the URL itself: the other
   // addresses to try, looked up again on the computer every few minutes, are read on each check), and the two
   // WorkBuddy switches that decide whether the sessions widget builds its light.
-  const key = JSON.stringify([next, cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const frame = JSON.stringify([next.map((p) => ({ ...p, widgets: null })), cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const key = frame + JSON.stringify(next.map((p) => p.widgets));
   if (key === layoutKey) { repaintWidgets(theme); cardEditCheck(); return; }
+  const sameFrame = !!layoutKey && frame === frameKey;
   layoutKey = key;
+  frameKey = frame;
+  if (sameFrame && !cardEditActive()) {
+    try {
+      if (updateWidgets(next, viewport, designed, theme)) return;
+    } catch (e) { console.warn('layout', e); } // half done: everything is built again below
+  }
   paintedTheme = theme;
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
@@ -3435,6 +3522,7 @@ export function buildLayout() {
   parkedFullscreenFrames.clear();
   closeSheet();
   pager.replaceChildren();
+  grids = [];
   ringShift = 0; // the new pages start in their own order
   // the old layout's backgrounds are gone: release their pictures and stop their requests
   for (const bg of photoBg.values()) {
@@ -3456,18 +3544,11 @@ export function buildLayout() {
       if (!def) continue;
       const at = layout.at(w);
       if (!at) continue;
-      const box = h('div', `w w-${typeClass(w.type)}${def.bare ? ' bare' : ' card'}`);
-      const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
-      box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
-      box.dataset.wid = w.id; // card-edit.js finds the saved widget by it
-      grid.appendChild(box);
-      const ctx = { page: p, w, o: w.options || {}, box, appearance, at, cols: layout.cols, reflow: () => reflowPage(pi) };
-      let inst;
-      try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
-      PhoneBoxAppearance.widget(box, appearance, w.appearance);
-      if (appearance.style === 'glass') glass = true;
-      mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
+      const m = mountWidget(p, pi, w, def, at, layout.cols, (box) => grid.appendChild(box));
+      if (m.ctx.appearance.style === 'glass') glass = true;
+      mounted.push(m);
     }
+    grids.push(grid);
     const sec = h('section', 'page' + (pi >= mainCount ? ' sub-page' : ''), grid);
     // a page with a glass widget draws the glass mesh behind it (appearance.css); the other pages keep their background
     sec.classList.toggle('has-glass', glass);
