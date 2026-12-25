@@ -1531,6 +1531,9 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
     if (shown?.App == "Internet Radio") shown = null;
     return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
 });
+// settings page only (not in Lan.AllowedOverLan): how many .lrc files the typed folder has; null when it can't be used
+app.MapPost("/api/lyrics/files", async (LyricsConfig folder, LyricsService lyrics, CancellationToken ct) =>
+    Results.Json(new { files = await lyrics.CountFiles(folder.Folder, ct) }));
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));

@@ -7,9 +7,10 @@ namespace PhoneBox.Agent;
 
 /// <summary>What the Synced lyrics widget shows for the track playing now.</summary>
 /// <param name="Status">ok, notfound, idle (nothing playing), off (the asking widget's lookup is turned off) or error.</param>
+/// <param name="Source">"file" for the user's own .lrc file (<see cref="LyricsFiles"/>), null for LRCLIB.</param>
 /// <param name="Synced">LRC text ("[mm:ss.xx] line") when LRCLIB has timed lyrics; the phone follows the position with it.</param>
 public sealed record LyricsResult(string Status, string? Title = null, string? Artist = null, string? Synced = null,
-    string? Plain = null, bool Instrumental = false);
+    string? Plain = null, bool Instrumental = false, string? Source = null);
 
 /// <summary>
 /// Lyrics from LRCLIB (https://lrclib.net), a free and open lyrics database that needs no account or key. The agent asks
@@ -38,6 +39,7 @@ public sealed partial class LyricsService : IDisposable
     private readonly ILogger<LyricsService> _log;
     private readonly HttpClient _http;
     private readonly Func<long> _clock;
+    private readonly LyricsFiles _files = new();
     private readonly Lock _gate = new();
     private readonly Dictionary<string, (LyricsResult Result, long Until)> _cache = [];
     private readonly Dictionary<string, Task<LyricsResult>> _pending = []; // the lookup under way per song, under _gate
@@ -76,7 +78,10 @@ public sealed partial class LyricsService : IDisposable
     /// <summary>The lyrics of the track playing now (or paused), as the asking widget shows them.</summary>
     public async Task<LyricsResult> ForAsync(MediaSnapshot? media, string? deviceId, string? widget, CancellationToken ct)
     {
-        if (!Wanted(deviceId, widget)) return new LyricsResult("off");
+        // the user's own files come first, and need no lookup: a Synced lyrics widget may use them with LRCLIB off
+        var lookup = Wanted(deviceId, widget);
+        var folder = LyricsFiles.Usable(_config.Get().Lyrics.Folder);
+        if (!lookup && (folder is null || PanelWidgets.Find(_config.Get(), deviceId, widget, "lyrics") is null)) return new LyricsResult("off");
         if (media is null || string.IsNullOrWhiteSpace(media.Title)) return new LyricsResult("idle");
         // Apple Music for Windows puts the album after the artist ("Glocky — Northside Melodies") and leaves the album empty:
         // split before the title is cleaned (which compares the artist with the title), and keep the whole field as one
@@ -91,6 +96,10 @@ public sealed partial class LyricsService : IDisposable
         }
         var (title, artist) = CleanQuery(media.Title, rawArtist);
         if (title.Length == 0) return new LyricsResult("idle");
+        lock (_gate) Prune(_clock()); // an answer that expired goes with the next request, also one the folder answers
+        // apart from LRCLIB's answers and pauses below: another widget's lookup must not answer for one that has it off
+        if (folder is not null && await Task.Run(() => _files.Find(folder, title, artist), ct) is { } own) return own with { Title = title, Artist = artist };
+        if (!lookup) return new LyricsResult("notfound", title, artist);
         var seconds = media.DurMs > 0 ? (int)Math.Round(media.DurMs / 1000.0) : 0;
         var key = KeyOf(title, artist, album, seconds, combined);
         Task<LyricsResult> task;
@@ -430,6 +439,12 @@ public sealed partial class LyricsService : IDisposable
         }
         return (Spaces().Replace(t, " ").Trim(), Spaces().Replace(a, " ").Trim());
     }
+
+    /// <summary>A title without "(Official Video)" and the like.</summary>
+    internal static string WithoutExtras(string title) => Extras().Replace(title, "").Trim();
+
+    /// <summary>For the settings page: how many lyric files a folder has, or null when it can't be used.</summary>
+    public Task<int?> CountFiles(string? folder, CancellationToken ct) => Task.Run(() => _files.Count(folder), ct);
 
     [GeneratedRegex(@"\s*[\(\[](?:official|lyric|lyrics|audio|video|hd|hq|4k|visualizer|visualiser|music video|clip officiel|videoclip|mv|ft\.|feat\.|featuring)[^\)\]]*[\)\]]", RegexOptions.IgnoreCase)]
     private static partial Regex Extras();

@@ -1014,7 +1014,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       </div>
 
       <!-- the id stays: the card's address (#s/data/mediaArtwork) and its search words ("artwork") are the ones it had -->
-      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser">
+      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc">
         <h3 data-i18n="s.mediaApps.title">Now playing</h3>
         <div class="field">
           <label for="mediaAppsMode" data-i18n="s.mediaApps.mode">Apps on this computer</label>
@@ -1034,6 +1034,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <p class="hint" id="mediaAppsEmpty" hidden data-i18n="s.mediaApps.emptyOnly">No app is checked, so every app counts.</p>
           <p class="hint" id="mediaAppsFull" hidden data-i18n="s.mediaApps.full">Up to 40 apps.</p>
         </div>
+        <div class="field" style="margin-top:12px"><label for="lyricsFolder" data-i18n="s.lyrics.folder">Folder with your own lyrics (.lrc files, full path)</label>
+          <input type="text" id="lyricsFolder" data-bind="lyrics.folder" placeholder="C:\Users\you\Music" aria-describedby="lyricsHint lyricsFiles" spellcheck="false" autocomplete="off"></div>
+        <p class="hint" id="lyricsFiles" role="status" hidden></p>
+        <p class="hint" id="lyricsHint" data-i18n="s.lyrics.hint">For the Synced lyrics widget: files such as "Artist - Title.lrc", in subfolders too. They come before LRCLIB and work with its lookup off. The folder is only read, and its path stays on this computer.</p>
         <p class="hint" data-i18n="s.mediaApps.hint">Now playing, the rules, the lyrics and the Control Deck follow the same apps. All the tabs of a browser are one app.</p>
         <div id="mediaArtworkRow" hidden>
           <div class="field" style="margin-top:12px">
@@ -2266,6 +2270,7 @@ codex</pre>
 <script src="../panel/locale-zz-html-wake.js"></script>
 <script src="../panel/locale-zz-battery-setup.js"></script>
 <script src="../panel/locale-zz-worldclock.js"></script>
+<script src="../panel/locale-zz-lyrics-files.js"></script>
 <script src="../panel/locale-zz-extra-folder-quota.js"></script>
 <script src="../panel/locale-zz-photobg-fit.js"></script>
 <script src="../panel/locale-zz-antigravity-approvals.js"></script>
@@ -7671,7 +7676,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.mqtt ??= { enabled: false, port: 1883, transport: 'tcp', webSocketPath: '/mqtt', keepAliveSec: 60, cleanSession: true, subscriptions: [], actions: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false, bluetooth: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.lyrics ??= { folder: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.mqtt ??= { enabled: false, port: 1883, transport: 'tcp', webSocketPath: '/mqtt', keepAliveSec: 60, cleanSession: true, subscriptions: [], actions: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false, bluetooth: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -9537,6 +9542,21 @@ function drawToastColorsReset() {
   $('toastColorsReset').disabled = !cfg.display?.toastBackground && !cfg.display?.toastTextColor;
 }
 
+// how many lyric files the typed folder has, or that it can't be used; asked a moment after the last key
+function checkLyricsFolder(wait = 0) {
+  clearTimeout(checkLyricsFolder.t);
+  const line = $('lyricsFiles'), folder = (cfg.lyrics?.folder || '').trim();
+  line.hidden = true;
+  if (!folder) return;
+  checkLyricsFolder.t = setTimeout(async () => {
+    let files;
+    try { files = (await (await fetch('/api/lyrics/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder }) })).json()).files; } catch (_) { return; }
+    if (folder !== (cfg.lyrics?.folder || '').trim()) return;
+    line.textContent = files == null ? t('s.lyrics.unusable') : t('s.lyrics.found', { n: files });
+    line.hidden = false;
+  }, wait);
+}
+
 // High contrast is part of the e-ink mode: without E-ink screen it changes nothing. Its value is kept.
 function drawEInkContrast() {
   $('eInkContrast').disabled = !cfg.display?.eInk;
@@ -9544,6 +9564,7 @@ function drawEInkContrast() {
 
 function bindForm() {
   drawEInkContrast();
+  checkLyricsFolder();
   drawWallpaperCrop();
   drawToastColorsReset();
   renderAppearanceSettings();
@@ -9578,6 +9599,7 @@ function bindForm() {
       if (type === 'artTint') val = val === 'off' ? false : val === 'subtle' ? true : val;
       if (p === 'adbPath' && val === '') val = null;
       setPath(cfg, p, val);
+      if (p === 'lyrics.folder') checkLyricsFolder(600);
       if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';
       if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = val + '%';
       if (type === 'hex-opt') drawToastColorsReset();
@@ -10006,7 +10028,7 @@ function fillDefaults() {
   // the corrections of the interface text (Translations): there, even empty, so the last one taken back is no change
   if (!cfg.translations || typeof cfg.translations !== 'object' || Array.isArray(cfg.translations)) cfg.translations = {};
   cfg.batteries ??= { corsair: false };
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.lyrics ??= { folder: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
   cfg.copilot = (cfg.copilot && typeof cfg.copilot === 'object' && !Array.isArray(cfg.copilot)) ? cfg.copilot : {};
   if (typeof cfg.copilot.sessions !== 'boolean') cfg.copilot.sessions = false;
   if (typeof cfg.copilot.watchWsl !== 'boolean') cfg.copilot.watchWsl = false;

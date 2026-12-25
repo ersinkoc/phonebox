@@ -224,6 +224,10 @@
   // Photo frame widget: "source" is "folder" or "immich". A folder source shows "folder" (empty = off) and whether subfolders count;
   // an Immich source shows one album ("immichAlbum" is its id) of the server at "immichUrl", read with the API key "immichKey". None of these go to the phone.
   "photos": { "source": "folder", "folder": "", "subfolders": true, "immichUrl": "", "immichKey": "", "immichAlbum": "", "immichAlbumName": "" },
+
+  // your own .lrc files for the Synced lyrics widget: a folder (full path) with its subfolders, named "Artist - Title.lrc".
+  // They come before LRCLIB and need no lookup. The path stays on this computer.
+  "lyrics": { "folder": "" },
   // IP cameras for the Camera widget: { "id", "name", "url": "rtsp://user:password@host:554/…", "transport": "tcp" | "udp", "fps": 1 to 10 (5) }.
   // "ffmpeg": its full path, or empty to find it in PATH. The addresses never go to the phone.
   // "desktop": this computer's screen may be a camera ({ "kind": "desktop" }, Windows; everything on the screen reaches the

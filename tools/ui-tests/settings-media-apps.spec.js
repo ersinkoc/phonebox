@@ -73,6 +73,7 @@ test('a Now playing widget says next to Source which apps count, with the way to
       pages: [{ id: 'p1', title: 'Music', enabled: true, widgets: [{ id: 'w1', type: 'media', x: 0, y: 0, w: 6, h: 4, options: { source: 'auto' } }] }] }));
   });
   await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg?.pages?.length); // the page has read its config
   await page.evaluate(() => { selPage = 0; selWidget = 0; renderInspector(); });
   const line = page.locator('#inspector p.hint', { hasText: 'Apps on this computer' });
   await expect(line).toContainText('all but the chosen ones (2)');

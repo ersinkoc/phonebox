@@ -847,6 +847,13 @@ is on an enabled page, and sends the title, artist, album and length, nothing ab
 leaves LRCLIB alone for a while (1 minute, doubling up to 30, or as long as LRCLIB asks; when LRCLIB could not be
 reached at all, 15 seconds, doubling up to 5 minutes).
 
+**Your own lyrics** come first, and need no lookup: enter a folder with `.lrc` files in **Settings › General**, card *Now
+playing* (it is looked through with its subfolders). A file is found by its name, `Artist - Title.lrc` (also with a track number in
+front, or as `Title - Artist`), or by the title alone when the artist is one of its folders, as in `Artist/Album/03 Title.lrc`,
+or stands in the file (`[ar:…]`). Capitals, accents and additions such as *(2011 Remaster)* don't matter. A song without a
+file goes to LRCLIB, if the widget's lookup is on. The agent only reads `.lrc` files inside that folder, up to 20,000 of them;
+the phone gets the words, never the folder's or the file's name.
+
 Songs without timed lyrics show their plain lyrics, unless you turn that off. A player that reports no position (no
 timeline in Now playing) gets the words as a page, with a note that the lines can't follow the song. Apple Music in Chrome on
 Windows reports the length of the whole listening session instead of the song's: PhoneBox notices that after about half a minute, shows
