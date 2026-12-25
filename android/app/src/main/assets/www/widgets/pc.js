@@ -1,4 +1,4 @@
-import { $, API, BROWSER, D, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, BROWSER, D, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, openOnPc, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
 import { sameOriginFrame } from '../browser.js';
@@ -2375,7 +2375,7 @@ W.agenda = {
     const showEndTime = o.showEndTime !== false;
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     let lastKey = '';
-    const openEvent = (idx) => { haptic(); api('/calendar/open?i=' + idx, 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
+    const openEvent = (idx) => { haptic(); openOnPc('/calendar/open?i=' + idx, 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
     const hm = (ms) => fmtHM(new Date(ms));
     const currentEventSubtitle = (event) => showEndTime
       ? tpv('Now · until {time}', { time: hm(event.end) })
@@ -2935,7 +2935,7 @@ W.nextup = {
     box.append(h('div', 'w-title', o.title || en('Next up')));
     const body = h('div', 'ag-list');
     box.appendChild(body);
-    const openEvent = (idx) => { haptic(); api('/calendar/open?i=' + idx, 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
+    const openEvent = (idx) => { haptic(); openOnPc('/calendar/open?i=' + idx, 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
     const hm = (ms) => fmtHM(new Date(ms));
     const dayName = (ms) => {
       const d = new Date(ms), now = new Date();
@@ -2946,11 +2946,15 @@ W.nextup = {
     return {
       update() {
         const cal = D.calendar, now = Date.now();
-        const midnight = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+        const midnight = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+        const dayStart = (ms, add) => { const d = new Date(ms); d.setDate(d.getDate() + add); return d.getTime(); };
         const today0 = midnight(now);
-        // tomorrow 00:00 through 30 days out, today's events excluded
+        // tomorrow 00:00 through 30 days out, today's events excluded; calendar-day arithmetic so a
+        // daylight-saving shift moves the bounds with the clocks instead of drifting an hour
+        const from = dayStart(today0, 1);
+        const to = dayStart(today0, days);
         const list = (cal?.events || []).map((e, i) => [e, i])
-          .filter(([e]) => e.start >= today0 + 864e5 && e.start < today0 + days * 864e5 && (!only.length || only.includes(e.calendar.toLowerCase())))
+          .filter(([e]) => e.start >= from && e.start < to && (!only.length || only.includes(e.calendar.toLowerCase())))
           .sort((a, b) => a[0].start - b[0].start);
         hideWhenEmpty(!list.length && !!cal);
         const k = JSON.stringify(list.map(([e]) => e.start + e.title));
@@ -2970,7 +2974,7 @@ W.nextup = {
           row.onclick = () => openEvent(idx);
           rows.push(row);
         }
-        body.replaceChildren(...(rows.length ? rows : [h('div', 'empty', t('w.noEvents'))]));
+        body.replaceChildren(...(rows.length ? rows : [h('div', 'empty', cal ? t('w.noEvents') : t('w.loading'))]));
       },
     };
   },

@@ -1,4 +1,4 @@
-import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
+import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, openOnPc, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
 import { cached, cachedDaily, cachedText, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
 
@@ -630,7 +630,7 @@ W.stocks = {
         const cell = h('div', 'sc-tile');
         cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
         cell.classList.add('link');
-        cell.onclick = () => { haptic(); api('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
+        cell.onclick = () => { haptic(); openOnPc('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
         const head = h('div', 'sc-h');
         head.style.cssText = 'display:flex;justify-content:space-between;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
         const canvas = h('canvas');
@@ -776,7 +776,7 @@ W.stocks = {
             h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
           row.style.color = col;
           row.classList.add('link');
-          row.onclick = () => { haptic(); api('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); };
+          row.onclick = () => { haptic(); openOnPc('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
           return row;
         }));
         fitNameColumn();

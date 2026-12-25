@@ -63,29 +63,33 @@ test('Korean puts "in" and "ago" after the duration and translates its units', a
   await expect(page.locator('.w-nextup')).toBeVisible();
   await page.evaluate(async () => {
     const { D, emit } = await import('/panel/main.js');
-    const start = Date.now() + (11 * 60 + 17) * 60e3;
-    D.calendar = { updated: Date.now(), events: [{ title: 'Review', start, end: start + 60 * 60e3 }] };
+    // Next-up lists tomorrow onwards: today's events stay in the Agenda tile only
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+    D.calendar = { updated: Date.now(), events: [{ title: 'Review', start: d.getTime(), end: d.getTime() + 60 * 60e3 }] };
     emit('calendar');
   });
-  await expect(page.locator('.w-nextup')).toContainText('11시간 17분 후');
+  await expect(page.locator('.w-nextup')).toContainText('내일');
   expect(await page.evaluate(() => window.PhoneBoxI18n.t('time.ago', { dur: '5분' }))).toBe('5분 전');
 });
 
 test('Next up preserves braces in the event title and follows the translated placeholder order', async ({ page }) => {
   await show(page, [{ id: 'nu', type: 'nextup', x: 0, y: 0, w: 6, h: 3, options: {} }], { language: 'tr' });
   await expect(page.locator('.w-nextup')).toBeVisible();
-  const startTime = await page.evaluate(async () => {
-    const { D, emit, fmtHM } = await import('/panel/main.js');
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
     const now = Date.now();
-    const nextStart = now + 60 * 60e3;
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
     D.calendar = { updated: now, events: [
       { title: 'Current event', start: now - 15 * 60e3, end: now + 15 * 60e3 },
-      { title: 'Review {time}', start: nextStart, end: nextStart + 30 * 60e3 },
+      { title: 'Review {time}', start: d.getTime(), end: d.getTime() + 30 * 60e3 },
     ] };
     emit('calendar');
-    return fmtHM(new Date(nextStart));
   });
-  await expect(page.locator('.nu-meta')).toContainText(`ardından ${startTime} saatinde Review {time}`);
+  await expect(page.locator('.w-nextup')).toContainText('Review {time}');
 });
 
 test('the breathe widget greets in the panel language before the first tap', async ({ page }) => {

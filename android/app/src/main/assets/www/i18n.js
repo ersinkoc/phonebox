@@ -16103,6 +16103,13 @@
 
   const STOCK_CATALOG = {
     "en": {
+      "Quote source": "Quote source",
+      "Auto": "Auto",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Where the watchlist quotes come from; a code whose first source fails falls back to the other one.": "Where the watchlist quotes come from; a code whose first source fails falls back to the other one.",
+      "Auto-rotate the charts when they do not all fit (chart mode)": "Auto-rotate the charts when they do not all fit (chart mode)",
+      "Rotation interval in seconds (chart mode)": "Rotation interval in seconds (chart mode)",
       "Some data may be stale": "Some data may be stale",
       "Stocks": "Stocks",
       "Quotes and intraday charts for your watchlist.": "Quotes and intraday charts for your watchlist.",
@@ -16112,12 +16119,19 @@
       "Chart grid (rows × columns)": "Chart grid (rows × columns)",
       "Stock watchlist": "Stock watchlist",
       "Symbols (one per line, up to 20)": "Symbols (one per line, up to 20)",
-      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.",
+      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Use sh, sz or bj for mainland China, hk for Hong Kong, us for US stocks, and kr/tw for Korea and.",
       "Price colours": "Price colours",
       "Red on rise": "Red on rise",
       "Green on rise": "Green on rise"
     },
     "tr": {
+      "Fiyat kaynağı": "Fiyat kaynağı",
+      "Otomatik: Yahoo sayfası olanlar için, A-share piyasaları için Tencent": "Otomatik: Yahoo sayfası olanlar için, A-share piyasaları için Tencent",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "İzleme listesinin fiyatları nereden gelir; birincil kaynak başarısız olursa diğeri kullanılır.": "İzleme listesinin fiyatları nereden gelir; birincil kaynak başarısız olursa diğeri kullanılır.",
+      "Grafikler hepsine sığmadığında otomatik döndür (grafik modu)": "Grafikler hepsine sığmadığında otomatik döndür (grafik modu)",
+      "Döndürme aralığı (saniye, grafik modu)": "Döndürme aralığı (saniye, grafik modu)",
       "Some data may be stale": "Bazı veriler güncel olmayabilir",
       "Stocks": "Hisseler",
       "Quotes and intraday charts for your watchlist.": "Takip listenizdeki fiyatlar ve gün içi grafikler.",
@@ -16133,6 +16147,13 @@
       "Green on rise": "Yükseliş yeşil"
     },
     "de": {
+      "Kursquelle": "Kursquelle",
+      "Automatisch: Yahoo, wo es eine Seite gibt, Tencent für die A-share-Märkte": "Automatisch: Yahoo, wo es eine Seite gibt, Tencent für die A-share-Märkte",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Woher die Kurse der Beobachtungsliste kommen; fällt eine Quelle aus, wird die andere genutzt.": "Woher die Kurse der Beobachtungsliste kommen; fällt eine Quelle aus, wird die andere genutzt.",
+      "Diagramme automatisch rotieren, wenn sie nicht alle passen (Diagrammmodus)": "Diagramme automatisch rotieren, wenn sie nicht alle passen (Diagrammmodus)",
+      "Rotationsintervall in Sekunden (Diagrammmodus)": "Rotationsintervall in Sekunden (Diagrammmodus)",
       "Some data may be stale": "Einige Daten können veraltet sein",
       "Stocks": "Aktien",
       "Quotes and intraday charts for your watchlist.": "Kurse und Intraday-Charts für deine Beobachtungsliste.",
@@ -16148,6 +16169,13 @@
       "Green on rise": "Grün bei Anstieg"
     },
     "fr": {
+      "Source des cours": "Source des cours",
+      "Auto : Yahoo quand il a une page, Tencent pour les marchés A-share": "Auto : Yahoo quand il a une page, Tencent pour les marchés A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "D'où viennent les cours de la liste de suivi ; si une source échoue, l'autre prend le relais.": "D'où viennent les cours de la liste de suivi ; si une source échoue, l'autre prend le relais.",
+      "Faire pivoter automatiquement les graphiques s'ils ne tiennent pas tous (mode graphique)": "Faire pivoter automatiquement les graphiques s'ils ne tiennent pas tous (mode graphique)",
+      "Intervalle de rotation en secondes (mode graphique)": "Intervalle de rotation en secondes (mode graphique)",
       "Some data may be stale": "Certaines données peuvent être anciennes",
       "Stocks": "Actions",
       "Quotes and intraday charts for your watchlist.": "Cours et graphiques intrajournaliers pour votre liste de suivi.",
@@ -16163,6 +16191,13 @@
       "Green on rise": "Vert à la hausse"
     },
     "es": {
+      "Fuente de cotizaciones": "Fuente de cotizaciones",
+      "Automático: Yahoo donde tiene página, Tencent para los mercados A-share": "Automático: Yahoo donde tiene página, Tencent para los mercados A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "De dónde vienen las cotizaciones de la lista de seguimiento; si una fuente falla se usa la otra.": "De dónde vienen las cotizaciones de la lista de seguimiento; si una fuente falla se usa la otra.",
+      "Rotar automáticamente los gráficos cuando no caben todos (modo gráfico)": "Rotar automáticamente los gráficos cuando no caben todos (modo gráfico)",
+      "Intervalo de rotación en segundos (modo gráfico)": "Intervalo de rotación en segundos (modo gráfico)",
       "Some data may be stale": "Algunos datos pueden estar desactualizados",
       "Stocks": "Acciones",
       "Quotes and intraday charts for your watchlist.": "Cotizaciones y gráficos intradía de tu lista de seguimiento.",
@@ -16178,6 +16213,13 @@
       "Green on rise": "Verde al subir"
     },
     "it": {
+      "Fonte delle quotazioni": "Fonte delle quotazioni",
+      "Automatico: Yahoo dove ha una pagina, Tencent per i mercati A-share": "Automatico: Yahoo dove ha una pagina, Tencent per i mercati A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Da dove provengono le quotazioni della lista di monitoraggio; se una fonte fallisce si usa l'altra.": "Da dove provengono le quotazioni della lista di monitoraggio; se una fonte fallisce si usa l'altra.",
+      "Ruotare automaticamente i grafici quando non stanno tutti (modalità grafico)": "Ruotare automaticamente i grafici quando non stanno tutti (modalità grafico)",
+      "Intervallo di rotazione in secondi (modalità grafico)": "Intervallo di rotazione in secondi (modalità grafico)",
       "Some data may be stale": "Alcuni dati potrebbero non essere aggiornati",
       "Stocks": "Azioni",
       "Quotes and intraday charts for your watchlist.": "Quotazioni e grafici intraday per i titoli che segui.",
@@ -16193,6 +16235,13 @@
       "Green on rise": "Verde in rialzo"
     },
     "pt": {
+      "Fonte das cotações": "Fonte das cotações",
+      "Automático: Yahoo onde tem página, Tencent para os mercados A-share": "Automático: Yahoo onde tem página, Tencent para os mercados A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "De onde vêm as cotações da lista de acompanhamento; se uma fonte falhar, usa-se a outra.": "De onde vêm as cotações da lista de acompanhamento; se uma fonte falhar, usa-se a outra.",
+      "Rodar automaticamente os gráficos quando não cabem todos (modo gráfico)": "Rodar automaticamente os gráficos quando não cabem todos (modo gráfico)",
+      "Intervalo de rotação em segundos (modo gráfico)": "Intervalo de rotação em segundos (modo gráfico)",
       "Some data may be stale": "Alguns dados podem estar desatualizados",
       "Stocks": "Ações",
       "Quotes and intraday charts for your watchlist.": "Cotações e gráficos intradiários da sua lista de seguimento.",
@@ -16208,6 +16257,13 @@
       "Green on rise": "Verde na subida"
     },
     "pt-BR": {
+      "Fonte das cotações": "Fonte das cotações",
+      "Automático: Yahoo onde tem página, Tencent para os mercados A-share": "Automático: Yahoo onde tem página, Tencent para os mercados A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "De onde vêm as cotações da lista de acompanhamento; se uma fonte falhar, a outra é usada.": "De onde vêm as cotações da lista de acompanhamento; se uma fonte falhar, a outra é usada.",
+      "Girar automaticamente os gráficos quando não cabem todos (modo gráfico)": "Girar automaticamente os gráficos quando não cabem todos (modo gráfico)",
+      "Intervalo de rotação em segundos (modo gráfico)": "Intervalo de rotação em segundos (modo gráfico)",
       "Some data may be stale": "Alguns dados podem estar desatualizados",
       "Stocks": "Ações",
       "Quotes and intraday charts for your watchlist.": "Cotações e gráficos intradiários da sua lista de acompanhamento.",
@@ -16223,6 +16279,13 @@
       "Green on rise": "Verde na alta"
     },
     "nl": {
+      "Bron van koersen": "Bron van koersen",
+      "Automatisch: Yahoo waar het een pagina heeft, Tencent voor de A-share-markten": "Automatisch: Yahoo waar het een pagina heeft, Tencent voor de A-share-markten",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Waar de koersen van de volglijst vandaan komen; valt een bron uit, wordt de andere gebruikt.": "Waar de koersen van de volglijst vandaan komen; valt een bron uit, wordt de andere gebruikt.",
+      "Diagrammen automatisch draaien als ze niet allemaal passen (diagrammodus)": "Diagrammen automatisch draaien als ze niet allemaal passen (diagrammodus)",
+      "Rotatie-interval in seconden (diagrammodus)": "Rotatie-interval in seconden (diagrammodus)",
       "Some data may be stale": "Sommige gegevens zijn mogelijk verouderd",
       "Stocks": "Aandelen",
       "Quotes and intraday charts for your watchlist.": "Koersen en intradaygrafieken voor je volglijst.",
@@ -16238,6 +16301,13 @@
       "Green on rise": "Groen bij stijging"
     },
     "pl": {
+      "Źródło notowań": "Źródło notowań",
+      "Automatycznie: Yahoo gdy ma stronę, Tencent dla rynków A-share": "Automatycznie: Yahoo gdy ma stronę, Tencent dla rynków A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Skąd pochodzą notowania z listy obserwacji; gdy jedno źródło zawiedzie, użyte zostanie drugie.": "Skąd pochodzą notowania z listy obserwacji; gdy jedno źródło zawiedzie, użyte zostanie drugie.",
+      "Automatycznie przełączać wykresy, gdy się nie mieszczą (tryb wykresu)": "Automatycznie przełączać wykresy, gdy się nie mieszczą (tryb wykresu)",
+      "Interwał przełączania w sekundach (tryb wykresu)": "Interwał przełączania w sekundach (tryb wykresu)",
       "Some data may be stale": "Niektóre dane mogą być nieaktualne",
       "Stocks": "Akcje",
       "Quotes and intraday charts for your watchlist.": "Notowania i wykresy śróddzienne dla obserwowanych akcji.",
@@ -16253,6 +16323,13 @@
       "Green on rise": "Zielony przy wzroście"
     },
     "ru": {
+      "Источник котировок": "Источник котировок",
+      "Авто: Yahoo там, где есть страница, Tencent для рынков A-share": "Авто: Yahoo там, где есть страница, Tencent для рынков A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Откуда берутся котировки из списка наблюдения; если один источник падает, используется другой.": "Откуда берутся котировки из списка наблюдения; если один источник падает, используется другой.",
+      "Автоматически вращать графики, когда они не помещаются (режим графиков)": "Автоматически вращать графики, когда они не помещаются (режим графиков)",
+      "Интервал вращения в секундах (режим графиков)": "Интервал вращения в секундах (режим графиков)",
       "Some data may be stale": "Некоторые данные могли устареть",
       "Stocks": "Акции",
       "Quotes and intraday charts for your watchlist.": "Котировки и внутридневные графики для списка наблюдения.",
@@ -16268,6 +16345,13 @@
       "Green on rise": "Зелёный при росте"
     },
     "el": {
+      "Πηγή τιμών": "Πηγή τιμών",
+      "Αυτόματα: Yahoo όπου έχει σελίδα, Tencent για τις αγορές A-share": "Αυτόματα: Yahoo όπου έχει σελίδα, Tencent για τις αγορές A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Από που προέρχονται οι τιμές της λίστας παρακολούθησης· όταν αποτύχει μια πηγή, χρησιμοποιείται η άλλη.": "Από που προέρχονται οι τιμές της λίστας παρακολούθησης· όταν αποτύχει μια πηγή, χρησιμοποιείται η άλλη.",
+      "Αυτόματη εναλλαγή γραφημάτων όταν δεν χωράνε όλα (λειτουργία γραφήματος)": "Αυτόματη εναλλαγή γραφημάτων όταν δεν χωράνε όλα (λειτουργία γραφήματος)",
+      "Διάστημα εναλλαγής σε δευτερόλεπτα (λειτουργία γραφήματος)": "Διάστημα εναλλαγής σε δευτερόλεπτα (λειτουργία γραφήματος)",
       "Some data may be stale": "Ορισμένα δεδομένα μπορεί να μην είναι ενημερωμένα",
       "Stocks": "Μετοχές",
       "Quotes and intraday charts for your watchlist.": "Τιμές και ενδοημερήσια διαγράμματα για τη λίστα παρακολούθησης.",
@@ -16283,6 +16367,13 @@
       "Green on rise": "Πράσινο στην άνοδο"
     },
     "vi": {
+      "Nguồn giá": "Nguồn giá",
+      "Tự động: Yahoo khi có trang, Tencent cho thị trường A-share": "Tự động: Yahoo khi có trang, Tencent cho thị trường A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Nguồn giá của danh sách theo dõi; nếu một nguồn lỗi sẽ dùng nguồn kia.": "Nguồn giá của danh sách theo dõi; nếu một nguồn lỗi sẽ dùng nguồn kia.",
+      "Tự xoay biểu đồ khi không vừa tất cả (chế độ biểu đồ)": "Tự xoay biểu đồ khi không vừa tất cả (chế độ biểu đồ)",
+      "Khoảng thời gian xoay (giây, chế độ biểu đồ)": "Khoảng thời gian xoay (giây, chế độ biểu đồ)",
       "Some data may be stale": "Một số dữ liệu có thể đã cũ",
       "Stocks": "Cổ phiếu",
       "Quotes and intraday charts for your watchlist.": "Báo giá và biểu đồ trong ngày cho danh sách theo dõi.",
@@ -16298,6 +16389,13 @@
       "Green on rise": "Màu xanh lá khi tăng"
     },
     "zh": {
+      "报价来源": "报价来源",
+      "自动：Yahoo 有页面的市场用它，A 股市场用 Tencent": "自动：Yahoo 有页面的市场用它，A 股市场用 Tencent",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "观察列表报价的来源；某一来源失败时回退到另一来源。": "观察列表报价的来源；某一来源失败时回退到另一来源。",
+      "图表放不下的情况下自动轮播（图表模式）": "图表放不下的情况下自动轮播（图表模式）",
+      "轮播间隔（秒，图表模式）": "轮播间隔（秒，图表模式）",
       "Some data may be stale": "部分数据可能已过时",
       "Stocks": "股票",
       "Quotes and intraday charts for your watchlist.": "查看自选股的报价和分时走势。",
@@ -16313,6 +16411,13 @@
       "Green on rise": "绿色表示上涨"
     },
     "ja": {
+      "価格情報のソース": "価格情報のソース",
+      "自動：ページがある市場は Yahoo、A 株市場は Tencent": "自動：ページがある市場は Yahoo、A 株市場は Tencent",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "ウォッチリストの価格情報源地。一方が失敗すると他方にフォールバックします。": "ウォッチリストの価格情報源地。一方が失敗すると他方にフォールバックします。",
+      "すべて収まらない場合、チャートを自動ローテーション（チャートモード）": "すべて収まらない場合、チャートを自動ローテーション（チャートモード）",
+      "ローテーション間隔（秒、チャートモード）": "ローテーション間隔（秒、チャートモード）",
       "Some data may be stale": "一部のデータが古い可能性があります",
       "Stocks": "株式",
       "Quotes and intraday charts for your watchlist.": "ウォッチリストの株価と日中チャート。",
@@ -16328,6 +16433,13 @@
       "Green on rise": "上昇を緑で表示"
     },
     "ko": {
+      "시세 소스": "시세 소스",
+      "자동: 페이지가 있는 시장은 Yahoo, A-share 시장은 Tencent": "자동: 페이지가 있는 시장은 Yahoo, A-share 시장은 Tencent",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "관심 목록 시세의 출처입니다. 한 소스가 실패하면 다른 소스를 사용합니다.": "관심 목록 시세의 출처입니다. 한 소스가 실패하면 다른 소스를 사용합니다.",
+      "차트가 모두 맞지 않으면 자동 회전(차트 모드)": "차트가 모두 맞지 않으면 자동 회전(차트 모드)",
+      "회전 간격(초, 차트 모드)": "회전 간격(초, 차트 모드)",
       "Some data may be stale": "일부 데이터가 오래되었을 수 있습니다",
       "Stocks": "주식",
       "Quotes and intraday charts for your watchlist.": "관심 목록 종목의 시세와 장중 차트를 표시합니다.",
@@ -16343,6 +16455,13 @@
       "Green on rise": "상승은 초록색"
     },
     "id": {
+      "Sumber harga": "Sumber harga",
+      "Otomatis: Yahoo bila punya halaman, Tencent untuk pasar A-share": "Otomatis: Yahoo bila punya halaman, Tencent untuk pasar A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Sumber harga daftar pantau; bila satu sumber gagal, sumber lain dipakai.": "Sumber harga daftar pantau; bila satu sumber gagal, sumber lain dipakai.",
+      "Putar grafik secara otomatis bila tidak semua muat (mode grafik)": "Putar grafik secara otomatis bila tidak semua muat (mode grafik)",
+      "Interval rotasi dalam detik (mode grafik)": "Interval rotasi dalam detik (mode grafik)",
       "Some data may be stale": "Sebagian data mungkin sudah kedaluwarsa",
       "Stocks": "Saham",
       "Quotes and intraday charts for your watchlist.": "Harga dan grafik intrahari untuk daftar pantauan.",
@@ -16358,6 +16477,13 @@
       "Green on rise": "Hijau saat naik"
     },
     "th": {
+      "แหล่งข้อมูลราคา": "แหล่งข้อมูลราคา",
+      "อัตโนมัติ: Yahoo เมื่อมีหน้า, Tencent สำหรับตลาด A-share": "อัตโนมัติ: Yahoo เมื่อมีหน้า, Tencent สำหรับตลาด A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "แหล่งที่มาของราคาในรายการติดตาม; หากแหล่งหนึ่งล้มเหลว จะใช้แหล่งอื่นแทน": "แหล่งที่มาของราคาในรายการติดตาม; หากแหล่งหนึ่งล้มเหลว จะใช้แหล่งอื่นแทน",
+      "หมุนกราฟอัตโนมัติเมื่อไม่พอดีทั้งหมด (โหมดกราฟ)": "หมุนกราฟอัตโนมัติเมื่อไม่พอดีทั้งหมด (โหมดกราฟ)",
+      "ช่วงเวลามุน (วินาที, โหมดกราฟ)": "ช่วงเวลามุน (วินาที, โหมดกราฟ)",
       "Some data may be stale": "ข้อมูลบางส่วนอาจไม่เป็นปัจจุบัน",
       "Stocks": "หุ้น",
       "Quotes and intraday charts for your watchlist.": "ราคาหุ้นและกราฟระหว่างวันของหุ้นในรายการติดตาม",
@@ -16373,6 +16499,13 @@
       "Green on rise": "ราคาขึ้นใช้สีเขียว"
     },
     "uk": {
+      "Джерело котирувань": "Джерело котирувань",
+      "Авто: Yahoo там, де є сторінка, Tencent для ринків A-share": "Авто: Yahoo там, де є сторінка, Tencent для ринків A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Звідки беруться котирування зі списку спостереження; якщо одне джерело падає, використовується інше.": "Звідки беруться котирування зі списку спостереження; якщо одне джерело падає, використовується інше.",
+      "Автоматично обертати графіки, коли вони не вміщуються (режим графіків)": "Автоматично обертати графіки, коли вони не вміщуються (режим графіків)",
+      "Інтервал обертання в секундах (режим графіків)": "Інтервал обертання в секундах (режим графіків)",
       "Some data may be stale": "Деякі дані могли застаріти",
       "Stocks": "Акції",
       "Quotes and intraday charts for your watchlist.": "Котирування й внутрішньоденні графіки для списку спостереження.",
@@ -16388,6 +16521,13 @@
       "Green on rise": "Зелений при зростанні"
     },
     "hi": {
+      "कोट स्रोत": "कोट स्रोत",
+      "स्वतः: Yahoo जहाँ पृष्ठ है, A-share बाज़ारों हेतु Tencent": "स्वतः: Yahoo जहाँ पृष्ठ है, A-share बाज़ारों हेतु Tencent",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "वॉच सूची के कोट का स्रोत; एक स्रोत विफल हो तो दूसरा प्रयोग होता है।": "वॉच सूची के कोट का स्रोत; एक स्रोत विफल हो तो दूसरा प्रयोग होता है।",
+      "चार्ट सभी फिट न हों तो स्वतः घुमाएँ (चार्ट मोड)": "चार्ट सभी फिट न हों तो स्वतः घुमाएँ (चार्ट मोड)",
+      "घुमाव अंतराल सेकंड में (चार्ट मोड)": "घुमाव अंतराल सेकंड में (चार्ट मोड)",
       "Some data may be stale": "कुछ डेटा पुराना हो सकता है",
       "Stocks": "शेयर",
       "Quotes and intraday charts for your watchlist.": "निगरानी सूची के शेयर भाव और इंट्राडे चार्ट।",
@@ -16403,6 +16543,13 @@
       "Green on rise": "बढ़त के लिए हरा"
     },
     "cs": {
+      "Zdroj kurzů": "Zdroj kurzů",
+      "Automaticky: Yahoo kde má stránku, Tencent pro trhy A-share": "Automaticky: Yahoo kde má stránku, Tencent pro trhy A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "Odkud se berou kurzy seznamu sledování; když jeden zdroj selže, použije se druhý.": "Odkud se berou kurzy seznamu sledování; když jeden zdroj selže, použije se druhý.",
+      "Automaticky střídat grafy, když se nevejdou všechny (režim grafů)": "Automaticky střídat grafy, když se nevejdou všechny (režim grafů)",
+      "Interval střídání v sekundách (režim grafů)": "Interval střídání v sekundách (režim grafů)",
       "Some data may be stale": "Některé údaje mohou být zastaralé",
       "Stocks": "Akcie",
       "Quotes and intraday charts for your watchlist.": "Kurzy a vnitrodenní grafy sledovaných akcií.",
@@ -16418,6 +16565,13 @@
       "Green on rise": "Zelená při růstu"
     },
     "ro": {
+      "Sursa cotațiilor": "Sursa cotațiilor",
+      "Automat: Yahoo unde are pagină, Tencent pentru piețele A-share": "Automat: Yahoo unde are pagină, Tencent pentru piețele A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "De unde vin cotațiile listei de urmărire; dacă o sursă eșuează se folosește cealaltă.": "De unde vin cotațiile listei de urmărire; dacă o sursă eșuează se folosește cealaltă.",
+      "Roti automat graficele când nu încap toate (mod grafic)": "Roti automat graficele când nu încap toate (mod grafic)",
+      "Interval de rotire în secunde (mod grafic)": "Interval de rotire în secunde (mod grafic)",
       "Some data may be stale": "Unele date pot fi învechite",
       "Stocks": "Acțiuni",
       "Quotes and intraday charts for your watchlist.": "Cotații și grafice intraday pentru lista ta de urmărire.",
@@ -16433,6 +16587,13 @@
       "Green on rise": "Verde la creștere"
     },
     "ar": {
+      "مصدر الأسعار": "مصدر الأسعار",
+      "تلقائي: Yahoo حيث تتوفر صفحة، وTencent لأسواق A-share": "تلقائي: Yahoo حيث تتوفر صفحة، وTencent لأسواق A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "مصدر أسعار قائمة المتابعة؛ إذا فشل مصدر واحد يُستخدم الآخر.": "مصدر أسعار قائمة المتابعة؛ إذا فشل مصدر واحد يُستخدم الآخر.",
+      "تدوير الرسوم البيانية تلقائيًا عند عدم اتساعها جميعًا (وضع الرسوم)": "تدوير الرسوم البيانية تلقائيًا عند عدم اتساعها جميعًا (وضع الرسوم)",
+      "فاصل التدوير بالثواني (وضع الرسوم)": "فاصل التدوير بالثواني (وضع الرسوم)",
       "Some data may be stale": "قد تكون بعض البيانات قديمة",
       "Stocks": "الأسهم",
       "Quotes and intraday charts for your watchlist.": "أسعار الأسهم والرسوم البيانية خلال اليوم لقائمة المتابعة.",
@@ -16448,6 +16609,13 @@
       "Green on rise": "الأخضر للارتفاع"
     },
     "fa": {
+      "منبع قیمت‌ها": "منبع قیمت‌ها",
+      "خودکار: Yahoo جایی که صفحه دارد، Tencent برای بازارهای A-share": "خودکار: Yahoo جایی که صفحه دارد، Tencent برای بازارهای A-share",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "منبع قیمت‌های فهرست پیگیری؛ اگر یک منبع شکست بخورد دیگری استفاده می‌شود.": "منبع قیمت‌های فهرست پیگیری؛ اگر یک منبع شکست بخورد دیگری استفاده می‌شود.",
+      "چرخش خودکار نمودارها وقتی همه جا نمی‌گیرند (حالت نمودار)": "چرخش خودکار نمودارها وقتی همه جا نمی‌گیرند (حالت نمودار)",
+      "فاصله چرخش به ثانیه (حالت نمودار)": "فاصله چرخش به ثانیه (حالت نمودار)",
       "Some data may be stale": "برخی داده‌ها ممکن است به‌روز نباشد",
       "Stocks": "سهام",
       "Quotes and intraday charts for your watchlist.": "قیمت سهام و نمودارهای روزانه برای فهرست پیگیری شما.",
@@ -16463,6 +16631,13 @@
       "Green on rise": "سبز برای افزایش"
     },
     "zh-Hant": {
+      "報價來源": "報價來源",
+      "自動：Yahoo 有頁面的市場用它，A 股市場用 Tencent": "自動：Yahoo 有頁面的市場用它，A 股市場用 Tencent",
+      "Yahoo": "Yahoo",
+      "Tencent": "Tencent",
+      "觀察清單報價的來源；某一來源失敗時回退到另一來源。": "觀察清單報價的來源；某一來源失敗時回退到另一來源。",
+      "圖表放不下時自動輪播（圖表模式）": "圖表放不下時自動輪播（圖表模式）",
+      "輪播間隔（秒，圖表模式）": "輪播間隔（秒，圖表模式）",
       "Some data may be stale": "部分資料可能已過時",
       "Stocks": "股票",
       "Quotes and intraday charts for your watchlist.": "查看自選股報價與分時走勢。",
@@ -16484,6 +16659,11 @@
       STRINGS[lang]['s.stocks.title'] = entries['Stock watchlist'];
       STRINGS[lang]['s.stocks.symbols'] = entries['Symbols (one per line, up to 20)'];
       STRINGS[lang]['s.stocks.hint'] = entries['Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.'];
+      STRINGS[lang]['s.stocks.source'] = entries['Quote source'];
+      STRINGS[lang]['s.stocks.srcAuto'] = entries['Auto'];
+      STRINGS[lang]['s.stocks.srcYahoo'] = entries['Yahoo'];
+      STRINGS[lang]['s.stocks.srcTencent'] = entries['Tencent'];
+      STRINGS[lang]['s.stocks.srcHint'] = entries['Where the watchlist quotes come from; a code whose first source fails falls back to the other one.'];
     }
   }
   // The WorkBuddy strings are derived from other dictionaries (OpenCode's sessions label plus the per-language

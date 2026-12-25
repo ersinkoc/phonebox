@@ -2843,7 +2843,7 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 @container (max-width: 260px) { .fx-i { grid-template-columns: var(--fx-name, 3.4em) minmax(0, 1fr) auto; } .fx-sp { display: none; } }
 /* tappable rows open their matching page on the computer (email, calendar, stocks), like the news rows */
 .pl-i.link, .ag-row.link, .ag-big-t.link, .fx-i.link, .sc-tile.link { cursor: pointer; }
-.pl-i.link:active, .ag-row.link:active, .ag-big-t.link:active, .fx-i.link:active { background: rgba(255, 255, 255, .06); }
+.pl-i.link:active, .ag-row.link:active, .ag-big-t.link:active, .fx-i.link:active, .sc-tile.link:active { background: rgba(255, 255, 255, .06); }
 /* the stocks widget gets the news feeds' inset, so its title clears the card edge on the phone */
 .w-stocks { padding: 9px 12px; }
 /* stock rows boxed like the news rows */
