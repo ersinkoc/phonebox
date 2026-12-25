@@ -28,7 +28,9 @@ public sealed class MediaMonitor : BackgroundService
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     /// <summary>What the phone sees and, on Linux, the player it came from, published together: a control reads both
     /// from one value, so it can't pair one player's snapshot with another player that a poll just switched to.</summary>
-    private sealed record Shown(MediaSnapshot Snap, string? Player);
+    // MacSystem: read from the Mac's Now Playing (controlled through it), not from an app's AppleScript; kept with the
+    // snapshot, so a control asks the same backend as the reading it acts on
+    private sealed record Shown(MediaSnapshot Snap, string? Player, bool MacSystem = false);
     private volatile Shown? _shown;
     private MediaSnapshot? _snap => _shown?.Snap;
     private string _artUrl = "";
@@ -95,9 +97,10 @@ public sealed class MediaMonitor : BackgroundService
     /// <summary>For tests: the reading that is under way failed, as playerctl's crash exit makes it.</summary>
     internal bool ReadFailed { set => _readFailed = value; }
 
-    /// <summary>The player on screen still counts (or none is): by its instance, its key or its name.</summary>
+    /// <summary>The player on screen still counts (or none is): by its instance and its name, as KeepCounted judges it
+    /// (not by the mixer session a browser's player is matched to).</summary>
     private bool ShownCounts() =>
-        _shown is not { } shown || MediaApps.Counts(_config?.Get().MediaApps, [shown.Player, shown.Snap.SourceId, shown.Snap.App]);
+        _shown is not { } shown || MediaApps.Counts(_config?.Get().MediaApps, [shown.Player, shown.Snap.App]);
     private DateTimeOffset _macSourceAt;
 
     // Every reading starts nowplaying-cli or playerctl (and osascript when nothing is in Now Playing), and on macOS .NET
@@ -283,12 +286,14 @@ public sealed class MediaMonitor : BackgroundService
             if (snap is null)
             {
                 // a reading that failed keeps the player on screen, unless the choice now leaves that player out
+                // (and then nothing that counts is on screen: a control asks no player)
+                if (_readFailed && !ShownCounts()) _leftOut = true;
                 if (!_readFailed || !ShownCounts()) { _shown = null; Art = null; _macArtKey = ""; _macArtEncoded = ""; _macPositionKey = ""; _artUrl = ""; _artRetryAt = 0; _artBackoff = 0; }
                 return;
             }
             if (_macSystemMedia)
             {
-                _shown = new(snap with { ArtId = Art is null ? 0 : _artId, SampledAt = sampledAt }, null);
+                _shown = new(snap with { ArtId = Art is null ? 0 : _artId, SampledAt = sampledAt }, null, MacSystem: true);
                 return;
             }
             if (_macArtKey.Length > 0) { _macArtKey = ""; _macArtEncoded = ""; _artUrl = "\0"; }
@@ -1486,7 +1491,7 @@ public sealed class MediaMonitor : BackgroundService
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia) ok = await ControlMacSystemMedia(action, ms);
+            if (shown?.MacSystem ?? _macSystemMedia) ok = await ControlMacSystemMedia(action, ms);
             else
             {
                 var app = shown?.Snap.App ?? "Spotify";
@@ -1532,7 +1537,7 @@ public sealed class MediaMonitor : BackgroundService
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia) ok = await ControlMacSystemMedia("pause", null);
+            if (shown.MacSystem) ok = await ControlMacSystemMedia("pause", null);
             else if (snap.App is "Spotify" or "Music")
                 ok = Sh.Run("osascript", "-e", $"tell application \"{snap.App}\" to pause") is not null;
             else return false;

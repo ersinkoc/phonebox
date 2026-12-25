@@ -184,6 +184,7 @@ public sealed class MediaAppsTests : IDisposable
             // ...but not one the choice now leaves out
             Assert.Null(cfg.Save("""{"mediaApps":{"mode":"except","apps":["Spotify"]}}"""));
             Assert.True(await Until(() => monitor.Peek() is null));
+            Assert.True(monitor.OnlyIgnoredPlay); // and a control asks no player: not playerctl's default one
         }
         finally { await monitor.StopAsync(CancellationToken.None); }
     }
