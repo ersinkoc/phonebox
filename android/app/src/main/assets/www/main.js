@@ -1108,8 +1108,13 @@ export function gpuMem(g) {
   return g.vramTotal ? { label: 'VRAM', used: g.vramUsed || 0, total: g.vramTotal } : null;
 }
 const memText = (m) => `${r1(m.used)} / ${Math.round(m.total)} ${tp('GB')}`;
+// Some cards tell their load and power limit but not their power (an RTX 4060, for one): load times limit is then shown,
+// always with "≈" and only as text here. History, charts, rules and Custom HTML still read "no power". Below a tenth of
+// the load the guess would be close to 0 W, which no card draws, so nothing is said.
+const gpuPowerGuess = (g) => (g?.util >= 10 && g.powerLimit > 0 ? `≈ ${Math.round(Math.min(100, g.util) / 100 * g.powerLimit)} ${tp('W')}` : null);
 /** Board power: watts when a sensor gives them, otherwise the share of the power limit Windows reports. */
-export const gpuPower = (g) => (g?.power != null ? `${Math.round(g.power)} ${tp("W")}` : g?.powerPct != null ? tpv('{n}% power', { n: Math.round(g.powerPct) }) : null);
+export const gpuPower = (g) => (g?.power != null ? `${Math.round(g.power)} ${tp("W")}` : g?.powerPct != null ? tpv('{n}% power', { n: Math.round(g.powerPct) }) 
+  : gpuPowerGuess(g));
 /** The fan: its duty in percent when the card reports one, otherwise its speed. */
 export const gpuFan = (g) => (g?.fan != null ? tpv('Fan {n}%', { n: Math.round(g.fan) }) : g?.fanRpm != null ? tpv('Fan {n} rpm', { n: Math.round(g.fanRpm) }) : null);
 // Convert only at display time. Sensor history, gauge scales and warning thresholds stay in °C.
