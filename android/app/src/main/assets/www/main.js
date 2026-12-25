@@ -806,9 +806,9 @@ function showNightClock(d) {
 }
 export const fmtHM = (d) => fmtClock(d.getHours(), d.getMinutes());
 export const fmtTime = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60); return (m >= 60 ? Math.floor(m / 60) + ':' + pad(m % 60) : m) + ':' + pad(s % 60); };
-export function fmtRate(bytesPerSecond) {
+// bits: as Settings › Network speed unit says by default; a disk's speed passes false, as it is always in bytes
+export function fmtRate(bytesPerSecond, bits = cfg.display?.networkSpeedUnit === 'bits') {
   if (bytesPerSecond == null) return ['—', ''];
-  const bits = cfg.display?.networkSpeedUnit === 'bits';
   const rate = bits ? bytesPerSecond * 8 : bytesPerSecond;
   if (rate >= 1e9) return [(rate / 1e9).toFixed(1), bits ? tp('Gbps') : tp('GB/s')];
   if (rate >= 1e6) return [(rate / 1e6).toFixed(rate >= 1e8 ? 0 : 1), bits ? tp('Mbps') : tp('MB/s')];
@@ -1206,7 +1206,8 @@ export function diskRateMetric(drive, dir) {
   const field = dir === 'read' ? 'readBps' : 'writeBps';
   const name = dir === 'read' ? 'Disk read' : 'Disk write';
   const key = () => { const k = diskRateHistKey(dir, pick(D.state)); if (!hist[k]) hist[k] = []; return k; };
-  return { label: dir === 'read' ? 'DISK READ' : 'DISK WRITE', name, color: dir === 'read' ? '--disk' : '--up', rate: true,
+  // bytes: in bytes a second whatever the network's unit is
+  return { label: dir === 'read' ? 'DISK READ' : 'DISK WRITE', name, color: dir === 'read' ? '--disk' : '--up', rate: true, bytes: true,
     val: (s) => { const v = pick(s)?.[field]; return Number.isFinite(v) ? v : null; },
     max: () => Math.max(1, ...hist[key()]) * 1.15,
     sub: (s) => { const d = pick(s); return !d ? tp('No disk data') : Number.isFinite(d[field]) ? '' : tp('No speed data'); },
@@ -1331,7 +1332,7 @@ export const METRICS = {
 
 export function metricText(m, s) {
   const v = m.val(s);
-  if (m.rate) return fmtRate(v);
+  if (m.rate) return m.bytes ? fmtRate(v, false) : fmtRate(v);
   const unit = tp((typeof m.unit === 'function' ? m.unit(s) : m.unit) || '');
   if (v == null) return ['—', unit];
   return [m.fmt ? m.fmt(v) : String(Math.round(v)), unit];
