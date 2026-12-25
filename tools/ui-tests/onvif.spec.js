@@ -90,6 +90,32 @@ test('a camera that already has a stream address is asked at its host, with its 
   await expect(row.locator('.cam-onvif input')).toHaveCount(0);
 });
 
+test('an @ behind the host is not taken for a login', async ({ page }) => {
+  const { row, address } = await open(page);
+  await answer(page);
+  await address.fill('rtsp://admin:pw@192.168.1.20/live?email=a@b');
+  await row.locator('.cam-ask').click();
+  await row.locator('.cam-streams').click();
+  await expect(row.locator('.cam-onvif select')).toHaveCount(1);
+  expect((await sent(page))[0].body).toEqual({ address: 'rtsp://192.168.1.20/live?email=a@b', user: 'admin', password: 'pw' });
+});
+
+test('Revert drops the streams that were found for the edited address', async ({ page }) => {
+  const { row, address } = await open(page);
+  await answer(page);
+  await address.fill('rtsp://192.168.1.40/a');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  await address.fill('192.168.1.20');
+  await row.locator('.cam-ask').click();
+  await row.locator('.cam-streams').click();
+  await expect(row.locator('.cam-onvif select')).toHaveCount(1);
+  await page.locator('#revert').click();
+  await expect(address).toHaveValue('rtsp://192.168.1.40/a');
+  await expect(row.locator('.cam-onvif select')).toHaveCount(0);
+  await expect(row.locator('.cam-onvif input')).toHaveCount(0);
+});
+
 for (const [error, text] of Object.entries({
   address: 'First type the camera’s address in the address field (like 192.168.1.20), or search the network.',
   notLocal: 'Only a camera on your own network can be asked.',

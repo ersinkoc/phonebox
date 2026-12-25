@@ -7413,7 +7413,7 @@ function renderCameras() {
 const onvifRows = new Map(); // camera id -> what its row is showing
 // the cameras of the last search: a stream address in the field names a host but not the port its ONVIF service is on
 let onvifCameras = [];
-const onvifHost = (address) => address.replace(/^[a-z]+:\/\//i, '').replace(/^.*@/, '').match(/^(\[[^\]]*\]|[^:/?#]*)/)[1].toLowerCase();
+const onvifHost = (address) => address.replace(/^[a-z]+:\/\//i, '').replace(/^[^/?#]*@/, '').match(/^(\[[^\]]*\]|[^:/?#]*)/)[1].toLowerCase();
 function onvifForget(id) {
   const s = onvifRows.get(id);
   if (!s) return;
@@ -7428,10 +7428,10 @@ async function onvifPost(path, body) {
 }
 function onvifLine(c, address) {
   const line = h('div', { class: 'cam-onvif' });
-  const fill = (value) => { c.url = value; address.value = value; changed(); };
+  const fill = (value) => { c.url = value; address.value = value; const s = onvifRows.get(c.id); if (s) s.address = value; changed(); };
   const state = () => {
     let s = onvifRows.get(c.id);
-    if (!s) onvifRows.set(c.id, s = { msg: '', busy: false, cameras: null, login: null, streams: null });
+    if (!s) onvifRows.set(c.id, s = { address: c.url || '', msg: '', busy: false, cameras: null, login: null, streams: null });
     s.line = line; s.buttons = buttons; s.draw = draw;
     return s;
   };
@@ -7465,7 +7465,7 @@ function onvifLine(c, address) {
     const login = state().login;
     const known = /^rtsps?:/i.test(c.url) && onvifCameras.find((f) => onvifHost(f.address) === onvifHost(c.url));
     // the login inside a stream address stays here: the two fields are what is sent
-    const r = await onvifPost('/api/onvif/streams', { address: known ? known.address : c.url.replace(/^([a-z]+:\/\/)?.*@/i, '$1'), user: login.user, password: login.password });
+    const r = await onvifPost('/api/onvif/streams', { address: known ? known.address : c.url.replace(/^([a-z]+:\/\/)?[^/?#]*@/i, '$1'), user: login.user, password: login.password });
     return r.streams ? { streams: r.streams }
       : { msg: 's.camera.' + ({ address: 'needAddress', notLocal: 'notLocal', login: 'badLogin', basic: 'basicOnly', noAnswer: 'noAnswer' }[r.error] || 'unusable') };
   });
@@ -7498,6 +7498,8 @@ function onvifLine(c, address) {
       }),
       h('span', { class: 'hint', role: 'status' }, s.msg ? t(s.msg) : '')].filter(Boolean));
   };
+  // Revert puts another address under the same id: what was found, or is still being asked, for the edited one is dropped
+  if (onvifRows.has(c.id) && onvifRows.get(c.id).address !== (c.url || '')) onvifRows.delete(c.id);
   if (onvifRows.has(c.id)) { state(); draw(); } else line.append(...buttons());
   return line;
 }
