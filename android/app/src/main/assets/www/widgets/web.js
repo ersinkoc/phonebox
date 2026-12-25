@@ -482,7 +482,17 @@ W.crypto = {
 
 const stockText = source => I18n?.tc(source) ?? source;
 const quotePercent = n => (n > 0 ? '+' : '') + (n || 0).toFixed(2) + '%';
-const stockName = q => ((I18n?.getLang?.() || 'en').startsWith('zh') ? q.name : q.englishName || q.name) || q.code;
+const CJK_RE = /[一-鿿]/;
+// The feeds name a quote in whatever language their source answers; pick the candidate whose
+// script matches the system language and fall back to English, then the code. A rule, not a
+// name table, so unseen symbols get whatever language family the feeds provide.
+const stockName = q => {
+  const cands = [q.nativeName, q.name, q.englishName].filter(Boolean);
+  if (!cands.length) return q.code;
+  const zh = (I18n?.getLang?.() || 'en').startsWith('zh');
+  return (zh ? cands.find((s) => CJK_RE.test(s)) : cands.find((s) => !CJK_RE.test(s))) || cands[0] || q.code;
+};
+const marketTag = q => (q.market || '').toUpperCase();
 
 W.stocks = {
   needs: ['tick'],
@@ -632,14 +642,16 @@ W.stocks = {
         cell.classList.add('link');
         cell.onclick = () => { haptic(); if (all.length > count) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); } };
         const head = h('div', 'sc-h');
-        head.style.cssText = 'display:flex;justify-content:space-between;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
+        head.style.cssText = 'display:flex;justify-content:space-between;gap:6px;padding:4px 6px 0;font-size:12px;white-space:nowrap;overflow:hidden';
         const canvas = h('canvas');
         canvas.style.cssText = 'flex:1;width:100%;height:100%;min-height:0;display:block';
+        const tag = h('span', null, marketTag(q));
+        tag.style.cssText = 'font-size:.78em;opacity:.6;font-weight:600;letter-spacing:.03em;flex:none';
         const name = h('b', 'sc-name', stockName(q));
-        name.style.cssText = 'overflow:hidden;text-overflow:ellipsis';
+        name.style.cssText = 'overflow:hidden;text-overflow:ellipsis;min-width:0';
         const pct = h('span', 'sc-pct', quotePercent(q.changePct));
         pct.style.color = quoteColor(q.changePct);
-        head.append(name, pct);
+        head.append(tag, name, pct);
         cell.append(head, canvas);
         tiles.push({ canvas, pct, q });
         return cell;
@@ -670,6 +682,10 @@ W.stocks = {
         try {
           const d = await api('/stocks', 'GET', 6000);
           all = d.quotes || [];
+          // market groups first, in first-seen order: the listed markets stay together across rotation
+          const seen = new Map();
+          for (const q of all) if (!seen.has(q.market)) seen.set(q.market, seen.size);
+          all.sort((a, b) => seen.get(a.market) - seen.get(b.market));
           quoteError = Boolean(d.error && all.length);
           if (!all.length) {
             lastKey = '';
@@ -765,20 +781,39 @@ W.stocks = {
         const key = JSON.stringify(quotes.map((q) => [q.code, q.price, q.changePct]));
         if (key === last) return;
         last = key;
-        list.replaceChildren(...quotes.map((q) => {
-          // up = red, down = green, flat = dim (A-share colours); the whole row takes the colour
-          const col = quoteColor(q.changePct);
-          const name = h('b', null, stockName(q));
-          name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-          const pct = h('span', null, quotePercent(q.changePct));
-          pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';
-          const row = h('div', 'fx-i', name, h('span', 'fx-v', price.format(q.price)), pct,
-            h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
-          row.style.color = col;
-          row.classList.add('link');
-          row.onclick = () => { haptic(); openOnPc('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
-          return row;
-        }));
+        // rows grouped by market, groups in first-seen order: NY-listed together, Taipei together…
+        const groups = [];
+        for (const q of quotes) {
+          const tag = marketTag(q);
+          let g = groups.find((x) => x.tag === tag);
+          if (!g) { g = { tag, rows: [] }; groups.push(g); }
+          g.rows.push(q);
+        }
+        const els = [];
+        for (const g of groups) {
+          const head = h('div', 'sc-gh', g.tag);
+          head.style.cssText = 'font-size:.72em;font-weight:700;opacity:.65;letter-spacing:.06em;padding:2px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+          els.push(head);
+          for (const q of g.rows) {
+            // up = red, down = green, flat = dim (A-share colours); the whole row takes the colour
+            const col = quoteColor(q.changePct);
+            const name = h('b', null, stockName(q));
+            name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0';
+            const tag = h('span', null, g.tag);
+            tag.style.cssText = 'font-size:.78em;font-weight:600;opacity:.6;flex:none';
+            const cell = h('div', null, name, tag);
+            cell.style.cssText = 'display:flex;gap:6px;align-items:baseline;min-width:0;overflow:hidden';
+            const pct = h('span', null, quotePercent(q.changePct));
+            pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';
+            const row = h('div', 'fx-i', cell, h('span', 'fx-v', price.format(q.price)), pct,
+              h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
+            row.style.color = col;
+            row.classList.add('link');
+            row.onclick = () => { haptic(); openOnPc('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
+            els.push(row);
+          }
+        }
+        list.replaceChildren(...els);
         fitNameColumn();
       } catch (_) {
         status.textContent = last ? staleText : '';

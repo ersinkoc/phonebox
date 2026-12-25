@@ -7,7 +7,8 @@ namespace PhoneBox.Agent;
 
 public sealed record StockQuote(
     string Code, string Name, double Price, double PrevClose,
-    double Change, double ChangePct, string Market, string Time, string? EnglishName = null);
+    double Change, double ChangePct, string Market, string Time, string? EnglishName = null,
+    string? NativeName = null);
 
 /// <summary>Live quotes for the Stocks widget. Yahoo Finance is the source for the codes it covers
 /// (US, KR, TW, HK); Tencent's qt.gtimg.cn answers the A-share markets and any code Yahoo fails for,
@@ -135,6 +136,11 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
                 var q = FetchTaiwan(tw);
                 if (q is not null) next[q.Code] = q;
             }
+        // the name in the system language's script comes from the feed that speaks it: Tencent answers
+        // Chinese for the US/A-share/HK codes it covers; whatever no feed answers in the panel's language
+        // falls back to English in the widget — a rule, not a name table, so unseen symbols are covered too
+        foreach (var (code, name) in FetchTencentNames(next.Keys.ToArray()))
+            if (next.TryGetValue(code, out var named)) next[code] = named with { NativeName = name };
         try
         {
             if (tencent.Length > 0)
@@ -207,6 +213,31 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         if (pct == 0 && prev > 0) pct = (price - prev) / prev * 100;
         var market = code[..2] switch { "us" => "US", "kr" => "KR", "hk" => "HK", _ => "TW" };
         return new StockQuote(code, name, price, prev, price - prev, pct, market, "");
+    }
+
+    /// <summary>Tencent's own name field for the codes it answers (Chinese for US/A-share/HK, English for KR):
+    /// the companion the widget picks from by script, for any symbol the feed covers — no name table.</summary>
+    private Dictionary<string, string> FetchTencentNames(string[] codes)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (codes.Length == 0) return names;
+        try
+        {
+            var url = "https://qt.gtimg.cn/q=" + string.Join(",", codes.Select(Sanitize));
+            var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
+            var text = Encoding.GetEncoding("GB18030").GetString(bytes);
+            foreach (Match m in LineRe().Matches(text))
+            {
+                var code = NormalizeCode(m.Groups[1].Value);
+                var f = m.Groups[2].Value.Split('~');
+                if (code is not null && f.Length > 1 && f[1].Trim().Length > 0) names[code] = f[1].Trim();
+            }
+        }
+        catch (Exception ex)
+        {
+            log.LogDebug("stock names fetch failed: {Msg}", ex.Message);
+        }
+        return names;
     }
 
     /// <summary>One batched qt.gtimg.cn request for the codes Yahoo failed: the fallback when a source is down.</summary>
