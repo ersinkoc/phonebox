@@ -22,6 +22,24 @@ public static partial class UnixSystem
         return (f[3] + f[4], f.Sum());
     }
 
+    /// <summary>The same ticks for each logical processor, by its number from 0; empty when the system gives none.</summary>
+    internal static Dictionary<int, (long Idle, long Total)> CpuCoreTimes()
+    {
+        if (!OperatingSystem.IsMacOS()) return CpuCoreLoads.ParseProcStat(File.ReadLines("/proc/stat"));
+        var all = new Dictionary<int, (long, long)>();
+        if (host_processor_info(MacHost, 2 /* PROCESSOR_CPU_LOAD_INFO */, out var count, out var info, out var length) != 0) return all;
+        try
+        {
+            for (var i = 0; i < count && (i + 1) * 4 <= length; i++)
+            {
+                long At(int n) => unchecked((uint)Marshal.ReadInt32(info, (i * 4 + n) * sizeof(int))); // user, system, idle, nice
+                all[i] = (At(2), At(0) + At(1) + At(2) + At(3));
+            }
+        }
+        finally { _ = vm_deallocate(mach_task_self(), info, length * sizeof(int)); } // the kernel mapped it into this process
+        return all;
+    }
+
     private static (double Used, double Total) _mem;
     private static long _memAt;
     private static ulong _macMemTotal;
@@ -221,6 +239,10 @@ public static partial class UnixSystem
     private static readonly uint MacHost = OperatingSystem.IsMacOS() ? mach_host_self() : 0;
 
     [DllImport("/usr/lib/libSystem.dylib")] private static extern uint mach_host_self();
+    [DllImport("/usr/lib/libSystem.dylib")] private static extern uint mach_task_self();
+    [DllImport("/usr/lib/libSystem.dylib")] private static extern int vm_deallocate(uint task, nint address, nuint size);
+    [DllImport("/usr/lib/libSystem.dylib")]
+    private static extern int host_processor_info(uint host, int flavor, out uint processors, out nint info, out uint infoCount);
     [DllImport("/usr/lib/libSystem.dylib")] private static extern int host_statistics(uint host, int flavor, [In, Out] int[] info, ref int count);
     [DllImport("/usr/lib/libSystem.dylib")] private static extern int host_page_size(uint host, out nuint pageSize);
     [DllImport("/usr/lib/libSystem.dylib")] private static extern int host_statistics64(uint host, int flavor, [In, Out] int[] info, ref int count);

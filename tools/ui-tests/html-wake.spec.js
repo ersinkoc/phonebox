@@ -16,7 +16,7 @@ async function open(page, options) {
       pages: [{ id: 'p', title: 'P', widgets: [{ id: 'h', type: 'html', x: 0, y: 1, w: 6, h: 5, options: { html, ...options } }] }] }));
   }, [HTML, options]);
   await page.goto('/panel/');
-  const frame = await (await page.locator('iframe.html-frame').elementHandle()).contentFrame();
+  const frame = await (await page.locator('iframe.html-frame').first().elementHandle()).contentFrame();
   await expect.poll(() => frame.evaluate(() => window.seen)).toEqual([true]);
   return frame;
 }
@@ -78,6 +78,30 @@ test('a tap elsewhere on the panel does not let the page wake the computer, what
   await callsLater(frame); // it posts a touch of its own making first
   await page.waitForTimeout(5500);
   await page.touchscreen.tap(600, 200); // on the panel, beside the widget
+  await page.waitForTimeout(7500);
+  expect(woken).toEqual([]);
+});
+
+test('a tap in another widget does not answer this page\'s own call', async ({ page }) => {
+  const woken = heard(page);
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === 'pb-demo-config' && !v.includes('"other"')) {
+        const c = JSON.parse(v);
+        c.pages[0].widgets.push({ id: 'other', type: 'html', x: 6, y: 1, w: 6, h: 5, options: { html: '<p>another page</p>' } });
+        v = JSON.stringify(c);
+      }
+      return set.call(this, k, v);
+    };
+  });
+  const frame = await open(page, { wake: true });
+  await offline(page);
+  await frame.evaluate(() => { setTimeout(() => window.phonebox.wake(), 6000); });
+  await page.waitForTimeout(5500);
+  const b = await page.locator('iframe.html-frame').nth(1).boundingBox();
+  await page.touchscreen.tap(b.x + 60, b.y + 60);
   await page.waitForTimeout(7500);
   expect(woken).toEqual([]);
 });

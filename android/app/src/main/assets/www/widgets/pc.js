@@ -1,6 +1,7 @@
-import { $, API, BROWSER, D, setText, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { batteryStep, batteryTime } from './battery-pace.js';
+import { bindCpuDetails } from './basic.js';
 import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
 import { sameOriginFrame } from '../browser.js';
 import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
@@ -70,12 +71,14 @@ export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];
 // About 15 frames a second (~66.7 ms on the 30 fps live stream, with a few ms for timer jitter) so custom pages do not
 // get flooded at 30 fps while staying smooth.
 export const HTML_SPECTRUM_GAP = 62;
-// phonebox.wake() counts only with a real tap in the widget, and the page is never asked for its word. The browser tells the
+// phonebox.wake() counts only with a real tap in the widget, and the page's word is never enough. The browser tells the
 // panel of a tap anywhere (user activation, for 5 s, frames included). A tap on the panel itself is seen here too, one inside
 // a frame is not: so an activation without a tap of the panel's own in that time came from a frame. A tap on a Sleep key can't
 // let a page that hears "away" wake the computer again. A call waits for a finger still down (a hold-to-confirm becomes a tap
 // when it lifts) and for an earlier tap on the panel (the swipe to this page) to grow old. Without the API nothing is woken.
-const HTML_WAKE_WAIT_MS = 6000, PANEL_TAP_MS = 5500;
+// The activation doesn't say which frame, so the widget's own touch message must be there too: a page's timer isn't answered
+// because another widget was tapped. By itself that message proves nothing, a page could send it.
+const HTML_WAKE_WAIT_MS = 6000, PANEL_TAP_MS = 5500, HTML_WAKE_TOUCH_MS = 15000;
 let panelTap = -Infinity;
 for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'])
   document.addEventListener(type, (e) => { if (e.isTrusted) panelTap = performance.now(); }, { capture: true, passive: true });
@@ -170,11 +173,11 @@ W.html = {
     // Share Spectrum bars' capture keep-alive and visibility check so a Custom HTML widget counts only while on screen.
     const unwatchSpectrum = wantsSpectrum ? watchSpectrum(box, page) : null;
     let loaded = false, lastSpecSent = -Infinity, lastSpecAt = null;
-    let lastPush = null, lastOnline = null, wakeTimer = 0;
+    let lastPush = null, lastOnline = null, wakeTimer = 0, touchedAt = -Infinity;
     const wake = (until) => {
       clearTimeout(wakeTimer);
       if (gone || pages[curPage] !== page) return;
-      if (frameTapped()) wakeComputer();
+      if (frameTapped() && performance.now() - touchedAt < HTML_WAKE_TOUCH_MS) wakeComputer();
       else if (performance.now() < until) wakeTimer = setTimeout(wake, 100, until);
     };
     const sendOnline = () => {
@@ -245,7 +248,7 @@ W.html = {
       // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
       if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
-      if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
+      if (m.phonebox === 'touch' && pages[curPage] === page) { touchedAt = performance.now(); noteFrameTouch(); }
       if (m.phonebox === 'wake' && o.wake === true) wake(performance.now() + HTML_WAKE_WAIT_MS);
       // a sideways swipe inside the frame, which the pager never sees: only with the widget's option on, and only from the
       // page on screen
@@ -3113,6 +3116,67 @@ W.nextup = {
 const GPU_VENDOR = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel', apple: 'Apple', qualcomm: 'Qualcomm' };
 const GPU_SOURCE = { 'nvidia-smi': 'nvidia-smi', lhm: 'LibreHardwareMonitor', windows: 'Windows', sysfs: 'sysfs', ioreg: 'ioreg' };
 
+/** One bar of the CPU and GPU details: its name, its value as text and how full it is. */
+const hwMeter = (title, txt, pct, c) => {
+  const e = h('div', 'meter', h('div', 'm-row', h('span', null, title), h('span', null, txt)), h('div', 'track', h('i')));
+  e.querySelector('i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  if (c) e.style.setProperty('--c', c);
+  return e;
+};
+const hwHeat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
+
+// The processor in detail (#1013). What the computer doesn't report is left out, never shown as 0: Windows gives the
+// clock and the voltage only through LibreHardwareMonitor, macOS gives neither.
+W.cpu = {
+  needs: ['state'],
+  create(box) {
+    box.style.setProperty('--c', cssVar('--cpu'));
+    const name = h('span', 's-name');
+    const big = h('div', 'gd-big'), cores = h('div', 'cd-cores'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
+    box.append(h('div', 's-head', h('span', 's-label', 'CPU'), name), big, cores, rows, chips);
+    cores.setAttribute('aria-hidden', 'true'); // a double tap opens the same readings as a table
+    bindCpuDetails(box);
+    return {
+      theme() { box.style.setProperty('--c', cssVar('--cpu')); },
+      update() {
+        const pc = D.state?.pc;
+        const loads = (pc?.cpuCores || []).filter((c) => c.load != null);
+        cores.hidden = !loads.length;
+        box.classList.toggle('cd-bars', loads.length > 0);
+        if (!pc) {
+          name.textContent = '';
+          big.replaceChildren(h('div', 'empty', tp('Waiting…')));
+          rows.replaceChildren();
+          chips.replaceChildren();
+          return;
+        }
+        name.textContent = cpuModel(pc.cpuName);
+        name.title = pc.cpuName || '';
+        const facts = [pc.cpuTemp != null ? degText(pc.cpuTemp) : null, pc.cpuPower != null ? `${Math.round(pc.cpuPower)} ${tp('W')}` : null].filter(Boolean);
+        big.replaceChildren(h('b', null, pc.cpu != null ? String(Math.round(pc.cpu)) : '—'),
+          h('small', 'gd-full', tp('% load')), h('small', 'gd-compact', '%'), h('span', 'cd-facts', facts.join(' · ')));
+        cores.classList.toggle('dense', loads.length > 48); // a 64-thread workstation in a narrow card: no gaps
+        while (cores.children.length > loads.length) cores.lastChild.remove();
+        loads.forEach((core, i) => {
+          const bar = cores.children[i] || cores.appendChild(h('i', null, h('b')));
+          bar.firstChild.style.height = Math.max(3, Math.min(100, core.load)) + '%';
+        });
+        const list = [];
+        if (pc.cpuCoreMaxLoad != null) list.push(hwMeter(tp('Highest core load'), `${Math.round(pc.cpuCoreMaxLoad)}%`, pc.cpuCoreMaxLoad));
+        if (pc.cpuTemp != null) list.push(hwMeter(tp('Temperature'), degText(pc.cpuTemp), pc.cpuTemp, hwHeat(pc.cpuTemp, 100)));
+        rows.replaceChildren(...list);
+        // the fastest core: the others rest at a low clock whenever they have nothing to do
+        const clock = Math.max(0, ...(pc.cpuCores || []).map((c) => c.clockMhz || 0));
+        chips.replaceChildren(...[
+          clock ? `${(clock / 1000).toFixed(2)} GHz` : null,
+          pc.cpuCoreVoltage != null ? `${pc.cpuCoreVoltage.toFixed(3)} V` : null,
+          pc.cpuCoresPower != null ? `${tp('CPU cores power')} ${pc.cpuCoresPower.toFixed(1)} ${tp('W')}` : null,
+        ].filter(Boolean).map((x) => h('span', 'chip', x)));
+      },
+    };
+  },
+};
+
 W.gpu = {
   needs: ['state'],
   create(box, { o }) {
@@ -3121,13 +3185,7 @@ W.gpu = {
     const label = h('span', 's-label', 'GPU'), name = h('span', 's-name');
     const big = h('div', 'gd-big'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
     box.append(h('div', 's-head', label, name), big, rows, chips);
-    const meter = (title, txt, pct, c) => {
-      const e = h('div', 'meter', h('div', 'm-row', h('span', null, title), h('span', null, txt)), h('div', 'track', h('i')));
-      e.querySelector('i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
-      if (c) e.style.setProperty('--c', c);
-      return e;
-    };
-    const heat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
+    const meter = hwMeter, heat = hwHeat;
     return {
       theme() { box.style.setProperty('--c', cssVar('--gpu')); },
       update() {
