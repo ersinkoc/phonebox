@@ -1958,6 +1958,7 @@ normal night schedule applies independently.
 that is always plugged in lasts longer. Phones cannot stop charging without root, so PhoneBox switches the power
 where it comes from: a smart plug in Home Assistant, or two shortcuts (for example `uhubctl` for a USB hub with
 switchable ports). A shortcut that locks the computer or switches its screens or sound cannot be a power shortcut, nor one that reaches such a shortcut through a macro or a cycle: the pickers leave it out, the settings refuse to save it, and one already saved is refused instead of running. The panel keeps running over Wi-Fi while the USB power is off.
+When the agent quits while the power is off, it switches it back on first (or, when it can't then, at its next start), always on the plug or shortcut it switched off.
 
 If the phone limits charging itself (a Pixel's **Limit to 80%** in its battery settings), you don't need this: leave
 Battery care off. With the phone on adb, the settings menu then says **By Android** instead of Off.

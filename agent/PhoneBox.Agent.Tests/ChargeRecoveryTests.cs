@@ -9,6 +9,87 @@ using Xunit;
 
 public sealed class ChargeRecoveryTests
 {
+    private static async Task Until(Func<bool> ok)
+    {
+        for (var i = 0; i < 200 && !ok(); i++) await Task.Delay(25);
+        Assert.True(ok());
+    }
+
+    [Fact]
+    public async Task APowerLeftOffByTheLastRunIsSwitchedOnAtTheNextStart()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        Assert.True(f.OffNoted);
+        // the agent crashed here: a new run, on the same settings folder
+        var next = f.NewGuard();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => f.Power("switch.a"));
+        Assert.Equal(["off:switch.a", "on:switch.a"], f.Calls);
+        Assert.False(f.OffNoted);
+        await next.StopAsync(CancellationToken.None);
+        Assert.Equal(2, f.Calls.Length); // nothing more at the stop: it is on
+    }
+
+    [Fact]
+    public async Task AStopSwitchesThePowerBackOn()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        await f.Guard.StopAsync(CancellationToken.None);
+        Assert.True(f.Power("switch.a"));
+        Assert.False(f.OffNoted);
+    }
+
+    [Fact]
+    public async Task TheRestoreGoesToThePlugThatWasSwitchedOffAndNeverToAnother()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        f.Configure("switch.b", enabled: false); // care off and another plug chosen, then a restart
+        var next = f.NewGuard();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => f.Power("switch.a"));
+        await next.StopAsync(CancellationToken.None);
+        Assert.Equal(["off:switch.a", "on:switch.a"], f.Calls); // switch.b was never touched
+    }
+
+    [Fact]
+    public async Task APlugBatteryCareDidNotSwitchOffIsNeverTouched()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        var next = f.NewGuard();
+        await next.StartAsync(CancellationToken.None);
+        await Task.Delay(300);
+        await next.StopAsync(CancellationToken.None);
+        await f.Guard.StopAsync(CancellationToken.None);
+        Assert.Empty(f.Calls);
+    }
+
+    [Fact]
+    public async Task AStopThatCannotSwitchItOnKeepsTheNoteForTheNextStart()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        var stopping = f.NewGuard(stopLimit: TimeSpan.FromSeconds(4));
+        f.FailNextOn();
+        var started = Environment.TickCount64;
+        await stopping.StopAsync(CancellationToken.None); // the plug answers 500
+        Assert.True(Environment.TickCount64 - started < 6_000);
+        Assert.False(f.Power("switch.a"));
+        Assert.True(f.OffNoted);
+        var next = f.NewGuard();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => f.Power("switch.a"));
+        await next.StopAsync(CancellationToken.None);
+        Assert.False(f.OffNoted);
+    }
+
     [Theory]
     [InlineData("", "no Home Assistant switch set")]
     [InlineData("switch.a", null)]
@@ -211,6 +292,19 @@ public sealed class ChargeRecoveryFixture : IAsyncDisposable
     public volatile bool FailOffResponse;
     public string? RequiredAuthorization { get; init; }
     private readonly System.Threading.Timer _pushTimer;
+    private readonly PushStore _push;
+    private readonly List<ChargeGuard> _more = [];
+
+    /// <summary>Another agent run on the same settings folder: a restart.</summary>
+    public ChargeGuard NewGuard(TimeSpan? stopLimit = null)
+    {
+        var g = new ChargeGuard(_store, new HomeAssistant(_store, NullLogger<HomeAssistant>.Instance), _push, _audio, NullLogger<ChargeGuard>.Instance)
+        { StopRestoreLimit = stopLimit ?? TimeSpan.FromSeconds(4) };
+        _more.Add(g);
+        return g;
+    }
+
+    public bool OffNoted => File.Exists(Path.Combine(_dir, "config.json.charge-off.json"));
     private readonly AudioControl _audio = new();
     public readonly TaskCompletionSource OffEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public readonly TaskCompletionSource ReleaseOff = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -227,6 +321,7 @@ public sealed class ChargeRecoveryFixture : IAsyncDisposable
         Directory.CreateDirectory(_dir);
         _store = new ConfigStore(Path.Combine(_dir, "config.json"));
         var push = new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_dir, "data.json"));
+        _push = push;
         _pushTimer = (System.Threading.Timer)typeof(PushStore).GetField("_saveTimer", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(push)!;
         Guard = new ChargeGuard(_store, new HomeAssistant(_store, NullLogger<HomeAssistant>.Instance), push, _audio, log ?? NullLogger<ChargeGuard>.Instance);
         if (!gateOff) ReleaseOff.TrySetResult();
@@ -292,6 +387,7 @@ public sealed class ChargeRecoveryFixture : IAsyncDisposable
         await _serve.WaitAsync(TimeSpan.FromSeconds(5));
         await _pushTimer.DisposeAsync();
         Guard.Dispose();
+        foreach (var g in _more) g.Dispose();
         Directory.Delete(_dir, recursive: true);
     }
 }

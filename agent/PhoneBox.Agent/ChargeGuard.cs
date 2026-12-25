@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace PhoneBox.Agent;
 
 /// <param name="Source">What the phone charges from: "usb", "ac", "wireless" or null (older app).</param>
@@ -61,6 +63,15 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+        if (ReadOff() is { } off)
+        {
+            // the agent stopped (or crashed) with the power off: on again first, then battery care goes on as usual
+            log.LogInformation("charge guard: the power was left off by the last run; switching it back on");
+            await _switchGate.WaitAsync(ct);
+            try { await RestoreRecordedAsync(off); }
+            catch (Exception ex) { log.LogWarning("charge guard: {Msg}", ex.Message); }
+            finally { _switchGate.Release(); }
+        }
         await Task.Delay(5000, ct);
         while (!ct.IsCancellationRequested)
         {
@@ -69,6 +80,74 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             await Task.Delay(30_000, ct);
         }
     }
+
+    // What battery care switched off, kept on disk until it is on again: a restart or a crash in between must not leave
+    // the phone's power cut for good. Never the Home Assistant token: the restore takes the one in the settings, and only
+    // for the same server (RecoveryTarget), so a plug on a server that changed meanwhile waits for it and is logged.
+    private sealed record OffRecord(string Method, string? Entity, string? Url, string? OnShortcut);
+    /// <summary>How long a stop waits to switch the power back on: shutdown is not held up for longer.</summary>
+    internal TimeSpan StopRestoreLimit { get; init; } = TimeSpan.FromSeconds(4);
+    private string OffPath => config.Path + ".charge-off.json";
+
+    private OffRecord? ReadOff()
+    {
+        try { return File.Exists(OffPath) ? JsonSerializer.Deserialize<OffRecord>(File.ReadAllText(OffPath)) : null; }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
+    }
+
+    private void WriteOff(OffRecord? record)
+    {
+        try
+        {
+            if (record is null) { File.Delete(OffPath); return; }
+            var tmp = OffPath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(record));
+            File.Move(tmp, OffPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning("charge guard: could not note the power state: {Msg}", ex.Message);
+        }
+    }
+
+    private static bool SameSwitch(OffRecord r, ChargeConfig c, HaTarget target) => r.Method == "shortcuts"
+        ? c.Method == "shortcuts" && c.OnShortcut == r.OnShortcut
+        : c.Method != "shortcuts" && r.Entity == target.Entity && r.Url == target.Url;
+
+    /// <summary>
+    /// Switches on what this battery care switched off before a restart, or before a stop that could not do it: the one
+    /// that was switched off, whatever the settings say now, and nothing else.
+    /// </summary>
+    private async Task RestoreRecordedAsync(OffRecord r)
+    {
+        if (r.Method == "shortcuts")
+        {
+            _last = "off";
+            await SwitchCore(new ChargeConfig { Method = "shortcuts", OnShortcut = r.OnShortcut }, "on", Target(config.Get()));
+            return;
+        }
+        var owner = new HaTarget(r.Entity, r.Url, null);
+        _offHa = owner;
+        _last = "off";
+        await SwitchCore(new ChargeConfig { Method = "ha" }, "on", RecoveryTarget(owner, Target(config.Get())));
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        if (ReadOff() is not { } r) return;
+        // best effort, and short: what could not be switched on now is switched on at the next start
+        using var limit = new CancellationTokenSource(StopRestoreLimit);
+        try
+        {
+            await _switchGate.WaitAsync(limit.Token);
+            try { await RestoreRecordedAsync(r).WaitAsync(limit.Token); }
+            finally { _switchGate.Release(); }
+        }
+        catch (OperationCanceledException) { log.LogWarning("charge guard: the power is still off; it is switched on at the next start"); }
+        catch (Exception ex) { log.LogWarning("charge guard: switching the power back on at stop failed: {Msg}", ex.Message); }
+    }
+
 
     /// <summary>
     /// A shortcut that can't be a switch for the phone's power: it acts on this computer's session, screens or sound. With
@@ -197,6 +276,10 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
         }
         // a failed "on" leaves the plug off: keep the old state so the next pass asks again (never leave the phone unpowered)
         if (error is null || (action == "off" && submitted)) _last = action;
+        // kept on disk until it is on again (OffRecord): a stop or a crash in between does not leave it off
+        if (action == "off" && submitted)
+            WriteOff(c.Method == "shortcuts" ? new OffRecord("shortcuts", null, null, c.OnShortcut) : new OffRecord("ha", target.Entity, target.Url, null));
+        else if (action == "on" && error is null && ReadOff() is { } recorded && SameSwitch(recorded, c, target)) WriteOff(null);
         _lastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         _error = error;
         if (error is null)
