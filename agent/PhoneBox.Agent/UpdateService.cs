@@ -1288,19 +1288,35 @@ internal static class AgentSwap
                 done[^1] = (dst, aside, true);
             }
         }
-        catch
+        catch (Exception failure)
         {
+            // back in reverse order. The new copy is first moved out of the way, never deleted: if the old one cannot be
+            // moved back (a scan holds it now), the new one goes back, so no file of the agent is ever missing. What
+            // could not be put back is said with the failure (the next try, or the next update, puts it right).
+            var notBack = new List<string>();
             for (var i = done.Count - 1; i >= 0; i--)
             {
                 var (dst, aside, placed) = done[i];
-                try
+                string? parked = null;
+                if (placed)
                 {
-                    if (placed) File.Delete(dst); // the new copy: staging still has the package for the next try
-                    if (aside is not null) move(aside, dst);
+                    try { parked = FreeAsideName(dst + ".new"); move(dst, parked); }
+                    catch { notBack.Add(Path.GetFileName(dst)); continue; } // the new one stays, and so does the old one aside
                 }
-                catch { } // the rest is still put back
+                if (aside is not null)
+                {
+                    try { move(aside, dst); }
+                    catch
+                    {
+                        notBack.Add(Path.GetFileName(dst));
+                        if (parked is not null) try { move(parked, dst); } catch { }
+                        continue;
+                    }
+                }
+                if (parked is not null) try { File.Delete(parked); } catch { } // a .old: removed at a later start anyway
             }
-            throw;
+            if (notBack.Count == 0) throw;
+            throw new IOException($"{failure.Message}; could not put back: {string.Join(", ", notBack)}", failure);
         }
     }
 

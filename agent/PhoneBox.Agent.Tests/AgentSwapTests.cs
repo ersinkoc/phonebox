@@ -81,6 +81,42 @@ public sealed class AgentSwapTests : IDisposable
     }
 
     [Fact]
+    public void AnOldFileThatCannotBeMovedBackLeavesTheNewOneInPlace_NeverAMissingFile()
+    {
+        // b fails to go in (move 6); on the way back, the old exe cannot be moved back either (a scan took it meanwhile)
+        var moves = 0;
+        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
+        {
+            moves++;
+            if (moves == 6) throw new IOException("in use");
+            if (from.EndsWith("PhoneBoxAgent.exe.old") && to.EndsWith("PhoneBoxAgent.exe")) throw new IOException("held by a scan");
+            File.Move(from, to);
+        }));
+        Assert.StartsWith("in use; could not put back: PhoneBoxAgent.exe", ex.Message);
+        Assert.Equal("new exe", Read("PhoneBoxAgent.exe")); // the new one went back: never missing
+        Assert.Equal("old exe", Read("PhoneBoxAgent.exe.old"));
+        Assert.Equal("old a", Read("a.dll")); // the rest is put back
+        Assert.Equal("old b", Read("b.dll"));
+    }
+
+    [Fact]
+    public void ANewFileThatCannotBeMovedAwayKeepsTheOldOneAsideAndSaysSo()
+    {
+        var moves = 0;
+        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
+        {
+            moves++;
+            if (moves == 6) throw new IOException("in use");
+            if (from.EndsWith(Path.DirectorySeparatorChar + "a.dll") && to.EndsWith(".new.old")) throw new IOException("held by a scan");
+            File.Move(from, to);
+        }));
+        Assert.StartsWith("in use; could not put back: a.dll", ex.Message);
+        Assert.Equal("new a", Read("a.dll"));
+        Assert.Equal("old a", Read("a.dll.old")); // kept, not lost
+        Assert.Equal("old exe", Read("PhoneBoxAgent.exe"));
+    }
+
+    [Fact]
     public void AFreeNameAsideIsFoundPastOnesInUse()
     {
         var dst = Path.Combine(Install, "a.dll");
