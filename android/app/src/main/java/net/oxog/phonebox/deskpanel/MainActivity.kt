@@ -684,9 +684,9 @@ class MainActivity : Activity(), SensorEventListener {
         // Its clock is uptime, which stops while the phone sleeps: a nap is not a stall.
         watchdog = MainThreadWatchdog(now = { SystemClock.uptimeMillis() }, post = { standbyHandler.post(it) },
             report = { silent -> logStall(silent) })
-        // while the agent can't be reached, the stream asks less and less often, up to every 30 s (#1035): each
-        // attempt costs a connection, and the panel's own poll still notices the computer coming back
-        stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS) { event, data ->
+        // while the agent can't be reached, the stream asks every second at first (a restart, #2441), then less and less
+        // often, up to every 30 s (#1035): each attempt costs a connection, and the panel's own poll still notices the computer coming back
+        stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS, quickRetries = PANEL_STREAM_QUICK_RETRIES) { event, data ->
             markHostAnswer()   // a beat on the live stream is proof of life too
             val js = "window.onAgentStream && window.onAgentStream(${JSONObject.quote(event)}, ${JSONObject.quote(data)})"
             runOnUiThread { if (!destroyed) web.evaluateJavascript(js, null) }
@@ -2530,6 +2530,8 @@ class MainActivity : Activity(), SensorEventListener {
         private val lastRunLogged = java.util.concurrent.atomic.AtomicBoolean(false)
         /** The panel stream's longest wait between failed attempts (#1035); [AgentStream] starts at 2 s and doubles. */
         const val PANEL_STREAM_RETRY_MAX_MS = 30_000L
+        /** Its failures that wait only a second before that (#2441); the panel's poll has the same (QUICK_POLLS). */
+        const val PANEL_STREAM_QUICK_RETRIES = 8
         private const val FD_CENSUS_KEY = "fd-census"
         private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
             "/agent/api/steam/cover", "/agent/api/wallpaper")
