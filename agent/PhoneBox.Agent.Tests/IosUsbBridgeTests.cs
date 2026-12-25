@@ -257,6 +257,64 @@ public sealed class IosUsbBridgeTests
     }
 
     [Fact]
+    public async Task AUsbmuxdThatNeverAnswersIsTriedByOnePipe_ThenRestedFrom_AndAnAnswerEndsTheRest()
+    {
+        // Windows without Apple Mobile Device Support: the connection is refused every time
+        var dir = Directory.CreateTempSubdirectory("phonebox-ios-usb-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "config.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(new
+            {
+                lan = new { enabled = true, port = 8766, token = "phonebox-test-token" },
+            }));
+            var attempts = 0;
+            var answers = false;
+            long now = 1_000_000;
+            using var bridge = new IosUsbBridge(
+                new ConfigStore(path),
+                8766,
+                NullLogger<IosUsbBridge>.Instance,
+                _ =>
+                {
+                    Interlocked.Increment(ref attempts);
+                    if (!Volatile.Read(ref answers)) throw new SocketException((int)SocketError.ConnectionRefused);
+                    // it answers (a socket comes back), and the pipe fails a moment later on: reached all the same
+                    return Task.FromResult(new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp));
+                }) { Now = () => Volatile.Read(ref now) };
+            async Task<bool> AttemptsReach(int n)
+            {
+                var until = DateTime.UtcNow.AddSeconds(10);
+                while (Volatile.Read(ref attempts) < n && DateTime.UtcNow < until) await Task.Delay(20);
+                return Volatile.Read(ref attempts) >= n;
+            }
+
+            await bridge.StartAsync(CancellationToken.None);
+            await Task.Delay(2500); // every pipe has had its first turn by now (150 ms apart)
+            Assert.Equal(1, Volatile.Read(ref attempts)); // one refusal, and the other eleven rest
+            Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
+            Assert.True(await AttemptsReach(2));
+            await Task.Delay(500);
+            Assert.Equal(2, Volatile.Read(ref attempts)); // once more after the rest, by one pipe again; now it rests twice as long
+            Volatile.Write(ref answers, true);
+            Interlocked.Add(ref now, 2 * IosUsbBridge.FirstRestMs);
+            Assert.True(await AttemptsReach(4)); // it answers: no rest, the pipes try
+            Volatile.Write(ref answers, false);
+            var before = Volatile.Read(ref attempts);
+            Assert.True(await AttemptsReach(before + 1)); // refused again: a rest that starts over at the first length
+            await Task.Delay(500);
+            before = Volatile.Read(ref attempts);
+            Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
+            Assert.True(await AttemptsReach(before + 1));
+            await bridge.StopAsync(CancellationToken.None);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void UsbmuxdIsFoundByItsSocketOnLinuxAndMacOS()
     {
         var expected = OperatingSystem.IsWindows() || File.Exists("/var/run/usbmuxd") || File.Exists("/run/usbmuxd");
