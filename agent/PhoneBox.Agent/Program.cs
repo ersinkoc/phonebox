@@ -1893,6 +1893,11 @@ app.MapGet("/api/work/history", (string? window, long? beforeMs, string? beforeI
 // The two helpers below live on Program so the history-merge tests can call
 // them exactly the way the endpoint does.
 
+// A tap on a session's message brings its window to the front (Settings › Display, off by default); the phone names the
+// session, and the computer finds the window (#1164)
+app.MapPost("/api/work/show", (string? id, ConfigStore cfg, SessionMonitor sessions) =>
+    SessionWindow.Show(cfg.Get(), sessions.Snapshot(), id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
 // The recent messages and steps of one running session, for the phone's session details. Off until the matching
 // "Show the conversation on the phone" setting is on; only a session the monitor currently sees.
 app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigStore cfg, SessionMonitor sessions, CancellationToken ct) =>
