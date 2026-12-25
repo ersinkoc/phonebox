@@ -206,6 +206,40 @@ public sealed class ChargeRecoveryTests
     }
 
     [Fact]
+    public async Task AnOffTestWhileTheNoteIsHeldIsRefused_TheNoteIsNeverReplaced()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        f.Configure("switch.b", enabled: true);
+        var note = Path.Combine(f.Dir, "config.json.charge-off.json");
+        var before = File.ReadAllText(note);
+        using (File.Open(note, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            if (!OperatingSystem.IsWindows()) return; // a lock that reads fail exists only there
+            Assert.Contains("can't be read now", await f.NewGuard().Switch(f.Settings, "off")); // after a restart: only the note knows
+        }
+        Assert.Equal(["off:switch.a"], f.Calls);
+        Assert.Equal(before, File.ReadAllText(note)); // still switch.a's
+    }
+
+    [Fact]
+    public async Task ANoteThatNamesNoSwitchIsTakenAsDamaged()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        // the right server, but no entity: it could never be switched on, and battery care would wait for it for good
+        File.WriteAllText(Path.Combine(f.Dir, "config.json.charge-off.json"),
+            JsonSerializer.Serialize(new { Method = "ha", Entity = (string?)null, Url = f.Endpoint, OnShortcut = (string?)null }));
+        var next = f.NewGuard();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => !f.OffNoted);
+        Assert.False(Recovering(next)); // battery care is not held up by it
+        await next.StopAsync(CancellationToken.None);
+        Assert.Empty(f.Calls);
+    }
+
+    [Fact]
     public async Task ADamagedNoteIsRemovedAndBatteryCareGoesOn()
     {
         await using var f = new ChargeRecoveryFixture(gateOff: false);

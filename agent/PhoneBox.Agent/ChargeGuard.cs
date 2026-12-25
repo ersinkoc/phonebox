@@ -63,26 +63,30 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        if (ReadOff() is null && File.Exists(OffPath))
+        // read once, under the gate: a test from the settings meanwhile could write a note of its own
+        await _switchGate.WaitAsync(ct);
+        try
         {
-            // there, but not readable now (held by a scan): battery care waits for it, and each check reads it again
-            log.LogWarning("charge guard: the note of a power left off by the last run can't be read yet; trying again");
-            _recovering = true;
-        }
-        else if (ReadOff() is { } off)
-        {
-            // the agent stopped (or crashed) with the power off: on again first, then battery care goes on as usual
-            log.LogInformation("charge guard: the power was left off by the last run; switching it back on");
-            await _switchGate.WaitAsync(ct);
-            try { await RestoreRecordedAsync(off); }
-            catch (Exception ex) { log.LogWarning("charge guard: {Msg}", ex.Message); }
-            finally
+            var (off, held) = ReadNote();
+            if (held)
             {
-                // not on yet: each check asks again before anything else, whatever the battery level says (Check). Set
-                // before the gate opens, so a check waiting for it already sees it.
-                _recovering = File.Exists(OffPath);
-                _switchGate.Release();
+                // there, but not readable now (held by a scan): battery care waits for it, and each check reads it again
+                log.LogWarning("charge guard: the note of a power left off by the last run can't be read yet; trying again");
             }
+            else if (off is not null)
+            {
+                // the agent stopped (or crashed) with the power off: on again first, then battery care goes on as usual
+                log.LogInformation("charge guard: the power was left off by the last run; switching it back on");
+                try { await RestoreRecordedAsync(off); }
+                catch (Exception ex) { log.LogWarning("charge guard: {Msg}", ex.Message); }
+            }
+        }
+        finally
+        {
+            // not on yet: each check asks again before anything else, whatever the battery level says (Check). Set
+            // before the gate opens, so a check waiting for it already sees it.
+            _recovering = File.Exists(OffPath);
+            _switchGate.Release();
         }
         await Task.Delay(5000, ct);
         while (!ct.IsCancellationRequested)
@@ -104,12 +108,15 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
     private bool _recovering;
 
     /// <returns>The note, or null when there is none or it can't be read now (the file is still there then).</returns>
-    private OffRecord? ReadOff()
+    private OffRecord? ReadOff() => ReadNote().Note;
+
+    /// <summary>The note, and whether one is there that can't be read now (Held): never taken for no note.</summary>
+    private (OffRecord? Note, bool Held) ReadNote()
     {
         try
         {
-            if (!File.Exists(OffPath)) return null;
-            if (JsonSerializer.Deserialize<OffRecord>(File.ReadAllText(OffPath)) is { Method: not null } note) return note;
+            if (!File.Exists(OffPath)) return (null, false);
+            if (JsonSerializer.Deserialize<OffRecord>(File.ReadAllText(OffPath)) is { } note && Valid(note)) return (note, false);
             throw new JsonException("no switch in it");
         }
         catch (JsonException ex)
@@ -117,10 +124,15 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             // damaged: it can name no switch to switch on again, ever. Said, and removed, so battery care goes on.
             log.LogWarning("charge guard: the note of a power left off is damaged ({Msg}); if the phone's power is off, switch it on by hand", ex.Message);
             try { File.Delete(OffPath); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            return null;
+            return (null, File.Exists(OffPath));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; } // held now: read again later
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, File.Exists(OffPath)); } // held now
     }
+
+    /// <summary>A note names a switch that can be switched on again: an entity and its server, or an "on" shortcut.</summary>
+    private static bool Valid(OffRecord r) => r.Method == "shortcuts"
+        ? !string.IsNullOrWhiteSpace(r.OnShortcut)
+        : r.Method == "ha" && !string.IsNullOrWhiteSpace(r.Entity) && !string.IsNullOrWhiteSpace(r.Url);
 
     /// <returns>Whether it is on disk (or gone, for null).</returns>
     private bool WriteOff(OffRecord? record)
@@ -275,9 +287,10 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             // What battery care switched off and is still noted: the last run's that the start could not switch on yet, or
             // one whose settings changed since (a shortcut, which _offHa does not track). It comes back on first, whatever
             // the battery says, and battery care waits for it: never another switch meanwhile.
-            if (_recovering && !File.Exists(OffPath)) _recovering = false; // switched on meanwhile (a test from the settings)
-            if (_recovering && ReadOff() is null) return; // the last run's note, still not readable: battery care waits
-            if (ReadOff() is { } noted && (_recovering || !c.Enabled || !SameSwitch(noted, c, target)))
+            var (noted, held) = ReadNote(); // once: a second read could find it held after the first did not
+            if (_recovering && noted is null && !held) _recovering = false; // switched on meanwhile (a test from the settings)
+            if (held) return; // a note there that can't be read now: no switch at all until it can
+            if (noted is not null && (_recovering || !c.Enabled || !SameSwitch(noted, c, target)))
             {
                 await RestoreRecordedAsync(noted);
                 if (ReadOff() is null)
@@ -311,7 +324,9 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             if (action == "off" && _offHa is { } owner && (c.Method == "shortcuts" || !SameSupply(owner, target)))
                 if (await SwitchCore(new ChargeConfig { Method = "ha" }, "on", RecoveryTarget(owner, target)) is { } error) return error;
             // the same for a noted switch of another supply (a shortcut, or one from the last run): back on before another off
-            if (action == "off" && ReadOff() is { } noted && !SameSwitch(noted, c, target))
+            var (noted, held) = action == "off" ? ReadNote() : (null, false);
+            if (held) return "the note of the power switched off before can't be read now; try again in a moment";
+            if (noted is not null && !SameSwitch(noted, c, target))
             {
                 await RestoreRecordedAsync(noted);
                 if (ReadOff() is not null) return _error ?? "the power switched off before is not back on yet";
@@ -349,6 +364,7 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             if (error == NotNoted) submitted = false;
         }
         else if (string.IsNullOrWhiteSpace(target.Entity)) error = "no Home Assistant switch set";
+        else if (string.IsNullOrWhiteSpace(target.Url)) error = "no Home Assistant address set";
         else if (action == "off" && !NoteOff(new OffRecord("ha", target.Entity, target.Url, null))) error = NotNoted;
         else
         {
