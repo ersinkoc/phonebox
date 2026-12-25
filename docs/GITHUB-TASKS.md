@@ -17,7 +17,8 @@ Take the label off or close the issue, and its list goes away.
 
 ## On the phone
 
-- One issue shows at a time, with how many of its tasks are done, in the issue's own order.
+- One issue shows at a time, with how many of its tasks are done. The open tasks come first and
+  the done ones last, both in the issue's own order; a task you tick moves down.
 - **Swipe the title bar** sideways, or tap ‹ and ›, for the next issue. A swipe anywhere else on the card turns the page.
 - **Tap the title** to choose from all the issues. With more than five, a counter takes the place of the dots.
 - Each widget remembers its issue. When that one is closed or loses its label, the next one shows.
@@ -43,7 +44,7 @@ write is overwritten; it stays in the issue's edit history.
 Lines that start with `-`, `*`, `+` or a number, then `[ ]` or `[x]`, nested ones too. Lines inside code blocks and HTML
 comments are left out, and so are lists in a quote. A task is shown as plain text, cut after 200 characters: Markdown
 marks go, and a link shows its text only (an address typed out in a task stays, as it is the text). The widget reads the 20 newest labelled issues of each repository and lists up to 100 tasks
-of each; the count in the title is of all of them.
+of each, open ones first; the count in the title is of all of them.
 
 ## When there is no list
 

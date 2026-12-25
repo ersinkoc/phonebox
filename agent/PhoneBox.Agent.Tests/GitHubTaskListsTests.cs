@@ -128,7 +128,7 @@ public sealed class GitHubTaskListsTests : IDisposable
         Assert.Equal("ok", board.State);
         var list = Assert.Single(board.Lists);
         Assert.Equal((7, 1, 2), (list.Number, list.Done, list.Total));
-        Assert.Equal([("One", true), ("Two", false)], list.Tasks.Select(t => (t.Text, t.Done)));
+        Assert.Equal([("Two", false), ("One", true)], list.Tasks.Select(t => (t.Text, t.Done)));
         var sent = JsonSerializer.Serialize(board) + JsonSerializer.Serialize(store.Get().ToPublic());
         foreach (var secret in new[] { "acme", "hush", "Private words", "example.com" }) Assert.DoesNotContain(secret, sent);
         Assert.DoesNotContain(_log.Lines, l => l.Contains("acme") || l.Contains("Secret") || l.Contains("One"));
@@ -156,6 +156,19 @@ public sealed class GitHubTaskListsTests : IDisposable
         await lists.Tick(default);
         var list = Assert.Single(lists.Board(null, "p/t").Lists);
         Assert.Equal((100, 130, 130), (list.Tasks.Count, list.Done, list.Total));
+    }
+
+    [Fact]
+    public async Task Done_tasks_come_last_and_never_push_out_an_open_one()
+    {
+        var done = string.Join('\n', Enumerable.Range(0, 120).Select(i => $"- [x] done {i}"));
+        var (lists, list, id) = await Shown($"- [ ] One\n{done}\n- [ ] Two\n- [ ] Three", "One");
+        string[] Top() => [.. lists.Board(null, "p/t").Lists[0].Tasks.Take(4).Select(t => t.Text)];
+        Assert.Equal(["One", "Two", "Three", "done 0"], Top());
+        Assert.Equal("ok", (await lists.SetDone(null, "p/t", list, id, true)).Result);
+        Assert.Equal(["Two", "Three", "One", "done 0"], Top());
+        Assert.Equal("ok", (await lists.SetDone(null, "p/t", list, id, false)).Result);
+        Assert.Equal(["One", "Two", "Three", "done 0"], Top());
     }
 
     // ---------------------------------------------------------------- when it goes wrong

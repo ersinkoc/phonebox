@@ -1456,7 +1456,9 @@
         list('b2', 40, 'Release 2.0', ['Freeze the features'], 'Write the release notes', 'Try the installer'),
         list('c3', 31, 'Faster start-up', ['Measure it'], 'Load the pictures later'),
       ] };
-      if (path === '/api/task-lists') return json(board);
+      // as the agent answers: the open tasks first, each part in the issue's order
+      const sorted = () => ({ ...board, lists: board.lists.map((l) => ({ ...l, tasks: [...l.tasks].sort((a, b) => a.done - b.done) })) });
+      if (path === '/api/task-lists') return json(sorted());
       // pb-demo-tick: the problem the UI tests want instead of a tick
       const result = store.get('pb-demo-tick', 'ok');
       const its = board.lists.find((l) => l.id === q.get('list')), task = its?.tasks.find((x) => x.id === q.get('task'));
@@ -1465,7 +1467,7 @@
         its.done = its.tasks.filter((x) => x.done).length;
         store.set('pb-demo-tasks', board);
       }
-      return json({ result, board });
+      return json({ result, board: sorted() });
     }
     // Gitea: made-up pull requests (two waiting for a review, two of the user's own with a CI state)
     if (path === '/api/gitea') {

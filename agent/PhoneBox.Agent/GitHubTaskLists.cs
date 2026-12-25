@@ -296,7 +296,8 @@ public sealed class GitHubTaskLists(ConfigStore config, ILogger<GitHubTaskLists>
         var tasks = TaskLines.Parse(Text(issue, "body"));
         var id = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{repo}#{number}")))[..16];
         return new(id, number, TrelloMonitor.Clean(Text(issue, "title")) ?? "…", tasks.Count(t => t.Done), tasks.Count,
-            tasks.Take(MaxTasks).Select(t => new TaskLine(TaskId(node, t), t.Text, t.Done)).ToList()) { Node = node };
+            // the open ones first, each part in the issue's order; before the cut, so done ones never hide what is left to do
+            tasks.OrderBy(t => t.Done).Take(MaxTasks).Select(t => new TaskLine(TaskId(node, t), t.Text, t.Done)).ToList()) { Node = node };
     }
 
     /// <summary>The same for a task's line whether it is ticked or not, and another one once its text changes.</summary>

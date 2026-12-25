@@ -36,6 +36,8 @@ test('one issue shows with its tasks, and the arrows go round', async ({ page })
   await expect(name(page)).toHaveText('New sign-in page');
   await expect(page.locator('.tl-bar .tl-count')).toHaveText('2/5');
   await expect(page.locator('.tl-task')).toHaveCount(5);
+  await expect(page.locator('.tl-task .tl-text')).toHaveText(['Write the error messages', 'Test on a small screen', 'Update the guide',
+    'Draw the new form', 'Check the password rules']); // the done ones last
   await expect(page.locator('.tl-task.done')).toHaveCount(2);
   await expect(page.locator('.tl-dots i')).toHaveCount(3);
   await page.getByRole('button', { name: 'Next issue' }).click();
@@ -191,12 +193,15 @@ test('a tap ticks a task and another one unticks it', async ({ page }) => {
   await open(page, { cfg: ticking() });
   const task = page.getByRole('checkbox', { name: 'Test on a small screen' });
   await expect(task).toHaveAttribute('aria-checked', 'false');
+  await expect(boxes(page).nth(1)).toHaveText('Test on a small screen');
   await task.click();
   await expect(task).toHaveAttribute('aria-checked', 'true');
+  await expect(boxes(page).nth(2)).toHaveText(/Draw the new form/); // it went down, below the open ones
   await expect(page.locator('.tl-bar .tl-count')).toHaveText('3/5');
   await expect(task).toBeFocused();
   await task.click();
   await expect(task).toHaveAttribute('aria-checked', 'false');
+  await expect(boxes(page).nth(1)).toHaveText('Test on a small screen'); // and back to its place
   await expect(page.locator('.tl-bar .tl-count')).toHaveText('2/5');
 });
 
