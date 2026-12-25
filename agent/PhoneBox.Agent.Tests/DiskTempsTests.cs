@@ -216,6 +216,35 @@ public sealed class DiskTempsTests : IDisposable
     }
 
     [Fact]
+    public void OnLinuxADriveIsAskedOncePerSensor_EvenForTwoOfItsVolumes_AndItsDeadlineOutlivesAPause()
+    {
+        var s = Tree();
+        long now = 0;
+        var reader = new LinuxDiskTemps(s.Read, s.Real, s.List, () => now);
+        var temps = reader.Read(Disks("/mnt/data", "/home"), null); // two partitions of sdb
+        Assert.Equal(1, s.Reads);
+        Assert.Equal(35.0, temps["/mnt/data"]);
+        Assert.Equal(35.0, temps["/home"]);
+        now = 20_000;
+        reader.Read([], null); // nothing shown for a while: a panel went away
+        now = 40_000;
+        Assert.Equal(35.0, reader.Read(Disks("/home"), null)["/home"]);
+        Assert.Equal(1, s.Reads); // back within the minute: not asked again
+    }
+
+    [Fact]
+    public void OnLinuxAVolumeThatMovesToAnotherDriveHasThatDrivesTemperatureAtOnce()
+    {
+        var s = Tree();
+        long now = 0;
+        var reader = new LinuxDiskTemps(s.Read, s.Real, s.List, () => now);
+        Assert.Equal(35.0, reader.Read(Disks("/mnt/data"), null)["/mnt/data"]);
+        s.Files["/proc/self/mountinfo"] = Mounts.Replace("30 22 8:17 / /mnt/data", "30 22 259:2 / /mnt/data"); // now on the NVMe disk
+        now = 1000;
+        Assert.Equal(41.85, reader.Read(Disks("/mnt/data"), null)["/mnt/data"]);
+    }
+
+    [Fact]
     public void OnLinuxOnlyAnNvmeOrDrivetempHwmonCounts_AndANonsenseReadingIsNone()
     {
         var s = Tree();

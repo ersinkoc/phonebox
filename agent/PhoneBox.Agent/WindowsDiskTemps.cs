@@ -8,22 +8,26 @@ namespace PhoneBox.Agent;
 /// <summary>
 /// Windows: the volume's physical drive (its disk extents) and that drive's model (its storage device descriptor), both
 /// asked without opening it for reading or writing, then LibreHardwareMonitor's device with that number and model
-/// (<see cref="DiskTemps.Match"/>). A volume over several drives has none. The drive of each volume is asked once.
+/// (<see cref="DiskTemps.Match"/>). A volume over several drives has none. The drive of each volume is asked again each
+/// minute, and at once when the volume's size changes (its letter now names another drive).
 /// </summary>
 internal sealed class WindowsDiskTemps : DiskTempReader
 {
     private const uint VolumeDiskExtents = 0x00560000, StorageQueryProperty = 0x002D1400;
-    private readonly Dictionary<string, (int Number, string[] Models)?> _drives = new(StringComparer.OrdinalIgnoreCase);
+    private const long AskEveryMs = 60_000;
+    private readonly Dictionary<string, ((int Number, string[] Models)? Drive, double TotalGb, long At)> _drives = new(StringComparer.OrdinalIgnoreCase);
 
     public override IReadOnlyDictionary<string, double> Read(IReadOnlyList<DiskInfo> picked, IReadOnlyList<LhmDrive>? lhm)
     {
         var temps = new Dictionary<string, double>(StringComparer.Ordinal);
         if (lhm is not { Count: > 0 }) return temps;
+        var now = Environment.TickCount64;
         foreach (var d in picked)
         {
             var key = DiskTemps.Key(d);
-            if (!_drives.TryGetValue(key, out var drive)) _drives[key] = drive = Drive(key);
-            if (drive is { } dr && DiskTemps.Match(dr.Number, dr.Models, lhm) is { } t) temps[key] = t;
+            if (!_drives.TryGetValue(key, out var known) || known.TotalGb != d.TotalGb || now - known.At >= AskEveryMs)
+                _drives[key] = known = (Drive(key), d.TotalGb, now);
+            if (known.Drive is { } dr && DiskTemps.Match(dr.Number, dr.Models, lhm) is { } t) temps[key] = t;
         }
         return temps;
     }

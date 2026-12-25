@@ -305,29 +305,39 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         rates is null or { Count: 0 } ? disks
             : disks.Select(d => rates.TryGetValue(d.Id ?? DiskId(d.Name), out var r) ? d with { ReadBps = Math.Round(r.Read), WriteBps = Math.Round(r.Write) } : d).ToList();
 
+    // kept while the agent runs, so a sensor's deadline outlives a pause in the demand (a panel that comes back)
     private DiskTempReader? _diskTemps;
     private bool _diskTempsTried;
+    private Task? _diskTempsRead;
+    private volatile IReadOnlyDictionary<string, double>? _diskTempsNow;
     // LibreHardwareMonitor's storage devices, parsed only while a disk temperature is shown (Windows)
     private volatile IReadOnlyList<LhmDrive>? _lhmDrives;
 
     /// <summary>
     /// The volumes with their temperature, for the drives a disk temperature metric shows (<see cref="DiskTemps.Wanted"/>):
-    /// only those drives are read, and only while a panel reads the state.
+    /// only those drives are read, and only while a panel reads the state. A drive can take a while to answer (drivetemp
+    /// asks the drive), so the reading runs beside this loop, one at a time, and the loop takes the last one it finished.
     /// </summary>
     private IReadOnlyList<DiskInfo> WithTemps(IReadOnlyList<DiskInfo> disks)
     {
         var drives = DiskTemps.Wanted(PanelReading, config?.Get());
         if (drives.Count == 0)
         {
-            _diskTemps = null;
-            _diskTempsTried = false;
+            _diskTempsNow = null;
             return disks;
         }
         if (!_diskTempsTried) { _diskTempsTried = true; _diskTemps = DiskTemps.ForThisSystem(); }
-        IReadOnlyDictionary<string, double>? temps = null;
-        try { temps = _diskTemps?.Read(DiskTemps.Picked(disks, drives), _lhmDrives); }
-        catch (Exception ex) { log.LogDebug("disk temps: {Msg}", ex.Message); }
-        return DiskTemps.Merge(disks, temps);
+        if (_diskTemps is { } reader && _diskTempsRead is null or { IsCompleted: true })
+        {
+            var picked = DiskTemps.Picked(disks, drives);
+            var lhm = _lhmDrives;
+            _diskTempsRead = Task.Run(() =>
+            {
+                try { _diskTempsNow = reader.Read(picked, lhm); }
+                catch (Exception ex) { log.LogDebug("disk temps: {Msg}", ex.Message); }
+            });
+        }
+        return DiskTemps.Merge(disks, _diskTempsNow);
     }
 
     /// <summary>

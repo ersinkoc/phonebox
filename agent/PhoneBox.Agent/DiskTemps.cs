@@ -161,56 +161,57 @@ internal abstract class DiskTempReader
 /// Linux: the hwmon of the volume's disk, found from the major:minor that /proc/self/mountinfo gives its mount point —
 /// <c>/sys/dev/block/M:m</c>, its whole disk if it is a partition, through a device mapper or md device with a single
 /// member (LUKS, a one-disk LVM), then the hwmon of the disk's device named "nvme" or "drivetemp". A volume over
-/// several disks has none. drivetemp asks the drive itself, which on some drives restarts their spin-down timer, so a
-/// drive read through it is read once a minute; nvme every 15 s.
+/// several disks has none. drivetemp asks the drive itself, which on some drives restarts their spin-down timer (and can
+/// take a while), so a drive read through it is read once a minute; nvme every 15 s.
 /// </summary>
 internal sealed partial class LinuxDiskTemps(Func<string, string?>? readFile = null, Func<string, string?>? realPath = null,
     Func<string, IEnumerable<string>>? dirs = null, Func<long>? clock = null) : DiskTempReader
 {
-    internal const long NvmeEveryMs = 15_000, DrivetempEveryMs = 60_000;
+    internal const long NvmeEveryMs = 15_000, DrivetempEveryMs = 60_000, ForgetAfterMs = 600_000;
     private readonly Func<string, string?> _read = readFile ?? (p => { try { return File.ReadAllText(p); } catch { return null; } });
     private readonly Func<string, string?> _real = realPath ?? RealPath;
     private readonly Func<string, IEnumerable<string>> _dirs = dirs ?? (p => { try { return Directory.GetDirectories(p).Select(Path.GetFileName).OfType<string>().ToList(); } catch { return []; } });
     private readonly Func<long> _clock = clock ?? (() => Environment.TickCount64);
-    private readonly Dictionary<string, (double? Temp, long At, long Every)> _last = [];
+    // by sensor (its hwmon folder), not by volume: two volumes of one drive ask it once, a volume that moves to another
+    // drive gets that drive's reading, and a sensor's deadline outlives a pause in the demand
+    private readonly Dictionary<string, (double? Temp, long At, long Every)> _last = new(StringComparer.Ordinal);
 
     public override IReadOnlyDictionary<string, double> Read(IReadOnlyList<DiskInfo> picked, IReadOnlyList<LhmDrive>? lhm)
     {
         var now = _clock();
         var temps = new Dictionary<string, double>(StringComparer.Ordinal);
-        string? mountInfo = null;
+        var mounts = LinuxDiskRates.ParseMountInfo(_read("/proc/self/mountinfo"));
         foreach (var d in picked)
         {
             var key = DiskTemps.Key(d);
-            if (!_last.TryGetValue(key, out var last) || now - last.At >= last.Every)
-            {
-                mountInfo ??= _read("/proc/self/mountinfo") ?? "";
-                var (temp, every) = ReadOne(key.Length == 0 ? "/" : key, mountInfo);
-                _last[key] = last = (temp, now, every);
-            }
+            // where the volume is now: files of /proc and /sys only, which ask no drive anything
+            if (Sensor(key.Length == 0 ? "/" : key, mounts) is not { } sensor) continue;
+            if (!_last.TryGetValue(sensor.Hwmon, out var last) || now - last.At >= last.Every)
+                _last[sensor.Hwmon] = last = (ReadTemp(sensor.Hwmon), now, sensor.Every);
             if (last.Temp is { } t) temps[key] = t;
         }
-        foreach (var gone in _last.Keys.Where(k => !picked.Any(d => DiskTemps.Key(d) == k)).ToList()) _last.Remove(gone);
+        foreach (var old in _last.Where(e => now - e.Value.At >= ForgetAfterMs).Select(e => e.Key).ToList()) _last.Remove(old);
         return temps;
     }
 
-    private (double? Temp, long Every) ReadOne(string mountPoint, string mountInfo)
+    /// <summary>The hwmon folder of the volume's disk, and how often it may be asked.</summary>
+    private (string Hwmon, long Every)? Sensor(string mountPoint, Dictionary<string, (int, int)> mounts)
     {
-        if (!LinuxDiskRates.ParseMountInfo(mountInfo).TryGetValue(mountPoint, out var dev)) return (null, NvmeEveryMs);
+        if (!mounts.TryGetValue(mountPoint, out var dev)) return null;
         var disk = Disk(_real($"/sys/dev/block/{dev.Item1}:{dev.Item2}"), 0);
-        if (disk is null || _real(disk + "/device") is not { } device) return (null, NvmeEveryMs);
+        if (disk is null || _real(disk + "/device") is not { } device) return null;
         foreach (var hwmon in Hwmons(device))
         {
             var name = _read(hwmon + "/name")?.Trim();
-            if (name is not ("nvme" or "drivetemp")) continue;
-            var every = name == "drivetemp" ? DrivetempEveryMs : NvmeEveryMs;
-            if (long.TryParse(_read(hwmon + "/temp1_input")?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var milli)
-                && milli is > -40_000 and < 150_000)
-                return (milli / 1000.0, every);
-            return (null, every);
+            if (name is "nvme" or "drivetemp") return (hwmon, name == "drivetemp" ? DrivetempEveryMs : NvmeEveryMs);
         }
-        return (null, NvmeEveryMs);
+        return null;
     }
+
+    /// <summary>The sensor's temperature: the only file here that asks the drive itself.</summary>
+    private double? ReadTemp(string hwmon) =>
+        long.TryParse(_read(hwmon + "/temp1_input")?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var milli)
+            && milli is > -40_000 and < 150_000 ? milli / 1000.0 : null;
 
     /// <summary>The whole disk under a block device: a partition's parent, the one member of a dm or md device.</summary>
     private string? Disk(string? block, int depth)
