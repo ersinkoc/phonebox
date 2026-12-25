@@ -25,7 +25,7 @@ const MIX = [['Runs', 'busy', 1], ['Old done', 'completed', 50], ['Asks', 'waiti
 test('three counts, then the sessions that need you: input first, then finished, newest first', async ({ page }) => {
   await show(page, MIX);
   await expect(page.locator('.s-count')).toHaveText([/2\s*Running/, /3\s*Finished/, /2\s*Needs input/]);
-  expect(await names(page)).toEqual(['Asks first', 'Asks', 'Turn over', 'Failed', 'Old done']);
+  expect(await names(page)).toEqual(['Asks first', 'Asks', 'Turn over', 'Failed', 'Old done', 'Odd']);
   await page.locator('button.sess').first().click();
   await expect(page.locator('.session-panel h2')).toHaveText('Asks first'); // a row opens its details as in the other layouts
 });
@@ -37,6 +37,19 @@ test('with everything running it says that nothing needs you, and without sessio
   await page.evaluate(async () => { const { D, emit } = await import('/panel/main.js'); D.work.sessions = []; emit('work'); });
   expect(await counts(page)).toEqual(['0', '0', '0']);
   await expect(page.locator('.w-sessions .empty')).not.toHaveText('Nothing needs you');
+});
+
+test('a WorkBuddy chat whose prompt waits on the phone needs input, though its row still reads busy', async ({ page }) => {
+  await show(page, []);
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    const row = (id, title) => ({ id: 'workbuddy:' + id, tool: 'workbuddy', title, name: 'repo', project: 'repo', status: 'busy', since: m.agentClock() - 60_000 });
+    m.approvals.push({ id: 'a1', source: 'WorkBuddy', session: 'one' }, { id: 'a2', source: 'WorkBuddy', session: '' });
+    m.D.work.sessions = [row('one', 'Asks'), row('two', 'Runs')];
+    m.emit('work');
+  });
+  expect(await counts(page)).toEqual(['1', '0', '2']); // the question card names no session: counted, without a row
+  expect(await names(page)).toEqual(['Asks']);
 });
 
 test('the smallest tile keeps the counts only, all three inside it', async ({ page }) => {
