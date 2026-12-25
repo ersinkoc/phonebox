@@ -101,7 +101,7 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
         {
             if (record is null) { File.Delete(OffPath); return; }
             var tmp = OffPath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(record));
+            AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(record)); // owner-only, like the other state files: it names the server
             File.Move(tmp, OffPath, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
