@@ -628,6 +628,7 @@
       's.display.theme.graphite': 'Graphite',
       's.display.theme.white': 'White',
       's.display.eInk': 'E-ink screen',
+      's.display.eInkContrast': 'High contrast (White theme)',
       's.ap.widgetSettingsTab': 'Settings',
       's.ap.widgetAppearanceTab': 'Appearance',
       's.ap.useGlobalFill': 'Use global widget fill',

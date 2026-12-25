@@ -15,6 +15,23 @@ test('with a lyrics folder the words show without the lookup, and without the cr
   await expect(page.locator('.w-lyrics .ly-credit')).toBeHidden();
 });
 
+test('a song from the folder is not credited to LRCLIB either while the lookup is on', async ({ page }) => {
+  await show(page, 'C:\\Music', { lookup: true });
+  await expect(page.locator('.w-lyrics .ly-line').first()).toBeVisible();
+  await expect(page.locator('.w-lyrics .ly-credit')).toBeHidden();
+});
+
+test('a folder chosen while a song plays brings its words at once', async ({ page }) => {
+  await show(page, '', {});
+  await expect(page.locator('.w-lyrics .ly-note')).toContainText('Look up lyrics on LRCLIB');
+  await page.evaluate(async () => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...c, lyrics: { folder: 'C:\\Music' } }));
+    await (await import('/panel/main.js')).loadConfig();
+  });
+  await expect(page.locator('.w-lyrics .ly-line').first()).toBeVisible();
+});
+
 test('without a folder nothing changes: off without the lookup, credited with it', async ({ page }) => {
   await show(page, '', {});
   await expect(page.locator('.w-lyrics .ly-note')).toContainText('Look up lyrics on LRCLIB');

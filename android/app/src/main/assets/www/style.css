@@ -3474,7 +3474,16 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .q-grid { position: relative; }
 
 /* ---------- GPU details ---------- */
-.w-gpu { container-name: gpu; padding: 9px 12px 10px; display: flex; flex-direction: column; }
+.cd-facts { margin-inline-start: auto; padding-inline-start: 6px; font-size: 12px; color: #fdba74; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* one bar per core; they take the room the meters leave and go first in a low card */
+.cd-cores { display: flex; align-items: stretch; flex: 1 1 24px; min-height: 0; max-height: 45%; margin-top: 6px; }
+.cd-cores[hidden] { display: none; }
+.cd-cores > i { flex: 1 1 0; min-width: 1px; max-width: 26px; margin-inline-end: 2px; border-radius: 2px; background: rgba(255, 255, 255, .06); display: flex; align-items: flex-end; overflow: hidden; }
+.cd-cores.dense > i { min-width: 0; margin-inline-end: 0; border-radius: 0; }
+.cd-cores > i > b { width: 100%; border-radius: 2px; background: var(--c); }
+.w-cpu.cd-bars .gd-rows { flex: 1 1 60px; }
+@container gpu (max-height: 150px) { .cd-bars .gd-rows { display: none; } }
+.w-gpu, .w-cpu { container-name: gpu; padding: 9px 12px 10px; display: flex; flex-direction: column; }
 .gd-big { display: flex; align-items: baseline; gap: 3px; margin-top: 1px; min-width: 0; }
 .gd-big b { font-size: clamp(18px, 15cqh, 34px); font-weight: 500; letter-spacing: -0.02em; }
 .gd-big small { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
@@ -3499,7 +3508,7 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .gd-rows .m-row { line-height: 1.25; gap: 4px; white-space: nowrap; }
 .gd-rows .m-row span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .gd-chips { margin: 8px 0 0; justify-content: flex-start; max-height: 48px; }
-@container (max-height: 190px) { .w-gpu .gd-chips { display: none; } }
+@container (max-height: 190px) { .w-gpu .gd-chips, .w-cpu .gd-chips { display: none; } }
 @container (max-height: 228px) { .gd-rows:has(.meter:nth-child(4)) + .gd-chips { display: none; } }
 @container gpu (max-height: 120px) { .gd-rows .meter:nth-child(n+2) { display: none; } }
 /* Fit whole meters in the space left after the header and chips, including the track and gaps. */

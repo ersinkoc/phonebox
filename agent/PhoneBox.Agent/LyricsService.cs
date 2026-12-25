@@ -96,6 +96,7 @@ public sealed partial class LyricsService : IDisposable
         }
         var (title, artist) = CleanQuery(media.Title, rawArtist);
         if (title.Length == 0) return new LyricsResult("idle");
+        lock (_gate) Prune(_clock()); // an answer that expired goes with the next request, also one the folder answers
         // apart from LRCLIB's answers and pauses below: another widget's lookup must not answer for one that has it off
         if (folder is not null && await Task.Run(() => _files.Find(folder, title, artist), ct) is { } own) return own with { Title = title, Artist = artist };
         if (!lookup) return new LyricsResult("notfound", title, artist);

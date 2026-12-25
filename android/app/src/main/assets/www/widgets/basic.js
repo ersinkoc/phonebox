@@ -17,7 +17,7 @@ function bindProcessLink(box, sortTarget) {
   });
 }
 
-function bindCpuDetails(box) {
+export function bindCpuDetails(box) {
   box.style.cursor = 'zoom-in';
   box.title = tp('Double-click for CPU hardware details');
   box.addEventListener('dblclick', (event) => {

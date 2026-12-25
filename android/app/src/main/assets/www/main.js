@@ -1043,6 +1043,9 @@ export function sizeCanvas(c, [cw, ch] = [c.clientWidth, c.clientHeight]) {
   return [c.getContext('2d'), w, hh, dpr];
 }
 
+/** E-ink's High contrast look is on (applyTheme): charts then draw a thick line and no pale fill. */
+export const highContrast = () => document.body.classList.contains('e-ink-contrast');
+
 export function whiteChartDash(index) {
   return index ? [2 + index, 3] : [];
 }
@@ -1053,9 +1056,9 @@ export function chart(canvas, series, opts = {}) {
   if (!box[0]) return;
   const [g, w, hh, dpr] = sizeCanvas(canvas, box);
   g.clearRect(0, 0, w, hh);
-  const white = document.body.dataset.theme === 'white';
+  const white = document.body.dataset.theme === 'white', strong = highContrast();
   if (opts.grid) {
-    g.strokeStyle = white ? '#bcbcbc' : 'rgba(255,255,255,0.06)';
+    g.strokeStyle = strong ? '#666' : white ? '#bcbcbc' : 'rgba(255,255,255,0.06)';
     g.lineWidth = 1;
     for (let i = 1; i < 4; i++) { const y = Math.round((hh * i) / 4) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   }
@@ -1072,7 +1075,8 @@ export function chart(canvas, series, opts = {}) {
     return x0;
   };
   // Draw all shading first so a higher series cannot paint over a different series' line.
-  for (const s of rendered) {
+  // On e-ink with High contrast there is none: a pale fill is dithered into grey dots.
+  if (!strong) for (const s of rendered) {
     const x0 = trace(s);
     g.lineTo(w, hh);
     g.lineTo(x0, hh);
@@ -1083,7 +1087,7 @@ export function chart(canvas, series, opts = {}) {
     g.fillStyle = grad;
     g.fill();
   }
-  g.lineWidth = 1.6 * dpr;
+  g.lineWidth = (strong ? 3 : 1.6) * dpr;
   g.lineJoin = 'round';
   for (const s of rendered) {
     trace(s);
@@ -3588,7 +3592,7 @@ export function buildLayout() {
       if (updateWidgets(next, viewport, designed, theme)) return;
     } catch (e) { console.warn('layout', e); } // half done: everything is built again below
   }
-  paintedTheme = theme;
+  paintedTheme = paintOf(theme);
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
   pages = next;
@@ -6000,9 +6004,10 @@ function systemIsLight() {
 }
 // Repaints in place: the widgets keep their state, only the colours they hold are read again.
 let paintedTheme = null; // the palette the mounted widgets were drawn with
+const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '');
 function repaintWidgets(theme) {
-  if (theme === paintedTheme) return;
-  paintedTheme = theme;
+  if (paintOf(theme) === paintedTheme) return;
+  paintedTheme = paintOf(theme);
   cssVars.clear(); // the observers tell only after this
   lookCount++;
   for (const m of mounted) {
@@ -6031,6 +6036,8 @@ function applyTheme() {
     el.dataset.theme = paper ? 'white' : name;
     if (paper) el.dataset.palette = 'paper'; else delete el.dataset.palette;
   }
+  // E-ink's High contrast (#2273) is drawn over the White theme only (e-ink-contrast.css)
+  document.body.classList.toggle('e-ink-contrast', name === 'white' && cfg.display?.eInk === true && cfg.display?.eInkContrast === true);
   // on <html>: style.css maps it to --panel-font. A widget that measured its text in the old font (Stocks) refits on the event.
   const fontStyle = cfg.display?.fontStyle || 'system';
   if (document.documentElement.dataset.fontStyle !== fontStyle) {

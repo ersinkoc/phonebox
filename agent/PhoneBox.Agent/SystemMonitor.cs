@@ -84,10 +84,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     /// <summary>
     /// Widget types that can show the computer's temperatures (directly, in the CPU line's subtitle or a chart's history):
-    /// the stat, gauge and chart metrics, Meters, GPU, the Pet that reacts to the computer, and Custom HTML, which gets the
+    /// the stat, gauge and chart metrics, Meters, CPU and GPU details, the Pet that reacts to the computer, and Custom HTML, which gets the
     /// whole state. Anything else on the panel never reads them.
     /// </summary>
-    internal static readonly HashSet<string> TempWidgetTypes = ["stat", "gauge", "chart", "meters", "gpu", "pet", "html"];
+    internal static readonly HashSet<string> TempWidgetTypes = ["stat", "gauge", "chart", "meters", "cpu", "gpu", "pet", "html"];
 
     /// <summary>Whether a temperature is wanted at full rate: an enabled page shows a widget that can show it, or an enabled
     /// rule watches the CPU temperature.</summary>
@@ -129,6 +129,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             const double Gb = 1024d * 1024 * 1024;
             var gpus = Gpus.Compose(_nvidia, _lhmGpus, _osGpus);
 
+            var (cores, coreMaxLoad) = Cores();
+
             PublishSample(new PcSnapshot(
                 Cpu: cpu is { } c ? Math.Round(c, 1) : null,
                 CpuTemp: _cpuTemp,
@@ -142,8 +144,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 UptimeSec: UptimeSeconds(),
                 Gpus: gpus,
                 CpuPower: _cpuPower,
-                CpuCores: _cpuCores,
-                CpuCoreMaxLoad: _cpuCoreMaxLoad,
+                CpuCores: cores,
+                CpuCoreMaxLoad: coreMaxLoad,
                 CpuCoreVoltage: _cpuCoreVoltage,
                 CpuCoresPower: _cpuCoresPower,
                 SwapUsedGb: SwapGb(swapUsed, swapTotal).Used,

@@ -23,7 +23,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     /// <summary>A list is used this long; a song it doesn't have reads the folder again after the shorter time.</summary>
     internal const long RereadMs = 5 * 60_000, RereadAfterMissMs = 20_000;
 
-    private sealed record Index(string Root, long At, Dictionary<string, string> ByName, Dictionary<string, List<string>> ByTitle, int Files);
+    private sealed record Index(string Root, long At, Dictionary<string, List<string>> ByName, Dictionary<string, List<string>> ByTitle, int Files);
 
     private readonly Func<long> _clock = clock ?? (() => Environment.TickCount64);
     private readonly Lock _gate = new();
@@ -55,23 +55,31 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
             var now = _clock();
             var fresh = _index is null || _index.Root != root || now - _index.At >= RereadMs;
             if (fresh) _index = Read(root);
-            var path = Match(_index!, song, artist);
-            if (path is null && !fresh && now - _index!.At >= RereadAfterMissMs) path = Match(_index = Read(root), song, artist);
-            return path is null ? null : Parse(Text(path));
+            var found = Words(_index!, song, artist);
+            if (found is null && !fresh && now - _index!.At >= RereadAfterMissMs) found = Words(_index = Read(root), song, artist);
+            return found;
         }
     }
 
-    private static string? Match(Index index, string song, string artist)
+    /// <summary>The words of the first file for the song that has any: one that is empty or can't be read gives way to the next.</summary>
+    private static LyricsResult? Words(Index index, string song, string artist) =>
+        Match(index, song, artist).Distinct().Take(20).Select(f => Parse(Text(index.Root, f))).FirstOrDefault(r => r is not null);
+
+    private static IEnumerable<string> Match(Index index, string song, string artist)
     {
         var artists = Artists(artist);
         foreach (var a in artists)
-            if (index.ByName.TryGetValue(a + "\n" + song, out var named)) return named;
-        if (!index.ByTitle.TryGetValue(song, out var titled)) return null;
+            if (index.ByName.TryGetValue(a + "\n" + song, out var named)) foreach (var f in named) yield return f;
+        if (!index.ByTitle.TryGetValue(song, out var titled)) yield break;
         // the name has the title alone, as in a music folder (Artist/Album/03 Title.lrc): the artist must be one of the
         // folders, or stand in the file ([ar:…]). A player that names no artist gets a file only when there is just one
-        if (artists.Count == 0) return titled.Count == 1 ? titled[0] : null;
-        return titled.FirstOrDefault(f => Folders(index.Root, f).Any(artists.Contains))
-            ?? titled.Take(20).FirstOrDefault(f => ArtistTag().Match(Text(f) ?? "") is { Success: true } m && Artists(m.Groups[1].Value).Intersect(artists).Any());
+        if (artists.Count == 0)
+        {
+            if (titled.Count == 1) yield return titled[0];
+            yield break;
+        }
+        foreach (var f in titled.Where(f => Folders(index.Root, f).Any(artists.Contains))) yield return f;
+        foreach (var f in titled.Take(20).Where(f => ArtistTag().Match(Text(index.Root, f) ?? "") is { Success: true } m && Artists(m.Groups[1].Value).Intersect(artists).Any())) yield return f;
     }
 
     private static IEnumerable<string> Folders(string root, string file) =>
@@ -79,7 +87,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
 
     private Index Read(string root)
     {
-        var byName = new Dictionary<string, string>(StringComparer.Ordinal);
+        var byName = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var byTitle = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var entries = 0;
         var found = new List<string>();
@@ -105,20 +113,22 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
             // a leading track number is dropped, and also kept: "50 Cent - …" is a name
             foreach (var n in new[] { name, TrackNumber().Replace(name, "") }.Distinct())
             {
-                if (Title(n) is { Length: > 0 } alone)
-                {
-                    if (!byTitle.TryGetValue(alone, out var list)) byTitle[alone] = list = [];
-                    if (!list.Contains(file)) list.Add(file);
-                }
+                if (Title(n) is { Length: > 0 } alone) Add(byTitle, alone, file);
                 for (var at = n.IndexOf(" - ", StringComparison.Ordinal); at > 0; at = n.IndexOf(" - ", at + 1, StringComparison.Ordinal))
                 {
                     var (left, right) = (n[..at], n[(at + 3)..]);
-                    foreach (var a in Artists(left)) if (Title(right) is { Length: > 0 } t) byName.TryAdd(a + "\n" + t, file);
-                    foreach (var a in Artists(right)) if (Title(left) is { Length: > 0 } t) byName.TryAdd(a + "\n" + t, file); // "Title - Artist"
+                    foreach (var a in Artists(left)) if (Title(right) is { Length: > 0 } t) Add(byName, a + "\n" + t, file);
+                    foreach (var a in Artists(right)) if (Title(left) is { Length: > 0 } t) Add(byName, a + "\n" + t, file); // "Title - Artist"
                 }
             }
         }
         return new(root, _clock(), byName, byTitle, found.Count);
+    }
+
+    private static void Add(Dictionary<string, List<string>> index, string key, string file)
+    {
+        if (!index.TryGetValue(key, out var list)) index[key] = list = [];
+        if (list.Count == 0 || list[^1] != file) list.Add(file); // a file's own names come one after the other
     }
 
     private static bool IsLyrics(ref FileSystemEntry e) =>
@@ -127,10 +137,16 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
         && ((e.Attributes & FileAttributes.ReparsePoint) == 0 || e.ToFileSystemInfo().LinkTarget is null);
 
     /// <summary>The file's text: UTF-8 or UTF-16 with a mark, plain UTF-8, else one byte a letter as old tools wrote it.</summary>
-    private static string? Text(string path)
+    private static string? Text(string root, string path)
     {
         try
         {
+            // looked at again now: since the folder was listed the file may have gone to the cloud, or it or a folder on
+            // its way may have become a link
+            var info = new FileInfo(path);
+            if (!info.Exists || PhotoFrame.CloudOnly(info.Attributes) || PhotoFrame.IsLink(info.Attributes, () => info.LinkTarget)) return null;
+            for (var d = info.Directory; d is not null && d.FullName.Length > root.Length; d = d.Parent)
+                if (PhotoFrame.IsLink(d.Attributes, () => d.LinkTarget)) return null;
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (file.Length > MaxBytes) return null; // it grew since the folder was listed
             var bytes = new byte[file.Length];
@@ -196,7 +212,9 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     internal static string Norm(string s)
     {
         var b = new StringBuilder(s.Length);
-        foreach (var c in s.Normalize(NormalizationForm.FormKD))
+        // half a character, from a player or a name that was cut: compared as it is, since it can't be normalized
+        try { s = s.Normalize(NormalizationForm.FormKD); } catch (ArgumentException) { }
+        foreach (var c in s)
         {
             if (char.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark || c is '\'' or '’') continue;
             if (char.IsLetterOrDigit(c) || char.IsSurrogate(c)) b.Append(char.ToLowerInvariant(c));
@@ -209,7 +227,7 @@ internal sealed partial class LyricsFiles(Func<long>? clock = null)
     [GeneratedRegex(@"\s*(?:,|;|/|&|\s(?:feat|ft|featuring|with|x)\.?\s)\s*", RegexOptions.IgnoreCase)] private static partial Regex MoreArtists();
     /// <summary>What a bracket or a last "- part" says when the recording is the same.</summary>
     [GeneratedRegex(@"\b(?:remaster(?:ed)?|explicit|bonus track|feat|ft|featuring)\b", RegexOptions.IgnoreCase)] private static partial Regex SameRecording();
-    [GeneratedRegex(@"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>\s?")] private static partial Regex WordStamp();
+    [GeneratedRegex(@"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")] private static partial Regex WordStamp();
     [GeneratedRegex(@"\[offset:\s*([+-]?\d{1,6})\s*\]", RegexOptions.IgnoreCase)] private static partial Regex OffsetTag();
     [GeneratedRegex(@"\[ar:\s*([^\]\r\n]+)\]", RegexOptions.IgnoreCase)] private static partial Regex ArtistTag();
     /// <summary>A line that is one tag, as [ar:…] or [length:…]; [00:12.00] is not one.</summary>

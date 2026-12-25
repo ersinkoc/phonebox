@@ -552,11 +552,14 @@ W.lyrics = {
       paint();
     };
     paint(); // nothing playing yet: the idle note until the first update brings a track
+    let files = cfg.lyrics?.files === true;
     return {
       update(kind) {
         // a setting that came after the widget was built (Reduced motion, the e-ink theme, Graphics: Safe) takes the look away: the list
         if (look !== 'list' && !stylesAllowed()) { look = 'list'; resetCover(); paint(); return; }
         const key = trackKey(media);
+        // a lyrics folder was chosen or removed in Settings: this song is asked again
+        if (files !== (cfg.lyrics?.files === true)) { files = !files; fetcher.reset(); if (key && key === track) { fetchFor(key); return; } }
         if (key !== track) {
           // the same song with a length or album that arrived late: the lyrics on screen stay (a new fetch would blank them for a moment)
           if (look !== 'list' && key && track && songKey(media) === songNow && sameRecording(media) && result?.status === 'ok') {

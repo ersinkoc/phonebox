@@ -68,7 +68,7 @@ public sealed class LyricsFilesTests : IDisposable
     [Fact]
     public void WordMarksGoAndTheFilesOwnOffsetIsApplied()
     {
-        var synced = LyricsFiles.Parse("[ti:Song]\r\n[offset:+500]\r\n[00:01.20]<00:01.20>One <00:01.60>two\r\n[01:00.00][01:10.5]again\r\n[00:00.10]start")!;
+        var synced = LyricsFiles.Parse("[ti:Song]\r\n[offset:+500]\r\n[00:01.20]<00:01.20>One <00:01.60>two<00:02.00>\r\n[01:00.00][01:10.5]again\r\n[00:00.10]start")!;
         Assert.Equal("[00:00.700]One two\n[00:59.500][01:10.000]again\n[00:00.000]start", synced.Synced);
         Assert.Equal("file", synced.Source);
         var plain = LyricsFiles.Parse("[ar:X]\nFirst\n\nSecond [chorus]\n")!;
@@ -76,6 +76,17 @@ public sealed class LyricsFilesTests : IDisposable
         Assert.Equal("First\n\nSecond [chorus]", plain.Plain);
         Assert.Null(LyricsFiles.Parse("[ti:Song]\n[00:01.00]\n"));
         Assert.Null(LyricsFiles.Parse("  "));
+    }
+
+    [Fact]
+    public void AFileWithoutWordsGivesWayToTheNext()
+    {
+        Put("A - Song.lrc", "[ti:Song]\n[00:01.00]");
+        Put("Album/01 A - Song.lrc", "[00:01.00]words");
+        Assert.Equal("[00:01.00]words", Words("Song", "A"));
+        // half a character at the cut, or from the player itself, is no error
+        Assert.Null(Words(new string('x', LyricsFiles.MaxNameLength - 1) + "🎵", "A"));
+        Assert.Null(Words("Song", "\ud83c"));
     }
 
     [Fact]
