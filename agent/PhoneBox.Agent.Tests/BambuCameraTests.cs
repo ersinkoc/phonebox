@@ -432,16 +432,22 @@ public sealed class BambuCameraTests : IDisposable
     [Fact]
     public async Task APrinterWithoutFfmpegIsToldSo()
     {
-        // The printer's own stream is tried too, and there is no printer: nothing is left to try. "No printer" is a port
-        // this test holds without listening, so the connection is refused for certain; the real port 6000 may have a
-        // program of the machine's own on it, which takes the connection and never answers, and this test's clock
-        // stands still, so nothing would end that wait.
-        using var noPrinter = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        noPrinter.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        var (camera, runs, _) = Make(Store(), ffmpeg: null, jpegPort: ((IPEndPoint)noPrinter.LocalEndPoint!).Port);
+        // The printer's own stream is tried too, and there is no printer: nothing is left to try. "No printer" is one that
+        // hangs up at once, so the stream ends for certain on every system. Not the real port 6000: a program of the
+        // machine's own may take the connection there and never answer. Nor a port bound without listening: macOS drops
+        // a connection to it without a word, and this test's clock stands still, so nothing would end that wait.
+        using var noPrinter = new TcpListener(IPAddress.Loopback, 0);
+        noPrinter.Start();
+        using var stop = new CancellationTokenSource();
+        var hangUp = Task.Run(async () =>
+        {
+            try { while (true) (await noPrinter.AcceptTcpClientAsync(stop.Token)).Dispose(); }
+            catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException) { }
+        });
+        var (camera, runs, _) = Make(Store(), ffmpeg: null, jpegPort: ((IPEndPoint)noPrinter.LocalEndpoint).Port);
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
-        // a refused connection takes Windows a second or two; the limit only keeps a hang from running for ever
+        // the limit only keeps a hang from running for ever
         var until = Environment.TickCount64 + 60_000;
         while (camera.Frame(null, "p/w", "X2D").State == "starting" && Environment.TickCount64 < until)
         {
@@ -449,6 +455,8 @@ public sealed class BambuCameraTests : IDisposable
             await Task.Delay(50);
         }
         var answer = camera.Frame(null, "p/w", "X2D");
+        stop.Cancel();
+        await hangUp;
         Assert.Equal((503, "no-ffmpeg"), (answer.Status, answer.State));
         Assert.Empty(runs);
     }
