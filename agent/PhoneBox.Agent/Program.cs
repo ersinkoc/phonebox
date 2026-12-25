@@ -1127,6 +1127,18 @@ app.MapPost("/api/camera/tab", async (string? id, HttpRequest req, CameraFeeds c
 // The browser-tab cameras, for a browser extension the user listed in the camera settings (local port only, like the pictures)
 app.MapGet("/api/camera/tabs", (HttpRequest req, CameraFeeds cameras) =>
     req.HttpContext.Connection.LocalPort != Port ? Results.NotFound() : Results.Json(cameras.TabSources()));
+// Settings › General › Cameras › a camera's row: the ONVIF cameras on the network, and one camera's streams. Only for the
+// settings page on this computer (not in Lan.AllowedOverLan either). The login in the body is used for that request and
+// kept nowhere.
+app.MapPost("/api/onvif/search", async (HttpRequest req, CancellationToken ct) =>
+    SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)
+        ? Results.Json(new { cameras = await Onvif.DiscoverAsync(ct) }) : Results.NotFound());
+app.MapPost("/api/onvif/streams", async (OnvifRequest body, HttpRequest req, CancellationToken ct) =>
+{
+    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) return Results.NotFound();
+    var (streams, error) = await Onvif.StreamsAsync(body, ct);
+    return Results.Json(new { streams, error });
+});
 app.MapPost("/api/feeds/open", (string? id, FeedMonitor feeds) =>
     feeds.Open(id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
