@@ -176,7 +176,7 @@ final class PanelBridge: @unchecked Sendable {
         guard let json = try? JSONSerialization.data(withJSONObject: value as Any) else { return }
         let text = String(data: json, encoding: .utf8) ?? "null"
         DispatchQueue.main.async {
-            webView.evaluateJavascript("window.__phoneboxBridgePush('\(method)', \(text));", nil)
+            webView.evaluateJavaScript("window.__phoneboxBridgePush('\(method)', \(text));")
         }
     }
 }
