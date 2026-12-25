@@ -8,7 +8,7 @@ namespace PhoneBox.Agent;
 public sealed record StockQuote(
     string Code, string Name, double Price, double PrevClose,
     double Change, double ChangePct, string Market, string Time, string? EnglishName = null,
-    string? NativeName = null);
+    string? NativeName = null, string? Currency = null);
 
 /// <summary>Live quotes for the Stocks widget. Yahoo Finance is the source for the codes it covers
 /// (US, KR, TW, HK); Tencent's qt.gtimg.cn answers the A-share markets and any code Yahoo fails for,
@@ -209,10 +209,11 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         if (prev <= 0) prev = ParseJsonD(meta, "previousClose");
         var name = meta.TryGetProperty("shortName", out var sn) && sn.ValueKind == JsonValueKind.String ? sn.GetString() : code;
         if (string.IsNullOrWhiteSpace(name)) name = code;
+        var currency = meta.TryGetProperty("currency", out var cur) && cur.ValueKind == JsonValueKind.String ? cur.GetString() : null;
         var pct = ParseJsonD(meta, "regularMarketChangePercent");
         if (pct == 0 && prev > 0) pct = (price - prev) / prev * 100;
         var market = code[..2] switch { "us" => "US", "kr" => "KR", "hk" => "HK", _ => "TW" };
-        return new StockQuote(code, name, price, prev, price - prev, pct, market, "");
+        return new StockQuote(code, name, price, prev, price - prev, pct, market, "", currency: currency);
     }
 
     /// <summary>Tencent's own name field for the codes it answers (Chinese for US/A-share/HK, English for KR):

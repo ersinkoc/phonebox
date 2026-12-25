@@ -803,6 +803,18 @@ W.stocks = {
     status.setAttribute('aria-live', 'polite');
     box.append(h('div', 'w-title', stockText('Stocks'), status), list);
     const price = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 8 });
+    // the feed carries the currency code with each Yahoo quote; ICU supplies the localized
+    // symbol for it, so the list shows US$/NT$/₩/HK$ without a symbol table of our own
+    const moneyFmt = new Map();
+    const money = (q) => {
+      if (!q.currency) return price.format(q.price);
+      let f = moneyFmt.get(q.currency);
+      if (!f) {
+        f = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: q.currency, minimumFractionDigits: 0, maximumFractionDigits: 8 });
+        moneyFmt.set(q.currency, f);
+      }
+      return f.format(q.price);
+    };
     let last = '';
     // The shared .fx-i grid fixes the name track at 3.6em, room for about two CJK characters plus
     // an ellipsis, so A-share names (上证指数, 深证成指) show truncated. --fx-name widens that one
@@ -869,15 +881,12 @@ W.stocks = {
             const col = quoteColor(q.changePct);
             const name = h('b', null, stockName(q));
             name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0';
-            const tag = h('span', null, g.tag);
-            tag.style.cssText = 'font-size:.78em;font-weight:600;opacity:.6;flex:none';
-            const cell = h('div', null, name, tag);
-            cell.style.cssText = 'display:flex;gap:6px;align-items:baseline;min-width:0;overflow:hidden';
             const pct = h('span', 'fx-p', quotePercent(q.changePct));
             pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';
             const tms = h('span', 'fx-t', q.time || '');
             tms.style.cssText = 'font-size:.8em;opacity:.65;white-space:nowrap';
-            const row = h('div', 'fx-i', cell, h('span', 'fx-v', price.format(q.price)), pct,
+            // no market tag on the row: the group header above it already says the market
+            const row = h('div', 'fx-i', name, h('span', 'fx-v', money(q)), pct,
               h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)), tms);
             row.style.color = col;
             row.classList.add('link');

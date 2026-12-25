@@ -1740,7 +1740,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Press Enter after the text": "文字後按 Enter",
       "Show a text field and keys": "顯示文字欄位和按鍵",
       "Prices with the 24-hour change and a 7-day trend (CoinGecko).": "價格與24小時變化和7天的趨勢 (CoinGecko)。",
-      "Processes": "過程",
+      "Processes": "程序",
       "Project launcher": "計畫發起器",
       "Provider": "提供者",
       "Providers": "提供者",
