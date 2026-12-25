@@ -2845,10 +2845,10 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 .pl-i.link, .ag-row.link, .ag-big-t.link, .fx-i.link, .sc-tile.link { cursor: pointer; }
 .pl-i.link:active, .ag-row.link:active, .ag-big-t.link:active, .fx-i.link:active, .sc-tile.link:active { background: rgba(255, 255, 255, .06); }
 /* the stocks widget gets the news feeds' inset, so its title clears the card edge on the phone */
-.w-stocks { padding: 9px 12px; }
+.w-stocks { padding: 9px 0; }
 /* stock rows boxed like the news rows */
 .w-stocks .fx-list { gap: 5px; }
-.w-stocks .fx-i { background: rgba(255, 255, 255, .035); border-radius: 8px; padding: 6px 9px; }
+.w-stocks .fx-i { background: rgba(255, 255, 255, .035); border-radius: 8px; padding: 6px 0; }
 
 /* ---------- image ---------- */
 .w-image { background: #000; }
