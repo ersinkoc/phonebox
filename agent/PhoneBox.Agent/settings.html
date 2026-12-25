@@ -7279,11 +7279,15 @@ function renderMediaApps() {
 }
 function loadMediaApps() {
   fetch('/api/media/apps').then((r) => r.ok ? r.json() : null).then((d) => {
-    mediaAppsSeen = (Array.isArray(d?.apps) ? d.apps : []).filter((p) => p && typeof p.key === 'string' && p.key.trim())
+    const seen = (Array.isArray(d?.apps) ? d.apps : []).filter((p) => p && typeof p.key === 'string' && p.key.trim())
       .map((p) => ({ key: p.key.trim(), name: typeof p.name === 'string' ? p.name.trim() : '' }));
+    if (JSON.stringify(seen) === JSON.stringify(mediaAppsSeen)) return; // drawn again only when it changed: a box keeps its focus
+    mediaAppsSeen = seen;
     renderMediaApps();
   }).catch(() => {});
 }
+// an app started while the choice is open shows up in it: asked again every few seconds while the list is on screen
+setInterval(() => { if (!document.hidden && $('mediaAppsChoose').offsetParent !== null) loadMediaApps(); }, 5000);
 $('mediaAppsMode').onchange = (e) => {
   mediaAppsCfg().mode = e.target.value;
   if (e.target.value !== 'all') loadMediaApps(); // the apps playing now, as the choice opens

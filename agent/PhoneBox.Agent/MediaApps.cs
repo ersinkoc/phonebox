@@ -42,10 +42,16 @@ internal static class MediaApps
         c is { Apps.Count: > 0 } && c.Mode is MediaAppsConfig.Only or MediaAppsConfig.Except;
 
     /// <summary>Whether an app counts for Now playing, by its key and the name shown for it.</summary>
-    internal static bool Counts(MediaAppsConfig? c, string? key, string? name = null)
+    internal static bool Counts(MediaAppsConfig? c, string? key, string? name = null) => Counts(c, [key, name]);
+
+    /// <summary>
+    /// Whether an app counts, by every name it goes by (a key, an instance, the name shown): it is listed when any of them
+    /// is, a key also by its base (<see cref="BaseKey"/>), and only then is "only" or "except" applied, once.
+    /// </summary>
+    internal static bool Counts(MediaAppsConfig? c, IReadOnlyList<string?> aliases)
     {
         if (!Filters(c)) return true;
-        var listed = c!.Apps.Any(a => Same(a, key) || Same(a, name) || Same(a, BaseKey(key)));
+        var listed = c!.Apps.Any(a => aliases.Any(n => Same(a, n) || Same(a, BaseKey(n))));
         return c.Mode == MediaAppsConfig.Only ? listed : !listed;
     }
 

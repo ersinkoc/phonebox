@@ -91,6 +91,18 @@ public sealed class MediaAppsTests : IDisposable
         Assert.False(none);
     }
 
+    [Fact]
+    public void AnInstanceListedByItselfIsLeftOut_ButNotTheAppsOtherWindows()
+    {
+        var lines = "firefox.instance_1_23\tPlaying\tVideo\tC\tD\t2000\t300000000\t\tfirefox\t\n"
+            + "firefox.instance_4_56\tPlaying\tOther\tE\tF\t3000\t300000000\t\tfirefox\t";
+        var kept = MediaMonitor.KeepCounted(lines, Apps("except", "firefox.instance_1_23"), out var leftOut);
+        Assert.True(leftOut);
+        Assert.Equal("firefox.instance_4_56", MediaMonitor.PickPlayer(kept, null)![0]);
+        // listed by the app's name, every window of it is left out
+        Assert.Null(MediaMonitor.PickPlayer(MediaMonitor.KeepCounted(lines, Apps("except", "firefox"), out _), null));
+    }
+
     private ConfigStore Store(string json)
     {
         var path = Path.Combine(_dir, "config.json");

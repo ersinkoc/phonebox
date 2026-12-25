@@ -760,7 +760,9 @@
     const shownAudio = { ...deckAudio, devices: deckAudio.devices.map(d => (d.direction === 'output' && hidden.includes(d.id) ? { ...d, hidden: true } : d)) };
     // Settings › Now playing (#1826): a player that doesn't count is marked, so a remote with no player chosen passes it by
     const apps = c.mediaApps?.mode === 'only' || c.mediaApps?.mode === 'except' ? (c.mediaApps.apps || []).map((a) => String(a).toLowerCase()) : [];
-    const counts = (p) => !apps.length || (c.mediaApps.mode === 'only') === (apps.includes(p.id.toLowerCase()) || apps.includes(p.name.toLowerCase()));
+    // by the deck's id and name, and by the key the demo's /api/media/apps offers for the same player
+    const offered = { spotify: 'spotify.exe', browser: 'chrome' };
+    const counts = (p) => !apps.length || (c.mediaApps.mode === 'only') === [p.id, p.name, offered[p.id]].some((n) => n && apps.includes(n.toLowerCase()));
     const shownMedia = deck.media.map((p) => ({ ...p, counts: counts(p) }));
     return { ...deck, media: shownMedia, platform, audio: shownAudio, canRouteApplications, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
       // ControlDeck.Describe / DescribeShortcut: ids, labels and kinds only

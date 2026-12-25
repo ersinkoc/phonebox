@@ -513,7 +513,7 @@ test('a remote with no player chosen follows only the apps that count for Now pl
     await page.goto('/panel/style.css');
     await page.evaluate((options) => {
       localStorage.clear();
-      localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], mediaApps: { mode: 'except', apps: ['Spotify'] },
+      localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], mediaApps: { mode: 'except', apps: ['Spotify.exe'] },
         pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type: 'media-remote', x: 0, y: 0, w: 12, h: 6, options }] }] }));
     }, options);
     await page.goto('/panel/');

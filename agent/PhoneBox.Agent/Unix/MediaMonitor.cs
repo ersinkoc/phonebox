@@ -258,7 +258,9 @@ public sealed class MediaMonitor : BackgroundService
             if (snap is not null && (OperatingSystem.IsMacOS() || ReadPlatform is not null))
             {
                 var key = _macKey.Length > 0 ? _macKey : snap.SourceId ?? "";
-                if (OperatingSystem.IsMacOS()) _macSeen = (key.Length > 0 ? key : snap.App, snap.App);
+                // offered by the name the Mac shows: the AppleScript reading, when Now Playing has none, knows the app by
+                // that name only (no bundle id), so a choice by name holds for both readings
+                if (OperatingSystem.IsMacOS()) _macSeen = (snap.App, snap.App);
                 if (!MediaApps.Counts(_config?.Get().MediaApps, key, snap.App)) { snap = null; art = ""; leftOut = true; }
             }
             _leftOut = leftOut;
@@ -331,7 +333,9 @@ public sealed class MediaMonitor : BackgroundService
         // every player, not playerctl's default one: without playerctld that is simply the first on the bus, so a paused
         // browser tab hid the music playing in another player, and play/pause went to the tab
         var result = Sh.RunKeepingResult("playerctl", PlayerctlReadArgs("--all-players", "metadata", "--format", PlayerctlFormat));
-        if (result is null) { _readFailed = true; return (null, ""); }
+        // a reading that failed leaves the last one's answer about ignored players as it was: play/pause must not reach
+        // playerctl's default player, which may be one of them
+        if (result is null) { _readFailed = true; _linuxLeftOut = _leftOut; return (null, ""); }
         // keep whatever the exit code: playerctl prints the players it could read, then exits 1 when another one fails (a
         // player dropping off the bus, a hung tab); only complete lines count (PickPlayer)
         _readFailed = IsPlayerctlCrashExit(result.ExitCode);
@@ -350,7 +354,8 @@ public sealed class MediaMonitor : BackgroundService
         var (statusLines, ignoredPlayers) = IgnoredPlayerStatuses();
         return (new MediaSnapshot(PlayerApp(f[8]), f[2], f[3], f[4], f[1] == "Playing", Us(f[5]), lengthMs, 0, lengthMs > 0)
         {
-            SourceId = LinuxSourceId(f, lines, statusLines, ignoredPlayers, ProcessComm),
+            // which browser it is comes from every player's lines, the ignored ones too
+            SourceId = LinuxSourceId(f, result.Output, statusLines, ignoredPlayers, ProcessComm),
         }, f[7]);
     }
 
@@ -563,8 +568,8 @@ public sealed class MediaMonitor : BackgroundService
         foreach (var line in lines.Split('\n'))
         {
             var f = line.TrimEnd('\r').Split('\t');
-            // a player counts by its name or its instance (firefox.instance_1_23 counts as firefox)
-            if (f.Length >= 9 && !MediaApps.Counts(apps, f[8], PlayerApp(f[8])) && !MediaApps.Counts(apps, f[0], PlayerApp(f[8])))
+            // a player is listed by its instance, its name or the name shown (firefox.instance_1_23 also by firefox)
+            if (f.Length >= 9 && !MediaApps.Counts(apps, [f[0], f[8], PlayerApp(f[8])]))
             {
                 leftOut = true;
                 continue;

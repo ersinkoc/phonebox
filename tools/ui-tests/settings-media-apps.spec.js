@@ -41,6 +41,18 @@ test('"only" with nothing checked says every app counts, and an app can be added
   await expect(page.locator('#mediaAppsList input[type=checkbox]')).toHaveCount(3);
 });
 
+test('an app started while the choice is open shows up in it', async ({ page }) => {
+  await openCard(page, { mode: 'except', apps: [] });
+  await expect(page.locator('#mediaAppsList input[type=checkbox]')).toHaveCount(2);
+  await page.evaluate(() => {
+    const fetch = window.fetch;
+    window.fetch = (url, init) => String(url).endsWith('/api/media/apps')
+      ? Promise.resolve(new Response(JSON.stringify({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }, { key: 'vlc', name: 'VLC' }] }), { headers: { 'Content-Type': 'application/json' } }))
+      : fetch(url, init);
+  });
+  await expect(page.locator('#mediaAppsList input[type=checkbox]')).toHaveCount(3, { timeout: 10_000 });
+});
+
 test('the list stops at 40 apps', async ({ page }) => {
   await openCard(page, { mode: 'except', apps: Array.from({ length: 40 }, (_, i) => `app${i}`) });
   await expect(page.locator('#mediaAppsFull')).toBeVisible();
