@@ -820,7 +820,22 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
    150px and the volume row 68px plus the slider: a narrow widget drops the number first and keeps a 32px slider (#858). */
 @container (max-width: 250px) { .w-media .vol-val { display: none; } }
 @container (max-width: 224px) { .w-media .vol { display: none; } }
+/* Button size (an option of the widget, #1826): as big as it says where the card has the room, never under the normal size.
+   The volume row goes earlier then, by the same count as above. */
+.w-media.media-btn-large { --mb: max(44px, min(60px, 22cqw, 36cqh)); --mbp: max(50px, min(74px, 27cqw, 45cqh)); }
+.w-media.media-btn-xlarge { --mb: max(44px, min(78px, 27cqw, 42cqh)); --mbp: max(50px, min(98px, 34cqw, 54cqh)); }
+@container (max-width: 300px) { .w-media.media-btn-large .vol-val { display: none; } }
+@container (max-width: 275px) { .w-media.media-btn-large .vol { display: none; } }
+@container (max-width: 360px) { .w-media.media-btn-xlarge .vol-val { display: none; } }
+@container (max-width: 335px) { .w-media.media-btn-xlarge .vol { display: none; } }
+.w-media.media-btn-none [data-media=prev], .w-media.media-btn-none [data-media=playpause], .w-media.media-btn-none [data-media=next] { display: none; }
 @container (min-height: 230px) and (min-width: 420px) { .w-media .ic.play { width: 62px; height: 62px; } .w-media .ic { width: 52px; height: 52px; } }
+.w-media.media-btn-large [data-media=prev], .w-media.media-btn-large [data-media=next],
+.w-media.media-btn-xlarge [data-media=prev], .w-media.media-btn-xlarge [data-media=next] { width: var(--mb); height: var(--mb); }
+.w-media.media-btn-large [data-media=playpause], .w-media.media-btn-xlarge [data-media=playpause] { width: var(--mbp); height: var(--mbp); }
+.w-media.media-btn-large [data-media] svg, .w-media.media-btn-xlarge [data-media] svg { width: 54%; height: 54%; }
+.w-media.media-btn-large .m-skip { font-size: 14px; padding: 7px 12px; }
+.w-media.media-btn-xlarge .m-skip { font-size: 17px; padding: 9px 14px; }
 
 /* Preserve physical transport order and isolate measurements from surrounding RTL labels. */
 [dir="rtl"] .m-controls,
