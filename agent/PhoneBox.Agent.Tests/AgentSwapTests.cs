@@ -217,8 +217,9 @@ public sealed class AgentSwapTests : IDisposable
         var restored = UpdateService.RemoveOldCopies(Install);
         Assert.Equal([Path.Combine(Install, "gone.dll")], restored);
         Assert.Equal("old gone", Read("gone.dll"));                       // the old copy, like the rest of the folder
-        // a.dll and gone.dll are there now: all their copies go. added.dll was never in the old install: its copy stays.
-        Assert.Equal(["added.dll.new.old"], Directory.EnumerateFiles(Install, "*.old").Select(Path.GetFileName).Order().ToArray());
+        // a.dll and gone.dll are there now: all their copies go. added.dll was never in the old install: not put back, and gone.
+        Assert.Empty(Directory.EnumerateFiles(Install, "*.old"));
+        Assert.False(File.Exists(Path.Combine(Install, "added.dll")));
     }
 
     [Fact]

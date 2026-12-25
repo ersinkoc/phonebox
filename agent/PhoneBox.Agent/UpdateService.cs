@@ -876,7 +876,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// moved out again), [file].copy.old (a copy back cut short). A file that a rollback could not put back is missing:
     /// its old copy is moved back into its place first, since the rest of the folder was put back to the old version too.
     /// Once a file is there, all its copies go. A file that is still missing keeps them: they are its only good copies. A
-    /// half copy always goes. A new file the old install never had ([file].new.old alone) is not put back.
+    /// half copy always goes. A new file the old install never had ([file].new.old alone) is not put back, and goes.
     /// </summary>
     /// <returns>The files put back.</returns>
     internal static IReadOnlyList<string> RemoveOldCopies(string dir)
@@ -896,8 +896,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             foreach (var old in missing.OrderBy(c => c.Path, StringComparer.Ordinal))
                 try { File.Move(old.Path, missing.Key); restored.Add(missing.Key); break; }
                 catch { } // held: the next one, or the next start
+        // a new file the old install never had (its .new.old, and no old copy of it) is not needed by the folder either
+        var withOld = copies.Where(c => c.Of.Kind == "").Select(c => c.Of.File).ToHashSet();
         foreach (var (path, of) in copies)
-            if (of.Kind == ".copy" || File.Exists(of.File))
+            if (of.Kind == ".copy" || File.Exists(of.File) || (of.Kind == ".new" && !withOld.Contains(of.File)))
                 try { File.Delete(path); } catch { }
         return restored;
     }
