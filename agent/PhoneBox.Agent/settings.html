@@ -7258,9 +7258,14 @@ function mediaAppsCfg() {
   cfg.mediaApps.apps ??= [];
   return cfg.mediaApps;
 }
+/** The mode as the agent reads it: trimmed, any case; anything else is "all". */
+function mediaAppsMode(m) {
+  const mode = String(m?.mode ?? '').trim().toLowerCase();
+  return ['only', 'except'].includes(mode) ? mode : 'all';
+}
 function renderMediaApps() {
   const m = mediaAppsCfg();
-  const mode = ['only', 'except'].includes(m.mode) ? m.mode : 'all';
+  const mode = mediaAppsMode(m);
   $('mediaAppsMode').value = mode;
   $('mediaAppsChoose').hidden = mode === 'all';
   // the apps running now, then the chosen ones that aren't: each a box, checked while it is listed
@@ -7306,7 +7311,8 @@ $('mediaAppsName').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefaul
 function mediaAppsLine() {
   const m = mediaAppsCfg();
   const n = m.apps.length;
-  const sum = m.mode === 'only' && n ? t('s.mediaApps.sumOnly', { n }) : m.mode === 'except' && n ? t('s.mediaApps.sumExcept', { n }) : t('s.mediaApps.sumAll');
+  const mode = mediaAppsMode(m);
+  const sum = mode === 'only' && n ? t('s.mediaApps.sumOnly', { n }) : mode === 'except' && n ? t('s.mediaApps.sumExcept', { n }) : t('s.mediaApps.sumAll');
   return h('p', { class: 'hint', style: { margin: '4px 0 0' } }, t('s.mediaApps.widgetLine', { apps: sum }), ' ',
     h('a', { href: '#s/data/mediaArtwork', onclick: (e) => {
       e.preventDefault();

@@ -53,6 +53,12 @@ test('an app started while the choice is open shows up in it', async ({ page }) 
   await expect(page.locator('#mediaAppsList input[type=checkbox]')).toHaveCount(3, { timeout: 10_000 });
 });
 
+test('a mode written in another case is read as the agent reads it', async ({ page }) => {
+  await openCard(page, { mode: ' ONLY ', apps: ['VLC'] });
+  await expect(page.locator('#mediaAppsMode')).toHaveValue('only');
+  await expect(page.locator('#mediaAppsChoose')).toBeVisible();
+});
+
 test('the list stops at 40 apps', async ({ page }) => {
   await openCard(page, { mode: 'except', apps: Array.from({ length: 40 }, (_, i) => `app${i}`) });
   await expect(page.locator('#mediaAppsFull')).toBeVisible();

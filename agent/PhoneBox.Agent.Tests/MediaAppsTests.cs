@@ -155,6 +155,40 @@ public sealed class MediaAppsTests : IDisposable
     }
 
     [Fact]
+    public async Task APlayerOnScreenThatTheChoiceNowLeavesOut_GoesAlsoWhenTheReadingFails()
+    {
+        var cfg = Store("""{"mediaApps":{"mode":"all","apps":[]}}""");
+        using var polled = new SemaphoreSlim(0);
+        var fail = false;
+        MediaMonitor? monitor = null;
+        monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, cfg)
+        {
+            ActivePollInterval = TimeSpan.FromMilliseconds(100),
+            IdlePollInterval = TimeSpan.FromMilliseconds(100),
+            ReadPlatform = () =>
+            {
+                polled.Release();
+                if (Volatile.Read(ref fail)) { monitor!.ReadFailed = true; return (null, ""); } // playerctl's crash exit
+                return (new MediaSnapshot("Spotify", "Track", "Artist", "Album", true, 10_000, 120_000, 0, true), "");
+            },
+        };
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await Until(() => monitor.Peek()?.App == "Spotify"));
+            // a failed reading keeps a player that still counts on screen...
+            Volatile.Write(ref fail, true);
+            while (polled.CurrentCount > 0) polled.Wait(0);
+            for (var i = 0; i < 3; i++) Assert.True(await polled.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal("Spotify", monitor.Peek()?.App);
+            // ...but not one the choice now leaves out
+            Assert.Null(cfg.Save("""{"mediaApps":{"mode":"except","apps":["Spotify"]}}"""));
+            Assert.True(await Until(() => monitor.Peek() is null));
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
     public async Task OnTheMac_AnAppListedByItsBundleIdIsLeftOut()
     {
         // the Now Playing reading (the helper's stream and the one-off read alike go through ReadMacSystemMedia) keeps the

@@ -85,11 +85,19 @@ public sealed class MediaMonitor : BackgroundService
     private string _macSource = "";
     // which apps count (Settings › Now playing, #1826): the Now Playing app's bundle id on macOS, as its key
     private string _macKey = "";
+    // the Mac app itself (Chrome), also while a YouTube tab's reading names the track's source (YouTube) as its app
+    private string _macAppName = "";
     private (string Key, string Name)? _macSeen; // the last app the Mac's Now Playing named, for Settings to offer
     // the last reading found only players that don't count: play/pause then sends nothing (the system would pick one of them)
     private volatile bool _leftOut, _linuxLeftOut;
     /// <summary>The last reading found players, but none that counts: a control then asks none of them.</summary>
     internal bool OnlyIgnoredPlay => _shown is null && _leftOut;
+    /// <summary>For tests: the reading that is under way failed, as playerctl's crash exit makes it.</summary>
+    internal bool ReadFailed { set => _readFailed = value; }
+
+    /// <summary>The player on screen still counts (or none is): by its instance, its key or its name.</summary>
+    private bool ShownCounts() =>
+        _shown is not { } shown || MediaApps.Counts(_config?.Get().MediaApps, [shown.Player, shown.Snap.SourceId, shown.Snap.App]);
     private DateTimeOffset _macSourceAt;
 
     // Every reading starts nowplaying-cli or playerctl (and osascript when nothing is in Now Playing), and on macOS .NET
@@ -250,6 +258,7 @@ public sealed class MediaMonitor : BackgroundService
         {
             _linuxLeftOut = false;
             _macKey = "";
+            _macAppName = "";
             var (snap, art) = ReadPlatform is not null
                 ? ReadPlatform()
                 : OperatingSystem.IsMacOS() ? await ReadMac(ct) : ReadLinux();
@@ -258,10 +267,12 @@ public sealed class MediaMonitor : BackgroundService
             if (snap is not null && (OperatingSystem.IsMacOS() || ReadPlatform is not null))
             {
                 var key = _macKey.Length > 0 ? _macKey : snap.SourceId ?? "";
+                // the app's own name, not the source a YouTube tab is labelled with: every tab of a browser is one app
+                var appName = _macAppName.Length > 0 ? _macAppName : snap.App;
                 // offered by the name the Mac shows: the AppleScript reading, when Now Playing has none, knows the app by
                 // that name only (no bundle id), so a choice by name holds for both readings
-                if (OperatingSystem.IsMacOS()) _macSeen = (snap.App, snap.App);
-                if (!MediaApps.Counts(_config?.Get().MediaApps, key, snap.App)) { snap = null; art = ""; leftOut = true; }
+                if (OperatingSystem.IsMacOS()) _macSeen = (appName, appName);
+                if (!MediaApps.Counts(_config?.Get().MediaApps, [key, appName, snap.App])) { snap = null; art = ""; leftOut = true; }
             }
             _leftOut = leftOut;
             // when the position was computed: for the now-playing info that is inside ReadMacSystemMedia, before the artwork is
@@ -271,7 +282,8 @@ public sealed class MediaMonitor : BackgroundService
             // new player's artwork is still loading)
             if (snap is null)
             {
-                if (!_readFailed) { _shown = null; Art = null; _macArtKey = ""; _macArtEncoded = ""; _macPositionKey = ""; _artUrl = ""; _artRetryAt = 0; _artBackoff = 0; }
+                // a reading that failed keeps the player on screen, unless the choice now leaves that player out
+                if (!_readFailed || !ShownCounts()) { _shown = null; Art = null; _macArtKey = ""; _macArtEncoded = ""; _macPositionKey = ""; _artUrl = ""; _artRetryAt = 0; _artBackoff = 0; }
                 return;
             }
             if (_macSystemMedia)
@@ -829,6 +841,7 @@ public sealed class MediaMonitor : BackgroundService
                 _macSourceAt = DateTimeOffset.UtcNow;
                 _macSource = ReadYouTubeSource(bundle, title);
             }
+            _macAppName = app; // before a YouTube tab's source takes its place below
             if (_macSource.Length > 0) app = _macSource;
 
             var duration = Math.Max(0, Num("Duration", "duration"));
@@ -1466,14 +1479,17 @@ public sealed class MediaMonitor : BackgroundService
     public async Task<bool> Control(string action, long? ms)
     {
         await RefreshIfIdle(); // which player to ask comes from the last reading
-        if (OnlyIgnoredPlay) return false; // only apps that don't count play: none of them is asked
+        // one look at the player on screen, for the check and the command alike: a reading in between must not turn the
+        // command into one for playerctl's default player, which may be one that doesn't count
+        var shown = _shown;
+        if (shown is null && _leftOut) return false; // only apps that don't count play: none of them is asked
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
             if (_macSystemMedia) ok = await ControlMacSystemMedia(action, ms);
             else
             {
-                var app = _snap?.App ?? "Spotify";
+                var app = shown?.Snap.App ?? "Spotify";
                 var cmd = action switch
                 {
                     "playpause" => "playpause",
@@ -1495,7 +1511,7 @@ public sealed class MediaMonitor : BackgroundService
                 "seek" when ms is { } m => ["position", (m / 1000.0).ToString(CultureInfo.InvariantCulture)],
                 _ => null,
             };
-            ok = args is not null && Sh.Run("playerctl", PlayerctlArgs(_shown?.Player, args)) is not null;
+            ok = args is not null && Sh.Run("playerctl", PlayerctlArgs(shown?.Player, args)) is not null;
         }
         // after a seek the position is no longer where the last check put it: the poll below asks the player again
         if (action == "seek") ForgetPlayerPosition();
