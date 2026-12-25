@@ -1955,6 +1955,14 @@ codex</pre>
         <p class="hint" style="margin:0 0 8px" data-i18n="s.conn.usbReconnectHint">For a phone that stays plugged in. A computer that is still starting can look like a wall charger to the phone, which then only charges until the cable is plugged in again. A small script on the phone (Android 9 or later) makes it look again, for about 5 minutes. The agent starts it whenever the phone connects over USB; it ends when the phone restarts or you turn this off. Tried on one phone so far (Pixel 6).</p>
         <div class="opt-section" data-i18n="s.conn.wifiAdb">Wi-Fi ADB</div>
         <p class="hint" style="margin:0 0 10px" data-i18n="s.conn.wifiAdbHint">Android 11 or later, on the same network as this computer: open Developer options › Wireless debugging and tap “Pair device with pairing code”. Enter the IP address, port and code it shows, then connect with the IP address and port on the Wireless debugging screen itself (another port). A connected phone is an ADB device like one on USB: choose it under “Phone to use”, and Updates installs the app over Wi-Fi.</p>
+        <div class="field" id="wifiAdbQr">
+          <div class="row" style="gap:10px"><button class="btn sm" type="button" id="wifiAdbQrShow" data-i18n="s.conn.qrShow">Pair with a QR code</button>
+            <button class="btn sm" type="button" id="wifiAdbQrHide" hidden data-i18n="s.conn.qrHide">Hide the code</button>
+            <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wifiAdbQrRemember"> <span data-i18n="s.conn.wifiRemember">Remember this phone</span></label></div>
+          <img id="wifiAdbQrCode" hidden width="220" height="220" alt="QR" style="margin-top:8px;border-radius:8px;background:#fff">
+          <p class="hint" id="wifiAdbQrHint" hidden data-i18n="s.conn.qrHint">On the phone, open Developer options › Wireless debugging › Pair device with QR code and point the camera at this code.</p>
+          <p class="hint" id="wifiAdbQrStatus" role="status" aria-live="polite"></p>
+        </div>
         <div class="grid2" id="wifiAdb">
           <div class="field">
             <label for="wifiAdbPairAddress" data-i18n="s.conn.wifiPairAddress">Pairing IP address and port</label>
@@ -5797,7 +5805,7 @@ $('installApp').onclick = async () => {
 };
 // Settings › Phone connection › Wi-Fi ADB (#1213): pair with Wireless debugging, or connect adb to it. The agent answers
 // with a kind of error, never adb's own text; the fields stay disabled until it answers (it runs one adb at a time).
-const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed', 'identityMismatch', 'saveFailed'];
+const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed', 'identityMismatch', 'saveFailed', 'qrNoPort'];
 async function wifiAdb(pair) {
   const controls = [...$('wifiAdb').querySelectorAll('input, button')];
   if (controls.some((c) => c.disabled)) return;
@@ -5828,6 +5836,58 @@ async function wifiAdb(pair) {
     status.textContent = t('s.phoneMic.setupFailed'); // "Could not reach the agent."
   } finally {
     controls.forEach((c) => { c.disabled = false; });
+  }
+}
+// Pairing by QR code (#2317): the agent makes the code and looks for the phone that scanned it while this page asks how it
+// goes, once a second. The code's password is only in the picture.
+let wifiAdbQrId = null; // the code on screen; another one, or none, ends the asking
+function wifiAdbQrEnd(text) {
+  wifiAdbQrId = null;
+  $('wifiAdbQrCode').hidden = $('wifiAdbQrHint').hidden = $('wifiAdbQrHide').hidden = true;
+  $('wifiAdbQrCode').removeAttribute('src');
+  $('wifiAdbQrStatus').textContent = text;
+}
+async function wifiAdbQr() {
+  const button = $('wifiAdbQrShow');
+  button.disabled = true;
+  let shown;
+  try {
+    const r = await fetch('/api/adb/wifi/qr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remember: $('wifiAdbQrRemember').checked }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { wifiAdbQrEnd(t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(j.errorKind) ? j.errorKind : 'pairFailed'))); return; }
+    shown = j;
+  } catch { wifiAdbQrEnd(t('s.phoneMic.setupFailed')); return; } finally { button.disabled = false; }
+  const id = wifiAdbQrId = shown.id;
+  // through an <img>, so the picture cannot run anything
+  $('wifiAdbQrCode').src = 'data:image/svg+xml;utf8,' + encodeURIComponent(shown.svg);
+  $('wifiAdbQrCode').hidden = $('wifiAdbQrHint').hidden = $('wifiAdbQrHide').hidden = false;
+  $('wifiAdbQrStatus').textContent = t('s.conn.qrWaiting', { n: shown.seconds });
+  let missed = 0;
+  while (wifiAdbQrId === id) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (wifiAdbQrId !== id) return;
+    let s = null;
+    try {
+      const r = await fetch('/api/adb/wifi/qr?id=' + encodeURIComponent(id));
+      if (r.ok) s = await r.json();
+      else if (r.status === 404) s = { state: 'expired' }; // another page shows a newer one, or the agent restarted
+    } catch { }
+    if (wifiAdbQrId !== id) return;
+    if (!s) { if (++missed >= 8) wifiAdbQrEnd(t('s.phoneMic.setupFailed')); continue; }
+    missed = 0;
+    if (s.state === 'waiting') {
+      const slow = shown.seconds - s.secondsLeft >= 45;
+      $('wifiAdbQrStatus').textContent = t('s.conn.qrWaiting', { n: s.secondsLeft }) + (slow ? ' ' + t('s.conn.qrSlow') : '');
+    } else if (s.state === 'connecting') {
+      $('wifiAdbQrCode').hidden = $('wifiAdbQrHint').hidden = true;
+      $('wifiAdbQrStatus').textContent = t('s.conn.qrConnecting');
+    } else if (s.state === 'done') {
+      wifiAdbQrEnd(t(s.remembered ? 's.conn.wifiConnected' : 's.conn.wifiConnectedOnly'));
+      setTimeout(loadInfo, 2500);
+    } else if (s.state === 'failed') {
+      wifiAdbQrEnd(t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(s.errorKind) ? s.errorKind : 'pairFailed')));
+      setTimeout(loadInfo, 2500);
+    } else wifiAdbQrEnd(t('s.conn.qrExpired') + ' ' + t('s.conn.qrSlow'));
   }
 }
 // The remembered phones and how their automatic reconnect is doing (from /api/info). Each row: name, status, how it is
@@ -5883,6 +5943,12 @@ function renderWifiAdbPhones(info) {
 }
 $('wifiAdbPair').onclick = () => wifiAdb(true);
 $('wifiAdbConnect').onclick = () => wifiAdb(false);
+$('wifiAdbQrShow').onclick = () => wifiAdbQr();
+$('wifiAdbQrHide').onclick = () => {
+  const id = wifiAdbQrId;
+  wifiAdbQrEnd('');
+  if (id) fetch('/api/adb/wifi/qr/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => { });
+};
 for (const [id, pair] of [['wifiAdbPairAddress', true], ['wifiAdbCode', true], ['wifiAdbAddress', false]])
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); wifiAdb(pair); } });
 // Photo frame: show the fields of the chosen source; the Immich album list is only fetched on request

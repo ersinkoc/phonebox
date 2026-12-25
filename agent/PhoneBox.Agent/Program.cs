@@ -212,6 +212,7 @@ AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
 AddMonitor<ClipboardHistory>(builder.Services);
 builder.Services.AddSingleton<AdbAutoConnect>();
+builder.Services.AddSingleton<WifiAdbQr>();
 // which phones on the USB cable the agent may set up (Settings › Phone connection › Trust)
 builder.Services.AddSingleton<UsbTrust>();
 AddMonitor<AdbReverse>(builder.Services);
