@@ -982,6 +982,7 @@ W.stat = {
         setText(unit, u);
         if (o.metric === 'swap') setText(lbl, load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`);
         else if (['disk', 'diskread', 'diskwrite'].includes(o.metric)) { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
+        else if (o.metric === 'sensor') setText(lbl, m.title(s) || tp(m.label)); // the sensor's own name says it all
         let line = m.sub?.(s);
         if (cpuTile) {
           const name = cpuModel(s.pc?.cpuName);
@@ -1037,6 +1038,7 @@ W.gauge = {
         const [v, u] = metricText(m, s);
         if (pct.pbText !== v + '|' + u) { pct.pbText = v + '|' + u; pct.replaceChildren(v, h('small', null, u)); }
         if (o.metric === 'disk') { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
+        else if (o.metric === 'sensor') setText(lbl, m.title(s) || tp(m.label));
         setBdi(sub, m.sub?.(s) || '');
       },
     };
@@ -1083,7 +1085,7 @@ W.chart = {
           main.replaceChildren(...keys.map((k, i) => {
             const mm = metrics[k];
             const [v, u] = metricText(mm, s);
-            const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : metricLabel(mm) + ' '), h('b', null, v + ' ' + u));
+            const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : (k === 'sensor' && mm.title(s) || metricLabel(mm)) + ' '), h('b', null, v + ' ' + u));
             if (white) {
               const dash = whiteChartDash(i);
               const ns = 'http://www.w3.org/2000/svg';

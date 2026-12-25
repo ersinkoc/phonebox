@@ -1144,6 +1144,9 @@ app.MapPost("/api/ha/toggle/{id}", async (string id, HomeAssistant ha) =>
 // Settings › General › Ping & network: the connected adapters to pick from (local only, not on the Wi-Fi list)
 app.MapGet("/api/network/adapters", (ConfigStore cfg) => Results.Json(SystemMonitor.Adapters(cfg.Get().Ping.Adapters)));
 
+// Settings › widget › Sensor: every LibreHardwareMonitor sensor to pick from (local only, not on the Wi-Fi list)
+app.MapGet("/api/sensors", async (SystemMonitor pc, CancellationToken ct) => Results.Json(new { sensors = await pc.ListSensorsAsync(ct) }));
+
 // Settings › widget › Home Assistant entities: the picker's list (local only, not on the Wi-Fi allow-list)
 app.MapGet("/api/ha/entities", async (HomeAssistant ha) => Results.Json(await ha.ListEntitiesAsync()));
 // Settings › widget › Home Assistant dashboard: the dashboards and views to pick from (local only, like the entities)

@@ -830,6 +830,14 @@ in the current sample, **CPU clock (avg)** for the mean across reporting cores, 
 individual cores, add one widget per core. Readings are in GHz. Missing readings show
 a dash and clear the affected history.
 
+## Any sensor of LibreHardwareMonitor
+
+A case fan, the water temperature, a voltage: with LibreHardwareMonitor's web server on (see *CPU clock*), choose the
+metric **Any sensor (LibreHardwareMonitor)** in a **Metric tile**, **Gauge** or **Chart** and pick one under **Sensor**. The
+list is grouped by hardware, and the search looks in both names. The tile takes the sensor's own name; one chart shows one
+sensor, beside any of its other series. The phone gets only the sensors you picked. A sensor that stops reporting shows a
+dash. Windows only.
+
 ## Synced lyrics
 
 The **Synced lyrics** widget shows the words of the song playing on the computer, the sung line lit and kept in the

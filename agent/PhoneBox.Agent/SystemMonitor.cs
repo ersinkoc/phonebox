@@ -37,7 +37,9 @@ public sealed record PcSnapshot(double? Cpu, double? CpuTemp, string CpuName, do
     IReadOnlyList<GpuInfo>? Gpus = null, double? CpuPower = null, long Seq = 0, string? RunId = null,
     IReadOnlyList<CpuCoreReading>? CpuCores = null, double? CpuCoreMaxLoad = null,
     double? CpuCoreVoltage = null, double? CpuCoresPower = null, double? SwapUsedGb = null, double? SwapTotalGb = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PcBatteryReading? Battery = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PcBatteryReading? Battery = null,
+    // the LibreHardwareMonitor sensors a widget names (#1345), and no others
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LhmSensorReading>? Sensors = null);
 
 /// <summary>Samples CPU, RAM, network, disk and GPU metrics once a second.</summary>
 public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStore? config = null) : BackgroundService
@@ -55,6 +57,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private double? _cpuCoreMaxLoad;
     private double? _cpuCoreVoltage;
     private double? _cpuCoresPower;
+    private IReadOnlyList<LhmSensorReading>? _lhmSensors = null; // the ones widgets show (Windows)
     private double? _appleGpuTemp = null; // macOS: the GPU's temperature from the SMC (stays null on Windows), added to the ioreg GPU
     private IReadOnlyList<DiskInfo> _disks = [];
     // counts samples, so the panel can tell a new one from the same one sent again (with a media or volume change)
@@ -154,7 +157,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 CpuCoresPower: _cpuCoresPower,
                 SwapUsedGb: SwapGb(swapUsed, swapTotal).Used,
                 SwapTotalGb: SwapGb(swapUsed, swapTotal).Total,
-                Battery: PcBatteryIfShown()));
+                Battery: PcBatteryIfShown(),
+                Sensors: PanelReading ? _lhmSensors : null));
         }
     }
 
@@ -669,6 +673,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                     _cpuCoreMaxLoad = details.MaxLoad;
                     _cpuCoreVoltage = details.CoreVoltage;
                     _cpuCoresPower = details.CoresPower;
+                    _lhmSensors = config is not null && LhmSensors.Shown(config.Get()) is { Count: > 0 } shown ? LhmSensors.Read(doc.RootElement, shown) : null;
                     schedule.LhmAnswered();
                     _lhmStatus = "connected";
                     _sensorSource = "lhm";
@@ -700,6 +705,23 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 #endif
     }
 
+    /// <summary>Every sensor LibreHardwareMonitor has now, for the picker in Settings; null when it doesn't answer.</summary>
+    internal async Task<IReadOnlyList<LhmSensorReading>?> ListSensorsAsync(CancellationToken ct)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            var port = config?.Get().LibreHardwareMonitorPort ?? AgentConfig.DefaultLibreHardwareMonitorPort;
+            using var doc = JsonDocument.Parse(await _http.GetStringAsync(LhmDataUrl(port), ct));
+            return LhmSensors.Read(doc.RootElement);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            log.LogDebug("lhm sensors: {Msg}", ex.Message);
+            return null;
+        }
+    }
+
     internal static string LhmDataUrl(int port) => $"http://127.0.0.1:{port}/data.json";
 
 #if WINDOWS
@@ -712,6 +734,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         _cpuCoreMaxLoad = null;
         _cpuCoreVoltage = null;
         _cpuCoresPower = null;
+        _lhmSensors = null;
         _lhmGpus = null;
         _lhmStatus = status;
     }
