@@ -1311,7 +1311,7 @@ class MainActivity : Activity(), SensorEventListener {
                     (panelInFront && graphicsLog == null).also { if (it) graphicsLog = mine }
                 }
                 if (!watching) return@Thread
-                val loss = GraphicsLoss({ SystemClock.elapsedRealtime() }, { windowIsFlat() }, { restartForGraphics(it) })
+                val loss = GraphicsLoss({ SystemClock.elapsedRealtime() }, { windowIsFlat() }, { restartForGraphics(mine, it) })
                 mine.inputStream.bufferedReader().useLines { lines -> lines.forEach { loss.line(it) } }
             } catch (_: Throwable) {
                 // no logcat here, or it was ended by stopGraphicsWatch: the panel works without this watch
@@ -1347,28 +1347,49 @@ class MainActivity : Activity(), SensorEventListener {
         return GraphicsLoss.oneColour(pixels)
     }
 
-    /** Keeps the trace, then starts the app in a new process; false when the last such restart is too recent or the panel is hidden. */
+    /**
+     * Keeps the trace, then asks for the app in a new process. Not when the last such restart is too recent, when the panel
+     * stays locked to the screen, or when [watch] is no longer the running one: a pause while the window was being looked at
+     * makes what it saw old news. If Android refuses the start without saying so, the watch goes on and asks again later.
+     */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
-    private fun restartForGraphics(trace: List<String>): Boolean {
+    private fun restartForGraphics(watch: java.lang.Process, trace: List<String>) {
         val now = System.currentTimeMillis()
-        if (!panelInFront || !GraphicsLoss.mayRestart(panelPreferences.getLong(GRAPHICS_RESTART_KEY, 0L), now)) return false
+        if (!panelInFront || !GraphicsLoss.mayRestart(panelPreferences.getLong(GRAPHICS_RESTART_KEY, 0L), now)) return
+        if (!leavePinning()) { Log.w("PhoneBox", "graphics lost, but the panel is still pinned: not starting again"); return }
         Log.w("PhoneBox", "the WebView lost the graphics chip and the panel is blank: starting again")
         try {
             val view = WebViewCompat.getCurrentWebViewPackage(this)
             val header = "${java.util.Date(now)}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (${Build.ID})\n" +
                 "WebView ${view?.versionName}, PhoneBox ${BuildConfig.VERSION_NAME}, ${SafeGraphics.json(graphicsState, safeGraphics, softwareGraphics)}\n" +
                 "running for ${(SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()) / 1000} s"
-            // the app's own folder on shared storage: adb can read it there, in a release build too
-            getExternalFilesDir(null)?.let { GraphicsLoss.save(it, now, header, trace) }
+            // the app's own folder on shared storage: adb can read it there, in a release build too. From Android 11, where
+            // no other app can.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getExternalFilesDir(null)?.let { GraphicsLoss.save(it, now, header, trace) }
         } catch (e: Exception) {
             Log.w("PhoneBox", "graphics trace not kept: $e")
         }
-        // commit, not apply: the process ends before an apply would land, and the limit above would be lost with it
-        panelPreferences.edit().putLong(GRAPHICS_RESTART_KEY, now).commit()
-        return try { startActivity(RestartActivity.intent(this)); true } catch (e: Exception) {
-            Log.w("PhoneBox", "restart failed: $e")
-            false
+        synchronized(graphicsLock) { // stopGraphicsWatch takes it too, so a pause comes before all of this or after it
+            if (graphicsLog !== watch) return
+            // commit, not apply: the process ends before an apply would land. Without the time on disk nothing would limit the
+            // next process, so then there is no restart.
+            if (!panelPreferences.edit().putLong(GRAPHICS_RESTART_KEY, now).commit()) return
+            try { startActivity(RestartActivity.intent(this)) } catch (e: Exception) { Log.w("PhoneBox", "restart failed: $e") }
         }
+    }
+
+    /**
+     * Ends the panel's own screen pinning (Settings › Display › Pin), under which Android refuses to open [RestartActivity], and
+     * waits for it; the panel pins itself again when it starts. False when the screen stays locked, as under a device owner.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.M)
+    private fun leavePinning(): Boolean {
+        val am = getSystemService(ActivityManager::class.java) ?: return true
+        fun pinned() = am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+        if (!pinned()) return true
+        runOnUiThread { try { stopLockTask() } catch (e: Exception) { Log.w("PhoneBox", "unpinning failed: $e") } }
+        repeat(20) { Thread.sleep(100); if (!pinned()) return true }
+        return false
     }
 
     /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */

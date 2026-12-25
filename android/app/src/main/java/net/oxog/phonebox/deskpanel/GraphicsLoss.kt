@@ -18,12 +18,13 @@ import java.io.File
  *    do: the white torch and a dark night screen are flat too.
  *
  * [line] is called on one thread only, with every line of the log. [flat] looks at the window and may block; [act] is handed the
- * lines around the first loss, which are what can tell the cause, and answers whether it restarts.
+ * lines around the first loss, which are what can tell the cause, and starts the app again. A start that works ends this process, so
+ * one that is still here a while later was refused, and [act] is asked again.
  */
 class GraphicsLoss(
     private val now: () -> Long,
     private val flat: () -> Boolean,
-    private val act: (trace: List<String>) -> Boolean,
+    private val act: (trace: List<String>) -> Unit,
 ) {
     private val before = ArrayDeque<String>()
     private val trace = ArrayList<String>()
@@ -31,10 +32,8 @@ class GraphicsLoss(
     private var lastLoss = 0L
     private var flatSince = -1L
     private var quietUntil = Long.MIN_VALUE
-    private var done = false
 
     fun line(text: String) {
-        if (done) return
         val at = now()
         val loss = LOST in text
         // a new failure starts its own trace; the lines of one that goes on are kept from its beginning
@@ -55,7 +54,9 @@ class GraphicsLoss(
         if (flatSince >= 0 && at - flatSince < CONFIRM_MS) return
         if (!flat()) { flatSince = -1L; quietUntil = now() + QUIET_MS; return }
         if (flatSince < 0) { flatSince = now(); return }
-        if (act(trace.toList())) done = true else { flatSince = -1L; quietUntil = now() + QUIET_MS }
+        act(trace.toList())
+        flatSince = -1L
+        quietUntil = now() + QUIET_MS
     }
 
     companion object {

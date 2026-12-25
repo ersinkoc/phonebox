@@ -14,10 +14,9 @@ class GraphicsLossTest {
     private val lost = "E chromium: [ERROR:gpu/command_buffer/service/shared_context_state.cc:1391] SharedContextState context lost via Skia."
     private var clock = 1_000L
     private var flat = true
-    private var allowed = true
     private var looks = 0
     private val restarts = ArrayList<List<String>>()
-    private val watch = GraphicsLoss({ clock }, { looks++; flat }, { restarts.add(it); allowed })
+    private val watch = GraphicsLoss({ clock }, { looks++; flat }, { restarts.add(it) })
 
     /** Losses as the Pixel 6 logged them: about one every 80 ms, with other lines between them. */
     private fun failFor(ms: Long) {
@@ -25,10 +24,10 @@ class GraphicsLossTest {
         while (clock < end) { clock += 80; watch.line("I chromium: Failed vulkan call. Error: -4"); watch.line(lost) }
     }
 
-    @Test fun aBlankPanelThatKeepsLosingTheChipRestartsOnce() {
+    @Test fun aBlankPanelThatKeepsLosingTheChipRestarts() {
         failFor(3_000)
         assertTrue("one look is not enough", restarts.isEmpty())
-        failFor(60_000)
+        failFor(5_000)
         assertEquals(1, restarts.size)
     }
 
@@ -57,12 +56,12 @@ class GraphicsLossTest {
         assertTrue(restarts.isEmpty())
     }
 
-    @Test fun aRefusedRestartIsAskedAgainLater() {
-        allowed = false
+    @Test fun aRestartThatAndroidRefusedIsAskedAgainLater() {
         failFor(10_000)
         assertEquals(1, restarts.size)
-        allowed = true
-        failFor(60_000)
+        failFor(20_000)
+        assertEquals("not at once", 1, restarts.size)
+        failFor(20_000)
         assertEquals(2, restarts.size)
     }
 
