@@ -2199,6 +2199,7 @@ codex</pre>
 <script src="../panel/locale-zz-phone-access.js"></script>
 <script src="../panel/locale-zz-lan-extra-hosts.js"></script>
 <script src="../panel/locale-zz-stack-attention.js"></script>
+<script src="../panel/locale-zz-stack-media.js"></script>
 <script src="../panel/locale-zz-high-risk-tap.js"></script>
 <script src="../panel/locale-zz-media-artwork.js"></script>
 <script src="../panel/locale-zz-media-source.js"></script>
@@ -3887,9 +3888,9 @@ function renderInspector() {
 }
 
 /** Card types that can ask a Smart Stack for attention (#1491). */
-const STACK_ATTENTION_TYPES = ['html'];
-// only a Custom HTML card with its own HTML can ask for attention today (phonebox.attention, #1491): a web page by
-// address gets no window.phonebox
+const STACK_ATTENTION_TYPES = ['html', 'media'];
+// a Custom HTML card with its own HTML asks through phonebox.attention (#1491): a web page by address gets no
+// window.phonebox. Now playing asks by itself while something plays
 const stackCardCanAsk = (item) => STACK_ATTENTION_TYPES.includes(item.type) && !/^https?:\/\/[^\s]+$/i.test(String(item.options?.url || '').trim());
 function renderStackWidgetsOption(w, o) {
   const items = getStackItems(w, o);
@@ -4011,9 +4012,9 @@ function renderStackWidgetsOption(w, o) {
         h('label', { class: 'check' },
           h('input', { type: 'checkbox', class: 'stack-attention-only', checked: item.attentionOnly === true,
             onchange: (e) => { if (e.target.checked) item.attentionOnly = true; else delete item.attentionOnly; save(false); } }),
-          h('span', {}, tc('Only when it asks for attention'))),
+          h('span', {}, tc(item.type === 'media' ? 'Only while something plays' : 'Only when it asks for attention'))),
         h('p', { class: 'hint', style: { margin: '2px 0 8px', fontSize: '12px' } },
-          tc('Shown only while its page asks with phonebox.attention(true).')),
+          tc(item.type === 'media' ? 'Comes to the front when something plays and leaves a minute after it stops.' : 'Shown only while its page asks with phonebox.attention(true).')),
       ] : [];
       const syncAttentionRows = () => {
         const can = stackCardCanAsk(item);

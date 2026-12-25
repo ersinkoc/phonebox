@@ -326,7 +326,14 @@ function holdDrag(el, { start, move, end, cancel, instant = false }) {
 
 W.media = {
   needs: ['state', 'fast', 'media'], // 'media': the agent reads the players every second while this is on screen
-  create(box, { o, page, w }) {
+  create(box, { o, page, w, attention }) {
+    // In a Smart Stack, marked "only while something plays": ask to be shown, and stay a minute after it stops, so a pause
+    // or the gap between two songs doesn't take the card (and its play button) away.
+    let asking = false, letGo = 0;
+    const askWhile = attention ? (plays) => {
+      if (plays) { clearTimeout(letGo); letGo = 0; if (!asking) attention(asking = true); }
+      else if (asking && !letGo) letGo = setTimeout(() => { letGo = 0; attention(asking = false); }, 60_000);
+    } : () => {};
     box.innerHTML = mediaHtml();
     for (const [part, text] of [['[data-media=prev]', tp('Previous track')], ['[data-media=playpause]', tp('Play or pause')], ['[data-media=next]', tp('Next track')], ['.mute', t('w.a.mute')], ['.volr', tp('Volume')]])
       box.querySelector(part).setAttribute('aria-label', text);
@@ -852,6 +859,7 @@ W.media = {
           }
           return;
         }
+        askWhile(!!m && m.playing === true && !m.idle && (!!m.phone || online !== false));
         if (kind === 'state') stateGen++;
         if (listenParts) deckState().then((data) => listenParts.render(data)).catch(() => {});
         if (lyricEl) { fetchLyrics(m); paintLyric(m); }
@@ -933,7 +941,7 @@ W.media = {
           else { img.classList.remove('on'); setArtColor(null); }
         }
       },
-      destroy() { artKey = ''; showTitle.stop(); releaseArt(img); dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); cancelPlayerDrag(false); listenParts?.destroy(); lyricFetcher?.invalidate(); },
+      destroy() { clearTimeout(letGo); artKey = ''; showTitle.stop(); releaseArt(img); dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); cancelPlayerDrag(false); listenParts?.destroy(); lyricFetcher?.invalidate(); },
     };
   },
 };

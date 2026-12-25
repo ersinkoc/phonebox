@@ -3,8 +3,9 @@ import { W, widgetDef, isPluginType, typeClass } from '../registry.js';
 
 // Only a Custom HTML card with its own page code, or a plugin's card, can ask for attention: one that shows a web address
 // (the same test as widgets/pc.js) has no way to, so "only when it asks" would hide it for good. An imported page may carry
-// that mix.
-const canAsk = (type, options) => (String(type).trim() === 'html'
+// that mix. Now playing asks by itself while something plays, but only when it is marked so: its card always moving to the
+// front would stop the rotation of every stack that has one.
+const canAsk = (type, options) => String(type).trim() === 'media' || (String(type).trim() === 'html'
   && !(typeof options?.url === 'string' && /^https?:\/\/[^\s]+$/i.test(options.url.trim())))
   || isPluginType(String(type).trim());
 
@@ -115,7 +116,7 @@ W.stack = {
         box: subBox,
         at: ctx.at,
         // a card asks to be shown while it has something to say, and lets go when it is done (#1491)
-        attention: (on) => setAttention(child, on === true),
+        attention: item.type === 'media' && !item.attentionOnly ? undefined : (on) => setAttention(child, on === true),
       };
 
       let inst = {};
