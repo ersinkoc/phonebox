@@ -22,10 +22,13 @@ public sealed record GpuInfo(string Name, double? Util, double? Temp, double? Po
 
 /// <summary>IsSystem marks the volume the operating system runs from (only sent when true). Id is the volume's full
 /// path, unique even when two mounts share their last segment (/mnt/a/data, /mnt/b/data both labelled "data");
-/// Name stays the short label for display. Only sent when set.</summary>
+/// Name stays the short label for display. Only sent when set. ReadBps and WriteBps: the volume's read and write speed in
+/// bytes a second (#1630), only while a panel shows them (<see cref="DiskRates"/>).</summary>
 public sealed record DiskInfo(string Name, double UsedGb, double TotalGb,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsSystem = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Id = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ReadBps = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? WriteBps = null);
 
 public sealed record CpuCoreReading(int Number, double? Temperature, double? ClockMhz, double? Load);
 
@@ -123,6 +126,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             var (down, up) = net.Sample(Chosen(), Stopwatch.GetTimestamp());
 
             if (tick++ % 15 == 0) _disks = ReadDisks();
+            var disks = WithRates(_disks);
 
             var (memUsed, memTotal) = Memory();
             var (swapUsed, swapTotal) = Swap();
@@ -138,7 +142,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 Gpu: gpus.FirstOrDefault(),
                 NetDownBps: Math.Round(down),
                 NetUpBps: Math.Round(up),
-                Disks: _disks,
+                Disks: disks,
                 UptimeSec: UptimeSeconds(),
                 Gpus: gpus,
                 CpuPower: _cpuPower,
@@ -270,6 +274,34 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     /// (<see cref="NvidiaDemand.WidgetShown"/>), or a Custom HTML widget, which gets the whole state. Nothing else reads them:
     /// the rules read only the CPU and the battery, and the charts keep their history on the phone.
     /// </summary>
+    private DiskRates? _diskRates;
+    private bool _diskRatesTried;
+
+    /// <summary>
+    /// The volumes with their read and write speed, while a panel shows one (<see cref="DiskRates.Wanted"/>): the counters
+    /// are opened on the first such sample and read once a second, the sizes stay the 15-second reading's.
+    /// </summary>
+    private IReadOnlyList<DiskInfo> WithRates(IReadOnlyList<DiskInfo> disks)
+    {
+        if (!DiskRates.Wanted(PanelReading, config?.Get()))
+        {
+            // closed while nothing shows them: the next panel's first reading primes them again, rather than averaging
+            // over the time nobody looked
+            if (_diskRatesTried) { _diskRates?.Dispose(); _diskRates = null; _diskRatesTried = false; }
+            return disks;
+        }
+        if (!_diskRatesTried) { _diskRatesTried = true; _diskRates = DiskRates.ForThisSystem(); }
+        IReadOnlyDictionary<string, (double Read, double Write)>? rates = null;
+        try { rates = _diskRates?.Sample(disks); }
+        catch (Exception ex) { log.LogDebug("disk rates: {Msg}", ex.Message); }
+        return Merge(disks, rates);
+    }
+
+    /// <summary>Each volume with its speed where there is one, by its id.</summary>
+    internal static IReadOnlyList<DiskInfo> Merge(IReadOnlyList<DiskInfo> disks, IReadOnlyDictionary<string, (double Read, double Write)>? rates) =>
+        rates is null or { Count: 0 } ? disks
+            : disks.Select(d => rates.TryGetValue(d.Id ?? DiskId(d.Name), out var r) ? d with { ReadBps = Math.Round(r.Read), WriteBps = Math.Round(r.Write) } : d).ToList();
+
     internal static bool OsGpuWanted(bool panelReading, AgentConfig? cfg) =>
         panelReading && (cfg is null || NvidiaDemand.WidgetShown(cfg) || cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "html"));
 

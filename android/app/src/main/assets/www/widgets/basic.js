@@ -981,7 +981,7 @@ W.stat = {
         setText(val, v);
         setText(unit, u);
         if (o.metric === 'swap') setText(lbl, load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`);
-        else if (o.metric === 'disk') { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
+        else if (['disk', 'diskread', 'diskwrite'].includes(o.metric)) { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
         let line = m.sub?.(s);
         if (cpuTile) {
           const name = cpuModel(s.pc?.cpuName);

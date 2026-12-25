@@ -1193,6 +1193,22 @@ export function diskMetric(drive) {
       return k;
     } };
 }
+/** A drive's history of its read or write speed (#1630), kept per drive like its used space. */
+export const diskRateHistKey = (dir, disk) => 'disk' + dir + ':' + (typeof disk === 'string' ? disk : diskId(disk) || '');
+/** The disk read (dir 'read') or write ('write') speed of one drive, in bytes a second like the network's; the agent
+ * sends it only while a panel shows it, and not at all on macOS. */
+export function diskRateMetric(drive, dir) {
+  const pick = (s) => diskOf(s, drive);
+  const field = dir === 'read' ? 'readBps' : 'writeBps';
+  const name = dir === 'read' ? 'Disk read' : 'Disk write';
+  const key = () => { const k = diskRateHistKey(dir, pick(D.state)); if (!hist[k]) hist[k] = []; return k; };
+  return { label: dir === 'read' ? 'DISK READ' : 'DISK WRITE', name, color: dir === 'read' ? '--disk' : '--up', rate: true,
+    val: (s) => { const v = pick(s)?.[field]; return Number.isFinite(v) ? v : null; },
+    max: () => Math.max(1, ...hist[key()]) * 1.15,
+    sub: (s) => { const d = pick(s); return !d ? tp('No disk data') : Number.isFinite(d[field]) ? '' : tp('No speed data'); },
+    title: (s) => { const d = pick(s); return d && d.name !== '/' ? d.name : ''; },
+    get hist() { return key(); } };
+}
 // Sensor numbers can be sparse. Keep each core's history independent of its position in a frame.
 function cpuClocks(pc) {
   const readings = new Map();
@@ -1222,6 +1238,7 @@ function coreClock(number) {
 
 export function metricOf(key, o) {
   if (key === 'disk') return diskMetric(o?.drive);
+  if (key === 'diskread' || key === 'diskwrite') return diskRateMetric(o?.drive, key.slice(4));
   if (key === 'cpuclockcore') {
     // an empty field or a value that is no core number is core 1 (not #0 or #NaN)
     const raw = o?.cpuCore, core = raw === '' || raw == null ? NaN : Number(raw);
@@ -1256,6 +1273,8 @@ export const METRICS = {
     pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
     sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
   disk: diskMetric(''),
+  diskread: diskRateMetric('', 'read'),
+  diskwrite: diskRateMetric('', 'write'),
   vram: { label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
     val: (s) => { const m = gpuMem(gpuOf(s)); return m ? (m.used / m.total) * 100 : null; },
     sub: (s) => { const m = gpuMem(gpuOf(s)); return m ? memText(m) : tp('No GPU data'); } },
@@ -6430,9 +6449,17 @@ export function applyState(s, replayGen = null) {
         seenDisks.add(k);
         if (!hist[k]) hist[k] = [];
         pushHist(k, diskPct(dk));
+        // its read and write speed too, while the agent sends them (a panel shows them, not on macOS)
+        for (const [dir, field] of [['read', 'readBps'], ['write', 'writeBps']]) {
+          if (!Number.isFinite(dk[field])) continue;
+          const rk = diskRateHistKey(dir, dk);
+          seenDisks.add(rk);
+          if (!hist[rk]) hist[rk] = [];
+          pushHist(rk, dk[field]);
+        }
       }
       for (const key of Object.keys(hist)) {
-        if (key.startsWith('disk:') && !seenDisks.has(key)) delete hist[key];
+        if (/^disk(read|write)?:/.test(key) && !seenDisks.has(key)) delete hist[key];
       }
     }
   }
