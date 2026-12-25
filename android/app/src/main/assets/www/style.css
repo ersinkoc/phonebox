@@ -1085,6 +1085,23 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 /* the List layout (#1147): one session per row across the widget, the title on up to two lines, then an ellipsis */
 .s-list.s-rows { grid-template-columns: 1fr; }
 .s-list.s-rows .sess .nm { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* the Summary layout (#1580): three counts, and under them the sessions that need the user; a low card keeps the counts */
+.sess-summary .w-sum { visibility: hidden; }
+.s-counts { display: flex; gap: 8px; margin-bottom: 8px; flex: 0 0 auto; }
+.s-count { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 10px; background: rgba(255, 255, 255, .035); }
+.s-count b { font-size: clamp(20px, 11cqh, 40px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.s-count span { max-width: 100%; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-count.busy b { color: var(--warn, #f59e0b); }
+.s-count.completed b { color: var(--ok); }
+.s-count.waiting b { color: var(--err); }
+.s-count.zero b { color: var(--dim); }
+@container (max-height: 170px) {
+  .sess-summary .s-list, .sess-summary .w-head, .sess-summary .wb-history, .sess-summary .wb-today, .sess-summary .wb-editions { display: none; }
+  .sess-summary .s-counts { flex: 1 1 auto; margin: 0; align-items: stretch; }
+  .s-count { justify-content: center; }
+  .s-count span { white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; max-height: 2.3em; }
+  .s-count b { font-size: clamp(20px, 30cqh, 48px); }
+}
 .sess { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; min-width: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .sess:focus-visible { outline: 2px solid var(--accent); }
 .sess.pb-focus-visible { outline: 2px solid var(--accent); }

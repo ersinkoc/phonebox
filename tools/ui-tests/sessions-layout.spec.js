@@ -31,7 +31,8 @@ async function show(page, options) {
   await expect(page.locator('button.sess')).toHaveCount(3);
 }
 
-const rows = (page) => page.locator('button.sess').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+// in one step in the page: the widget draws its rows again every second, and a row replaced meanwhile measures 0
+const rows = (page) => page.evaluate(() => [...document.querySelectorAll('button.sess')].map((e) => Math.round(e.getBoundingClientRect().top)));
 
 test('Grid is the default: a wide widget puts several sessions on one row', async ({ page }) => {
   await show(page, {});

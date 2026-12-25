@@ -1536,7 +1536,16 @@ W.sessions = {
     const sum = h('span', 'w-sum');
     const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
     // Grid (the default): as many sessions side by side as fit; List: one per row, with room for the whole title (#1147)
-    const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
+    // Summary (#1580): how many run, are finished and need input; then by name only the last two
+    const summary = o.layout === 'summary';
+    const list = h('div', 's-list' + (o.layout === 'list' || summary ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
+    const countCell = (kind, label) => {
+      const n = h('b', null, '–');
+      const cell = h('div', 's-count ' + kind, n, h('span', null, label));
+      return { cell, set: (v) => { n.textContent = String(v); cell.classList.toggle('zero', !v); } };
+    };
+    const counters = summary ? { running: countCell('busy', tp('Running')), finished: countCell('completed', tp('Finished')), waiting: countCell('waiting', tp('Needs input')) } : null;
+    if (summary) box.classList.add('sess-summary');
     // Edition filter, between the headline and the list (Step 3). The agent names the editions
     // it runs in D.work.workbuddy.editions; the bar shows only on a machine with both
     // (a single-edition user sees no new UI, per #1979), judged per frame in update().
@@ -1575,7 +1584,7 @@ W.sessions = {
     // than stringified — a caller passing both additions and deletions is not a caller passing a class name.
     const todayStat = (label, ...values) => h('div', 'wb-t-item',
       h('strong', null, ...values), h('span', null, label));
-    box.append(head, wbFilter, todayCard, list);
+    box.append(head, wbFilter, todayCard, ...(counters ? [h('div', 's-counts', ...Object.values(counters).map((c) => c.cell))] : []), list);
     box.style.setProperty('--c', '#d97757');
     // WorkBuddy history fold-out: the time the user was away. Lives on its own path, keeps its own store,
     // and is never handed to notifyTransitions — a history row is not a live session and must not trip a
@@ -2213,8 +2222,18 @@ W.sessions = {
         const editionOf = (s) => !bothEditions ? 'all'
           : String(s.id || '').startsWith('workbuddy-ai:') ? 'global'
           : s.tool === 'workbuddy' ? 'cn' : 'all';
-        const shown = edition === 'all' ? sorted
+        const inEdition = edition === 'all' ? sorted
           : sorted.filter((s) => editionOf(s) === edition);
+        let shown = inEdition;
+        if (counters) {
+          // idle is a turn that is over in a session still open (Claude Code, Codex): for its user that is finished
+          const waiting = inEdition.filter((s) => s.status === 'waiting');
+          const finished = inEdition.filter((s) => ['completed', 'failed', 'stopped', 'idle'].includes(s.status)).sort((a, b) => b.since - a.since);
+          counters.running.set(inEdition.filter((s) => s.status === 'busy' || s.status === 'shell').length);
+          counters.finished.set(finished.length);
+          counters.waiting.set(waiting.length);
+          shown = [...waiting, ...finished];
+        }
         const rows = shown.length ? shown.map((s) => {
           // a stale row is one the agent itself judged not recent (WorkBuddy's flag, judged on the
           // computer's clock — the phone never compares its own clock to the computer's): it dims
@@ -2262,7 +2281,7 @@ W.sessions = {
           row.type = 'button';
           row.addEventListener('click', () => openDetails(s));
           return row;
-        }) : [h('div', 'empty', t('w.noAiSessions'))];
+        }) : [h('div', 'empty', counters && inEdition.length ? tp('Nothing needs you') : t('w.noAiSessions'))];
         list.replaceChildren(...rows);
         // keep an open details dialog's heading in sync with the latest frame: a title that was shared and is now
         // removed (title sharing turned off) closes the dialog instead of keeping the stale title. A session missing
