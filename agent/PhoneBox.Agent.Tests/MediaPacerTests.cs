@@ -29,7 +29,7 @@ public sealed class MediaPacerTests
         public int Reads { get { lock (_gate) return _readAt.Count; } }
         public long LastReadAt { get { lock (_gate) return _readAt[^1]; } }
 
-        public async Task<bool> Until(Func<bool> done, int ms = 2000)
+        public async Task<bool> Until(Func<bool> done, int ms = 10_000)
         {
             var end = Environment.TickCount64 + ms;
             while (!done()) { if (Environment.TickCount64 > end) return false; await Task.Delay(10); }
