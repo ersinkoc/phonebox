@@ -1,4 +1,4 @@
-import { $, API, BROWSER, D, setText, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { batteryStep, batteryTime } from './battery-pace.js';
 import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
@@ -10,7 +10,8 @@ import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
 // the panel's data through window.phonebox: phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn), plus
 // phonebox.on('spectrum', fn) when the widget's "Receive the audio spectrum" option is on (at about 15 fps, only while
 // on screen), phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
-// give a value range, #677) or phonebox.goto(page). A touch inside the frame tells the panel, at most once a second, so
+// give a value range, #677) or phonebox.goto(page). phonebox.on('online', fn) tells whether the computer answers, and
+// phonebox.wake() does what the panel's Wake button does when the widget may (#1511, off by default). A touch inside the frame tells the panel, at most once a second, so
 // the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
 // inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a
 // swipe on the pager would when the widget's "A sideways swipe turns the page" is on (off by default, #1418, so a page
@@ -36,6 +37,7 @@ var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Ma
 if(wait<=0){q.at=now;return post({phonebox:'run',id:id,value:v,asked:q.asked})}
 q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'run',id:id,value:q.v,asked:q.asked})},wait)},
 goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')},
+wake:function(){post({phonebox:'wake'})},
 attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})}};var asking=false;
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
@@ -68,6 +70,9 @@ export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];
 // About 15 frames a second (~66.7 ms on the 30 fps live stream, with a few ms for timer jitter) so custom pages do not
 // get flooded at 30 fps while staying smooth.
 export const HTML_SPECTRUM_GAP = 62;
+// phonebox.wake() counts only this soon after a touch in the same widget: long enough for a hold-to-confirm, and a page's
+// own timer can't keep waking a computer that was put to sleep
+const HTML_WAKE_AFTER_TOUCH_MS = 10_000;
 
 const httpUrl = (v) => (typeof v === 'string' && /^https?:\/\/[^\s]+$/i.test(v.trim()) ? v.trim() : '');
 
@@ -158,7 +163,12 @@ W.html = {
     // Share Spectrum bars' capture keep-alive and visibility check so a Custom HTML widget counts only while on screen.
     const unwatchSpectrum = wantsSpectrum ? watchSpectrum(box, page) : null;
     let loaded = false, lastSpecSent = -Infinity, lastSpecAt = null;
-    let lastPush = null;
+    let lastPush = null, lastOnline = null, touchedAt = -Infinity;
+    const sendOnline = () => {
+      if (online == null || online === lastOnline || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ phonebox: 'data', kind: 'online', value: online }, '*');
+      if (loaded) lastOnline = online;
+    };
     const send = (kind) => {
       if (D[kind] == null) return;
       try {
@@ -196,6 +206,8 @@ W.html = {
     frame.addEventListener('load', () => {
       loaded = true;
       lastPush = null; // a new frame has no prior push data
+      lastOnline = null;
+      sendOnline();
       HTML_KINDS.forEach(send);
       sendSpectrum();
     });
@@ -208,7 +220,9 @@ W.html = {
       // A ready message may itself arrive after load, so don't roll back the load flag.
       if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token && loaded) {
         lastPush = null;
+        lastOnline = null;
         send('push');
+        sendOnline();
       }
       if (m.phonebox === 'run' && (cfg.shortcuts || []).some((s) => s.id === m.id)) {
         if (!('value' in m)) { haptic(); api('/run/' + encodeURIComponent(m.id), 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); }
@@ -218,7 +232,8 @@ W.html = {
       // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
       if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
-      if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
+      if (m.phonebox === 'touch' && pages[curPage] === page) { noteFrameTouch(); touchedAt = performance.now(); }
+      if (m.phonebox === 'wake' && o.wake === true && performance.now() - touchedAt < HTML_WAKE_AFTER_TOUCH_MS) wakeComputer();
       // a sideways swipe inside the frame, which the pager never sees: only with the widget's option on, and only from the
       // page on screen
       if (m.phonebox === 'swipe' && o.swipe === true && (m.dir === 1 || m.dir === -1) && pages[curPage] === page) frameSwipe(m.dir);
@@ -228,7 +243,7 @@ W.html = {
       needs: wantsSpectrum ? [...HTML_KINDS, 'spectrum'] : HTML_KINDS,
       update(kind) {
         if (kind === 'spectrum') sendSpectrum();
-        else if (HTML_KINDS.includes(kind)) send(kind);
+        else if (HTML_KINDS.includes(kind)) { if (kind === 'state') sendOnline(); send(kind); }
       },
       // a moment more for the value a removed frame sends as it unloads
       destroy() { gone = true; unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
