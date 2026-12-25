@@ -619,6 +619,25 @@ W.stocks = {
       let all = [];
       let offset = 0;
       let lastRotate = Date.now();
+      let paused = false;
+      let pauseBtn = null;
+      const syncPauseUi = () => {
+        const dots = grid.querySelector('.q-dots');
+        if (dots) dots.classList.toggle('paused', paused);
+        if (pauseBtn) {
+          pauseBtn.classList.toggle('on', paused);
+          pauseBtn.setAttribute('aria-pressed', String(paused));
+          pauseBtn.title = paused ? t('w.stackPaused') : t('w.stackPause');
+        }
+        if (paused) box.dataset.stocksPaused = '1'; else delete box.dataset.stocksPaused;
+      };
+      const togglePaused = () => {
+        if (all.length <= count) return;
+        paused = !paused;
+        lastRotate = Date.now();
+        syncPauseUi();
+        haptic();
+      };
       const rotateOn = () => o.rotate !== false;
       const rotateSec = () => { const n = +o.rotateInterval; return Number.isFinite(n) && n > 0 ? n : 8; };
       // the window of symbols on screen; with more symbols than the grid holds it steps every
@@ -634,6 +653,38 @@ W.stocks = {
           dot.onclick = (e) => { e.stopPropagation(); offset = i * count; lastRotate = Date.now(); renderTiles(); haptic(); };
           dots.appendChild(dot);
         }
+        // the Smart Stack's lockable rotation, on the same control: a pause/play button in the dots,
+        // and a long-press on the dots bar toggles the same state
+        pauseBtn = h('button', 'stack-pause');
+        pauseBtn.type = 'button';
+        pauseBtn.setAttribute('aria-label', tp('Pause stock chart rotation'));
+        pauseBtn.innerHTML =
+          '<svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' +
+          '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+        pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePaused(); });
+        dots.appendChild(pauseBtn);
+        let holdTimer = 0, holdStart = null, heldDots = false;
+        dots.addEventListener('pointerdown', (e) => {
+          heldDots = false;
+          if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (e.target.closest('.stack-pause')) return;
+          holdStart = [e.clientX, e.clientY];
+          holdTimer = setTimeout(() => { holdTimer = 0; holdStart = null; heldDots = true; togglePaused(); }, 450);
+        });
+        dots.addEventListener('pointermove', (e) => {
+          if (holdStart && Math.hypot(e.clientX - holdStart[0], e.clientY - holdStart[1]) > 10) {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+            holdStart = null;
+          }
+        });
+        const clearHold = () => {
+          if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+          holdStart = null;
+        };
+        dots.addEventListener('pointerup', clearHold);
+        dots.addEventListener('pointercancel', clearHold);
+        syncPauseUi();
         return dots;
       };
       const makeTile = (q) => {
@@ -675,7 +726,7 @@ W.stocks = {
         updateStatus();
       };
       const maybeRotate = () => {
-        if (!rotateOn() || all.length <= count) return;
+        if (paused || !rotateOn() || all.length <= count) return;
         if (Date.now() - lastRotate >= rotateSec() * 1000) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); }
       };
       const load = every(60_000, async () => {

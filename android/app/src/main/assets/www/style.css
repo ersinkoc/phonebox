@@ -3185,6 +3185,7 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 
 
 .q-dots { position: absolute; top: 10px; right: 14px; display: flex; gap: 5px; align-items: center; z-index: 10; pointer-events: auto; }
+.q-dots.paused { background: rgba(20, 16, 8, 0.78); border-radius: 999px; padding: 3px 7px; }
 [dir="rtl"] .q-dots { right: auto; left: 14px; }
 .q-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .25); cursor: pointer; transition: all .2s ease; }
 .q-dot.active { background: var(--accent, #2dd4bf); transform: scale(1.3); }
