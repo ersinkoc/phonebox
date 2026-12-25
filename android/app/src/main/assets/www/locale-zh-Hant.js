@@ -1656,6 +1656,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Natural scrolling": "自然的滾動",
       "Inertial scrolling": "慣性滾動",
       "Network": "網路",
+      "New page": "新頁面",
       "News feeds": "報紙新聞",
       "Next 12 hours": "接下來的12小時",
       "Next 7 days": "接下來的七天",
