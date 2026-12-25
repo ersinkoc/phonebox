@@ -194,4 +194,66 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         finally { Shortcuts.TestKeys = prevKeys; }
         Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
     }
+
+    // Editing only the macro steps during a hold must not run the edited steps on release.
+    [Fact]
+    public void ADiscordHoldDoesNotSwitchOffAShortcutWhoseStepsWereEdited()
+    {
+        var cfg = new ConfigStore(Path.Combine(_dir, "config.json"));
+        var lampId = "discord-steps-" + Guid.NewGuid().ToString("N");
+        var lampJson = $$"""{ "id": "{{lampId}}", "label": "Lamp", "cmd": "builtin:macro", "steps": ["page:home"], "toggle": true }""";
+        var editedJson = $$"""{ "id": "{{lampId}}", "label": "Lamp", "cmd": "builtin:macro", "steps": ["page:settings"], "toggle": true }""";
+        Assert.Null(cfg.Save(VoiceSettings(lampId, lampJson)));
+        using var discord = new DiscordMonitor(cfg, NullLogger<DiscordMonitor>.Instance);
+        var engine = Engine(cfg, discord: discord);
+        long now = 1000;
+        engine.Ticks = () => now;
+        var baseline = new DiscordSnapshot(true, null, "me", false, false, "a", null, null, [], [], []);
+        var alice = new DiscordMember("1", "Alice", false, false, null);
+
+        discord.PublishPoll(0, false, false, baseline);
+        engine.Evaluate();
+        discord.PublishPoll(0, false, false, baseline with { Members = [alice] });
+        engine.Evaluate();
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+
+        Assert.Null(cfg.Save(VoiceSettings(lampId, editedJson)));
+        var seq = _push.Seq;
+        now += 31_000;
+        discord.PublishPoll(0, false, false, baseline);
+        engine.Evaluate();
+        Assert.Empty(_push.Since(seq).Where(e => e.Kind == "goto"));
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+    }
+
+    // Editing only the working directory during a hold must not run the shortcut on release.
+    [Fact]
+    public void ADiscordHoldDoesNotSwitchOffAShortcutWhoseCwdWasEdited()
+    {
+        var cfg = new ConfigStore(Path.Combine(_dir, "config.json"));
+        var lampId = "discord-cwd-" + Guid.NewGuid().ToString("N");
+        var lampJson = $$"""{ "id": "{{lampId}}", "label": "Lamp", "cmd": "builtin:macro", "steps": ["page:home"], "cwd": "/before", "toggle": true }""";
+        var editedJson = $$"""{ "id": "{{lampId}}", "label": "Lamp", "cmd": "builtin:macro", "steps": ["page:home"], "cwd": "/after", "toggle": true }""";
+        Assert.Null(cfg.Save(VoiceSettings(lampId, lampJson)));
+        using var discord = new DiscordMonitor(cfg, NullLogger<DiscordMonitor>.Instance);
+        var engine = Engine(cfg, discord: discord);
+        long now = 1000;
+        engine.Ticks = () => now;
+        var baseline = new DiscordSnapshot(true, null, "me", false, false, "a", null, null, [], [], []);
+        var alice = new DiscordMember("1", "Alice", false, false, null);
+
+        discord.PublishPoll(0, false, false, baseline);
+        engine.Evaluate();
+        discord.PublishPoll(0, false, false, baseline with { Members = [alice] });
+        engine.Evaluate();
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+
+        Assert.Null(cfg.Save(VoiceSettings(lampId, editedJson)));
+        var seq = _push.Seq;
+        now += 31_000;
+        discord.PublishPoll(0, false, false, baseline);
+        engine.Evaluate();
+        Assert.Empty(_push.Since(seq).Where(e => e.Kind == "goto"));
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+    }
 }

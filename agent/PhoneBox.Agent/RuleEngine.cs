@@ -20,12 +20,16 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     /// <summary>A condition has to stay off this long before a rule ends, so a flickering condition does not flap.</summary>
     public const int ReleaseSec = 4;
 
-    /// <summary>The shortcut a Discord "while active" rule turned on: its id and the command it was turned on with.
-    /// A settings save deserializes new Shortcut objects, so matching by object reference would leave the toggle
-    /// stuck on; matching by id and the command also leaves a shortcut edited during the hold alone.</summary>
-    private readonly record struct HeldToggle(string Id, string Cmd, string? Args, string? OffCmd, string? OffArgs, string? StateKey)
+    /// <summary>The shortcut a Discord "while active" rule turned on: its id and the effective command it was turned
+    /// on with. A settings save deserializes new Shortcut objects, so matching by object reference would leave the
+    /// toggle stuck on; matching by value also leaves a shortcut edited during the hold alone.</summary>
+    private readonly record struct HeldToggle(
+        string Id, string Cmd, string? Args, string? OffCmd, string? OffArgs, string? StateKey,
+        string? Cwd, string? StepsJson)
     {
-        public static HeldToggle Of(Shortcut sc) => new(sc.Id, sc.Cmd, sc.Args, sc.OffCmd, sc.OffArgs, sc.StateKey);
+        public static HeldToggle Of(Shortcut sc) => new(
+            sc.Id, sc.Cmd, sc.Args, sc.OffCmd, sc.OffArgs, sc.StateKey,
+            sc.Cwd, sc.Steps is null ? null : JsonSerializer.Serialize(sc.Steps));
     }
 
     private sealed class RuleState(RuleConfig rule)
