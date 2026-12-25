@@ -149,7 +149,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **T3 Code threads in the AI sessions widget** ([#819](https://github.com/ersinkoc/phonebox/issues/819)): read-only
   and off by default, through the `t3` command T3 Code installs (run from its install path, a time limit, about every
   15 s and only while a T3 Code server runs and a sessions widget is shown); titles only with a second switch. In the Summary layout (#2473) count `completed` threads as finished, not `settled` ones.
-- **Synced lyrics: an own LRCLIB-compatible server** ([#2111](https://github.com/ersinkoc/phonebox/issues/2111)): an opt-in `https` address of the user's own instead of lrclib.net; lyrics from files shipped in [#2487](https://github.com/ersinkoc/phonebox/pull/2487).
 - **Phone as a PC speaker** ([#879](https://github.com/ersinkoc/phonebox/issues/879)): choosing the output and playing on other pages have shipped; a lighter audio transport is judged after that.
 - **Minimum size for Custom HTML widgets** ([#916](https://github.com/ersinkoc/phonebox/issues/916)): "Minimum width"
   and "Minimum height" options (grid cells, default the type's 1×1) that the layout editor and the config
