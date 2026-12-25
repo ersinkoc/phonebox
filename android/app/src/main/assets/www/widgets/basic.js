@@ -1036,7 +1036,7 @@ W.gauge = {
           ring = next;
         }
         const [v, u] = metricText(m, s);
-        if (pct.pbText !== v + '|' + u) { pct.pbText = v + '|' + u; pct.replaceChildren(v, h('small', null, u)); }
+        if (pct.pbText !== v + '|' + u) { pct.pbText = v + '|' + u; pct.replaceChildren(v, h('small', null, u)); if (o.metric === 'sensor') pct.classList.toggle('g-long', (v + u).length > 5); }
         if (o.metric === 'disk') { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
         else if (o.metric === 'sensor') setText(lbl, m.title(s) || tp(m.label));
         setBdi(sub, m.sub?.(s) || '');
