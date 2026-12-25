@@ -1191,7 +1191,6 @@ class MainActivity : Activity(), SensorEventListener {
         web.evaluateJavascript("window.onAndroidBack && window.onAndroidBack()", null)
     }
 
-    /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */
     /** The fd census (#1035) and the main-thread watchdog (#1291), while the panel is in front. */
     private fun startChecks() {
         if (fdCheckTask != null || standbyDestroyed) return
@@ -1210,6 +1209,7 @@ class MainActivity : Activity(), SensorEventListener {
         watchdogTask = null
     }
 
+    /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */
     private fun checkFds() {
         try {
             val counts = FdCensus.take()
