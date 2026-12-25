@@ -958,6 +958,24 @@ test('Spotify queue player buttons can be turned off',async({page})=>{
   await expect(page.locator('.sq-ctl')).toHaveCount(0);
 });
 
+// #1840: previous, play / pause and next for the Plex player, and no others
+test('Plex queue has player buttons that reach the player, and an option turns them off',async({page})=>{
+  await show(page,'plex-queue',{},{w:6,h:6});
+  const ctl=page.locator('.sq-ctl');
+  await expect(ctl.getByRole('button')).toHaveCount(3);
+  await page.evaluate(()=>{window.sent=[];const orig=window.fetch.bind(window);window.fetch=(url,init)=>{if(String(url).includes('/controls/plex/action/'))window.sent.push(new URL(url,location.href).pathname.split('/').pop());return orig(url,init);};});
+  const name=page.locator('.sq-now .sq-name'),before=await name.textContent();
+  await ctl.getByRole('button',{name:'Next track'}).click();
+  await expect(name).not.toHaveText(before);
+  await ctl.getByRole('button',{name:'Previous track'}).click();
+  await expect(name).toHaveText(before);
+  await ctl.getByRole('button',{name:'Play or pause'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.sent)).toEqual(['next','prev','pause']);
+  await show(page,'plex-queue',{controls:false},{w:6,h:6});
+  await expect(page.locator('.sq-now .sq-name')).not.toBeEmpty();
+  await expect(page.locator('.sq-ctl')).toHaveCount(0);
+});
+
 // #1283: a track plays inside its playlist
 test('Spotify library opens a playlist, plays a track inside it, and lists liked songs',async({page})=>{
   await show(page,'spotify-library',{},{w:6,h:6});

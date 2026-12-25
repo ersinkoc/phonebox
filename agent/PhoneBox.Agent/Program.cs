@@ -311,6 +311,12 @@ Shortcuts.OnLocked = cfgNow =>
     }
 };
 
+{
+    var settings = app.Services.GetRequiredService<ConfigStore>();
+    Shortcuts.NotifySoundOn = () => settings.Get().Display.NotifySound;
+    Shortcuts.SaveNotifySound = settings.SetNotifySound;
+}
+
 ControlDeck.MapState(app);
 ControlDeck.MapLevels(app);
 app.Services.GetRequiredService<ControlDeck>().RestoreEqualizer();
@@ -351,11 +357,13 @@ app.MapPost("/api/controls/spotify/action/{action}", async (string action, strin
 app.MapGet("/api/controls/plex/state", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Snapshot(ct)));
 app.MapPost("/api/controls/plex/action/{action}", async (string action, string? id, PlexControl plex, ControlDeck deck, CancellationToken ct) =>
 {
-    var res = action is "play-queued" or "playlist"
+    var focus = action is "play-queued" or "playlist" or "play" or "next" or "prev";
+    // as for Spotify: pause waits behind a play that's still running, and doesn't stop the radios
+    var res = focus || action == "pause"
         ? await deck.RunWithMediaFocusAsync(async token =>
         {
             var result = await plex.Act(action, id, token);
-            if (result.Ok) deck.StopAllRadios();
+            if (result.Ok && focus) deck.StopAllRadios();
             return result;
         }, ct)
         : await plex.Act(action, id, ct);
@@ -913,7 +921,7 @@ app.MapGet("/api/catalog", (PluginStore plugins, ConfigStore config) => Results.
 // ---------------------------------------------------------------- webhook API: push data and events into the panel
 // POST /api/push/{key}       body: JSON or plain text (or ?value=); optional ?ttl=seconds. Shown by "push" widgets.
 // DELETE /api/push/{key}     removes a value; GET /api/push lists them.
-// POST /api/notify           {"title","text","level":"info|ok|warn|error","vibrate":true,"sound":true,"page":"<page id>","seconds":5} or plain text
+// POST /api/notify           {"title","text","level":"info|ok|warn|error","vibrate":true,"sound":true|false|"<tone>","page":"<page id>","seconds":5} or plain text
 //                            spoken: {"speak":true|"<other words>","lang":"en-US","audio":"<voice clip id>"} (only with display.notifySpeak on), or {"stopSpeaking":true}
 // POST /api/goto/{page}      switches the phone to a page (id, or 1-based number)
 // POST /api/goto/next|prev   switches the phone to the next or previous page; the phone resolves it (#616)

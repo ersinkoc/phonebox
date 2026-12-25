@@ -1199,6 +1199,9 @@ These are ordinary tools, so the keys are the same on any Arch and Hyprland setu
 | Lock | `loginctl` | `lock-session` (your locker has to be listening for it) |
 
 Mute is the built-in key (`builtin:mute`), and a web address as the command opens that page in the default browser.
+`builtin:notify-sound` is a key for **Sound when a notification arrives**, on every system: it is lit while the sound is
+on and a tap switches it; with `on` or `off` as its arguments it only sets it. A rule can run it like any other key; it does so
+once, also with *while active*, and leaves the setting as it is afterwards.
 
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
@@ -1819,7 +1822,9 @@ Notifications take `title`, `text`, `level`, `vibrate`, `sound`, `seconds`, `wak
 a notification arrives** (off by default) decides. A rule that sends a notification has a **Sound** box that does the
 same as `true`. The option covers every notification the panel shows, Slack's included. The night screen stays silent
 either way, a panel that is paused or hidden doesn't chime, and notifications that arrive together chime once.
-The tone is the one chosen next to that option.
+The tone is the one chosen next to that option. `sound` also takes the name of a tone (`beeps`, `rising`, `falling`,
+`dingdong` or `bell`), so a warning can sound different from the rest; that notification then plays it even with the
+option off. Any other text counts as no `sound` at all.
 
 A notification can also be **spoken**, once **Settings › General › Display › Let notifications speak** is on. It is off
 by default: anyone with the webhook key can send a notification, and the phone's text-to-speech may use an online voice.

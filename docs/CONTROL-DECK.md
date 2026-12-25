@@ -147,7 +147,7 @@ Plex control needs a Plex Companion player such as Caldera Amp on this computer.
 - The agent talks to the server you entered and to the player address. It does not use `plex.tv` and does not start any program.
 - PhoneBox reads and controls Plex only while an enabled page shows a Plex queue or Plex playlists widget, or while you use the Plex section of the settings page. Hide the page and it stops on the next poll. The settings page sends a request only when you press **Check Plex connection** or **Load Plex playlists**, or when you open a Plex playlists widget's options and no list is loaded yet. These requests use the settings you saved: with unsaved Plex fields the page asks you to save first.
 - Caldera Amp listens on all network interfaces and accepts Plex Companion commands without a token. That is Caldera's own behavior, not PhoneBox's: anyone on your local network can control it. PhoneBox opens no port and does not pass the player's address on.
-- The queue widget shows the current track and the next 30. Covers, the rating button and a generic music source are not part of this step.
+- The queue widget shows the current track, with previous, play / pause and next (**Player buttons**, on by default), and the next 30. A button your player says it can't take right now is greyed out. Covers, the rating button and a generic music source are not part of this step.
 
 Tasks and development servers use executable shortcut IDs. Only processes launched by that binding are stopped;
 output is bounded to the latest 64 KiB and readable only from desktop settings. Task timeout is thirty minutes;
