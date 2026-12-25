@@ -1848,6 +1848,7 @@ See [Voice channel rules](DISCORD.md#voice-channel-rules) for filters and exampl
 |---|---|
 | an AI session needs you / is working (optionally for some projects) | show a page |
 | music or video plays (optionally in some apps: `Spotify\|Music`) | show a notification (`{detail}` = what happened) |
+| a certain title is playing (`Lofi\|Daft Punk`: part of the title or the artist is enough) | |
 | an app is running (`zoom\|Teams\|obs64`) | push a value (e.g. `onair`, shown by a Pushed value widget) |
 | an app is in front (`Code\|obs64\|Safari` — needs Accessibility on macOS; on Linux `xdotool` under X11, and under Wayland KDE Plasma only (5.27 and 6), through a small KWin script loaded while a rule needs it: there the name is the app's id, such as `org.kde.konsole` or `firefox`) | |
 | the window in front has a title (`Tower\|Inbox`: part of the title is enough; Windows, macOS with Accessibility, Linux with `xdotool` under X11, not under Wayland) | |
