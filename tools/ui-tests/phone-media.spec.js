@@ -365,6 +365,20 @@ test('offline with nothing on the phone the media card still says the computer i
   await expect(page.locator('.offline-msg').first()).toBeVisible();
 });
 
+test('the message has a button that opens the connection screen, in the app only (#988)', async ({ page }) => {
+  await computerOff(page);
+  await open(page, null);
+  await page.evaluate(async () => { (await import('/panel/main.js')).setOnline(false); });
+  await expect(page.locator('.offline-msg [data-wifi]')).toHaveCount(0); // this app version has no such screen
+  await page.addInitScript(() => { window.__conn = 0; Object.assign(window.Android, { connectionSettings: () => { window.__conn++; } }); });
+  await page.reload();
+  await page.evaluate(async () => { (await import('/panel/main.js')).setOnline(false); });
+  await expect(page.locator('.offline-msg [data-wifi]').first()).toBeVisible();
+  await expect(page.locator('.offline-msg [data-wifi]').first()).toHaveText('Wi-Fi');
+  await page.locator('.offline-msg [data-wifi]').first().dispatchEvent('click'); // the clock stands still here, so a real click never finds it at rest
+  expect(await page.evaluate(() => window.__conn)).toBe(1);
+});
+
 test('the phone\'s volume is read from the bridge at most every few seconds, and again after the panel changes it', async ({ page }) => {
   await open(page, song());
   await frame(page, null);

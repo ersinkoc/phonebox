@@ -2404,12 +2404,14 @@ export const mediaHtml = () => `
     </div>
   </div>
   <div class="offline-msg"><b data-i18n="panel.computerNotConnected">${t('panel.computerNotConnected')}</b>
-    <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span></div>`;
+    <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span>
+    ${bridge?.connectionSettings && !PREVIEW ? '<button type="button" class="ps-btn" data-wifi></button>' : ''}</div>`;
 
 // ---------------------------------------------------------------- quotas
 export const Q_STYLE = {
   antigravity: { color: '#38bdf8', light: '#245c98', logo: '✦' },
-  claude: { color: '#d97757', light: '#8f432d', logo: '✳' },
+  // U+FE0E: as text, in its colour. Without it Samsung's emoji font draws a green emoji (#887)
+  claude: { color: '#d97757', light: '#8f432d', logo: '✳\uFE0E' },
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
   commandcode: { color: '#fbbf24', light: '#92400e', logo: '⌘' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
@@ -2710,7 +2712,7 @@ export function renderSheet() {
   list.replaceChildren();
   if (!d.instances.length) { list.appendChild(h('div', 'empty', t('panel.noInstances'))); return; }
   for (const i of d.instances) {
-    const primary = i.session ? '✳ ' + i.session : i.window || i.name || i.args || d.title;
+    const primary = i.session ? Q_STYLE.claude.logo + ' ' + i.session : i.window || i.name || i.args || d.title;
     const secondary = [i.session || i.window || i.name ? i.args : null,
       i.startedAt ? (Date.now() - i.startedAt < 60_000 ? t('panel.justStarted') : t('panel.startedAgo', { dur: shortDur(Date.now() - i.startedAt) })) : null]
       .filter(Boolean).join(' · ');
@@ -3010,7 +3012,7 @@ export function renderApproval() {
   const source = a.source || 'AI agent';
   const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /vibe/i.test(source) ? 'vibe' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
   // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk, Vibe's star
-  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
+  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? Q_STYLE.claude.logo : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
   $('apLogo').className = `ap-logo ${sourceKind}`;
   // Claude Code on another machine: the machine's name (from the key it asked with, set on the PC) and a remote mark,
   // so a request from a server never reads as one from this PC
@@ -6300,12 +6302,15 @@ $('wake')?.querySelector('button').addEventListener('click', () => {
 
 // In the app, the "PC not connected" pill opens the Wi-Fi connection screen, which has Paste a pairing link: a phone that
 // is not paired yet has no other way to reach it without the overview (#988).
-$('offline')?.addEventListener('click', (e) => {
+const openConnection = (e) => {
   if (!bridge?.connectionSettings) return;
   e.stopPropagation();
   haptic();
   bridge.connectionSettings();
-});
+};
+$('offline')?.addEventListener('click', openConnection);
+// and so does the button under the media card's help text, which is where a new phone's owner is told to pair
+document.addEventListener('click', (e) => { if (e.target.closest?.('.offline-msg [data-wifi]')) openConnection(e); });
 
 export function setOnline(on) {
   document.body.classList.toggle('offline', !on);

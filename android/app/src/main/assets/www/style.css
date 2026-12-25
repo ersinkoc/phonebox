@@ -812,6 +812,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
   text-align: center; padding: 16px; background: rgba(6, 8, 11, .85); font-size: 12.5px; color: var(--muted);
 }
 .offline-msg b { font-size: 15px; color: var(--text); font-weight: 600; }
+.offline-msg .ps-btn { margin-top: 4px; min-height: 40px; color: var(--text); }
+@container (max-height: 200px) { .offline-msg { padding: 8px 12px; gap: 4px; } .offline-msg .ps-btn { margin-top: 0; min-height: 36px; padding: 6px 14px; } }
+@container (max-height: 160px) { .offline-msg .ps-btn { display: none; } }
 body.offline .offline-msg { display: flex; }
 body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-height: 150px) { .w-media .m-progress { display: none; } .w-media .m-skips { display: none; } .w-media .m-lyric { display: none; } }
@@ -820,7 +823,21 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
    150px and the volume row 68px plus the slider: a narrow widget drops the number first and keeps a 32px slider (#858). */
 @container (max-width: 250px) { .w-media .vol-val { display: none; } }
 @container (max-width: 224px) { .w-media .vol { display: none; } }
+/* Button size (an option of the widget, #1826): as big as it says where the card has the room, never under the normal size.
+   The volume row goes earlier then, by the same count as above. */
+@container (max-width: 300px) { .w-media.media-btn-large .vol-val { display: none; } }
+@container (max-width: 275px) { .w-media.media-btn-large .vol { display: none; } }
+@container (max-width: 360px) { .w-media.media-btn-xlarge .vol-val { display: none; } }
+@container (max-width: 335px) { .w-media.media-btn-xlarge .vol { display: none; } }
+.w-media.media-btn-none [data-media=prev], .w-media.media-btn-none [data-media=playpause], .w-media.media-btn-none [data-media=next] { display: none; }
 @container (min-height: 230px) and (min-width: 420px) { .w-media .ic.play { width: 62px; height: 62px; } .w-media .ic { width: 52px; height: 52px; } }
+.w-media.media-btn-large [data-media=prev], .w-media.media-btn-large [data-media=next] { width: max(44px, min(60px, 22cqw, 36cqh)); height: max(44px, min(60px, 22cqw, 36cqh)); }
+.w-media.media-btn-large [data-media=playpause] { width: max(50px, min(74px, 27cqw, 45cqh)); height: max(50px, min(74px, 27cqw, 45cqh)); }
+.w-media.media-btn-xlarge [data-media=prev], .w-media.media-btn-xlarge [data-media=next] { width: max(44px, min(78px, 27cqw, 42cqh)); height: max(44px, min(78px, 27cqw, 42cqh)); }
+.w-media.media-btn-xlarge [data-media=playpause] { width: max(50px, min(98px, 34cqw, 54cqh)); height: max(50px, min(98px, 34cqw, 54cqh)); }
+.w-media.media-btn-large [data-media] svg, .w-media.media-btn-xlarge [data-media] svg { width: 54%; height: 54%; }
+.w-media.media-btn-large .m-skip { font-size: max(11px, min(14px, 4cqw)); padding: 7px max(4px, min(12px, 3cqw)); }
+.w-media.media-btn-xlarge .m-skip { font-size: max(11px, min(17px, 4.6cqw)); padding: 9px max(4px, min(14px, 3cqw)); }
 
 /* Preserve physical transport order and isolate measurements from surrounding RTL labels. */
 [dir="rtl"] .m-controls,
