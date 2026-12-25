@@ -330,6 +330,8 @@ W.media = {
     box.innerHTML = mediaHtml();
     for (const [part, text] of [['[data-media=prev]', tp('Previous track')], ['[data-media=playpause]', tp('Play or pause')], ['[data-media=next]', tp('Next track')], ['.mute', t('w.a.mute')], ['.volr', tp('Volume')]])
       box.querySelector(part).setAttribute('aria-label', text);
+    const wifi = box.querySelector('[data-wifi]');
+    if (wifi) wifi.textContent = t('status.wiFi');
     for (const name of ['aria-label', 'title']) box.querySelector('.m-swap').setAttribute(name, t('w.mediaSwitch'));
     box.classList.toggle('media-centered', o.align === 'center');
     box.classList.toggle('media-artwork-fit', o.artworkFit === 'fit');

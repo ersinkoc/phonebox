@@ -2395,7 +2395,7 @@ export const mediaHtml = () => `
   </div>
   <div class="offline-msg"><b data-i18n="panel.computerNotConnected">${t('panel.computerNotConnected')}</b>
     <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span>
-    ${bridge?.connectionSettings && !PREVIEW ? `<button type="button" class="ps-btn" data-wifi>${t('status.wiFi')}</button>` : ''}</div>`;
+    ${bridge?.connectionSettings && !PREVIEW ? '<button type="button" class="ps-btn" data-wifi></button>' : ''}</div>`;
 
 // ---------------------------------------------------------------- quotas
 export const Q_STYLE = {

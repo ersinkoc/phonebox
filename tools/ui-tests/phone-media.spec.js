@@ -373,6 +373,8 @@ test('the message has a button that opens the connection screen, in the app only
   await page.addInitScript(() => { window.__conn = 0; Object.assign(window.Android, { connectionSettings: () => { window.__conn++; } }); });
   await page.reload();
   await page.evaluate(async () => { (await import('/panel/main.js')).setOnline(false); });
+  await expect(page.locator('.offline-msg [data-wifi]').first()).toBeVisible();
+  await expect(page.locator('.offline-msg [data-wifi]').first()).toHaveText('Wi-Fi');
   await page.locator('.offline-msg [data-wifi]').first().dispatchEvent('click'); // the clock stands still here, so a real click never finds it at rest
   expect(await page.evaluate(() => window.__conn)).toBe(1);
 });
