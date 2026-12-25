@@ -45,22 +45,97 @@ public sealed class AgentSwapTests : IDisposable
         Assert.Equal("user file", Read("keep.json"));
     }
 
-    [Fact]
-    public void AFileThatCannotBeMovedInTheMiddleLeavesTheOldInstallWhole()
-    {
-        // the fifth move is b.dll put aside (exe aside, exe in, a aside, a in, b aside): a scan holds it
-        var moves = 0;
-        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
+    // The order is a.dll (moves 1 aside, 2 in), b.dll (3, 4), sub/c.dll (5 in, nothing to put aside), then the executable
+    // last (6 aside, 7 in).
+    private int _moves;
+    private int _pauses;
+    private readonly List<string> _moved = [];
+
+    private Exception Swap(Func<int, string, string, bool> fails, Func<string, bool>? copyFails = null) =>
+        Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
         {
-            if (++moves == 5) throw new IOException("in use");
+            _moves++;
+            _moved.Add(Path.GetFileName(from) + ">" + Path.GetFileName(to));
+            if (fails(_moves, from, to)) throw new IOException(_moves == FailAt ? "in use" : "held by a scan");
             File.Move(from, to);
+        }, _ => _pauses++, (from, to) =>
+        {
+            if (copyFails?.Invoke(from) == true) throw new IOException("held by a scan");
+            File.Copy(from, to);
         }));
+
+    private int FailAt { get; set; }
+    private bool Fails(int move) => move == FailAt;
+    private static bool Is(string path, string name) => Path.GetFileName(path) == name;
+
+    [Fact]
+    public void AFileThatCannotBeMovedInTheMiddleLeavesTheOldInstallWhole_AndTheExecutableUntouched()
+    {
+        FailAt = 3; // b.dll put aside: a scan holds it
+        var ex = Swap((n, _, _) => Fails(n));
         Assert.Equal("in use", ex.Message);
         Assert.Equal("old exe", Read("PhoneBoxAgent.exe"));
+        Assert.DoesNotContain(_moved, m => m.Contains("PhoneBoxAgent.exe")); // last in the order: never touched
         Assert.Equal("old a", Read("a.dll"));
         Assert.Equal("old b", Read("b.dll"));
         Assert.False(File.Exists(Path.Combine(Install, "sub", "c.dll")));
         Assert.Empty(Directory.EnumerateFiles(Install, "*.old", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void AMoveBackThatFailsTwiceThenWorksPutsTheOldOneBack()
+    {
+        FailAt = 5; // c.dll in
+        var refused = 0;
+        var ex = Swap((n, from, to) => Fails(n) || (Is(from, "a.dll.old") && Is(to, "a.dll") && ++refused <= 2));
+        Assert.Equal("in use", ex.Message); // whole again: nothing to report
+        Assert.Equal("old a", Read("a.dll"));
+        Assert.Equal(2, _pauses);
+    }
+
+    [Fact]
+    public void AnExecutableWhoseOldCopyNeverMovesBackIsStillThere_ACopyOfIt()
+    {
+        FailAt = 7; // the executable in
+        var ex = Swap((n, from, to) => Fails(n) || (Is(from, "PhoneBoxAgent.exe.old") && Is(to, "PhoneBoxAgent.exe")));
+        Assert.Equal("in use", ex.Message);
+        Assert.Equal("old exe", Read("PhoneBoxAgent.exe")); // never missing
+        Assert.Equal("old a", Read("a.dll"));
+        Assert.False(File.Exists(Path.Combine(Install, "sub", "c.dll")));
+        Assert.Equal(AgentSwap.Tries - 1, _pauses);
+    }
+
+    [Fact]
+    public void AnOldFileThatCannotComeBackLeavesTheNewOneInPlace_NeverAMissingFile()
+    {
+        FailAt = 5;
+        var ex = Swap((n, from, to) => Fails(n) || (Is(from, "a.dll.old") && Is(to, "a.dll")), copyFails: from => Is(from, "a.dll.old"));
+        Assert.StartsWith("in use; could not put back: a.dll", ex.Message);
+        Assert.Equal("new a", Read("a.dll")); // the new one went back
+        Assert.Equal("old a", Read("a.dll.old"));
+        Assert.Equal("old b", Read("b.dll")); // the rest is put back
+        Assert.Equal("old exe", Read("PhoneBoxAgent.exe"));
+    }
+
+    [Fact]
+    public void WhenNeitherCopyCanGoBackTheMessageNamesTheMissingFileAndItsCopies()
+    {
+        FailAt = 5;
+        var ex = Swap((n, _, to) => Fails(n) || (n > FailAt && Is(to, "a.dll")), copyFails: _ => true);
+        Assert.Contains("could not put back: a.dll (missing; copies in a.dll.old and a.dll.new.old)", ex.Message);
+        Assert.Equal("old a", Read("a.dll.old"));
+        Assert.Equal("new a", Read("a.dll.new.old"));
+    }
+
+    [Fact]
+    public void ANewFileThatCannotBeMovedAwayKeepsTheOldOneAsideAndSaysSo()
+    {
+        FailAt = 5;
+        var ex = Swap((n, from, to) => Fails(n) || (Is(from, "a.dll") && to.EndsWith(".new.old")));
+        Assert.StartsWith("in use; could not put back: a.dll", ex.Message);
+        Assert.Equal("new a", Read("a.dll"));
+        Assert.Equal("old a", Read("a.dll.old")); // kept, not lost
+        Assert.Equal("old b", Read("b.dll"));
     }
 
     [Fact]
@@ -78,58 +153,6 @@ public sealed class AgentSwapTests : IDisposable
         // on Windows the one in use stayed, and the new one aside took the next free name; both end in .old
         Assert.All(Directory.EnumerateFiles(Install, "PhoneBoxAgent.exe*old"), f => Assert.EndsWith(".old", f));
         Assert.Contains(Directory.EnumerateFiles(Install, "PhoneBoxAgent.exe*old"), f => File.ReadAllText(f) == "old exe, put back");
-    }
-
-    [Fact]
-    public void AnOldFileThatCannotBeMovedBackLeavesTheNewOneInPlace_NeverAMissingFile()
-    {
-        // b fails to go in (move 6); on the way back, the old exe cannot be moved back either (a scan took it meanwhile)
-        var moves = 0;
-        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
-        {
-            moves++;
-            if (moves == 6) throw new IOException("in use");
-            if (from.EndsWith("PhoneBoxAgent.exe.old") && to.EndsWith("PhoneBoxAgent.exe")) throw new IOException("held by a scan");
-            File.Move(from, to);
-        }));
-        Assert.StartsWith("in use; could not put back: PhoneBoxAgent.exe", ex.Message);
-        Assert.Equal("new exe", Read("PhoneBoxAgent.exe")); // the new one went back: never missing
-        Assert.Equal("old exe", Read("PhoneBoxAgent.exe.old"));
-        Assert.Equal("old a", Read("a.dll")); // the rest is put back
-        Assert.Equal("old b", Read("b.dll"));
-    }
-
-    [Fact]
-    public void WhenNeitherCopyCanGoBackTheMessageNamesTheMissingFileAndItsCopies()
-    {
-        var moves = 0;
-        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
-        {
-            moves++;
-            if (moves == 6) throw new IOException("in use");
-            if (to.EndsWith(Path.DirectorySeparatorChar + "PhoneBoxAgent.exe") && moves > 6) throw new IOException("held by a scan");
-            File.Move(from, to);
-        }));
-        Assert.Contains("could not put back: PhoneBoxAgent.exe (missing; copies in PhoneBoxAgent.exe.old and PhoneBoxAgent.exe.new.old)", ex.Message);
-        Assert.Equal("old exe", Read("PhoneBoxAgent.exe.old"));
-        Assert.Equal("new exe", Read("PhoneBoxAgent.exe.new.old"));
-    }
-
-    [Fact]
-    public void ANewFileThatCannotBeMovedAwayKeepsTheOldOneAsideAndSaysSo()
-    {
-        var moves = 0;
-        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
-        {
-            moves++;
-            if (moves == 6) throw new IOException("in use");
-            if (from.EndsWith(Path.DirectorySeparatorChar + "a.dll") && to.EndsWith(".new.old")) throw new IOException("held by a scan");
-            File.Move(from, to);
-        }));
-        Assert.StartsWith("in use; could not put back: a.dll", ex.Message);
-        Assert.Equal("new a", Read("a.dll"));
-        Assert.Equal("old a", Read("a.dll.old")); // kept, not lost
-        Assert.Equal("old exe", Read("PhoneBoxAgent.exe"));
     }
 
     [Fact]

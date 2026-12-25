@@ -1267,13 +1267,23 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 /// </summary>
 internal static class AgentSwap
 {
-    internal static void Apply(string staging, string installDir, Action<string, string>? move = null)
+    /// <summary>Tries for each move back: a scan holds a file only briefly (5 tries over about 2 s).</summary>
+    internal const int Tries = 5;
+    internal static readonly TimeSpan TryPause = TimeSpan.FromMilliseconds(500);
+
+    internal static void Apply(string staging, string installDir, Action<string, string>? move = null, Action<TimeSpan>? pause = null,
+        Action<string, string>? copy = null)
     {
         move ??= (from, to) => File.Move(from, to);
+        copy ??= (from, to) => File.Copy(from, to);
+        pause ??= Thread.Sleep;
         var done = new List<(string Dst, string? Aside, bool Placed)>();
         try
         {
-            foreach (var src in Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            // the agent's executable goes last: a failure on any other file never touches it
+            var files = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
+                .OrderBy(src => IsExecutable(staging, src) ? 1 : 0).ThenBy(src => src, StringComparer.Ordinal);
+            foreach (var src in files)
             {
                 var dst = Path.Combine(installDir, Path.GetRelativePath(staging, src));
                 Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
@@ -1290,38 +1300,55 @@ internal static class AgentSwap
         }
         catch (Exception failure)
         {
-            // back in reverse order. The new copy is first moved out of the way, never deleted: if the old one cannot be
-            // moved back (a scan holds it now), the new one goes back, so no file of the agent is ever missing. What
-            // could not be put back is said with the failure (the next try, or the next update, puts it right).
+            // back in reverse order. The new copy is first moved out of the way, never deleted, then the old one moved back;
+            // each move is tried a few times. If the old one cannot come back, the new one goes back, and failing that a copy
+            // of the old one: no file of the agent is ever missing. What could not be put back is said with the failure.
+            bool Retry(string from, string to)
+            {
+                for (var i = 0; ; i++)
+                {
+                    try { move(from, to); return true; }
+                    catch (Exception) when (i < Tries - 1) { pause(TryPause); }
+                    catch (Exception) { return false; }
+                }
+            }
+            bool Copy(string from, string to)
+            {
+                try { copy(from, to); return true; } catch { return false; }
+            }
             var notBack = new List<string>();
             for (var i = done.Count - 1; i >= 0; i--)
             {
                 var (dst, aside, placed) = done[i];
                 string? parked = null;
-                if (placed)
+                if (placed && aside is not null)
                 {
-                    try { parked = FreeAsideName(dst + ".new"); move(dst, parked); }
-                    catch { notBack.Add(Path.GetFileName(dst)); continue; } // the new one stays, and so does the old one aside
+                    parked = FreeAsideName(dst + ".new");
+                    if (!Retry(dst, parked)) { notBack.Add(Path.GetFileName(dst)); continue; } // the new one stays, the old one aside
                 }
-                if (aside is not null)
+                if (aside is null)
                 {
-                    try { move(aside, dst); }
-                    catch
-                    {
-                        var newBack = false;
-                        if (parked is not null) try { move(parked, dst); newBack = true; } catch { }
-                        // the new one went back, or the file is missing now: then say where its two copies are
-                        notBack.Add(newBack ? Path.GetFileName(dst)
-                            : $"{Path.GetFileName(dst)} (missing; copies in {Path.GetFileName(aside)}{(parked is null ? "" : " and " + Path.GetFileName(parked))})");
-                        continue;
-                    }
+                    // a file the old install didn't have: moved out, and so out of the way of the old install
+                    if (placed && !Retry(dst, FreeAsideName(dst + ".new"))) notBack.Add(Path.GetFileName(dst));
+                    continue;
                 }
-                if (parked is not null) try { File.Delete(parked); } catch { } // a .old: removed at a later start anyway
+                if (Retry(aside, dst))
+                {
+                    if (parked is not null) try { File.Delete(parked); } catch { } // a .old: removed at a later start anyway
+                    continue;
+                }
+                if (Copy(aside, dst)) continue; // the old one is read, not moved: whole again, its .old goes at a later start
+                if (parked is not null && Retry(parked, dst)) { notBack.Add(Path.GetFileName(dst)); continue; } // the new one is back
+                notBack.Add($"{Path.GetFileName(dst)} (missing; copies in {Path.GetFileName(aside)}{(parked is null ? "" : " and " + Path.GetFileName(parked))})");
             }
             if (notBack.Count == 0) throw;
             throw new IOException($"{failure.Message}; could not put back: {string.Join(", ", notBack)}", failure);
         }
     }
+
+    private static bool IsExecutable(string staging, string src) =>
+        Path.GetDirectoryName(Path.GetRelativePath(staging, src)) is "" or null
+        && Path.GetFileName(src) is "PhoneBoxAgent.exe" or "PhoneBoxAgent";
 
     /// <summary>
     /// [dst].old, or [dst].1.old, [dst].2.old... when that is still there and cannot be removed (in use). Every one ends in
