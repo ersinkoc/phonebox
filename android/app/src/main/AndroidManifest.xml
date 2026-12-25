@@ -118,6 +118,16 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Starts the panel in a new process when the WebView lost the graphics chip (GraphicsLoss). In a process of its own,
+             because it ends the panel's. -->
+        <activity
+            android:name=".RestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":restart"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Phone bridge screen: the switches and status. Opened by the panel and the service's notification. -->
         <activity
             android:name=".BridgeActivity"

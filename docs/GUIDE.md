@@ -579,6 +579,9 @@ calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.go
 `phonebox.run('shortcut-id')` runs a shortcut, `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)), and in a Smart Stack `phonebox.attention(true)`
 asks the stack to show the card and `phonebox.attention(false)` lets it go (see **Smart Stack** above).
+`phonebox.on('online', fn)` tells with `true` or `false` whether the computer answers, so a page can show that it sleeps.
+With the widget's **Can wake the computer** option on (off by default), `phonebox.wake()` then does what the panel's *Wake
+the PC* button does, with the same 10 seconds between two tries. It needs a tap in the widget: call it from a click, or at the end of a hold.
 Push callbacks still receive the whole current map, even when only one key changes. Inside the callback, compare
 the `item.at` timestamp for the key you display before redrawing it; handle deletion too. If your producer can
 send multiple values in the same millisecond, compare the value as well (timestamps can match). The panel sends a

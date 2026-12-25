@@ -6343,8 +6343,9 @@ function wakeRender() {
   btn.disabled = waited < WAKE_COOLDOWN_MS;
   box.querySelector('.note').textContent = wakeAt && !waking ? t('panel.wakeFailed') : '';
 }
-$('wake')?.querySelector('button').addEventListener('click', () => {
-  if (Date.now() - wakeAt < WAKE_COOLDOWN_MS) return;
+/** One burst for the active computer, at most every 10 s: a tap on the Wake button, or a Custom HTML widget that may (#1511). */
+export function wakeComputer() {
+  if (online !== false || PREVIEW || Date.now() - wakeAt < WAKE_COOLDOWN_MS) return;
   const pc = pairedPcs().find((p) => p.active);
   if (!pc || !bridge?.wakePc) return;
   haptic();
@@ -6353,7 +6354,8 @@ $('wake')?.querySelector('button').addEventListener('click', () => {
     if (!wakeTicker) wakeTicker = setInterval(wakeRender, 1000);
   } else toast(t('panel.wakeFailed'), 'err');
   wakeRender();
-});
+}
+$('wake')?.querySelector('button').addEventListener('click', wakeComputer);
 
 // In the app, the "PC not connected" pill opens the Wi-Fi connection screen, which has Paste a pairing link: a phone that
 // is not paired yet has no other way to reach it without the overview (#988).
