@@ -6,6 +6,7 @@ using PhoneBox.Agent;
 using Xunit;
 
 /// <summary>Shortcut errors on the phone, and toggles held by more than one "while active" rule.</summary>
+[Collection("Macro recorders")] // sets Shortcuts.TestKeys, which every test shares
 public sealed class ShortcutRuleFollowUpTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-shortcut-rule-").FullName;
