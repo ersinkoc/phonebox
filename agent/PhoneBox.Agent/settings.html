@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -328,6 +328,11 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .cal-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 44px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .feed-row { grid-template-columns: 140px 150px minmax(0, 1fr) auto; }
 .cam-row { grid-template-columns: 160px minmax(0, 1fr) 80px 80px auto; }
+/* the ONVIF buttons and what they ask for: the row's own second line */
+.cam-onvif { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.cam-onvif input { width: 160px; }
+.cam-onvif select { width: auto; max-width: 100%; }
+.cam-onvif .hint:empty { display: none; }
 .console-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-bottom: 14px; }
 .console-row textarea, .console-row .console-dial { grid-column: 1 / 3; }
 .console-row textarea { font-family: ui-monospace, Consolas, monospace; }
@@ -2208,6 +2213,7 @@ codex</pre>
 <script src="../panel/locale-zz-customfont.js"></script>
 <script src="../panel/locale-zz-quiet-themes.js"></script>
 <script src="../panel/locale-zz-tab-camera.js"></script>
+<script src="../panel/locale-zz-onvif.js"></script>
 <script src="../panel/locale-zz-phone-access.js"></script>
 <script src="../panel/locale-zz-lan-extra-hosts.js"></script>
 <script src="../panel/locale-zz-stack-attention.js"></script>
@@ -7391,22 +7397,121 @@ function renderCameras() {
   const screen = (c) => c.kind === 'desktop';
   // a browser tab has no address either: its row opens the page that shares it (the camera must be saved first)
   const tab = (c) => c.kind === 'tab';
-  $('cameraList').replaceChildren(...cfg.cameras.sources.map((c, i) => h('div', { class: 'cal-row cam-row' },
+  $('cameraList').replaceChildren(...cfg.cameras.sources.map((c, i) => {
+    const address = screen(c) || tab(c) ? null : h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
+      oninput: (e) => { c.url = e.target.value.trim(); onvifForget(c.id); changed(); } });
+    return h('div', { class: 'cal-row cam-row' },
     h('input', { type: 'text', value: c.name || '', maxlength: '60', placeholder: screen(c) ? t('s.camera.screenName') : tab(c) ? t('s.camera.tabName') : t('s.camera.name'), oninput: (e) => { c.name = e.target.value; changed(); } }),
     screen(c) ? h('span', { class: 'cal-url hint' }, t('s.camera.screenName'))
     : tab(c) ? h('span', { class: 'cal-url' }, h('button', { class: 'btn sm', onclick: () => window.PhoneBoxDemo
       // the web demo has no agent to serve the share page
       ? toast(t('s.camera.shareDemo'))
       : window.open('/cast?id=' + encodeURIComponent(c.id), '_blank') }, t('s.camera.share')))
-      : h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
-        oninput: (e) => { c.url = e.target.value.trim(); changed(); } }),
+      : address,
     h('select', { title: 'Pictures a second', onchange: (e) => { c.fps = +e.target.value; changed(); } },
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => h('option', { value: n, selected: (c.fps || 5) === n }, tcv('{n} fps', { n })))),
     screen(c) || tab(c) ? null : h('select', { title: 'RTSP transport', onchange: (e) => { c.transport = e.target.value; changed(); } },
       ...[['tcp', 'TCP'], ['udp', 'UDP']].map(([v, l]) => h('option', { value: v, selected: (c.transport || 'tcp') === v }, l))),
-    h('button', { class: 'btn sm danger', onclick: () => { cfg.cameras.sources.splice(i, 1); renderCameras(); changed(); } }, t('s.js.remove')))));
+    h('button', { class: 'btn sm danger', onclick: () => { onvifRows.delete(c.id); cfg.cameras.sources.splice(i, 1); renderCameras(); changed(); } }, t('s.js.remove')),
+    address ? onvifLine(c, address) : null);
+  }));
   // there is one screen
   $('cameraAddScreen').disabled = cfg.cameras.sources.some(screen);
+}
+// ---------------------------------------------------------------- finding a camera with ONVIF, in its own row
+// Both buttons only fill in the row's address field. The login typed here goes with that one request and is never saved.
+const onvifRows = new Map(); // camera id -> what its row is showing
+// the cameras of the last search: a stream address in the field names a host but not the port its ONVIF service is on
+let onvifCameras = [];
+const onvifHost = (address) => address.replace(/^[a-z]+:\/\//i, '').replace(/^[^/?#]*@/, '').match(/^(\[[^\]]*\]|[^:/?#]*)/)[1].toLowerCase();
+function onvifForget(id) {
+  const s = onvifRows.get(id);
+  if (!s) return;
+  // an answer still on its way was asked about the address as it was: it is not shown
+  onvifRows.delete(id);
+  s.line.replaceChildren(...s.buttons());
+}
+async function onvifPost(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function onvifLine(c, address) {
+  const line = h('div', { class: 'cam-onvif' });
+  const fill = (value) => { c.url = value; address.value = value; const s = onvifRows.get(c.id); if (s) s.address = value; changed(); };
+  const state = () => {
+    let s = onvifRows.get(c.id);
+    if (!s) onvifRows.set(c.id, s = { address: c.url || '', msg: '', busy: false, cameras: null, login: null, streams: null });
+    s.line = line; s.buttons = buttons; s.draw = draw;
+    return s;
+  };
+  // a request: its answer goes to the row as it is by then, which a redraw of the list or an edited address replaced
+  const run = async (work) => {
+    const s = state();
+    Object.assign(s, { busy: true, msg: 's.searching', cameras: null, streams: null });
+    s.draw();
+    let apply;
+    try { apply = await work(); } catch { apply = { msg: 's.camera.noAnswer' }; }
+    if (onvifRows.get(c.id) !== s) return;
+    Object.assign(s, { busy: false, msg: '' }, apply);
+    s.draw();
+  };
+  const search = () => run(async () => {
+    const { cameras } = await onvifPost('/api/onvif/search', {});
+    onvifCameras = cameras;
+    return cameras.length ? { cameras, login: null } : { msg: 's.camera.noneFound' };
+  });
+  const askLogin = () => {
+    const s = state();
+    if (!c.url) { s.msg = 's.camera.needAddress'; s.draw(); return; }
+    // a login already written into the stream address is offered again
+    const part = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
+    const [, user = '', password = ''] = c.url.match(/^rtsps?:\/\/([^:@/]*)(?::([^/]*))?@/i) || [];
+    Object.assign(s, { msg: '', cameras: null, streams: null, login: s.login || { user: part(user), password: part(password) } });
+    s.draw();
+    s.line.querySelector('input').focus();
+  };
+  const streams = () => run(async () => {
+    const login = state().login;
+    const known = /^rtsps?:/i.test(c.url) && onvifCameras.find((f) => onvifHost(f.address) === onvifHost(c.url));
+    // the login inside a stream address stays here: the two fields are what is sent
+    const r = await onvifPost('/api/onvif/streams', { address: known ? known.address : c.url.replace(/^([a-z]+:\/\/)?[^/?#]*@/i, '$1'), user: login.user, password: login.password });
+    return r.streams ? { streams: r.streams }
+      : { msg: 's.camera.' + ({ address: 'needAddress', notLocal: 'notLocal', login: 'badLogin', basic: 'basicOnly', noAnswer: 'noAnswer' }[r.error] || 'unusable') };
+  });
+  const pick = (first, items, label, chosen) => h('select', { 'aria-label': t(first), onchange: (e) => { if (e.target.value !== '') chosen(items[+e.target.value]); } },
+    h('option', { value: '' }, t(first)), ...items.map((x, n) => h('option', { value: n }, label(x))));
+  const buttons = () => {
+    const busy = onvifRows.get(c.id)?.busy;
+    return [h('button', { type: 'button', class: 'btn sm cam-search', disabled: !!busy, onclick: search }, t('s.camera.search')),
+      h('button', { type: 'button', class: 'btn sm cam-ask', disabled: !!busy, onclick: askLogin }, t('s.camera.ask'))];
+  };
+  const draw = () => {
+    const s = onvifRows.get(c.id);
+    const input = (key, label, type) => h('input', { type, value: s.login[key], placeholder: t(label), 'aria-label': t(label), spellcheck: 'false',
+      autocomplete: type === 'password' ? 'new-password' : 'off', oninput: (e) => { s.login[key] = e.target.value; },
+      onkeydown: (e) => { if (e.key === 'Enter' && !s.busy) { e.preventDefault(); streams(); } } });
+    line.replaceChildren(...[...buttons(),
+      s.cameras && pick('s.camera.pickFound', s.cameras, (x) => (x.name ? `${x.name} — ${x.address}` : x.address), (x) => {
+        fill(x.address);
+        Object.assign(s, { cameras: null, msg: 's.camera.thenAsk' });
+        draw();
+      }),
+      s.login && input('user', 's.mqtt.user', 'text'),
+      s.login && input('password', 's.obs.password', 'password'),
+      s.login && h('button', { type: 'button', class: 'btn sm cam-streams', disabled: s.busy, onclick: streams }, t('s.camera.streams')),
+      s.streams && pick('s.camera.pickStream', s.streams, (x) => x.name, (x) => {
+        fill(x.url);
+        // the typed password is not kept once the address has it
+        Object.assign(s, { streams: null, login: null, msg: 's.camera.streamSet' });
+        draw();
+      }),
+      h('span', { class: 'hint', role: 'status' }, s.msg ? t(s.msg) : '')].filter(Boolean));
+  };
+  // Revert puts another address under the same id: what was found, or is still being asked, for the edited one is dropped
+  if (onvifRows.has(c.id) && onvifRows.get(c.id).address !== (c.url || '')) onvifRows.delete(c.id);
+  if (onvifRows.has(c.id)) { state(); draw(); } else line.append(...buttons());
+  return line;
 }
 $('cameraAddTab').onclick = () => {
   cfg.cameras ??= { ffmpeg: '', sources: [] };

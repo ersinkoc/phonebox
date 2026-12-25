@@ -1373,6 +1373,11 @@
         return { repo, stars, today: fresh ? null : 3 + h % 60, week: fresh ? null : 20 + h % 400, weekDays: fresh ? null : 7, error: null, updated: now() - 120000 };
       }) });
     }
+    // Settings › Cameras › a camera's row: made-up ONVIF cameras and streams (the demo asks nothing)
+    if (path === '/api/onvif/search' && method === 'POST') return json({ cameras: [{ address: '192.168.1.20:8000', name: 'Front door' }, { address: 'https://192.168.1.21', name: 'Garage' }] });
+    if (path === '/api/onvif/streams' && method === 'POST') return json({ streams: [
+      { name: 'Main (H264 1920x1080)', url: 'rtsp://demo:demo@192.168.1.20:554/stream1' },
+      { name: 'Sub (H264 640x360)', url: 'rtsp://demo:demo@192.168.1.20:554/stream2' }], error: null });
     // Settings › Klipper printers › Test: Moonraker's answer as a printer that is ready would give it (the demo asks nothing)
     if (path === '/api/klipper/test' && method === 'POST') return json({ ok: true, errorKind: null, klippyState: 'ready', version: 'v0.9.3' });
     // Klipper printers: the agent's last read of each printer in Settings › General › Klipper printers, made up (never an
@@ -1691,12 +1696,13 @@
     if (path === '/api/lyrics') {
       // the asking widget's own lookup option, like the agent (PanelWidgets.Find): another widget's does not count
       const own = !!(await config()).lyrics?.folder; // the user's own .lrc files need no lookup (#669)
+      const source = own ? 'file' : (await config()).lyrics?.server ? 'server' : null;
       const asking = panelWidget(await config(), q.get('widget'), 'lyrics');
       if (!asking || (asking.options?.lookup !== true && !own)) return json({ status: 'off' });
       const [title, artist] = TRACKS[player.track];
       const stamp = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]`;
-      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false, source: own ? 'file' : (await config()).lyrics?.server ? 'server' : null });
-      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
+      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false, source });
+      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false, source });
       return json({ status: 'notfound', title, artist });
     }
     if (path === '/api/steam/avatar') {

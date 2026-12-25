@@ -28,6 +28,7 @@ public sealed partial class LyricsService : IDisposable
 {
     public const string Host = "https://lrclib.net";
     internal const int CacheSize = 100;
+    internal const int ServerMax = 300; // characters of the user's own server address
     internal const long FirstBackoffMs = 60_000, MaxBackoffMs = 30 * 60_000;
     /// <summary>
     /// The pause after LRCLIB could not be reached at all (a timeout, a lost connection): shorter than after a refusal,
@@ -45,9 +46,8 @@ public sealed partial class LyricsService : IDisposable
     private readonly Lock _gate = new();
     private readonly Dictionary<string, (LyricsResult Result, long Until)> _cache = [];
     private readonly Dictionary<string, Task<LyricsResult>> _pending = []; // the lookup under way per song, under _gate
-    private int _failures;   // failed lookups in a row
-    private string _server = Host; // whose failures and pause these are: another server starts without them
-    private long _quietUntil; // no request to LRCLIB before this (clock ms), after a failure
+    // per server, after a failure: how many in a row, and no request before this (clock ms)
+    private readonly Dictionary<string, (int Failures, long QuietUntil)> _pauses = [];
 
     public LyricsService(ConfigStore config, ILogger<LyricsService> log, HttpMessageHandler? handler = null, Func<long>? clock = null)
     {
@@ -110,7 +110,6 @@ public sealed partial class LyricsService : IDisposable
         lock (_gate)
         {
             var now = _clock();
-            if (server != _server) (_server, _failures, _quietUntil) = (server, 0, 0);
             Prune(now); // an answer that expired goes now, even when this one comes from the cache
             if (_cache.TryGetValue(key, out var hit) && hit.Until > now) return hit.Result with { Title = title, Artist = artist };
             // one request per song, however many phones or widgets ask at once: the lookup is started under the lock, so
@@ -148,7 +147,7 @@ public sealed partial class LyricsService : IDisposable
             result = await Fetch(server, title, artist, album, seconds, combined, failed);
             keep = result.Status switch { "ok" => 6 * 3600_000L, "off" => 0, _ => 30 * 60_000L };
             if (server != Host) result = result with { Source = "server" };
-            if (!failed.Value) lock (_gate) if (server == _server) _failures = 0;
+            if (!failed.Value) lock (_gate) if (_pauses.TryGetValue(server, out var p)) _pauses[server] = (0, p.QuietUntil); // a pause another lookup began stands
         }
         catch (LrclibPausedException paused)
         {
@@ -175,6 +174,7 @@ public sealed partial class LyricsService : IDisposable
     {
         var s = (setting ?? "").Trim();
         if (s.Length == 0) return Host;
+        if (s.Length > ServerMax) return null;
         return Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host.Length > 0
             && u.UserInfo.Length == 0 && u.Query.Length == 0 && u.Fragment.Length == 0
             ? ApiFolder().Replace(u.GetLeftPart(UriPartial.Path), "") : null;
@@ -188,17 +188,16 @@ public sealed partial class LyricsService : IDisposable
     {
         lock (_gate)
         {
-            // the address was changed while this was under way: the new server is not made to wait for the old one's failure
-            if (server != _server) return FirstNetworkBackoffMs;
             // after a refusal (an HTTP error answer) 1, 2, 4… minutes for failures in a row, at most 30, longer when LRCLIB's
             // Retry-After asks for it; when LRCLIB could not be reached at all, 15, 30, 60… seconds, at most 5 minutes
-            _failures = Math.Min(_failures + 1, 16);
+            var (before, until) = _pauses.GetValueOrDefault(server);
+            var failures = Math.Min(before + 1, 16);
             var unreachable = ex is OperationCanceledException || (ex is HttpRequestException && ex is not LrclibRefusedException);
             var (first, max) = unreachable ? (FirstNetworkBackoffMs, MaxNetworkBackoffMs) : (FirstBackoffMs, MaxBackoffMs);
-            var keep = Math.Min(first << (_failures - 1), max);
+            var keep = Math.Min(first << (failures - 1), max);
             if (ex is LrclibRefusedException { RetryAfter: { } wait }) keep = Math.Max((long)wait.TotalMilliseconds, keep);
             // two lookups failing at once: the longer wait (an earlier Retry-After, say) stands
-            _quietUntil = Math.Max(_quietUntil, _clock() + keep);
+            _pauses[server] = (failures, Math.Max(until, _clock() + keep));
             return keep;
         }
     }
@@ -212,7 +211,7 @@ public sealed partial class LyricsService : IDisposable
     /// <summary>How long LRCLIB is still left alone after a failure (ms), or 0.</summary>
     private long PausedFor(string server)
     {
-        lock (_gate) return server == _server ? Math.Max(0, _quietUntil - _clock()) : 0;
+        lock (_gate) return Math.Max(0, _pauses.GetValueOrDefault(server).QuietUntil - _clock());
     }
 
     /// <summary>Drops the answers that are no longer valid (call with <see cref="_gate"/> held).</summary>
@@ -227,7 +226,7 @@ public sealed partial class LyricsService : IDisposable
     /// </summary>
     // the whole artist field (when it was split) belongs to the key: it is one more search, so a lookup without it is another
     private static string KeyOf(string server, string title, string artist, string album, int seconds, string? combined) =>
-        string.Join('\n', server, artist, title, album, seconds, combined ?? "").ToLowerInvariant();
+        server + '\n' + string.Join('\n', artist, title, album, seconds, combined ?? "").ToLowerInvariant();
 
     private LyricsResult Remember(string server, string title, string artist, string album, int seconds, LyricsResult result, long keep, string? combined = null)
     {
@@ -246,6 +245,8 @@ public sealed partial class LyricsService : IDisposable
 
     private async Task<LyricsResult> Fetch(string server, string title, string artist, string album, int seconds, string? combined, StrongBox<bool> failed)
     {
+        // the address was changed since this was asked for: nothing goes to the old one
+        if (ServerOf(_config.Get().Lyrics.Server) != server) throw new LrclibPausedException(0);
         // the exact match first (it needs the album and the length), then a search by title and artist
         if (album.Length > 0 && seconds is > 0 and <= 3600 && artist.Length > 0)
         {

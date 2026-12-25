@@ -480,6 +480,30 @@ public sealed class LyricsServiceTests : IDisposable
         SetServer(config, "https://lyrics.example.com");
         Assert.Equal("notfound", (await Ask(lyrics, Track("Song", "Artist"))).Status);
         Assert.Equal(["lrclib.net", "lyrics.example.com"], hosts);
+        SetServer(config, ""); // and its pause still stands when it is chosen again
+        Assert.Equal("error", (await Ask(lyrics, Track("Another", "Artist"))).Status);
+        Assert.Equal(2, hosts.Count);
+    }
+
+    [Fact]
+    public async Task ServersThatDifferInTheCaseOfTheirPathKeepTheirAnswersApart()
+    {
+        var lrclib = new Lrclib(_ => Json("[]"));
+        var config = WithServer("https://lyrics.example.com/A");
+        using var lyrics = new LyricsService(config, NullLogger<LyricsService>.Instance, lrclib);
+        await Ask(lyrics, Track("Song", "Artist"));
+        SetServer(config, "https://lyrics.example.com/a");
+        await Ask(lyrics, Track("Song", "Artist"));
+        Assert.Equal(["/A/api/search", "/a/api/search"], lrclib.Asked.Select(a => a.Split('?')[0]));
+    }
+
+    [Fact]
+    public async Task AnAddressThatIsTooLongIsNotCutIntoAUsableOne()
+    {
+        var lrclib = new Lrclib(_ => Json("[]"));
+        using var lyrics = new LyricsService(WithServer("https://lyrics.example.com/".PadRight(300, 'a') + "?x=1"), NullLogger<LyricsService>.Instance, lrclib);
+        Assert.Equal("error", (await Ask(lyrics, Track("Song", "Artist"))).Status);
+        Assert.Empty(lrclib.Asked);
     }
 
     [Fact]
