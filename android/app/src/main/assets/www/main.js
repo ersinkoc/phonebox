@@ -2770,6 +2770,17 @@ export function applyPushChange(d) {
   emit('push');
 }
 
+// whether a pushed value is on, as the agent reads it for a toggle (Shortcuts.PushIsOn); null while there is none
+export const pushIsOn = (item) => {
+  if (!item) return null;
+  let d = item.data;
+  if (d && typeof d === 'object' && !Array.isArray(d) && 'value' in d) d = d.value;
+  if (d === true) return true;
+  if (typeof d === 'number') return d !== 0;
+  if (typeof d === 'string') return d.length > 0 && !['0', 'false', 'off', 'no'].includes(d.toLowerCase());
+  return false;
+};
+
 /** Normalises whatever was pushed into { value, title, sub, unit, color, icon, progress, items, level }. */
 export function pushView(item) {
   const d = item.data;
