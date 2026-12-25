@@ -1572,7 +1572,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Heaviest apps; tap one to end an instance or all of them.": "最重的應用程式;點擊一個以結束實例或所有。",
       "Hidden": "隱藏",
       "Hold to open the microphone; release or disconnect restores its previous state.": "按住以打開麥克風；釋放或斷開連接可恢復之前的狀態。",
-      "Home": "家",
+      "Home": "主頁",
       "Home Assistant": "Home Assistant",
       "Horizontal": "水平",
       "Hourly or daily forecast.": "每小時或每天的預報 。",
