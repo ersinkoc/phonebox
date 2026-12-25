@@ -233,7 +233,7 @@ W.counter = {
     const fresh = () => {
       const today = dayToday();
       if (!today) return;
-      if (!st.day) st.day = today;
+      if (!st.day) { st.day = today; if (st.n) store.set(key, st); } // counted before the day was known
       else if (o.daily !== false && st.day !== today) { st = { n: 0, day: today }; num.textContent = st.n; }
     };
     const set = (n) => { st.n = n; st.day = dayToday() || st.day; store.set(key, st); num.textContent = st.n; };
@@ -470,7 +470,7 @@ W.checklist = {
     const fresh = () => {
       const today = day();
       if (!today) return;
-      if (!st.day) st.day = today;
+      if (!st.day) { st.day = today; if (st.done.length && !PREVIEW) store.set(key, st); } // ticked before the day was known
       else if (o.daily !== false && st.day !== today) st = { day: today, done: [], items: [...items] };
     };
     const head = h('span', 'w-sub');

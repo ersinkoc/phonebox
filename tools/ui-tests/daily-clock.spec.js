@@ -82,3 +82,12 @@ test('without a computer the day changes too, after a short wait', async ({ page
   await page.clock.runFor(20_000);
   await startedOver(page);
 });
+
+test('a count made before the day is known keeps the day it gets', async ({ page }) => {
+  await open(page, { skew: DAY, day: null });
+  await page.locator('.w-counter .pb.main').click();
+  await page.clock.runFor(15_000);
+  await expect(page.locator('.ct-n')).toHaveText('8');
+  const stored = await page.evaluate(() => ['ct:p/c', 'cl:p/l', 'water:p/w', 'pomo:p/o'].map((k) => JSON.parse(localStorage.getItem(k)).day));
+  expect(stored).toEqual(Array(4).fill(text(+PHONE + DAY)));
+});
