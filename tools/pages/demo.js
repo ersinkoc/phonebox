@@ -200,7 +200,7 @@
       // translations: like TranslationOverrides.ForPhone, the text of each correction alone (the panel checks it again)
       translations: Object.fromEntries(Object.entries(c.translations || {}).map(([lang, map]) => [lang,
         Object.fromEntries(Object.entries(map || {}).map(([key, o]) => [key, typeof o === 'string' ? o : o?.text]).filter(([, text]) => typeof text === 'string'))])),
-      weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display && { ...c.display, fontStyle: ['rounded', 'serif', 'mono'].includes(c.display.fontStyle) ? c.display.fontStyle : 'system' },
+      weather: c.weather, lyrics: { files: !!c.lyrics?.folder }, codexBar: c.codexBar, night: c.night, display: c.display && { ...c.display, fontStyle: ['rounded', 'serif', 'mono'].includes(c.display.fontStyle) ? c.display.fontStyle : 'system' },
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
       // that sets it stands in for one (see device-panel.spec.js)
       homePage: c.homePage ?? null,
@@ -335,6 +335,12 @@
   };
 
   // ---- made-up computer
+  const demoSensors = () => [
+    { id: '/lpc/nct6798d/0/fan/1', name: 'CPU Fan', hardware: 'Nuvoton NCT6798D', value: Math.round(wave(33, 780, 1240, 0, 15)), unit: 'RPM' },
+    { id: '/lpc/nct6798d/0/temperature/2', name: 'Motherboard', hardware: 'Nuvoton NCT6798D', value: Math.round(wave(80, 36, 41) * 10) / 10, unit: '°C' },
+    { id: '/lpc/nct6798d/0/voltage/1', name: '+12V', hardware: 'Nuvoton NCT6798D', value: Math.round(wave(20, 12.02, 12.12) * 1000) / 1000, unit: 'V' },
+    { id: '/nvme/0/temperature/0', name: 'Temperature', hardware: 'Demo SSD 1TB', value: Math.round(wave(70, 42, 49)), unit: '°C' },
+  ];
   const audio = { volume: 42, muted: false, canControl: true };
   const TRACKS = [['Midnight Circuit', 'Neon Harbor', 'Low Tide Lights', 214000], ['Paper Lanterns', 'Neon Harbor', 'Low Tide Lights', 187000], ['Slow Orbit', 'Hollow Pines', 'Northern Rooms', 243000]];
   const player = { track: 0, playing: true, posMs: 61000, at: now() };
@@ -382,6 +388,8 @@
         ramUsedGb: wave(120, 21, 24), ramTotalGb: 64, swapUsedGb: wave(90, 1.2, 2.4), swapTotalGb: 8, netDownBps: Math.max(0, wave(23, 0.2e6, 9e6, 0, 1e6)), netUpBps: Math.max(0, wave(17, 40e3, 600e3, 1, 50e3)),
         uptimeSec: 3 * 86400 + 5 * 3600 + Math.floor((now() - START) / 1000), seq: Math.floor(now() / 1000),
         battery: { percent: 72, status: 'battery', secondsRemaining: 8100 },
+        // the agent sends only the sensors that widgets name (#1345); the demo has these few
+        sensors: demoSensors(),
         // made-up read and write speeds (#1630): the agent sends them while a panel shows them, not on macOS
         disks: [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true, readBps: Math.max(0, wave(19, 2e6, 80e6, 0, 4e6)), writeBps: Math.max(0, wave(29, 1e6, 30e6, 1, 2e6)) },
           { name: 'D:', usedGb: 1450, totalGb: 2000, readBps: Math.max(0, wave(41, 0, 12e6, 2, 1e6)), writeBps: Math.max(0, wave(37, 0, 6e6, 3, 1e6)) }, { name: 'E:', usedGb: 310, totalGb: 4000 }],
@@ -1678,13 +1686,16 @@
       }
       return DEMO_GAMES.some((g) => g[0] === q.get('id')) ? json({ ok: true }) : json({ error: 'That game is not installed', code: 'notinstalled' }, 400);
     }
+    if (path === '/api/lyrics/files' && method === 'POST') return json({ files: /^([A-Z]:\\|\/)./i.test(JSON.parse(body).folder) ? 128 : null });
     // timed lyrics for the first made-up song, plain ones for the second, none for the third (LRCLIB is not asked)
     if (path === '/api/lyrics') {
       // the asking widget's own lookup option, like the agent (PanelWidgets.Find): another widget's does not count
-      if (panelWidget(await config(), q.get('widget'), 'lyrics')?.options?.lookup !== true) return json({ status: 'off' });
+      const own = !!(await config()).lyrics?.folder; // the user's own .lrc files need no lookup (#669)
+      const asking = panelWidget(await config(), q.get('widget'), 'lyrics');
+      if (!asking || (asking.options?.lookup !== true && !own)) return json({ status: 'off' });
       const [title, artist] = TRACKS[player.track];
       const stamp = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]`;
-      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false });
+      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false, source: own ? 'file' : null });
       if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
       return json({ status: 'notfound', title, artist });
     }
@@ -1783,6 +1794,7 @@
       { id: '3f9a1c0d7b2e', model: 'UMIDIGI BISON', lastSeen: now() - 2000, via: 'USB', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null, appVersion: VERSION },
       { id: 'c81e728d9d4c', model: 'samsung SM-X200', lastSeen: now() - 140000, via: 'Wi-Fi', webView: 'com.google.android.webview/134.0.6998.135', webviewProblem: null, name: null, pages: null, appVersion: VERSION },
     ]);
+    if (path === '/api/sensors') return json({ sensors: demoSensors() });
     if (path === '/api/network/adapters') return json([{ name: 'Ethernet', description: 'Intel(R) Ethernet Controller I225-V', auto: true },
       { name: 'Wi-Fi', description: 'Intel(R) Wi-Fi 6E AX211 160MHz', auto: true }, { name: 'WireGuard', description: 'WireGuard Tunnel', auto: false }]);
     // ClipboardHistory: the demo plays a widget whose "Remember" option is on, with a few copies

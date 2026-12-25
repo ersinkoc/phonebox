@@ -1214,6 +1214,26 @@ export function diskRateMetric(drive, dir) {
     title: (s) => { const d = pick(s); return d && d.name !== '/' ? d.name : ''; },
     get hist() { return key(); } };
 }
+export const sensorHistKey = (id) => 'sensor:' + (id || '');
+// volts, amperes and plain factors are small numbers that move in the second decimal; the rest reads best as on a meter
+const sensorFmt = (v, unit) => (unit === '°C' ? String(pcDeg(v)) : unit === 'B/s' ? fmtRate(v, false)[0]
+  : !unit || unit === 'V' || unit === 'A' ? v.toFixed(2) : Number.isInteger(v) || Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1));
+/** Any LibreHardwareMonitor sensor (#1345), by its id there. The agent sends the ones the widgets name, with their unit. */
+export function sensorMetric(id) {
+  const pick = (s) => (id && Array.isArray(s?.pc?.sensors) ? s.pc.sensors.find((x) => x?.id === id && Number.isFinite(x.value)) : null) || null;
+  const unitNow = () => pick(D.state)?.unit;
+  const own = () => { const k = sensorHistKey(id); if (!hist[k]) hist[k] = []; return k; };
+  return { label: 'SENSOR', name: 'Sensor', color: '--gpuclock',
+    val: (s) => pick(s)?.value ?? null,
+    unit: (s) => { const r = pick(s); return !r ? '' : r.unit === '°C' ? degUnit() : r.unit === 'B/s' ? fmtRate(r.value, false)[1] : r.unit; },
+    fmt: (v) => sensorFmt(v, unitNow()),
+    // a fan or a voltage has no top of its own: the highest of its own history
+    max: () => (['°C', '%'].includes(unitNow()) ? 100 : Math.max(0.001, ...hist[own()]) * 1.15),
+    get hot() { return unitNow() === '°C' ? [75, 85] : [Infinity, Infinity]; },
+    sub: (s) => (!id ? tp('Choose a sensor in Settings') : pick(s)?.hardware || tp('No sensor data')),
+    title: (s) => pick(s)?.name || '',
+    get hist() { return own(); } };
+}
 // Sensor numbers can be sparse. Keep each core's history independent of its position in a frame.
 function cpuClocks(pc) {
   const readings = new Map();
@@ -1244,6 +1264,7 @@ function coreClock(number) {
 export function metricOf(key, o) {
   if (key === 'disk') return diskMetric(o?.drive);
   if (key === 'diskread' || key === 'diskwrite') return diskRateMetric(o?.drive, key.slice(4));
+  if (key === 'sensor') return sensorMetric(typeof o?.sensor === 'string' ? o.sensor : '');
   if (key === 'cpuclockcore') {
     // an empty field or a value that is no core number is core 1 (not #0 or #NaN)
     const raw = o?.cpuCore, core = raw === '' || raw == null ? NaN : Number(raw);
@@ -1278,6 +1299,7 @@ export const METRICS = {
     pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
     sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
   disk: diskMetric(''),
+  sensor: sensorMetric(''),
   diskread: diskRateMetric('', 'read'),
   diskwrite: diskRateMetric('', 'write'),
   vram: { label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
@@ -6449,6 +6471,16 @@ export function applyState(s, replayGen = null) {
         if (!hist[key]) hist[key] = [];
         pushHist(key, value);
       }
+      // one series per LibreHardwareMonitor sensor a widget shows; one that is gone doesn't come back with old values
+      const seenSensors = new Set();
+      for (const r of Array.isArray(pc.sensors) ? pc.sensors : []) {
+        if (typeof r?.id !== 'string' || !Number.isFinite(r.value)) continue;
+        const k = sensorHistKey(r.id);
+        seenSensors.add(k);
+        if (!hist[k]) hist[k] = [];
+        pushHist(k, r.value);
+      }
+      for (const key of Object.keys(hist)) if (key.startsWith('sensor:') && !seenSensors.has(key)) delete hist[key];
       // one series per drive, keyed by its unique id, so a chart of any drive has its history whichever one a
       // widget picks — two mounts sharing a short label (/mnt/a/data, /mnt/b/data) keep separate series;
       // drop series for drives no longer reported so a drive returning later does not show stale history as recent

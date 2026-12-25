@@ -156,6 +156,8 @@ public sealed class AgentConfig
     public List<FeedSource> Feeds { get; set; } = [];
     /// <summary>The Photo frame widget's folder; like the feeds, it never goes to the phone.</summary>
     public PhotoFrameConfig Photos { get; set; } = new();
+    /// <summary>The user's own .lrc files for the Synced lyrics widget (#669).</summary>
+    public LyricsConfig Lyrics { get; set; } = new();
     /// <summary>IP cameras for the Camera widget; their addresses (with the passwords in them) never go to the phone.</summary>
     public CameraConfig Cameras { get; set; } = new();
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
@@ -283,6 +285,8 @@ public sealed class AgentConfig
         plugins = (plugins ?? []).Select(p => new { p.Id, p.Rev, p.Api, p.Widgets }),
         pluginApi = new[] { PluginIds.Api },
         weather = Weather,
+        // that there is a folder with lyrics, never which (#669)
+        lyrics = new { files = Lyrics.Folder.Length > 0 },
         // never the extra Codex homes: their folders stay on this computer (the quota cards carry the labels)
         codexBar = CodexBar.ForPhone(),
         night = Night,
@@ -3253,6 +3257,8 @@ public sealed partial class ConfigStore(string path)
         c.Feeds = (c.Feeds ?? []).Where(x => x is not null).Take(30).ToList();
         var feedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var f in c.Feeds) f.Id = RowId(f.Id, feedIds);
+        c.Lyrics ??= new();
+        c.Lyrics.Folder = Cap((c.Lyrics.Folder ?? "").Trim(), 1024);
         c.Photos ??= new();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();
         c.Photos.Source = string.Equals(c.Photos.Source?.Trim(), PhotoFrameConfig.SourceImmich, StringComparison.OrdinalIgnoreCase) ? PhotoFrameConfig.SourceImmich : PhotoFrameConfig.SourceFolder;
