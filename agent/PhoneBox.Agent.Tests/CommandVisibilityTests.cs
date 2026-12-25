@@ -71,9 +71,15 @@ public sealed class CommandVisibilityTests
                 StartWorker = work => run = Task.Run(work),
             };
             Assert.NotNull(runner.Get("cmds", "long"));
+            // read once the shell has written it, and closed it: a read while its handle is still open fails on Windows
             var deadline = DateTime.UtcNow.AddSeconds(30);
-            while (!(File.Exists(pidFile) && new FileInfo(pidFile).Length > 0) && DateTime.UtcNow < deadline) await Task.Delay(20);
-            var pid = int.Parse(File.ReadAllText(pidFile).Trim());
+            var pid = 0;
+            while (pid == 0)
+            {
+                try { if (File.Exists(pidFile)) int.TryParse(File.ReadAllText(pidFile).Trim(), out pid); }
+                catch (IOException) when (DateTime.UtcNow < deadline) { }
+                if (pid == 0) { Assert.True(DateTime.UtcNow < deadline, "the command never started"); await Task.Delay(20); }
+            }
 
             var timer = Stopwatch.StartNew();
             stopping.Cancel();
