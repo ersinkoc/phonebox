@@ -100,6 +100,22 @@ public sealed class AgentSwapTests : IDisposable
     }
 
     [Fact]
+    public void WhenNeitherCopyCanGoBackTheMessageNamesTheMissingFileAndItsCopies()
+    {
+        var moves = 0;
+        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
+        {
+            moves++;
+            if (moves == 6) throw new IOException("in use");
+            if (to.EndsWith(Path.DirectorySeparatorChar + "PhoneBoxAgent.exe") && moves > 6) throw new IOException("held by a scan");
+            File.Move(from, to);
+        }));
+        Assert.Contains("could not put back: PhoneBoxAgent.exe (missing; copies in PhoneBoxAgent.exe.old and PhoneBoxAgent.exe.new.old)", ex.Message);
+        Assert.Equal("old exe", Read("PhoneBoxAgent.exe.old"));
+        Assert.Equal("new exe", Read("PhoneBoxAgent.exe.new.old"));
+    }
+
+    [Fact]
     public void ANewFileThatCannotBeMovedAwayKeepsTheOldOneAsideAndSaysSo()
     {
         var moves = 0;

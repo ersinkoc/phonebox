@@ -1308,8 +1308,11 @@ internal static class AgentSwap
                     try { move(aside, dst); }
                     catch
                     {
-                        notBack.Add(Path.GetFileName(dst));
-                        if (parked is not null) try { move(parked, dst); } catch { }
+                        var newBack = false;
+                        if (parked is not null) try { move(parked, dst); newBack = true; } catch { }
+                        // the new one went back, or the file is missing now: then say where its two copies are
+                        notBack.Add(newBack ? Path.GetFileName(dst)
+                            : $"{Path.GetFileName(dst)} (missing; copies in {Path.GetFileName(aside)}{(parked is null ? "" : " and " + Path.GetFileName(parked))})");
                         continue;
                     }
                 }
