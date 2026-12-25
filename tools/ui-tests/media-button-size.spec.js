@@ -23,8 +23,12 @@ test('normal is as before, large and extra large grow', async ({ page }) => {
 test('in small cards the big buttons stay inside and are never smaller than the normal ones', async ({ page }) => {
   for (const [size, viewport] of [[[4, 2], { width: 900, height: 420 }], [[4, 2], { width: 640, height: 360 }], [[12, 2], { width: 360, height: 640 }], [[4, 6], { width: 800, height: 360 }]]) {
     for (const buttonSize of ['large', 'xlarge']) {
-      await open(page, { buttonSize }, size, viewport);
+      await open(page, { buttonSize, skipButtons: true }, size, viewport);
       const card = await page.locator('.w-media').boundingBox();
+      for (const skip of await page.locator('.w-media .m-skip:visible').all()) {
+        const box = await skip.boundingBox();
+        expect([box.x >= card.x, box.x + box.width <= card.x + card.width], `${buttonSize} skip ${JSON.stringify([size, viewport])}`).toEqual([true, true]);
+      }
       for (const name of ['prev', 'playpause', 'next']) {
         const box = await page.locator(`.w-media [data-media="${name}"]`).boundingBox();
         expect(box.width).toBeGreaterThanOrEqual(44);
