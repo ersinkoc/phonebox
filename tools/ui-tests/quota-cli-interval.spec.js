@@ -142,3 +142,16 @@ test('a 2 by 2 tile keeps a provider error inside the card', async ({ page }) =>
   await expect(page.locator('.w-quotas .q-err')).toHaveText('Could not read Grok usage from the Grok CLI');
   await expectTileFits(page);
 });
+
+test('a 2 by 2 tile with many providers counts them instead of drawing dots over the name', async ({ page }) => {
+  const now = Date.now();
+  const many = [...several(now), ...['vibe', 'copilot', 'kimi'].map((id) => ({ ...several(now)[1], id, name: id }))];
+  await showQuotas(page, { rotate: false, providers: many });
+  const tile = page.locator('.w-quotas');
+  await expect(tile.locator('.q-place')).toHaveText('1/6');
+  await expect(tile.locator('.q-dot')).toHaveCount(0);
+  await expectShortLabels(page, ['5-hour session', 'Weekly', 'Weekly · Fable']);
+  await tile.locator('.q-grid').click();
+  await expect(tile.locator('.q-place')).toHaveText('2/6');
+  await expect(tile.locator('.q-name')).toHaveText('Codex');
+});

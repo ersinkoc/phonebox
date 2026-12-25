@@ -1415,14 +1415,16 @@ W.quotas = {
         const card = quotaCard(p, { flex: needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), sessionDetails: isSessionDetailsEnabled(), showRemaining: isShowRemaining(), shortLabels: compactTile() });
         if (needsPaging && compactTile()) { // the one card lies under the dots
           card.classList.add('q-paged');
-          card.style.setProperty('--q-dots', String(list.length));
+          card.style.setProperty('--q-dots', String(Math.min(3, list.length)));
         }
         grid.appendChild(card);
       }
 
       if (needsPaging) {
         const dots = h('div', 'q-dots');
-        for (let i = 0; i < list.length; i++) {
+        // more than three dots would take the name's place on the smallest tile: a tap there still shows the next one
+        if (compactTile() && list.length > 3) dots.append(h('span', 'q-place', `${offset + 1}/${list.length}`));
+        else for (let i = 0; i < list.length; i++) {
           const dot = h('span', 'q-dot' + (i === offset ? ' active' : ''));
           dot.onclick = (e) => {
             e.stopPropagation();
