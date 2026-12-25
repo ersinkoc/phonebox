@@ -83,6 +83,9 @@ internal sealed class MediaPacer(Func<long>? clock = null)
         Wake();
     }
 
+    /// <summary>How long the loop waits after a reading unless something wakes it.</summary>
+    internal TimeSpan NextWait => Idle ? IdleInterval : ActiveInterval;
+
     private void Wake() { try { _wake.Release(); } catch (SemaphoreFullException) { } }
 
     internal async Task RunAsync(Func<CancellationToken, Task> read, CancellationToken ct)
@@ -92,7 +95,7 @@ internal sealed class MediaPacer(Func<long>? clock = null)
             var started = _clock();
             await read(ct);
             Interlocked.Increment(ref _reads);
-            await _wake.WaitAsync(Idle ? IdleInterval : ActiveInterval, ct);
+            await _wake.WaitAsync(NextWait, ct);
             // woken early: still at most one reading a gap, the change that woke it read after the wait
             var left = Gap - TimeSpan.FromMilliseconds(_clock() - started);
             if (left > TimeSpan.Zero) await Task.Delay(left, ct);

@@ -66,15 +66,15 @@ public sealed class MediaPacerTests
         var pacer = Frozen(out var advance);
         await using var run = new Run(pacer);
         Assert.True(await run.Until(() => run.Reads == 1));
+        Assert.Equal(pacer.IdleInterval, pacer.NextWait);
         pacer.Ask();
-        Assert.True(await run.Until(() => run.Reads == 2, 500)); // not after the 30 s idle wait
-        Assert.True(await run.Until(() => run.Reads >= 6, 1000)); // asked recently: the active period
-        advance(MediaPolling.WantedForMs);
+        Assert.True(await run.Until(() => run.Reads >= 2)); // not after the 30 s idle wait
+        Assert.Equal(pacer.ActiveInterval, pacer.NextWait); // asked recently: the active period
+        advance(MediaPolling.WantedForMs - 1);
+        Assert.Equal(pacer.ActiveInterval, pacer.NextWait);
+        advance(1);
         Assert.True(pacer.Idle);
-        await Task.Delay(100); // the wait that had started at the active period ends
-        var settled = run.Reads;
-        await Task.Delay(300);
-        Assert.Equal(settled, run.Reads);
+        Assert.Equal(pacer.IdleInterval, pacer.NextWait);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class MediaPacerTests
         await Task.Delay(100);
         Assert.Equal("track A", run.Shown);
         pacer.Ask(); // the panel's media widget asks as it comes back (GET /api/media)
-        Assert.True(await run.Until(() => run.Shown == "track B", 500));
+        Assert.True(await run.Until(() => run.Shown == "track B")); // not after the 30 s idle wait
     }
 
     [Fact]
@@ -98,14 +98,29 @@ public sealed class MediaPacerTests
         await using var run = new Run(pacer);
         Assert.True(await run.Until(() => run.Reads == 1));
         pacer.Changed(settle: false);
-        Assert.True(await run.Until(() => run.Reads == 2, 500));
-        await Task.Delay(200);
-        Assert.Equal(2, run.Reads); // a pause read once: still idle
+        Assert.True(await run.Until(() => run.Reads == 2));
+        Assert.Equal(pacer.IdleInterval, pacer.NextWait); // a pause is read once: still idle
         pacer.Changed(settle: true);
-        Assert.True(await run.Until(() => run.Reads >= 6, 1000)); // the title and the artwork settle
+        Assert.True(await run.Until(() => run.Reads >= 3));
+        Assert.Equal(pacer.ActiveInterval, pacer.NextWait); // the title and the artwork settle
+        advance(MediaPacer.SettleMs - 1);
         Assert.False(pacer.Idle);
-        advance(MediaPacer.SettleMs);
+        advance(1);
         Assert.True(pacer.Idle);
+    }
+
+    [Fact]
+    public async Task AChangeRightAfterAnotherIsReadAfterTheGap_NotDropped()
+    {
+        var pacer = new MediaPacer(() => 1_000_000) { IdleInterval = TimeSpan.FromSeconds(30), Gap = TimeSpan.FromMilliseconds(100) };
+        await using var run = new Run(pacer);
+        Assert.True(await run.Until(() => run.Reads == 1));
+        run.Source = "paused";
+        pacer.Changed(settle: false);
+        Assert.True(await run.Until(() => run.Shown == "paused"));
+        run.Source = "playing"; // within the same gap: a throttle that drops it would show "paused" for the 30 s idle wait
+        pacer.Changed(settle: false);
+        Assert.True(await run.Until(() => run.Shown == "playing"));
     }
 
     [Fact]

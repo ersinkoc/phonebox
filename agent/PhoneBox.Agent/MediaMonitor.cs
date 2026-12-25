@@ -104,9 +104,11 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         }
     }
 
-    private async Task Poll(CancellationToken ct = default)
+    private async Task Poll(CancellationToken ct = default, bool onlyIfStale = false)
     {
         await _pollGate.WaitAsync(ct);
+        // a control that waited here for another's reading uses that one instead of reading again
+        if (onlyIfStale && !MediaPolling.IsStale(Interlocked.Read(ref _lastReading), Environment.TickCount64)) { _pollGate.Release(); return; }
         var before = Reading(); // carried forward: a reading 10 s after the last is not a seek
         var asked = Environment.TickCount64;
         try
@@ -234,7 +236,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private async Task RefreshIfStale()
     {
         if (!MediaPolling.IsStale(Interlocked.Read(ref _lastReading), Environment.TickCount64)) return;
-        try { await Poll(); }
+        try { await Poll(onlyIfStale: true); }
         catch (Exception ex) { log.LogDebug("media: {Msg}", ex.Message); }
     }
 
