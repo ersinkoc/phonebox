@@ -158,15 +158,16 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 var latest = cfg.Enabled ? MailLatest.Wanted(all) : [];
                 var senders = cfg.Enabled && SendersWanted(all);
                 var finished = new List<Task>();
-                var kept = new Dictionary<string, IReadOnlyList<MailHeader>>(StringComparer.OrdinalIgnoreCase); // for the rules, over a change of a widget
+                var kept = new Dictionary<string, Link>(StringComparer.OrdinalIgnoreCase);
                 // a change of how many latest messages are read starts over too: turned on, they are read at once, and
                 // turned off, they are no longer read (nor kept)
                 foreach (var (name, link) in _links)
                     if (!wanted.TryGetValue(name, out var a) || Signature(a, cfg) != link.Signature || latest.GetValueOrDefault(name) != link.Latest || senders != link.Senders)
                     {
                         link.Cancel();
-                        _links.TryRemove(name, out _);
-                        if (senders && a is not null && Signature(a, cfg) == link.Signature) kept[name] = link.Headers;
+                        // for the rules, a link that is only read in another way stays readable until its successor takes over
+                        if (senders && link.Senders && a is not null && Signature(a, cfg) == link.Signature) kept[name] = link;
+                        else _links.TryRemove(name, out _);
                         if (link.Work is { } work) finished.Add(work);
                     }
                 // a settings edit replaces a count only once the old one has stopped: never two sessions for one account
@@ -178,8 +179,8 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                         _refused.TryRemove(name, out _);
                 foreach (var (name, a) in wanted)
                 {
-                    if (_links.ContainsKey(name)) continue;
-                    var link = new Link { Signature = Signature(a, cfg), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Latest = latest.GetValueOrDefault(name), Senders = senders, Headers = kept.GetValueOrDefault(name) ?? [] };
+                    if (_links.ContainsKey(name) && !kept.ContainsKey(name)) continue;
+                    var link = new Link { Signature = Signature(a, cfg), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Latest = latest.GetValueOrDefault(name), Senders = senders, Headers = kept.GetValueOrDefault(name)?.Headers ?? [] };
                     _links[name] = link;
                     if (_refused.TryGetValue(name, out var refusal) && refusal.Signature == link.Signature)
                     {
@@ -248,7 +249,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
         var (ok, kind, folders, read, missing) = await CountFoldersAsync(a, CertificateCheck, ct, senders ? Math.Max(latest, MailLatest.RuleCount) : latest);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var shown = latest > 0 ? read?.Take(latest).Select(m => m.Message).ToList() : null;
-        return (new(a.Name!, ok ? Ok : Error, kind, folders.Sum(f => f.Unread), folders, now, shown), senders && ok ? read : null, missing);
+        return (new(a.Name!, ok ? Ok : Error, kind, folders.Sum(f => f.Unread), folders, now, shown), senders && (ok || missing.Count == 0) ? read ?? [] : null, missing);
     }
 
     /// <summary>
@@ -276,7 +277,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
         else if (OperatingSystem.IsMacOS()) client.ServerCertificateValidationCallback = (_, _, chain, errors) => RevocationOnlyUnknown(errors, chain?.ChainStatus.Select(st => st.Status));
         var folders = new List<MailFolderCount>();
         var messages = latest > 0 ? new List<MailHeader>() : null;
-        var missing = new HashSet<string>(MailConfig.FoldersOf(a), StringComparer.OrdinalIgnoreCase); // folders whose headers were not read
+        var missing = new HashSet<string>(MailConfig.FoldersOf(a), StringComparer.Ordinal); // folders whose headers were not read
         List<MailHeader>? Latest() => messages is null ? null : MailLatest.Newest(messages, latest);
         try
         {

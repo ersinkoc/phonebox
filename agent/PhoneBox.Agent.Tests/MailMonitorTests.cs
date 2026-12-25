@@ -428,6 +428,20 @@ public sealed class MailMonitorTests : IDisposable
         await monitor.StopAsync(CancellationToken.None);
     }
 
+    [Fact]
+    public async Task AFolderThatIsDeletedEndsWhatTheSenderRuleSawInIt()
+    {
+        _imap.Unseen["Clients"] = 1;
+        _imap.Messages["Clients"] = [new FakeMessage(1, false, "Ana Lima", "ana@example.test", "Hello", Day)];
+        var store = Store(WithSenderRule("ana@example.test").Replace("\"folders\":null", "\"folders\":\"Clients\""));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        Assert.Equal(1, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 1));
+        _imap.Unseen.Remove("Clients");
+        Assert.Equal(0, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 0));
+        await monitor.StopAsync(CancellationToken.None);
+    }
+
     private static string Verb(string command) => command.Split(' ', 3) switch
     {
         [_, var v, var rest] when v.Equals("UID", StringComparison.OrdinalIgnoreCase) => ("UID " + rest.Split(' ')[0]).ToUpperInvariant(),
