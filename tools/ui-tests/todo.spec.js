@@ -89,7 +89,7 @@ test.describe('a phone in another time zone than the computer', () => {
     });
     await page.goto('/panel/');
     await expect(page.locator('.w-trello')).toHaveCount(1);
-    await page.clock.runFor(75_000); // the computer's time zone, then the list drawn again
+    await page.clock.runFor(5_000); // the first states bring the computer's time zone: the list is drawn again at once
     const first = page.locator('.w-trello .tb-row').first(); // the demo's task of 25 December
     await expect(first).toHaveClass(/tb-today/);
     await expect(first.locator('.tb-due')).toContainText('25');

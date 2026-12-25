@@ -98,8 +98,8 @@ W.trello = {
       finally { clearTimeout(timer); busy = false; }
     };
     const render = () => {
-      // the minute in the key, so "today" becomes "overdue" without a new answer
-      const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60_000)]);
+      // the minute in the key, so "today" becomes "overdue" without a new answer, and the time zone, known only after the first state
+      const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60_000), wallShift()]);
       if (key === lastKey) return;
       lastKey = key;
       const sub = title.querySelector('.w-sub');
