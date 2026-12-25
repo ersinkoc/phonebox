@@ -1,4 +1,4 @@
-import { $, I18n, LOCALE, PREVIEW, alarmWake, api, bridge, buildLayout, buzz, cfg, cfgVersion, chime, clockPeriod, configMark, configReadSince, eInk, fmtClock, fmtDur, fmtTime, h, en, haptic, icon, idle, labelled, loadConfig, localWriteStored, pad, r1, rich, store, t, tick, toast, tp, clockNow, wallNow } from '../main.js';
+import { $, dayTime, dayToday, I18n, LOCALE, PREVIEW, alarmWake, api, bridge, buildLayout, buzz, cfg, cfgVersion, chime, clockPeriod, configMark, configReadSince, eInk, fmtClock, fmtDur, fmtTime, h, en, haptic, icon, idle, labelled, loadConfig, localWriteStored, pad, r1, rich, store, t, tick, toast, tp, clockNow, wallNow } from '../main.js';
 import { W } from '../registry.js';
 import { dialEl, lines } from './helpers.js';
 const tr = (...args) => t(...args); // some widgets below name a local `t` (a timer element), which hides the translator
@@ -224,14 +224,19 @@ W.counter = {
   needs: ['tick'],
   create(box, { o, page, w }) {
     const key = `ct:${page.id}/${w.id}`;
-    let st = store.get(key, null) || { n: 0, day: new Date().toDateString() };
+    let st = store.get(key, null) || { n: 0, day: dayToday() };
     const step = Number(o.step) || 1;
     const num = h('div', 'ct-n'), minus = labelled(h('button', 'pb', '−'), `${o.label || tp('Counter')} −${step}`), plus = labelled(h('button', 'pb main', '+'), `${o.label || tp('Counter')} +${step}`), reset = h('button', 'mini-btn', tp('Reset'));
     box.style.setProperty('--q', o.color || 'var(--gpuclock)');
     box.append(h('div', 'timer-layout', h('div', 'w-title', o.label || en('Counter'), reset), num, h('div', 'pomo-btns', minus, plus)));
     // "Start from zero every day" also when the panel stays open over midnight (it is never rebuilt then)
-    const fresh = () => { const today = new Date().toDateString(); if (o.daily !== false && st.day !== today) { st = { n: 0, day: today }; num.textContent = st.n; } };
-    const set = (n) => { st.n = n; st.day = new Date().toDateString(); store.set(key, st); num.textContent = st.n; };
+    const fresh = () => {
+      const today = dayToday();
+      if (!today) return;
+      if (!st.day) { st.day = today; if (st.n) store.set(key, st); } // counted before the day was known
+      else if (o.daily !== false && st.day !== today) { st = { n: 0, day: today }; num.textContent = st.n; }
+    };
+    const set = (n) => { st.n = n; st.day = dayToday() || st.day; store.set(key, st); num.textContent = st.n; };
     plus.addEventListener('click', () => { haptic(); fresh(); set(st.n + step); });
     minus.addEventListener('click', () => { haptic(); fresh(); set(st.n - step); });
     reset.addEventListener('click', () => { haptic(); set(0); });
@@ -264,8 +269,9 @@ W['water-intake'] = {
       remaining.textContent = text('{amount} remaining').replace('{amount}', () => ml(Math.max(0, goal - state.total)));
     };
     const fresh = now => {
-      const day = now.toDateString();
-      if (state?.day === day && state.interval === interval) return;
+      const day = dayToday() || state?.day || null;
+      if (state && !state.day && day) { state.day = day; save(); } // logged before the day was known
+      if (state && state.day === day && state.interval === interval) return;
       state = { day, total: state?.day === day ? state.total : 0, interval, due: interval ? +now + interval : null };
       save();
       render();
@@ -419,18 +425,22 @@ const clBadText = (s) => [...s].some((c) => { const n = c.charCodeAt(0); return 
  * row above it is removed or renamed, and twins keep their count. A text that is gone takes its tick with it.
  */
 export function remapTicks(before, done, after) {
-  const keep = new Set(), moved = [];
+  return [...remapRows(before, done, after).values()].sort((a, b) => a - b);
+}
+/** The same as a map from each row to its new place, never two rows to one. */
+function remapRows(before, done, after) {
+  const to = new Map(), keep = new Set(), moved = [];
   for (const i of done) {
     if (!Number.isInteger(i) || i < 0 || i >= before.length) continue;
-    if (after[i] === before[i]) keep.add(i);
-    else moved.push({ text: before[i], rank: before.slice(0, i).filter((x) => x === before[i]).length });
+    if (after[i] === before[i]) { keep.add(i); to.set(i, i); }
+    else moved.push({ i, text: before[i], rank: before.slice(0, i).filter((x) => x === before[i]).length });
   }
-  for (const { text, rank } of moved) {
+  for (const { i, text, rank } of moved) {
     const rows = after.map((x, k) => (x === text ? k : -1)).filter((k) => k >= 0);
     const j = rows[rank] != null && !keep.has(rows[rank]) ? rows[rank] : rows.find((k) => !keep.has(k));
-    if (j != null) keep.add(j);
+    if (j != null) { keep.add(j); to.set(i, j); }
   }
-  return [...keep].sort((a, b) => a - b);
+  return to;
 }
 
 // A row's daily streak: `end` is the last day it was ticked, `run` the days in a row up to it, `days` its last ticked
@@ -438,7 +448,7 @@ export function remapTicks(before, done, after) {
 // that was never ticked.
 const CL_DAYS = 14;
 const CL_FIRST_DAY = 20454; // 1 January 2026: a clock before it is a phone that has not got the time yet
-const clDay = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+const clDay = (d = dayTime()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 // how many of `days` are in a row up to the last one
 const clRow = (days) => { let n = 1; while (n < days.length && days[days.length - n - 1] === days[days.length - 1] - n) n++; return n; };
 /**
@@ -473,7 +483,7 @@ W.checklist = {
   create(box, { o, page, w }) {
     let items = clItems(o.items);
     const key = `cl:${page.id}/${w.id}`;
-    const day = () => new Date().toDateString();
+    const day = dayToday;
     const stored = store.get(key, null);
     let st = stored || { day: day(), done: [] };
     let migrated = false;
@@ -487,10 +497,11 @@ W.checklist = {
       migrated = true;
     }
     const streaks = !!o.streaks && o.daily !== false;
-    // Each streak follows its row's text, as the ticks do.
+    // Each streak follows its row's text, as the ticks do, all of them in one go: rows of the same name keep their own.
     const moveStreaks = (before, kept, after) => {
       const out = [];
-      kept.forEach((s, i) => { if (s) remapTicks(before, [i], after).forEach((j) => { out[j] = s; }); });
+      const to = remapRows(before, kept.map((s, i) => (s ? i : -1)).filter((i) => i >= 0), after);
+      for (const [i, j] of to) out[j] = kept[i];
       return Array.from(after, (_, i) => out[i] || null);
     };
     // The ticks are row indexes, kept with the texts they were ticked against (st.items): when the list changed since
@@ -509,17 +520,27 @@ W.checklist = {
     if ((sync() || migrated) && stored && !PREVIEW) store.set(key, st);
     // A new day starts with nothing ticked, its streaks kept. A day that comes again (a flight west) has its ticks back.
     const fresh = () => {
-      if (o.daily === false || st.day === day()) return;
+      const now = day();
+      if (!now) return; // the computer's day is not known yet
+      if (!st.day) { st.day = now; if (st.done.length && !PREVIEW) store.set(key, st); } // ticked before the day was known
+      if (o.daily === false || st.day === now) return;
       const today = clDay(), kept = st.streaks;
-      st = { day: day(), done: streaks && kept ? kept.map((s, i) => (streakOn(s, today)?.end === today ? i : -1)).filter((i) => i >= 0) : [], items: Array.isArray(st.items) ? st.items : [...items] };
+      st = { day: now, done: streaks && kept ? kept.map((s, i) => (streakOn(s, today)?.end === today ? i : -1)).filter((i) => i >= 0) : [], items: Array.isArray(st.items) ? st.items : [...items] };
       if (kept) st.streaks = kept;
     };
-    // a row already ticked today when the option was turned on counts today
+    // today's ticks made while the option was off, or before the day was known: each streak ends today only if its row is ticked
     const countTicked = () => {
       const today = clDay(), had = st.streaks || [];
-      if (!streaks || today < CL_FIRST_DAY || !items.some((_, i) => st.done.includes(i) && streakOn(had[i], today)?.end !== today)) return false;
-      st.streaks = items.map((_, i) => (st.done.includes(i) ? streakTick(had[i], today, true) : had[i] || null));
-      return true;
+      if (!streaks || !day() || today < CL_FIRST_DAY) return false;
+      let changed = false;
+      const next = items.map((_, i) => {
+        const on = st.done.includes(i);
+        if ((streakOn(had[i], today)?.end === today) === on) return had[i] || null;
+        changed = true;
+        return streakTick(had[i], today, on);
+      });
+      if (changed) st.streaks = next;
+      return changed;
     };
     const streakView = (stored, today) => {
       const s = streakOn(stored, today);
@@ -552,12 +573,12 @@ W.checklist = {
         row.addEventListener('click', () => {
           haptic();
           fresh();
-          if (streaks) {
+          if (streaks && day()) {
             st.streaks = Array.from(items, (_, j) => st.streaks?.[j] || null);
             st.streaks[i] = streakTick(st.streaks[i], clDay(), !st.done.includes(i));
           }
           st.done = st.done.includes(i) ? st.done.filter((x) => x !== i) : [...st.done, i];
-          st.day = day();
+          st.day = day() || st.day;
           st.items = [...items];
           store.set(key, st);
           render();

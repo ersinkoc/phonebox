@@ -34,9 +34,9 @@ const change = (page, edit) => page.evaluate(async (src) => {
   m.buildLayout();
   await new Promise((r) => setTimeout(r, 100));
   return {
-    kept: [...document.querySelectorAll('.w')].map((el) => `${el.closest('.page').dataset.id}/${el.dataset.wid}:${el.__old ? 'kept' : 'new'}`),
+    kept: [...document.querySelectorAll('.grid > .w')].map((el) => `${el.closest('.page').dataset.id}/${el.dataset.wid}:${el.__old ? 'kept' : 'new'}`),
     samePage: m.mounted.every((x) => m.pages[x.pi] === x.ctx.page),
-    inOrder: m.mounted.map((x) => x.ctx.box).every((el, i) => el === document.querySelectorAll('.w')[i]),
+    inOrder: m.mounted.map((x) => x.ctx.box).every((el, i) => el === document.querySelectorAll('.grid > .w')[i]),
     loads: window.__loads,
   };
 }, edit.toString());
@@ -97,6 +97,29 @@ test('a rebuilt widget takes the cells a hidden one gave away', async ({ page })
   expect(r.kept).toContain('one/n:kept');
   expect(r.kept).toContain('one/l:new');
   await expect(page.locator('[data-wid="l"]')).toHaveCSS('grid-row-start', '1');
+});
+
+test('a changed shortcut builds only the widgets that show shortcuts', async ({ page }) => {
+  await open(page);
+  const card = (id, type, options) => ({ id, type, enabled: true, options });
+  await page.evaluate((extra) => { window.__extra = extra; }, [
+    { id: 'k', type: 'shortcuts', x: 0, y: 2, w: 2, h: 2, options: {} }, { id: 'b', type: 'button', x: 2, y: 2, w: 2, h: 2, options: { id: 'a' } },
+    { id: 's', type: 'stack', x: 8, y: 2, w: 2, h: 2, options: { widgets: JSON.stringify([card('1', 'clock', {}), card('2', 'button', { id: 'a' })]) } },
+    { id: 't', type: 'stack', x: 10, y: 2, w: 2, h: 2, options: { widgets: [card('1', 'clock', {}), card('2', 'pagebuttons', {})] } },
+    { id: 'u', type: 'stack', x: 0, y: 4, w: 2, h: 2, options: { widgets: 'clock,button' } },
+    { id: 'v', type: 'stack', x: 2, y: 4, w: 2, h: 2, options: { widgets: 'clock\nbutton' } }]);
+  await change(page, (c) => { c.pages[0].widgets.push(...window.__extra); });
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.cfg.shortcuts = [{ id: 'a', label: 'Old', icon: 'A', action: 'open', target: 'x' }];
+    m.buildLayout();
+    document.querySelectorAll('.w').forEach((el) => { el.__old = true; });
+    m.cfg.shortcuts = [{ id: 'a', label: 'Renamed', icon: 'A', action: 'open', target: 'x' }];
+  });
+  const r = await change(page, () => {});
+  expect(r.kept).toEqual(['one/c:kept', 'one/n:kept', 'one/h:kept', 'one/l:kept', 'one/k:new', 'one/b:new', 'one/s:new', 'one/t:kept', 'one/u:new', 'one/v:new', 'two/c:kept']);
+  expect(r).toMatchObject({ samePage: true, inOrder: true, loads: 0 });
+  await expect(page.locator('[data-wid="b"]')).toContainText('Renamed');
 });
 
 for (const [what, edit] of [

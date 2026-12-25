@@ -185,3 +185,16 @@ test('Settings offers streaks only with the daily reset on', async ({ page }) =>
   await daily.check();
   await expect(streaks).toBeVisible();
 });
+
+test('rows of the same name keep their own streaks when the list is reordered', async ({ page }) => {
+  const s = (run) => ({ end: TODAY - 1, run, days: [TODAY - 2, TODAY - 1] });
+  await open(page, { items: 'Read\nWalk\nWalk', streaks: true }, { day: 'Tue Mar 10 2026', done: [], items: ['Walk', 'Walk', 'Read'], streaks: [s(40), s(30), null] });
+  await expect(page.locator('.cl-run')).toHaveText(['0', '30', '40']); // the second row still says Walk, so it stays
+});
+
+test('a row unticked while streaks were off does not count today once they are on again', async ({ page }) => {
+  const streak = { end: TODAY, run: 2, days: [TODAY - 1, TODAY] };
+  await open(page, { items: 'Walk', streaks: true }, { day: 'Tue Mar 10 2026', done: [], items: ['Walk'], streaks: [streak] });
+  await expect(page.locator('.cl-run')).toHaveText(['1']);
+  await expect(page.locator('.cl-days .on')).toHaveCount(1);
+});
