@@ -105,7 +105,7 @@ test('a changed shortcut builds only the widgets that show shortcuts', async ({ 
   await page.evaluate((extra) => { window.__extra = extra; }, [
     { id: 'k', type: 'shortcuts', x: 0, y: 2, w: 2, h: 2, options: {} }, { id: 'b', type: 'button', x: 2, y: 2, w: 2, h: 2, options: { id: 'a' } },
     { id: 's', type: 'stack', x: 8, y: 2, w: 2, h: 2, options: { widgets: JSON.stringify([card('1', 'clock', {}), card('2', 'button', { id: 'a' })]) } },
-    { id: 't', type: 'stack', x: 10, y: 2, w: 2, h: 2, options: { widgets: [card('1', 'clock', {}), card('2', 'note', { text: 'x' })] } },
+    { id: 't', type: 'stack', x: 10, y: 2, w: 2, h: 2, options: { widgets: [card('1', 'clock', {}), card('2', 'pagebuttons', {})] } },
     { id: 'u', type: 'stack', x: 0, y: 4, w: 2, h: 2, options: { widgets: 'clock,button' } }]);
   await change(page, (c) => { c.pages[0].widgets.push(...window.__extra); });
   await page.evaluate(async () => {
