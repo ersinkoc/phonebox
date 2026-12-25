@@ -48,6 +48,17 @@ public sealed class CameraFeedsTests : IDisposable
     }
 
     [Fact]
+    public void FfmpegGetsFewThreadsSoPicturesDoNotWaitInIt()
+    {
+        var args = CameraFeeds.Arguments(new CameraSource { Url = "rtsp://10.0.0.3/a", Fps = 5 });
+        var input = Array.IndexOf(args, "-i");
+        string[] Threads(IEnumerable<string> part) => part.SkipWhile(a => a != "-threads").Take(2).ToArray();
+        // before -i the option is the decoder's, after it the encoder's
+        Assert.Equal(["-threads", "4"], Threads(args.Take(input)));
+        Assert.Equal(["-threads", "1"], Threads(args.Skip(input)));
+    }
+
+    [Fact]
     public void ARunawayImageIsDroppedInsteadOfGrowingWithoutBound()
     {
         var got = new List<byte[]>();
