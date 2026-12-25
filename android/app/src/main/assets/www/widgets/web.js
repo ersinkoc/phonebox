@@ -698,7 +698,7 @@ W.stocks = {
         const cell = h('div', 'sc-tile');
         cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
         cell.classList.add('link');
-        cell.onclick = () => { haptic(); if (all.length > count) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); } };
+        cell.onclick = () => { haptic(); if (all.length > count) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); loadMinutes(); } };
         const head = h('div', 'sc-h');
         head.style.cssText = 'display:flex;justify-content:space-between;gap:6px;padding:4px 6px 0;font-size:12px;white-space:nowrap;overflow:hidden';
         const canvas = h('canvas');
@@ -730,6 +730,9 @@ W.stocks = {
         lastKey = key;
         tiles.length = 0;
         grid.replaceChildren(...quotes.map(makeTile), ...(rotateOn() && all.length > count ? [dotsEl()] : []));
+        // paint what the cache already holds before any fetch: a rotated-back tile shows its series
+        // at once instead of a blank canvas until the network answers
+        for (const tile of tiles) drawTile(tile, tile.q);
         updateStatus();
       };
       const maybeRotate = () => {
