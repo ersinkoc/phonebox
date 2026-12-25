@@ -331,6 +331,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             foreach (var stale in _minutes.Keys.Except(watchlist).ToList()) _minutes.Remove(stale);
+            foreach (var stale in _lastGood.Keys.Except(watchlist).ToList()) _lastGood.Remove(stale);
             if (_minutes.TryGetValue(selected, out var cached) && now - cached.Attempted < 30_000)
                 return cached.Request;
             var fetch = FetchMinutesAsync(selected, now);
@@ -427,7 +428,9 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     private async Task<MinuteResult> FetchYahooMinutesAsync(string code, long now)
     {
         var local = code[2..].ToUpperInvariant();
-        var symbol = code.StartsWith("kr", StringComparison.Ordinal) ? local + ".KS" : local + ".TW";
+        // the symbol mapping lives in YahooSymbol (us plain, kr .KS, tw .TW, hk .HK); a kr/other binary
+        // here would send us and hk codes to a .TW symbol that Yahoo answers with nothing
+        var symbol = YahooSymbol(code) ?? local + ".TW";
         var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range=1d&interval=1m";
         var json = await _http.GetStringAsync(url);
         using var doc = System.Text.Json.JsonDocument.Parse(json);

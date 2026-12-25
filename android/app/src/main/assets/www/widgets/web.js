@@ -807,7 +807,8 @@ W.stocks = {
     // symbol for it, so the list shows US$/NT$/₩/HK$ without a symbol table of our own
     const moneyFmt = new Map();
     const money = (q) => {
-      if (!q.currency) return price.format(q.price);
+      // the currency code comes from the feed: a non-ISO-4217 string would throw in Intl, so gate on the shape first
+      if (!q.currency || !/^[A-Za-z]{3}$/.test(q.currency)) return price.format(q.price);
       let f = moneyFmt.get(q.currency);
       if (!f) {
         f = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: q.currency, minimumFractionDigits: 0, maximumFractionDigits: 8 });

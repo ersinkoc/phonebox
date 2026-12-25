@@ -16119,7 +16119,7 @@
       "Chart grid (rows × columns)": "Chart grid (rows × columns)",
       "Stock watchlist": "Stock watchlist",
       "Symbols (one per line, up to 20)": "Symbols (one per line, up to 20)",
-      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Use sh, sz or bj for mainland China, hk for Hong Kong, us for US stocks, and kr/tw for Korea and.",
+      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Use sh, sz or bj for mainland China, hk for Hong Kong, us for US stocks, kr for Korea, and tw for TW stocks.",
       "Price colours": "Price colours",
       "Red on rise": "Red on rise",
       "Green on rise": "Green on rise"
@@ -16647,7 +16647,7 @@
       "Chart grid (rows × columns)": "圖表格線（列 × 欄）",
       "Stock watchlist": "自選股清單",
       "Symbols (one per line, up to 20)": "股票代碼（每行一個，最多 20 個）",
-      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "中國大陸用 sh、sz 或 bj，香港用 hk，美股用 us。",
+      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "中國大陸用 sh、sz 或 bj，港股用 hk，美股用 us，韓股用 kr，台股用 tw。",
       "Price colours": "漲跌色彩",
       "Red on rise": "紅色表示上漲",
       "Green on rise": "綠色表示上漲"
