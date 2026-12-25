@@ -1215,7 +1215,7 @@ export function diskRateMetric(drive, dir) {
 }
 export const sensorHistKey = (id) => 'sensor:' + (id || '');
 // volts, amperes and plain factors are small numbers that move in the second decimal; the rest reads best as on a meter
-const sensorFmt = (v, unit) => (unit === '°C' ? String(pcDeg(v)) : unit === 'B/s' ? fmtRate(v)[0]
+const sensorFmt = (v, unit) => (unit === '°C' ? String(pcDeg(v)) : unit === 'B/s' ? fmtRate(v, false)[0]
   : !unit || unit === 'V' || unit === 'A' ? v.toFixed(2) : Number.isInteger(v) || Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1));
 /** Any LibreHardwareMonitor sensor (#1345), by its id there. The agent sends the ones the widgets name, with their unit. */
 export function sensorMetric(id) {
@@ -1224,7 +1224,7 @@ export function sensorMetric(id) {
   const own = () => { const k = sensorHistKey(id); if (!hist[k]) hist[k] = []; return k; };
   return { label: 'SENSOR', name: 'Sensor', color: '--gpuclock',
     val: (s) => pick(s)?.value ?? null,
-    unit: (s) => { const r = pick(s); return !r ? '' : r.unit === '°C' ? degUnit() : r.unit === 'B/s' ? fmtRate(r.value)[1] : r.unit; },
+    unit: (s) => { const r = pick(s); return !r ? '' : r.unit === '°C' ? degUnit() : r.unit === 'B/s' ? fmtRate(r.value, false)[1] : r.unit; },
     fmt: (v) => sensorFmt(v, unitNow()),
     // a fan or a voltage has no top of its own: the highest of its own history
     max: () => (['°C', '%'].includes(unitNow()) ? 100 : Math.max(0.001, ...hist[own()]) * 1.15),

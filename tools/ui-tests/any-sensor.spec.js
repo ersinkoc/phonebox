@@ -27,12 +27,12 @@ test('a tile shows the picked sensor under its own name, with its unit', async (
     { id: 'a', type: 'stat', x: 0, y: 0, w: 3, h: 2, options: { metric: 'sensor', sensor: FAN } },
     { id: 'b', type: 'stat', x: 3, y: 0, w: 3, h: 2, options: { metric: 'sensor', sensor: TEMP } },
     { id: 'c', type: 'stat', x: 6, y: 0, w: 3, h: 2, options: { metric: 'sensor' } },
-  ], { sensorTemperatureUnit: 'fahrenheit' });
+  ], { sensorTemperatureUnit: 'fahrenheit', networkSpeedUnit: 'bits' });
   await expect(page.locator('.w-stat .t-label').first()).toHaveText('CPU Fan');
   expect(await report(page, [temp, fan], '.w-stat .t-label')).toEqual(['CPU Fan', 'Water', 'SENSOR']);
   expect(await report(page, [temp, fan], '.w-stat .t-val')).toEqual(['1450RPM', '122°F', '—']);
   expect(await report(page, [temp, fan], '.w-stat .t-sub')).toEqual(['Nuvoton NCT6798D', 'Loop', 'Choose a sensor in Settings']);
-  // small numbers keep two decimals, a rate is written like the network's
+  // small numbers keep two decimals, a transfer rate stays in bytes, whatever unit the network is shown in
   expect(await report(page, [{ ...fan, value: 1.248, unit: 'V' }, { ...temp, value: 2.5e6, unit: 'B/s' }], '.w-stat .t-val')).toEqual(['1.25V', '2.5MB/s', '—']);
   // gone: a dash, and its old values are not drawn when it comes back
   expect(await report(page, undefined, '.w-stat .t-val')).toEqual(['—', '—', '—']);
