@@ -176,6 +176,7 @@
       // only the panel's own code and styles: a cover, photo, icon or stream that fails is the widget's to handle
       // (a media session that ended while its cover loaded answers 404), and it would stay here for good (#200)
       var tag = String(t.tagName || '').toUpperCase();
+      if (/\/locale-[\w-]+\.js/.test(t.src || '')) window.__pbTextsFailed = true; // incomplete: not kept for the next start
       if (tag === 'SCRIPT' || tag === 'LINK') window.__pbFail('LOAD FAIL ' + (t.src || t.href));
       return;
     }
@@ -424,6 +425,7 @@
     'locale-zz-battery-time.js',
     'locale-zz-dev-servers.js',
     'locale-zz-games.js',
+    'locale-zz-rtss.js',
     'locale-zz-output-icons.js',
     'locale-zz-quota-accounts.js',
     'locale-zz-quota-limits.js',
@@ -481,7 +483,8 @@
   try {
     var raw = key ? localStorage.getItem('pb-texts') : null;
     if (raw && raw.lastIndexOf(key + '\n', 0) === 0) kept = JSON.parse(raw.slice(key.length + 1));
-  } catch (_) {}
+    if (kept && !(kept.en && kept.en.strings)) kept = null;
+  } catch (_) { kept = null; }
   window.__pbTextsKept = !!kept;
   var pack = null;
   for (var p = 0; p < prefs.length && !pack; p++) {

@@ -110,3 +110,35 @@ test('a broken copy, no stamp and a language changed since the start all load th
   expect(await browserPanel.page.evaluate(() => localStorage.getItem('pb-texts'))).toBeNull();
   await browserPanel.page.context().close();
 });
+
+test('texts are not kept after a start in which a pack did not load, and an empty copy is not used', async ({ browser }) => {
+  const { page, start } = await open(browser, 'de');
+  await page.route('**/locale-zz-bambu.js', (r) => r.abort());
+  await start();
+  await settle(page);
+  expect(await page.evaluate(() => localStorage.getItem('pb-texts'))).toBeNull();
+  await page.unroute('**/locale-zz-bambu.js');
+  await start();
+  await settle(page);
+  await page.evaluate(() => localStorage.setItem('pb-texts', localStorage.getItem('pb-texts').split('\n')[0] + '\n{}'));
+  expect(await start()).toBeGreaterThan(150);
+  await page.context().close();
+});
+
+test('a layout that finds no room takes the room of the kept texts', async ({ browser }) => {
+  const { page, start } = await open(browser, 'de');
+  await start();
+  await settle(page);
+  const [kept, stored] = await page.evaluate(async () => {
+    const before = localStorage.getItem('pb-texts') !== null, set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k !== 'probe' && this.getItem('pb-texts') !== null) throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, k, v);
+    };
+    const { store } = await import('./main.js');
+    return [before && localStorage.getItem('pb-texts') !== null, store.set('note-draft', 'x')];
+  });
+  expect([kept, stored]).toEqual([true, true]);
+  expect(await page.evaluate(() => localStorage.getItem('pb-texts'))).toBeNull();
+  await page.context().close();
+});

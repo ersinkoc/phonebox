@@ -197,7 +197,13 @@ export const store = {
     const text = JSON.stringify(v);
     try { localStorage.setItem(key, text); ok = true; } catch (_) {
       // no room: the texts kept for a faster start (i18n.js) go first
-      try { localStorage.removeItem('pb-texts'); localStorage.setItem(key, text); ok = true; } catch (_) {}
+      try {
+        if (localStorage.getItem('pb-texts') !== null) {
+          localStorage.removeItem('pb-texts');
+          localStorage.setItem(key, text);
+          ok = true;
+        }
+      } catch (_) {}
     }
     if (k === 'cfg') {
       if (ok) cfgStoredFor = key;

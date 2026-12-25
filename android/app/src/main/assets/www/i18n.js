@@ -18218,7 +18218,7 @@
   function keepForNextStart() {
     const texts = startTexts;
     startTexts = null;
-    if (!texts || texts.lang !== active || window.__pbTextsKept || typeof window.__pbTextsKey !== 'function') return;
+    if (!texts || texts.lang !== active || window.__pbTextsKept || window.__pbTextsFailed || typeof window.__pbTextsKey !== 'function') return;
     const key = window.__pbTextsKey();
     if (!key) return;
     try { localStorage.setItem('pb-texts', key + '\n' + JSON.stringify(texts.packs)); } catch (_) {

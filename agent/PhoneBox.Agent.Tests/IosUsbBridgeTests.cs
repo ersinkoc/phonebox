@@ -300,13 +300,16 @@ public sealed class IosUsbBridgeTests
             Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
             Assert.True(await AttemptsReach(2));
             await Task.Delay(500);
-            Assert.Equal(2, Volatile.Read(ref attempts)); // once more after the rest, by one pipe again; now it rests twice as long
+            // once more after the rest, not by all twelve: two that wake together may both dial before the first is refused.
+            // Now they rest twice as long
+            var second = Volatile.Read(ref attempts);
+            Assert.InRange(second, 2, 4);
             Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
             await Task.Delay(4500); // every pipe has had a turn (each every 4 s): still resting
-            Assert.Equal(2, Volatile.Read(ref attempts));
+            Assert.Equal(second, Volatile.Read(ref attempts));
             Volatile.Write(ref answers, true);
             Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
-            Assert.True(await AttemptsReach(4)); // it answers: no rest, the pipes try
+            Assert.True(await AttemptsReach(second + 2)); // it answers: no rest, the pipes try
             // refused again: a rest that starts over at the first length. Waited for by the refusal itself, before the clock
             // moves: a pipe may already have been refused between the switch and a count of all attempts
             var refusedBefore = Volatile.Read(ref refusals);
