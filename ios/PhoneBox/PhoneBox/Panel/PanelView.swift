@@ -107,7 +107,6 @@ struct PanelView: UIViewRepresentable {
             // The shell already places the web view full-bleed; the scroll view must not add a second inset.
             webView.scrollView.contentInsetAdjustmentBehavior = .never
             nativeBridge.attach(webView: webView)
-            nativeBridge.startSensors()
             webView.backgroundColor = .black
             webView.scrollView.backgroundColor = .black
             webView.scrollView.bounces = false

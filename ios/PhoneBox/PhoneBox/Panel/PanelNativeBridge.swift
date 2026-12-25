@@ -28,9 +28,6 @@ final class PanelNativeBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Lets the bridge push state into the page once the web view exists.
     func attach(webView: WKWebView?) { methods.attach(webView: webView) }
 
-    /// Starts the motion watcher that feeds the panel's sensors widget (no lux on iOS).
-    func startSensors() { methods.startMotion() }
-
     func userContentController(
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage,

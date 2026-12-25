@@ -6,9 +6,6 @@ import AVFoundation
 #if canImport(MediaPlayer)
 import MediaPlayer
 #endif
-#if canImport(CoreMotion)
-import CoreMotion
-#endif
 #if canImport(WebKit)
 import WebKit
 #endif
@@ -26,7 +23,7 @@ enum PanelBridgeMethods {
     static let supported: [String] = [
         "battery", "haptic", "buzz", "version", "is24Hour", "pcs", "selectPc", "forgetPc",
         "setClipboardText", "clipboardText", "postClipboard",
-        "setTorch", "setStandby", "sensors",
+        "setTorch", "setStandby",
         "phoneMedia", "phoneMediaArt", "phoneMediaControl", "phoneMediaPlayers", "phoneMediaPlayerIcon",
         "selectPhoneMediaPlayer", "openPhoneMediaPlayer", "setPhoneMediaPlayerOrder", "openPhoneMedia",
         "phoneQueue", "phoneQueuePlay", "phoneAudio", "phoneVolume", "phoneMute",
@@ -40,9 +37,6 @@ enum PanelBridgeMethods {
 /// Routes one bridge call and keeps the state the panel reads synchronously, pushing it into the page.
 final class PanelBridge: @unchecked Sendable {
     private weak var webView: WKWebView?
-    #if canImport(CoreMotion)
-    private let motion = CMMotionManager()
-    #endif
 
     init(webView: WKWebView? = nil) { self.webView = webView }
 
@@ -73,7 +67,7 @@ final class PanelBridge: @unchecked Sendable {
             return battery()
         case "version":
             return Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        case "is24Hour", "pcs", "selectPc", "forgetPc", "sensors":
+        case "is24Hour", "pcs", "selectPc", "forgetPc":
             return nil // state arrives by push; selectPc is answered by the shell's onSelect closure
         // Wake-on-LAN stays Android-only for now: the MACs live in the Android pairing store, and the iOS one
         // does not collect them yet. The panel hides the Wake button when canWake is absent.
@@ -153,20 +147,6 @@ final class PanelBridge: @unchecked Sendable {
         #if canImport(UIKit)
         guard let url = URL(string: string) else { return }
         DispatchQueue.main.async { UIApplication.shared.open(url) }
-        #endif
-    }
-
-    // MARK: - motion state (no lux on iOS: the panel falls back to its night schedule)
-
-    func startMotion() {
-        #if canImport(CoreMotion)
-        guard motion.isDeviceMotionAvailable else { return }
-        motion.deviceMotionUpdateInterval = 0.1
-        motion.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
-            guard let self, let motion else { return }
-            self.pushState("sensors", ["acc": [motion.userAcceleration.x, motion.userAcceleration.y, motion.userAcceleration.z],
-                                       "rot": [motion.rotationRate.x, motion.rotationRate.y, motion.rotationRate.z]])
-        }
         #endif
     }
 
