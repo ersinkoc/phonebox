@@ -28,7 +28,9 @@ public sealed record DiskInfo(string Name, double UsedGb, double TotalGb,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsSystem = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Id = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ReadBps = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? WriteBps = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? WriteBps = null,
+    // °C, for the drives a disk temperature metric shows (#1630)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? TempC = null);
 
 public sealed record CpuCoreReading(int Number, double? Temperature, double? ClockMhz, double? Load);
 
@@ -126,7 +128,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             var (down, up) = net.Sample(Chosen(), Stopwatch.GetTimestamp());
 
             if (tick++ % 15 == 0) _disks = ReadDisks();
-            var disks = WithRates(_disks);
+            var disks = WithTemps(WithRates(_disks));
 
             var (memUsed, memTotal) = Memory();
             var (swapUsed, swapTotal) = Swap();
@@ -298,6 +300,31 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     internal static IReadOnlyList<DiskInfo> Merge(IReadOnlyList<DiskInfo> disks, IReadOnlyDictionary<string, (double Read, double Write)>? rates) =>
         rates is null or { Count: 0 } ? disks
             : disks.Select(d => rates.TryGetValue(d.Id ?? DiskId(d.Name), out var r) ? d with { ReadBps = Math.Round(r.Read), WriteBps = Math.Round(r.Write) } : d).ToList();
+
+    private DiskTempReader? _diskTemps;
+    private bool _diskTempsTried;
+    // LibreHardwareMonitor's storage devices, parsed only while a disk temperature is shown (Windows)
+    private volatile IReadOnlyList<LhmDrive>? _lhmDrives;
+
+    /// <summary>
+    /// The volumes with their temperature, for the drives a disk temperature metric shows (<see cref="DiskTemps.Wanted"/>):
+    /// only those drives are read, and only while a panel reads the state.
+    /// </summary>
+    private IReadOnlyList<DiskInfo> WithTemps(IReadOnlyList<DiskInfo> disks)
+    {
+        var drives = DiskTemps.Wanted(PanelReading, config?.Get());
+        if (drives.Count == 0)
+        {
+            _diskTemps = null;
+            _diskTempsTried = false;
+            return disks;
+        }
+        if (!_diskTempsTried) { _diskTempsTried = true; _diskTemps = DiskTemps.ForThisSystem(); }
+        IReadOnlyDictionary<string, double>? temps = null;
+        try { temps = _diskTemps?.Read(DiskTemps.Picked(disks, drives), _lhmDrives); }
+        catch (Exception ex) { log.LogDebug("disk temps: {Msg}", ex.Message); }
+        return DiskTemps.Merge(disks, temps);
+    }
 
     /// <summary>
     /// Whether the GPU readings are wanted: a panel reads the state now and an enabled page shows GPU data

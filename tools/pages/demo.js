@@ -383,8 +383,8 @@
         uptimeSec: 3 * 86400 + 5 * 3600 + Math.floor((now() - START) / 1000), seq: Math.floor(now() / 1000),
         battery: { percent: 72, status: 'battery', secondsRemaining: 8100 },
         // made-up read and write speeds (#1630): the agent sends them while a panel shows them, not on macOS
-        disks: [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true, readBps: Math.max(0, wave(19, 2e6, 80e6, 0, 4e6)), writeBps: Math.max(0, wave(29, 1e6, 30e6, 1, 2e6)) },
-          { name: 'D:', usedGb: 1450, totalGb: 2000, readBps: Math.max(0, wave(41, 0, 12e6, 2, 1e6)), writeBps: Math.max(0, wave(37, 0, 6e6, 3, 1e6)) }, { name: 'E:', usedGb: 310, totalGb: 4000 }],
+        disks: [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true, readBps: Math.max(0, wave(19, 2e6, 80e6, 0, 4e6)), writeBps: Math.max(0, wave(29, 1e6, 30e6, 1, 2e6)), tempC: Math.round(wave(53, 38, 46, 0, 0.6) * 10) / 10 },
+          { name: 'D:', usedGb: 1450, totalGb: 2000, readBps: Math.max(0, wave(41, 0, 12e6, 2, 1e6)), writeBps: Math.max(0, wave(37, 0, 6e6, 3, 1e6)), tempC: Math.round(wave(61, 33, 36, 2, 0.4) * 10) / 10 }, { name: 'E:', usedGb: 310, totalGb: 4000 }],
         ...(() => {
           const gpus = [
             { name: 'NVIDIA GeForce RTX 4080', util: Math.max(0, wave(29, 4, 38, 2, 4)), temp: wave(50, 46, 61), power: wave(29, 38, 140, 2),

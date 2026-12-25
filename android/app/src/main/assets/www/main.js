@@ -1197,6 +1197,18 @@ export function diskMetric(drive) {
       return k;
     } };
 }
+export const diskTempHistKey = (disk) => 'disktemp:' + (typeof disk === 'string' ? disk : diskId(disk) || '');
+/** A drive's temperature (#1630), from its own sensor: LibreHardwareMonitor on Windows (only when its drive number and
+ * model match the volume's), nvme or drivetemp on Linux; the agent sends it only while a panel shows it. */
+export function diskTempMetric(drive) {
+  const pick = (s) => diskOf(s, drive);
+  const key = () => { const k = diskTempHistKey(pick(D.state)); if (!hist[k]) hist[k] = []; return k; };
+  return { label: 'DISK TEMP', name: 'Disk temperature', color: '--disk', unit: degUnit, fmt: (v) => String(pcDeg(v)), max: () => 100, hot: [55, 70],
+    val: (s) => { const v = pick(s)?.tempC; return Number.isFinite(v) ? v : null; },
+    sub: (s) => { const d = pick(s); return !d ? tp('No disk data') : Number.isFinite(d.tempC) ? '' : tp('No temperature data'); },
+    title: (s) => { const d = pick(s); return d && d.name !== '/' ? d.name : ''; },
+    get hist() { return key(); } };
+}
 /** A drive's history of its read or write speed (#1630), kept per drive like its used space. */
 export const diskRateHistKey = (dir, disk) => 'disk' + dir + ':' + (typeof disk === 'string' ? disk : diskId(disk) || '');
 /** The disk read (dir 'read') or write ('write') speed of one drive, in bytes a second like the network's; the agent
@@ -1244,6 +1256,7 @@ function coreClock(number) {
 export function metricOf(key, o) {
   if (key === 'disk') return diskMetric(o?.drive);
   if (key === 'diskread' || key === 'diskwrite') return diskRateMetric(o?.drive, key.slice(4));
+  if (key === 'disktemp') return diskTempMetric(o?.drive);
   if (key === 'cpuclockcore') {
     // an empty field or a value that is no core number is core 1 (not #0 or #NaN)
     const raw = o?.cpuCore, core = raw === '' || raw == null ? NaN : Number(raw);
@@ -1278,6 +1291,7 @@ export const METRICS = {
     pct: (s) => (s.pc?.swapTotalGb ? (s.pc.swapUsedGb / s.pc.swapTotalGb) * 100 : null),
     sub: (s) => (s.pc?.swapTotalGb ? `${swapGb(s.pc.swapUsedGb)} / ${swapGb(s.pc.swapTotalGb)} ${tp('GB')}` : tp('No swap')) },
   disk: diskMetric(''),
+  disktemp: diskTempMetric(''),
   diskread: diskRateMetric('', 'read'),
   diskwrite: diskRateMetric('', 'write'),
   vram: { label: 'VRAM', name: 'Video memory', color: '--gpu', unit: '%', max: () => 100,
@@ -6459,6 +6473,13 @@ export function applyState(s, replayGen = null) {
         seenDisks.add(k);
         if (!hist[k]) hist[k] = [];
         pushHist(k, diskPct(dk));
+        // its temperature, while the agent sends it; a reading without one keeps the history, as for the speeds
+        const tk = diskTempHistKey(dk);
+        seenDisks.add(tk);
+        if (Number.isFinite(dk.tempC)) {
+          if (!hist[tk]) hist[tk] = [];
+          pushHist(tk, dk.tempC);
+        }
         // its read and write speed too, while the agent sends them (a panel shows them, not on macOS); a reading without
         // one (the counters primed again, a counter reset) keeps the history: it goes only with the drive
         for (const [dir, field] of [['read', 'readBps'], ['write', 'writeBps']]) {
@@ -6470,7 +6491,7 @@ export function applyState(s, replayGen = null) {
         }
       }
       for (const key of Object.keys(hist)) {
-        if (/^disk(read|write)?:/.test(key) && !seenDisks.has(key)) delete hist[key];
+        if (/^disk(read|write|temp)?:/.test(key) && !seenDisks.has(key)) delete hist[key];
       }
     }
   }
