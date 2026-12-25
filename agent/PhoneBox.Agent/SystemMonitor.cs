@@ -269,11 +269,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         return false;
     }
 
-    /// <summary>
-    /// Whether the GPU readings are wanted: a panel reads the state now and an enabled page shows GPU data
-    /// (<see cref="NvidiaDemand.WidgetShown"/>), or a Custom HTML widget, which gets the whole state. Nothing else reads them:
-    /// the rules read only the CPU and the battery, and the charts keep their history on the phone.
-    /// </summary>
     private DiskRates? _diskRates;
     private bool _diskRatesTried;
 
@@ -302,6 +297,11 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         rates is null or { Count: 0 } ? disks
             : disks.Select(d => rates.TryGetValue(d.Id ?? DiskId(d.Name), out var r) ? d with { ReadBps = Math.Round(r.Read), WriteBps = Math.Round(r.Write) } : d).ToList();
 
+    /// <summary>
+    /// Whether the GPU readings are wanted: a panel reads the state now and an enabled page shows GPU data
+    /// (<see cref="NvidiaDemand.WidgetShown"/>), or a Custom HTML widget, which gets the whole state. Nothing else reads them:
+    /// the rules read only the CPU and the battery, and the charts keep their history on the phone.
+    /// </summary>
     internal static bool OsGpuWanted(bool panelReading, AgentConfig? cfg) =>
         panelReading && (cfg is null || NvidiaDemand.WidgetShown(cfg) || cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "html"));
 

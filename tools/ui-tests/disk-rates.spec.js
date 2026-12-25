@@ -49,6 +49,18 @@ test('a chart draws a drive\'s read and write speed', async ({ page }) => {
   await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).hist['diskread:C:']?.length || 0)).toBeGreaterThan(0);
 });
 
+test('a reading without a speed keeps the drive\'s speed history; it goes with the drive', async ({ page }) => {
+  await show(page, [{ id: 'c', type: 'chart', x: 0, y: 0, w: 8, h: 3, options: { metrics: ['diskread'] } }]);
+  const len = () => page.evaluate(async () => (await import('/panel/main.js')).hist['diskread:C:']?.length ?? -1);
+  await report(page, [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true, readBps: 5e6, writeBps: 1e6 }]);
+  const before = await len();
+  expect(before).toBeGreaterThan(0);
+  await report(page, [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true }]); // primed again: no speed this time
+  expect(await len()).toBe(before);
+  await report(page, [{ name: 'D:', usedGb: 1450, totalGb: 2000, isSystem: true }]); // C: left the list
+  expect(await len()).toBe(-1);
+});
+
 test('the speed metrics are translated', async ({ page }) => {
   await show(page, [{ id: 'r', type: 'stat', x: 0, y: 0, w: 3, h: 2, options: { metric: 'diskread', drive: 'E:' } }], { language: 'de' });
   await expect(page.locator('.w-stat .t-sub')).toHaveText('Keine Geschwindigkeitsdaten'); // the demo's E: has no speed

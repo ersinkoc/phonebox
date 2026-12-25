@@ -6449,11 +6449,12 @@ export function applyState(s, replayGen = null) {
         seenDisks.add(k);
         if (!hist[k]) hist[k] = [];
         pushHist(k, diskPct(dk));
-        // its read and write speed too, while the agent sends them (a panel shows them, not on macOS)
+        // its read and write speed too, while the agent sends them (a panel shows them, not on macOS); a reading without
+        // one (the counters primed again, a counter reset) keeps the history: it goes only with the drive
         for (const [dir, field] of [['read', 'readBps'], ['write', 'writeBps']]) {
-          if (!Number.isFinite(dk[field])) continue;
           const rk = diskRateHistKey(dir, dk);
           seenDisks.add(rk);
+          if (!Number.isFinite(dk[field])) continue;
           if (!hist[rk]) hist[rk] = [];
           pushHist(rk, dk[field]);
         }
