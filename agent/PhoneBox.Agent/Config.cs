@@ -56,6 +56,9 @@ public sealed class AgentConfig
     public bool NvidiaSmi { get; set; } = true;
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string? MediaArtworkOrigin { get; set; }
+    /// <summary>Which of this computer's media apps Now playing follows (<see cref="PhoneBox.Agent.MediaApps"/>); kept here only,
+    /// it is not in <see cref="ToPublic"/>.</summary>
+    public MediaAppsConfig MediaApps { get; set; } = new();
     public WeatherConfig Weather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();
     public NightConfig Night { get; set; } = new();
@@ -2787,6 +2790,7 @@ public sealed partial class ConfigStore(string path)
     internal static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
     {
         c.MediaArtworkOrigin = NormalizeMediaArtworkOrigin(c.MediaArtworkOrigin);
+        c.MediaApps = PhoneBox.Agent.MediaApps.Normalize(c.MediaApps);
         if (!AgentEndpoint.Valid(c.Port)) c.Port = AgentEndpoint.DefaultPort;
         if (c.LibreHardwareMonitorPort is < 1 or > 65535)
             c.LibreHardwareMonitorPort = AgentConfig.DefaultLibreHardwareMonitorPort;

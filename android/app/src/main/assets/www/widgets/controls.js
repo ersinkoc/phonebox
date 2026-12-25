@@ -56,8 +56,10 @@ const selectedPlayer = (data, options) => {
   const chosen = options.player || store.get('control-player', '');
   const selected = chosen && data.media?.find(p => p.id === chosen);
   if (options.player || selected) return selected || null;
-  const last = data.media?.find(p => p.id === followed);
-  const next = last?.playing ? last : data.media?.find(p => p.playing) || last || data.media?.[0];
+  // without a choice, only the apps that count for Now playing (Settings › Now playing): one picked by name is used anyway
+  const counted = (data.media || []).filter(p => p.counts !== false);
+  const last = counted.find(p => p.id === followed);
+  const next = last?.playing ? last : counted.find(p => p.playing) || last || counted[0];
   if (next) followed = next.id;
   return next;
 };

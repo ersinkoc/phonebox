@@ -83,6 +83,13 @@ public sealed class MediaMonitor : BackgroundService
     internal TimeSpan IdlePollInterval { get; set; } = IdlePoll;
     private string _macSourceKey = "";
     private string _macSource = "";
+    // which apps count (Settings › Now playing, #1826): the Now Playing app's bundle id on macOS, as its key
+    private string _macKey = "";
+    private (string Key, string Name)? _macSeen; // the last app the Mac's Now Playing named, for Settings to offer
+    // the last reading found only players that don't count: play/pause then sends nothing (the system would pick one of them)
+    private volatile bool _leftOut, _linuxLeftOut;
+    /// <summary>The last reading found players, but none that counts: a control then asks none of them.</summary>
+    internal bool OnlyIgnoredPlay => _shown is null && _leftOut;
     private DateTimeOffset _macSourceAt;
 
     // Every reading starts nowplaying-cli or playerctl (and osascript when nothing is in Now Playing), and on macOS .NET
@@ -241,9 +248,20 @@ public sealed class MediaMonitor : BackgroundService
         var asked = Environment.TickCount64;
         try
         {
+            _linuxLeftOut = false;
+            _macKey = "";
             var (snap, art) = ReadPlatform is not null
                 ? ReadPlatform()
                 : OperatingSystem.IsMacOS() ? await ReadMac(ct) : ReadLinux();
+            // macOS names one app only: one that doesn't count leaves nothing to show. Linux left its players out above.
+            var leftOut = _linuxLeftOut;
+            if (snap is not null && (OperatingSystem.IsMacOS() || ReadPlatform is not null))
+            {
+                var key = _macKey.Length > 0 ? _macKey : snap.SourceId ?? "";
+                if (OperatingSystem.IsMacOS()) _macSeen = (key.Length > 0 ? key : snap.App, snap.App);
+                if (!MediaApps.Counts(_config?.Get().MediaApps, key, snap.App)) { snap = null; art = ""; leftOut = true; }
+            }
+            _leftOut = leftOut;
             // when the position was computed: for the now-playing info that is inside ReadMacSystemMedia, before the artwork is
             // decoded (a TIFF is converted with sips, which can take seconds); otherwise it was read just now
             var sampledAt = OperatingSystem.IsMacOS() && _macSystemMedia && LastSampleTicks != 0 ? LastSampleTicks : System.Diagnostics.Stopwatch.GetTimestamp();
@@ -318,7 +336,9 @@ public sealed class MediaMonitor : BackgroundService
         // player dropping off the bus, a hung tab); only complete lines count (PickPlayer)
         _readFailed = IsPlayerctlCrashExit(result.ExitCode);
         if (_readFailed) RecordStoppedPlayersAfterCrash(restartFollower: true);
-        var lines = result.Output;
+        // the players that don't count are left out before one is picked, so one that does can be shown instead
+        var lines = KeepCounted(result.Output, _config?.Get().MediaApps, out var leftOut);
+        _linuxLeftOut = leftOut;
         if (PickPlayer(lines, previous) is not { } f)
         {
             if (!_readFailed) _readPlayer = null;
@@ -530,6 +550,40 @@ public sealed class MediaMonitor : BackgroundService
     /// within seconds, so it is the one picked once the shown player stops or when nothing was shown.
     /// Chromium's <c>long.MaxValue</c> length for a live stream is not a length either: see <see cref="MprisLengthMs"/>.
     /// </remarks>
+    /// <summary>
+    /// The lines of <c>playerctl --all-players metadata</c> without the players that don't count (Settings › Now playing),
+    /// by the player's name (<c>{{playerName}}</c>), its instance without the instance part, or the name shown for it.
+    /// <paramref name="leftOut"/>: a complete line was taken out.
+    /// </summary>
+    internal static string KeepCounted(string? lines, MediaAppsConfig? apps, out bool leftOut)
+    {
+        leftOut = false;
+        if (lines is null || !MediaApps.Filters(apps)) return lines ?? "";
+        var kept = new List<string>();
+        foreach (var line in lines.Split('\n'))
+        {
+            var f = line.TrimEnd('\r').Split('\t');
+            // a player counts by its name or its instance (firefox.instance_1_23 counts as firefox)
+            if (f.Length >= 9 && !MediaApps.Counts(apps, f[8], PlayerApp(f[8])) && !MediaApps.Counts(apps, f[0], PlayerApp(f[8])))
+            {
+                leftOut = true;
+                continue;
+            }
+            kept.Add(line);
+        }
+        return string.Join('\n', kept);
+    }
+
+    /// <summary>The players this computer has now, for Settings to offer (GET /api/media/apps, local only).</summary>
+    public IReadOnlyList<(string Key, string Name)> Players()
+    {
+        if (OperatingSystem.IsMacOS()) return _macSeen is { } seen ? [seen] : [];
+        if (Sh.Which("playerctl") is null) return [];
+        return (Sh.Run("playerctl", "-l") ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)
+            .Select(l => MediaApps.BaseKey(l)!).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(k => (k, PlayerApp(k))).ToList();
+    }
+
     internal static string[]? PickPlayer(string? lines, string? previous)
     {
         var players = (lines ?? "").Split('\n').Select(l => l.TrimEnd('\r').Split('\t')).Where(f => f.Length >= 9 && f[0].Length > 0).ToList();
@@ -748,6 +802,7 @@ public sealed class MediaMonitor : BackgroundService
             if (string.IsNullOrWhiteSpace(title)) { _macPositionKey = ""; return (null, ""); }
             var bundle = Str("ClientBundleIdentifier", "bundleIdentifier");
             if (string.IsNullOrEmpty(bundle)) bundle = Str("", "parentApplicationBundleIdentifier");
+            _macKey = bundle ?? "";
             var app = bundle switch
             {
                 "com.apple.WebKit.GPU" or "com.apple.Safari" => "Safari",
@@ -1406,6 +1461,7 @@ public sealed class MediaMonitor : BackgroundService
     public async Task<bool> Control(string action, long? ms)
     {
         await RefreshIfIdle(); // which player to ask comes from the last reading
+        if (OnlyIgnoredPlay) return false; // only apps that don't count play: none of them is asked
         bool ok;
         if (OperatingSystem.IsMacOS())
         {

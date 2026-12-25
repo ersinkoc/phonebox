@@ -758,7 +758,11 @@
     // ControlDeck.MarkHidden
     const hidden = Array.isArray(controls.hiddenOutputs) ? controls.hiddenOutputs : [];
     const shownAudio = { ...deckAudio, devices: deckAudio.devices.map(d => (d.direction === 'output' && hidden.includes(d.id) ? { ...d, hidden: true } : d)) };
-    return { ...deck, platform, audio: shownAudio, canRouteApplications, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
+    // Settings › Now playing (#1826): a player that doesn't count is marked, so a remote with no player chosen passes it by
+    const apps = c.mediaApps?.mode === 'only' || c.mediaApps?.mode === 'except' ? (c.mediaApps.apps || []).map((a) => String(a).toLowerCase()) : [];
+    const counts = (p) => !apps.length || (c.mediaApps.mode === 'only') === (apps.includes(p.id.toLowerCase()) || apps.includes(p.name.toLowerCase()));
+    const shownMedia = deck.media.map((p) => ({ ...p, counts: counts(p) }));
+    return { ...deck, media: shownMedia, platform, audio: shownAudio, canRouteApplications, allowListening: !!controls.allowListening, allowPower: !!controls.allowPower,
       // ControlDeck.Describe / DescribeShortcut: ids, labels and kinds only
       actions: (controls.actions || []).filter((a) => a.enabled !== false).map((a) => ({ id: a.id, name: a.label, kind: a.kind, state: actionState[a.id] ?? (/^(app|project|shortcut|focus)$/.test(a.kind) ? (c.shortcuts.some((x) => x.id === a.target) ? 'Ready' : 'Shortcut is missing') : null),
         available: !/^(app|project|shortcut|focus)$/.test(a.kind) || c.shortcuts.some((x) => x.id === a.target) })),
@@ -1173,6 +1177,8 @@
       return json({ ...audio });
     }
     // a Now playing or Synced lyrics widget on screen asks for a fresh reading (the agent's GET /api/media, #523)
+    // Settings › Now playing offers the apps playing now (#1826): made-up ones here
+    if (path === '/api/media/apps' && method === 'GET') return json({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }] });
     if (path === '/api/media' && method === 'GET') return json({ media: state(null).media });
     if (path.startsWith('/api/media/') && method === 'POST') return json({}, mediaAction(path.slice(11), q.has('ms') ? +q.get('ms') : null) ? 200 : 400);
     if (path === '/api/procs/kill' && method === 'POST') {

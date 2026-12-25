@@ -507,6 +507,24 @@ test('inline media sources share the existing selection and keep playback state'
   await expect(spotify).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a remote with no player chosen follows only the apps that count for Now playing; a chosen one is used anyway', async ({ page }) => {
+  // Settings › Now playing leaves Spotify out (#1826): the agent marks it in the deck's list
+  const showOut = async (options) => {
+    await page.goto('/panel/style.css');
+    await page.evaluate((options) => {
+      localStorage.clear();
+      localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], mediaApps: { mode: 'except', apps: ['Spotify'] },
+        pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type: 'media-remote', x: 0, y: 0, w: 12, h: 6, options }] }] }));
+    }, options);
+    await page.goto('/panel/');
+  };
+  await showOut({});
+  const remote = page.locator('.w-media-remote');
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session'); // Spotify plays, but doesn't count
+  await showOut({ player: 'spotify' });
+  await expect(remote.locator('.deck-track')).toHaveText('Midnight Circuit');
+});
+
 test('the picker is opt-in and hidden for a pinned player', async ({ page }) => {
   await show(page, 'media-remote');
   const remote = page.locator('.w-media-remote');
