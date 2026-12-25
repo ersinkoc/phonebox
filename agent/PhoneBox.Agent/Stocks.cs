@@ -312,93 +312,115 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     private readonly Lock _minuteGate = new();
     private readonly Dictionary<string, (long Attempted, Task<MinuteResult> Request)> _minutes = [];
 
+    /// <summary>The trend graph follows the configured stock source the same way the quotes do: "yahoo" leads
+    /// every code Yahoo covers, "tencent" leads the legacy split. A code the lead source cannot answer — Yahoo
+    /// has no A-share pages, Tencent has no TW minute series and keeps only the last minute for some markets —
+    /// falls back to the other source, so the graph is never emptier than the feeds allow.</summary>
     private async Task<MinuteResult> FetchMinutesAsync(string code, MinuteResult? previous, long now)
     {
-        if (code.StartsWith("kr", StringComparison.Ordinal) || code.StartsWith("tw", StringComparison.Ordinal))
-            return await FetchYahooMinutesAsync(code, previous, now);
+        var lead = config.Get().StockSource == "tencent" ? "tencent" : "yahoo";
+        var yahooOk = YahooSymbol(code) is not null;
+        if (lead == "yahoo" && yahooOk)
+        {
+            var r = await TryMinutes(FetchYahooMinutesAsync(code, now));
+            if (r is not null) return r;
+            log.LogWarning("stock minutes: {Code}: yahoo failed, falling back to tencent", code);
+        }
+        var t = await TryMinutes(FetchTencentMinutesAsync(code, now));
+        if (t is not null) return t;
+        if (yahooOk && lead != "yahoo")
+        {
+            var r = await TryMinutes(FetchYahooMinutesAsync(code, now));
+            if (r is not null) return r;
+            log.LogWarning("stock minutes: {Code}: tencent failed, falling back to yahoo", code);
+        }
+        return previous?.Points is not null ? previous with { Error = "stale" } : new(null, 0, "", 0, "fetch failed");
+    }
+
+    /// <summary>Runs one source's minute fetch: null when it fails or answers with too few points to draw.</summary>
+    private async Task<MinuteResult?> TryMinutes(Task<MinuteResult> fetch)
+    {
         try
         {
-            // The general endpoint returns only the most recent minute for US symbols.
-            // Both feeds include the qt block with the previous close.
-            var marketPath = code.StartsWith("us", StringComparison.Ordinal) ? "UsMinute" : "minute";
-            var symbol = Sanitize(code);
-            var url = $"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/{marketPath}/query?code={symbol}";
-            var json = await _http.GetStringAsync(url);
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            var node = doc.RootElement.GetProperty("data").GetProperty(symbol);
-            var root = node.GetProperty("data");
-            var date = root.TryGetProperty("date", out var dt) ? dt.GetString() ?? "" : "";
-            var pts = new List<object[]>();
-            foreach (var row in root.GetProperty("data").EnumerateArray())
-            {
-                // each row: "hhmm price volume amount"
-                var parts = row.GetString()?.Split(' ') ?? [];
-                if (parts.Length >= 2 && double.TryParse(parts[1], System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.InvariantCulture, out var p) && double.IsFinite(p) && p > 0)
-                    pts.Add([parts[0], p]);
-            }
-            if (pts.Count == 0) throw new InvalidDataException("No usable minute prices");
-            double prev = 0;
-            if (node.TryGetProperty("qt", out var qt) &&
-                qt.TryGetProperty(symbol, out var qa) && qa.GetArrayLength() > 4 &&
-                double.TryParse(qa[4].GetString(), System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out var pv) && double.IsFinite(pv) && pv > 0)
-                prev = pv;
-            return new MinuteResult(pts, prev, date, now, null);
+            var r = await fetch.ConfigureAwait(false);
+            return r.Points is { Count: >= 2 } ? r : null;
         }
         catch (Exception ex)
         {
             log.LogDebug("stock minutes fetch failed: {Error}", ex.GetType().Name);
-            return previous?.Points is not null ? previous with { Error = "stale" } : new(null, 0, "", 0, "fetch failed");
+            return null;
         }
     }
 
-    private async Task<MinuteResult> FetchYahooMinutesAsync(string code, MinuteResult? previous, long now)
+    private async Task<MinuteResult> FetchTencentMinutesAsync(string code, long now)
     {
-        try
+        // The general endpoint returns only the most recent minute for US symbols.
+        // Both feeds include the qt block with the previous close.
+        var marketPath = code.StartsWith("us", StringComparison.Ordinal) ? "UsMinute" : "minute";
+        var symbol = Sanitize(code);
+        var url = $"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/{marketPath}/query?code={symbol}";
+        var json = await _http.GetStringAsync(url);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var node = doc.RootElement.GetProperty("data").GetProperty(symbol);
+        var root = node.GetProperty("data");
+        var date = root.TryGetProperty("date", out var dt) ? dt.GetString() ?? "" : "";
+        var pts = new List<object[]>();
+        foreach (var row in root.GetProperty("data").EnumerateArray())
         {
-            var local = code[2..].ToUpperInvariant();
-            var symbol = code.StartsWith("kr", StringComparison.Ordinal) ? local + ".KS" : local + ".TW";
-            var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range=1d&interval=1m";
-            var json = await _http.GetStringAsync(url);
-            using var doc = JsonDocument.Parse(json);
-            var results = doc.RootElement.GetProperty("chart").GetProperty("result");
-            if (results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
-                throw new InvalidDataException("no chart result");
-            var root = results[0];
-            var meta = root.GetProperty("meta");
-            var offset = TimeSpan.FromSeconds(meta.TryGetProperty("gmtoffset", out var gm) && gm.TryGetInt32(out var g) ? g : 0);
-            var prev = ParseJsonD(meta, "chartPreviousClose");
-            if (prev <= 0) prev = ParseJsonD(meta, "previousClose");
-            var pts = new List<object[]>();
-            var date = "";
-            if (root.TryGetProperty("timestamp", out var tsNode) && tsNode.ValueKind == JsonValueKind.Array &&
-                root.TryGetProperty("indicators", out var ind) && ind.TryGetProperty("quote", out var quotes) &&
-                quotes.ValueKind == JsonValueKind.Array && quotes.GetArrayLength() > 0 &&
-                quotes[0].TryGetProperty("close", out var closes) && closes.ValueKind == JsonValueKind.Array)
+            // each row: "hhmm price volume amount"
+            var parts = row.GetString()?.Split(' ') ?? [];
+            if (parts.Length >= 2 && double.TryParse(parts[1], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var p) && double.IsFinite(p) && p > 0)
+                pts.Add([parts[0], p]);
+        }
+        if (pts.Count == 0) throw new InvalidDataException("No usable minute prices");
+        double prev = 0;
+        if (node.TryGetProperty("qt", out var qt) &&
+            qt.TryGetProperty(symbol, out var qa) && qa.GetArrayLength() > 4 &&
+            double.TryParse(qa[4].GetString(), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var pv) && double.IsFinite(pv) && pv > 0)
+            prev = pv;
+        return new MinuteResult(pts, prev, date, now, null);
+    }
+
+    private async Task<MinuteResult> FetchYahooMinutesAsync(string code, long now)
+    {
+        var local = code[2..].ToUpperInvariant();
+        var symbol = code.StartsWith("kr", StringComparison.Ordinal) ? local + ".KS" : local + ".TW";
+        var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?range=1d&interval=1m";
+        var json = await _http.GetStringAsync(url);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var results = doc.RootElement.GetProperty("chart").GetProperty("result");
+        if (results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
+            throw new InvalidDataException("no chart result");
+        var root = results[0];
+        var meta = root.GetProperty("meta");
+        var offset = TimeSpan.FromSeconds(meta.TryGetProperty("gmtoffset", out var gm) && gm.TryGetInt32(out var g) ? g : 0);
+        var prev = ParseJsonD(meta, "chartPreviousClose");
+        if (prev <= 0) prev = ParseJsonD(meta, "previousClose");
+        var pts = new List<object[]>();
+        var date = "";
+        if (root.TryGetProperty("timestamp", out var tsNode) && tsNode.ValueKind == JsonValueKind.Array &&
+            root.TryGetProperty("indicators", out var ind) && ind.TryGetProperty("quote", out var quotes) &&
+            quotes.ValueKind == JsonValueKind.Array && quotes.GetArrayLength() > 0 &&
+            quotes[0].TryGetProperty("close", out var closes) && closes.ValueKind == JsonValueKind.Array)
+        {
+            var stamps = tsNode.EnumerateArray().ToArray();
+            var values = closes.EnumerateArray().ToArray();
+            var count = Math.Min(stamps.Length, values.Length);
+            for (var i = 0; i < count; i++)
             {
-                var stamps = tsNode.EnumerateArray().ToArray();
-                var values = closes.EnumerateArray().ToArray();
-                var count = Math.Min(stamps.Length, values.Length);
-                for (var i = 0; i < count; i++)
-                {
-                    if (!stamps[i].TryGetInt64(out var sec)) continue;
-                    if (values[i].ValueKind != JsonValueKind.Number || !values[i].TryGetDouble(out var price)) continue;
-                    if (!double.IsFinite(price) || price <= 0) continue;
-                    var localTime = DateTimeOffset.FromUnixTimeSeconds(sec).ToOffset(offset);
-                    if (date.Length == 0) date = localTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-                    pts.Add([localTime.ToString("HHmm", CultureInfo.InvariantCulture), price]);
-                }
+                if (!stamps[i].TryGetInt64(out var sec)) continue;
+                if (values[i].ValueKind != JsonValueKind.Number || !values[i].TryGetDouble(out var price)) continue;
+                if (!double.IsFinite(price) || price <= 0) continue;
+                var localTime = DateTimeOffset.FromUnixTimeSeconds(sec).ToOffset(offset);
+                if (date.Length == 0) date = localTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                pts.Add([localTime.ToString("HHmm", CultureInfo.InvariantCulture), price]);
             }
-            if (pts.Count == 0) throw new InvalidDataException("No usable minute prices");
-            if (prev <= 0) prev = ParseJsonD(meta, "regularMarketPrice");
-            return new MinuteResult(pts, prev, date, now, null);
         }
-        catch (Exception ex)
-        {
-            log.LogDebug("stock minutes fetch failed: {Error}", ex.GetType().Name);
-            return previous?.Points is not null ? previous with { Error = "stale" } : new(null, 0, "", 0, "fetch failed");
-        }
+        if (pts.Count == 0) throw new InvalidDataException("No usable minute prices");
+        if (prev <= 0) prev = ParseJsonD(meta, "regularMarketPrice");
+        return new MinuteResult(pts, prev, date, now, null);
     }
 
     private static string Sanitize(string code) =>
