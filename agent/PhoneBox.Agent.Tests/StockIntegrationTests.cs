@@ -148,6 +148,36 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void AFailingTWSEFeedDoesNotTakeTheSnapshotDown()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["tw2330","usnvda"]}"""));
+        using var feed = new QuoteFeed
+        {
+            Reply = uri => uri.Host.Contains("twse", StringComparison.OrdinalIgnoreCase)
+                ? throw new InvalidOperationException("twse blocked")
+                : Quote("usNVDA", "130.10", "NVDA")
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snapshot = stocks.Snapshot();
+        Assert.Single(snapshot.Quotes);
+        Assert.Equal("usnvda", snapshot.Quotes[0].Code);
+    }
+
+    [Fact]
+    public void StockSourceNormalizesGarbageToAuto()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"garbage"}"""));
+        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"YAHOO"}"""));
+        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"yahoo"}"""));
+        Assert.Equal("yahoo", store.Get().StockSource);
+    }
+
+    [Fact]
     public void StockSourceTencentNeverAsksYahoo()
     {
         var store = new ConfigStore(Path.Combine(_root, "config.json"));

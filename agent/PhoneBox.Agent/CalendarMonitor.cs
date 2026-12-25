@@ -10,6 +10,7 @@ public sealed record CalendarEvent(string Title, long Start, long End, bool AllD
     /// index. Null for events whose ICS has no URL (a personal Google export): the agent then opens a Google Calendar
     /// search for the title instead.
     /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string? Url { get; init; }
 
     /// <summary>

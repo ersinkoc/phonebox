@@ -118,9 +118,15 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             : symbols.Where(s => !IsTaiwan(s) && YahooSymbol(s) is null).ToArray();
         var got = new HashSet<string>(StringComparer.Ordinal);
         foreach (var q in FetchYahoo(yahoo)) { next[q.Code] = q; got.Add(q.Code); }
-        foreach (var c in yahoo.Where(c => !got.Contains(c)))
+        var missed = yahoo.Where(c => !got.Contains(c)).ToArray();
+        if (missed.Any(c => !IsTaiwan(c)))
         {
-            var q = IsTaiwan(c) ? FetchTaiwan(c) : FetchTencentOne(c);
+            // one batched Tencent request for every covered code Yahoo failed, not one per code
+            foreach (var q in FetchTencentBatch(missed.Where(c => !IsTaiwan(c)).ToArray())) next[q.Code] = q;
+        }
+        foreach (var c in missed.Where(IsTaiwan))
+        {
+            var q = FetchTaiwan(c);
             if (q is not null) next[q.Code] = q;
         }
         if (source == "tencent")
@@ -203,29 +209,44 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         return new StockQuote(code, name, price, prev, price - prev, pct, market, "");
     }
 
-    /// <summary>One code from Tencent's qt.gtimg.cn, the fallback when Yahoo fails for it.</summary>
-    private StockQuote? FetchTencentOne(string code)
+    /// <summary>One batched qt.gtimg.cn request for the codes Yahoo failed: the fallback when a source is down.</summary>
+    private List<StockQuote> FetchTencentBatch(string[] codes)
     {
+        var quotes = new List<StockQuote>();
+        if (codes.Length == 0) return quotes;
         try
         {
-            var url = "https://qt.gtimg.cn/q=" + Sanitize(code);
+            var url = "https://qt.gtimg.cn/q=" + string.Join(",", codes.Select(Sanitize));
             var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
             var text = Encoding.GetEncoding("GB18030").GetString(bytes);
             foreach (Match m in LineRe().Matches(text))
             {
-                if (!string.Equals(m.Groups[1].Value, code, StringComparison.OrdinalIgnoreCase)) continue;
                 var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
-                if (q is not null) return q;
+                if (q is not null && codes.Contains(q.Code, StringComparer.Ordinal)) quotes.Add(q);
             }
         }
         catch (Exception ex)
         {
             log.LogDebug("tencent fallback fetch failed: {Msg}", ex.Message);
         }
-        return null;
+        return quotes;
     }
 
     private StockQuote? FetchTaiwan(string code)
+    {
+        try
+        {
+            return FetchTaiwanUnsafe(code);
+        }
+        catch (Exception ex)
+        {
+            // TWSE rate-limits and blocks foreign addresses: a failure must not take the whole snapshot down
+            log.LogDebug("taiwan quote fetch failed: {Msg}", ex.Message);
+            return null;
+        }
+    }
+
+    private StockQuote? FetchTaiwanUnsafe(string code)
     {
         var local = code[2..].ToUpperInvariant();
         var symbol = "tse_" + local + ".tw";

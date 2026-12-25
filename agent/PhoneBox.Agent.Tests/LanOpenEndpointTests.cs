@@ -11,7 +11,11 @@ public class LanOpenEndpointTests
 
     [Theory]
     [InlineData("/api/push/open")]
+    [InlineData("/api/push/open/")]
+    [InlineData("/api/push/open/.")]
+    [InlineData("/api/push/open//")]
     [InlineData("/api/stocks/open")]
+    [InlineData("/api/stocks/open/")]
     [InlineData("/api/calendar/open")]
     public void OpenEndpointsAnswerOnlyToThePhoneKey(string path)
     {
