@@ -205,6 +205,12 @@ fun main() {
     check("browse: a pick soon after that is one, also when the track was seen again meanwhile",
         step(next, "k3", true, 193_001) == back &&
             step(PhoneMediaModel.seenAgain(next, next.copy(followedAtMs = -1), 191_000), "k2|artist", true, 192_000) == follow)
+    val stale = a.copy(key = "k2", positionMs = 239_000, updatedAtMs = 189_000) // k2's title with k1's state
+    val begun = PhoneMediaModel.followed(a, stale, 190_000)
+    check("browse: a track that followed by itself begins its own clock, not the one of the track before",
+        step(begun, "k3", true, 200_000) == back &&
+            step(PhoneMediaModel.seenAgain(begun, stale, 190_500), "k3", true, 200_000) == back &&
+            PhoneMediaModel.followed(begun, stale.copy(key = "k2|artist"), 191_000).followedAtMs == 190_000L)
     check("browse: without a length (a stream) only a pause or stop on the way makes a change a pick",
         step(a.copy(durationMs = 0), "k2", true, 70_000) == follow &&
             step(a.copy(positionMs = -1), "k2", true, 70_000) == follow &&

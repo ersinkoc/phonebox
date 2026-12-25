@@ -294,9 +294,7 @@ object PhoneMediaMonitor {
             PhoneMediaModel.BrowseStep.RETURN -> true
             // the old track ran to its end: the user did not pick this one, it becomes the one before
             PhoneMediaModel.BrowseStep.FOLLOW -> {
-                val now = SystemClock.elapsedRealtime()
-                // the time of the change itself, not of each detail after it, so a pick a little later still counts
-                watch.before = watched(trackKey, h).copy(followedAtMs = if (PhoneMediaModel.settling(before, now)) before.followedAtMs else now)
+                watch.before = PhoneMediaModel.followed(before, watched(trackKey, h), SystemClock.elapsedRealtime())
                 false
             }
             PhoneMediaModel.BrowseStep.WAIT -> false

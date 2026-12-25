@@ -183,6 +183,8 @@ object PhoneMediaModel {
      * track's natural end look like a pick. A seek back is lost with it - the panel then just doesn't come back by itself.
      */
     fun seenAgain(old: WatchedTrack, now: WatchedTrack, nowMs: Long): WatchedTrack {
+        // just begun: the state seen may still be the track before it, near its end; the clock [followed] set stays
+        if (settling(old, nowMs)) return old.copy(durationMs = now.durationMs)
         val was = position(old.positionMs, old.updatedAtMs, nowMs, old.speed, old.look == Look.PLAYING, old.durationMs)
         val keepClock = old.positionMs >= 0 && now.positionMs >= 0 && now.positionMs < was && now.look == Look.PLAYING
         return now.copy(
@@ -191,6 +193,12 @@ object PhoneMediaModel {
             updatedAtMs = if (keepClock) nowMs else now.updatedAtMs,
             followedAtMs = old.followedAtMs,
         )
+    }
+
+    /** [now], which came by itself after [old]: it began at the change, whatever the playback state (perhaps still [old]'s) says. */
+    fun followed(old: WatchedTrack, now: WatchedTrack, nowMs: Long): WatchedTrack {
+        val began = if (settling(old, nowMs)) old.followedAtMs else nowMs // the change itself, not each detail after it
+        return now.copy(look = Look.PLAYING, stoppedOnce = false, positionMs = 0, updatedAtMs = began, followedAtMs = began)
     }
 
     enum class BrowseStep { WAIT, RETURN, FOLLOW }
