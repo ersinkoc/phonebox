@@ -95,7 +95,8 @@ Or run it in the background, without keeping a terminal open:
 ```
 
 It stops only the agent built in this checkout, never an installed one. Arguments after the action go to the agent; see
-[Isolated agent runs](#isolated-agent-runs) for running it beside an installed PhoneBox.
+[Isolated agent runs](#isolated-agent-runs) for running it beside an installed PhoneBox. The script doesn't remember them:
+give them again with `restart` and `build`.
 
 
 On macOS or Linux, `./scripts/build.sh` turns a checkout into ready-to-run files in `dist/`: a `.dmg` (PhoneBox.app) on a Mac,
