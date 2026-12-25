@@ -1047,7 +1047,8 @@ panel wired to one computer sleep once that computer is gone, and light up again
 - **Off** (default): the existing display and connection settings control wake, lock-screen and charging behavior.
 - **Sleep when USB charge is cut**: the phone sleeps when the computer stops charging it.
 - **Sleep when the agent stops answering**: the phone sleeps when the agent stops answering. This also covers a
-  charge-capped port, or a board that keeps 5 V alive after shutdown.
+  charge-capped port, or a board that keeps 5 V alive after shutdown. While another app is in front or the screen is
+  off, the panel asks the agent nothing, so that quiet does not count: the wait starts when the panel is back in front.
 
 **Standby grace (s)** (3 to 600, default 30) is how long PhoneBox waits first, so a reboot or a network hiccup does
 not put the phone to sleep. Android's own screen-off timeout does the sleeping; PhoneBox only stops holding the
