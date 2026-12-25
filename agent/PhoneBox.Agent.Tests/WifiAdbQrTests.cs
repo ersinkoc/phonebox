@@ -10,12 +10,12 @@ public sealed class WifiAdbQrTests
         public Func<string, WifiAdb.Outcome> PairAnswer = _ => new(true) { Guid = "adb-R58M12345-AbCdEf" };
         public Func<string, WifiAdb.Outcome> ConnectAnswer = _ => new(true);
         public readonly List<(string Address, string Password)> Paired = [];
-        public readonly List<(string Address, bool Remember)> Connected = [];
+        public readonly List<(string Address, bool Remember, string? Serial)> Connected = [];
         public int Looks;
 
         public Task<string> Services(CancellationToken ct) { ct.ThrowIfCancellationRequested(); return Task.FromResult(List(Interlocked.Increment(ref Looks))); }
         public Task<WifiAdb.Outcome> Pair(string address, string password, CancellationToken ct) { Paired.Add((address, password)); return Task.FromResult(PairAnswer(address)); }
-        public Task<WifiAdb.Outcome> Connect(string address, bool remember, CancellationToken ct) { Connected.Add((address, remember)); return Task.FromResult(ConnectAnswer(address)); }
+        public Task<WifiAdb.Outcome> Connect(string address, bool remember, string? serial, CancellationToken ct) { Connected.Add((address, remember, serial)); return Task.FromResult(ConnectAnswer(address)); }
     }
 
     private static WifiAdbQr Quick(double life = 10, double unwatched = 10, double connect = 10) => new()
@@ -57,6 +57,8 @@ public sealed class WifiAdbQrTests
         adb.List = n => Line("studio-other", "_adb-tls-pairing._tcp", "192.168.1.9:1111")
             + (n >= 3 && name is not null ? Line(name, "_adb-tls-pairing._tcp", "192.168.1.20:37000") : "")
             + Line("adb-OTHER-x", "_adb-tls-connect._tcp", "192.168.1.9:2222")
+            // and another device says it is the paired phone, at its own address
+            + (adb.Paired.Count > 0 ? Line("adb-R58M12345-AbCdEf", "_adb-tls-connect._tcp", "192.168.1.66:41000") : "")
             + (adb.Paired.Count > 0 ? Line("adb-R58M12345-AbCdEf", "_adb-tls-connect._tcp", "192.168.1.20:41000") : "");
         adb.ConnectAnswer = _ => new(true, Remembered: true);
         var shown = qr.Start(adb, remember: true);
@@ -68,7 +70,7 @@ public sealed class WifiAdbQrTests
         var paired = Assert.Single(adb.Paired);
         Assert.Equal("192.168.1.20:37000", paired.Address);
         Assert.True(paired.Password.Length == 16 && paired.Password.All(char.IsAsciiLetterOrDigit));
-        Assert.Equal([("192.168.1.20:41000", true)], adb.Connected);
+        Assert.Equal([("192.168.1.20:41000", true, "R58M12345")], adb.Connected);
     }
 
     [Fact]
@@ -80,7 +82,7 @@ public sealed class WifiAdbQrTests
             + Line("adb-OTHER-x", "_adb-tls-connect._tcp", "192.168.1.200:2222") + Line("adb-R5-y", "_adb-tls-connect._tcp", "192.168.1.20:41000");
         var end = await End(qr, qr.Start(adb, remember: false).Id);
         Assert.Equal(WifiAdbQr.Done, end.State);
-        Assert.Equal([("192.168.1.20:41000", false)], adb.Connected);
+        Assert.Equal([("192.168.1.20:41000", false, null)], adb.Connected);
     }
 
     [Fact]
@@ -104,6 +106,25 @@ public sealed class WifiAdbQrTests
         Assert.Equal((WifiAdbQr.Failed, "wrongCode"), (end.State, end.ErrorKind));
         Assert.Single(adb.Paired);
     }
+
+    [Fact]
+    public async Task AnotherDeviceAtThePhonesAddressIsNotTakenForIt()
+    {
+        var qr = Quick();
+        var adb = new Adb { ConnectAnswer = _ => new(false, "identityMismatch") };
+        adb.List = _ => Line(qr.ShownName ?? "?", "_adb-tls-pairing._tcp", "192.168.1.20:37000")
+            + Line("adb-R58M12345-AbCdEf", "_adb-tls-connect._tcp", "192.168.1.20:41000");
+        var end = await End(qr, qr.Start(adb, true).Id);
+        Assert.Equal((WifiAdbQr.Failed, "identityMismatch"), (end.State, end.ErrorKind));
+        Assert.Single(adb.Connected);
+    }
+
+    [Theory]
+    [InlineData("adb-R58M12345-AbCdEf", "R58M12345")]
+    [InlineData("adb-emu-5554-x1", "emu-5554")]
+    [InlineData("something", null)]
+    [InlineData(null, null)]
+    public void TheSerialIsInTheNameAdbGives(string? guid, string? serial) => Assert.Equal(serial, WifiAdbQr.SerialOf(guid));
 
     [Fact]
     public async Task APairedPhoneWhosePortIsNotFoundSaysWhatIsLeft()

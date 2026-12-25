@@ -27,7 +27,7 @@ internal sealed partial class WifiAdbQr
     {
         Task<string> Services(CancellationToken ct);
         Task<WifiAdb.Outcome> Pair(string address, string password, CancellationToken ct);
-        Task<WifiAdb.Outcome> Connect(string address, bool remember, CancellationToken ct);
+        Task<WifiAdb.Outcome> Connect(string address, bool remember, string? serial, CancellationToken ct);
     }
 
     internal TimeSpan Life { get; init; } = TimeSpan.FromMinutes(2);
@@ -140,7 +140,11 @@ internal sealed partial class WifiAdbQr
         }
     }
 
-    /// <summary>The phone is paired: its Wireless debugging port appears under the name adb gave at the pairing.</summary>
+    /// <summary>
+    /// The phone is paired: its Wireless debugging port appears under the name adb gave at the pairing. The list is only what
+    /// devices on the network say of themselves, so the port counts only at the address where the pairing, which proved the
+    /// password, was made, and the phone there must report the serial number in that name (<see cref="WifiAdb.RunAsync"/>).
+    /// </summary>
     private async Task<Status> ConnectAsync(Session s, IAdb adb, string? guid, string pairedAt, CancellationToken ct)
     {
         var end = Environment.TickCount64 + (long)ConnectLimit.TotalMilliseconds;
@@ -148,13 +152,12 @@ internal sealed partial class WifiAdbQr
         while (true)
         {
             var list = await adb.Services(ct);
-            // an adb that doesn't say the name: the port at the address that was paired
-            var found = guid is not null ? Addresses(list, guid, ConnectType)
-                : Addresses(list, null, ConnectType).Where(a => HostOf(a) == HostOf(pairedAt)).ToList();
-            foreach (var address in found)
+            // an adb that doesn't say the name (null): any port at that address
+            foreach (var address in Addresses(list, guid, ConnectType).Where(a => HostOf(a) == HostOf(pairedAt)))
             {
-                var connected = await adb.Connect(address, s.Remember, ct);
+                var connected = await adb.Connect(address, s.Remember, SerialOf(guid), ct);
                 if (connected.Ok) return new(Done, Remembered: connected.Remembered);
+                if (connected.ErrorKind == "identityMismatch") return new(Failed, connected.ErrorKind);
                 kind = connected.ErrorKind;
             }
             // paired all the same: the page says that connecting is left
@@ -164,6 +167,12 @@ internal sealed partial class WifiAdbQr
     }
 
     private const string ConnectType = "_adb-tls-connect._tcp";
+
+    /// <summary>The serial number in the name adb gives a paired phone ("adb-serial-id"); null without one.</summary>
+    internal static string? SerialOf(string? guid) => guid is not null && GuidPattern().Match(guid) is { Success: true } m ? m.Groups[1].Value : null;
+
+    [GeneratedRegex(@"^adb-(\S+)-[A-Za-z0-9]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex GuidPattern();
 
     private static string HostOf(string endpoint) => endpoint[..endpoint.LastIndexOf(':')];
 
@@ -201,7 +210,7 @@ internal sealed partial class WifiAdbQr
         public Task<WifiAdb.Outcome> Pair(string address, string password, CancellationToken ct) =>
             WifiAdb.RunAsync(config, new(address, password), pair: true, log, ct, auto, qr: true);
 
-        public Task<WifiAdb.Outcome> Connect(string address, bool remember, CancellationToken ct) =>
-            WifiAdb.RunAsync(config, new(address, Remember: remember), pair: false, log, ct, auto);
+        public Task<WifiAdb.Outcome> Connect(string address, bool remember, string? serial, CancellationToken ct) =>
+            WifiAdb.RunAsync(config, new(address, Remember: remember), pair: false, log, ct, auto, serial: serial);
     }
 }

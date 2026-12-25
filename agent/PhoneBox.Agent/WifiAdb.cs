@@ -104,7 +104,7 @@ internal static partial class WifiAdb
         : Results.BadRequest(new { ok = false, errorKind = outcome.ErrorKind, error = outcome.Error });
 
     internal static async Task<Outcome> RunAsync(ConfigStore config, Request request, bool pair, ILogger log, CancellationToken ct,
-        AdbAutoConnect? auto = null, bool qr = false)
+        AdbAutoConnect? auto = null, bool qr = false, string? serial = null)
     {
         if (!TryEndpoint(request.Address, out var address)) return new(false, "address");
         if (pair && !(qr ? IsQrPassword(request.Code) : IsCode(request.Code))) return new(false, "code");
@@ -126,6 +126,8 @@ internal static partial class WifiAdb
             }
             catch (TimeoutException) { kind = "unreachable"; }
             catch (Exception ex) when (ex is IOException or Win32Exception or InvalidOperationException) { kind = "adb"; }
+            // the phone is known from a pairing: whoever answers must be it, or the connection is not kept
+            if (kind is null && !pair && serial is not null) kind = await CheckSerialAsync(exe, address, serial, ct);
             // adb's output is not logged: only the address and the kind of failure
             if (kind is null) log.LogInformation("Wi-Fi ADB: {Action} {Address}", pair ? "paired with" : "connected to", address);
             else log.LogWarning("Wi-Fi ADB: {Action} {Address} failed ({Kind})", pair ? "pairing with" : "connecting to", address, kind);
@@ -139,6 +141,24 @@ internal static partial class WifiAdb
         {
             Gate.Release();
         }
+    }
+
+    /// <summary>Null when the device connected at <paramref name="address"/> reports <paramref name="serial"/>; else it is disconnected.</summary>
+    private static async Task<string?> CheckSerialAsync(string exe, string address, string serial, CancellationToken ct)
+    {
+        async Task<string> Adb(params string[] args)
+        {
+            var start = new ProcessStartInfo(exe);
+            foreach (var a in args) start.ArgumentList.Add(a);
+            return (await ToolProcess.RunAsync(start, Timeout, ct)).Output.Trim();
+        }
+        string? kind;
+        try { kind = await Adb("-s", address, "shell", "getprop", "ro.serialno") == serial ? null : "identityMismatch"; }
+        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception) { kind = "connectFailed"; }
+        if (kind is null) return null;
+        try { await Adb("disconnect", address); }
+        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception) { }
+        return kind;
     }
 
     /// <summary>
