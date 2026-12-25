@@ -166,6 +166,21 @@ public sealed class AgentSwapTests : IDisposable
     }
 
     [Fact]
+    public void AMoveInCutShortLeavesNoPartFileInThePlaceOfTheOldOne()
+    {
+        // b.dll in (move 4) fails halfway, as a move across volumes can: part of it is already there
+        var moves = 0;
+        var ex = Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
+        {
+            if (++moves == 4) { File.WriteAllText(to, "ne"); throw new IOException("disk full"); }
+            File.Move(from, to);
+        }));
+        Assert.Equal("disk full", ex.Message); // whole again
+        Assert.Equal("old b", Read("b.dll"));
+        Assert.Equal("old a", Read("a.dll"));
+    }
+
+    [Fact]
     public void ANewFileThatCannotBeMovedAwayKeepsTheOldOneAsideAndSaysSo()
     {
         FailAt = 5;

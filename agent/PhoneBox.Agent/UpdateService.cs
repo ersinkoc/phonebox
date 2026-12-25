@@ -1294,7 +1294,14 @@ internal static class AgentSwap
                     move(dst, aside);
                 }
                 done.Add((dst, aside, false));
-                move(src, dst);
+                try { move(src, dst); }
+                catch
+                {
+                    // dst was free before this move, so a file there now is what a move across volumes copied before it
+                    // failed: gone, or the old one could not take its place again
+                    try { File.Delete(dst); } catch { }
+                    throw;
+                }
                 done[^1] = (dst, aside, true);
             }
         }
