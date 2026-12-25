@@ -664,7 +664,7 @@ W.stocks = {
         // and a long-press on the dots bar toggles the same state
         pauseBtn = h('button', 'stack-pause');
         pauseBtn.type = 'button';
-        pauseBtn.setAttribute('aria-label', tp('Pause stock chart rotation'));
+        pauseBtn.setAttribute('aria-label', t('w.stackPause'));
         pauseBtn.innerHTML =
           '<svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' +
           '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';

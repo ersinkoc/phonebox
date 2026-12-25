@@ -16635,7 +16635,7 @@
       "Auto": "自動",
       "Yahoo": "Yahoo",
       "Tencent": "Tencent",
-      "Where the watchlist quotes come from; a code whose first source fails falls back to the other one.": "觀察清單報價的來源；某一來源失敗時回退到另一來源。",
+      "Where the watchlist quotes come from; a code whose first source fails falls back to the other one.": "自選股報價的來源；某一來源失敗時回退到另一來源。",
       "Auto-rotate the charts when they do not all fit (chart mode)": "圖表放不下時自動輪播（圖表模式）",
       "Rotation interval in seconds (chart mode)": "輪播間隔（秒，圖表模式）",
       "Some data may be stale": "部分資料可能已過時",
