@@ -7,6 +7,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
 
+[CollectionDefinition("Charge guard report", DisableParallelization = true)]
+public sealed class ChargeGuardReportCollection;
+
+// ChargeGuard's battery report is one for the process: the tests that check it run one at a time
+[Collection("Charge guard report")]
 public sealed class ChargeRecoveryTests
 {
     private static bool Recovering(ChargeGuard g) =>
@@ -165,6 +170,53 @@ public sealed class ChargeRecoveryTests
             report.SetValue(null, null);
             await next.StopAsync(CancellationToken.None);
         }
+    }
+
+    [Fact]
+    public async Task ANoteThatCanNotBeReadAtTheStartIsRestoredOnceItCan_BeforeBatteryCare()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        f.Configure("switch.b", enabled: true); // another plug chosen since
+        var note = Path.Combine(f.Dir, "config.json.charge-off.json");
+        var next = f.NewGuard();
+        var report = typeof(ChargeGuard).GetField("_report", BindingFlags.NonPublic | BindingFlags.Static)!;
+        try
+        {
+            using (File.Open(note, FileMode.Open, FileAccess.Read, FileShare.None)) // held: unreadable at the start
+            {
+                if (!OperatingSystem.IsWindows()) return; // a lock that reads fail exists only there
+                await next.StartAsync(CancellationToken.None);
+                await Until(() => Recovering(next));
+                ChargeGuard.Report(10, plugged: false, temp: null); // low: battery care alone would switch switch.b on
+                await f.CheckOf(next); // still held: nothing at all, on no plug
+                Assert.Equal(["off:switch.a"], f.Calls);
+            }
+            await f.CheckOf(next); // readable now: the one that was switched off, before battery care
+            Assert.True(f.Power("switch.a"));
+            Assert.False(f.OffNoted);
+            Assert.Equal(["off:switch.a", "on:switch.a"], f.Calls);
+        }
+        finally
+        {
+            report.SetValue(null, null);
+            await next.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task ADamagedNoteIsRemovedAndBatteryCareGoesOn()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        File.WriteAllText(Path.Combine(f.Dir, "config.json.charge-off.json"), "{not json");
+        var next = f.NewGuard();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => !f.OffNoted);
+        Assert.False(Recovering(next));
+        await next.StopAsync(CancellationToken.None);
+        Assert.Empty(f.Calls);
     }
 
     [Fact]
