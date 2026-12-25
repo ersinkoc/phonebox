@@ -126,6 +126,14 @@ object BridgeClip {
      */
     fun pairingChangeNeedsNewLink(key: String?): Boolean = key == null || key == "pcs" || key == "active"
 
+    /**
+     * Whether a write to the pairing preferences starts the bridge's stream over: a new link ([pairingChangeNeedsNewLink]),
+     * or a found or typed address while the stream is still connecting or backing off ([state] WAITING), so it tries the
+     * new address now instead of at the end of its back-off. A connected stream is kept.
+     */
+    fun pairingChangeRestarts(key: String?, state: ClipboardState): Boolean = pairingChangeNeedsNewLink(key) ||
+        (state == ClipboardState.WAITING && (key!!.startsWith("found_host_") || key.startsWith("manual_hosts_")))
+
     /** A definitive refusal means the first agent did not write the clipboard. */
     fun canFallBackFromUsb(code: Int): Boolean = code == 403 || code == 404 || code == 405 || code == 501
 

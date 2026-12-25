@@ -43,11 +43,14 @@ class ClipboardService : Service() {
      * Held in a field: SharedPreferences keeps its listeners weakly. Posted, never run inside the change: building the new
      * AgentLink can itself save (moving an old pairing), and a restart nested in restartStream would leave two streams.
      * Only a change the link read when it was built counts: a found address, the search switch or a computer's colour
-     * would otherwise cost a new link, a TLS handshake and a reconnect each time (BridgeClip.pairingChangeNeedsNewLink).
+     * would otherwise cost a new link, a TLS handshake and a reconnect each time - except a new address for a stream that
+     * is still backing off, which then tries it at once (BridgeClip.pairingChangeRestarts).
      */
     private val pairingChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (!BridgeClip.pairingChangeNeedsNewLink(key)) return@OnSharedPreferenceChangeListener
-        main.post { if (wanted && BridgePrefs.clipboardEnabled(this)) restartStream() }
+        main.post {
+            if (wanted && BridgePrefs.clipboardEnabled(this) && BridgeClip.pairingChangeRestarts(key, BridgePrefs.clipboardState))
+                restartStream()
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
