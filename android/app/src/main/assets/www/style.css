@@ -2547,7 +2547,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .w-agenda { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-agenda .w-title { color: #60a5fa; }
 .ag-err { color: #f59e0b; }
-.ag-list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.ag-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .ag-list > *, .dk-list > * { flex-shrink: 0; }
 .ag-day { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 .ag-day:first-child { margin-top: 0; }

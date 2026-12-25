@@ -2444,11 +2444,6 @@ W.agenda = {
       }
       const body = h('div', 'ag-list', ...(rows.length ? rows : [h('div', 'empty', tpv('Nothing in the next {n} days', { n: days }))]));
       box.replaceChildren(h('div', 'w-title', o.title || en('Agenda'), cal.errors?.length ? h('span', 'ag-err', ' ', icon('warn')) : null), body);
-      // drop rows that do not fit, keeping the day headers tidy
-      while (body.scrollHeight > body.clientHeight + 2 && body.childElementCount > 1) {
-        body.lastElementChild.remove();
-        if (body.lastElementChild?.classList.contains('ag-day')) body.lastElementChild.remove();
-      }
     };
     return { update: render };
   },
