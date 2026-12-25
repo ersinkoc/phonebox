@@ -351,11 +351,13 @@ app.MapPost("/api/controls/spotify/action/{action}", async (string action, strin
 app.MapGet("/api/controls/plex/state", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Snapshot(ct)));
 app.MapPost("/api/controls/plex/action/{action}", async (string action, string? id, PlexControl plex, ControlDeck deck, CancellationToken ct) =>
 {
-    var res = action is "play-queued" or "playlist"
+    var focus = action is "play-queued" or "playlist" or "play" or "next" or "prev";
+    // as for Spotify: pause waits behind a play that's still running, and doesn't stop the radios
+    var res = focus || action == "pause"
         ? await deck.RunWithMediaFocusAsync(async token =>
         {
             var result = await plex.Act(action, id, token);
-            if (result.Ok) deck.StopAllRadios();
+            if (result.Ok && focus) deck.StopAllRadios();
             return result;
         }, ct)
         : await plex.Act(action, id, ct);

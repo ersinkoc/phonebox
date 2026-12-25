@@ -1467,9 +1467,10 @@ function spotifyCover(url, o) {
   }
   return c;
 }
-// Player buttons in the Now playing card; each tap goes to Spotify, and the next read shows the new state.
-// A button Spotify won't take right now (shuffle while a radio plays, for one) is disabled.
-function spotifyButtons(root, data, send) {
+// Player buttons in the Now playing card; each tap goes to the player, and the next read shows the new state.
+// A button the player won't take right now (shuffle while a radio plays, for one) is disabled. transport: previous, play
+// and next only, for a player with nothing else to press (Plex, #1840).
+function playerButtons(root, data, send, transport = false) {
   const no = new Set(Array.isArray(data.disallows) ? data.disallows : []);
   const btn = (name, label, action, args, pressed, off = false) => {
     const b = h('button','sq-btn', icon(name)); b.type = 'button'; b.setAttribute('aria-label', label);
@@ -1497,7 +1498,7 @@ function spotifyButtons(root, data, send) {
       haptic();
       const action = st.playing ? 'pause' : 'play', tap = ++st.taps;
       st.playing = !st.playing; st.pending++; st.show();
-      // sent one after another, so Spotify gets them in tap order
+      // sent one after another, so the player gets them in tap order
       const run = (st.chain || Promise.resolve()).then(() => send(action));
       st.chain = run.catch(() => {});
       // only the latest tap flips back; an older one failing must not undo it
@@ -1506,11 +1507,12 @@ function spotifyButtons(root, data, send) {
     };
     return b;
   };
+  const back = btn('skip-back', tp('Previous track'), 'prev', undefined, null, no.has('skipping_prev'));
+  const forward = btn('skip-forward', tp('Next track'), 'next', undefined, null, no.has('skipping_next'));
+  if (transport) return h('div','sq-ctl', back, playButton(), forward);
   return h('div','sq-ctl',
     btn('shuffle', tp('Shuffle'), 'shuffle', {id: String(data.shuffle !== true)}, data.shuffle === true, no.has('toggling_shuffle')),
-    btn('skip-back', tp('Previous track'), 'prev', undefined, null, no.has('skipping_prev')),
-    playButton(),
-    btn('skip-forward', tp('Next track'), 'next', undefined, null, no.has('skipping_next')),
+    back, playButton(), forward,
     btn(repeat === 'track' ? 'repeat-1' : 'repeat', tp('Repeat'), 'repeat', {id: nextRepeat}, repeat !== 'off', !nextRepeat),
     btn('heart', t(liked ? 'w.sq.unlike' : 'w.sq.like'), liked ? 'unfavorite' : 'favorite', {id: data.current?.id}, liked));
 }
@@ -1522,7 +1524,7 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
   root.append(h('div','sq-now' + (data.playing ? ' playing' : ''), cover(cur?.image),
     h('div','sq-txt', h('div','sq-label', t(cur ? 'w.nowPlaying' : 'w.nothingPlaying')),
       cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null),
-    cur && o.controls !== false ? spotifyButtons(root, data, send) : null));
+    cur && o.controls !== false ? playerButtons(root, data, send) : null));
   if (!data.queue?.length) { root.append(h('div','deck-empty',t('w.queueEmpty'))); return; }
   root.append(h('div','sq-head',t('w.upNext')));
   for (const item of data.queue) {
@@ -1536,13 +1538,15 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
 // Agent error text for the Plex widgets: the two page-gate messages are translated; any other text is shown as the agent sent it.
 const plexText = text => text === 'Add a Plex widget to an enabled page' ? tp('Add a Plex widget to an enabled page') : text === 'Add a Plex playlists widget to an enabled page' ? tp('Add a Plex playlists widget to an enabled page') : text;
 // Plex music (Caldera Amp): the same queue as above without covers. The agent passes on only an id, a name and an artist.
-integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send)=>{
+integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send,o)=>{
   const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);
   const cur = data.current;
   root.classList.add('sq');
   root.append(h('div','sq-now' + (data.playing ? ' playing' : ''),
     h('div','sq-txt', h('div','sq-label', t(cur ? 'w.nowPlaying' : 'w.nothingPlaying')),
-      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null)));
+      cur ? h('div','sq-name',cur.name || '') : null, cur?.artist ? h('div','sq-artist',cur.artist) : null),
+    // an agent from before the buttons sends no "disallows": it would refuse every tap
+    cur && o.controls !== false && Array.isArray(data.disallows) ? playerButtons(root, data, send, true) : null));
   // a connected answer can still carry a reason for an empty queue (the player is playing from another server)
   if (!data.queue?.length) { root.append(h('div','deck-empty',(data.error ? plexText(data.error) : '') || t('w.queueEmpty'))); return; }
   root.append(h('div','sq-head',t('w.upNext')));
