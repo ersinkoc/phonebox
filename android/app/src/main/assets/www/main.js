@@ -194,7 +194,11 @@ export const store = {
   set(k, v) {
     let ok = false;
     const key = storeKey(k);
-    try { localStorage.setItem(key, JSON.stringify(v)); ok = true; } catch (_) {}
+    const text = JSON.stringify(v);
+    try { localStorage.setItem(key, text); ok = true; } catch (_) {
+      // no room: the texts kept for a faster start (i18n.js) go first
+      try { localStorage.removeItem('pb-texts'); localStorage.setItem(key, text); ok = true; } catch (_) {}
+    }
     if (k === 'cfg') {
       if (ok) cfgStoredFor = key;
       configCacheFailed = !ok;
