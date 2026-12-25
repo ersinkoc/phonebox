@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="widgets/numpad/widget.css">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="appearance.css">
+<link rel="stylesheet" href="modes.css">
 <link rel="stylesheet" href="theme-instrument.css">
 <link rel="stylesheet" href="theme-terminal.css">
 <link rel="stylesheet" href="theme-neumorphism.css">
@@ -30,6 +31,13 @@
 <nav id="dots"></nav>
 <button type="button" id="minBtn" hidden></button>
 <div id="ptitle"></div>
+<nav id="pbModeBar" aria-label="Dashboard modes">
+  <button type="button" data-mode="HOME" aria-pressed="false">HOME</button>
+  <button type="button" data-mode="STUDY" aria-pressed="false">STUDY</button>
+  <button type="button" data-mode="VISTARO" aria-pressed="false">VISTARO</button>
+  <button type="button" data-mode="PC" aria-pressed="false">PC</button>
+  <span class="pb-mode-status" role="status" aria-live="polite"></span>
+</nav>
 <div id="batteryReminderStatus" class="sr-only" role="status"></div>
 <div id="finishCardStatus" class="sr-only" role="status"></div>
 <div id="pagePauseOverlay" aria-hidden="true"></div>
@@ -565,6 +573,7 @@ document.addEventListener('DOMContentLoaded', function () {
 }, { once: true });
 </script>
 <script defer src="icons.js"></script>
+<script defer src="modes.js"></script>
 <script type="module" src="main.js"></script>
 </body>
 </html>
