@@ -104,9 +104,19 @@ class MainActivity : Activity(), SensorEventListener {
     // the headset's call link while the panel is in the background (HeadsetLinkCheck): asked off the main thread
     private val headsetChecks = Executors.newSingleThreadExecutor()
     private var headsetAnsweredAt = 0L
+    private var headsetPause = 0 // bumped by each pause and each start: an older check's answer decides nothing
+    /** Starts the checks for this pause, once (main thread). */
+    private fun startHeadsetChecks() {
+        if (resumed || destroyed) return
+        headsetPause++ // a check already under way decides nothing: one chain only
+        headsetAnsweredAt = SystemClock.elapsedRealtime()
+        standbyHandler.removeCallbacks(headsetCheck)
+        standbyHandler.postDelayed(headsetCheck, HeadsetLinkCheck.EVERY_MS)
+    }
     private val headsetCheck = object : Runnable {
         override fun run() {
             if (destroyed || resumed || !bluetoothMicLazy.isInitialized()) return
+            val pause = headsetPause
             try {
                 headsetChecks.execute {
                     // /api/state's phoneMic.bluetooth is worked out for the asking phone only: whether it is the one
@@ -124,7 +134,7 @@ class MainActivity : Activity(), SensorEventListener {
                         }
                     } catch (_: Exception) { null }
                     standbyHandler.post {
-                        if (destroyed || resumed) return@post
+                        if (destroyed || resumed || pause != headsetPause) return@post
                         val now = SystemClock.elapsedRealtime()
                         if (answer != null) headsetAnsweredAt = now
                         when (HeadsetLinkCheck.decide(answer, now, headsetAnsweredAt)) {
@@ -1348,11 +1358,8 @@ class MainActivity : Activity(), SensorEventListener {
         AppBadges.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
         // the page hears no more from the agent: the headset's call link is checked from here while it is held
-        if (bluetoothMicLazy.isInitialized() && bluetoothMic.isOn) {
-            headsetAnsweredAt = SystemClock.elapsedRealtime()
-            standbyHandler.removeCallbacks(headsetCheck)
-            standbyHandler.postDelayed(headsetCheck, HeadsetLinkCheck.EVERY_MS)
-        }
+        headsetPause++
+        if (bluetoothMicLazy.isInitialized() && bluetoothMic.isOn) startHeadsetChecks()
         if (haVoiceTtsLazy.isInitialized()) haVoiceTts.stop()
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
@@ -2253,7 +2260,13 @@ class MainActivity : Activity(), SensorEventListener {
             if (!ok(key)) return
             // on the UI thread, as onDestroy is: the lazy is then never created after onDestroy checked isInitialized,
             // which would leave a controller that nothing releases
-            runOnUiThread { if (!destroyed) bluetoothMic.set(on) }
+            runOnUiThread {
+                if (!destroyed) {
+                    bluetoothMic.set(on)
+                    // an answer the page asked for before the pause opened it after the pause: checked from here too
+                    if (on && !resumed) startHeadsetChecks()
+                }
+            }
         }
 
         /**
