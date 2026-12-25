@@ -119,6 +119,8 @@ test('the settings page shows no English left in Vietnamese, with every section 
     'Enable WebSocket server', 'Show Connect Info', 'Secret address in iCal format',
     // names the machine reports, so they are data and not interface text
     'UMIDIGI BISON', 'samsung SM-X200',
+    // an example path in an empty field
+    'C:\\Users\\you\\Music',
     // a media app the computer reports, offered in Settings › Now playing (the demo's)
     'Spotify (Spotify.exe)',
     // literal values the API accepts, shown inside <code>: translating them would break the examples
