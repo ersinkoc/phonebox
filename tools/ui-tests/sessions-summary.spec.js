@@ -39,17 +39,19 @@ test('with everything running it says that nothing needs you, and without sessio
   await expect(page.locator('.w-sessions .empty')).not.toHaveText('Nothing needs you');
 });
 
-test('a WorkBuddy chat whose prompt waits on the phone needs input, though its row still reads busy', async ({ page }) => {
+test('a session whose prompt waits on the phone needs input, though its row still reads busy', async ({ page }) => {
   await show(page, []);
   await page.evaluate(async () => {
     const m = await import('/panel/main.js');
     const row = (id, title) => ({ id: 'workbuddy:' + id, tool: 'workbuddy', title, name: 'repo', project: 'repo', status: 'busy', since: m.agentClock() - 60_000 });
-    m.approvals.push({ id: 'a1', source: 'WorkBuddy', session: 'one' }, { id: 'a2', source: 'WorkBuddy', session: '' });
-    m.D.work.sessions = [row('one', 'Asks'), row('two', 'Runs')];
+    m.approvals.push({ id: 'a1', source: 'WorkBuddy', session: 'one' }, { id: 'a2', source: 'WorkBuddy', session: '' },
+      { id: 'a3', source: 'OpenCode', session: 'oc' }, { id: 'a4', source: 'Claude Code', session: 'done', reply: true });
+    m.D.work.sessions = [row('one', 'Asks'), row('two', 'Runs'),
+      { ...row('', 'OpenCode asks'), id: 'opencode:oc', tool: 'opencode' }, { ...row('', 'Turn over'), id: 'claude:done', tool: 'claude', status: 'idle' }];
     m.emit('work');
   });
-  expect(await counts(page)).toEqual(['1', '0', '2']); // the question card names no session: counted, without a row
-  expect(await names(page)).toEqual(['Asks']);
+  expect(await counts(page)).toEqual(['1', '1', '3']); // the question card names no session: counted, without a row
+  expect(await names(page)).toEqual(['Asks', 'OpenCode asks', 'Turn over']);
 });
 
 test('the smallest tile keeps the counts only, all three inside it', async ({ page }) => {
