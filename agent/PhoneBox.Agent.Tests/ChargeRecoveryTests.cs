@@ -9,6 +9,9 @@ using Xunit;
 
 public sealed class ChargeRecoveryTests
 {
+    private static bool Recovering(ChargeGuard g) =>
+        (bool)typeof(ChargeGuard).GetField("_recovering", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(g)!;
+
     private static async Task Until(Func<bool> ok)
     {
         for (var i = 0; i < 200 && !ok(); i++) await Task.Delay(25);
@@ -118,6 +121,7 @@ public sealed class ChargeRecoveryTests
         f.FailNextOn();
         await next.StartAsync(CancellationToken.None);
         await Until(() => f.Calls.Length == 2); // the start asked, and the plug said no
+        await Until(() => Recovering(next));      // and the start is done with it
         var report = typeof(ChargeGuard).GetField("_report", BindingFlags.NonPublic | BindingFlags.Static)!;
         try
         {
@@ -127,6 +131,34 @@ public sealed class ChargeRecoveryTests
             Assert.True(f.Power("switch.a"));
             Assert.False(f.OffNoted);
             Assert.Equal(["off:switch.a", "on:switch.a", "on:switch.a"], f.Calls);
+        }
+        finally
+        {
+            report.SetValue(null, null);
+            await next.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task AnOnAfterAFailedStartRestoreEndsTheRecovery_ALaterOffIsANewOne()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        var next = f.NewGuard();
+        f.FailNextOn();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => f.Calls.Length == 2);
+        await Until(() => Recovering(next));
+        Assert.Null(await next.Switch(f.Settings, "on"));  // a test from the settings: on
+        Assert.Null(await next.Switch(f.Settings, "off")); // and off again: battery care's own off now
+        var report = typeof(ChargeGuard).GetField("_report", BindingFlags.NonPublic | BindingFlags.Static)!;
+        try
+        {
+            ChargeGuard.Report(60, plugged: false, temp: null);
+            await f.CheckOf(next);
+            Assert.False(f.Power("switch.a")); // not taken for the last run's: left off
+            Assert.Equal("off:switch.a", f.Calls[^1]);
         }
         finally
         {

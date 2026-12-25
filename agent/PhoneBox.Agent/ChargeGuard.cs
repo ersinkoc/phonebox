@@ -70,9 +70,13 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             await _switchGate.WaitAsync(ct);
             try { await RestoreRecordedAsync(off); }
             catch (Exception ex) { log.LogWarning("charge guard: {Msg}", ex.Message); }
-            finally { _switchGate.Release(); }
-            // not on yet: each check asks again before anything else, whatever the battery level says (Check)
-            _recovering = ReadOff() is not null;
+            finally
+            {
+                // not on yet: each check asks again before anything else, whatever the battery level says (Check). Set
+                // before the gate opens, so a check waiting for it already sees it.
+                _recovering = ReadOff() is not null;
+                _switchGate.Release();
+            }
         }
         await Task.Delay(5000, ct);
         while (!ct.IsCancellationRequested)
@@ -147,7 +151,7 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
     {
         log.LogWarning("charge guard: battery care switched off {What} and can't switch it back on: {Why}. Switch it on by hand",
             r.Method == "shortcuts" ? $"the power with shortcut '{r.OnShortcut}' as its 'on'" : r.Entity, why);
-        WriteOff(null);
+        if (ReadOff() == r) WriteOff(null); // that note only: never a newer one of another supply
         _last = null;
         _lastAt = 0;
     }
@@ -155,12 +159,14 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        if (ReadOff() is not { } r) return;
+        if (ReadOff() is null) return;
         // best effort, and short: what could not be switched on now is switched on at the next start
         using var limit = new CancellationTokenSource(StopRestoreLimit);
         try
         {
             await _switchGate.WaitAsync(limit.Token);
+            // read again under the gate: a switch that held it may have changed the note meanwhile
+            if (ReadOff() is not { } r) { _switchGate.Release(); return; }
             // on a thread of its own, so the limit holds even for a shortcut that runs a while before it returns
             var restore = Task.Run(() => RestoreRecordedAsync(r));
             try { await restore.WaitAsync(limit.Token); }
@@ -340,7 +346,11 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
         // noted before the request (NoteOff): an off that was never sent, as far as the agent can tell, takes its note back
         if (action == "off" && !submitted && !notedBefore && error != NotNoted && ReadOff() is { } unsent && SameSwitch(unsent, c, target))
             WriteOff(null);
-        else if (action == "on" && error is null && ReadOff() is { } recorded && SameSwitch(recorded, c, target)) WriteOff(null);
+        else if (action == "on" && error is null && ReadOff() is { } recorded && SameSwitch(recorded, c, target))
+        {
+            WriteOff(null);
+            _recovering = false; // on again: a later off is a new one, not the last run's
+        }
         _lastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         _error = error;
         if (error is null)
