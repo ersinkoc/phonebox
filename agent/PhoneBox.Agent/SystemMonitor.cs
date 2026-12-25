@@ -129,6 +129,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             const double Gb = 1024d * 1024 * 1024;
             var gpus = Gpus.Compose(_nvidia, _lhmGpus, _osGpus);
 
+            var (cores, coreMaxLoad) = Cores();
+
             PublishSample(new PcSnapshot(
                 Cpu: cpu is { } c ? Math.Round(c, 1) : null,
                 CpuTemp: _cpuTemp,
@@ -142,8 +144,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 UptimeSec: UptimeSeconds(),
                 Gpus: gpus,
                 CpuPower: _cpuPower,
-                CpuCores: _cpuCores,
-                CpuCoreMaxLoad: _cpuCoreMaxLoad,
+                CpuCores: cores,
+                CpuCoreMaxLoad: coreMaxLoad,
                 CpuCoreVoltage: _cpuCoreVoltage,
                 CpuCoresPower: _cpuCoresPower,
                 SwapUsedGb: SwapGb(swapUsed, swapTotal).Used,
