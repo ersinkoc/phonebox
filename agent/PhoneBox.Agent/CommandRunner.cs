@@ -99,10 +99,14 @@ public sealed class CommandRunner(ConfigStore cfg, ILogger<CommandRunner> log, I
             var stopping = life?.ApplicationStopping ?? CancellationToken.None;
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(stopping);
             cts.CancelAfter(Timeout);
-            try { await p.WaitForExitAsync(cts.Token); }
-            catch (OperationCanceledException)
+            void End() { try { p.Kill(entireProcessTree: true); } catch { } }
+            var ended = false;
+            // killed inside the stop itself: nothing waits for this worker, the agent could be gone before it goes on
+            using (stopping.Register(End))
+                try { await p.WaitForExitAsync(cts.Token); }
+                catch (OperationCanceledException) { End(); ended = true; }
+            if (ended || stopping.IsCancellationRequested)
             {
-                try { p.Kill(entireProcessTree: true); } catch { }
                 var why = stopping.IsCancellationRequested ? "stopped with the agent" : $"timed out after {Timeout.TotalSeconds:0} s";
                 return new CommandResult(why, Now(), false, false, sw.Elapsed.TotalMilliseconds);
             }
