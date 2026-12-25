@@ -1,0 +1,38 @@
+// Synced lyrics from the user's own .lrc files (#669): with a folder set the widget asks even with its LRCLIB lookup off,
+// and doesn't credit LRCLIB for them. In Settings the folder says how many files it has, or that it can't be used.
+const { test, expect } = require('@playwright/test');
+
+async function show(page, folder, options) {
+  await page.goto('/panel/style.css');
+  await page.evaluate(([folder, options]) => localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en' }, lyrics: { folder },
+    pages: [{ id: 'p', title: 'P', enabled: true, widgets: [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 6, h: 6, options }] }] })), [folder, options]);
+  await page.goto('/panel/');
+}
+
+test('with a lyrics folder the words show without the lookup, and without the credit', async ({ page }) => {
+  await show(page, 'C:\\Music', {});
+  await expect(page.locator('.w-lyrics .ly-line').first()).toBeVisible();
+  await expect(page.locator('.w-lyrics .ly-credit')).toBeHidden();
+});
+
+test('without a folder nothing changes: off without the lookup, credited with it', async ({ page }) => {
+  await show(page, '', {});
+  await expect(page.locator('.w-lyrics .ly-note')).toContainText('Look up lyrics on LRCLIB');
+  await show(page, '', { lookup: true });
+  await expect(page.locator('.w-lyrics .ly-line').first()).toBeVisible();
+  await expect(page.locator('.w-lyrics .ly-credit')).toBeVisible();
+});
+
+test('the folder in Settings is checked while it is typed', async ({ page }) => {
+  await page.goto('/settings/#s/data/mediaArtwork');
+  const field = page.locator('#lyricsFolder'), line = page.locator('#lyricsFiles');
+  await expect(line).toBeHidden();
+  await field.fill('C:\\Music');
+  await expect(line).toHaveText('128 lyric files found');
+  await field.fill('Music');
+  await expect(line).toContainText("can't be used");
+  await field.fill('');
+  await expect(line).toBeHidden();
+  await field.fill('C:\\Music');
+  expect(await page.evaluate(() => cfg.lyrics.folder)).toBe('C:\\Music');
+});
