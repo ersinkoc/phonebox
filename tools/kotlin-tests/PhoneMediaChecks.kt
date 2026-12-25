@@ -174,11 +174,30 @@ fun main() {
     check("auto-return on_playing triggers as soon as playback begins",
         !PhoneMediaModel.shouldReturnToPanel("on_playing", "", false, "k1") &&
             PhoneMediaModel.shouldReturnToPanel("on_playing", "", true, "k1"))
-    check("auto-return on_new_track triggers only when a different track starts playing",
-        !PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", true, "k1") &&
-            !PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", false, "k2") &&
-            !PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", true, "") &&
-            PhoneMediaModel.shouldReturnToPanel("on_new_track", "k1", true, "k2"))
+    // the browse watch: song A (4 min) seen playing at 1:00, written at t=10 s on the elapsed clock
+    val a = PhoneMediaModel.WatchedTrack("k1", stoppedFirst = false, positionMs = 60_000, updatedAtMs = 10_000, speed = 1f, durationMs = 240_000)
+    val step = PhoneMediaModel::browseStep
+    check("browse: the same track, a pause, or no title yet changes nothing",
+        step(a, "k1", true, 20_000) == PhoneMediaModel.BrowseStep.WAIT &&
+            step(a, "k2", false, 20_000) == PhoneMediaModel.BrowseStep.WAIT &&
+            step(a, "", true, 20_000) == PhoneMediaModel.BrowseStep.WAIT)
+    check("browse: a pick in the middle of the old track returns to the panel",
+        step(a, "k2", true, 70_000) == PhoneMediaModel.BrowseStep.RETURN) // at 2:00 of 4:00
+    check("browse: the old track running to its end is an auto-advance, followed, not a return",
+        step(a, "k2", true, 190_000) == PhoneMediaModel.BrowseStep.FOLLOW && // 1:00 + 180 s = its end
+            step(a, "k2", true, 400_000) == PhoneMediaModel.BrowseStep.FOLLOW) // well after it
+    check("browse: a crossfade ending the old track up to 12 s early is its natural end too",
+        step(a, "k2", true, 178_000) == PhoneMediaModel.BrowseStep.FOLLOW && // 12 s before the end
+            step(a, "k2", true, 177_000) == PhoneMediaModel.BrowseStep.RETURN) // 13 s before: a pick
+    check("browse: the old track's speed moves its end",
+        step(a.copy(speed = 2f), "k2", true, 100_000) == PhoneMediaModel.BrowseStep.FOLLOW) // 1:00 + 90 s x 2 = its end
+    check("browse: with nothing playing at first, whatever starts is the user's pick",
+        step(a.copy(stoppedFirst = true), "k2", true, 70_000) == PhoneMediaModel.BrowseStep.RETURN &&
+            step(PhoneMediaModel.WatchedTrack("", true, -1, 0, 1f, 0), "k2", true, 5_000) == PhoneMediaModel.BrowseStep.RETURN)
+    check("browse: without a length (a stream) only a pause or stop first makes a change a pick",
+        step(a.copy(durationMs = 0), "k2", true, 70_000) == PhoneMediaModel.BrowseStep.FOLLOW &&
+            step(a.copy(positionMs = -1), "k2", true, 70_000) == PhoneMediaModel.BrowseStep.FOLLOW &&
+            step(a.copy(durationMs = 0, stoppedFirst = true), "k2", true, 70_000) == PhoneMediaModel.BrowseStep.RETURN)
     val sampleLabels = mapOf(
         "com.amazon.mp3" to "Amazon Music",
         "deezer.android.app" to "Deezer",

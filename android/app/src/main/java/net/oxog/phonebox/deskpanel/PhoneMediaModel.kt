@@ -154,8 +154,41 @@ object PhoneMediaModel {
      */
     fun shouldReturnToPanel(mode: String, baselineKey: String, playing: Boolean, trackKey: String): Boolean = when (mode) {
         "on_playing" -> playing
-        "on_new_track" -> playing && trackKey.isNotEmpty() && trackKey != baselineKey
-        else -> false
+        else -> false // "on_new_track" goes by browseStep
+    }
+
+    /**
+     * The track a browse watch (the player opened from the album art) holds as "the one before", as last seen: its key,
+     * whether it paused or stopped since the watch began (or nothing was playing then), and where it was.
+     */
+    data class WatchedTrack(
+        val key: String,
+        val stoppedFirst: Boolean,
+        val positionMs: Long,
+        val updatedAtMs: Long,
+        val speed: Float,
+        val durationMs: Long,
+    )
+
+    enum class BrowseStep { WAIT, RETURN, FOLLOW }
+
+    /** A crossfade starts the next track up to this long before the old one's end: that is still its natural end. */
+    const val NATURAL_END_EARLY_MS = 12_000L
+
+    /**
+     * What a browse watch does when [newKey] is what the player shows: RETURN to the panel for a track the user picked,
+     * FOLLOW an auto-advance (the old track ran to its end; the new one becomes the one before), or WAIT. An auto-advance
+     * is told by the old track's clock: the change came within [NATURAL_END_EARLY_MS] of its computed end, or later.
+     * Without a length or a position (a stream) only a pause or stop first tells a pick. A pick in the last seconds of
+     * a track is taken for its end, and the panel then just doesn't come back by itself.
+     */
+    fun browseStep(old: WatchedTrack, newKey: String, playing: Boolean, nowMs: Long): BrowseStep = when {
+        !playing || newKey.isEmpty() || newKey == old.key -> BrowseStep.WAIT
+        old.stoppedFirst -> BrowseStep.RETURN
+        old.durationMs <= 0 || old.positionMs < 0 -> BrowseStep.FOLLOW
+        old.durationMs - position(old.positionMs, old.updatedAtMs, nowMs, old.speed, true, old.durationMs) <= NATURAL_END_EARLY_MS ->
+            BrowseStep.FOLLOW
+        else -> BrowseStep.RETURN
     }
 
     /**
