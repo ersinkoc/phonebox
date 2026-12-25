@@ -1268,13 +1268,25 @@ internal class TrackpadConnection(
     /** Set by [shutdown], with the link's close: nothing is installed after it. */
     @Volatile var shut = false
         private set
+    /** Set while the panel is paused: a late touch (a tap's timer) opens nothing; the HTTP way still carries it. */
+    @Volatile var paused = false
+        private set
+
+    fun pause() {
+        paused = true
+        close()
+    }
+
+    fun resume() {
+        paused = false
+    }
 
     fun generation(): Int = synchronized(state) { generation }
 
     /** Keeps [s] if no close came since [gen] and [stillWanted]; otherwise closes it and says no. */
     fun install(s: java.net.Socket, o: java.io.OutputStream, gen: Int, stillWanted: () -> Boolean): Boolean {
         val kept = synchronized(state) {
-            if (shut || gen != generation || !stillWanted()) false
+            if (shut || paused || gen != generation || !stillWanted()) false
             else { socket = s; out = o; true }
         }
         if (!kept) closeOff(s)
@@ -1344,7 +1356,7 @@ class TrackpadSocket(private val link: AgentLink) {
     @Volatile private var lastAttempt = 0L
 
     fun ensureConnected() {
-        if (connection.shut || connecting || link.route == AgentLink.Route.USB) return
+        if (connection.shut || connection.paused || connecting || link.route == AgentLink.Route.USB) return
         val now = System.currentTimeMillis()
         if (now - lastAttempt < 3000L) return
         val pc = link.activePc() ?: return
@@ -1455,6 +1467,11 @@ class TrackpadSocket(private val link: AgentLink) {
 
     /** Lets the socket go at once, off the caller's thread (onPause, the reader's own end). */
     fun close(target: java.net.Socket? = null) = connection.close(target)
+
+    /** The panel went to the background: the socket goes, and none is opened until [resume]. */
+    fun pause() = connection.pause()
+
+    fun resume() = connection.resume()
 
     /** The link is closing for good: the socket goes, and no connect starts or is kept from now on. */
     fun shutdown() = connection.shutdown()

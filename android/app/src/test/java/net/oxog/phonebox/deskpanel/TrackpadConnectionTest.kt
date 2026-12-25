@@ -50,6 +50,14 @@ class TrackpadConnectionTest {
     }
 
     @Test
+    fun aPausedPanelOpensNothingUntilItResumes() {
+        connection.pause()
+        assertFalse(connection.install(Socket(), OutputStream.nullOutputStream(), connection.generation()) { true }) // a tap's late timer
+        connection.resume()
+        assertTrue(connection.install(Socket(), OutputStream.nullOutputStream(), connection.generation()) { true })
+    }
+
+    @Test
     fun nothingIsKeptAfterTheShutdown() {
         connection.shutdown()
         assertFalse(connection.install(Socket(), OutputStream.nullOutputStream(), connection.generation()) { true })

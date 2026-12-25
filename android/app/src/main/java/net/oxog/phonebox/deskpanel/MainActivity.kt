@@ -1255,6 +1255,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         startChecks()
+        link.trackpadSocket.resume()
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true
@@ -1327,8 +1328,9 @@ class MainActivity : Activity(), SensorEventListener {
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
         stopChecks()
-        // the trackpad's Wi-Fi socket and its reader thread are not kept for a hidden panel; the next touch opens it again
-        link.trackpadSocket.close()
+        // the trackpad's Wi-Fi socket and its reader thread are not kept for a hidden panel, and a late touch (a tap's
+        // timer) opens none; the first touch after the resume opens it again
+        link.trackpadSocket.pause()
         if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.update()
         // WebView.onPause() leaves JavaScript running: tell the panel to stop polling and refreshing while nobody sees it
         if (hasWeb) {
