@@ -1276,13 +1276,14 @@ app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res)
 // Opens a card on this computer by its id, with the link the agent read for it (only with the asking widget's own option on).
 app.MapPost("/api/trello/open", (string? id, string? page, string? widget, TrelloMonitor trello) =>
     trello.Open(id, page, widget) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
-// Mail: each account's name and unread counts, for the Mail widget (never the server, the user name or the password). The
+// Mail: each account's name and unread counts, for the Mail widget (never the server, the user name or the password); the
+// latest unread senders and subjects only for the widget the request names (its page and id) when its option is on. The
 // test, which signs in with the account typed in Settings (or its stored password), stays local.
-app.MapGet("/api/mail", (MailMonitor mail, ConfigStore cfg, HttpResponse res) =>
+app.MapGet("/api/mail", (string? page, string? widget, MailMonitor mail, ConfigStore cfg, HttpRequest req, HttpResponse res) =>
 {
     res.Headers.CacheControl = "no-store";
-    var m = cfg.Get().Mail; // one read: the switch and the accounts come from the same save
-    return Results.Json(new { enabled = m.Enabled, accounts = mail.Snapshot(m) });
+    var all = cfg.Get(); // one read: the switch, the accounts and the widget come from the same save
+    return Results.Json(new { enabled = all.Mail.Enabled, accounts = mail.Snapshot(all.Mail, MailLatest.ForWidget(all, req.Headers["X-PhoneBox-Device"].ToString(), page, widget)) });
 });
 app.MapPost("/api/mail/test", async (MailAccount body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MailMonitor.TestAsync(MailConfig.ForTest(body, cfg.Get().Mail), ct)));

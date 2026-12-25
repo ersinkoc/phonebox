@@ -1043,6 +1043,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <input type="text" id="lyricsFolder" data-bind="lyrics.folder" placeholder="C:\Users\you\Music" aria-describedby="lyricsHint lyricsFiles" spellcheck="false" autocomplete="off"></div>
         <p class="hint" id="lyricsFiles" role="status" hidden></p>
         <p class="hint" id="lyricsHint" data-i18n="s.lyrics.hint">For the Synced lyrics widget: files such as "Artist - Title.lrc", in subfolders too. They come before LRCLIB and work with its lookup off. The folder is only read, and its path stays on this computer.</p>
+        <div class="field" style="margin-top:12px"><label for="lyricsServer" data-i18n="s.lyrics.server">Your own LRCLIB server (https address)</label>
+          <input type="text" id="lyricsServer" data-bind="lyrics.server" placeholder="https://lrclib.net" maxlength="300" aria-describedby="lyricsServerBad lyricsServerHint" spellcheck="false" autocomplete="off"></div>
+        <p class="hint" id="lyricsServerBad" role="status" hidden data-i18n="s.lyrics.serverBad">This address can't be used, so no lyrics are looked up. Enter an https address without a user name or a question mark.</p>
+        <p class="hint" id="lyricsServerHint" data-i18n="s.lyrics.serverHint">Leave it empty for lrclib.net. With an address, the widgets that look lyrics up ask that server instead, and lrclib.net is not asked at all.</p>
         <p class="hint" data-i18n="s.mediaApps.hint">Now playing, the rules, the lyrics and the Control Deck follow the same apps. All the tabs of a browser are one app.</p>
         <div id="mediaArtworkRow" hidden>
           <div class="field" style="margin-top:12px">
@@ -1210,7 +1214,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card" data-status="mail.enabled" data-area="connections" id="mailCard">
         <h3 data-i18n="s.mail.title">Mail</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mail.enabled" aria-labelledby="mailEnabledLabel"><span></span></label> <span id="mailEnabledLabel" data-i18n="s.mail.enable">Count unread mail (for the Mail widget and the "there is unread mail" rule)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.mail.hint">Counts only: the agent signs in to each IMAP account over TLS and asks the server how many messages are unread in each folder, only while a Mail widget or an enabled rule uses the account. It never opens a folder, reads a message or marks anything read. For Gmail and most providers, make an app password. The server, the user name and the password stay on this computer and never reach the phone or the log; the password is write-only. See docs/MAIL.md.</p>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.mail.hint">Counts by default: the agent signs in to each IMAP account over TLS and asks the server how many messages are unread in each folder, only while a Mail widget or an enabled rule uses the account. By default it never opens a folder or reads a message; a Mail widget with its option for the latest senders and subjects reads those from the headers of the newest few unread messages, in folders opened read-only. It never marks anything read. For Gmail and most providers, make an app password. The server, the user name and the password stay on this computer and never reach the phone or the log; the password is write-only. See docs/MAIL.md.</p>
         <div class="field" style="max-width:220px"><label for="mailEvery" data-i18n="s.mail.every">Count every (seconds, at least 60)</label><input id="mailEvery" type="number" min="60" max="3600" data-bind="mail.everySec" data-type="int"></div>
         <div id="mailAccounts"></div>
         <button class="btn sm" id="mailAdd" data-i18n="s.mail.add">＋ Add an account</button>
@@ -2172,6 +2176,7 @@ codex</pre>
 <script src="../panel/locale-zz-task-lists.js"></script>
 <script src="../panel/locale-zz-gitea.js"></script>
 <script src="../panel/locale-zz-mail.js"></script>
+<script src="../panel/locale-zz-mail-latest.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-isp.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
@@ -7820,7 +7825,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.lyrics ??= { folder: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.mqtt ??= { enabled: false, port: 1883, transport: 'tcp', webSocketPath: '/mqtt', keepAliveSec: 60, cleanSession: true, subscriptions: [], actions: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false, bluetooth: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.lyrics ??= { folder: '', server: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.mqtt ??= { enabled: false, port: 1883, transport: 'tcp', webSocketPath: '/mqtt', keepAliveSec: 60, cleanSession: true, subscriptions: [], actions: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false, bluetooth: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -9686,6 +9691,13 @@ function drawToastColorsReset() {
   $('toastColorsReset').disabled = !cfg.display?.toastBackground && !cfg.display?.toastTextColor;
 }
 
+// the same rule as the agent's LyricsService.ServerOf
+function checkLyricsServer() {
+  const v = (cfg.lyrics?.server || '').trim();
+  let ok = !v;
+  if (v) try { const u = new URL(v); ok = /^https:\/\//i.test(v) && !u.username && !u.password && !/[?#]/.test(v); } catch (_) { }
+  $('lyricsServerBad').hidden = ok;
+}
 // how many lyric files the typed folder has, or that it can't be used; asked a moment after the last key
 function checkLyricsFolder(wait = 0) {
   clearTimeout(checkLyricsFolder.t);
@@ -9708,7 +9720,7 @@ function drawEInkContrast() {
 
 function bindForm() {
   drawEInkContrast();
-  checkLyricsFolder();
+  checkLyricsFolder(); checkLyricsServer();
   drawWallpaperCrop();
   drawToastColorsReset();
   renderAppearanceSettings();
@@ -9744,6 +9756,7 @@ function bindForm() {
       if (p === 'adbPath' && val === '') val = null;
       setPath(cfg, p, val);
       if (p === 'lyrics.folder') checkLyricsFolder(600);
+      if (p === 'lyrics.server') checkLyricsServer();
       if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';
       if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = val + '%';
       if (type === 'hex-opt') drawToastColorsReset();
@@ -10172,7 +10185,7 @@ function fillDefaults() {
   // the corrections of the interface text (Translations): there, even empty, so the last one taken back is no change
   if (!cfg.translations || typeof cfg.translations !== 'object' || Array.isArray(cfg.translations)) cfg.translations = {};
   cfg.batteries ??= { corsair: false };
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.lyrics ??= { folder: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.lyrics ??= { folder: '', server: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
   cfg.copilot = (cfg.copilot && typeof cfg.copilot === 'object' && !Array.isArray(cfg.copilot)) ? cfg.copilot : {};
   if (typeof cfg.copilot.sessions !== 'boolean') cfg.copilot.sessions = false;
   if (typeof cfg.copilot.watchWsl !== 'boolean') cfg.copilot.watchWsl = false;

@@ -10,6 +10,11 @@ public sealed class LyricsConfig
 {
     /// <summary>The full path of a folder with <c>.lrc</c> files. It never goes to the phone, which is told only that there is one.</summary>
     public string Folder { get; set; } = "";
+    /// <summary>
+    /// The https address of the user's own LRCLIB-compatible server, asked instead of lrclib.net (#2111); empty = lrclib.net.
+    /// One that can't be used (<see cref="LyricsService.ServerOf"/>) asks nobody, never lrclib.net after all.
+    /// </summary>
+    public string Server { get; set; } = "";
 }
 
 /// <summary>

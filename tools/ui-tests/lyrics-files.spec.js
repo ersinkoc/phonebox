@@ -53,3 +53,28 @@ test('the folder in Settings is checked while it is typed', async ({ page }) => 
   await field.fill('C:\\Music');
   expect(await page.evaluate(() => cfg.lyrics.folder)).toBe('C:\\Music');
 });
+
+// an LRCLIB-compatible server of the user's own (#2111)
+test('words from the own server are not credited to LRCLIB', async ({ page }) => {
+  await show(page, '', { lookup: true });
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...c, lyrics: { folder: '', server: 'https://lyrics.example.com' } }));
+  });
+  await page.reload();
+  await expect(page.locator('.w-lyrics .ly-line').first()).toBeVisible();
+  await expect(page.locator('.w-lyrics .ly-credit')).toBeHidden();
+});
+
+test('Settings says when the server address cannot be used', async ({ page }) => {
+  await page.goto('/settings/#s/data/mediaArtwork');
+  const field = page.locator('#lyricsServer'), bad = page.locator('#lyricsServerBad');
+  await expect(bad).toBeHidden();
+  for (const [address, usable] of [['https://lyrics.example.com/lrc/', true], ['http://lyrics.example.com', false], ['https://me:pw@lyrics.example.com', false],
+    ['https://lyrics.example.com/?a=1', false], ['lyrics.example.com', false], ['', true]]) {
+    await field.fill(address);
+    await expect(bad)[usable ? 'toBeHidden' : 'toBeVisible']();
+  }
+  await field.fill('https://lyrics.example.com');
+  expect(await page.evaluate(() => cfg.lyrics.server)).toBe('https://lyrics.example.com');
+});

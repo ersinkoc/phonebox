@@ -2980,6 +2980,11 @@ body[data-theme="white"] .tl-task, body[data-theme="white"] .tl-pick { backgroun
 .ml-new > .ml-count { color: var(--accent); font-weight: 700; }
 .ml-err > .ml-count { color: var(--err); font-size: 11px; font-weight: 600; }
 .ml-folder { padding-inline-start: 12px; font-size: 12px; }
+/* the latest unread messages (#981): sender, subject, how long ago */
+.ml-msg { padding-inline-start: 12px; font-size: 12px; }
+.ml-from { flex: none; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ml-subj { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.ml-when { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .w-mail.ml-has-new .w-sub { color: var(--accent); font-weight: 600; }
 body[data-theme="white"] .ml-new > .ml-count:not(._),
 body[data-theme="white"] .w-mail.ml-has-new .w-sub { color: #0f766e; }
@@ -2987,7 +2992,7 @@ body[data-theme="white"] .w-mail.ml-has-new .w-sub { color: #0f766e; }
   body[data-theme="white"] .ml-new > .ml-count:not(._),
 body[data-theme="white"] .w-mail.ml-has-new .w-sub { color: color-mix(in srgb, var(--accent) 55%, #000); }
 }
-@container (max-height: 90px) { .w-mail .ml-folder { display: none; } .w-mail .ml-list { gap: 2px; } }
+@container (max-height: 90px) { .w-mail .ml-folder, .w-mail .ml-msg { display: none; } .w-mail .ml-list { gap: 2px; } }
 /* Website status: one row per site, a coloured dot, the name and the code or the response time */
 .w-websites { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .ws-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }

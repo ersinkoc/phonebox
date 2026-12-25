@@ -725,9 +725,10 @@ author, draft state and CI state, never the server's address, the token or a lin
 
 The **Mail** widget shows how many messages are unread in each of your IMAP accounts and folders. Add the accounts in
 **Settings › General › Mail** (for Gmail and most providers, with an app password) and press **Test**. The agent signs in
-over TLS and asks the server for the unread counts only, every 2 minutes while a widget or an enabled **there is unread
-mail** rule uses the account; it never opens a folder or marks anything read. The phone gets account and folder names,
-counts, each account's state, the kind of a failure and when it was counted. More in [MAIL.md](MAIL.md).
+over TLS and asks the server for the unread counts, every 2 minutes while a widget or an enabled **there is unread mail**
+rule uses the account; it never marks anything read. The phone gets account and folder names, counts, each account's
+state, the kind of a failure and when it was counted. The widget's option **Show the latest unread senders and subjects**
+(off by default) adds who sent the newest unread messages and their subjects, for anyone who sees the phone to read. More in [MAIL.md](MAIL.md).
 
 ### Computer time
 
@@ -879,6 +880,11 @@ front, or as `Title - Artist`), or by the title alone when the artist is one of 
 or stands in the file (`[ar:…]`). Capitals, accents and additions such as *(2011 Remaster)* don't matter. A song without a
 file goes to LRCLIB, if the widget's lookup is on. The agent only reads `.lrc` files inside that folder, up to 20,000 of them;
 the phone gets the words, never the folder's or the file's name.
+
+**Your own LRCLIB server** (same card): the `https` address of a server that answers like LRCLIB, for example one you run
+yourself where `lrclib.net` is slow. The widgets with the lookup on then ask that server, and `lrclib.net` is not asked at
+all. An address that can't be used (`http`, or with a user name) is reported there, and nothing is looked up until it is
+corrected.
 
 Songs without timed lyrics show their plain lyrics, unless you turn that off. A player that reports no position (no
 timeline in Now playing) gets the words as a page, with a note that the lines can't follow the song. Apple Music in Chrome on

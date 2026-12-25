@@ -1511,6 +1511,12 @@
     if (path === '/api/mail') {
       const c = (await config()).mail || { enabled: true, accounts: [{ name: 'Work', folders: 'INBOX, Clients' }, { name: 'Home' }] };
       const made = [[3, 1], [0], [12]];
+      // the latest unread senders and subjects only for the widget asking, with its option on (as the agent checks it)
+      const asking = panelWidget(await config(), `${q.get('page')}/${q.get('widget')}`, 'mail');
+      const showN = asking?.options?.latest === true ? Math.min(10, Math.max(1, Math.round(Number(asking.options.latestCount) || 3))) : 0;
+      const listed = String(asking?.options?.accounts || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const madeMail = [['Ana Lima', 'Invoice 42 for December'], ['GitHub', '[phonebox] New issue: lyrics in Japanese'], ['Ravi Patel', 'Lunch on Friday?'],
+        ['Bank', 'Your statement is ready'], ['Mina', 'Photos from the trip']];
       return json({ enabled: c.enabled === true, accounts: (c.accounts || []).slice(0, 4).map((a, i) => {
         const name = String(a.name || '').trim() || 'Mail';
         if (c.enabled !== true) return { name, state: 'off', errorKind: null, unread: 0, folders: [], checked: null };
@@ -1518,7 +1524,10 @@
         // a folder called "Missing" is not found, as on a server that has no such folder: the others still count
         const folders = (names.length ? names : ['INBOX']).map((f, j) => ({ name: f, unread: made[i % 3][j] ?? 0 })).filter((f) => f.name !== 'Missing');
         const errorKind = names.includes('Missing') ? 'folder' : null;
-        return { name, state: folders.length || !errorKind ? 'ok' : 'error', errorKind, unread: folders.reduce((n, f) => n + f.unread, 0), folders, checked: now() - 30000 };
+        const unread = folders.reduce((n, f) => n + f.unread, 0);
+        const latest = showN && (!listed.length || listed.includes(name.toLowerCase()))
+          ? madeMail.slice(0, Math.min(showN, unread)).map(([sender, subject], j) => ({ sender, subject, folder: 'INBOX', date: now() - (j * 47 + 3) * 60_000 })) : undefined;
+        return { name, state: folders.length || !errorKind ? 'ok' : 'error', errorKind, unread, folders, checked: now() - 30000, ...(latest ? { latest } : {}) };
       }) });
     }
     if (path === '/api/websites') {
@@ -1696,12 +1705,13 @@
     if (path === '/api/lyrics') {
       // the asking widget's own lookup option, like the agent (PanelWidgets.Find): another widget's does not count
       const own = !!(await config()).lyrics?.folder; // the user's own .lrc files need no lookup (#669)
+      const source = own ? 'file' : (await config()).lyrics?.server ? 'server' : null;
       const asking = panelWidget(await config(), q.get('widget'), 'lyrics');
       if (!asking || (asking.options?.lookup !== true && !own)) return json({ status: 'off' });
       const [title, artist] = TRACKS[player.track];
       const stamp = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]`;
-      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false, source: own ? 'file' : null });
-      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
+      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false, source });
+      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false, source });
       return json({ status: 'notfound', title, artist });
     }
     if (path === '/api/steam/avatar') {

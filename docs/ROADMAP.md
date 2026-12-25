@@ -300,9 +300,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
   Toronto quotes, so a second, keyless source whose terms allow this use, asked only for `tsx:` symbols on the
   watchlist, with the same 15 s cache and limits, a PRIVACY.md row, and parsing tests from a saved response.
 
-- **Mail: latest senders and subjects** ([#981](https://github.com/ersinkoc/phonebox/issues/981)): the counts and an account rule shipped in [#1459](https://github.com/ersinkoc/phonebox/pull/1459).
-  Next, senders and subjects behind a widget option, off by default and never logged, and an "unread mail from…" rule
-  matched on the computer. Folders stay read-only. OAuth providers later, if asked.
+- **Mail: an "unread mail from…" rule** ([#981](https://github.com/ersinkoc/phonebox/issues/981)): the counts and an account rule shipped in [#1459](https://github.com/ersinkoc/phonebox/pull/1459),
+  senders and subjects as a widget option in [#2508](https://github.com/ersinkoc/phonebox/pull/2508). Next, a rule for
+  mail from a sender, matched on the computer. Folders stay read-only. OAuth providers later, if asked.
 - **Claude Code subagents in AI sessions** ([#928](https://github.com/ersinkoc/phonebox/issues/928)): under their
   session, from the subagent transcripts Claude Code writes next to it: type, elapsed time and state (running, just
   finished, or unknown after a long time); the task description only while session titles are shown. A widget option.

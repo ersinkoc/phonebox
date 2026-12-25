@@ -217,7 +217,7 @@ public sealed class AgentConfig
     /// <summary>The user's own Gitea server for the Gitea widget (off by default). The address and the access token stay on this computer.</summary>
     public GiteaConfig Gitea { get; set; } = new();
 
-    /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts only.</summary>
+    /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts, and the latest senders and subjects only for a widget with that option on.</summary>
     public MailConfig Mail { get; set; } = new();
     /// <summary>The Jellyfin server of the Jellyfin widget (off by default). The phone gets titles and posters, never the address, the API key or a user's id.</summary>
     public JellyfinConfig Jellyfin { get; set; } = new();
@@ -3261,6 +3261,7 @@ public sealed partial class ConfigStore(string path)
         foreach (var f in c.Feeds) f.Id = RowId(f.Id, feedIds);
         c.Lyrics ??= new();
         c.Lyrics.Folder = Cap((c.Lyrics.Folder ?? "").Trim(), 1024);
+        c.Lyrics.Server = Cap((c.Lyrics.Server ?? "").Trim(), LyricsService.ServerMax + 1); // one more, so that a cut address stays one that can't be used
         c.Photos ??= new();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();
         c.Photos.Source = string.Equals(c.Photos.Source?.Trim(), PhotoFrameConfig.SourceImmich, StringComparison.OrdinalIgnoreCase) ? PhotoFrameConfig.SourceImmich : PhotoFrameConfig.SourceFolder;
