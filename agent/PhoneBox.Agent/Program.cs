@@ -311,6 +311,12 @@ Shortcuts.OnLocked = cfgNow =>
     }
 };
 
+{
+    var settings = app.Services.GetRequiredService<ConfigStore>();
+    Shortcuts.NotifySoundOn = () => settings.Get().Display.NotifySound;
+    Shortcuts.SaveNotifySound = settings.SetNotifySound;
+}
+
 ControlDeck.MapState(app);
 ControlDeck.MapLevels(app);
 app.Services.GetRequiredService<ControlDeck>().RestoreEqualizer();
@@ -913,7 +919,7 @@ app.MapGet("/api/catalog", (PluginStore plugins, ConfigStore config) => Results.
 // ---------------------------------------------------------------- webhook API: push data and events into the panel
 // POST /api/push/{key}       body: JSON or plain text (or ?value=); optional ?ttl=seconds. Shown by "push" widgets.
 // DELETE /api/push/{key}     removes a value; GET /api/push lists them.
-// POST /api/notify           {"title","text","level":"info|ok|warn|error","vibrate":true,"sound":true,"page":"<page id>","seconds":5} or plain text
+// POST /api/notify           {"title","text","level":"info|ok|warn|error","vibrate":true,"sound":true|false|"<tone>","page":"<page id>","seconds":5} or plain text
 //                            spoken: {"speak":true|"<other words>","lang":"en-US","audio":"<voice clip id>"} (only with display.notifySpeak on), or {"stopSpeaking":true}
 // POST /api/goto/{page}      switches the phone to a page (id, or 1-based number)
 // POST /api/goto/next|prev   switches the phone to the next or previous page; the phone resolves it (#616)

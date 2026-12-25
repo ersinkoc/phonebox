@@ -2806,11 +2806,14 @@ export function handleNotify(d) {
   // Not while the panel is paused or hidden, and one chime for notifications that come together (a backlog handled
   // when the app comes back), not one on top of the other
   // only a chime that plays starts the window: one kept quiet by the night screen leaves the next one free
-  if ((typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true) && !idle() && !nightOn
+  // a tone's name (#1835) plays that tone, whatever the option and the chosen tone say; another text is no answer
+  const tone = typeof d.sound === 'string' && PhoneBoxTones.names.includes(d.sound.trim().toLowerCase()) ? d.sound.trim().toLowerCase() : null;
+  if ((tone || (typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true)) && !idle() && !nightOn
     && performance.now() - notifyChimeAt > 1500) {
     notifyChimeAt = performance.now();
     const sentAt = notifyChimeAt;
-    playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70, () => !idle() && notifyChimeAt === sentAt);
+    if (tone) chime(cfg.display?.finishSoundVolume ?? 70, tone);
+    else playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70, () => !idle() && notifyChimeAt === sentAt);
   }
   notifyVoice(d); // before the night screen wakes, like the chime
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }

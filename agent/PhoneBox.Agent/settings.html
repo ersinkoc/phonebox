@@ -2245,6 +2245,7 @@ codex</pre>
 <script src="../panel/locale-zz-checklist-streaks.js"></script>
 <script src="../panel/locale-zz-media-buttons.js"></script>
 <script src="../panel/locale-zz-clock-card.js"></script>
+<script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -2497,6 +2498,7 @@ const PRESETS_LINUX = [
   ['builtin:monitor-off', 'Built-in: turn monitors off (X11)'],
   ['builtin:lock', 'Built-in: lock the session'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
+  ['builtin:notify-sound', 'Built-in: notification sound on / off (args: on or off to set it)'],
 ];
 const PRESETS_MACOS = [
   ['', 'Pick a preset…'],
@@ -2508,10 +2510,11 @@ const PRESETS_MACOS = [
   ['builtin:monitor-off', 'Built-in: sleep the display'],
   ['builtin:lock', 'Built-in: lock (sleeps the display)'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
+  ['builtin:notify-sound', 'Built-in: notification sound on / off (args: on or off to set it)'],
 ];
 const presets = () => (osName === 'linux' ? PRESETS_LINUX : osName === 'macos' ? PRESETS_MACOS : PRESETS);
 // keys that read their on / off state from the computer (Shortcuts.HasOwnState)
-const OWN_STATE_CMDS = ['builtin:mute', 'builtin:screens', 'builtin:phone-mic'];
+const OWN_STATE_CMDS = ['builtin:mute', 'builtin:screens', 'builtin:phone-mic', 'builtin:notify-sound'];
 const ownState = (cmd) => OWN_STATE_CMDS.includes((cmd || '').trim());
 const PRESETS = [
   ['', 'Pick a preset…'],
@@ -2527,6 +2530,7 @@ const PRESETS = [
   ['builtin:screens', 'Built-in: screens off / on (one key, each monitor)'],
   ['builtin:lock', 'Built-in: lock the PC'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
+  ['builtin:notify-sound', 'Built-in: notification sound on / off (args: on or off to set it)'],
   ['builtin:phone-mic', 'Built-in: phone mic mute / unmute (args: mute or unmute to set it)'],
 ];
 

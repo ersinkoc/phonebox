@@ -1,0 +1,28 @@
+// The builtin:notify-sound shortcut preset (#1835).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Built-in: notification sound on / off (args: on or off to set it)"}},
+  "tr": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Yerleşik: bildirim sesi açık / kapalı (argüman: ayarlamak için on veya off)"}},
+  "de": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Eingebaut: Benachrichtigungston an / aus (Argumente: on oder off zum Festlegen)"}},
+  "fr": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Intégré : son des notifications activé / désactivé (arguments : on ou off pour le fixer)"}},
+  "es": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Integrado: sonido de notificaciones activado / desactivado (argumentos: on u off para fijarlo)"}},
+  "it": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Integrato: suono delle notifiche attivo / disattivo (argomenti: on o off per impostarlo)"}},
+  "pt": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Integrado: som das notificações ligado / desligado (argumentos: on ou off para o definir)"}},
+  "pt-BR": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Interno: som das notificações ligado / desligado (argumentos: on ou off para definir)"}},
+  "ro": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Integrat: sunetul notificărilor pornit / oprit (argumente: on sau off pentru a-l seta)"}},
+  "nl": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Ingebouwd: meldingsgeluid aan / uit (argumenten: on of off om het in te stellen)"}},
+  "pl": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Wbudowane: dźwięk powiadomień wł. / wył. (argumenty: on lub off, aby ustawić)"}},
+  "ru": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Встроенное: звук уведомлений вкл. / выкл. (аргументы: on или off, чтобы задать)"}},
+  "el": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Ενσωματωμένο: ήχος ειδοποιήσεων ανοιχτός / κλειστός (ορίσματα: on ή off για ορισμό)"}},
+  "vi": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Có sẵn: bật / tắt âm thanh thông báo (tham số: on hoặc off để đặt)"}},
+  "zh": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "内置：通知声音开 / 关（参数：on 或 off 表示直接设置）"}},
+  "ja": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "組み込み：通知音のオン / オフ（引数：on または off で指定）"}},
+  "ko": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "내장: 알림 소리 켜기 / 끄기(인수: on 또는 off로 지정)"}},
+  "id": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Bawaan: suara notifikasi aktif / nonaktif (argumen: on atau off untuk menetapkannya)"}},
+  "th": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "ในตัว: เปิด / ปิดเสียงการแจ้งเตือน (อาร์กิวเมนต์: on หรือ off เพื่อกำหนดค่า)"}},
+  "uk": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Вбудоване: звук сповіщень увімк. / вимк. (аргументи: on або off, щоб задати)"}},
+  "hi": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "अंतर्निहित: सूचना ध्वनि चालू / बंद (तर्क: सेट करने के लिए on या off)"}},
+  "cs": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "Vestavěné: zvuk oznámení zap. / vyp. (argumenty: on nebo off pro nastavení)"}},
+  "ar": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "مدمج: تشغيل / إيقاف صوت الإشعارات (الوسائط: on أو off لضبطه)"}},
+  "fa": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "داخلی: صدای اعلان روشن / خاموش (آرگومان: on یا off برای تعیین آن)"}},
+  "zh-Hant": {"catalog": {"Built-in: notification sound on / off (args: on or off to set it)": "內建：通知聲音開 / 關（參數：on 或 off 表示直接設定）"}}
+}));

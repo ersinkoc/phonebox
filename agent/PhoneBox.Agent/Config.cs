@@ -2621,6 +2621,28 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
+    /// <summary>
+    /// Switches Display › Sound when a notification arrives (and nothing else) under the settings lock: on, off, or the
+    /// other one for null. A value it already has writes nothing. Returns an error message or null.
+    /// </summary>
+    public string? SetNotifySound(bool? on)
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            if (UnreadableLocked()) return "The settings file could not be read; the notification sound was not changed.";
+            var next = on ?? !_config.Display.NotifySound;
+            if (next == _config.Display.NotifySound) return null;
+            if (KeepIgnoredLocked() is { } notKept) return notKept;
+            // like the plugin approvals: the rest is written back as it was read, without the settings page's checks
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
+            cfg.Display.NotifySound = next;
+            try { WriteLocked(cfg); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
+            return null;
+        }
+    }
+
     private readonly AsyncLocal<PluginVersionScope?> _pluginScope = new();
 
     /// <summary>
