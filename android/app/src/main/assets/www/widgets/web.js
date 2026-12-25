@@ -803,10 +803,12 @@ W.stocks = {
             tag.style.cssText = 'font-size:.78em;font-weight:600;opacity:.6;flex:none';
             const cell = h('div', null, name, tag);
             cell.style.cssText = 'display:flex;gap:6px;align-items:baseline;min-width:0;overflow:hidden';
-            const pct = h('span', null, quotePercent(q.changePct));
+            const pct = h('span', 'fx-p', quotePercent(q.changePct));
             pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';
+            const tms = h('span', 'fx-t', q.time || '');
+            tms.style.cssText = 'font-size:.8em;opacity:.65;white-space:nowrap';
             const row = h('div', 'fx-i', cell, h('span', 'fx-v', price.format(q.price)), pct,
-              h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
+              h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)), tms);
             row.style.color = col;
             row.classList.add('link');
             row.onclick = () => { haptic(); openOnPc('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
