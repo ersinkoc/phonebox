@@ -1543,7 +1543,9 @@ class MainActivity : Activity(), SensorEventListener {
         val safeClass = if (safeGraphics) "(function(){" +
             "var f=function(){var e=document.documentElement;if(e)e.classList.add('safe-gfx');return !!e;};" +
             "if(!f())new MutationObserver(function(m,o){if(f())o.disconnect();}).observe(document,{childList:true});})();" else ""
-        return "if(window.top===window){window.__phoneboxKey='$bridgeKey';window.__phoneboxLanguages=$languages;$safeClass}"
+        // Changes with every install and update: the panel starts with the texts it kept only while they are this app's (index.html)
+        val stamp = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        return "if(window.top===window){window.__phoneboxKey='$bridgeKey';window.__phoneboxLanguages=$languages;window.__phoneboxStamp=$stamp;$safeClass}"
     }
 
     private fun loadPanel() = web.loadUrl("$PANEL_ORIGIN/assets/www/index.html")

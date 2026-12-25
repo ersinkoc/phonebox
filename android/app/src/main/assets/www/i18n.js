@@ -18195,17 +18195,34 @@
     try { localStorage.setItem('pb-lang', pref); } catch (_) {}
     applyLanguageAttributes();
     // its texts were given back (keepActiveOnly): the page starts again, in the language saved just above
-    if (active !== prev && trimmed && !STRINGS[active]) location.reload();
+    if (active !== prev && trimmed && !STRINGS[active]) {
+      try { localStorage.removeItem('pb-texts'); } catch (_) {} // that start needs the packs
+      location.reload();
+    }
     return active !== prev;
   }
 
   // The panel runs for days in one language, and the other 23 take two thirds of its memory. It gives them back once it
   // has settled; Settings keeps them all, for its list of translations.
   let trimmed = false;
+  let startTexts = null; // the packs' own texts for the language of this start and English
   function keepActiveOnly() {
     trimmed = true;
+    keepForNextStart();
     for (const dict of [STRINGS, CATALOG, PANEL]) {
       for (const lang of Object.keys(dict)) if (lang !== active && lang !== 'en') delete dict[lang];
+    }
+  }
+
+  // The phone app's next start takes these instead of the packs (index.html), for as long as the key is the same
+  function keepForNextStart() {
+    const texts = startTexts;
+    startTexts = null;
+    if (!texts || texts.lang !== active || window.__pbTextsKept || window.__pbTextsFailed || typeof window.__pbTextsKey !== 'function') return;
+    const key = window.__pbTextsKey();
+    if (!key) return;
+    try { localStorage.setItem('pb-texts', key + '\n' + JSON.stringify(texts.packs)); } catch (_) {
+      try { localStorage.removeItem('pb-texts'); } catch (_) {} // full: the layout and the settings need the room more
     }
   }
 
@@ -18479,6 +18496,7 @@
 
   active = resolveLang(pref);
   applyLanguageAttributes();
+  startTexts = { lang: active, packs: { en: LOCALE_DATA.en, [active]: LOCALE_DATA[active] } };
 
   // Cline quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
