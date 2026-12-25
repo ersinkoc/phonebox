@@ -213,7 +213,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         var pct = ParseJsonD(meta, "regularMarketChangePercent");
         if (pct == 0 && prev > 0) pct = (price - prev) / prev * 100;
         var market = code[..2] switch { "us" => "US", "kr" => "KR", "hk" => "HK", _ => "TW" };
-        return new StockQuote(code, name, price, prev, price - prev, pct, market, "", currency: currency);
+        return new StockQuote(code, name, price, prev, price - prev, pct, market, "", Currency: currency);
     }
 
     /// <summary>Tencent's own name field for the codes it answers (Chinese for US/A-share/HK, English for KR):
