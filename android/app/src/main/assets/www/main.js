@@ -3407,7 +3407,9 @@ function pageLayout(page, viewport, designed) {
 
 let frameKey = ''; // the part of layoutKey that is not the widgets themselves
 let grids = [];    // the grid of each page, as in `pages`
-const widgetKey = (w, at, cols) => JSON.stringify([w, at, cols]);
+const widgetKey = (w, o, at, cols) => JSON.stringify([w, o, at, cols]);
+// a widget edited on the phone (Note, Checklist) writes into its own options: what it shows is not what it was built from
+const editedSince = (m) => widgetKey(m.ctx.w, m.ctx.o, m.ctx.at, m.ctx.cols) !== m.key;
 
 /** Builds one widget; `place` puts its box on the page before the widget draws in it. */
 function mountWidget(p, pi, w, def, at, cols, place) {
@@ -3420,7 +3422,7 @@ function mountWidget(p, pi, w, def, at, cols, place) {
   let inst;
   try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
   PhoneBoxAppearance.widget(box, appearance, w.appearance);
-  return { pi, key: widgetKey(w, at, cols), def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true };
+  return { pi, key: widgetKey(w, ctx.o, at, cols), def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true };
 }
 
 /**
@@ -3441,7 +3443,7 @@ function updateWidgets(next, viewport, designed, theme) {
       if (!at) continue;
       if (!w.id || ids.has(w.id)) return false;
       ids.add(w.id);
-      const key = widgetKey(w, at, layout.cols), i = old.findIndex((m) => m.key === key);
+      const key = widgetKey(w, w.options || {}, at, layout.cols), i = old.findIndex((m) => m.key === key && !editedSince(m));
       if (i >= 0) {
         if (i < last) return false;
         last = i;

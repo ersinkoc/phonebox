@@ -58,6 +58,21 @@ test('a kept widget still hears of new data, and knows that its page is in sight
   expect(await page.evaluate(async () => { const m = await import('/panel/main.js'); return m.mounted[0].ctx.page === m.pages[m.curPage]; })).toBe(true);
 });
 
+test('a note edited on the phone is not taken for the one it was built as', async ({ page }) => {
+  await open(page);
+  // the phone's own save leaves the new text in the widget; Settings then goes back to the old text
+  const r = await change(page, (c) => { c.pages[0].widgets[3].options.items = ['A', 'B']; });
+  expect(r.kept[1]).toBe('one/n:kept');
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.cfg.pages = JSON.parse(JSON.stringify(m.cfg.pages)); // the saved settings still say "Before"
+    m.mounted[1].ctx.o.text = 'Edited';
+  });
+  const r2 = await change(page, (c) => { c.pages[0].widgets[3].options.items = ['A']; });
+  expect(r2.kept[1]).toBe('one/n:new');
+  await expect(page.locator('.w-note')).toContainText('Before');
+});
+
 test('added, removed and moved widgets leave the others alone', async ({ page }) => {
   await open(page);
   const r = await change(page, (c) => {
