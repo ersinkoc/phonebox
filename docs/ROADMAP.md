@@ -322,10 +322,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Local MCP question: no cooldown when the client gives up** ([#1684](https://github.com/ersinkoc/phonebox/issues/1684)):
   when the MCP client aborts after the question is posted, the 10-second quiet period after a skip or timeout does not
   start. Decide whether it should, and let Settings recover from a changed port or a hand-edited `phonebox` entry (the Codex section shows a conflict with no way out).
-- **Sensor tiles after MSI Afterburner** ([#1735](https://github.com/ersinkoc/phonebox/issues/1735)): the CPU temperature
-  and power tiles still say they need LibreHardwareMonitor. The text should name Afterburner as the other source (a new
-  string in all 25 languages), and the 30-second wait before LibreHardwareMonitor is asked again in `CpuSensorSchedule`
-  could be capped.
 
 - **Custom HTML widgets: cached assets** ([#1777](https://github.com/ersinkoc/phonebox/issues/1777)): images uploaded once from Settings and served from a
   per-widget route with `immutable` cache headers, readable from the sandboxed frame like the existing image routes, so

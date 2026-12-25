@@ -311,7 +311,7 @@ already off, turn *Stay awake* back on in the phone's Developer options, or run
 | | Windows | Linux | macOS |
 |---|---|---|---|
 | CPU, RAM, network, disks, ping | ✓ | ✓ | ✓ |
-| CPU temperature | LibreHardwareMonitor, or MSI Afterburner while it runs | ✓ (hwmon) | — |
+| CPU temperature | LibreHardwareMonitor, or MSI Afterburner while it runs | ✓ (hwmon) | ✓ (Apple silicon, macOS 14 or later) |
 | CPU power | LibreHardwareMonitor, or MSI Afterburner while it runs | RAPL, where the agent may read it (most distributions allow only root) | — |
 | GPU load, VRAM, temperature | Any vendor (Windows GPU counters); NVIDIA adds power, fan and clocks (`nvidia-smi`), AMD / Intel add them with LibreHardwareMonitor | NVIDIA (`nvidia-smi`), AMD (`amdgpu` sysfs), Intel (`i915` / `xe`: load and clock) | Apple silicon (`ioreg`); a discrete AMD GPU or eGPU in an Intel Mac adds its memory, temperature and power |
 | Now playing + controls | ✓ (apps in Windows' media controls) | ✓ (MPRIS via `playerctl`) | System media, including browser video, with `nowplaying-cli`; Spotify and Music fallback |

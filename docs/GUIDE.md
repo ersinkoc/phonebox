@@ -828,6 +828,16 @@ and fills the pair without them. The settings preview keeps the widget in place,
 Inside a **Smart Stack** the option does nothing: a widget in a stack is not placed on the page by itself, so there are no
 cells to hand over, and the stack keeps showing it.
 
+## CPU temperature and power
+
+On Windows these two come from another program on the computer: **LibreHardwareMonitor** with **Options → Remote Web
+Server → Run** on, or **MSI Afterburner** while it runs, if it monitors the CPU temperature and power. As long as
+LibreHardwareMonitor's web server answers, only it is used, also when it has no such sensor on this computer: then switch
+that server off to use Afterburner. While there is no reading, a tile says which programs can give one. On Linux and macOS
+no other program is needed: Linux gives the temperature where the kernel has a sensor for the CPU,
+and the power where the agent may read it; a Mac with Apple
+silicon and macOS 14 or later gives the temperature only, so its power tile stays empty.
+
 ## CPU clock
 
 On Windows, enable **Options → Remote Web Server → Run** in LibreHardwareMonitor.
