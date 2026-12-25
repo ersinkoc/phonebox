@@ -332,8 +332,14 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             foreach (var stale in _minutes.Keys.Except(watchlist).ToList()) _minutes.Remove(stale);
             if (_minutes.TryGetValue(selected, out var cached) && now - cached.Attempted < 30_000)
                 return cached.Request;
-            var previous = cached.Request is { IsCompletedSuccessfully: true } request ? request.Result : null;
-            var fetch = FetchMinutesAsync(selected, previous, now);
+            var fetch = FetchMinutesAsync(selected, now);
+            _ = fetch.ContinueWith(t =>
+            {
+                if (t is { Status: TaskStatus.RanToCompletion, Result.Points: { Count: >= 2 } })
+                {
+                    lock (_minuteGate) _lastGood[selected] = t.Result;
+                }
+            }, TaskScheduler.Default);
             _minutes[selected] = (now, fetch);
             return fetch;
         }
@@ -342,12 +348,14 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     public sealed record MinuteResult(List<object[]>? Points, double PrevClose, string Date, long Updated, string? Error);
     private readonly Lock _minuteGate = new();
     private readonly Dictionary<string, (long Attempted, Task<MinuteResult> Request)> _minutes = [];
+    // the last good series per code: a failed fetch serves it flagged stale instead of blanking the tile
+    private readonly Dictionary<string, MinuteResult> _lastGood = [];
 
     /// <summary>The trend graph follows the configured stock source the same way the quotes do: "yahoo" leads
     /// every code Yahoo covers, "tencent" leads the legacy split. A code the lead source cannot answer — Yahoo
     /// has no A-share pages, Tencent has no TW minute series and keeps only the last minute for some markets —
     /// falls back to the other source, so the graph is never emptier than the feeds allow.</summary>
-    private async Task<MinuteResult> FetchMinutesAsync(string code, MinuteResult? previous, long now)
+    private async Task<MinuteResult> FetchMinutesAsync(string code, long now)
     {
         var lead = config.Get().StockSource == "tencent" ? "tencent" : "yahoo";
         var yahooOk = YahooSymbol(code) is not null;
@@ -365,7 +373,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             if (r is not null) return r;
             log.LogWarning("stock minutes: {Code}: tencent failed, falling back to yahoo", code);
         }
-        return previous?.Points is not null ? previous with { Error = "stale" } : new(null, 0, "", 0, "fetch failed");
+        var good = _lastGood.TryGetValue(code, out var last) ? last with { Error = "stale" } : null;
+        return good ?? new(null, 0, "", 0, "fetch failed");
     }
 
     /// <summary>Runs one source's minute fetch: null when it fails or answers with too few points to draw.</summary>

@@ -621,6 +621,11 @@ W.stocks = {
       let all = [];
       let offset = 0;
       let lastRotate = Date.now();
+      // minute series per code, kept across rotations for a TTL: a window that comes back draws its
+      // cache instead of flashing loading while the feed is asked again; past the TTL it refetches,
+      // so the widget still refreshes on its own schedule
+      const minuteCache = new Map();
+      const CACHE_TTL = 30_000;
       let paused = false;
       let pauseBtn = null;
       const syncPauseUi = () => {
@@ -648,7 +653,7 @@ W.stocks = {
         ? Array.from({ length: count }, (_, i) => all[(offset + i) % all.length])
         : all;
       const dotsEl = () => {
-        const dots = h('div', 'q-dots');
+        const dots = h('div', 'q-dots q-dots-flow');
         const pages = Math.ceil(all.length / count);
         for (let i = 0; i < pages; i++) {
           const dot = h('span', 'q-dot' + (Math.floor(offset / count) === i ? ' active' : ''));
@@ -729,7 +734,7 @@ W.stocks = {
       };
       const maybeRotate = () => {
         if (paused || !rotateOn() || all.length <= count) return;
-        if (Date.now() - lastRotate >= rotateSec() * 1000) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); }
+        if (Date.now() - lastRotate >= rotateSec() * 1000) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); loadMinutes(); }
       };
       const load = every(60_000, async () => {
         try {
@@ -759,10 +764,19 @@ W.stocks = {
         }
       });
       const loadMinutes = () => {
+        const now = Date.now();
         for (const tile of tiles) {
+          const hit = minuteCache.get(tile.q.code);
+          if (hit && now - hit.at < CACHE_TTL) {
+            tile.q = { ...tile.q, points: hit.points, prevClose: hit.prevClose, err: hit.err };
+            drawTile(tile, tile.q);
+            updateStatus();
+            continue;
+          }
           api('/stocks/minutes?code=' + encodeURIComponent(tile.q.code), 'GET', 8000)
             .then(m => {
               if (!Array.isArray(m.points)) { tile.q.err = true; return; }
+              minuteCache.set(tile.q.code, { points: m.points, prevClose: Number(m.prevClose) || 0, err: Boolean(m.error), at: Date.now() });
               tile.q = { ...tile.q, points: m.points, prevClose: Number(m.prevClose) || 0, err: Boolean(m.error) };
             })
             .catch(() => { tile.q.err = true; })
