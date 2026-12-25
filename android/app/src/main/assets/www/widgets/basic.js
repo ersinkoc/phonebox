@@ -2234,7 +2234,7 @@ W.sessions = {
           const asks = (s) => s.tool === 'workbuddy' && prompts.some((a) => a.session && String(s.id).endsWith(':' + a.session));
           const all = inEdition.map((s) => (s.status !== 'waiting' && asks(s) ? { ...s, status: 'waiting' } : s));
           const unnamed = edition === 'all' ? prompts.filter((a) => !a.session || !sessions.some((s) => String(s.id).endsWith(':' + a.session))).length : 0;
-          const waiting = all.filter((s) => s.status === 'waiting');
+          const waiting = all.filter((s) => s.status === 'waiting').sort((a, b) => b.since - a.since);
           const finished = all.filter((s) => ['completed', 'failed', 'stopped', 'idle'].includes(s.status)).sort((a, b) => b.since - a.since);
           counters.running.set(all.filter((s) => s.status === 'busy' || s.status === 'shell').length);
           counters.finished.set(finished.length);
