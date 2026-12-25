@@ -51,7 +51,7 @@ public sealed class AgentSwapTests : IDisposable
     private int _pauses;
     private readonly List<string> _moved = [];
 
-    private Exception Swap(Func<int, string, string, bool> fails, Func<string, bool>? copyFails = null) =>
+    private Exception Swap(Func<int, string, string, bool> fails, Func<string, string, bool>? copyFails = null) =>
         Assert.Throws<IOException>(() => AgentSwap.Apply(Staging, Install, (from, to) =>
         {
             _moves++;
@@ -60,7 +60,7 @@ public sealed class AgentSwapTests : IDisposable
             File.Move(from, to);
         }, _ => _pauses++, (from, to) =>
         {
-            if (copyFails?.Invoke(from) == true) throw new IOException("held by a scan");
+            if (copyFails?.Invoke(from, to) == true) throw new IOException("held by a scan");
             File.Copy(from, to);
         }));
 
@@ -109,7 +109,7 @@ public sealed class AgentSwapTests : IDisposable
     public void AnOldFileThatCannotComeBackLeavesTheNewOneInPlace_NeverAMissingFile()
     {
         FailAt = 5;
-        var ex = Swap((n, from, to) => Fails(n) || (Is(from, "a.dll.old") && Is(to, "a.dll")), copyFails: from => Is(from, "a.dll.old"));
+        var ex = Swap((n, from, to) => Fails(n) || (Is(from, "a.dll.old") && Is(to, "a.dll")), copyFails: (from, _) => Is(from, "a.dll.old"));
         Assert.StartsWith("in use; could not put back: a.dll", ex.Message);
         Assert.Equal("new a", Read("a.dll")); // the new one went back
         Assert.Equal("old a", Read("a.dll.old"));
@@ -121,10 +121,48 @@ public sealed class AgentSwapTests : IDisposable
     public void WhenNeitherCopyCanGoBackTheMessageNamesTheMissingFileAndItsCopies()
     {
         FailAt = 5;
-        var ex = Swap((n, _, to) => Fails(n) || (n > FailAt && Is(to, "a.dll")), copyFails: _ => true);
+        var ex = Swap((n, _, to) => Fails(n) || (n > FailAt && Is(to, "a.dll")), copyFails: (_, _) => true);
         Assert.Contains("could not put back: a.dll (missing; copies in a.dll.old and a.dll.new.old)", ex.Message);
         Assert.Equal("old a", Read("a.dll.old"));
         Assert.Equal("new a", Read("a.dll.new.old"));
+    }
+
+    [Fact]
+    public void ACopyCutShortNeverTakesThePlaceOfTheParkedNewOne()
+    {
+        FailAt = 5;
+        // the old a.dll cannot be moved back, and the copy of it stops halfway (a full disk): the new one goes back whole
+        var ex = Swap((n, from, to) => Fails(n) || (Is(from, "a.dll.old") && Is(to, "a.dll")), copyFails: (from, to) =>
+        {
+            if (!Is(from, "a.dll.old")) return false;
+            File.WriteAllText(to, "ol"); // what a copy cut short leaves
+            return true;
+        });
+        Assert.StartsWith("in use; could not put back: a.dll", ex.Message);
+        Assert.Equal("new a", Read("a.dll"));
+        Assert.Empty(Directory.EnumerateFiles(Install, "a.dll.copy*")); // the part copy is removed
+    }
+
+    [Fact]
+    public void ARollbackThatFindsNoFreeNameForOneFileStillPutsTheOthersBack()
+    {
+        FailAt = 5;
+        // every parking name for b.dll is taken and held
+        var held = new List<FileStream>();
+        try
+        {
+            for (var n = 0; n < 100; n++)
+            {
+                var name = Path.Combine(Install, n == 0 ? "b.dll.new.old" : $"b.dll.new.{n}.old");
+                File.WriteAllText(name, "x");
+                if (OperatingSystem.IsWindows()) held.Add(File.Open(name, FileMode.Open, FileAccess.Read, FileShare.Read));
+            }
+            if (!OperatingSystem.IsWindows()) return; // an open file can be deleted elsewhere: every name is free there
+            var ex = Swap((n, _, _) => Fails(n));
+            Assert.StartsWith("in use; could not put back: b.dll", ex.Message);
+            Assert.Equal("old a", Read("a.dll")); // the one before it is still put back
+        }
+        finally { held.ForEach(h => h.Dispose()); }
     }
 
     [Fact]

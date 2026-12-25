@@ -1312,10 +1312,21 @@ internal static class AgentSwap
                     catch (Exception) { return false; }
                 }
             }
+            // copied to a name of its own first, and moved in only once whole: a copy cut short never takes dst's place
             bool Copy(string from, string to)
             {
-                try { copy(from, to); return true; } catch { return false; }
+                string? tmp = null;
+                try
+                {
+                    tmp = FreeAsideName(to + ".copy");
+                    copy(from, tmp);
+                    if (Retry(tmp, to)) return true;
+                }
+                catch { }
+                if (tmp is not null) try { File.Delete(tmp); } catch { }
+                return false;
             }
+            string? Aside(string dst) { try { return FreeAsideName(dst + ".new"); } catch { return null; } } // no free name
             var notBack = new List<string>();
             for (var i = done.Count - 1; i >= 0; i--)
             {
@@ -1323,13 +1334,13 @@ internal static class AgentSwap
                 string? parked = null;
                 if (placed && aside is not null)
                 {
-                    parked = FreeAsideName(dst + ".new");
-                    if (!Retry(dst, parked)) { notBack.Add(Path.GetFileName(dst)); continue; } // the new one stays, the old one aside
+                    parked = Aside(dst);
+                    if (parked is null || !Retry(dst, parked)) { notBack.Add(Path.GetFileName(dst)); continue; } // the new one stays, the old one aside
                 }
                 if (aside is null)
                 {
                     // a file the old install didn't have: moved out, and so out of the way of the old install
-                    if (placed && !Retry(dst, FreeAsideName(dst + ".new"))) notBack.Add(Path.GetFileName(dst));
+                    if (placed && (Aside(dst) is not { } away || !Retry(dst, away))) notBack.Add(Path.GetFileName(dst));
                     continue;
                 }
                 if (Retry(aside, dst))
