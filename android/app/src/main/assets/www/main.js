@@ -99,7 +99,7 @@ export const ROWS = 6;
 export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
-const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setCallScreen', 'setOrientation',
+const BRIDGE = ['weatherLocation', 'battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setCallScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'openGitHubPullRequestHost', 'nextAlarm', 'openAlarms', 'setTorch',
   'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
@@ -1326,13 +1326,31 @@ let weatherRetry = 0;
 let weatherFor = ''; // the location the forecast in D.weather belongs to
 let unitShown = ''; // the unit the widgets last drew: a settings change redraws the cached forecast, no new request
 // the model is part of the key: another model is another forecast, fetched now rather than in up to 14 minutes
-const weatherKey = () => { const { lat, lon } = cfg.weather || DEFAULT_CFG.weather; const model = wxModel(); return `v3:${lat},${lon}${model ? ':' + model : ''}`; };
+let phonePlace = null, phoneForecast = null;
+export const weatherCity = () => phonePlace?.city || cfg.weather?.city || '';
+function readPhonePlace() {
+  try {
+    const p = JSON.parse(bridge?.weatherLocation?.() || 'null');
+    if (Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon) && Math.abs(p.lon) <= 180) return p;
+  } catch (_) { /* older app or location unavailable */ }
+  return null;
+}
+const weatherKey = () => {
+  const { lat, lon } = phonePlace || cfg.weather || DEFAULT_CFG.weather;
+  const model = wxModel();
+  return `${phonePlace ? 'phone' : 'v3'}:${lat},${lon}${model ? ':' + model : ''}`;
+};
+window.onWeatherLocation = () => loadWeather();
 // the agent passes only known model names; this guard keeps a hand-edited cached config out of the URL as well
 const wxModel = () => (/^[a-z0-9_]{1,40}$/.test(cfg.weather?.model || '') ? cfg.weather.model : '');
 export async function loadWeather(force = false) {
-  const { lat, lon, unit } = cfg.weather || DEFAULT_CFG.weather;
+  const wanted = (anyNeeds('weather') || aodWeatherWanted()) && (PREVIEW || cfgVersion !== null || store.get('cfg', null));
+  phonePlace = wanted && !PREVIEW ? readPhonePlace() : null;
+  if (!phonePlace) phoneForecast = null;
+  const { unit } = cfg.weather || DEFAULT_CFG.weather;
+  const { lat, lon } = phonePlace || cfg.weather || DEFAULT_CFG.weather;
   const key = weatherKey();
-  const cached = store.get('wx', null);
+  const cached = phonePlace ? phoneForecast : store.get('wx', null);
   // a new place starts from its own cache or from "Loading…", never from the previous place's forecast
   if (D.weather && weatherFor !== key) { D.weather = null; emit('weather'); }
   if (cached && cached.key === key && !D.weather) { D.weather = cached.data; weatherFor = key; emit('weather'); }
@@ -1342,7 +1360,7 @@ export async function loadWeather(force = false) {
   if (!force && cached && cached.key === key && Date.now() - cached.at < 14 * 60_000) return;
   // only while a page shows the weather or AOD is on (PRIVACY.md): no widget, no request with the location;
   // also wait for the first agent config when no cached config exists, so FALLBACK_PAGES never leaks default coordinates
-  if (!(anyNeeds('weather') || aodWeatherWanted()) || (!PREVIEW && cfgVersion === null && !store.get('cfg', null))) return;
+  if (!wanted) return;
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day' +
@@ -1351,18 +1369,24 @@ export async function loadWeather(force = false) {
       '&timezone=auto&forecast_days=7' + (wxModel() ? '&models=' + wxModel() : '');
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 8000);
-    const r = await safeFetch(url, { signal: ctl.signal });
+    // Never proxy the phone's coordinates through the paired computer.
+    const r = await (phonePlace ? fetch : safeFetch)(url, { signal: ctl.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     // an error answer (from Open-Meteo or the agent's fallback) must not be kept as the forecast for 14 minutes
     if (!data || !data.current) throw new Error('no forecast');
     if (weatherKey() !== key) return; // the place changed while this was on its way
-    store.set('wx', { key, at: Date.now(), data });
+    if (phonePlace) {
+      delete data.latitude;
+      delete data.longitude;
+      phoneForecast = { key, at: Date.now(), data };
+    } else store.set('wx', { key, at: Date.now(), data });
     D.weather = data;
     weatherFor = key;
     emit('weather');
   } catch (_) {
     // false, not null: the widgets say "Weather unavailable" instead of "Loading…" for good, and try again soon
+    if (weatherKey() !== key) return;
     if (!D.weather) { D.weather = false; emit('weather'); }
     if (!weatherRetry) weatherRetry = setTimeout(() => { weatherRetry = 0; loadWeather(); }, 2 * 60_000);
   }
@@ -1388,7 +1412,7 @@ export function wxLines({ humidity = false } = {}) {
   return {
     icon: wxIcon(c.weather_code, c.is_day),
     temp: wxDeg(c.temperature_2m) + '°',
-    desc: `${desc} · ${cfg.weather?.city || ''}`,
+    desc: `${desc} · ${weatherCity()}`,
     range: (hi != null ? isolate(`↑${hi}° ↓${lo}°`) + ' · ' : '') + feelsLike + wet,
   };
 }
@@ -6432,6 +6456,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // what the paused panel skipped is fetched at once, not at the next interval
 function wokeUp() {
+  if (bridge?.weatherLocation) loadWeather();
   refreshPhonePlayersOnWake();
   renderMinimizeEntries(); // the default home app or the pinning may have changed while the panel was away
   if (!online) return;

@@ -89,6 +89,14 @@ class MainActivity : Activity(), SensorEventListener {
     private val gitHubHost = Regex("(?=[a-z0-9.-]{1,253}\\.?(?::|$))$gitHubHostLabel(?:\\.$gitHubHostLabel)*\\.?(?::([0-9]{1,5}))?")
     private val directWifiStandbyKey = "direct-wifi-standby"
     private val panelPreferences by lazy { getSharedPreferences("panel-ui", MODE_PRIVATE) }
+    /** The switch in the open connection dialog: unticked again when the permission is refused. */
+    private var localWeatherBox: android.widget.CheckBox? = null
+    private val localWeather by lazy {
+        WeatherLocation(this, { pairingContext().getString(R.string.weather_here) }) {
+            if (resumed && hasWeb && !destroyed)
+                web.evaluateJavascript("window.onWeatherLocation?.()", null)
+        }
+    }
 
     private fun pairingContext(): Context {
         val tag = panelPreferences.getString("language", null) ?: return this
@@ -1003,6 +1011,15 @@ class MainActivity : Activity(), SensorEventListener {
                 }
             })
         }
+        body.addView(android.widget.CheckBox(this).apply {
+            text = context.getString(R.string.conn_local_weather)
+            isChecked = localWeather.enabled
+            setOnCheckedChangeListener { _, on -> localWeather.enable(on) }
+            localWeatherBox = this
+        })
+        body.addView(TextView(context).apply {
+            text = context.getString(R.string.conn_local_weather_hint)
+        })
         val reconnect = { stream.stop(); if (resumed) stream.start() }
         var settings: AlertDialog? = null
         // pairing another computer without a camera: the buttons of this dialog are all taken, so this one sits in the body
@@ -1362,6 +1379,10 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == WeatherLocation.REQUEST) {
+            localWeather.enable(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            if (!localWeather.enabled) localWeatherBox?.isChecked = false
+        }
         if (requestCode == Dictation.PERMISSION_REQUEST)
             dictation.onPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
     }
@@ -1376,6 +1397,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     override fun onPause() {
+        localWeather.pause()
         // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
         // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
         panelInFront = false
@@ -1736,6 +1758,13 @@ class MainActivity : Activity(), SensorEventListener {
 
     inner class Bridge {
         private fun ok(key: String) = key == bridgeKey
+
+        @JavascriptInterface
+        fun weatherLocation(key: String): String {
+            if (!ok(key) || !resumed || destroyed) return ""
+            runOnUiThread { if (resumed && !destroyed) localWeather.refresh() }
+            return localWeather.current()
+        }
 
         /** The phone's-music calls do nothing while its switch is off, keyed or not. */
         private fun phoneMediaOn() = BridgePrefs.phoneMediaEnabled(applicationContext)

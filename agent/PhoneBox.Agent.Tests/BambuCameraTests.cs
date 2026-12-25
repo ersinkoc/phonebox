@@ -432,12 +432,17 @@ public sealed class BambuCameraTests : IDisposable
     [Fact]
     public async Task APrinterWithoutFfmpegIsToldSo()
     {
-        var (camera, runs, _) = Make(Store(), ffmpeg: null);
+        // The printer's own stream is tried too, and there is no printer: nothing is left to try. "No printer" is a port
+        // this test holds without listening, so the connection is refused for certain; the real port 6000 may have a
+        // program of the machine's own on it, which takes the connection and never answers, and this test's clock
+        // stands still, so nothing would end that wait.
+        using var noPrinter = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        noPrinter.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var (camera, runs, _) = Make(Store(), ffmpeg: null, jpegPort: ((IPEndPoint)noPrinter.LocalEndPoint!).Port);
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
-        // the printer's own stream is tried too, and there is no printer: nothing is left to try
-        // (a refused connection alone can take Windows two seconds, and longer on a busy machine)
-        var until = Environment.TickCount64 + 20_000;
+        // a refused connection takes Windows a second or two; the limit only keeps a hang from running for ever
+        var until = Environment.TickCount64 + 60_000;
         while (camera.Frame(null, "p/w", "X2D").State == "starting" && Environment.TickCount64 < until)
         {
             camera.Tick();

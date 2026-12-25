@@ -1058,6 +1058,13 @@ only while a page shows it.
 | Setup scripts (`setup.ps1`, `setup.sh`), when you run them | `raw.githubusercontent.com` (the script), `api.github.com` and `github.com` (release info and downloads); only for what is missing and after asking: winget, Homebrew or your distribution's package servers, or `dl.google.com` (adb) | The requests themselves; nothing about you or the computer. With `gh` 2.93.0 or later signed in, the GitHub CLI checks the build provenance with its own sign-in, which also contacts `tuf-repo.github.com` and Sigstore's servers (`tuf-repo-cdn.sigstore.dev`) |
 | OpenCode chat (off by default) | Only the OpenCode service on this computer's loopback address (its own `service.json`; any other address is refused before anything is sent). Asked only while a phone sends a prompt from an OpenCode session's conversation view and **Settings › OpenCode › Let the phone send a prompt to an OpenCode session** is on; the session id must be one the agent lists and the prompt rides a JSON body (about 16 KB), never the URL. Turn that switch off to stop it | The prompt text and the session id you send. The reply reaches your phone only (it appears in the conversation view) |
 
+**Optional Android weather location.** With **Wi-Fi connection › Follow this phone for weather** on, the open
+panel requests approximate network location when it needs weather. The phone rounds coordinates to one decimal
+place and sends them directly to Open-Meteo. It keeps this forecast in memory, skips the PC proxy, and removes
+latitude and longitude from forecast data before sharing it with widgets. Weather data such as time zone can
+still suggest a region. No background location permission is requested. With this switch off (the default) or
+without a usable location, weather uses the saved city. Air quality always uses the configured city.
+
 When the phone has no internet connection of its own, the agent can fetch the public widget feeds above (Open-Meteo,
 Hacker News, Frankfurter, CoinGecko, Bank of Russia, BCRA, Banco de la República) on its behalf. Only those hosts are allowed, and the same data is sent.
 
