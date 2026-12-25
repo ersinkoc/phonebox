@@ -2169,7 +2169,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "GPU power": "GPU 功耗",
       "CPU power": "CPU 功耗",
       "GPU temperature": "GPU 溫度",
-      "Graphics": "圖形",
+      "Graphics": "顯示卡",
       "HOT SPOT": "熱點",
       "Hold for 2 seconds": "按住 2 秒",
       "Hot spot {n}°": "熱點 {n}°",
