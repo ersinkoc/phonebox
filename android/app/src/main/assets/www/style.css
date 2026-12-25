@@ -812,6 +812,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
   text-align: center; padding: 16px; background: rgba(6, 8, 11, .85); font-size: 12.5px; color: var(--muted);
 }
 .offline-msg b { font-size: 15px; color: var(--text); font-weight: 600; }
+.offline-msg .ps-btn { margin-top: 4px; min-height: 40px; color: var(--text); }
+@container (max-height: 190px) { .offline-msg .ps-btn { display: none; } }
 body.offline .offline-msg { display: flex; }
 body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-height: 150px) { .w-media .m-progress { display: none; } .w-media .m-skips { display: none; } .w-media .m-lyric { display: none; } }
