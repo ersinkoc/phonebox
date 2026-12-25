@@ -54,30 +54,35 @@ private struct PanelScreen: View {
     @StateObject private var usbStatus = USBStatus()
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            // A new identity builds the panel again with a fresh client and USB link: switching computers (a page with
-            // that computer's layout), pairing or forgetting one (the others to ask), pairing the same computer again
-            // (new addresses or token), or a new pick (the computer to go back to, even when the pick is the computer
-            // already on screen). An outstanding probe or pick check of the old client is discarded.
-            PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus)
-                .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        GeometryReader { geo in
+            ZStack(alignment: .topTrailing) {
+                // A new identity builds the panel again with a fresh client and USB link: switching computers (a page with
+                // that computer's layout), pairing or forgetting one (the others to ask), pairing the same computer again
+                // (new addresses or token), or a new pick (the computer to go back to, even when the pick is the computer
+                // already on screen). An outstanding probe or pick check of the old client is discarded.
+                PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus)
+                    .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            // The options button floats over the full-bleed panel instead of sitting in a bar of its own: the top-right
-            // corner is free space on every layout, and a full-width bar spent a whole row of panel for one button.
-            // The ZStack lays this out inside the safe area, so portrait keeps it clear of the status bar.
-            Button {
-                showingOptions = true
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 19))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                // The options button floats over the full-bleed panel instead of sitting in a bar of its own: the top-right
+                // corner is free space on every layout, and a full-width bar spent a whole row of panel for one button.
+                // It ignores the safe area so it stands at the physical screen edge (the safe-area corner would put it
+                // over panel content); the top padding keeps it under the status bar in portrait.
+                Button {
+                    showingOptions = true
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 19))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Paired computers")
+                .padding(.top, geo.safeAreaInsets.top + 6)
+                .padding(.trailing, 6)
             }
-            .accessibilityLabel("Paired computers")
-            .padding(.top, 6)
-            .padding(.trailing, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .ignoresSafeArea()
         .sheet(isPresented: $showingOptions) {
             ComputerOptionsView(computer: computer, usb: usbStatus)
                 .environmentObject(pairing)
