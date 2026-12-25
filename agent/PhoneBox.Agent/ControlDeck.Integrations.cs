@@ -161,7 +161,7 @@ public sealed partial class ControlDeck
             try { all &= (await run(start, TimeSpan.FromMilliseconds(left), ct)).ExitCode == 0; }
             catch (TimeoutException) { return false; }
         }
-        return all;
+        return all && clock() <= deadline; // the last call can start in time and end past the budget
     }
 
     internal static bool MixerParameter(string name) => Regex.IsMatch(name,

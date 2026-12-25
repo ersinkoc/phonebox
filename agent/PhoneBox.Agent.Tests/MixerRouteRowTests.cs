@@ -63,5 +63,12 @@ public sealed class MixerRouteRowTests
             TimeSpan.FromMilliseconds(500), () => now);
         Assert.False(ok); // the budget ran out before every process was asked
         Assert.Equal([500, 300, 100], timeouts.Select(t => (int)t.TotalMilliseconds)); // each call gets only what is left
+        // the last call ends past the budget: not in time, though it did run
+        now = 1_000_000L;
+        Assert.False(await ControlDeck.SetAppDefault("svv.exe", "speakers", [1, 2, 3], CancellationToken.None, Slow,
+            TimeSpan.FromMilliseconds(500), () => now));
+        now = 1_000_000L;
+        Assert.True(await ControlDeck.SetAppDefault("svv.exe", "speakers", [1, 2], CancellationToken.None, Slow,
+            TimeSpan.FromMilliseconds(500), () => now));
     }
 }
