@@ -270,6 +270,34 @@ public sealed class AdbUsbReconnectTests : IDisposable
     }
 
     [Fact]
+    public async Task ANewScriptIsStoppedAtOnceEvenWhileTheOldOnesSwapWaits()
+    {
+        var fake = FakeAdb();
+        var store = Store(fake, on: true);
+        using var adb = new AdbReverse(store, NullLogger<AdbReverse>.Instance);
+        var clock = AdbReverse.Clock;
+        long now = 1_000_000;
+        AdbReverse.Clock = () => now;
+        try
+        {
+            await Round(adb);                                   // started
+            File.WriteAllText(Pending, "");
+            Assert.Null(store.Save(Settings(fake, on: false)));
+            await Round(adb);                                   // asked to stop: the role is not back yet, asked again later
+            Assert.Equal(1, Stopped);
+            File.Delete(Pending);
+            Assert.Null(store.Save(Settings(fake, on: true)));
+            await Round(adb);                                   // on again: a new script
+            Assert.Equal(2, Started);
+            Assert.Null(store.Save(Settings(fake, on: false)));
+            await Round(adb);                                   // off again within the pause: the new one is stopped now
+            Assert.Equal(2, Stopped);
+            Assert.Empty(NotedPhones);
+        }
+        finally { AdbReverse.Clock = clock; }
+    }
+
+    [Fact]
     public async Task TurnedOnAgainWhileItWasStoppingItStartsAgainAtOnce()
     {
         var fake = FakeAdb();

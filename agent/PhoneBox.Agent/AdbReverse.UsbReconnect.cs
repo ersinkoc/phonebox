@@ -100,6 +100,7 @@ public sealed partial class AdbReverse
                 await Adb(adb, ["-s", d, "shell", $"cat > {UsbScriptPath}.new && mv {UsbScriptPath}.new {UsbScriptPath} && (setsid nohup sh {UsbScriptPath} {UsbScriptVersion} >/dev/null 2>&1 </dev/null &)"],
                     ct, stdin: UsbScriptText);
                 _usbScriptFailed.Remove(d);
+                _stepRefused.Remove($"{d}:swap"); // a new script: turning the setting off stops it at once, whatever the old one left
                 log.LogInformation("{Device}: started the script that reconnects USB when the computer starts", d);
             }
             catch (Exception ex) when (ex is IOException or TimeoutException)
