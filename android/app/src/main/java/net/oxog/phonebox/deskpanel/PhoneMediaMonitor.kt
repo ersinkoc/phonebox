@@ -88,12 +88,18 @@ object PhoneMediaMonitor {
         var before: PhoneMediaModel.WatchedTrack? = null,
     )
 
-    /** [h]'s track as a browse watch keeps it: where it is, and [stoppedFirst] as the caller tells it. */
-    private fun watched(key: String, h: Held?, stoppedFirst: Boolean): PhoneMediaModel.WatchedTrack {
+    /** [h]'s track as a browse watch keeps it: how it is now, and where. */
+    private fun watched(key: String, h: Held?): PhoneMediaModel.WatchedTrack {
         val st = h?.state
+        val look = when (st?.state ?: 0) {
+            PhoneMediaModel.STATE_PLAYING -> PhoneMediaModel.Look.PLAYING
+            PhoneMediaModel.STATE_BUFFERING, PhoneMediaModel.STATE_CONNECTING -> PhoneMediaModel.Look.BUFFERING
+            else -> PhoneMediaModel.Look.STOPPED
+        }
         return PhoneMediaModel.WatchedTrack(
             key = key,
-            stoppedFirst = stoppedFirst,
+            look = look,
+            stoppedOnce = look == PhoneMediaModel.Look.STOPPED,
             positionMs = st?.position ?: -1,
             updatedAtMs = st?.lastPositionUpdateTime ?: 0,
             speed = st?.playbackSpeed ?: 1f,
@@ -281,15 +287,13 @@ object PhoneMediaMonitor {
         val before = watch.before
         val returns = if (before == null) PhoneMediaModel.shouldReturnToPanel(watch.mode, watch.baselineKey, playing, trackKey)
         else if (trackKey == before.key) {
-            // the same track: keep its clock, and note a pause or a stop (not a buffering)
-            val st = h?.state?.state ?: 0
-            watch.before = watched(trackKey, h, before.stoppedFirst ||
-                st == PhoneMediaModel.STATE_PAUSED || st == PhoneMediaModel.STATE_STOPPED)
+            // the same track: how it is now, its clock never set back (PhoneMediaModel.seenAgain)
+            watch.before = PhoneMediaModel.seenAgain(before, watched(trackKey, h), SystemClock.elapsedRealtime())
             false
         } else when (PhoneMediaModel.browseStep(before, trackKey, playing, SystemClock.elapsedRealtime())) {
             PhoneMediaModel.BrowseStep.RETURN -> true
             // the old track ran to its end: the user did not pick this one, it becomes the one before
-            PhoneMediaModel.BrowseStep.FOLLOW -> { watch.before = watched(trackKey, h, false); false }
+            PhoneMediaModel.BrowseStep.FOLLOW -> { watch.before = watched(trackKey, h); false }
             PhoneMediaModel.BrowseStep.WAIT -> false
         }
         if (returns) {
@@ -553,7 +557,7 @@ object PhoneMediaMonitor {
                 expiresAt = SystemClock.elapsedRealtime() + BROWSE_RETURN_WINDOW_MS,
                 sentPlayAfterLaunch = true,
                 // nothing playing now: whatever starts is the user's pick
-                before = watched(baseline, h, !PhoneMediaModel.isPlaying(h?.state?.state ?: 0)),
+                before = watched(baseline, h),
             )
             launchPackage(ctx, target)
         }

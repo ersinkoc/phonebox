@@ -157,18 +157,38 @@ object PhoneMediaModel {
         else -> false // "on_new_track" goes by browseStep
     }
 
+    /** How the track before was at the last look: moving on, held up (buffering), or not playing (paused, stopped, none). */
+    enum class Look { PLAYING, BUFFERING, STOPPED }
+
     /**
      * The track a browse watch (the player opened from the album art) holds as "the one before", as last seen: its key,
-     * whether it paused or stopped since the watch began (or nothing was playing then), and where it was.
+     * how it was ([look]), whether it paused or stopped at any time since the watch began ([stoppedOnce], for a stream,
+     * which has no clock to go by), and where it was.
      */
     data class WatchedTrack(
         val key: String,
-        val stoppedFirst: Boolean,
+        val look: Look,
+        val stoppedOnce: Boolean,
         val positionMs: Long,
         val updatedAtMs: Long,
         val speed: Float,
         val durationMs: Long,
     )
+
+    /**
+     * The same track seen again: its clock never moves back. Android sends a session's playback state and its metadata
+     * apart, so the next track's start (position 0) can come while the old title still shows; taking it would make that
+     * track's natural end look like a pick. A seek back is lost with it - the panel then just doesn't come back by itself.
+     */
+    fun seenAgain(old: WatchedTrack, now: WatchedTrack, nowMs: Long): WatchedTrack {
+        val was = position(old.positionMs, old.updatedAtMs, nowMs, old.speed, old.look == Look.PLAYING, old.durationMs)
+        val keepClock = old.positionMs >= 0 && now.positionMs >= 0 && now.positionMs < was && now.look == Look.PLAYING
+        return now.copy(
+            stoppedOnce = old.stoppedOnce || now.look == Look.STOPPED,
+            positionMs = if (keepClock) was else now.positionMs,
+            updatedAtMs = if (keepClock) nowMs else now.updatedAtMs,
+        )
+    }
 
     enum class BrowseStep { WAIT, RETURN, FOLLOW }
 
@@ -184,10 +204,13 @@ object PhoneMediaModel {
      */
     fun browseStep(old: WatchedTrack, newKey: String, playing: Boolean, nowMs: Long): BrowseStep = when {
         !playing || newKey.isEmpty() || newKey == old.key -> BrowseStep.WAIT
-        old.stoppedFirst -> BrowseStep.RETURN
-        old.durationMs <= 0 || old.positionMs < 0 -> BrowseStep.FOLLOW
-        old.durationMs - position(old.positionMs, old.updatedAtMs, nowMs, old.speed, true, old.durationMs) <= NATURAL_END_EARLY_MS ->
-            BrowseStep.FOLLOW
+        // paused, stopped or nothing at the last look: the new track did not follow it by itself
+        old.look == Look.STOPPED -> BrowseStep.RETURN
+        // a stream: only a pause or stop on the way makes a change a pick
+        old.durationMs <= 0 || old.positionMs < 0 -> if (old.stoppedOnce) BrowseStep.RETURN else BrowseStep.FOLLOW
+        // a clock seen while buffering stood still
+        old.durationMs - position(old.positionMs, old.updatedAtMs, nowMs, old.speed, old.look == Look.PLAYING, old.durationMs) <=
+            NATURAL_END_EARLY_MS -> BrowseStep.FOLLOW
         else -> BrowseStep.RETURN
     }
 
