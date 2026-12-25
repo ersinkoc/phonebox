@@ -870,7 +870,6 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
     }
 
-    /// <summary>Removes *.old files left behind by the previous update, plus old downloads.</summary>
     /// <summary>
     /// Tidies what an update put aside (AgentSwap): [file].old and [file].N.old (the old one), [file].new.old (the new one
     /// moved out again), [file].copy.old (a copy back cut short). A file that a rollback could not put back is missing:
@@ -906,6 +905,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         return restored;
     }
 
+    /// <summary>Tidies what the previous update put aside (RemoveOldCopies), plus old downloads.</summary>
     private void CleanupOldFiles()
     {
         try
