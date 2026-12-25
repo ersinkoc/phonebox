@@ -2303,7 +2303,7 @@ app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, Co
         _ => false,
     };
     if (ok) StateSignal.Poke();
-    return ok && audio.Current() is { } a ? Results.Json(new { volume = a.Volume, muted = a.Muted, canControl = a.CanControl, perApp = false }) : Results.BadRequest();
+    return VolumeReply.For(ok, audio.Current, a => new { volume = a.Volume, muted = a.Muted, canControl = a.CanControl, perApp = false });
 });
 
 app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
@@ -2317,7 +2317,7 @@ app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
         _ => false,
     };
     if (ok) StateSignal.Poke(); // the phone's other screens and widgets see it now, not at the next second
-    return ok ? Results.Json(audio.Current()) : Results.BadRequest();
+    return VolumeReply.For(ok, audio.Current, a => a);
 });
 
 app.MapGet("/api/quotas", (QuotaMonitor q, string? panel) =>

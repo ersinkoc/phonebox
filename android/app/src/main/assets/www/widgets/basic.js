@@ -830,6 +830,7 @@ W.media = {
         const gen = stateGen;
         const a = await api(perApp ? '/media/volume?op=mute' : '/volume?op=mute', 'POST');
         if (stateGen !== gen) return; // a newer state replaced the player this mute was for: its reply is not this widget's
+        if (!a || typeof a !== 'object') return; // done, but the computer could not read it back: the next state frame says
         if (!perApp) D.state.audio = a; // a master mute says nothing about the app's own volume
         else if (a.perApp) D.state.mediaAudio = a;
         else { D.state.mediaAudio = null; D.state.audio = a; } // the app had no session: the endpoint used master
