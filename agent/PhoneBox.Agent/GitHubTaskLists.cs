@@ -123,11 +123,14 @@ public sealed class GitHubTaskLists(ConfigStore config, ILogger<GitHubTaskLists>
     public async Task<GitHubTick> SetDone(string? deviceId, string? widget, string? list, string? task, bool done)
     {
         var result = "off";
-        if (PanelWidgets.Find(config.Get(), deviceId, widget, TrelloMonitor.WidgetType) is { } w && w.Bool("tick") == true && SourcesOf(w) is { Count: > 0 } sources)
+        IReadOnlyList<IssueSource>? Allowed() => PanelWidgets.Find(config.Get(), deviceId, widget, TrelloMonitor.WidgetType) is { } w && w.Bool("tick") == true
+            && SourcesOf(w) is { Count: > 0 } s ? s : null;
+        if (Allowed() is not null)
         {
             // not the request's token: a phone that hangs up must not stop gh in the middle of a write
             await _gate.WaitAsync();
-            try { result = await SetDone(sources, list, task, done); }
+            // asked again: the switch may have been turned off while a reading held the gate
+            try { if (Allowed() is { } sources) result = await SetDone(sources, list, task, done); }
             catch (Win32Exception) { result = "noGh"; }
             catch (Exception) { result = "failed"; }
             finally { _gate.Release(); }
