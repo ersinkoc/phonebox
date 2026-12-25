@@ -2230,10 +2230,12 @@ W.sessions = {
           // idle is a turn that is over in a session still open (Claude Code, Codex): for its user that is finished
           // A WorkBuddy or OpenCode session still reads busy while its prompt waits on the phone. A finished turn's card
           // that only offers a reply is no prompt.
-          const asks = (s) => approvals.some((a) => a.session && a.reply !== true && String(s.id).endsWith(':' + a.session));
+          // (Codex rows are named after their file, rollout-<time>-<session>.jsonl.)
+          const isOf = (s, a) => !!a.session && (String(s.id).endsWith(':' + a.session) || (s.tool === 'codex' && String(s.id).endsWith('-' + a.session + '.jsonl')));
+          const asks = (s) => approvals.some((a) => a.reply !== true && isOf(s, a));
           const all = inEdition.map((s) => (s.status !== 'waiting' && asks(s) ? { ...s, status: 'waiting' } : s));
           // WorkBuddy's question cards name no session: counted, without a row
-          const unnamed = edition === 'all' ? approvals.filter(isWorkBuddyApproval).filter((a) => !a.session || !sessions.some((s) => String(s.id).endsWith(':' + a.session))).length : 0;
+          const unnamed = edition === 'all' ? approvals.filter(isWorkBuddyApproval).filter((a) => !sessions.some((s) => isOf(s, a))).length : 0;
           const waiting = all.filter((s) => s.status === 'waiting').sort((a, b) => b.since - a.since);
           const finished = all.filter((s) => ['completed', 'failed', 'stopped', 'idle'].includes(s.status)).sort((a, b) => b.since - a.since);
           counters.running.set(all.filter((s) => s.status === 'busy' || s.status === 'shell').length);

@@ -1,6 +1,6 @@
 // AI sessions: the Summary layout (#1580).
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
-  "en": {"catalog": {"Summary (counts, and the sessions that need you)": "Summary (counts, and the sessions that need you)"}, "panel": {"Finished": "Finished", "Needs input": "Needs input", "Nothing needs you": "Nothing needs you"}},
+  "en": {"catalog": {"Summary (counts, and the sessions that need you)": "Summary (counts, and the sessions that need you)"}},
   "tr": {"catalog": {"Summary (counts, and the sessions that need you)": "Özet (sayılar ve sizi bekleyen oturumlar)"}, "panel": {"Finished": "Bitti", "Needs input": "Yanıt bekliyor", "Nothing needs you": "Sizi bekleyen bir şey yok"}},
   "de": {"catalog": {"Summary (counts, and the sessions that need you)": "Übersicht (Zahlen und die Sitzungen, die dich brauchen)"}, "panel": {"Finished": "Fertig", "Needs input": "Wartet auf dich", "Nothing needs you": "Nichts wartet auf dich"}},
   "fr": {"catalog": {"Summary (counts, and the sessions that need you)": "Résumé (nombres et sessions qui ont besoin de vous)"}, "panel": {"Finished": "Terminées", "Needs input": "Réponse attendue", "Nothing needs you": "Rien ne vous attend"}},
