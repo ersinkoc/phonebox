@@ -353,6 +353,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var fdCheckTask: java.util.concurrent.ScheduledFuture<*>? = null
     private var watchdogTask: java.util.concurrent.ScheduledFuture<*>? = null
     private val graphicsLock = Any()
+    private var pinOnResume = false // main thread: the panel's pinning, taken off for a restart that did not happen (pinAgain)
     @Volatile private var graphicsLog: java.lang.Process? = null // the log GraphicsLoss reads, while the panel is in front
     private var standbyPowerReceiver: BroadcastReceiver? = null
     private var standbyUsbReceiver: BroadcastReceiver? = null
@@ -1356,6 +1357,8 @@ class MainActivity : Activity(), SensorEventListener {
     private fun restartForGraphics(watch: java.lang.Process, trace: List<String>) {
         val now = System.currentTimeMillis()
         if (!panelInFront || !GraphicsLoss.mayRestart(panelPreferences.getLong(GRAPHICS_RESTART_KEY, 0L), now)) return
+        if (graphicsLog !== watch) return // before the pinning is touched; asked again below, where it counts
+        val wasPinned = pinning() == ActivityManager.LOCK_TASK_MODE_PINNED
         if (!leavePinning()) { Log.w("PhoneBox", "graphics lost, but the panel is still pinned: not starting again"); return }
         Log.w("PhoneBox", "the WebView lost the graphics chip and the panel is blank: starting again")
         try {
@@ -1369,27 +1372,48 @@ class MainActivity : Activity(), SensorEventListener {
         } catch (e: Exception) {
             Log.w("PhoneBox", "graphics trace not kept: $e")
         }
-        synchronized(graphicsLock) { // stopGraphicsWatch takes it too, so a pause comes before all of this or after it
-            if (graphicsLog !== watch) return
+        val asked = synchronized(graphicsLock) { // onPause takes it too, so a pause comes before all of this or after it
             // commit, not apply: the process ends before an apply would land. Without the time on disk nothing would limit the
             // next process, so then there is no restart.
-            if (!panelPreferences.edit().putLong(GRAPHICS_RESTART_KEY, now).commit()) return
-            try { startActivity(RestartActivity.intent(this)) } catch (e: Exception) { Log.w("PhoneBox", "restart failed: $e") }
+            graphicsLog === watch && panelInFront && panelPreferences.edit().putLong(GRAPHICS_RESTART_KEY, now).commit() &&
+                try { startActivity(RestartActivity.intent(this)); true } catch (e: Exception) {
+                    Log.w("PhoneBox", "restart failed: $e")
+                    false
+                }
         }
+        // a start that works ends this process long before the delay is over; Android can also refuse one without saying so
+        if (wasPinned) standbyHandler.postDelayed({ pinAgain() }, if (asked) 5_000L else 0L)
     }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.M)
+    private fun pinning(): Int = getSystemService(ActivityManager::class.java)?.lockTaskModeState ?: ActivityManager.LOCK_TASK_MODE_NONE
 
     /**
      * Ends the panel's own screen pinning (Settings › Display › Pin), under which Android refuses to open [RestartActivity], and
-     * waits for it; the panel pins itself again when it starts. False when the screen stays locked, as under a device owner.
+     * waits for it; the panel pins itself again when it starts. False when the screen stays locked. A device owner's lock is
+     * not the panel's to end (as in setPinned).
      */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.M)
     private fun leavePinning(): Boolean {
-        val am = getSystemService(ActivityManager::class.java) ?: return true
-        fun pinned() = am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-        if (!pinned()) return true
-        runOnUiThread { try { stopLockTask() } catch (e: Exception) { Log.w("PhoneBox", "unpinning failed: $e") } }
-        repeat(20) { Thread.sleep(100); if (!pinned()) return true }
+        if (pinning() == ActivityManager.LOCK_TASK_MODE_NONE) return true
+        if (pinning() != ActivityManager.LOCK_TASK_MODE_PINNED) return false
+        val settled = java.util.concurrent.atomic.AtomicBoolean(false) // whoever sets it first: the unpinning, or giving up on it
+        runOnUiThread {
+            if (settled.compareAndSet(false, true))
+                try { stopLockTask() } catch (e: Exception) { Log.w("PhoneBox", "unpinning failed: $e") }
+        }
+        repeat(20) { Thread.sleep(100); if (pinning() == ActivityManager.LOCK_TASK_MODE_NONE) return true }
+        // still queued: it no longer runs. It ran at the last moment: pinned again after it.
+        if (!settled.compareAndSet(false, true)) standbyHandler.post { pinAgain() }
         return false
+    }
+
+    /** Puts back the pinning [leavePinning] ended, when no restart came of it. Android pins only what is in front, so a hidden panel waits for its resume. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.M)
+    private fun pinAgain() {
+        pinOnResume = !panelInFront
+        if (!panelInFront || pinning() != ActivityManager.LOCK_TASK_MODE_NONE) return
+        try { startLockTask() } catch (e: Exception) { Log.w("PhoneBox", "pinning again failed: $e") }
     }
 
     /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */
@@ -1444,6 +1468,7 @@ class MainActivity : Activity(), SensorEventListener {
         resumed = true
         panelInFront = true
         startGraphicsWatch()
+        if (pinOnResume && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) pinAgain()
         standbyHandler.removeCallbacks(headsetCheck) // the page has the link again (syncBluetoothMic)
         AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
         if (standbyMode != "off") {
@@ -1500,7 +1525,7 @@ class MainActivity : Activity(), SensorEventListener {
         localWeather.pause()
         // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
         // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
-        panelInFront = false
+        synchronized(graphicsLock) { panelInFront = false } // a restart being asked for right now is over first
         // a pause and resume between two standby ticks must start the grace over too (StandbyPolicy.dataPresence)
         standbyLostSince = 0L
         synchronized(torch) {
