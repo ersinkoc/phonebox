@@ -483,14 +483,16 @@ W.crypto = {
 const stockText = source => I18n?.tc(source) ?? source;
 const quotePercent = n => (n > 0 ? '+' : '') + (n || 0).toFixed(2) + '%';
 const CJK_RE = /[一-鿿]/;
-// The feeds name a quote in whatever language their source answers; pick the candidate whose
-// script matches the system language and fall back to English, then the code. A rule, not a
-// name table, so unseen symbols get whatever language family the feeds provide.
+// Market-local names: a stock shows in the language of its listing market — US in English,
+// A-share in simplified Chinese — picked from the candidates the feeds provide for that
+// script class; a market whose feed has no name in its own language falls back to what it gives.
+const MARKET_SCRIPT = { us: 'latin', kr: 'latin', tw: 'cjk', a: 'cjk', hk: 'cjk' };
 const stockName = q => {
   const cands = [q.nativeName, q.name, q.englishName].filter(Boolean);
   if (!cands.length) return q.code;
-  const zh = (I18n?.getLang?.() || 'en').startsWith('zh');
-  return (zh ? cands.find((s) => CJK_RE.test(s)) : cands.find((s) => !CJK_RE.test(s))) || cands[0] || q.code;
+  const market = (q.market || String(q.code).slice(0, 2)).toLowerCase();
+  const wantCjk = MARKET_SCRIPT[market] === 'cjk';
+  return (wantCjk ? cands.find((s) => CJK_RE.test(s)) : cands.find((s) => !CJK_RE.test(s))) || cands[0] || q.code;
 };
 const marketTag = q => (q.market || '').toUpperCase();
 

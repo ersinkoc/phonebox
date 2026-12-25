@@ -21,8 +21,9 @@ test('the stock watchlist and charts render and refresh', async ({ page }) => {
   await expect(charts.locator('.sc-pct').first()).toHaveText('+0.51%');
   await expect(charts.locator('.sc-pct').first()).toHaveCSS('color', 'rgb(34, 197, 94)');
   await expect(page.locator('.fx-list')).toContainText('Shanghai Composite');
-  await expect(page.locator('.fx-list')).toContainText('TENCENT');
-  await expect(page.locator('.fx-list')).not.toContainText('腾讯控股');
+  // market-local names: the HK listing shows in its market's language (the feed's 腾讯控股), not the English one
+  await expect(page.locator('.fx-list')).toContainText('腾讯控股');
+  await expect(page.locator('.fx-list')).not.toContainText('TENCENT');
   await expect(page.locator('.fx-list .fx-v').first()).toHaveText('3,375.21');
   const minutePrices = await page.evaluate(async () => {
     const demo = code => fetch('/api/stocks/minutes?code=' + code).then(r => r.json());
