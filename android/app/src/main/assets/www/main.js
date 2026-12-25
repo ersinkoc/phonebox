@@ -6449,10 +6449,11 @@ function wokeUp() {
   if (anyNeeds('work') && !streaming()) loadWork();
 }
 
-// Failed polls in a row. While the agent can't be reached, the poll waits 2, 4, 8 and then 10 s between attempts instead
-// of 1 s (#1035): each attempt costs the app a connection, and 10 s is still a quick return once the computer is back.
+// Failed polls in a row. While the agent can't be reached, the poll goes on every second for a moment, as a restarted
+// agent is back in seconds (#2441), then waits 2, 4, 8 and then 10 s between attempts (#1035): each attempt costs the app a connection, and 10 s is still a quick return once the computer is back.
 let pollFails = 0;
-export const pollWait = (fails) => (fails > 0 ? Math.min(10_000, 1000 * 2 ** fails) : 1000);
+const QUICK_POLLS = 8;
+export const pollWait = (fails) => (fails > QUICK_POLLS ? Math.min(10_000, 1000 * 2 ** (fails - QUICK_POLLS)) : 1000);
 
 export async function poll() {
   // a pending replay must go through even while the stream is live: the stream only sends events newer than
