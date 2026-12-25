@@ -138,7 +138,7 @@ public sealed class RtssSensorsTests
     [Fact]
     public void SessionExcludesPausedAndIdleIntervalsFromMeasuredStats()
     {
-        var session = new RtssFpsSession();
+        var session = new RtssFpsSession(_ => false);
 
         // Idle sample: updates live FPS and chart, NOT measured stats.
         session.Record(new RtssReading(RtssStatus.Ok, 10, "game.exe", 1), 1.0, 1000);
@@ -191,7 +191,7 @@ public sealed class RtssSensorsTests
     [Fact]
     public void SessionHistoryIsCappedAt60Seconds()
     {
-        var session = new RtssFpsSession();
+        var session = new RtssFpsSession(_ => false);
         for (var i = 1; i <= 75; i++)
             session.Record(new RtssReading(RtssStatus.Ok, i, "game.exe", 1), 1.0, i * 1000);
 
@@ -236,7 +236,7 @@ public sealed class RtssSensorsTests
     [InlineData(true)]  // paused -> no_game
     public void GameClosingKeepsAccumulatedSessionAndStopsMeasuring(bool pauseFirst)
     {
-        var session = new RtssFpsSession();
+        var session = new RtssFpsSession(_ => false);
         session.Measure();
         session.Record(new RtssReading(RtssStatus.Ok, 120, "Bioshock2HD.exe", 1111, Time1Ms: 1000), 1.0, 1000);
         session.Record(new RtssReading(RtssStatus.Ok, 140, "Bioshock2HD.exe", 1111, Time1Ms: 2000), 1.0, 2000);
@@ -264,7 +264,7 @@ public sealed class RtssSensorsTests
     [Fact]
     public void SwitchingToDifferentGameResetsPreviousSessionValues()
     {
-        var session = new RtssFpsSession();
+        var session = new RtssFpsSession(_ => false);
         session.Measure();
         session.Record(new RtssReading(RtssStatus.Ok, 200, "GameA.exe", 1001, Time1Ms: 1000), 1.0, 1000);
         session.Record(new RtssReading(RtssStatus.Ok, 220, "GameA.exe", 1001, Time1Ms: 2000), 1.0, 2000);
@@ -300,7 +300,7 @@ public sealed class RtssSensorsTests
     [Fact]
     public void DuplicateTime1ReadingIsNotCountedTwice()
     {
-        var session = new RtssFpsSession();
+        var session = new RtssFpsSession(_ => false);
         session.Measure();
         session.Record(new RtssReading(RtssStatus.Ok, 120, "GameA.exe", 1001, Time1Ms: 5000), 1.0, 1000);
         session.Record(new RtssReading(RtssStatus.Ok, 120, "GameA.exe", 1001, Time1Ms: 5000), 1.0, 2000);
@@ -420,7 +420,7 @@ public sealed class RtssSensorsTests
     [Fact]
     public void DeactivatingEndsActiveMeasurementAndKeepsResult()
     {
-        var session = new RtssFpsSession();
+        var session = new RtssFpsSession(_ => false);
         session.Measure();
         session.Record(new RtssReading(RtssStatus.Ok, 120, "GameA.exe", 1001, Time1Ms: 1000), 1.0, 1000);
         session.Record(new RtssReading(RtssStatus.Ok, 140, "GameA.exe", 1001, Time1Ms: 2000), 1.0, 2000);
