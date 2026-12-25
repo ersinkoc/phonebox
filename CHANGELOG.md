@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Open a feed, calendar, mail or stock on the computer from a tap**: a tapped calendar event, pushed mail header or watchlist symbol can open its page on the computer, the way the feeds widget already opens articles. The calendar's own address when its ICS carries one (a Google Calendar search for the title otherwise), the mail's web search link from the pushed headers, and Yahoo Finance for a watchlist symbol; the agent only ever opens an address it derived or stored itself, and the mail one answers only to the paired phone's key.
+- **Stock quotes from Yahoo Finance as a setting**: Settings › General › Stocks gains *Quote source* (Auto, Yahoo, Tencent; Auto by default): Yahoo Finance quotes for the codes Yahoo covers (US, KR, TW, HK), Tencent and TWSE kept for the A-share markets and as a per-code fallback.
+- **The panel's phone-gated widgets work on iPhone**: the iOS shell now builds the bridge the panel expects (`window.Android`) for the methods iOS can offer (clipboard write, torch, haptics, keep-awake, battery, motion, …), and the panel view reaches the screen edges on notched iPhones. Methods with no iOS equivalent stay absent, and the panel degrades as it does elsewhere.
+
 ## 0.13.0 — 2026-12-23
 
 - **StepFun quotas** ([#2237](https://github.com/ersinkoc/phonebox/issues/2237), [#2242](https://github.com/ersinkoc/phonebox/pull/2242), thanks @xianfanwindy): the credits of a StepFun Step Plan on the AI quotas, CodexBar, Quota ring and Clock widgets, read with an API key from Settings › General › AI quotas & CodexBar or `STEP_API_KEY`. Off by default.
