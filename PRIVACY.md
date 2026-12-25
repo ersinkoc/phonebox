@@ -248,7 +248,7 @@ Last updated: 2026-12-23 (PhoneBox 0.13.0).
   the first time. It holds `MODIFY_AUDIO_SETTINGS` (granted without a prompt) for the phone mic's "Use the Bluetooth
   headset's microphone" option (off by default): only while the phone mic records this phone and is not muted, the app
   opens a call link to the connected Bluetooth headset and switches the phone to its call audio mode, so the recording
-  comes from the headset; the audio goes nowhere new, and muting or turning the option off ends the link. It holds `REQUEST_INSTALL_PACKAGES` for one thing: when you tap the status line's update notice on a
+  comes from the headset; the audio goes nowhere new, and muting or turning the option off ends the link (within about 15 seconds while the panel is in the background, when the app asks the agent's state itself; after about a minute without an answer from the computer it ends too). A Dictation session ends when the panel goes to the background. It holds `REQUEST_INSTALL_PACKAGES` for one thing: when you tap the status line's update notice on a
   phone that is not on USB, it gets the newer app from your computer over the paired connection and hands it to
   Android's installer, which asks you to allow PhoneBox to install apps and to confirm each install. The phone itself
   contacts no other server: the agent fetches the APK from the same GitHub release as the update check (`github.com`,

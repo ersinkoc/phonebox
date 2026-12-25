@@ -98,7 +98,41 @@ class MainActivity : Activity(), SensorEventListener {
     }
     // Set first in onDestroy: dictation and stream callbacks already queued on the UI thread then skip the destroyed WebView.
     @Volatile private var destroyed = false
-    private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
+    private val dictation by lazy {
+        Dictation(this, mayListen = { resumed && !destroyed }) { script -> if (!destroyed) web.evaluateJavascript(script, null) }
+    }
+    // the headset's call link while the panel is in the background (HeadsetLinkCheck): asked off the main thread
+    private val headsetChecks = Executors.newSingleThreadExecutor()
+    private var headsetAnsweredAt = 0L
+    private val headsetCheck = object : Runnable {
+        override fun run() {
+            if (destroyed || resumed || !bluetoothMicLazy.isInitialized() || !bluetoothMic.isOn) return
+            try {
+                headsetChecks.execute {
+                    // /api/state's phoneMic.bluetooth is worked out for the asking phone only: whether it is the one
+                    // the phone mic records, with the Bluetooth option on (the page reads the same answer)
+                    val wanted: Boolean? = try {
+                        link.request("GET", "/api/state", 5_000).let { r ->
+                            r.body.use { body ->
+                                if (r.code != 200) null
+                                else JSONObject(body.readBytes().toString(Charsets.UTF_8)).optJSONObject("phoneMic").let { m ->
+                                    HeadsetLinkCheck.wanted(m?.optBoolean("bluetooth") == true,
+                                        m?.optString("state"), m?.optBoolean("muted") == true)
+                                }
+                            }
+                        }
+                    } catch (_: Exception) { null }
+                    standbyHandler.post {
+                        if (destroyed || resumed || !bluetoothMic.isOn) return@post
+                        val now = SystemClock.elapsedRealtime()
+                        if (wanted != null) headsetAnsweredAt = now
+                        if (HeadsetLinkCheck.ends(wanted, now, headsetAnsweredAt)) bluetoothMic.set(false)
+                        else standbyHandler.postDelayed(this, HeadsetLinkCheck.EVERY_MS)
+                    }
+                }
+            } catch (_: RejectedExecutionException) {}
+        }
+    }
     private val bluetoothMicLazy = lazy {
         BluetoothMic(this) { up ->
             runOnUiThread { if (!destroyed) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('pb-audio-route', { detail: { callLink: $up } }))", null) }
@@ -1238,6 +1272,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (!hasWeb) return
         resumed = true
         panelInFront = true
+        standbyHandler.removeCallbacks(headsetCheck) // the page has the link again (syncBluetoothMic)
         AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
         if (standbyMode != "off") {
             standbyHandler.removeCallbacks(standbyTick)
@@ -1301,6 +1336,12 @@ class MainActivity : Activity(), SensorEventListener {
         PhoneMediaMonitor.onChange = null
         AppBadges.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
+        // the page hears no more from the agent: the headset's call link is checked from here while it is held
+        if (bluetoothMicLazy.isInitialized() && bluetoothMic.isOn) {
+            headsetAnsweredAt = SystemClock.elapsedRealtime()
+            standbyHandler.removeCallbacks(headsetCheck)
+            standbyHandler.postDelayed(headsetCheck, HeadsetLinkCheck.EVERY_MS)
+        }
         if (haVoiceTtsLazy.isInitialized()) haVoiceTts.stop()
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
@@ -1333,6 +1374,8 @@ class MainActivity : Activity(), SensorEventListener {
         if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.close()
         fdChecks.shutdownNow()
         dictation.cancel(0)
+        standbyHandler.removeCallbacks(headsetCheck)
+        headsetChecks.shutdownNow()
         if (bluetoothMicLazy.isInitialized()) bluetoothMic.release()
         if (haVoiceTtsLazy.isInitialized()) haVoiceTts.destroy()
         if (phoneAppsLazy.isInitialized()) phoneApps.close()
@@ -2182,7 +2225,7 @@ class MainActivity : Activity(), SensorEventListener {
          */
         @JavascriptInterface
         fun listen(key: String, lang: String, offline: Boolean): Int =
-            if (!ok(key)) 0 else dictation.start(lang.take(20).filter { it.isLetterOrDigit() || it == '-' }, offline)
+            if (!ok(key) || !resumed || destroyed) 0 else dictation.start(lang.take(20).filter { it.isLetterOrDigit() || it == '-' }, offline)
 
         @JavascriptInterface
         fun stopListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.stop(id) }
