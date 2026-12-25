@@ -71,6 +71,15 @@ test('a hold that asks before the finger lifts wakes the computer when it does',
   await expect.poll(() => woken.length).toBe(1);
 });
 
+test('a tap elsewhere on the panel does not let the page wake the computer', async ({ page }) => {
+  const woken = heard(page);
+  const frame = await open(page, { wake: true });
+  await offline(page); // evaluate() is such a tap: the browser counts it for the whole panel
+  await frame.evaluate(() => window.phonebox.wake());
+  await page.waitForTimeout(500);
+  expect(woken).toEqual([]);
+});
+
 test('without the option a tap sends nothing', async ({ page }) => {
   const frame = await open(page, {});
   await offline(page);
