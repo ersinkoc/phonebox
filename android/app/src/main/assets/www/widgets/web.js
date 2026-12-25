@@ -630,7 +630,7 @@ W.stocks = {
         const cell = h('div', 'sc-tile');
         cell.style.cssText = 'display:flex;flex-direction:column;min-height:0;border:1px solid var(--border,#333);border-radius:8px;overflow:hidden;background:var(--card-bg,transparent)';
         cell.classList.add('link');
-        cell.onclick = () => { haptic(); openOnPc('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); };
+        cell.onclick = () => { haptic(); if (all.length > count) { offset = (offset + 1) % all.length; lastRotate = Date.now(); renderTiles(); } };
         const head = h('div', 'sc-h');
         head.style.cssText = 'display:flex;justify-content:space-between;padding:4px 6px 0;font-size:11px;white-space:nowrap;overflow:hidden';
         const canvas = h('canvas');
