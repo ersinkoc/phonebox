@@ -203,6 +203,15 @@ public sealed class StockIntegrationTests : IDisposable
     private static string Quote(string code, string price, string? name = null, string? englishName = null)
     {
         var fields = new string[47];
+        // the real feed's first field is its own market code (1/51/62 A-share boards, 100 HK, 200 US, 352 KR);
+        // the fixture mirrors that contract so the parser takes its market from the payload, not the prefix
+        fields[0] = code.StartsWith("us") ? "200"
+            : code.StartsWith("hk") ? "100"
+            : code.StartsWith("kr") ? "352"
+            : code.StartsWith("sh") ? "1"
+            : code.StartsWith("sz") ? "51"
+            : code.StartsWith("bj") ? "62"
+            : "";
         fields[1] = name ?? code;
         fields[3] = price;
         fields[45] = "123456.78"; // market value, never a fallback share price

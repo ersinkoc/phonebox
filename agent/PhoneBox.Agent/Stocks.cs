@@ -49,6 +49,28 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
 
     private static bool IsTaiwan(string code) => code.StartsWith("tw", StringComparison.Ordinal);
 
+    /// <summary>Feed market code to the canonical grouping label. The vocabulary per source is closed and
+    /// observed from the feeds themselves (Yahoo meta.exchangeName, Tencent's first field, TWSE's ex); an
+    /// unrecognised code passes through raw rather than being silently coerced, so a new exchange forms its
+    /// own visible group instead of being mislabelled. The user's code prefix routes which feed to query;
+    /// it never decides the grouping — the feed's own payload does.</summary>
+    private static string CanonicalMarket(string feedMarket) => feedMarket switch
+    {
+        // Yahoo meta.exchangeName: NMS/NYQ (US boards), KSC (Korea), TAI (TW), HKG (HK)
+        "NMS" or "NYQ" or "NAS" or "NGM" or "NGS" => "US",
+        "KSC" or "KOS" => "KR",
+        "TAI" or "TWO" => "TW",
+        "HKG" => "HK",
+        // Tencent's first field: 1/51/62 (SH/SZ/BJ), 100 HK, 200 US, 352 KR
+        "1" or "51" or "62" => "A",
+        "100" => "HK",
+        "200" => "US",
+        "352" => "KR",
+        // TWSE item ex: tse (TWSE) / otc (TPEx)
+        "tse" or "otc" => "TW",
+        _ => feedMarket,
+    };
+
     internal static string? NormalizeCode(string? code)
     {
         var value = code?.Trim().ToLowerInvariant();
@@ -212,7 +234,11 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         var currency = meta.TryGetProperty("currency", out var cur) && cur.ValueKind == JsonValueKind.String ? cur.GetString() : null;
         var pct = ParseJsonD(meta, "regularMarketChangePercent");
         if (pct == 0 && prev > 0) pct = (price - prev) / prev * 100;
-        var market = code[..2] switch { "us" => "US", "kr" => "KR", "hk" => "HK", _ => "TW" };
+        // the market comes from the feed's own exchange field, not from the user's code prefix
+        var feedMarket = meta.TryGetProperty("exchangeName", out var ex) && ex.ValueKind == JsonValueKind.String ? ex.GetString() ?? "" : "";
+        if (feedMarket.Length == 0 && meta.TryGetProperty("fullExchangeName", out var fx) && fx.ValueKind == JsonValueKind.String)
+            feedMarket = fx.GetString() ?? "";
+        var market = CanonicalMarket(feedMarket);
         return new StockQuote(code, name, price, prev, price - prev, pct, market, "", Currency: currency);
     }
 
@@ -301,8 +327,10 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             var name = item.TryGetProperty("n", out var np) && np.ValueKind == JsonValueKind.String ? np.GetString()?.Trim() : null;
             var time = item.TryGetProperty("%", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString() ?? "" : "";
             var date = item.TryGetProperty("d", out var dp) && dp.ValueKind == JsonValueKind.String ? dp.GetString() ?? "" : "";
+            // TWSE's own exchange field says which house listed it
+            var ex = item.TryGetProperty("ex", out var xp) && xp.ValueKind == JsonValueKind.String ? xp.GetString() ?? "" : "tse";
             return new StockQuote(code, string.IsNullOrWhiteSpace(name) ? code : name, price, prev, change, pct,
-                "TW", string.IsNullOrEmpty(date) ? time : $"{date} {time}");
+                CanonicalMarket(ex.Length > 0 ? ex : "tse"), string.IsNullOrEmpty(date) ? time : $"{date} {time}");
         }
         return null;
     }
@@ -379,13 +407,15 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         return good ?? new(null, 0, "", 0, "fetch failed");
     }
 
-    /// <summary>Runs one source's minute fetch: null when it fails or answers with too few points to draw.</summary>
+    /// <summary>Runs one source's minute fetch: null when it fails or answers with no usable price, so the
+    /// dispatcher can fall through to the other source; a single valid price still serves (the widget draws
+    /// its own placeholder under two points).</summary>
     private async Task<MinuteResult?> TryMinutes(Task<MinuteResult> fetch)
     {
         try
         {
             var r = await fetch.ConfigureAwait(false);
-            return r.Points is { Count: >= 2 } ? r : null;
+            return r.Points is { Count: >= 1 } ? r : null;
         }
         catch (Exception ex)
         {
@@ -484,7 +514,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             if (price <= 0) return null;
             var change = ParseD(f[31]);
             var pct = ParseD(f[32]);
-            var market = normalized[..2] switch { "hk" => "HK", "us" => "US", "kr" => "KR", _ => "A" };
+            // Tencent's own first field is its market code (1/51/62 A-share boards, 100 HK, 200 US, 352 KR)
+            var market = CanonicalMarket(f.Length > 0 ? f[0].Trim() : "");
             var englishName = (market is "HK" or "US" or "KR") && f.Length > 46 ? f[46].Trim() : "";
             return new StockQuote(normalized, name, price, prev, change, pct, market, f[30],
                 englishName.Length > 0 ? englishName : null);
