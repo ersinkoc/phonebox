@@ -211,6 +211,11 @@ fun main() {
         step(begun, "k3", true, 200_000) == back &&
             step(PhoneMediaModel.seenAgain(begun, stale, 190_500), "k3", true, 200_000) == back &&
             PhoneMediaModel.followed(begun, stale.copy(key = "k2|artist"), 191_000).followedAtMs == 190_000L)
+    val stream = PhoneMediaModel.followed(a, stale.copy(durationMs = 0), 190_000)
+    val paused = PhoneMediaModel.seenAgain(stream, stream.copy(look = PhoneMediaModel.Look.STOPPED), 191_000)
+    check("browse: a stream that followed keeps a pause seen right after it, and has no position when the player gives none",
+        step(PhoneMediaModel.seenAgain(paused, stream, 194_000), "k3", true, 195_000) == back &&
+            step(PhoneMediaModel.followed(a, stale.copy(positionMs = -1), 190_000), "k3", true, 250_000) == follow)
     check("browse: without a length (a stream) only a pause or stop on the way makes a change a pick",
         step(a.copy(durationMs = 0), "k2", true, 70_000) == follow &&
             step(a.copy(positionMs = -1), "k2", true, 70_000) == follow &&
