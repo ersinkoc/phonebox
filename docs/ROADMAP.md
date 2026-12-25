@@ -264,8 +264,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   rather than hard-coded, read only while the Device batteries widget is shown; low battery through the existing
   rule; a PRIVACY.md row and tests with recorded replies.
 
-- **Smart Stack: Now playing while something plays** ([#1491](https://github.com/ersinkoc/phonebox/issues/1491), [#1490](https://github.com/ersinkoc/phonebox/issues/1490)): a Custom HTML card can
-  already ask to be shown; next, a Now playing card could do the same while media plays, behind the same per-card switch.
 - **Spectrum bars on macOS 14.2+** ([#1489](https://github.com/ersinkoc/phonebox/issues/1489)): review an opt-in Core Audio
   process tap that runs only while Spectrum bars need it. Keep raw audio in memory, document the system permission and
   helper packaging, and check startup and shutdown on a Mac. Reuse the existing spectrum display.
