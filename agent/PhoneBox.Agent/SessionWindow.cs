@@ -34,8 +34,17 @@ internal static class SessionWindow
     }
 
     private static Window? Pick(List<Window> windows, string project) => windows.Count == 0 ? null
-        : project.Length > 0 && windows.FindIndex(w => w.Title.Contains(project, StringComparison.OrdinalIgnoreCase)) is >= 0 and var named ? windows[named]
+        : project.Length > 0 && windows.FindIndex(w => Names(w.Title, project)) is >= 0 and var named ? windows[named]
         : windows[0];
+
+    /// <summary>The project as a word of its own: "ui" is not in "guide.md".</summary>
+    private static bool Names(string title, string project)
+    {
+        for (var at = 0; (at = title.IndexOf(project, at, StringComparison.OrdinalIgnoreCase)) >= 0; at++)
+            if ((at == 0 || !char.IsLetterOrDigit(title[at - 1]))
+                && (at + project.Length == title.Length || !char.IsLetterOrDigit(title[at + project.Length]))) return true;
+        return false;
+    }
 
     /// <summary>An error for the phone, or null when the window came to the front.</summary>
     internal static string? Show(AgentConfig cfg, IReadOnlyList<AgentSession> sessions, string? id, Func<int, string, bool>? bring = null)

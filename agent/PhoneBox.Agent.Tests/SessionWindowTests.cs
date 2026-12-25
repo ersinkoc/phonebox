@@ -25,6 +25,9 @@ public class SessionWindowTests
         Assert.Equal(6, Find(12, "phonebox", procs, windows)!.Value.Handle);
         Assert.Equal(5, Find(12, "gone", procs, windows)!.Value.Handle); // none names it: the front one
         Assert.Equal(5, Find(12, "", procs, windows)!.Value.Handle);
+        // a short name inside another word doesn't count
+        Assert.Equal(4, Find(12, "ui", procs, [new(3, 10, "guide.md - docs"), new(4, 10, "app.ts - ui - Visual Studio Code")])!.Value.Handle);
+        Assert.Equal(3, Find(12, "ui", procs, [new(3, 10, "guide.md - docs"), new(4, 10, "build")])!.Value.Handle);
     }
 
     [Fact]
