@@ -832,7 +832,8 @@ cells to hand over, and the stack keeps showing it.
 
 On Windows these two come from another program on the computer: **LibreHardwareMonitor** with **Options → Remote Web
 Server → Run** on, or **MSI Afterburner** while it runs, if it monitors the CPU temperature and power. LibreHardwareMonitor
-is used when both are there. Until one of them answers, a tile says that it needs one. On Linux and macOS the agent reads
+is used when both are there, also when it has no such sensor on this computer: then switch its web server off to use
+Afterburner. While there is no reading, a tile says which programs can give one. On Linux and macOS the agent reads
 what the system offers.
 
 ## CPU clock
