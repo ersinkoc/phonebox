@@ -984,6 +984,7 @@ section.
   card's size, so every phone shows it. It works over USB and over Wi-Fi with the paired phone, not from a browser panel.
   An automatic upright layout repacks from the new size; a page with its own upright layout keeps it unchanged. A card left
   off landscape is not shown, so it cannot be edited here.
+- **High contrast** (**Display**, below **E-ink screen**, off by default): with E-ink screen on and the White theme, cards and keys get thick black outlines on plain white, a pressed key turns black, tracks and dials get a black outline, charts a thicker line without the pale fill, and the approval card a solid Allow, an outlined Deny and a solid risk label, each with its own sign. Colours stay, but solid. Other themes don't change.
 - **New Year fireworks** (**Display**, on by default): at midnight on 1 January the panel plays a one-minute fireworks show over the pages, with the new year in large digits. It takes no touch, plays once a year, and stays off the night screen, AOD, e-ink and reduced motion; turn it off for a panel that is on screen in a stream or a recording.
 - **Photo frame** (in General): the Photo frame widget shows a folder on this computer, or one album of an Immich
   server: enter its address and an API key with the `album.read`, `asset.read` and `asset.view` permissions, press

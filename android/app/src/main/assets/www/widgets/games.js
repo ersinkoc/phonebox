@@ -1,4 +1,4 @@
-import { D, ago, api, degText, gpusOf, h, haptic, r1, t } from '../main.js';
+import { D, ago, api, degText, gpusOf, h, haptic, highContrast, r1, t } from '../main.js';
 import { W } from '../registry.js';
 import { gameInitials } from './steam-library.js';
 
@@ -124,8 +124,9 @@ function drawChart(cv, hist, avg, max, opts) {
     const m = a.match(/(\d+)[^\d]+(\d+)[^\d]+(\d+)/);
     return m ? `rgba(${m[1]},${m[2]},${m[3]},${numAlpha})` : a;
   };
+  const strong = highContrast();
   if (fullWidth) {
-    g.strokeStyle = 'rgba(255,255,255,0.08)';
+    g.strokeStyle = strong ? '#666' : 'rgba(255,255,255,0.08)';
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(0, hgt - padBot + 0.5);
@@ -154,13 +155,13 @@ function drawChart(cv, hist, avg, max, opts) {
       });
     }
     g.strokeStyle = accent;
-    g.lineWidth = 1.6;
+    g.lineWidth = strong ? 3 : 1.6;
     g.stroke();
     g.lineTo(xEnd, hgt - padBot);
     g.lineTo(x0, hgt - padBot);
     g.closePath();
     g.fillStyle = grad;
-    g.fill();
+    if (!strong) g.fill();
   }
   const dash = (v, color) => {
     if (v == null || !clean.length) return;

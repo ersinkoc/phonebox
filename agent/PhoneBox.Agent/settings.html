@@ -1321,6 +1321,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
         <p class="hint" style="margin:-4px 0 12px" data-i18n="s.artTint.hint">Vivid and Immersive colour the page with the cover's main colours, kept dark or light enough for the text. A page can have its own level in Page appearance; it then keeps it whatever is chosen here.</p>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.eInk"> <span data-i18n="s.display.eInk">E-ink screen</span></label>
+        <label class="check" style="display:flex;margin:0 0 12px;margin-inline-start:26px"><input type="checkbox" id="eInkContrast" data-bind="display.eInkContrast"> <span data-i18n="s.display.eInkContrast">High contrast (White theme)</span></label>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.noShadows"> <span data-i18n="s.display.noShadows">Disable shadows</span></label>
         <div class="field" style="max-width:420px">
           <label for="widgetFill"><span data-i18n="s.display.widgetFill">Widget background fill</span> <output id="widgetFillValue" for="widgetFill">100%</output></label>
@@ -2245,6 +2246,7 @@ codex</pre>
 <script src="../panel/locale-zz-checklist-streaks.js"></script>
 <script src="../panel/locale-zz-media-buttons.js"></script>
 <script src="../panel/locale-zz-clock-card.js"></script>
+<script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -9424,7 +9426,13 @@ function drawToastColorsReset() {
   $('toastColorsReset').disabled = !cfg.display?.toastBackground && !cfg.display?.toastTextColor;
 }
 
+// High contrast is part of the e-ink mode: without E-ink screen it changes nothing. Its value is kept.
+function drawEInkContrast() {
+  $('eInkContrast').disabled = !cfg.display?.eInk;
+}
+
 function bindForm() {
+  drawEInkContrast();
   drawWallpaperCrop();
   drawToastColorsReset();
   renderAppearanceSettings();
@@ -9462,6 +9470,7 @@ function bindForm() {
       if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';
       if (PERCENT_OUTPUTS[p]) $(PERCENT_OUTPUTS[p]).textContent = val + '%';
       if (type === 'hex-opt') drawToastColorsReset();
+      if (p === 'display.eInk') drawEInkContrast();
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       if (p === 'display.rotationSec') rotationPlaceholders();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
