@@ -198,6 +198,13 @@ fun main() {
     check("browse: a clock last seen buffering stands still: a pick 40 s later is a pick, not the end",
         step(a.copy(look = PhoneMediaModel.Look.BUFFERING, positionMs = 81_000, durationMs = 120_000), "k2", true, 50_000) == back &&
             step(a.copy(look = PhoneMediaModel.Look.BUFFERING, positionMs = 115_000, durationMs = 120_000), "k2", true, 50_000) == follow)
+    val next = a.copy(key = "k2", positionMs = 0, updatedAtMs = 190_000, followedAtMs = 190_000) // came by itself at t=190 s
+    check("browse: the details of a track that followed by itself, arriving in steps, are no pick",
+        step(next, "k2|artist", true, 190_400) == follow && step(next, "k2|artist", true, 193_000) == follow &&
+            step(next.copy(look = PhoneMediaModel.Look.STOPPED), "k2|artist", true, 191_000) == follow)
+    check("browse: a pick soon after that is one, also when the track was seen again meanwhile",
+        step(next, "k3", true, 193_001) == back &&
+            step(PhoneMediaModel.seenAgain(next, next.copy(followedAtMs = -1), 191_000), "k2|artist", true, 192_000) == follow)
     check("browse: without a length (a stream) only a pause or stop on the way makes a change a pick",
         step(a.copy(durationMs = 0), "k2", true, 70_000) == follow &&
             step(a.copy(positionMs = -1), "k2", true, 70_000) == follow &&

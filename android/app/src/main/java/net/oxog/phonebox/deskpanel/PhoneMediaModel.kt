@@ -163,7 +163,8 @@ object PhoneMediaModel {
     /**
      * The track a browse watch (the player opened from the album art) holds as "the one before", as last seen: its key,
      * how it was ([look]), whether it paused or stopped at any time since the watch began ([stoppedOnce], for a stream,
-     * which has no clock to go by), and where it was.
+     * which has no clock to go by), and where it was. [followedAtMs] is when it came by itself after another one
+     * (FOLLOW), or -1.
      */
     data class WatchedTrack(
         val key: String,
@@ -173,6 +174,7 @@ object PhoneMediaModel {
         val updatedAtMs: Long,
         val speed: Float,
         val durationMs: Long,
+        val followedAtMs: Long = -1,
     )
 
     /**
@@ -187,6 +189,7 @@ object PhoneMediaModel {
             stoppedOnce = old.stoppedOnce || now.look == Look.STOPPED,
             positionMs = if (keepClock) was else now.positionMs,
             updatedAtMs = if (keepClock) nowMs else now.updatedAtMs,
+            followedAtMs = old.followedAtMs,
         )
     }
 
@@ -194,6 +197,12 @@ object PhoneMediaModel {
 
     /** A crossfade starts the next track up to this long before the old one's end: that is still its natural end. */
     const val NATURAL_END_EARLY_MS = 12_000L
+
+    /** Players send a new track's details in steps (the title, then the artist or album): each is another key for this long. */
+    const val SETTLE_MS = 3_000L
+
+    /** Whether [old] followed another track by itself only just now: another key is then still the same track. */
+    fun settling(old: WatchedTrack, nowMs: Long): Boolean = old.followedAtMs >= 0 && nowMs - old.followedAtMs <= SETTLE_MS
 
     /**
      * What a browse watch does when [newKey] is what the player shows: RETURN to the panel for a track the user picked,
@@ -204,6 +213,7 @@ object PhoneMediaModel {
      */
     fun browseStep(old: WatchedTrack, newKey: String, playing: Boolean, nowMs: Long): BrowseStep = when {
         !playing || newKey.isEmpty() || newKey == old.key -> BrowseStep.WAIT
+        settling(old, nowMs) -> BrowseStep.FOLLOW
         // paused, stopped or nothing at the last look: the new track did not follow it by itself
         old.look == Look.STOPPED -> BrowseStep.RETURN
         // a stream: only a pause or stop on the way makes a change a pick
