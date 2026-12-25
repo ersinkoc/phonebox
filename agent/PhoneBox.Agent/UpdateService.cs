@@ -871,13 +871,30 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     }
 
     /// <summary>Removes *.old files left behind by the previous update, plus old downloads.</summary>
+    /// <summary>
+    /// Removes what an update put aside (AgentSwap): [file].old, [file].N.old, [file].new.old. One whose file is missing
+    /// stays: a rollback that could not put it back left it as the only good copy, to be put back by hand or by the next
+    /// update. What a copy back left halfway ([file].copy.old) always goes.
+    /// </summary>
+    internal static void RemoveOldCopies(string dir)
+    {
+        foreach (var f in Directory.EnumerateFiles(dir, "*.old", SearchOption.AllDirectories))
+        {
+            var name = f[..^".old".Length];
+            var dot = name.LastIndexOf('.');
+            if (dot > 0 && name[(dot + 1)..].All(char.IsAsciiDigit) && name.Length > dot + 1) name = name[..dot]; // a free name: .N
+            var halfCopy = name.EndsWith(".copy", StringComparison.Ordinal);
+            if (halfCopy || name.EndsWith(".new", StringComparison.Ordinal)) name = name[..name.LastIndexOf('.')];
+            if (!halfCopy && !File.Exists(name)) continue;
+            try { File.Delete(f); } catch { }
+        }
+    }
+
     private static void CleanupOldFiles()
     {
         try
         {
-            if (Directory.Exists(InstallDir))
-                foreach (var f in Directory.EnumerateFiles(InstallDir, "*.old", SearchOption.AllDirectories))
-                    try { File.Delete(f); } catch { }
+            if (Directory.Exists(InstallDir)) RemoveOldCopies(InstallDir);
             if (Directory.Exists(Downloads))
                 foreach (var f in Directory.EnumerateFileSystemEntries(Downloads).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-7)))
                     try { if (Directory.Exists(f)) Directory.Delete(f, true); else File.Delete(f); } catch { }

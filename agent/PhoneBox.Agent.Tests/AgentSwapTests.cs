@@ -209,6 +209,18 @@ public sealed class AgentSwapTests : IDisposable
     }
 
     [Fact]
+    public void TheNextStartRemovesWhatWasPutAside_ButNeverTheOnlyCopyOfAMissingFile()
+    {
+        foreach (var (name, text) in new[] { ("a.dll.old", "x"), ("a.dll.1.old", "x"), ("a.dll.new.old", "x"), ("a.dll.copy.old", "half"),
+            ("gone.dll.old", "old gone"), ("gone.dll.new.2.old", "new gone"), ("gone.dll.copy.old", "half") })
+            Write(Install, name, text);
+        UpdateService.RemoveOldCopies(Install);
+        var left = Directory.EnumerateFiles(Install, "*.old").Select(Path.GetFileName).Order().ToArray();
+        // a.dll is there: all its copies go. gone.dll is missing: its two whole copies stay, the half copy goes.
+        Assert.Equal(["gone.dll.new.2.old", "gone.dll.old"], left);
+    }
+
+    [Fact]
     public void AFreeNameAsideIsFoundPastOnesInUse()
     {
         var dst = Path.Combine(Install, "a.dll");
