@@ -3261,6 +3261,7 @@ public sealed partial class ConfigStore(string path)
         foreach (var f in c.Feeds) f.Id = RowId(f.Id, feedIds);
         c.Lyrics ??= new();
         c.Lyrics.Folder = Cap((c.Lyrics.Folder ?? "").Trim(), 1024);
+        c.Lyrics.Server = Cap((c.Lyrics.Server ?? "").Trim(), 300);
         c.Photos ??= new();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();
         c.Photos.Source = string.Equals(c.Photos.Source?.Trim(), PhotoFrameConfig.SourceImmich, StringComparison.OrdinalIgnoreCase) ? PhotoFrameConfig.SourceImmich : PhotoFrameConfig.SourceFolder;

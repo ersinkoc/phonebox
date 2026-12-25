@@ -876,6 +876,11 @@ or stands in the file (`[ar:…]`). Capitals, accents and additions such as *(20
 file goes to LRCLIB, if the widget's lookup is on. The agent only reads `.lrc` files inside that folder, up to 20,000 of them;
 the phone gets the words, never the folder's or the file's name.
 
+**Your own LRCLIB server** (same card): the `https` address of a server that answers like LRCLIB, for example one you run
+yourself where `lrclib.net` is slow. The widgets with the lookup on then ask that server, and `lrclib.net` is not asked at
+all. An address that can't be used (`http`, or with a user name) is reported there, and nothing is looked up until it is
+corrected.
+
 Songs without timed lyrics show their plain lyrics, unless you turn that off. A player that reports no position (no
 timeline in Now playing) gets the words as a page, with a note that the lines can't follow the song. Apple Music in Chrome on
 Windows reports the length of the whole listening session instead of the song's: PhoneBox notices that after about half a minute, shows
