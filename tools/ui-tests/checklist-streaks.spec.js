@@ -198,3 +198,11 @@ test('a row unticked while streaks were off does not count today once they are o
   await expect(page.locator('.cl-run')).toHaveText(['1']);
   await expect(page.locator('.cl-days .on')).toHaveCount(1);
 });
+
+test('a tick and its streak move together among rows of the same name', async ({ page }) => {
+  await open(page, { items: 'Read\nWalk\nWalk', streaks: true }, { day: 'Tue Mar 10 2026', done: [0], items: ['Walk', 'Walk', 'Read'],
+    streaks: [{ end: TODAY, run: 40, days: [TODAY - 1, TODAY] }, { end: TODAY - 1, run: 30, days: [TODAY - 1] }, null] });
+  await expect(page.locator('.cl-run')).toHaveText(['0', '30', '40']);
+  await expect(page.locator('.cl-i').nth(2)).toHaveClass(/done/);
+  await expect(page.locator('.cl-i').nth(1)).not.toHaveClass(/done/);
+});

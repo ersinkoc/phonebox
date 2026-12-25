@@ -497,12 +497,16 @@ W.checklist = {
       migrated = true;
     }
     const streaks = !!o.streaks && o.daily !== false;
-    // Each streak follows its row's text, as the ticks do, all of them in one go: rows of the same name keep their own.
-    const moveStreaks = (before, kept, after) => {
-      const out = [];
-      const to = remapRows(before, kept.map((s, i) => (s ? i : -1)).filter((i) => i >= 0), after);
-      for (const [i, j] of to) out[j] = kept[i];
-      return Array.from(after, (_, i) => out[i] || null);
+    // Ticks and streaks follow their row's text together, in one mapping: rows of the same name keep their own.
+    const moveRows = (state, after) => {
+      const before = state.items, kept = state.streaks;
+      const to = remapRows(before, before.map((_, i) => i).filter((i) => state.done.includes(i) || kept?.[i]), after);
+      state.done = state.done.filter((i) => to.has(i)).map((i) => to.get(i)).sort((x, y) => x - y);
+      if (kept) {
+        state.streaks = Array.from(after, () => null);
+        for (const [i, j] of to) if (kept[i]) state.streaks[j] = kept[i];
+      }
+      state.items = [...after];
     };
     // The ticks are row indexes, kept with the texts they were ticked against (st.items): when the list changed since
     // (edited on another phone or in Settings), they follow their texts rather than stay on the same rows. A state
@@ -510,9 +514,7 @@ W.checklist = {
     const sync = () => {
       if (!Array.isArray(st.items)) st.items = [...items];
       else if (!sameList(st.items, items)) {
-        st.done = remapTicks(st.items, st.done, items);
-        if (st.streaks) st.streaks = moveStreaks(st.items, st.streaks, items);
-        st.items = [...items];
+        moveRows(st, items);
       }
       else return false;
       return true;
@@ -615,9 +617,7 @@ W.checklist = {
       const current = Array.isArray(s.items) && sameList(s.items, after);
       // the list the editor showed may be newer than the ticks (a conflict reloaded it): first move the ticks onto it
       if (!current && Array.isArray(s.done) && Array.isArray(s.items) && !sameList(s.items, before)) {
-        s.done = remapTicks(s.items, s.done, before);
-        if (s.streaks) s.streaks = moveStreaks(s.items, s.streaks, before);
-        s.items = [...before];
+        moveRows(s, before);
       }
       if (!current && Array.isArray(s.done) && sameList(s.items, before)) {
         // this phone's own change, by its index: a removed row's tick goes, the ticks below it move up, and a renamed
