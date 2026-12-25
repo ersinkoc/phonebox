@@ -223,10 +223,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Plex playlists** ([#379](https://github.com/ersinkoc/phonebox/issues/379)), the second of the two pull requests:
   a playlist action, a playlist picker and a Plex playlists widget, on top of the Plex queue widget (#409). The token
   goes only to the Plex server, and the phone sends ids only.
-- **Three small additions** ([#644](https://github.com/ersinkoc/phonebox/issues/644)), each its own pull request: the
-  phone's battery time left or time to full; an estimated GPU power (marked "≈", on the tile only, never seen by
-  rules or history as a reading) when the card reports none; and an Automatic / Dark / Light switch on the desktop
-  settings page.
+- **Estimated GPU power** ([#644](https://github.com/ersinkoc/phonebox/issues/644)): marked "≈", on the tile only and never seen by rules or history as a reading, when
+  the card reports its load and power limit but no power.
 - **The phone as a computer camera** ([#661](https://github.com/ersinkoc/phonebox/issues/661)), Windows, off by
   default: the phone's camera over USB through the scrcpy-server the phone microphone already uses (#472), decoded
   with Windows' own H.264 decoder and delivered as an OBS source or a Windows 11 virtual camera (not by writing into
