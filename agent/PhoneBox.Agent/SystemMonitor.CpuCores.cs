@@ -16,7 +16,8 @@ public sealed partial class SystemMonitor
     /// </summary>
     private (IReadOnlyList<CpuCoreReading>? Cores, double? MaxLoad) Cores()
     {
-        if (_cpuCores is { } known && known.Any(c => c.Load is not null)) { _coreLoads.Forget(); return (known, _cpuCoreMaxLoad); }
+        // also when it gives no load: its cores can't be matched to the system's logical processors
+        if (_cpuCores is { Count: > 0 } known) { _coreLoads.Forget(); return (known, _cpuCoreMaxLoad); }
         if (config is null || !PanelReading || !CpuCoresWanted(config.Get())) { _coreLoads.Forget(); return (_cpuCores, _cpuCoreMaxLoad); }
         IReadOnlyList<CpuCoreReading>? cores;
         try { cores = _coreLoads.Next(CoreTimes(), CoreClock); }

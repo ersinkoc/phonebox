@@ -3462,6 +3462,7 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .cd-cores { display: flex; align-items: stretch; flex: 1 1 24px; min-height: 0; max-height: 45%; margin-top: 6px; }
 .cd-cores[hidden] { display: none; }
 .cd-cores > i { flex: 1 1 0; min-width: 1px; max-width: 26px; margin-inline-end: 2px; border-radius: 2px; background: rgba(255, 255, 255, .06); display: flex; align-items: flex-end; overflow: hidden; }
+.cd-cores.dense > i { min-width: 0; margin-inline-end: 0; border-radius: 0; }
 .cd-cores > i > b { width: 100%; border-radius: 2px; background: var(--c); }
 .w-cpu.cd-bars .gd-rows { flex: 1 1 60px; }
 @container gpu (max-height: 150px) { .cd-bars .gd-rows { display: none; } }

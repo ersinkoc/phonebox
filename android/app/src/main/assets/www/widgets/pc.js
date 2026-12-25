@@ -3125,6 +3125,7 @@ W.cpu = {
         const facts = [pc.cpuTemp != null ? degText(pc.cpuTemp) : null, pc.cpuPower != null ? `${Math.round(pc.cpuPower)} ${tp('W')}` : null].filter(Boolean);
         big.replaceChildren(h('b', null, pc.cpu != null ? String(Math.round(pc.cpu)) : '—'),
           h('small', 'gd-full', tp('% load')), h('small', 'gd-compact', '%'), h('span', 'cd-facts', facts.join(' · ')));
+        cores.classList.toggle('dense', loads.length > 48); // a 64-thread workstation in a narrow card: no gaps
         while (cores.children.length > loads.length) cores.lastChild.remove();
         loads.forEach((core, i) => {
           const bar = cores.children[i] || cores.appendChild(h('i', null, h('b')));

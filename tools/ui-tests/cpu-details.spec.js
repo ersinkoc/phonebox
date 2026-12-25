@@ -39,6 +39,13 @@ test('a computer that reports the load alone shows the load alone', async ({ pag
   await expect(card.locator('.cd-facts')).toHaveText('');
 });
 
+test('128 threads still fit a narrow card', async ({ page }) => {
+  await show(page, { ...FULL, cpuCores: Array.from({ length: 128 }, (_, i) => ({ number: i + 1, load: 50 })) }, { w: 3, h: 4 });
+  const row = await page.locator('.cd-cores').boundingBox(), last = await page.locator('.cd-cores > i').last().boundingBox();
+  expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width + 1);
+  expect(last.width).toBeGreaterThan(0.5);
+});
+
 test('a low tile keeps the load and the bars inside it, and a double tap opens the table', async ({ page }) => {
   await show(page, FULL, { w: 3, h: 2 });
   const card = page.locator('.w-cpu'), box = await card.boundingBox(), bars = await card.locator('.cd-cores').boundingBox();
