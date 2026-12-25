@@ -33,6 +33,17 @@ test('a tile shows the system drive\'s read speed like the network\'s, and the D
   await expect(write.locator('.t-val')).toContainText('3.2');
 });
 
+test('a disk speed stays in bytes a second when the network speed is shown in bits', async ({ page }) => {
+  await show(page, [
+    { id: 'r', type: 'stat', x: 0, y: 0, w: 3, h: 2, options: { metric: 'diskread' } },
+    { id: 'n', type: 'stat', x: 3, y: 0, w: 3, h: 2, options: { metric: 'down' } },
+  ], { networkSpeedUnit: 'bits' });
+  await report(page, [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true, readBps: 12.5e6, writeBps: 1e6 }]);
+  await expect(page.locator('.w-stat').nth(0).locator('.t-val')).toContainText('12.5');
+  await expect(page.locator('.w-stat').nth(0).locator('.t-val')).toContainText('MB/s');
+  await expect(page.locator('.w-stat').nth(1).locator('.t-val')).toContainText('bps'); // the network keeps its own unit
+});
+
 test('a drive the agent sends no speed for says so', async ({ page }) => {
   await show(page, [{ id: 'r', type: 'stat', x: 0, y: 0, w: 3, h: 2, options: { metric: 'diskread' } }]);
   await report(page, [{ name: '/', usedGb: 10, totalGb: 100, isSystem: true }]);
@@ -45,8 +56,12 @@ test('a chart draws a drive\'s read and write speed', async ({ page }) => {
   await show(page, [{ id: 'c', type: 'chart', x: 0, y: 0, w: 8, h: 3, options: { metrics: ['diskread', 'diskwrite'] } }]);
   const chart = page.locator('.w-chart');
   await expect(chart.locator('.s-label')).toHaveText('Disk read · Disk write');
-  // a history per drive and direction, as for used space
-  await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).hist['diskread:C:']?.length || 0)).toBeGreaterThan(0);
+  // a history per drive and direction, as for used space: each holds its own direction's value
+  await report(page, [{ name: 'C:', usedGb: 612, totalGb: 1000, isSystem: true, readBps: 7e6, writeBps: 3e6 }]);
+  const last = (k) => page.evaluate(async (k) => (await import('/panel/main.js')).hist[k]?.at(-1), k);
+  expect(await last('diskread:C:')).toBe(7e6);
+  expect(await last('diskwrite:C:')).toBe(3e6);
+  await expect(chart.locator('canvas')).toHaveCount(1);
 });
 
 test('a reading without a speed keeps the drive\'s speed history; it goes with the drive', async ({ page }) => {
