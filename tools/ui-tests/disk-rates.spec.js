@@ -11,6 +11,8 @@ async function show(page, widgets, display) {
       pages: [{ id: 'disks', title: 'Disks', widgets }] }));
   }, { widgets, display });
   await page.goto('/panel/');
+  // the first state frame, which report() builds on
+  await page.waitForFunction(async () => (await import('/panel/main.js')).D.state !== null);
 }
 
 const report = (page, disks) => page.evaluate(async (disks) => {
