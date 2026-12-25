@@ -888,6 +888,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .g-dial .fg, .q-dial .fg { fill: none; stroke: var(--qc, var(--q)); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .8s ease; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--qc, var(--q)) 50%, transparent)); }
 .g-val { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: min(15cqh, 22cqw); font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
 .g-val small { font-size: .5em; color: var(--muted); margin-left: 1px; }
+.g-val.g-long { font-size: min(11cqh, 16cqw); } /* "1450 RPM" stays inside the ring */
 .g-label { font-size: clamp(9px, 6cqh, 13px); letter-spacing: .12em; font-weight: 700; color: var(--q, var(--text)); white-space: nowrap; }
 .g-sub { font-size: clamp(9px, 5.4cqh, 12px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-align: center; }
 @container (max-height: 120px) { .w-gauge .g-sub { display: none; } .w-gauge .g-dial { height: 72cqh; } }
@@ -1699,6 +1700,7 @@ body.e-ink .cl-i.done .cl-run { color: var(--text); }
 .w.cam { padding: 0; overflow: hidden; background: #000; }
 .cam-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; visibility: hidden; }
 .cam-img.on { visibility: visible; }
+.cam-frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 4px solid var(--warn); border-radius: inherit; pointer-events: none; }
 /* Tap to enlarge (#1628): one camera over the whole page, under the night screen and the permission prompt */
 .w.cam.cam-tap { cursor: zoom-in; }
 .cam-big { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: #000; cursor: zoom-out; overflow: hidden; }
