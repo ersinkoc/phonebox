@@ -33,7 +33,9 @@
   }
   buttons.forEach(b => b.addEventListener('click', () => select(b.dataset.mode)));
   let last = '';
+  let started = false;
   const observer = new MutationObserver(() => {
+    if (!started && dots().length) { started = true; select(initial, false); }
     const active = document.querySelector('#dots .dot.on, #dots .dot[aria-current="page"]');
     if (active) last = titleOf(active);
   });
@@ -43,7 +45,7 @@
     const saved = localStorage.getItem(KEY);
     if (saved && Object.prototype.hasOwnProperty.call(MODES, saved)) initial = saved;
   } catch (_) {}
-  const start = () => { if (dots().length) select(initial, false); };
+  const start = () => { if (dots().length) { started = true; select(initial, false); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 500), { once: true });
   else setTimeout(start, 500);
   window.addEventListener('pb-layout-ready', () => {
