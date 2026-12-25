@@ -139,8 +139,10 @@ class MainActivity : Activity(), SensorEventListener {
                         if (answer != null) headsetAnsweredAt = now
                         when (HeadsetLinkCheck.decide(answer, now, headsetAnsweredAt)) {
                             HeadsetLinkCheck.Verdict.KEEP -> {
-                                // after an unmute (or with no answer yet) the link that was closed for the mute opens again
-                                if (answer != null && !bluetoothMic.isOn) bluetoothMic.set(true)
+                                // after an unmute the link closed for the mute opens again, and one the headset dropped
+                                // (switched off and on) is opened again too: set(true) checks the link itself, as the page's
+                                // 10 s refresh does
+                                if (answer != null) bluetoothMic.set(true)
                                 standbyHandler.postDelayed(this, HeadsetLinkCheck.EVERY_MS)
                             }
                             HeadsetLinkCheck.Verdict.CLOSE_AND_ASK -> {
