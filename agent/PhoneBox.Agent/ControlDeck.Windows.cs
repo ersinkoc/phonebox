@@ -186,7 +186,11 @@ internal sealed partial class WindowsDeckNative
     /// </summary>
     internal static bool Focus(string process)
     {
-        var handle = Window(process); if (handle == 0) return false;
+        var handle = Window(process);
+        return handle != 0 && FocusWindow(handle);
+    }
+    internal static bool FocusWindow(nint handle)
+    {
         ShowWindow(handle, IsIconic(handle) ? 9 : 5); // SW_RESTORE when minimized, otherwise SW_SHOW
         if (SetForegroundWindow(handle) && Activated(handle)) return true;
         // Windows keeps a background process (the agent) from taking the foreground unless it received the last input.

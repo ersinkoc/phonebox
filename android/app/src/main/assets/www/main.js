@@ -975,6 +975,16 @@ function finishToastSeconds() {
 // "How long the finished message stays", the others keep the toast's own 2.6 s); every other toast stays a toast.
 // an enlarged camera (the computer's desktop, its keyboard maybe in use) keeps the banner under it, as before
 const finishCard = () => cfg.display?.finishStyle === 'card' && !document.querySelector('.cam-big');
+/** What a tap on a session's message does: bring its window to the front on the computer, when that is on and the agent knows
+ * the session's process (#1164). Null otherwise: the tap closes the message as before. */
+function sessionTap(s) {
+  if (cfg.display?.sessionTap !== true || !(s.pid > 0)) return null;
+  return () => {
+    haptic();
+    api('/work/show?id=' + encodeURIComponent(s.id), 'POST', 5000)
+      .then(() => toast(t('panel.windowShown'), 'ok'), () => toast(t('panel.windowNotFound'), 'warn'));
+  };
+}
 function sessionCard(s, kind, state, detail, say, seconds = 2.6) {
   const now = wallNow();
   showFinishCard({
@@ -986,6 +996,7 @@ function sessionCard(s, kind, state, detail, say, seconds = 2.6) {
     detail,
     say,
     seconds,
+    onTap: sessionTap(s),
   });
 }
 
@@ -2526,7 +2537,7 @@ export function notifyTransitions(sessions, changes = null) {
       if (cfg.display?.finishToast !== false) {
         const done = t('panel.sessionFinished', { name: s.name });
         if (finishCard()) sessionCard(s, 'ok', t('panel.card.finished'), '', done, finishToastSeconds());
-        else toast(done, 'ok', '', finishToastSeconds());
+        else toast(done, 'ok', '', finishToastSeconds(), sessionTap(s));
       }
       finished++;
     } else if (workLoaded && before && before !== s.status) {
@@ -2534,7 +2545,7 @@ export function notifyTransitions(sessions, changes = null) {
         buzz('0,90,90,90,90,160');
         const what = s.waitingFor || t('panel.needsInput');
         if (finishCard()) sessionCard(s, 'wait', t('panel.card.needsInput'), s.waitingFor || '', s.name + ': ' + what);
-        else toast(what, 'err', s.name);
+        else toast(what, 'err', s.name, sessionTap(s) ? 6 : 2.6, sessionTap(s));
       }
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
       // reads as a failure (the error buzz and toast, shown like a waiting prompt even with the
@@ -2562,7 +2573,7 @@ export function notifyTransitions(sessions, changes = null) {
           const files = (c?.names || []).filter((f) => f && f.name);
           // the card shows the change line under the state; the list of files stays with the banner's tap
           if (finishCard()) sessionCard(s, 'ok', t('panel.card.finished'), detail, line, finishToastSeconds());
-          else toast(line, 'ok', '', finishToastSeconds(), files.length ? () => toastChanges(line, files, c.files) : null);
+          else toast(line, 'ok', '', finishToastSeconds(), files.length ? () => toastChanges(line, files, c.files) : sessionTap(s));
         }
         finished++;
       }
