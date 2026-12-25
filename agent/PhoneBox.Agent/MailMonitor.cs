@@ -257,6 +257,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 await client.AuthenticateAsync(a.Username!, a.Password, deadline.Token);
             }
             string? folderError = null;
+            var unread = new List<(IMailFolder Folder, string Name)>();
             foreach (var name in MailConfig.FoldersOf(a))
             {
                 try
@@ -265,15 +266,27 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                     // STATUS, not SELECT or EXAMINE: the folder is never opened, so nothing in it can be marked read
                     await folder.StatusAsync(StatusItems.Unread, deadline.Token);
                     folders.Add(new(name, folder.Unread));
-                    if (messages is not null && folder.Unread > 0)
-                    {
-                        // the senders and subjects: a failure keeps the count, and its text (which can quote a subject) goes nowhere
-                        try { messages.AddRange(await MailLatest.ReadAsync(folder, name, latest, deadline.Token)); }
-                        catch (Exception e) when (e is not OperationCanceledException) { }
-                    }
+                    if (folder.Unread > 0) unread.Add((folder, name));
                 }
                 catch (FolderNotFoundException) { folderError ??= "folder"; }
                 catch (ImapCommandException) { folderError ??= "folder"; }
+            }
+            // the counts are complete here: the senders and subjects have what is left of the time, and whatever stops them (a
+            // refusal, a lost connection, the deadline) keeps the counts; its text, which can quote a subject, goes nowhere
+            if (messages is not null && unread.Count > 0)
+            {
+                try
+                {
+                    foreach (var (folder, name) in unread)
+                        try { messages.AddRange(await MailLatest.ReadAsync(folder, name, latest, deadline.Token)); }
+                        catch (ImapCommandException) { } // this folder's alone
+                }
+                catch (Exception) when (!ct.IsCancellationRequested) { }
+                if (deadline.IsCancellationRequested || !client.IsConnected)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    return (folderError is null || folders.Count > 0, folderError, folders, Latest());
+                }
             }
             try { await client.DisconnectAsync(true, deadline.Token); } catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { }
             // a sign-out that ran into the deadline swallows the cancellation: the count took too long all the same

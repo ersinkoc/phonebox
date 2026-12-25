@@ -227,7 +227,7 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [Steam widgets](docs/STEAM.md) | Steam friends and friend activity, and the Steam Web API key |
 | [RTSS FPS source](docs/RTSS.md) | Reading live FPS from RivaTuner Statistics Server on Windows in the Games widget |
 | [Gitea](docs/GITEA.md) | Pull requests on your own Gitea server: waiting for your review, your own with their CI state, and unread notifications; read-only |
-| [Mail](docs/MAIL.md) | Unread counts of your IMAP accounts (counts only) |
+| [Mail](docs/MAIL.md) | Unread counts of your IMAP accounts and, as an option, the latest senders and subjects |
 | [Task board (Trello)](docs/TRELLO.md) | Your open Trello cards by due date, read-only |
 | [Task board (GitHub)](docs/GITHUB-TASKS.md) | The task lists of your labelled GitHub issues, to read and, if you allow it, to tick |
 | [Task board (Microsoft To Do)](docs/MICROSOFT-TODO.md) | Your Microsoft To Do tasks by due date, read-only |

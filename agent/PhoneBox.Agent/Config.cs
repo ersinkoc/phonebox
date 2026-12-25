@@ -217,7 +217,7 @@ public sealed class AgentConfig
     /// <summary>The user's own Gitea server for the Gitea widget (off by default). The address and the access token stay on this computer.</summary>
     public GiteaConfig Gitea { get; set; } = new();
 
-    /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts only.</summary>
+    /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts, and the latest senders and subjects only for a widget with that option on.</summary>
     public MailConfig Mail { get; set; } = new();
     /// <summary>The Jellyfin server of the Jellyfin widget (off by default). The phone gets titles and posters, never the address, the API key or a user's id.</summary>
     public JellyfinConfig Jellyfin { get; set; } = new();

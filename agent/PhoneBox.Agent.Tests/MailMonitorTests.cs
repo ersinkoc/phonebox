@@ -505,6 +505,19 @@ public sealed class MailMonitorTests : IDisposable
     }
 
     [Fact]
+    public async Task AConnectionLostWhileReadingHeadersKeepsEveryFoldersCount()
+    {
+        Inbox(new FakeMessage(1, false, "Ana", "ana@example.test", "Hello", Day));
+        _imap.Unseen["Archive"] = 4;
+        _imap.DropOnFetch = true;
+        var monitor = Monitor(Store(WithWidgets(true, """{"latest":true}""")));
+        var account = Normalized(new { name = "Work", host = "localhost", port = _imap.Port, username = User, password = Password, folders = "INBOX, Archive" })!;
+        var s = await monitor.CountAsync(account, CancellationToken.None, latest: 3);
+        Assert.Equal(("ok", null, 5), (s.State, s.ErrorKind, s.Unread));
+        Assert.Empty(s.Latest!);
+    }
+
+    [Fact]
     public async Task TurningTheOptionOffStopsReadingHeaders()
     {
         Inbox(new FakeMessage(1, false, "Ana", "ana@example.test", "Hello", Day));
@@ -513,13 +526,14 @@ public sealed class MailMonitorTests : IDisposable
         await monitor.StartAsync(CancellationToken.None);
         await Until(() => _imap.Commands.Count(c => Verb(c) == "UID FETCH"), n => n >= 1);
         Save(store, WithWidgets(true, """{"latest":false}"""));
-        await Until(() => monitor.Snapshot(), l => true, 300);
-        await Task.Delay(400); // the change is read and the count starts over
-        var fetches = _imap.Commands.Count(c => Verb(c) == "UID FETCH");
-        await Task.Delay(800); // several more counts at 200 ms
+        // three counts in a row that ended without reading a header after the last one that did
+        List<string> SinceLastFetch() => _imap.Commands.Select(Verb).Reverse().TakeWhile(v => v != "UID FETCH").ToList();
+        await Until(SinceLastFetch, l => l.Count(v => v == "LOGOUT") >= 4);
         await monitor.StopAsync(CancellationToken.None);
-        Assert.Equal(fetches, _imap.Commands.Count(c => Verb(c) == "UID FETCH"));
-        Assert.True(_imap.Commands.Count(c => Verb(c) == "LOGOUT") >= 3);
+        // from the newest back to the end of the last count with headers: only counts by STATUS
+        var later = SinceLastFetch();
+        Assert.True(later.Count(v => v == "STATUS") >= 3);
+        Assert.DoesNotContain("EXAMINE", later);
     }
 
     [Theory]
@@ -537,6 +551,9 @@ public sealed class MailMonitorTests : IDisposable
     public void SubjectsLoseHiddenAndControlCharactersAndAreCut()
     {
         Assert.Equal("Pay now", MailLatest.Clean("Pay\u2066 \u2067now\u2069\u200D", 200));
+        // joiners stay where a word or an emoji needs one, and only there
+        Assert.Equal("\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", MailLatest.Clean("\u0645\u06CC\u200C\u200C\u062E\u0648\u0627\u0647\u0645", 200));
+        Assert.Equal("\U0001F468\u200D\U0001F4BB hi", MailLatest.Clean("\U0001F468\u200D\U0001F4BB \u200Dh\u200Di\u200C", 200));
         Assert.Equal("a b", MailLatest.Clean("a\r\n\tb\u0007", 200));
         Assert.Equal("", MailLatest.Clean("\u200B\uFEFF", 200));
         Assert.Equal(new string('x', 200), MailLatest.Clean(new string('x', 500), MailLatest.SubjectMax));
@@ -567,6 +584,8 @@ public sealed class MailMonitorTests : IDisposable
         public readonly Dictionary<string, List<FakeMessage>> Messages = new(StringComparer.OrdinalIgnoreCase);
         /// <summary>A FETCH that ends in NO with this text, after sending its data (a server line can quote a subject).</summary>
         public string? FailFetchWith;
+        /// <summary>A FETCH that drops the connection instead of an answer.</summary>
+        public bool DropOnFetch;
         private string? _examined;
         /// <summary>Offer AUTH=PLAIN and AUTH=LOGIN once secure, as most real servers do.</summary>
         public bool Sasl;
@@ -696,6 +715,7 @@ public sealed class MailMonitorTests : IDisposable
                         }
                         case "UID" when rest.StartsWith("FETCH ", StringComparison.OrdinalIgnoreCase) && _examined is not null:
                         {
+                            if (DropOnFetch) return;
                             var fm = Regex.Match(rest, @"^FETCH (\S+) \((.*)\)$", RegexOptions.IgnoreCase);
                             var wanted = Uids(fm.Groups[1].Value);
                             var list = Messages.GetValueOrDefault(_examined) ?? [];

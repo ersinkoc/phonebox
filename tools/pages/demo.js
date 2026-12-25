@@ -1507,8 +1507,7 @@
       const c = (await config()).mail || { enabled: true, accounts: [{ name: 'Work', folders: 'INBOX, Clients' }, { name: 'Home' }] };
       const made = [[3, 1], [0], [12]];
       // the latest unread senders and subjects only for the widget asking, with its option on (as the agent checks it)
-      const cfgNow = await config();
-      const asking = (cfgNow.pages || []).find((p) => p.id === q.get('page') && p.enabled !== false)?.widgets?.find((x) => x.id === q.get('widget') && x.type === 'mail');
+      const asking = panelWidget(await config(), `${q.get('page')}/${q.get('widget')}`, 'mail');
       const showN = asking?.options?.latest === true ? Math.min(10, Math.max(1, Math.round(Number(asking.options.latestCount) || 3))) : 0;
       const listed = String(asking?.options?.accounts || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
       const madeMail = [['Ana Lima', 'Invoice 42 for December'], ['GitHub', '[phonebox] New issue: lyrics in Japanese'], ['Ravi Patel', 'Lunch on Friday?'],

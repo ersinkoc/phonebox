@@ -161,8 +161,9 @@ async function doctorMail(page, latest) {
     let inner = native;
     window.__mailAsked = [];
     Object.defineProperty(window, 'fetch', { configurable: true, set(v) { inner = v; }, get() {
+      const target = inner; // the demo keeps the first one as its way to the server
       return async (url, init) => {
-        const r = await inner(url, init);
+        const r = await target(url, init);
         if (!String(url).includes('/api/mail')) return r;
         window.__mailAsked.push(String(url));
         const body = await r.json();
@@ -203,4 +204,24 @@ test('the editor offers how many only with the option on', async ({ page }) => {
   await expect(inspector.getByText('How many to show', { exact: true })).toHaveCount(0);
   await inspector.getByRole('checkbox', { name: 'Show the latest unread senders and subjects' }).check();
   await expect(inspector.getByText('How many to show', { exact: true })).toHaveCount(1);
+});
+
+test('how long ago a message came moves on without a new count', async ({ page }) => {
+  await doctorMail(page, [{ sender: 'Ana', subject: 'Hi', folder: 'INBOX', date: Date.now() - 180_000 }]);
+  await open(page, config({ latest: true, latestCount: 1 }));
+  const when = page.locator('.w-mail .ml-msg .ml-when').first();
+  const before = await when.textContent();
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 5 * 60_000; });
+  await expect(when).not.toHaveText(before);
+});
+
+test('a card in a Smart Stack shows its own senders', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], rules: [], display: { language: 'en' }, mail: { enabled: true, accounts: [{ name: 'Work', host: 'x', username: 'u', folders: 'INBOX' }] },
+      pages: [{ id: 'one', title: 'One', enabled: true, widgets: [{ id: 's', type: 'stack', x: 0, y: 0, w: 8, h: 4, options: { widgets: [{ id: 'm', type: 'mail', options: { latest: true, latestCount: 1 } }] } }] }] }));
+  });
+  await page.goto('/panel/');
+  await expect(page.locator('.w-mail .ml-msg .ml-from').first()).toHaveText('Ana Lima');
 });

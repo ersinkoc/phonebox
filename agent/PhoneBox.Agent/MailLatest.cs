@@ -84,18 +84,23 @@ internal static partial class MailLatest
     /// <summary>
     /// A sender or subject the phone can show as it is: without control, bidirectional or zero-width characters (which could
     /// reorder or hide part of the line), spaces collapsed, cut to <paramref name="max"/> characters.
+    /// A single joiner between two characters outside ASCII stays: Persian and Indic words and joined emoji need it.
     /// </summary>
     internal static string Clean(string? text, int max)
     {
         if (string.IsNullOrEmpty(text)) return "";
         var sb = new StringBuilder(Math.Min(text.Length, max + 1));
         var space = false;
+        int prev = 0, joiner = 0; // a joiner is written only once a character it joins follows
         foreach (var r in text.EnumerateRunes())
         {
             if (Rune.IsWhiteSpace(r) || Rune.IsControl(r)) { space = sb.Length > 0; continue; }
+            if (r.Value is 0x200C or 0x200D) { joiner = !space && prev > 0x7F ? r.Value : 0; continue; }
             if (Hidden(r.Value)) continue;
             if (space) { sb.Append(' '); space = false; }
+            else if (joiner != 0 && r.Value > 0x7F) sb.Append((char)joiner);
             sb.Append(r.ToString());
+            (prev, joiner) = (r.Value, 0);
             if (sb.Length >= max) break;
         }
         var s = sb.ToString();

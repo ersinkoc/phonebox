@@ -61,7 +61,8 @@ W.mail = {
     const path = `/mail?page=${encodeURIComponent(page?.id || '')}&widget=${encodeURIComponent(w?.id || '')}`;
     const load = () => api(path, 'GET', 8000).then((r) => { data = r; failed = false; }, () => { failed = true; return false; });
     const render = () => {
-      const key = JSON.stringify([data, failed, wallShift()]);
+      // the minute counts only while messages show how long ago they came
+      const key = JSON.stringify([data, failed, wallShift(), o.latest === true ? Math.floor(Date.now() / 60_000) : 0]);
       if (key === lastKey) return;
       lastKey = key;
       const sub = title.querySelector('.w-sub');

@@ -26,11 +26,12 @@ Microsoft 365 and Outlook.com accounts need OAuth instead of a password, which i
 
 - Every 2 minutes by default (**Count every**, never less than 60 seconds), only while Mail is on and a Mail widget on an
   enabled page shows the account or an enabled rule names it, the agent connects to the server over TLS, signs in, asks
-  `STATUS folder (UNSEEN)` for each folder and signs out. One count serves every phone.
+  `STATUS folder (UNSEEN)` for each folder and signs out (with the senders option on, it reads a few headers before it
+  signs out, see below). One count serves every phone.
 - TLS is required: port 993 is TLS from the start, and with **STARTTLS** the upgrade must succeed before the password is
   sent. The server's certificate is always checked, with no way to skip the check, and so is whether it was revoked:
   see [Secure connection failed](#secure-connection-failed).
-- `STATUS` does not open the folder, so nothing in it can be marked read, and no message is fetched.
+- `STATUS` does not open the folder, so nothing in it can be marked read, and no message is fetched for a count.
 - After the server refuses the password, the account is not counted again until you change the account's settings. Other
   failures are retried after 60 seconds, then twice as long each time, up to **Count every**. Restarting the agent and
   pressing **Test** each sign in once more with the saved password, so a server that locks an account after a few
