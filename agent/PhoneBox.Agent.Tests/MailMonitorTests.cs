@@ -384,6 +384,7 @@ public sealed class MailMonitorTests : IDisposable
     [InlineData("ana@example.test", false, "true", false)] // the rule is off
     [InlineData("", true, "true", false)] // it names nobody
     [InlineData(" | ", true, "true", false)]
+    [InlineData("@", true, "true", false)] // nobody is "@"
     public void SendersAreReadOnlyForAnEnabledRuleThatNamesOne(string match, bool on, string mail, bool read)
     {
         var c = Store(WithSenderRule(match, on, mail)).Get();
@@ -395,17 +396,35 @@ public sealed class MailMonitorTests : IDisposable
     public async Task HeadersThatCannotBeReadLeaveTheSenderRuleAsItWas()
     {
         Inbox(new FakeMessage(1, false, "Ana Lima", "ana@example.test", "Hello", Day));
-        var monitor = Monitor(Store(WithSenderRule("ana@example.test")));
+        var store = Store(WithSenderRule("ana@example.test"));
+        var monitor = Monitor(store);
         await monitor.StartAsync(CancellationToken.None);
-        await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 1);
+        Assert.Equal(1, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 1));
         _imap.FailFetchWith = "not now";
-        var before = _imap.Commands.Count(c => Verb(c) == "LOGOUT");
-        await Until(() => _imap.Commands.Count(c => Verb(c) == "LOGOUT"), n => n >= before + 3);
+        async Task ThreeMore(string verb)
+        {
+            var before = _imap.Commands.Count(c => Verb(c) == verb);
+            Assert.True(await Until(() => _imap.Commands.Count(c => Verb(c) == verb), n => n >= before + 3) >= before + 3);
+        }
+        await ThreeMore("LOGOUT");
         Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        // a change of a widget, which starts the count over, does not drop it either
+        _imap.FailFetchWith = "still not now";
+        Save(store, WithSenderRule("ana@example.test").Replace("\"widgets\":[]", """
+            "widgets":[{"id":"m","type":"mail","x":0,"y":0,"w":4,"h":3,"options":{"latest":true}}]
+            """));
+        await ThreeMore("LOGOUT");
+        await ThreeMore("LOGOUT");
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        // nor does a folder that can't be counted, or an account that can't be reached
+        _imap.FailStatus = true;
+        await ThreeMore("STATUS");
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        _imap.FailStatus = false;
         // read on another device: the next count that works ends it
         _imap.FailFetchWith = null;
         Inbox(new FakeMessage(1, true, "Ana Lima", "ana@example.test", "Hello", Day));
-        await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 0);
+        Assert.Equal(0, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 0));
         await monitor.StopAsync(CancellationToken.None);
     }
 
@@ -646,6 +665,8 @@ public sealed class MailMonitorTests : IDisposable
         public readonly Dictionary<string, List<FakeMessage>> Messages = new(StringComparer.OrdinalIgnoreCase);
         /// <summary>A FETCH that ends in NO with this text, after sending its data (a server line can quote a subject).</summary>
         public string? FailFetchWith;
+        /// <summary>Every STATUS ends in NO.</summary>
+        public volatile bool FailStatus;
         /// <summary>A FETCH that drops the connection instead of an answer.</summary>
         public bool DropOnFetch;
         private string? _examined;
@@ -753,7 +774,7 @@ public sealed class MailMonitorTests : IDisposable
                             break;
                         case "STATUS":
                             var folder = rest.Split(' ')[0].Trim('"');
-                            await writer.WriteAsync(Unseen.TryGetValue(folder, out var n)
+                            await writer.WriteAsync(!FailStatus & Unseen.TryGetValue(folder, out var n)
                                 ? $"* STATUS {folder} (UNSEEN {n})\r\n{tag} OK status done\r\n" : $"{tag} NO no such folder\r\n");
                             break;
                         case "EXAMINE":

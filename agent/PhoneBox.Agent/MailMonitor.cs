@@ -101,20 +101,21 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
 
     /// <summary>
     /// How many of the unread messages read (the newest <see cref="MailLatest.RuleCount"/> of each account) are from one of
-    /// <paramref name="senders"/> (<see cref="MailLatest.From"/>), for the "unread mail from" rule. None for no senders.
+    /// <paramref name="senders"/> (<see cref="MailLatest.From"/>), for the "unread mail from" rule. None for no senders. While an
+    /// account can't be counted, its last reading stands: a rule must not end and start again over a short failure.
     /// </summary>
     public int UnreadFrom(IReadOnlyCollection<string> senders)
     {
         if (senders.Count == 0) return 0;
         var cfg = config.Get().Mail;
         if (!cfg.Enabled) return 0;
-        return cfg.Accounts.Sum(a => _links.GetValueOrDefault(a.Name!) is { Senders: true, Last.State: Ok } link && link.Signature == Signature(a, cfg)
+        return cfg.Accounts.Sum(a => _links.GetValueOrDefault(a.Name!) is { Senders: true } link && link.Signature == Signature(a, cfg)
             ? link.Headers.Count(m => senders.Any(s => MailLatest.From(m, s))) : 0);
     }
 
     /// <summary>Whether an enabled "unread mail from" rule names a sender: only then are senders read for the rules.</summary>
     internal static bool SendersWanted(AgentConfig c) =>
-        c.Rules.Where(r => r.Enabled).SelectMany(r => r.Leaves()).Any(l => l.When == FromTrigger && Split(l.Match, '|').Length > 0);
+        c.Rules.Where(r => r.Enabled).SelectMany(r => r.Leaves()).Any(l => l.When == FromTrigger && Split(l.Match, '|').Any(s => s != "@"));
 
     /// <summary>
     /// The accounts in use: those a Mail widget on an enabled page (or in an enabled Smart Stack) lists, every one for a widget
@@ -157,6 +158,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 var latest = cfg.Enabled ? MailLatest.Wanted(all) : [];
                 var senders = cfg.Enabled && SendersWanted(all);
                 var finished = new List<Task>();
+                var kept = new Dictionary<string, IReadOnlyList<MailHeader>>(StringComparer.OrdinalIgnoreCase); // for the rules, over a change of a widget
                 // a change of how many latest messages are read starts over too: turned on, they are read at once, and
                 // turned off, they are no longer read (nor kept)
                 foreach (var (name, link) in _links)
@@ -164,6 +166,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                     {
                         link.Cancel();
                         _links.TryRemove(name, out _);
+                        if (senders && a is not null && Signature(a, cfg) == link.Signature) kept[name] = link.Headers;
                         if (link.Work is { } work) finished.Add(work);
                     }
                 // a settings edit replaces a count only once the old one has stopped: never two sessions for one account
@@ -176,7 +179,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 foreach (var (name, a) in wanted)
                 {
                     if (_links.ContainsKey(name)) continue;
-                    var link = new Link { Signature = Signature(a, cfg), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Latest = latest.GetValueOrDefault(name), Senders = senders };
+                    var link = new Link { Signature = Signature(a, cfg), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Latest = latest.GetValueOrDefault(name), Senders = senders, Headers = kept.GetValueOrDefault(name) ?? [] };
                     _links[name] = link;
                     if (_refused.TryGetValue(name, out var refusal) && refusal.Signature == link.Signature)
                     {
@@ -210,13 +213,15 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
         while (!ct.IsCancellationRequested)
         {
             MailAccountStatus status;
-            IReadOnlyList<MailHeader>? headers;
-            try { (status, headers) = await ReadAsync(a, ct, link.Latest, link.Senders); }
+            List<MailHeader>? headers;
+            HashSet<string> unread;
+            try { (status, headers, unread) = await ReadAsync(a, ct, link.Latest, link.Senders); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             if (link.Last?.ErrorKind != status.ErrorKind || link.Last?.State != status.State)
                 log.LogInformation("mail {Name}: {State} {Kind}", a.Name, status.State, status.ErrorKind ?? ""); // never the server or the user
-            // headers that could not all be read leave the ones before: a rule must not end and start again over a slow server
-            if (headers is not null) link.Headers = headers;
+            // what could not be read this time stands as it was, folder by folder; a refused password ends it
+            if (headers is not null) link.Headers = [.. headers, .. link.Headers.Where(m => unread.Contains(m.Message.Folder))];
+            else if (status.ErrorKind == "auth") link.Headers = [];
             link.Last = status;
             // a refused password is not tried again until the settings change: a server may lock an account that keeps trying
             if (status.ErrorKind == "auth") { _refused[a.Name!] = (link.Signature, status); return; }
@@ -236,14 +241,14 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
     internal async Task<MailAccountStatus> CountAsync(MailAccount a, CancellationToken ct, int latest = 0) =>
         (await ReadAsync(a, ct, latest, senders: false)).Status;
 
-    /// <summary>One count, with the headers the "unread mail from" rules look at when <paramref name="senders"/> is set: null
-    /// when they were not read, or not in every folder.</summary>
-    internal async Task<(MailAccountStatus Status, IReadOnlyList<MailHeader>? Headers)> ReadAsync(MailAccount a, CancellationToken ct, int latest, bool senders)
+    /// <summary>One count, with the headers the "unread mail from" rules look at when <paramref name="senders"/> is set (null
+    /// when the count failed), and the folders whose headers could not be read.</summary>
+    internal async Task<(MailAccountStatus Status, List<MailHeader>? Headers, HashSet<string> Missing)> ReadAsync(MailAccount a, CancellationToken ct, int latest, bool senders)
     {
-        var (ok, kind, folders, read, complete) = await CountFoldersAsync(a, CertificateCheck, ct, senders ? Math.Max(latest, MailLatest.RuleCount) : latest);
+        var (ok, kind, folders, read, missing) = await CountFoldersAsync(a, CertificateCheck, ct, senders ? Math.Max(latest, MailLatest.RuleCount) : latest);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var shown = latest > 0 ? read?.Take(latest).Select(m => m.Message).ToList() : null;
-        return (new(a.Name!, ok ? Ok : Error, kind, folders.Sum(f => f.Unread), folders, now, shown), senders && ok && complete ? read : null);
+        return (new(a.Name!, ok ? Ok : Error, kind, folders.Sum(f => f.Unread), folders, now, shown), senders && ok ? read : null, missing);
     }
 
     /// <summary>
@@ -261,7 +266,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
         return list.All(f => (f & ~unknown) == X509ChainStatusFlags.NoError) && list.Any(f => (f & unknown) != 0);
     }
 
-    private static async Task<(bool Ok, string? Kind, List<MailFolderCount> Folders, List<MailHeader>? Latest, bool Complete)> CountFoldersAsync(MailAccount a,
+    private static async Task<(bool Ok, string? Kind, List<MailFolderCount> Folders, List<MailHeader>? Latest, HashSet<string> Missing)> CountFoldersAsync(MailAccount a,
         RemoteCertificateValidationCallback? check, CancellationToken ct, int latest = 0)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -271,11 +276,11 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
         else if (OperatingSystem.IsMacOS()) client.ServerCertificateValidationCallback = (_, _, chain, errors) => RevocationOnlyUnknown(errors, chain?.ChainStatus.Select(st => st.Status));
         var folders = new List<MailFolderCount>();
         var messages = latest > 0 ? new List<MailHeader>() : null;
-        var complete = true; // whether the headers of every folder with unread mail were read
+        var missing = new HashSet<string>(MailConfig.FoldersOf(a), StringComparer.OrdinalIgnoreCase); // folders whose headers were not read
         List<MailHeader>? Latest() => messages is null ? null : MailLatest.Newest(messages, latest);
         try
         {
-            if (string.IsNullOrEmpty(a.Password)) return (false, "auth", folders, null, false);
+            if (string.IsNullOrEmpty(a.Password)) return (false, "auth", folders, null, missing);
             // TLS from the start, or STARTTLS that must succeed: never a plain connection
             await client.ConnectAsync(a.Host!, a.Port, a.StartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect, deadline.Token);
             // one sign-in attempt: given a user name and a password, MailKit tries each SASL mechanism the server offers and
@@ -297,9 +302,9 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                     // STATUS, not SELECT or EXAMINE: the folder is never opened, so nothing in it can be marked read
                     await folder.StatusAsync(StatusItems.Unread, deadline.Token);
                     folders.Add(new(name, folder.Unread));
-                    if (folder.Unread > 0) unread.Add((folder, name));
+                    if (folder.Unread > 0) unread.Add((folder, name)); else missing.Remove(name);
                 }
-                catch (FolderNotFoundException) { folderError ??= "folder"; }
+                catch (FolderNotFoundException) { folderError ??= "folder"; missing.Remove(name); } // it has no mail to wait for
                 catch (ImapCommandException) { folderError ??= "folder"; }
             }
             // the counts are complete here: the senders and subjects have what is left of the time, and whatever stops them (a
@@ -309,25 +314,25 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 try
                 {
                     foreach (var (folder, name) in unread)
-                        try { messages.AddRange(await MailLatest.ReadAsync(folder, name, latest, deadline.Token)); }
-                        catch (ImapCommandException) { complete = false; } // this folder's alone
+                        try { messages.AddRange(await MailLatest.ReadAsync(folder, name, latest, deadline.Token)); missing.Remove(name); }
+                        catch (ImapCommandException) { } // this folder's alone
                 }
-                catch (Exception) when (!ct.IsCancellationRequested) { complete = false; }
+                catch (Exception) when (!ct.IsCancellationRequested) { }
                 if (deadline.IsCancellationRequested || !client.IsConnected)
                 {
                     ct.ThrowIfCancellationRequested();
-                    return (folderError is null || folders.Count > 0, folderError, folders, Latest(), complete);
+                    return (folderError is null || folders.Count > 0, folderError, folders, Latest(), missing);
                 }
             }
             try { await client.DisconnectAsync(true, deadline.Token); } catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { }
             // a sign-out that ran into the deadline swallows the cancellation: the count took too long all the same
             ct.ThrowIfCancellationRequested();
-            if (deadline.IsCancellationRequested) return (false, "timeout", folders, null, false);
-            return folderError is null ? (true, null, folders, Latest(), complete) : (folders.Count > 0, folderError, folders, Latest(), complete);
+            if (deadline.IsCancellationRequested) return (false, "timeout", folders, null, missing);
+            return folderError is null ? (true, null, folders, Latest(), missing) : (folders.Count > 0, folderError, folders, Latest(), missing);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return (false, deadline.IsCancellationRequested ? "timeout" : ErrorKind(e), folders, null, false);
+            return (false, deadline.IsCancellationRequested ? "timeout" : ErrorKind(e), folders, null, missing);
         }
     }
 

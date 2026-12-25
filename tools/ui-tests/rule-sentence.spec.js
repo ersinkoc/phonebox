@@ -215,5 +215,6 @@ test('a rule for unread mail from a sender says who, and saves the senders as ty
   await card.getByPlaceholder(/^senders/).fill('ana@example.com|@example.org');
   await expect(sentence(card)).toContainText('there is unread mail from a sender');
   await expect(sentence(card)).toContainText('ana@example.com');
-  expect(await page.evaluate(() => { const r = cfg.rules[0]; return [r.when, r.match]; })).toEqual(['mail-from', 'ana@example.com|@example.org']);
+  await page.locator('#save').click();
+  await expect.poll(async () => { const r = await savedRule(page); return [r.when, r.match]; }).toEqual(['mail-from', 'ana@example.com|@example.org']);
 });

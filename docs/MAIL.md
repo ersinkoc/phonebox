@@ -25,7 +25,7 @@ Microsoft 365 and Outlook.com accounts need OAuth instead of a password, which i
 ## What it does, and what reaches the phone
 
 - Every 2 minutes by default (**Count every**, never less than 60 seconds), only while Mail is on and a Mail widget on an
-  enabled page shows the account or an enabled rule names it, the agent connects to the server over TLS, signs in, asks
+  enabled page shows the account or an enabled rule uses it (one for a sender uses every account), the agent connects to the server over TLS, signs in, asks
   `STATUS folder (UNSEEN)` for each folder and signs out (with the senders option on, it reads a few headers before it
   signs out, see below). One count serves every phone.
 - TLS is required: port 993 is TLS from the start, and with **STARTTLS** the upgrade must succeed before the password is
