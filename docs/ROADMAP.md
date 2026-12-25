@@ -93,7 +93,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   canvas; (6) undo and redo for the layout. Five open questions for the owner are at the end of the document.
 
 - **DeepSeek Harness on the phone** ([#1685](https://github.com/ersinkoc/phonebox/issues/1685)): the approval bridge ([#1896](https://github.com/ersinkoc/phonebox/pull/1896)) and the sessions ([#2309](https://github.com/ersinkoc/phonebox/pull/2309)) are in. Next: the conversation view (its own decision, opt-in), with three leftovers: a row without a title should show the project and four characters, title and model from the first frames of a log over 8 MB, and `DshZstd.ReadLast` has no caller. Everything off by default with its own switches.
-- **Sub pages from a shortcut key** ([#1668](https://github.com/ersinkoc/phonebox/issues/1668), [#1687](https://github.com/ersinkoc/phonebox/pull/1687)): step 1 (a page that opens only from a key, with Back) is in review; the ready-made sub pages (Browser, VS Code, Files, Terminal, Music, Discord, AI coding, Meeting deck) come later, one or two per pull request, using only existing widgets and keys.
+- **Ready-made sub pages for shortcut keys** ([#1668](https://github.com/ersinkoc/phonebox/issues/1668)): a key can already open a sub page ([#1687](https://github.com/ersinkoc/phonebox/pull/1687)). Browser, VS Code, Files, Terminal, Music, Discord, AI coding and Meeting deck come one or two per pull request, using only existing widgets and keys.
 - **WorkBuddy session history and per-task usage** ([#1691](https://github.com/ersinkoc/phonebox/pull/1691) to [#1696](https://github.com/ersinkoc/phonebox/pull/1696)): the read-only `workbuddy.db` base, `GET /api/work/history`, the history fold-out in the sessions widget, status and heartbeat changes and per-task usage. Changes were requested on all but the heartbeat one; the status semantics ("not recorded as ended" versus "running now") are settled together with the history endpoint first.
 - **AI quotas: active hours for the pace** ([#2365](https://github.com/ersinkoc/phonebox/issues/2365), accepted 2026-12-24, claimed by its reporter @Uguls): one optional schedule (weekdays, start and end) that the pace marker and the forecast of weekly and monthly limits count instead of nights and weekends. Off by default.
 - **Choosing the phone, made clearer** ([#951](https://github.com/ersinkoc/phonebox/issues/951)): what is left is a
@@ -139,18 +139,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   MiniMax Code sessions ([#1522](https://github.com/ersinkoc/phonebox/issues/1522) [#1523](https://github.com/ersinkoc/phonebox/pull/1523)) and the MiniMax Token Plan ([#1518](https://github.com/ersinkoc/phonebox/issues/1518) [#1519](https://github.com/ersinkoc/phonebox/pull/1519)); the Z.ai coding plan
   ([#1516](https://github.com/ersinkoc/phonebox/issues/1516)) has landed. Read-only, keys write-only and never on the phone, and a session title only where the tool
   wrote one (no first-prompt fallback). They touch the same lists, so they merge one at a time.
-- **Spotify browser widget** ([#1283](https://github.com/ersinkoc/phonebox/issues/1283)): first a fix for an idle
-  Spotify reading as disconnected and for `play-queued` losing the playlist context on a slow start; then playlists,
-  their tracks and Liked songs in their own widget. The new read scopes are asked only when that widget is used, reads
-  are paged and capped, play takes only URIs the agent handed out, and search comes later.
 - **Lyrics translation through a LibreTranslate server you configure** ([#1206](https://github.com/ersinkoc/phonebox/issues/1206)):
   the Synced lyrics widget translates the current song on a tap, through a LibreTranslate URL (and optional key) set
   in the agent's settings. Off while no URL is set; only the lyric lines and the target language are sent, https or
   a private address only; the key never reaches the phone. Follows #1195, which used Google's keyless web endpoint.
-- **Several Claude Code accounts** ([#538](https://github.com/ersinkoc/phonebox/issues/538)): an opt-in list of extra
-  Claude Code folders (`claude.extraCredentialDirs`, `{ label, dir }`), each with its own quota card as
-  `claude@<label>`, read-only tokens and no fallback to another account. In three pull requests: the setting and the
-  quota cards, then sessions from those folders, then the permission-prompt hook for them.
 - **Discord login through the desktop app** ([#338](https://github.com/ersinkoc/phonebox/issues/338)): Discord refuses
   `AUTHORIZE` over IPC both without `redirect_uri` (0.9.24) and with it (0.9.25); the working combination is being
   tested against a real Discord client.
@@ -272,11 +264,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
   rather than hard-coded, read only while the Device batteries widget is shown; low battery through the existing
   rule; a PRIVACY.md row and tests with recorded replies.
 
-- **Smart Stack: show a card when it needs attention** ([#1491](https://github.com/ersinkoc/phonebox/issues/1491),
-  [#1490](https://github.com/ersinkoc/phonebox/issues/1490)): start with a token-checked, frame-local Custom HTML signal
-  and an opt-in per-card setting to skip idle cards. If multiple cards request attention, use stack order. Keep manual
-  swipes and dot selection usable, and resume the previous card and rotation when attention clears. Automatic selection
-  of Now playing while media plays can follow after the shared behavior is tested.
+- **Smart Stack: Now playing while something plays** ([#1491](https://github.com/ersinkoc/phonebox/issues/1491), [#1490](https://github.com/ersinkoc/phonebox/issues/1490)): a Custom HTML card can
+  already ask to be shown; next, a Now playing card could do the same while media plays, behind the same per-card switch.
 - **Spectrum bars on macOS 14.2+** ([#1489](https://github.com/ersinkoc/phonebox/issues/1489)): review an opt-in Core Audio
   process tap that runs only while Spectrum bars need it. Keep raw audio in memory, document the system permission and
   helper packaging, and check startup and shutdown on a Mac. Reuse the existing spectrum display.
@@ -320,18 +309,12 @@ people who proposed or prototyped something are credited in the [changelog](../C
   Toronto quotes, so a second, keyless source whose terms allow this use, asked only for `tsx:` symbols on the
   watchlist, with the same 15 s cache and limits, a PRIVACY.md row, and parsing tests from a saved response.
 
-- **Mail: unread counts** ([#981](https://github.com/ersinkoc/phonebox/issues/981)): IMAP accounts set on the computer
-  (password write-only, TLS validated), folders opened read-only and nothing marked read, counts only; then latest
-  senders and subjects behind a widget option, off by default and never logged; an "unread mail from…" rule matched on
-  the computer. Read only while shown or used by a rule. OAuth providers later, if asked. The counts and an
-  account rule are in review as [#1459](https://github.com/ersinkoc/phonebox/pull/1459); senders, subjects and the "unread mail from…" rule follow.
+- **Mail: latest senders and subjects** ([#981](https://github.com/ersinkoc/phonebox/issues/981)): the counts and an account rule shipped in [#1459](https://github.com/ersinkoc/phonebox/pull/1459).
+  Next, senders and subjects behind a widget option, off by default and never logged, and an "unread mail from…" rule
+  matched on the computer. Folders stay read-only. OAuth providers later, if asked.
 - **Claude Code subagents in AI sessions** ([#928](https://github.com/ersinkoc/phonebox/issues/928)): under their
   session, from the subagent transcripts Claude Code writes next to it: type, elapsed time and state (running, just
   finished, or unknown after a long time); the task description only while session titles are shown. A widget option.
-- **Rates for currencies the ECB does not publish** ([#767](https://github.com/ersinkoc/phonebox/issues/767)): the
-  Exchange rates widget uses Frankfurter (ECB reference rates), which has had no ruble since March 2022. A second,
-  optional source, such as the Central Bank of Russia's daily rates, behind its own switch (off by default) and with
-  a PRIVACY.md row.
 - **Android screen saver (DreamService)** ([#287](https://github.com/ersinkoc/phonebox/issues/287)): show the panel as
   the phone's screen saver while it charges or docks, with the lock screen left in place. With Keep awake on, the
   agent turns the phone's screen saver off over adb, so that has to follow the new setting.
@@ -340,12 +323,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   container networking (also for a LAN outside the private address ranges, which the agent does not offer by itself:
   [#614](https://github.com/ersinkoc/phonebox/issues/614)), and persistent data. Remote access to the settings page needs its own sign-in first; until
   then an SSH tunnel to the loopback port is the safe way.
-- **Several Codex profiles** ([#633](https://github.com/ersinkoc/phonebox/issues/633)): like the Claude Code
-  accounts in #538, an opt-in list of extra Codex homes (`{ label, dir }`, each a `CODEX_HOME`), each with its own
-  quota card as `codex@<label>`, sessions marked with their profile, and the live quota lookup run with that profile's
-  `CODEX_HOME`. Paths and tokens stay on the computer, with no fallback to another profile.
-- **A larger device switcher** ([#340](https://github.com/ersinkoc/phonebox/issues/340)): bigger touch targets for the
-  computers in the all-pages overview, each with an icon (emoji or uploaded picture) and a colour set per computer.
 - **Panel standby over Wi-Fi, loose ends** ([#1690](https://github.com/ersinkoc/phonebox/issues/1690)): the comment on
   `markHostAnswer` in `MainActivity.kt` still describes the USB-only behaviour, and the guide should say in one line that
   a panel whose last answer came over USB keeps its hold until Wi-Fi answers.
@@ -375,10 +352,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Antigravity IDE quota from 2.39 on** ([#1535](https://github.com/ersinkoc/phonebox/issues/1535)): the IDE now hands its CSRF token over stdin, which PhoneBox
   won't read from another process. Waits for a supported way to read the IDE's quota; the CLI route keeps working.
 
-- **A browser as a panel client** ([#1242](https://github.com/ersinkoc/phonebox/issues/1242)): a Steam Deck, laptop
-  or tablet browser against a real agent. Needs a design first: today the app's proxy pins the agent's certificate and
-  holds the paired key out of the page's reach, and a browser has neither (a pairing step, short-lived per-browser
-  credentials, certificates on LAN or Tailscale addresses, revocation).
 - **Windows notifications on the phone** ([#975](https://github.com/ersinkoc/phonebox/issues/975)): the reverse of the
   phone bridge. Toasts from apps on an allow-list (empty by default, off by default) go to the paired phones like
   `/api/notify`, in memory only, never logged and not stored on the phone. Windows grants the notification listener to
