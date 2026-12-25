@@ -3095,8 +3095,8 @@ const hwMeter = (title, txt, pct, c) => {
 };
 const hwHeat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
 
-// The processor in detail (#1013). What the computer doesn't report is left out, never shown as 0: a bar per core and the
-// voltage need a source that reads them (LibreHardwareMonitor on Windows).
+// The processor in detail (#1013). What the computer doesn't report is left out, never shown as 0: Windows gives the
+// clock and the voltage only through LibreHardwareMonitor, macOS gives neither.
 W.cpu = {
   needs: ['state'],
   create(box) {
