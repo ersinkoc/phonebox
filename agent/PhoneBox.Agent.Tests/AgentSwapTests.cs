@@ -223,6 +223,17 @@ public sealed class AgentSwapTests : IDisposable
     }
 
     [Fact]
+    public void AMissingFileWithSeveralOldCopiesGetsNoneBack_TheyAllStay()
+    {
+        // left by earlier tries: nothing says which one the rest of the folder went back to
+        Write(Install, "gone.dll.old", "one");
+        Write(Install, "gone.dll.1.old", "two");
+        Assert.Empty(UpdateService.RemoveOldCopies(Install));
+        Assert.False(File.Exists(Path.Combine(Install, "gone.dll")));
+        Assert.Equal(2, Directory.EnumerateFiles(Install, "gone.dll*.old").Count());
+    }
+
+    [Fact]
     public void AMissingFileWhoseOldCopyCannotBeMovedKeepsItsCopies()
     {
         Write(Install, "gone.dll.old", "old gone");

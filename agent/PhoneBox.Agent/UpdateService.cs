@@ -874,7 +874,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// <summary>
     /// Tidies what an update put aside (AgentSwap): [file].old and [file].N.old (the old one), [file].new.old (the new one
     /// moved out again), [file].copy.old (a copy back cut short). A file that a rollback could not put back is missing:
-    /// its old copy is moved back into its place first, since the rest of the folder was put back to the old version too.
+    /// its old copy is moved back into its place first, since the rest of the folder was put back to the old version too
+    /// (only when there is one: of several, none is known to match).
     /// Once a file is there, all its copies go. A file that is still missing keeps them: they are its only good copies. A
     /// half copy always goes. A new file the old install never had ([file].new.old alone) is not put back, and goes.
     /// </summary>
@@ -892,10 +893,11 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
         var copies = Directory.EnumerateFiles(dir, "*.old", SearchOption.AllDirectories).Select(f => (Path: f, Of: Parse(f))).ToList();
         var restored = new List<string>();
-        foreach (var missing in copies.Where(c => c.Of.Kind == "").GroupBy(c => c.Of.File).Where(g => !File.Exists(g.Key)))
-            foreach (var old in missing.OrderBy(c => c.Path, StringComparer.Ordinal))
-                try { File.Move(old.Path, missing.Key); restored.Add(missing.Key); break; }
-                catch { } // held: the next one, or the next start
+        // Only from a single old copy: with several (left by earlier tries), nothing says which one the rest of the folder
+        // went back to, so they all stay, for the next update or a hand to sort out.
+        foreach (var missing in copies.Where(c => c.Of.Kind == "").GroupBy(c => c.Of.File).Where(g => !File.Exists(g.Key) && g.Count() == 1))
+            try { File.Move(missing.Single().Path, missing.Key); restored.Add(missing.Key); }
+            catch { } // held: the next start
         // a new file the old install never had (its .new.old, and no old copy of it) is not needed by the folder either
         var withOld = copies.Where(c => c.Of.Kind == "").Select(c => c.Of.File).ToHashSet();
         foreach (var (path, of) in copies)
