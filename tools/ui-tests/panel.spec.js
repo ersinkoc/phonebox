@@ -718,8 +718,9 @@ for (const [zone, noon] of [['America/New_York', '2026-11-09T12:00:00-05:00'], [
     await expect(page.locator('body')).not.toHaveClass(/night/);
     const planner = await page.locator('#dots i').count() - 4; // Planner is the 5th page from the end of the demo
     for (let i = 0; i < planner; i++) await page.keyboard.press('ArrowRight');
-    const heading = page.locator('.ag-day, .ag-row').filter({ hasText: /Release day|^(Today|Tomorrow)$/ });
-    await expect(page.locator('.ag-row', { hasText: 'Release day' })).toBeVisible();
+    // Next-up lists tomorrow onwards too, so scope the date-order check to the Agenda widget
+    const heading = page.locator('.w-agenda .ag-day, .w-agenda .ag-row').filter({ hasText: /Release day|^(Today|Tomorrow)$/ });
+    await expect(page.locator('.w-agenda .ag-row', { hasText: 'Release day' })).toBeVisible();
     const order = await heading.evaluateAll((els) => els.map((e) => e.textContent.trim()));
     expect(order[order.findIndex((t) => t.includes('Release day')) - 1]).toBe('Tomorrow');
     await ctx.close();
