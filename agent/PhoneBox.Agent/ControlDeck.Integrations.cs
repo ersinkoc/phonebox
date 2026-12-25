@@ -107,6 +107,10 @@ public sealed partial class ControlDeck
     internal static IReadOnlyList<int> RowPids(IEnumerable<DeckSession> row) =>
         row.Where(s => s.Pid > 0).Select(s => s.Pid).Distinct().Take(MaxRoutePids).ToList();
 
+    /// <summary>The row has more processes than are routed: the answer then says routing did not finish.</summary>
+    internal static bool RowOverCap(IEnumerable<DeckSession> row) =>
+        row.Where(s => s.Pid > 0).Select(s => s.Pid).Distinct().Count() > MaxRoutePids;
+
     private async Task<DeckResult> RouteMixerRow(IReadOnlyList<DeckSession> row, string? device, CancellationToken ct, DeckAudio audio)
     {
         var native = _native.CanRouteApplications;
@@ -122,7 +126,8 @@ public sealed partial class ControlDeck
         }
         var pids = RowPids(row);
         if (pids.Count == 0) return new(false, "The application is not playing any audio right now");
-        var ok = await SetAppDefault(path!, device, pids, ct);
+        // the processes past the cap keep their output: not a success, though the ones routed stay routed
+        var ok = await SetAppDefault(path!, device, pids, ct) && !RowOverCap(row);
         Invalidate();
         return new(ok, ok ? null : "The application routing request failed");
     }
@@ -140,14 +145,16 @@ public sealed partial class ControlDeck
     /// ones that moved stay moved.
     /// </summary>
     internal static async Task<bool> SetAppDefault(string path, string device, IReadOnlyList<int> pids, CancellationToken ct,
-        Func<ProcessStartInfo, TimeSpan, CancellationToken, Task<ToolProcess.Result>>? run = null, TimeSpan? budget = null)
+        Func<ProcessStartInfo, TimeSpan, CancellationToken, Task<ToolProcess.Result>>? run = null, TimeSpan? budget = null,
+        Func<long>? clock = null)
     {
         run ??= ToolProcess.RunAsync;
-        var deadline = Environment.TickCount64 + (long)(budget ?? RouteBudget).TotalMilliseconds;
+        clock ??= () => Environment.TickCount64;
+        var deadline = clock() + (long)(budget ?? RouteBudget).TotalMilliseconds;
         var all = true;
         foreach (var pid in pids)
         {
-            var left = deadline - Environment.TickCount64;
+            var left = deadline - clock();
             if (left <= 0) return false;
             var start = new ProcessStartInfo(path);
             foreach (var arg in new[] { "/SetAppDefault", device, "all", pid.ToString(CultureInfo.InvariantCulture) }) start.ArgumentList.Add(arg);

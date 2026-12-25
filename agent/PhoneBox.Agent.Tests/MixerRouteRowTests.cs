@@ -25,10 +25,12 @@ public sealed class MixerRouteRowTests
     }
 
     [Fact]
-    public void AtMost16ProcessesOfOneRow()
+    public void AtMost16ProcessesOfOneRow_AndARowWithMoreIsNotASuccess()
     {
         var row = Enumerable.Range(1, 30).Select(i => S($"s{i}", "Chrome", i)).ToList();
         Assert.Equal(Enumerable.Range(1, ControlDeck.MaxRoutePids), ControlDeck.RowPids(row));
+        Assert.True(ControlDeck.RowOverCap(row));
+        Assert.False(ControlDeck.RowOverCap(row.Take(ControlDeck.MaxRoutePids)));
     }
 
     [Fact]
@@ -49,17 +51,17 @@ public sealed class MixerRouteRowTests
     [Fact]
     public async Task AllTheCallsShareOneTimeBudget()
     {
+        var now = 1_000_000L; // each call takes 200 ms of a clock the test moves, not the machine's
         var timeouts = new List<TimeSpan>();
-        async Task<ToolProcess.Result> Slow(ProcessStartInfo start, TimeSpan timeout, CancellationToken ct)
+        Task<ToolProcess.Result> Slow(ProcessStartInfo start, TimeSpan timeout, CancellationToken ct)
         {
             timeouts.Add(timeout);
-            await Task.Delay(200, ct);
-            return new ToolProcess.Result(0, "", "");
+            now += 200;
+            return Task.FromResult(new ToolProcess.Result(0, "", ""));
         }
-        var ok = await ControlDeck.SetAppDefault("svv.exe", "speakers", [1, 2, 3, 4, 5, 6], CancellationToken.None, Slow, TimeSpan.FromMilliseconds(500));
+        var ok = await ControlDeck.SetAppDefault("svv.exe", "speakers", [1, 2, 3, 4, 5, 6], CancellationToken.None, Slow,
+            TimeSpan.FromMilliseconds(500), () => now);
         Assert.False(ok); // the budget ran out before every process was asked
-        Assert.InRange(timeouts.Count, 2, 4);
-        Assert.True(timeouts[0] <= TimeSpan.FromMilliseconds(500));
-        Assert.True(timeouts[^1] < timeouts[0]); // each call gets only what is left
+        Assert.Equal([500, 300, 100], timeouts.Select(t => (int)t.TotalMilliseconds)); // each call gets only what is left
     }
 }
