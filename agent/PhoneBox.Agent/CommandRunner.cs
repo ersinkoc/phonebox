@@ -10,7 +10,7 @@ public sealed record CommandResult(string Output, long At, bool Ok, bool Running
 /// Runs the PowerShell commands of "command" widgets. Commands live only in config.json on this PC; the phone
 /// asks for a widget by page and widget id and gets the cached output. A command runs at most once per its
 /// interval, and only while a phone is actually looking at it. A command still running when the agent stops is ended with
-/// it, and on Windows whatever it started too (a Job Object), so none is left behind by a quit, an update or a crash.
+/// it, and so is what that command started; a program that a finished command left running on purpose stays.
 /// </summary>
 public sealed class CommandRunner(ConfigStore cfg, ILogger<CommandRunner> log, IHostApplicationLifetime? life = null)
 {
@@ -93,7 +93,6 @@ public sealed class CommandRunner(ConfigStore cfg, ILogger<CommandRunner> log, I
                 : ["-lc", command]; // login shell: the user's PATH (docker, brew…) is available
             foreach (var a in args) psi.ArgumentList.Add(a);
             using var p = Process.Start(psi)!;
-            if (OperatingSystem.IsWindows()) JobObject.Track(p); // ends with the agent, even if the agent is killed
             var stdout = new Capture();
             var stderr = new Capture();
             var pumps = Task.WhenAll(stdout.Pump(p.StandardOutput.BaseStream), stderr.Pump(p.StandardError.BaseStream));
