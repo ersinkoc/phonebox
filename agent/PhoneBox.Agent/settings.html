@@ -8974,7 +8974,7 @@ function renderControlSettings() {
   const btn = (text, fn) => h('button',{class:'btn',type:'button',onclick:async e=>{
     const b=e.currentTarget;b.disabled=true;try{await fn();}catch(error){toast(error.message,true);}finally{b.disabled=false;}
   }},text);
-  root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')));
+  root.replaceChildren(h('h3',{},tc('Control Deck')),h('p',{class:'hint'},t('s.cd.lead')));
   // The outputs the audio widgets list. One that is hidden but not connected now stays here, to be shown again.
   const outputList=h('div',{class:'opts',id:'cdOutputs'}), outputNote=h('p',{class:'hint',role:'status',hidden:true},t('s.cd.outputsFailed'));
   const hiddenOutputs=()=>[...new Set((Array.isArray(c.hiddenOutputs)?c.hiddenOutputs:[]).filter(id=>typeof id==='string' && id))];
