@@ -105,7 +105,8 @@ test('a changed shortcut builds only the widgets that show shortcuts', async ({ 
   await page.evaluate((extra) => { window.__extra = extra; }, [
     { id: 'k', type: 'shortcuts', x: 0, y: 2, w: 2, h: 2, options: {} }, { id: 'b', type: 'button', x: 2, y: 2, w: 2, h: 2, options: { id: 'a' } },
     { id: 's', type: 'stack', x: 8, y: 2, w: 2, h: 2, options: { widgets: JSON.stringify([card('1', 'clock', {}), card('2', 'button', { id: 'a' })]) } },
-    { id: 't', type: 'stack', x: 10, y: 2, w: 2, h: 2, options: { widgets: [card('1', 'clock', {}), card('2', 'note', { text: 'x' })] } }]);
+    { id: 't', type: 'stack', x: 10, y: 2, w: 2, h: 2, options: { widgets: [card('1', 'clock', {}), card('2', 'note', { text: 'x' })] } },
+    { id: 'u', type: 'stack', x: 0, y: 4, w: 2, h: 2, options: { widgets: 'clock,button' } }]);
   await change(page, (c) => { c.pages[0].widgets.push(...window.__extra); });
   await page.evaluate(async () => {
     const m = await import('/panel/main.js');
@@ -115,7 +116,7 @@ test('a changed shortcut builds only the widgets that show shortcuts', async ({ 
     m.cfg.shortcuts = [{ id: 'a', label: 'Renamed', icon: 'A', action: 'open', target: 'x' }];
   });
   const r = await change(page, () => {});
-  expect(r.kept).toEqual(['one/c:kept', 'one/n:kept', 'one/h:kept', 'one/l:kept', 'one/k:new', 'one/b:new', 'one/s:new', 'one/t:kept', 'two/c:kept']);
+  expect(r.kept).toEqual(['one/c:kept', 'one/n:kept', 'one/h:kept', 'one/l:kept', 'one/k:new', 'one/b:new', 'one/s:new', 'one/t:kept', 'one/u:new', 'two/c:kept']);
   expect(r).toMatchObject({ samePage: true, inOrder: true, loads: 0 });
   await expect(page.locator('[data-wid="b"]')).toContainText('Renamed');
 });
