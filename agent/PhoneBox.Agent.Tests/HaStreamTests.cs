@@ -286,7 +286,8 @@ public sealed class HaStreamTests : IAsyncDisposable
         // only one read per attempt waits: the next ones are answered at once
         var timer = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 5; i++) await States(ha, "light.desk");
-        Assert.True(timer.ElapsedMilliseconds < 250, $"{timer.ElapsedMilliseconds} ms");
+        // waiting for every attempt would take five backoffs and timeouts, 1.5 s; a busy CI machine needed 347 ms without
+        Assert.True(timer.ElapsedMilliseconds < 1000, $"{timer.ElapsedMilliseconds} ms");
         for (var i = 0; i < 40 && ha.Stream.Running; i++) { await States(ha, "light.desk"); await Task.Delay(50); }
         await Until(() => !ha.Stream.Running);
         var tries = ha.Stream.Connects;
