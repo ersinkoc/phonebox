@@ -3411,7 +3411,10 @@ let grids = [];    // the grid of each page, as in `pages`
 // builds these again. A stack's cards can be written in several ways, so its text is searched for the names; a stack
 // that only mentions one is built again for nothing, which does no harm. What reads cfg.shortcuts at a tap has no place here.
 const SHORTCUT_WIDGETS = /(^|[^\w-])(shortcuts|button|steam-library)(?![\w-])/;
-const shortcutsOf = (w) => (SHORTCUT_WIDGETS.test(w.type === 'stack' ? JSON.stringify(w.options?.widgets || '') : w.type) ? JSON.stringify(cfg.shortcuts || []) : '');
+const shortcutsOf = (w) => {
+  const cards = w.type === 'stack' ? w.options?.widgets || '' : w.type;
+  return SHORTCUT_WIDGETS.test(typeof cards === 'string' ? cards : JSON.stringify(cards)) ? JSON.stringify(cfg.shortcuts || []) : '';
+};
 const widgetKey = (w, o, at, cols) => JSON.stringify([w, o, at, cols]);
 // a widget edited on the phone (Note, Checklist) writes into its own options: what it shows is not what it was built from
 const editedSince = (m) => widgetKey(m.ctx.w, m.ctx.o, m.ctx.at, m.ctx.cols) !== m.key;
