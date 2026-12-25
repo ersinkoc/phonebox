@@ -813,7 +813,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 }
 .offline-msg b { font-size: 15px; color: var(--text); font-weight: 600; }
 .offline-msg .ps-btn { margin-top: 4px; min-height: 40px; color: var(--text); }
-@container (max-height: 190px) { .offline-msg .ps-btn { display: none; } }
+@container (max-height: 200px) { .offline-msg { padding: 8px 12px; gap: 4px; } .offline-msg .ps-btn { margin-top: 0; min-height: 36px; padding: 6px 14px; } }
+@container (max-height: 160px) { .offline-msg .ps-btn { display: none; } }
 body.offline .offline-msg { display: flex; }
 body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-height: 150px) { .w-media .m-progress { display: none; } .w-media .m-skips { display: none; } .w-media .m-lyric { display: none; } }
