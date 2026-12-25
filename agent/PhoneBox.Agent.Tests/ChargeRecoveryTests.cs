@@ -25,9 +25,8 @@ public sealed class ChargeRecoveryTests
         // the agent crashed here: a new run, on the same settings folder
         var next = f.NewGuard();
         await next.StartAsync(CancellationToken.None);
-        await Until(() => f.Power("switch.a"));
+        await Until(() => f.Power("switch.a") && !f.OffNoted); // the plug is on before the guard reads Home Assistant's answer
         Assert.Equal(["off:switch.a", "on:switch.a"], f.Calls);
-        Assert.False(f.OffNoted);
         await next.StopAsync(CancellationToken.None);
         Assert.Equal(2, f.Calls.Length); // nothing more at the stop: it is on
     }
@@ -85,9 +84,81 @@ public sealed class ChargeRecoveryTests
         Assert.True(f.OffNoted);
         var next = f.NewGuard();
         await next.StartAsync(CancellationToken.None);
-        await Until(() => f.Power("switch.a"));
+        await Until(() => f.Power("switch.a") && !f.OffNoted);
         await next.StopAsync(CancellationToken.None);
-        Assert.False(f.OffNoted);
+    }
+
+    [Fact]
+    public async Task AStopWhoseOnOutlastsTheLimitReturnsInTimeAndKeepsTheNote()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        var stopping = f.NewGuard(stopLimit: TimeSpan.FromMilliseconds(500));
+        f.HoldOn = true; // Home Assistant takes its time to answer
+        var started = Environment.TickCount64;
+        await stopping.StopAsync(CancellationToken.None);
+        Assert.InRange(Environment.TickCount64 - started, 0, 3_000);
+        Assert.True(f.OffNoted); // the next start switches it on, unless the late answer says it is on
+        // the late restore still holds the gate, so nothing switches meanwhile; it lets go once the answer came
+        var gate = (SemaphoreSlim)typeof(ChargeGuard).GetField("_switchGate", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(stopping)!;
+        Assert.Equal(0, gate.CurrentCount);
+        f.ReleaseOn.TrySetResult();
+        await Until(() => gate.CurrentCount == 1);
+        Assert.False(f.OffNoted); // the answer said on: the note goes
+    }
+
+    [Fact]
+    public async Task AStartRestoreThatFailsIsAskedAgainAtTheNextCheckWhateverTheBatterySays()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        var next = f.NewGuard();
+        f.FailNextOn();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => f.Calls.Length == 2); // the start asked, and the plug said no
+        var report = typeof(ChargeGuard).GetField("_report", BindingFlags.NonPublic | BindingFlags.Static)!;
+        try
+        {
+            // a fresh reading between the levels, unplugged: nothing battery care would act on by itself
+            ChargeGuard.Report(60, plugged: false, temp: null);
+            await f.CheckOf(next);
+            Assert.True(f.Power("switch.a"));
+            Assert.False(f.OffNoted);
+            Assert.Equal(["off:switch.a", "on:switch.a", "on:switch.a"], f.Calls);
+        }
+        finally
+        {
+            report.SetValue(null, null);
+            await next.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task ANoteWhoseServerChangedIsGivenUpWithoutSendingAnything()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        await using var other = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Assert.Null(await f.Guard.Switch(f.Settings, "off"));
+        f.Configure("switch.a", enabled: true, endpoint: other.Endpoint, token: "other-only");
+        var next = f.NewGuard();
+        await next.StartAsync(CancellationToken.None);
+        await Until(() => !f.OffNoted);
+        await next.StopAsync(CancellationToken.None);
+        Assert.Equal(["off:switch.a"], f.Calls); // the old server got nothing, and no empty credential
+        Assert.Empty(other.Calls);
+    }
+
+    [Fact]
+    public async Task AFailedNoteMeansNoOff()
+    {
+        await using var f = new ChargeRecoveryFixture(gateOff: false);
+        f.Configure("switch.a", enabled: true);
+        Directory.CreateDirectory(Path.Combine(f.Dir, "config.json.charge-off.json.tmp")); // the note can't be written
+        Assert.Contains("not switched off", await f.Guard.Switch(f.Settings, "off"));
+        Assert.Empty(f.Calls);
     }
 
     [Theory]
@@ -305,6 +376,9 @@ public sealed class ChargeRecoveryFixture : IAsyncDisposable
     }
 
     public bool OffNoted => File.Exists(Path.Combine(_dir, "config.json.charge-off.json"));
+    public string Dir => _dir;
+    public volatile bool HoldOn;
+    public readonly TaskCompletionSource ReleaseOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly AudioControl _audio = new();
     public readonly TaskCompletionSource OffEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public readonly TaskCompletionSource ReleaseOff = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -345,7 +419,9 @@ public sealed class ChargeRecoveryFixture : IAsyncDisposable
         File.WriteAllText(Path.Combine(_dir, "config.json"), json);
     }
 
-    public Task Check() => ((Task)typeof(ChargeGuard).GetMethod("Check", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Guard, null)!)
+    public Task Check() => CheckOf(Guard);
+
+    public Task CheckOf(ChargeGuard guard) => ((Task)typeof(ChargeGuard).GetMethod("Check", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(guard, null)!)
         .WaitAsync(TimeSpan.FromSeconds(8));
 
     private async Task Serve()
@@ -373,6 +449,7 @@ public sealed class ChargeRecoveryFixture : IAsyncDisposable
             if (fail) Interlocked.Decrement(ref _failOn);
             if (!fail) lock (_power) _power[id] = on;
             if (!on) { OffEntered.TrySetResult(); await ReleaseOff.Task.WaitAsync(TimeSpan.FromSeconds(8)); }
+            if (on && HoldOn) { try { await ReleaseOn.Task.WaitAsync(TimeSpan.FromSeconds(8)); } catch (TimeoutException) { } }
             context.Response.StatusCode = fail || (!on && FailOffResponse) ? 500 : 200;
             context.Response.ContentType = "application/json";
             await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("[]"));
@@ -383,6 +460,7 @@ public sealed class ChargeRecoveryFixture : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         ReleaseOff.TrySetResult();
+        ReleaseOn.TrySetResult();
         _server.Close();
         await _serve.WaitAsync(TimeSpan.FromSeconds(5));
         await _pushTimer.DisposeAsync();

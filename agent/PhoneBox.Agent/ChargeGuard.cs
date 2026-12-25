@@ -71,6 +71,8 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             try { await RestoreRecordedAsync(off); }
             catch (Exception ex) { log.LogWarning("charge guard: {Msg}", ex.Message); }
             finally { _switchGate.Release(); }
+            // not on yet: each check asks again before anything else, whatever the battery level says (Check)
+            _recovering = ReadOff() is not null;
         }
         await Task.Delay(5000, ct);
         while (!ct.IsCancellationRequested)
@@ -88,6 +90,8 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
     /// <summary>How long a stop waits to switch the power back on: shutdown is not held up for longer.</summary>
     internal TimeSpan StopRestoreLimit { get; init; } = TimeSpan.FromSeconds(4);
     private string OffPath => config.Path + ".charge-off.json";
+    /// <summary>The last run left the power off and the start could not switch it on yet: battery care waits for it.</summary>
+    private bool _recovering;
 
     private OffRecord? ReadOff()
     {
@@ -95,18 +99,21 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
-    private void WriteOff(OffRecord? record)
+    /// <returns>Whether it is on disk (or gone, for null).</returns>
+    private bool WriteOff(OffRecord? record)
     {
         try
         {
-            if (record is null) { File.Delete(OffPath); return; }
+            if (record is null) { File.Delete(OffPath); return true; }
             var tmp = OffPath + ".tmp";
             AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(record)); // owner-only, like the other state files: it names the server
             File.Move(tmp, OffPath, overwrite: true);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             log.LogWarning("charge guard: could not note the power state: {Msg}", ex.Message);
+            return false;
         }
     }
 
@@ -120,16 +127,29 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
     /// </summary>
     private async Task RestoreRecordedAsync(OffRecord r)
     {
+        var cfg = config.Get();
         if (r.Method == "shortcuts")
         {
+            if (!cfg.Shortcuts.Any(s => s.Id == r.OnShortcut)) { GiveUp(r, "its 'on' shortcut was removed"); return; }
             _last = "off";
-            await SwitchCore(new ChargeConfig { Method = "shortcuts", OnShortcut = r.OnShortcut }, "on", Target(config.Get()));
+            await SwitchCore(new ChargeConfig { Method = "shortcuts", OnShortcut = r.OnShortcut }, "on", Target(cfg));
             return;
         }
-        var owner = new HaTarget(r.Entity, r.Url, null);
-        _offHa = owner;
+        // the token is the one in the settings, and so only for the server it is saved for: nothing goes to another one
+        var current = Target(cfg);
+        if (r.Url != current.Url || string.IsNullOrEmpty(current.Token)) { GiveUp(r, "its Home Assistant server is no longer the one in the settings"); return; }
         _last = "off";
-        await SwitchCore(new ChargeConfig { Method = "ha" }, "on", RecoveryTarget(owner, Target(config.Get())));
+        await SwitchCore(new ChargeConfig { Method = "ha" }, "on", new HaTarget(r.Entity, r.Url, current.Token));
+    }
+
+    /// <summary>A recorded switch the agent can no longer reach: said, and left to the user, so battery care goes on.</summary>
+    private void GiveUp(OffRecord r, string why)
+    {
+        log.LogWarning("charge guard: battery care switched off {What} and can't switch it back on: {Why}. Switch it on by hand",
+            r.Method == "shortcuts" ? $"the power with shortcut '{r.OnShortcut}' as its 'on'" : r.Entity, why);
+        WriteOff(null);
+        _last = null;
+        _lastAt = 0;
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -141,8 +161,16 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
         try
         {
             await _switchGate.WaitAsync(limit.Token);
-            try { await RestoreRecordedAsync(r).WaitAsync(limit.Token); }
-            finally { _switchGate.Release(); }
+            // on a thread of its own, so the limit holds even for a shortcut that runs a while before it returns
+            var restore = Task.Run(() => RestoreRecordedAsync(r));
+            try { await restore.WaitAsync(limit.Token); }
+            finally
+            {
+                // a restore past the limit keeps the gate until it ends: nothing else switches meanwhile, and its late
+                // answer cannot remove a newer note
+                if (restore.IsCompleted) _switchGate.Release();
+                else _ = restore.ContinueWith(_ => _switchGate.Release(), TaskScheduler.Default);
+            }
         }
         catch (OperationCanceledException) { log.LogWarning("charge guard: the power is still off; it is switched on at the next start"); }
         catch (Exception ex) { log.LogWarning("charge guard: switching the power back on at stop failed: {Msg}", ex.Message); }
@@ -219,6 +247,20 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
                 { _last = null; _lastAt = 0; }
                 return;
             }
+            // What battery care switched off and is still noted: the last run's that the start could not switch on yet, or
+            // one whose settings changed since (a shortcut, which _offHa does not track). It comes back on first, whatever
+            // the battery says, and battery care waits for it: never another switch meanwhile.
+            if (_recovering && ReadOff() is null) _recovering = false; // switched on meanwhile (a test from the settings)
+            if (ReadOff() is { } noted && (_recovering || !c.Enabled || !SameSwitch(noted, c, target)))
+            {
+                await RestoreRecordedAsync(noted);
+                if (ReadOff() is null)
+                {
+                    _recovering = false;
+                    if (!SameSwitch(noted, c, target)) { _last = null; _lastAt = 0; }
+                }
+                return;
+            }
             if (!c.Enabled) { if (_last == "off") await SwitchCore(c, "on", target); return; }
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             // A test "on" for another supply can leave _last at "on" while this one is still tracked off; the tracked
@@ -242,15 +284,31 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             var target = Target(cfg);
             if (action == "off" && _offHa is { } owner && (c.Method == "shortcuts" || !SameSupply(owner, target)))
                 if (await SwitchCore(new ChargeConfig { Method = "ha" }, "on", RecoveryTarget(owner, target)) is { } error) return error;
+            // the same for a noted switch of another supply (a shortcut, or one from the last run): back on before another off
+            if (action == "off" && ReadOff() is { } noted && !SameSwitch(noted, c, target))
+            {
+                await RestoreRecordedAsync(noted);
+                if (ReadOff() is not null) return _error ?? "the power switched off before is not back on yet";
+            }
             return await SwitchCore(c, action, target);
         }
         finally { _switchGate.Release(); }
     }
 
+    private const string NotNoted = "could not note the power state on disk, so the power is not switched off";
+
+    /// <summary>
+    /// Kept on disk before the off is sent, and until it is on again (OffRecord): a stop or a crash at any point after,
+    /// even before Home Assistant's answer, does not leave it off. Not on disk, no off.
+    /// </summary>
+    private bool NoteOff(OffRecord record) => WriteOff(record);
+
     private async Task<string?> SwitchCore(ChargeConfig c, string action, HaTarget target)
     {
         string? error;
         var submitted = false;
+        // an off asked again (the phone did not follow) while the first one's note is there: that note stays whatever happens
+        var notedBefore = action == "off" && ReadOff() is { } before && SameSwitch(before, c, target);
         if (c.Method == "shortcuts")
         {
             var id = action == "on" ? c.OnShortcut : c.OffShortcut;
@@ -260,9 +318,12 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
             submitted = shortcut is not null && wrong is null;
             error = string.IsNullOrWhiteSpace(id) ? $"no shortcut set for power {action}"
                 : wrong is not null ? $"'{wrong.Label}' acts on this computer and can't switch the phone's power; choose another shortcut"
+                : submitted && action == "off" && !NoteOff(new OffRecord("shortcuts", null, null, c.OnShortcut)) ? NotNoted
                 : Shortcuts.Run(cfg, id, log, push, audio);
+            if (error == NotNoted) submitted = false;
         }
         else if (string.IsNullOrWhiteSpace(target.Entity)) error = "no Home Assistant switch set";
+        else if (action == "off" && !NoteOff(new OffRecord("ha", target.Entity, target.Url, null))) error = NotNoted;
         else
         {
             var recovery = action == "on" && SameSupply(_offHa, target) ? _offHa : null;
@@ -276,9 +337,9 @@ public sealed class ChargeGuard(ConfigStore config, HomeAssistant ha, PushStore 
         }
         // a failed "on" leaves the plug off: keep the old state so the next pass asks again (never leave the phone unpowered)
         if (error is null || (action == "off" && submitted)) _last = action;
-        // kept on disk until it is on again (OffRecord): a stop or a crash in between does not leave it off
-        if (action == "off" && submitted)
-            WriteOff(c.Method == "shortcuts" ? new OffRecord("shortcuts", null, null, c.OnShortcut) : new OffRecord("ha", target.Entity, target.Url, null));
+        // noted before the request (NoteOff): an off that was never sent, as far as the agent can tell, takes its note back
+        if (action == "off" && !submitted && !notedBefore && error != NotNoted && ReadOff() is { } unsent && SameSwitch(unsent, c, target))
+            WriteOff(null);
         else if (action == "on" && error is null && ReadOff() is { } recorded && SameSwitch(recorded, c, target)) WriteOff(null);
         _lastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         _error = error;
