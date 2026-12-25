@@ -352,6 +352,8 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var watchdog: MainThreadWatchdog
     private var fdCheckTask: java.util.concurrent.ScheduledFuture<*>? = null
     private var watchdogTask: java.util.concurrent.ScheduledFuture<*>? = null
+    private val graphicsLock = Any()
+    @Volatile private var graphicsLog: java.lang.Process? = null // the log GraphicsLoss reads, while the panel is in front
     private var standbyPowerReceiver: BroadcastReceiver? = null
     private var standbyUsbReceiver: BroadcastReceiver? = null
     private var standbyScreenReceiver: BroadcastReceiver? = null
@@ -1293,6 +1295,82 @@ class MainActivity : Activity(), SensorEventListener {
         watchdogTask = null
     }
 
+    /**
+     * Starts the panel again when the WebView has lost the graphics chip and shows one flat colour ([GraphicsLoss]). Only while
+     * the panel is in front: Android lets only an app on screen open an activity, and a hidden panel draws nothing. From
+     * Android 8, the first one that can copy the window.
+     */
+    private fun startGraphicsWatch() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || graphicsLog != null || !hasWeb) return
+        Thread({
+            var log: java.lang.Process? = null
+            try {
+                log = ProcessBuilder(GraphicsLoss.command(android.os.Process.myPid())).redirectErrorStream(true).start()
+                val mine = log
+                val watching = synchronized(graphicsLock) {
+                    (panelInFront && graphicsLog == null).also { if (it) graphicsLog = mine }
+                }
+                if (!watching) return@Thread
+                val loss = GraphicsLoss({ SystemClock.elapsedRealtime() }, { windowIsFlat() }, { restartForGraphics(it) })
+                mine.inputStream.bufferedReader().useLines { lines -> lines.forEach { loss.line(it) } }
+            } catch (_: Throwable) {
+                // no logcat here, or it was ended by stopGraphicsWatch: the panel works without this watch
+            } finally {
+                log?.destroy()
+                synchronized(graphicsLock) { if (graphicsLog === log) graphicsLog = null }
+            }
+        }, "graphics-watch").apply { isDaemon = true }.start()
+    }
+
+    private fun stopGraphicsWatch() {
+        synchronized(graphicsLock) { graphicsLog.also { graphicsLog = null } }?.destroy()
+    }
+
+    /**
+     * Whether the window shows a single colour, from a small copy of it. Asked only while contexts are being lost, so a copy
+     * that fails or never answers counts as one: it is drawn by the same graphics chip.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun windowIsFlat(): Boolean {
+        if (!panelInFront) return false
+        val copy = android.graphics.Bitmap.createBitmap(160, 90, android.graphics.Bitmap.Config.ARGB_8888)
+        val answered = java.util.concurrent.CountDownLatch(1)
+        var result = android.view.PixelCopy.ERROR_UNKNOWN
+        try {
+            android.view.PixelCopy.request(window, copy, { result = it; answered.countDown() }, standbyHandler)
+        } catch (_: IllegalArgumentException) {
+            return false // the window has no surface yet: nothing is shown
+        }
+        if (!answered.await(3, TimeUnit.SECONDS) || result != android.view.PixelCopy.SUCCESS) return true
+        val pixels = IntArray(copy.width * copy.height)
+        copy.getPixels(pixels, 0, copy.width, 0, 0, copy.width, copy.height)
+        return GraphicsLoss.oneColour(pixels)
+    }
+
+    /** Keeps the trace, then starts the app in a new process; false when the last such restart is too recent or the panel is hidden. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun restartForGraphics(trace: List<String>): Boolean {
+        val now = System.currentTimeMillis()
+        if (!panelInFront || !GraphicsLoss.mayRestart(panelPreferences.getLong(GRAPHICS_RESTART_KEY, 0L), now)) return false
+        Log.w("PhoneBox", "the WebView lost the graphics chip and the panel is blank: starting again")
+        try {
+            val view = WebViewCompat.getCurrentWebViewPackage(this)
+            val header = "${java.util.Date(now)}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (${Build.ID})\n" +
+                "WebView ${view?.versionName}, PhoneBox ${BuildConfig.VERSION_NAME}, ${SafeGraphics.json(graphicsState, safeGraphics, softwareGraphics)}\n" +
+                "running for ${(SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()) / 1000} s"
+            // the app's own folder on shared storage: adb can read it there, in a release build too
+            getExternalFilesDir(null)?.let { GraphicsLoss.save(it, now, header, trace) }
+        } catch (e: Exception) {
+            Log.w("PhoneBox", "graphics trace not kept: $e")
+        }
+        // commit, not apply: the process ends before an apply would land, and the limit above would be lost with it
+        panelPreferences.edit().putLong(GRAPHICS_RESTART_KEY, now).commit()
+        return try { startActivity(RestartActivity.intent(this)); true } catch (e: Exception) {
+            Log.w("PhoneBox", "restart failed: $e")
+            false
+        }
+    }
+
     /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */
     private fun checkFds() {
         try {
@@ -1344,6 +1422,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (!hasWeb) return
         resumed = true
         panelInFront = true
+        startGraphicsWatch()
         standbyHandler.removeCallbacks(headsetCheck) // the page has the link again (syncBluetoothMic)
         AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
         if (standbyMode != "off") {
@@ -1423,6 +1502,7 @@ class MainActivity : Activity(), SensorEventListener {
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
         stopChecks()
+        stopGraphicsWatch()
         // the trackpad's Wi-Fi socket and its reader thread are not kept for a hidden panel, and a late touch (a tap's
         // timer) opens none; the first touch after the resume opens it again
         link.trackpadSocket.pause()
@@ -2535,6 +2615,7 @@ class MainActivity : Activity(), SensorEventListener {
         /** Its failures that wait only a second before that (#2441); the panel's poll has the same (QUICK_POLLS). */
         const val PANEL_STREAM_QUICK_RETRIES = 8
         private const val FD_CENSUS_KEY = "fd-census"
+        private const val GRAPHICS_RESTART_KEY = "graphics-loss-restart"
         private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
             "/agent/api/steam/cover", "/agent/api/wallpaper")
         private val PASSED_HEADERS = setOf("content-security-policy", "x-content-type-options")
