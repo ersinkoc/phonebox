@@ -90,24 +90,19 @@ public sealed class IosUsbBridge : BackgroundService
     private static readonly TimeSpan IdleRotation = TimeSpan.FromSeconds(30);
     private int _preferredDevice;
 
-    // usbmuxd that does not answer at all (Windows without Apple Mobile Device Support, which is found only by trying):
-    // the twelve pipes rest together, longer each time (8 s, doubling, up to 5 min), instead of each one connecting every
-    // 4 s for the agent's whole life. The first connection that gets through ends the rest at once.
-    internal const long FirstRestMs = 8_000, MaxRestMs = 5 * 60_000;
+    // usbmuxd that does not answer at all (Windows without Apple Mobile Device Support, which is found only by trying, or a
+    // daemon whose socket file stayed behind): the twelve pipes rest together, longer each time (8 s, doubling, up to a
+    // minute, so a service installed or started later is found soon), instead of each one connecting every 4 s for the
+    // agent's whole life. The first connection that gets through ends the rest at once. One rule for every system.
+    internal const long FirstRestMs = 8_000, MaxRestMs = 60_000;
     private readonly Lock _rest = new();
     private long _restUntil, _restMs;
     internal Func<long> Now { get; init; } = () => Environment.TickCount64;
-    /// <summary>
-    /// Windows only: there usbmuxd is found only by trying. On Linux and macOS its socket file says whether it is there
-    /// (UsbmuxdPresent), and a daemon that refuses for a moment is tried again after the usual 4 s.
-    /// </summary>
-    internal bool RestWhenRefused { get; init; } = OperatingSystem.IsWindows();
 
     private bool Resting() { lock (_rest) return Now() < _restUntil; }
 
     private void Unreachable()
     {
-        if (!RestWhenRefused) return;
         lock (_rest)
         {
             if (Now() < _restUntil) return; // another pipe noted it already

@@ -281,7 +281,7 @@ public sealed class IosUsbBridgeTests
                     if (!Volatile.Read(ref answers)) throw new SocketException((int)SocketError.ConnectionRefused);
                     // it answers (a socket comes back), and the pipe fails a moment later on: reached all the same
                     return Task.FromResult(new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp));
-                }) { Now = () => Volatile.Read(ref now), RestWhenRefused = true };
+                }) { Now = () => Volatile.Read(ref now) };
             async Task<bool> AttemptsReach(int n)
             {
                 var until = DateTime.UtcNow.AddSeconds(10);
@@ -330,7 +330,7 @@ public sealed class IosUsbBridgeTests
             {
                 Interlocked.Increment(ref dials);
                 throw new SocketException((int)SocketError.ConnectionRefused);
-            }) { Now = () => 1_000_000, RestWhenRefused = true };
+            }) { Now = () => 1_000_000 };
             using var _ = bridge;
             var connect = (Func<CancellationToken, Task<Socket>>)typeof(IosUsbBridge)
                 .GetField("_connectUsbmuxd", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(bridge)!;
