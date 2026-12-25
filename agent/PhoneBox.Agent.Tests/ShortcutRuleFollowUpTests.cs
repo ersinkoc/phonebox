@@ -54,7 +54,7 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         Assert.DoesNotContain("secret_off_key", generic);
     }
 
-    private RuleEngine Engine(ConfigStore cfg, ILogger<RuleEngine>? log = null) => new(cfg, _push,
+    private RuleEngine Engine(ConfigStore cfg, ILogger<RuleEngine>? log = null, DiscordMonitor? discord = null) => new(cfg, _push,
         new SessionMonitor(NullLogger<SessionMonitor>.Instance),
         new MediaMonitor(NullLogger<MediaMonitor>.Instance),
         new SystemMonitor(NullLogger<SystemMonitor>.Instance),
@@ -65,7 +65,7 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         new GitHubMonitor(NullLogger<GitHubMonitor>.Instance),
         new BatteryMonitor(NullLogger<BatteryMonitor>.Instance),
         new PingMonitor(), new AudioControl(() => null),
-        log ?? NullLogger<RuleEngine>.Instance);
+        log ?? NullLogger<RuleEngine>.Instance, discord: discord);
 
     private static string Settings(string lampId, string lampJson, params (string Id, bool Enabled)[] rules) => $$"""
         {
@@ -119,5 +119,79 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         Assert.Null(cfg.Save(Settings(lampId, lampJson, ("a", false))));
         engine.Evaluate();
         lock (log.Lines) Assert.Contains(log.Lines, l => l.Contains("rule a") && l.Contains("back off"));
+    }
+
+    private static string VoiceSettings(string lampId, string lampJson) => $$"""
+        {
+          "shortcuts": [{{lampJson}}],
+          "rules": [{ "id": "voice", "when": "discord-joined", "then": "shortcut", "shortcut": "{{lampId}}", "whileActive": true }]
+        }
+        """;
+
+    // A settings save during a Discord hold replaces the Shortcut objects; the held toggle must still switch off.
+    [Fact]
+    public void ADiscordHeldToggleSwitchesOffAfterASettingsSave()
+    {
+        var cfg = new ConfigStore(Path.Combine(_dir, "config.json"));
+        var lampId = "discord-hold-" + Guid.NewGuid().ToString("N");
+        var lampJson = $$"""{ "id": "{{lampId}}", "label": "Lamp", "cmd": "builtin:macro", "toggle": true }""";
+        Assert.Null(cfg.Save(VoiceSettings(lampId, lampJson)));
+        using var discord = new DiscordMonitor(cfg, NullLogger<DiscordMonitor>.Instance);
+        var engine = Engine(cfg, discord: discord);
+        long now = 1000;
+        engine.Ticks = () => now;
+        var baseline = new DiscordSnapshot(true, null, "me", false, false, "a", null, null, [], [], []);
+        var alice = new DiscordMember("1", "Alice", false, false, null);
+
+        discord.PublishPoll(0, false, false, baseline);
+        engine.Evaluate();
+        discord.PublishPoll(0, false, false, baseline with { Members = [alice] });
+        engine.Evaluate();
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+
+        Assert.Null(cfg.Save(VoiceSettings(lampId, lampJson))); // a save during the hold deserializes a new Shortcut
+        engine.Evaluate();
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+
+        now += 31_000;
+        discord.PublishPoll(0, false, false, baseline);
+        engine.Evaluate();
+        Assert.Equal(false, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+    }
+
+    // Editing the held toggle's command during the hold must leave it alone, not run the edited command to switch it off.
+    [Fact]
+    public void ADiscordHoldDoesNotSwitchOffAShortcutWhoseCommandWasEdited()
+    {
+        var cfg = new ConfigStore(Path.Combine(_dir, "config.json"));
+        var lampId = "discord-edited-" + Guid.NewGuid().ToString("N");
+        var lampJson = $$"""{ "id": "{{lampId}}", "label": "Lamp", "cmd": "builtin:macro", "toggle": true }""";
+        var editedJson = $$"""{ "id": "{{lampId}}", "label": "Lamp", "cmd": "builtin:keys", "args": "ctrl+x", "toggle": true }""";
+        Assert.Null(cfg.Save(VoiceSettings(lampId, lampJson)));
+        using var discord = new DiscordMonitor(cfg, NullLogger<DiscordMonitor>.Instance);
+        var engine = Engine(cfg, discord: discord);
+        long now = 1000;
+        engine.Ticks = () => now;
+        var baseline = new DiscordSnapshot(true, null, "me", false, false, "a", null, null, [], [], []);
+        var alice = new DiscordMember("1", "Alice", false, false, null);
+
+        discord.PublishPoll(0, false, false, baseline);
+        engine.Evaluate();
+        discord.PublishPoll(0, false, false, baseline with { Members = [alice] });
+        engine.Evaluate();
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
+
+        Assert.Null(cfg.Save(VoiceSettings(lampId, editedJson)));
+        var prevKeys = Shortcuts.TestKeys;
+        Shortcuts.TestKeys = _ => { };
+        try
+        {
+            engine.Evaluate();
+            now += 31_000;
+            discord.PublishPoll(0, false, false, baseline);
+            engine.Evaluate();
+        }
+        finally { Shortcuts.TestKeys = prevKeys; }
+        Assert.Equal(true, Shortcuts.State(cfg.Get().Shortcuts.Single(), _push, null));
     }
 }
