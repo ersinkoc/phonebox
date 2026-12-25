@@ -28,7 +28,9 @@ public sealed class MediaMonitor : BackgroundService
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     /// <summary>What the phone sees and, on Linux, the player it came from, published together: a control reads both
     /// from one value, so it can't pair one player's snapshot with another player that a poll just switched to.</summary>
-    private sealed record Shown(MediaSnapshot Snap, string? Player);
+    // MacSystem: read from the Mac's Now Playing (controlled through it), not from an app's AppleScript; kept with the
+    // snapshot, so a control asks the same backend as the reading it acts on
+    private sealed record Shown(MediaSnapshot Snap, string? Player, bool MacSystem = false);
     private volatile Shown? _shown;
     private MediaSnapshot? _snap => _shown?.Snap;
     private string _artUrl = "";
@@ -83,6 +85,22 @@ public sealed class MediaMonitor : BackgroundService
     internal TimeSpan IdlePollInterval { get; set; } = IdlePoll;
     private string _macSourceKey = "";
     private string _macSource = "";
+    // which apps count (Settings › Now playing, #1826): the Now Playing app's bundle id on macOS, as its key
+    private string _macKey = "";
+    // the Mac app itself (Chrome), also while a YouTube tab's reading names the track's source (YouTube) as its app
+    private string _macAppName = "";
+    private (string Key, string Name)? _macSeen; // the last app the Mac's Now Playing named, for Settings to offer
+    // the last reading found only players that don't count: play/pause then sends nothing (the system would pick one of them)
+    private volatile bool _leftOut, _linuxLeftOut;
+    /// <summary>The last reading found players, but none that counts: a control then asks none of them.</summary>
+    internal bool OnlyIgnoredPlay => _shown is null && _leftOut;
+    /// <summary>For tests: the reading that is under way failed, as playerctl's crash exit makes it.</summary>
+    internal bool ReadFailed { set => _readFailed = value; }
+
+    /// <summary>The player on screen still counts (or none is): by its instance and its name, as KeepCounted judges it
+    /// (not by the mixer session a browser's player is matched to).</summary>
+    private bool ShownCounts() =>
+        _shown is not { } shown || MediaApps.Counts(_config?.Get().MediaApps, [shown.Player, shown.Snap.App]);
     private DateTimeOffset _macSourceAt;
 
     // Every reading starts nowplaying-cli or playerctl (and osascript when nothing is in Now Playing), and on macOS .NET
@@ -241,9 +259,25 @@ public sealed class MediaMonitor : BackgroundService
         var asked = Environment.TickCount64;
         try
         {
+            _linuxLeftOut = false;
+            _macKey = "";
+            _macAppName = "";
             var (snap, art) = ReadPlatform is not null
                 ? ReadPlatform()
                 : OperatingSystem.IsMacOS() ? await ReadMac(ct) : ReadLinux();
+            // macOS names one app only: one that doesn't count leaves nothing to show. Linux left its players out above.
+            var leftOut = _linuxLeftOut;
+            if (snap is not null && (OperatingSystem.IsMacOS() || ReadPlatform is not null))
+            {
+                var key = _macKey.Length > 0 ? _macKey : snap.SourceId ?? "";
+                // the app's own name, not the source a YouTube tab is labelled with: every tab of a browser is one app
+                var appName = _macAppName.Length > 0 ? _macAppName : snap.App;
+                // offered by the name the Mac shows: the AppleScript reading, when Now Playing has none, knows the app by
+                // that name only (no bundle id), so a choice by name holds for both readings
+                if (OperatingSystem.IsMacOS()) _macSeen = (appName, appName);
+                if (!MediaApps.Counts(_config?.Get().MediaApps, [key, appName, snap.App])) { snap = null; art = ""; leftOut = true; }
+            }
+            _leftOut = leftOut;
             // when the position was computed: for the now-playing info that is inside ReadMacSystemMedia, before the artwork is
             // decoded (a TIFF is converted with sips, which can take seconds); otherwise it was read just now
             var sampledAt = OperatingSystem.IsMacOS() && _macSystemMedia && LastSampleTicks != 0 ? LastSampleTicks : System.Diagnostics.Stopwatch.GetTimestamp();
@@ -251,12 +285,15 @@ public sealed class MediaMonitor : BackgroundService
             // new player's artwork is still loading)
             if (snap is null)
             {
-                if (!_readFailed) { _shown = null; Art = null; _macArtKey = ""; _macArtEncoded = ""; _macPositionKey = ""; _artUrl = ""; _artRetryAt = 0; _artBackoff = 0; }
+                // a reading that failed keeps the player on screen, unless the choice now leaves that player out
+                // (and then nothing that counts is on screen: a control asks no player)
+                if (_readFailed && !ShownCounts()) _leftOut = true;
+                if (!_readFailed || !ShownCounts()) { _shown = null; Art = null; _macArtKey = ""; _macArtEncoded = ""; _macPositionKey = ""; _artUrl = ""; _artRetryAt = 0; _artBackoff = 0; }
                 return;
             }
             if (_macSystemMedia)
             {
-                _shown = new(snap with { ArtId = Art is null ? 0 : _artId, SampledAt = sampledAt }, null);
+                _shown = new(snap with { ArtId = Art is null ? 0 : _artId, SampledAt = sampledAt }, null, MacSystem: true);
                 return;
             }
             if (_macArtKey.Length > 0) { _macArtKey = ""; _macArtEncoded = ""; _artUrl = "\0"; }
@@ -313,12 +350,16 @@ public sealed class MediaMonitor : BackgroundService
         // every player, not playerctl's default one: without playerctld that is simply the first on the bus, so a paused
         // browser tab hid the music playing in another player, and play/pause went to the tab
         var result = Sh.RunKeepingResult("playerctl", PlayerctlReadArgs("--all-players", "metadata", "--format", PlayerctlFormat));
-        if (result is null) { _readFailed = true; return (null, ""); }
+        // a reading that failed leaves the last one's answer about ignored players as it was: play/pause must not reach
+        // playerctl's default player, which may be one of them
+        if (result is null) { _readFailed = true; _linuxLeftOut = _leftOut; return (null, ""); }
         // keep whatever the exit code: playerctl prints the players it could read, then exits 1 when another one fails (a
         // player dropping off the bus, a hung tab); only complete lines count (PickPlayer)
         _readFailed = IsPlayerctlCrashExit(result.ExitCode);
         if (_readFailed) RecordStoppedPlayersAfterCrash(restartFollower: true);
-        var lines = result.Output;
+        // the players that don't count are left out before one is picked, so one that does can be shown instead
+        var lines = KeepCounted(result.Output, _config?.Get().MediaApps, out var leftOut);
+        _linuxLeftOut = leftOut;
         if (PickPlayer(lines, previous) is not { } f)
         {
             if (!_readFailed) _readPlayer = null;
@@ -330,7 +371,8 @@ public sealed class MediaMonitor : BackgroundService
         var (statusLines, ignoredPlayers) = IgnoredPlayerStatuses();
         return (new MediaSnapshot(PlayerApp(f[8]), f[2], f[3], f[4], f[1] == "Playing", Us(f[5]), lengthMs, 0, lengthMs > 0)
         {
-            SourceId = LinuxSourceId(f, lines, statusLines, ignoredPlayers, ProcessComm),
+            // which browser it is comes from every player's lines, the ignored ones too
+            SourceId = LinuxSourceId(f, result.Output, statusLines, ignoredPlayers, ProcessComm),
         }, f[7]);
     }
 
@@ -517,6 +559,40 @@ public sealed class MediaMonitor : BackgroundService
     /// <see cref="_shown"/> with its snapshot (only used under _pollGate).</summary>
     private string? _readPlayer;
     private volatile bool _readFailed;
+
+    /// <summary>
+    /// The lines of <c>playerctl --all-players metadata</c> without the players that don't count (Settings › Now playing),
+    /// by the player's name (<c>{{playerName}}</c>), its instance without the instance part, or the name shown for it.
+    /// <paramref name="leftOut"/>: a complete line was taken out.
+    /// </summary>
+    internal static string KeepCounted(string? lines, MediaAppsConfig? apps, out bool leftOut)
+    {
+        leftOut = false;
+        if (lines is null || !MediaApps.Filters(apps)) return lines ?? "";
+        var kept = new List<string>();
+        foreach (var line in lines.Split('\n'))
+        {
+            var f = line.TrimEnd('\r').Split('\t');
+            // a player is listed by its instance, its name or the name shown (firefox.instance_1_23 also by firefox)
+            if (f.Length >= 9 && !MediaApps.Counts(apps, [f[0], f[8], PlayerApp(f[8])]))
+            {
+                leftOut = true;
+                continue;
+            }
+            kept.Add(line);
+        }
+        return string.Join('\n', kept);
+    }
+
+    /// <summary>The players this computer has now, for Settings to offer (GET /api/media/apps, local only).</summary>
+    public IReadOnlyList<(string Key, string Name)> Players()
+    {
+        if (OperatingSystem.IsMacOS()) return _macSeen is { } seen ? [seen] : [];
+        if (Sh.Which("playerctl") is null) return [];
+        return (Sh.Run("playerctl", "-l") ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)
+            .Select(l => MediaApps.BaseKey(l)!).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(k => (k, PlayerApp(k))).ToList();
+    }
 
     /// <summary>
     /// The player to show from <c>playerctl --all-players metadata</c> (one tab-separated line per player, instance
@@ -748,6 +824,7 @@ public sealed class MediaMonitor : BackgroundService
             if (string.IsNullOrWhiteSpace(title)) { _macPositionKey = ""; return (null, ""); }
             var bundle = Str("ClientBundleIdentifier", "bundleIdentifier");
             if (string.IsNullOrEmpty(bundle)) bundle = Str("", "parentApplicationBundleIdentifier");
+            _macKey = bundle ?? "";
             var app = bundle switch
             {
                 "com.apple.WebKit.GPU" or "com.apple.Safari" => "Safari",
@@ -769,6 +846,7 @@ public sealed class MediaMonitor : BackgroundService
                 _macSourceAt = DateTimeOffset.UtcNow;
                 _macSource = ReadYouTubeSource(bundle, title);
             }
+            _macAppName = app; // before a YouTube tab's source takes its place below
             if (_macSource.Length > 0) app = _macSource;
 
             var duration = Math.Max(0, Num("Duration", "duration"));
@@ -1406,13 +1484,17 @@ public sealed class MediaMonitor : BackgroundService
     public async Task<bool> Control(string action, long? ms)
     {
         await RefreshIfIdle(); // which player to ask comes from the last reading
+        // one look at the player on screen, for the check and the command alike: a reading in between must not turn the
+        // command into one for playerctl's default player, which may be one that doesn't count
+        var shown = _shown;
+        if (shown is null && _leftOut) return false; // only apps that don't count play: none of them is asked
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia) ok = await ControlMacSystemMedia(action, ms);
+            if (shown?.MacSystem ?? _macSystemMedia) ok = await ControlMacSystemMedia(action, ms);
             else
             {
-                var app = _snap?.App ?? "Spotify";
+                var app = shown?.Snap.App ?? "Spotify";
                 var cmd = action switch
                 {
                     "playpause" => "playpause",
@@ -1434,7 +1516,7 @@ public sealed class MediaMonitor : BackgroundService
                 "seek" when ms is { } m => ["position", (m / 1000.0).ToString(CultureInfo.InvariantCulture)],
                 _ => null,
             };
-            ok = args is not null && Sh.Run("playerctl", PlayerctlArgs(_shown?.Player, args)) is not null;
+            ok = args is not null && Sh.Run("playerctl", PlayerctlArgs(shown?.Player, args)) is not null;
         }
         // after a seek the position is no longer where the last check put it: the poll below asks the player again
         if (action == "seek") ForgetPlayerPosition();
@@ -1455,7 +1537,7 @@ public sealed class MediaMonitor : BackgroundService
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia) ok = await ControlMacSystemMedia("pause", null);
+            if (shown.MacSystem) ok = await ControlMacSystemMedia("pause", null);
             else if (snap.App is "Spotify" or "Music")
                 ok = Sh.Run("osascript", "-e", $"tell application \"{snap.App}\" to pause") is not null;
             else return false;

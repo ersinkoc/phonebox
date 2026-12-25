@@ -520,9 +520,12 @@ public sealed partial class CameraFeeds : IDisposable
         string[] input = desktop
             // gdigrab grabs at its own rate (30 by default): asking for the pictures the phone gets keeps it light
             ? ["-f", "gdigrab", "-framerate", N(fps), .. region, "-i", "desktop"]
-            // rtsps is TLS, which needs TCP
-            : ["-rtsp_transport", source.Transport == "udp" && !source.Url.StartsWith("rtsps:", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp", "-i", source.Url];
+            // rtsps is TLS, which needs TCP. The decoder keeps a picture per thread, so one per core (the default) is
+            // a visible delay; four still keep up with a 4K H.265 camera
+            : ["-rtsp_transport", source.Transport == "udp" && !source.Url.StartsWith("rtsps:", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp", "-threads", "4", "-i", source.Url];
         return ["-hide_banner", "-nostdin", "-loglevel", "error", .. input, "-an", "-sn", "-dn",
+            // the encoder keeps a picture per thread too, 0.2 s each at 5 a second
+            "-threads", "1",
             "-vf", $"fps={fps},scale='min(1280,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "6", "pipe:1"];
     }
 

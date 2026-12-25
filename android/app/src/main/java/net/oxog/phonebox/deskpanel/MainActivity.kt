@@ -352,6 +352,9 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var watchdog: MainThreadWatchdog
     private var fdCheckTask: java.util.concurrent.ScheduledFuture<*>? = null
     private var watchdogTask: java.util.concurrent.ScheduledFuture<*>? = null
+    private val graphicsLock = Any()
+    private var pinOnResume = false // main thread: the panel's pinning, taken off for a restart that did not happen (pinAgain)
+    @Volatile private var graphicsLog: java.lang.Process? = null // the log GraphicsLoss reads, while the panel is in front
     private var standbyPowerReceiver: BroadcastReceiver? = null
     private var standbyUsbReceiver: BroadcastReceiver? = null
     private var standbyScreenReceiver: BroadcastReceiver? = null
@@ -1293,6 +1296,126 @@ class MainActivity : Activity(), SensorEventListener {
         watchdogTask = null
     }
 
+    /**
+     * Starts the panel again when the WebView has lost the graphics chip and shows one flat colour ([GraphicsLoss]). Only while
+     * the panel is in front: Android lets only an app on screen open an activity, and a hidden panel draws nothing. From
+     * Android 8, the first one that can copy the window.
+     */
+    private fun startGraphicsWatch() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || graphicsLog != null || !hasWeb) return
+        Thread({
+            var log: java.lang.Process? = null
+            try {
+                log = ProcessBuilder(GraphicsLoss.command(android.os.Process.myPid())).redirectErrorStream(true).start()
+                val mine = log
+                val watching = synchronized(graphicsLock) {
+                    (panelInFront && graphicsLog == null).also { if (it) graphicsLog = mine }
+                }
+                if (!watching) return@Thread
+                val loss = GraphicsLoss({ SystemClock.elapsedRealtime() }, { windowIsFlat() }, { restartForGraphics(mine, it) })
+                mine.inputStream.bufferedReader().useLines { lines -> lines.forEach { loss.line(it) } }
+            } catch (_: Throwable) {
+                // no logcat here, or it was ended by stopGraphicsWatch: the panel works without this watch
+            } finally {
+                log?.destroy()
+                synchronized(graphicsLock) { if (graphicsLog === log) graphicsLog = null }
+            }
+        }, "graphics-watch").apply { isDaemon = true }.start()
+    }
+
+    private fun stopGraphicsWatch() {
+        synchronized(graphicsLock) { graphicsLog.also { graphicsLog = null } }?.destroy()
+    }
+
+    /**
+     * Whether the window shows a single colour, from a small copy of it. Asked only while contexts are being lost, so a copy
+     * that fails or never answers counts as one: it is drawn by the same graphics chip.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun windowIsFlat(): Boolean {
+        if (!panelInFront) return false
+        val copy = android.graphics.Bitmap.createBitmap(160, 90, android.graphics.Bitmap.Config.ARGB_8888)
+        val answered = java.util.concurrent.CountDownLatch(1)
+        var result = android.view.PixelCopy.ERROR_UNKNOWN
+        try {
+            android.view.PixelCopy.request(window, copy, { result = it; answered.countDown() }, standbyHandler)
+        } catch (_: IllegalArgumentException) {
+            return false // the window has no surface yet: nothing is shown
+        }
+        if (!answered.await(3, TimeUnit.SECONDS) || result != android.view.PixelCopy.SUCCESS) return true
+        val pixels = IntArray(copy.width * copy.height)
+        copy.getPixels(pixels, 0, copy.width, 0, 0, copy.width, copy.height)
+        return GraphicsLoss.oneColour(pixels)
+    }
+
+    /**
+     * Keeps the trace, then asks for the app in a new process. Not when the last such restart is too recent, when the panel
+     * stays locked to the screen, or when [watch] is no longer the running one: a pause while the window was being looked at
+     * makes what it saw old news. If Android refuses the start without saying so, the watch goes on and asks again later.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun restartForGraphics(watch: java.lang.Process, trace: List<String>) {
+        val now = System.currentTimeMillis()
+        if (!panelInFront || !GraphicsLoss.mayRestart(panelPreferences.getLong(GRAPHICS_RESTART_KEY, 0L), now)) return
+        if (graphicsLog !== watch) return // before the pinning is touched; asked again below, where it counts
+        val wasPinned = pinning() == ActivityManager.LOCK_TASK_MODE_PINNED
+        if (!leavePinning()) { Log.w("PhoneBox", "graphics lost, but the panel is still pinned: not starting again"); return }
+        Log.w("PhoneBox", "the WebView lost the graphics chip and the panel is blank: starting again")
+        try {
+            val view = WebViewCompat.getCurrentWebViewPackage(this)
+            val header = "${java.util.Date(now)}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (${Build.ID})\n" +
+                "WebView ${view?.versionName}, PhoneBox ${BuildConfig.VERSION_NAME}, ${SafeGraphics.json(graphicsState, safeGraphics, softwareGraphics)}\n" +
+                "running for ${(SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()) / 1000} s"
+            // the app's own folder on shared storage: adb can read it there, in a release build too. From Android 11, where
+            // no other app can.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getExternalFilesDir(null)?.let { GraphicsLoss.save(it, now, header, trace) }
+        } catch (e: Exception) {
+            Log.w("PhoneBox", "graphics trace not kept: $e")
+        }
+        val asked = synchronized(graphicsLock) { // onPause takes it too, so a pause comes before all of this or after it
+            // commit, not apply: the process ends before an apply would land. Without the time on disk nothing would limit the
+            // next process, so then there is no restart.
+            graphicsLog === watch && panelInFront && panelPreferences.edit().putLong(GRAPHICS_RESTART_KEY, now).commit() &&
+                try { startActivity(RestartActivity.intent(this)); true } catch (e: Exception) {
+                    Log.w("PhoneBox", "restart failed: $e")
+                    false
+                }
+        }
+        // a start that works ends this process long before the delay is over; Android can also refuse one without saying so
+        if (wasPinned) standbyHandler.postDelayed({ pinAgain() }, if (asked) 5_000L else 0L)
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.M)
+    private fun pinning(): Int = getSystemService(ActivityManager::class.java)?.lockTaskModeState ?: ActivityManager.LOCK_TASK_MODE_NONE
+
+    /**
+     * Ends the panel's own screen pinning (Settings › Display › Pin), under which Android refuses to open [RestartActivity], and
+     * waits for it; the panel pins itself again when it starts. False when the screen stays locked. A device owner's lock is
+     * not the panel's to end (as in setPinned).
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.M)
+    private fun leavePinning(): Boolean {
+        if (pinning() == ActivityManager.LOCK_TASK_MODE_NONE) return true
+        if (pinning() != ActivityManager.LOCK_TASK_MODE_PINNED) return false
+        val settled = java.util.concurrent.atomic.AtomicBoolean(false) // whoever sets it first: the unpinning, or giving up on it
+        runOnUiThread {
+            if (settled.compareAndSet(false, true))
+                try { stopLockTask() } catch (e: Exception) { Log.w("PhoneBox", "unpinning failed: $e") }
+        }
+        repeat(20) { Thread.sleep(100); if (pinning() == ActivityManager.LOCK_TASK_MODE_NONE) return true }
+        // still queued: it no longer runs. It ran at the last moment: pinned again after it.
+        if (!settled.compareAndSet(false, true)) standbyHandler.post { pinAgain() }
+        return false
+    }
+
+    /** Puts back the pinning [leavePinning] ended, when no restart came of it. Android pins only what is in front, so a hidden panel waits for its resume. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.M)
+    private fun pinAgain() {
+        pinOnResume = !panelInFront
+        if (!panelInFront || pinning() != ActivityManager.LOCK_TASK_MODE_NONE) return
+        try { startLockTask() } catch (e: Exception) { Log.w("PhoneBox", "pinning again failed: $e") }
+    }
+
     /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */
     private fun checkFds() {
         try {
@@ -1344,6 +1467,8 @@ class MainActivity : Activity(), SensorEventListener {
         if (!hasWeb) return
         resumed = true
         panelInFront = true
+        startGraphicsWatch()
+        if (pinOnResume && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) pinAgain()
         standbyHandler.removeCallbacks(headsetCheck) // the page has the link again (syncBluetoothMic)
         AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
         if (standbyMode != "off") {
@@ -1400,7 +1525,7 @@ class MainActivity : Activity(), SensorEventListener {
         localWeather.pause()
         // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
         // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
-        panelInFront = false
+        synchronized(graphicsLock) { panelInFront = false } // a restart being asked for right now is over first
         // a pause and resume between two standby ticks must start the grace over too (StandbyPolicy.dataPresence)
         standbyLostSince = 0L
         synchronized(torch) {
@@ -1423,6 +1548,7 @@ class MainActivity : Activity(), SensorEventListener {
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
         stopChecks()
+        stopGraphicsWatch()
         // the trackpad's Wi-Fi socket and its reader thread are not kept for a hidden panel, and a late touch (a tap's
         // timer) opens none; the first touch after the resume opens it again
         link.trackpadSocket.pause()
@@ -2535,6 +2661,7 @@ class MainActivity : Activity(), SensorEventListener {
         /** Its failures that wait only a second before that (#2441); the panel's poll has the same (QUICK_POLLS). */
         const val PANEL_STREAM_QUICK_RETRIES = 8
         private const val FD_CENSUS_KEY = "fd-census"
+        private const val GRAPHICS_RESTART_KEY = "graphics-loss-restart"
         private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
             "/agent/api/steam/cover", "/agent/api/wallpaper")
         private val PASSED_HEADERS = setOf("content-security-policy", "x-content-type-options")

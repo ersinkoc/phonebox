@@ -85,7 +85,14 @@ public sealed record DeckAudio(bool Available, string? Error, IReadOnlyList<Deck
     [System.Text.Json.Serialization.JsonIgnore] public bool Complete { get; init; } = true;
 }
 public sealed record DeckMedia(string Id, string Name, string Title, bool Playing, long Position, long Duration,
-    bool CanSeek, bool CanShuffle, bool CanRepeat, bool Shuffle, string Repeat);
+    bool CanSeek, bool CanShuffle, bool CanRepeat, bool Shuffle, string Repeat)
+{
+    /// <summary>
+    /// The app counts for Now playing (Settings › Now playing, #1826). A Media remote with no player chosen follows only
+    /// the ones that do; one chosen by name is used whatever this says.
+    /// </summary>
+    public bool Counts { get; init; } = true;
+}
 public sealed record DeckMonitor(string Id, string Name, int? Brightness, int Width, int Height, int Hz);
 /// <summary>A control's answer. <see cref="Mics"/> and <see cref="Camera"/> are set only by "mics-camera-off" (and
 /// <see cref="Mics"/> by "mics-on"), so the phone can say in its own language what happened to each.</summary>
@@ -114,6 +121,8 @@ internal interface IDeckNative : IDisposable
     /// <summary>Moves an application's streams to an output: how many streams it has (0 when it plays nothing), or null
     /// when the output is unknown, a move failed or the request was cancelled before the next move.</summary>
     int? RouteApplication(string application, string deviceId, CancellationToken ct = default) => null;
+    /// <summary>Moves exactly these streams (an Application mixer row's) to an output; as <see cref="RouteApplication"/>.</summary>
+    int? RouteStreams(IReadOnlyCollection<(string Id, int Pid)> streams, string deviceId, CancellationToken ct = default) => null;
     /// <summary>A phone is about to show the audio: a backend that meters on demand (parec on Linux) starts its meters
     /// for a few seconds. Windows reads the levels from Core Audio on every listing.</summary>
     void WantLevels() { }

@@ -344,8 +344,10 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 break;
             case "shortcut" when !string.IsNullOrWhiteSpace(r.Shortcut):
                 var cfgNow = config.Get();
+                // a further event of the same hold must not switch the notification sound a second time
+                if (refreshing && cfgNow.Shortcuts.Any(s => s.Id == r.Shortcut && s.Cmd == Shortcuts.NotifySoundCmd)) break;
                 if (r.WhileActive && cfgNow.Shortcuts.FirstOrDefault(s => s.Id == r.Shortcut) is { } target
-                    && (target.Toggle || target.Cmd == "builtin:mute"))
+                    && Shortcuts.SwitchesBack(target))
                 {
                     if (refreshing) break;
                     if (state is { TracksDiscord: true }) state.HeldShortcut = HeldToggle.Of(target);
@@ -380,7 +382,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             var cfgNow = config.Get();
             if (cfgNow.Shortcuts.FirstOrDefault(s => s.Id == r.Shortcut) is not { } sc
                 || (st.TracksDiscord && (st.HeldShortcut is not { } held || held != HeldToggle.Of(sc)))
-                || !(sc.Toggle || sc.Cmd == "builtin:mute") || Shortcuts.State(sc, push, audio) == false) return;
+                || !Shortcuts.SwitchesBack(sc) || Shortcuts.State(sc, push, audio) == false) return;
             // another "while active" rule still holds the same toggle on (Do skipped it because it was on already):
             // only the last one to end switches it off
             if (_states.Values.Any(o => !ReferenceEquals(o.Rule, r) && o.Active && o.Rule.WhileActive

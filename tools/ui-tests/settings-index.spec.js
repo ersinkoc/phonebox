@@ -422,14 +422,17 @@ async function openOn(page, os, hash) {
     await loadInfo();
   }, os);
 }
-test('the trusted artwork server setting is offered on Linux', async ({ page }) => {
+test('the Now playing setting is offered everywhere, its trusted artwork server on Linux only', async ({ page }) => {
   const row = page.locator('#nav a[data-slug="mediaArtwork"]');
   await openOn(page, 'linux', '#s/layout');
   await expect(row).toBeVisible();
   await row.click();
   await expect(page.getByLabel('Trusted artwork server')).toBeVisible();
   await openOn(page, 'macos', '#s/layout');
-  await expect(row).toBeHidden();
+  await expect(row).toBeVisible(); // which apps count (#1826) is a choice on every system
+  await row.click();
+  await expect(page.getByLabel('Apps on this computer')).toBeVisible();
+  await expect(page.getByLabel('Trusted artwork server')).toBeHidden();
 });
 
 test('an artwork address that blocks Save is opened so its message can be seen', async ({ page }) => {
@@ -444,9 +447,10 @@ test('an artwork address that blocks Save is opened so its message can be seen',
   await expect(page).toHaveURL(/#s\/data\/mediaArtwork$/);
 });
 
-test('a direct artwork settings link opens after Linux is detected', async ({ page }) => {
+test('a direct artwork settings link opens the Now playing setting, with its artwork field once Linux is detected', async ({ page }) => {
   await page.goto('/settings/#s/data/mediaArtwork');
-  await expect(card(page, 'weather')).toBeVisible();
+  await expect(card(page, 'mediaArtwork')).toBeVisible();
+  await expect(card(page, 'weather')).toBeHidden();
   await openOn(page, 'linux', '#s/data/mediaArtwork');
   await expect(page.getByLabel('Trusted artwork server')).toBeVisible();
   await expect(card(page, 'weather')).toBeHidden();

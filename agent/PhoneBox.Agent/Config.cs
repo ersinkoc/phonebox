@@ -56,6 +56,9 @@ public sealed class AgentConfig
     public bool NvidiaSmi { get; set; } = true;
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string? MediaArtworkOrigin { get; set; }
+    /// <summary>Which of this computer's media apps Now playing follows (<see cref="PhoneBox.Agent.MediaApps"/>); kept here only,
+    /// it is not in <see cref="ToPublic"/>.</summary>
+    public MediaAppsConfig MediaApps { get; set; } = new();
     public WeatherConfig Weather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();
     public NightConfig Night { get; set; } = new();
@@ -854,6 +857,10 @@ public sealed class DisplayConfig
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool EInk { get; set; }
+    /// <summary>High contrast on an e-ink display (#2273): black outlines, no tints, stronger tracks and chart lines. The
+    /// panel draws it only with <see cref="EInk"/> on and the White theme.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool EInkContrast { get; set; }
     public bool NoShadows { get; set; }
     /// <summary>Widget surface fill as a percentage of the selected appearance's default opacity.</summary>
     public int WidgetFill { get; set; } = 100;
@@ -2621,6 +2628,28 @@ public sealed partial class ConfigStore(string path)
         }
     }
 
+    /// <summary>
+    /// Switches Display › Sound when a notification arrives (and nothing else) under the settings lock: on, off, or the
+    /// other one for null. A value it already has writes nothing. Returns an error message or null.
+    /// </summary>
+    public string? SetNotifySound(bool? on)
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            if (UnreadableLocked()) return "The settings file could not be read; the notification sound was not changed.";
+            var next = on ?? !_config.Display.NotifySound;
+            if (next == _config.Display.NotifySound) return null;
+            if (KeepIgnoredLocked() is { } notKept) return notKept;
+            // like the plugin approvals: the rest is written back as it was read, without the settings page's checks
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
+            cfg.Display.NotifySound = next;
+            try { WriteLocked(cfg); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
+            return null;
+        }
+    }
+
     private readonly AsyncLocal<PluginVersionScope?> _pluginScope = new();
 
     /// <summary>
@@ -2787,6 +2816,7 @@ public sealed partial class ConfigStore(string path)
     internal static AgentConfig Normalize(AgentConfig c, IReadOnlySet<string>? staleIds = null)
     {
         c.MediaArtworkOrigin = NormalizeMediaArtworkOrigin(c.MediaArtworkOrigin);
+        c.MediaApps = PhoneBox.Agent.MediaApps.Normalize(c.MediaApps);
         if (!AgentEndpoint.Valid(c.Port)) c.Port = AgentEndpoint.DefaultPort;
         if (c.LibreHardwareMonitorPort is < 1 or > 65535)
             c.LibreHardwareMonitorPort = AgentConfig.DefaultLibreHardwareMonitorPort;

@@ -237,14 +237,16 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
             var name = session.SourceAppUserModelId;
             if (name.Contains("Spotify", StringComparison.OrdinalIgnoreCase)) name = "Spotify";
             else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = Path.GetFileNameWithoutExtension(name);
-            result.Add((new(session.SourceAppUserModelId, name, properties.Title,
+            result.Add((new DeckMedia(session.SourceAppUserModelId, name, properties.Title,
                 info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
                 track.PosMs, track.DurMs,
                 info.Controls.IsPlaybackPositionEnabled && !spansSession, info.Controls.IsShuffleEnabled, info.Controls.IsRepeatEnabled,
-                info.IsShuffleActive ?? false, info.AutoRepeatMode?.ToString() ?? "None"),
+                info.IsShuffleActive ?? false, info.AutoRepeatMode?.ToString() ?? "None")
+                { Counts = mediaMonitor?.Counts(session.SourceAppUserModelId) ?? true },
                 ReferenceEquals(session, currentSession)));
         }
-        return result.OrderByDescending(x => x.IsCurrent).Select(x => x.Item).ToArray();
+        // the apps that count first (a remote with no player chosen follows those), then Windows' current one
+        return result.OrderByDescending(x => x.Item.Counts).ThenByDescending(x => x.IsCurrent).Select(x => x.Item).ToArray();
     }
     public async Task<(bool Ok, bool WasPlaying)> MediaActionWithState(string id, string action, long value, CancellationToken ct)
     {

@@ -22,10 +22,13 @@ public sealed record GpuInfo(string Name, double? Util, double? Temp, double? Po
 
 /// <summary>IsSystem marks the volume the operating system runs from (only sent when true). Id is the volume's full
 /// path, unique even when two mounts share their last segment (/mnt/a/data, /mnt/b/data both labelled "data");
-/// Name stays the short label for display. Only sent when set.</summary>
+/// Name stays the short label for display. Only sent when set. ReadBps and WriteBps: the volume's read and write speed in
+/// bytes a second (#1630), only while a panel shows them (<see cref="DiskRates"/>).</summary>
 public sealed record DiskInfo(string Name, double UsedGb, double TotalGb,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsSystem = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Id = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ReadBps = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? WriteBps = null);
 
 public sealed record CpuCoreReading(int Number, double? Temperature, double? ClockMhz, double? Load);
 
@@ -84,10 +87,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     /// <summary>
     /// Widget types that can show the computer's temperatures (directly, in the CPU line's subtitle or a chart's history):
-    /// the stat, gauge and chart metrics, Meters, GPU, the Pet that reacts to the computer, and Custom HTML, which gets the
+    /// the stat, gauge and chart metrics, Meters, CPU and GPU details, the Pet that reacts to the computer, and Custom HTML, which gets the
     /// whole state. Anything else on the panel never reads them.
     /// </summary>
-    internal static readonly HashSet<string> TempWidgetTypes = ["stat", "gauge", "chart", "meters", "gpu", "pet", "html"];
+    internal static readonly HashSet<string> TempWidgetTypes = ["stat", "gauge", "chart", "meters", "cpu", "gpu", "pet", "html"];
 
     /// <summary>Whether a temperature is wanted at full rate: an enabled page shows a widget that can show it, or an enabled
     /// rule watches the CPU temperature.</summary>
@@ -123,11 +126,14 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             var (down, up) = net.Sample(Chosen(), Stopwatch.GetTimestamp());
 
             if (tick++ % 15 == 0) _disks = ReadDisks();
+            var disks = WithRates(_disks);
 
             var (memUsed, memTotal) = Memory();
             var (swapUsed, swapTotal) = Swap();
             const double Gb = 1024d * 1024 * 1024;
             var gpus = Gpus.Compose(_nvidia, _lhmGpus, _osGpus);
+
+            var (cores, coreMaxLoad) = Cores();
 
             PublishSample(new PcSnapshot(
                 Cpu: cpu is { } c ? Math.Round(c, 1) : null,
@@ -138,12 +144,12 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 Gpu: gpus.FirstOrDefault(),
                 NetDownBps: Math.Round(down),
                 NetUpBps: Math.Round(up),
-                Disks: _disks,
+                Disks: disks,
                 UptimeSec: UptimeSeconds(),
                 Gpus: gpus,
                 CpuPower: _cpuPower,
-                CpuCores: _cpuCores,
-                CpuCoreMaxLoad: _cpuCoreMaxLoad,
+                CpuCores: cores,
+                CpuCoreMaxLoad: coreMaxLoad,
                 CpuCoreVoltage: _cpuCoreVoltage,
                 CpuCoresPower: _cpuCoresPower,
                 SwapUsedGb: SwapGb(swapUsed, swapTotal).Used,
@@ -264,6 +270,34 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         }
         return false;
     }
+
+    private DiskRates? _diskRates;
+    private bool _diskRatesTried;
+
+    /// <summary>
+    /// The volumes with their read and write speed, while a panel shows one (<see cref="DiskRates.Wanted"/>): the counters
+    /// are opened on the first such sample and read once a second, the sizes stay the 15-second reading's.
+    /// </summary>
+    private IReadOnlyList<DiskInfo> WithRates(IReadOnlyList<DiskInfo> disks)
+    {
+        if (!DiskRates.Wanted(PanelReading, config?.Get()))
+        {
+            // closed while nothing shows them: the next panel's first reading primes them again, rather than averaging
+            // over the time nobody looked
+            if (_diskRatesTried) { _diskRates?.Dispose(); _diskRates = null; _diskRatesTried = false; }
+            return disks;
+        }
+        if (!_diskRatesTried) { _diskRatesTried = true; _diskRates = DiskRates.ForThisSystem(); }
+        IReadOnlyDictionary<string, (double Read, double Write)>? rates = null;
+        try { rates = _diskRates?.Sample(disks); }
+        catch (Exception ex) { log.LogDebug("disk rates: {Msg}", ex.Message); }
+        return Merge(disks, rates);
+    }
+
+    /// <summary>Each volume with its speed where there is one, by its id.</summary>
+    internal static IReadOnlyList<DiskInfo> Merge(IReadOnlyList<DiskInfo> disks, IReadOnlyDictionary<string, (double Read, double Write)>? rates) =>
+        rates is null or { Count: 0 } ? disks
+            : disks.Select(d => rates.TryGetValue(d.Id ?? DiskId(d.Name), out var r) ? d with { ReadBps = Math.Round(r.Read), WriteBps = Math.Round(r.Write) } : d).ToList();
 
     /// <summary>
     /// Whether the GPU readings are wanted: a panel reads the state now and an enabled page shows GPU data
