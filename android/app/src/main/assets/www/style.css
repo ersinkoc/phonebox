@@ -151,7 +151,7 @@ body.no-page-swipe #pager { touch-action: pan-y; }
   scroll-snap-align: start;
   scroll-snap-stop: always;
   padding: max(10px, var(--shift-clear-top, 0px)) var(--pad-r)
-    max(17px, var(--shift-clear-bottom, 0px)) var(--pad-l);
+    max(17px, env(safe-area-inset-bottom, 0px), var(--shift-clear-bottom, 0px)) var(--pad-l);
 }
 /* Settings › Display › Use the cutout strip (#1940): the page's sides without the safe-area insets, so pages reach
    into the strip the window already draws under. The 10 / 17 px floors that keep the page dots clear, page buttons on
@@ -192,7 +192,7 @@ body.page-edges-cutout .page { --pad-l: 14px; --pad-r: 14px; }
 
 /* ---------- dots, page title, overview ---------- */
 #dots {
-  position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: max(0px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 0; padding: 0 10px 0 4px; z-index: 6;
   max-width: calc(100vw - 16px);
   border-radius: 999px; border: 1px solid transparent;
@@ -231,7 +231,7 @@ body.controls-right:not(.pagebar-docked):not(.controls-top) .page.sub-page { --s
 #dots .dot-ic, #dots .dot-nm { display: none; }
 #dots.pagebar {
   gap: 4px; padding: 4px; border-color: var(--line); background: rgba(14, 17, 22, 0.94);
-  border-radius: 16px; bottom: 6px; max-width: calc(100vw - 12px); overflow: hidden;
+  border-radius: 16px; bottom: max(6px, env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 12px); overflow: hidden;
 }
 #dots.pagebar .dot {
   width: auto; height: 40px; min-width: 0; max-width: 140px; flex: 0 1 auto; gap: 6px; padding: 0 12px;
