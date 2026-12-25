@@ -2401,7 +2401,7 @@ W.agenda = {
       const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
       hideWhenEmpty(!!cal?.updated && !list.length);
       const ix = new Map((cal?.events || []).map((e, i) => [e, i]));
-      const small = box.clientHeight < 110;
+      const small = box.clientHeight < 96;
       const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
       if (key === lastKey) return;
       lastKey = key;
