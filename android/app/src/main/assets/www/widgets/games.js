@@ -451,7 +451,7 @@ W.games = {
 
     const paintRtss = () => {
       const r = D.state?.rtss;
-      const key = JSON.stringify(['rtss', r, D.state?.pc, box.clientWidth, box.clientHeight, tab, chartOn, hardwareOn, lowsOn]);
+      const key = JSON.stringify(['rtss', highContrast(), r, D.state?.pc, box.clientWidth, box.clientHeight, tab, chartOn, hardwareOn, lowsOn]);
       if (key === lastKey) return;
       lastKey = key;
       const v = ensureRtssView();
@@ -540,7 +540,7 @@ W.games = {
       // playing display into the stopped one even though the payload itself never changed
       if (d && d.t !== seenT) { seenT = d.t; seenAt = performance.now(); }
       const stale = !!d?.on && performance.now() - seenAt > 15000;
-      const key = JSON.stringify([d, st, D.state?.pc, box.clientWidth, box.clientHeight, pinnedId, period, openGame, tab, stale,
+      const key = JSON.stringify([highContrast(), d, st, D.state?.pc, box.clientWidth, box.clientHeight, pinnedId, period, openGame, tab, stale,
         coversOn, chartOn, hardwareOn, lowsOn, totalsOn, pickerOn]);
       if (key === lastKey) return;
       lastKey = key;
