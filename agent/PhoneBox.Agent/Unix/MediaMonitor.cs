@@ -277,7 +277,8 @@ public sealed class MediaMonitor : BackgroundService
                 if (OperatingSystem.IsMacOS()) _macSeen = (appName, appName);
                 if (!MediaApps.Counts(_config?.Get().MediaApps, [key, appName, snap.App])) { snap = null; art = ""; leftOut = true; }
             }
-            _leftOut = leftOut;
+            // a reading that failed again found nothing out: what the last one knew stands
+            _leftOut = leftOut || (snap is null && _readFailed && _leftOut);
             // when the position was computed: for the now-playing info that is inside ReadMacSystemMedia, before the artwork is
             // decoded (a TIFF is converted with sips, which can take seconds); otherwise it was read just now
             var sampledAt = OperatingSystem.IsMacOS() && _macSystemMedia && LastSampleTicks != 0 ? LastSampleTicks : System.Diagnostics.Stopwatch.GetTimestamp();

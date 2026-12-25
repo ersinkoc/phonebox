@@ -185,6 +185,15 @@ public sealed class MediaAppsTests : IDisposable
             Assert.Null(cfg.Save("""{"mediaApps":{"mode":"except","apps":["Spotify"]}}"""));
             Assert.True(await Until(() => monitor.Peek() is null));
             Assert.True(monitor.OnlyIgnoredPlay); // and a control asks no player: not playerctl's default one
+            // the next failed readings don't forget that
+            while (polled.CurrentCount > 0) polled.Wait(0);
+            for (var i = 0; i < 3; i++) Assert.True(await polled.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.True(monitor.OnlyIgnoredPlay);
+            // a good one starts over
+            Assert.Null(cfg.Save("""{"mediaApps":{"mode":"all","apps":[]}}"""));
+            Volatile.Write(ref fail, false);
+            Assert.True(await Until(() => monitor.Peek()?.App == "Spotify"));
+            Assert.False(monitor.OnlyIgnoredPlay);
         }
         finally { await monitor.StopAsync(CancellationToken.None); }
     }
