@@ -135,8 +135,9 @@ internal class ScreenVideoPlayer(
             catch (_: Exception) { codec.reset(); codec.configure(format(false), surface, null, 0) }
             codec.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT)
             codec.start()
-        } catch (e: Exception) {
-            codec.release() // nobody else has it yet
+        } catch (e: Throwable) {
+            // nobody else has it yet; an OutOfMemoryError too, which run() now survives, must not leave it allocated
+            try { codec.release() } catch (_: Exception) {}
             throw e
         }
         return codec
