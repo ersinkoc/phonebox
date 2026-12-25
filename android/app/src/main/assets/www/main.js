@@ -45,6 +45,7 @@ import './widgets/octoprint.js';
 import './widgets/truenas.js';
 import './widgets/websites.js';
 import './widgets/jellyfin.js';
+import './widgets/isp.js';
 import './widgets/computer-time.js';
 import './widgets/pet.js';
 import './widgets/phoneapps.js';
@@ -99,7 +100,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setCallScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
+  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'openGitHubPullRequestHost', 'nextAlarm', 'openAlarms', 'setTorch',
   'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
@@ -125,7 +126,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, computerTimeZone: false, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -144,13 +145,58 @@ function readGraphics() {
 function applyGraphics(g) { if (g) document.documentElement.classList.toggle('safe-gfx', g.safe === true); }
 if (!PREVIEW) applyGraphics(readGraphics());
 
+// The offline copy of the layout ('cfg') is kept per paired computer, under its certificate fingerprint (the id the
+// app gives it): a panel switched to a computer that does not answer must not show the previous computer's pages, whose
+// web widgets and shortcuts lead to that other computer. The key follows the active computer at each read and write,
+// not the one the panel was loaded for: a USB cable makes the plugged-in computer active without a reload. Where the
+// bridge lists no paired computers (the browser panel, the layout editor's preview, the demo, an app not paired yet),
+// there is one copy under 'cfg' as before.
+const CFG_PREFIX = 'cfg:';
+function activePcId() {
+  if (!bridge?.pcs) return null;
+  try {
+    const pcs = JSON.parse(bridge.pcs());
+    return Array.isArray(pcs) ? pcs.find((p) => p && p.active === true && typeof p.id === 'string' && p.id)?.id || null : null;
+  } catch (_) { return null; }
+}
+const storeKey = (k) => { if (k !== 'cfg') return k; const id = activePcId(); return id ? CFG_PREFIX + id : k; };
+/** Once per panel start: the single copy kept before goes to the computer that is active now, and the copies of
+ * computers this phone no longer has (forgotten, Wi-Fi turned off on them, paired again with a new certificate) go. */
+function sortCfgCopies() {
+  if (PREVIEW || !bridge?.pcs) return;
+  let pcs;
+  try { pcs = JSON.parse(bridge.pcs()); } catch (_) { return; }
+  if (!Array.isArray(pcs)) return;
+  const ids = new Set(pcs.map((p) => p?.id).filter((id) => typeof id === 'string' && id));
+  const active = pcs.find((p) => p?.active === true && ids.has(p.id))?.id;
+  if (!active) return; // no list to go by (none paired, or a bridge that refused): keep everything
+  try {
+    const legacy = localStorage.getItem('cfg');
+    if (legacy !== null) {
+      localStorage.removeItem('cfg'); // first, so a nearly full storage has room for the move
+      if (localStorage.getItem(CFG_PREFIX + active) === null) {
+        try { localStorage.setItem(CFG_PREFIX + active, legacy); }
+        catch (_) { localStorage.setItem('cfg', legacy); } // put back, so the next start tries again
+      }
+    }
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(CFG_PREFIX) && !ids.has(k.slice(CFG_PREFIX.length))) localStorage.removeItem(k);
+    }
+  } catch (_) {}
+}
+sortCfgCopies();
+
 let configCacheFailed = false;
+let cfgStoredFor; // the key the layout was last stored under: another computer's copy is stored even when it is equal
 export const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+  get(k, d) { try { const v = localStorage.getItem(storeKey(k)); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
   set(k, v) {
     let ok = false;
-    try { localStorage.setItem(k, JSON.stringify(v)); ok = true; } catch (_) {}
+    const key = storeKey(k);
+    try { localStorage.setItem(key, JSON.stringify(v)); ok = true; } catch (_) {}
     if (k === 'cfg') {
+      if (ok) cfgStoredFor = key;
       configCacheFailed = !ok;
       const warning = $('configCacheWarning');
       if (warning) warning.hidden = ok;
@@ -190,6 +236,37 @@ let stateTsAt = 0;                // when (on this phone's clock) the state carr
 /** The computer's clock now, from the newest state's ts and the time since it arrived: an age taken against it does
  * not depend on the phone's clock being set right. Falls back to the phone's clock before the first state. */
 export const agentClock = () => (stateTs && stateTsAt ? stateTs + (Date.now() - stateTsAt) : Date.now());
+// How far the computer's clock is from the phone's, kept steady: a state that arrives late looks like a slow clock, so
+// the largest difference is the right one, and a new one counts only when a second state agrees with it.
+let clockSkew = 0, clockSkewSeen = null;
+let clockZone = null;              // the computer's UTC offset in minutes, and the next change of it: { min, next: { at, min } }
+function learnClock(s) {
+  const now = Date.now(), seen = s.ts - now;
+  if (Number.isFinite(seen)) {
+    if (Math.abs(seen - clockSkew) <= 2000) clockSkew = Math.max(clockSkew, seen);
+    else if (clockSkewSeen !== null && Math.abs(seen - clockSkewSeen) <= 2000) clockSkew = Math.max(seen, clockSkewSeen);
+    clockSkewSeen = seen;
+  }
+  clockZone = Number.isFinite(s.utcOffset) ? { min: s.utcOffset, next: s.utcOffsetNext || null } : null;
+}
+/** The current moment by the computer's clock when the phone's is more than a few seconds off, else by the phone's. */
+export const clockNow = () => Date.now() + (Math.abs(clockSkew) > 5000 ? clockSkew : 0);
+/**
+ * A moment as the time of day to show: a Date for reading with the local getters (getHours, toLocaleDateString …) only.
+ * With "Use the computer's time zone" on it reads as the computer's wall clock, so its getTime() is not the real moment;
+ * two of them can still be compared with each other.
+ */
+export function wallTime(ms) {
+  const d = new Date(ms);
+  if (!clockZone || cfg.display?.computerTimeZone !== true) return d;
+  const { min, next } = clockZone, offset = next && ms >= next.at ? next.min : min;
+  if (offset === -d.getTimezoneOffset()) return d;
+  const w = new Date(ms + offset * 60_000);
+  return new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds(), w.getUTCMilliseconds());
+}
+export const wallNow = () => wallTime(clockNow());
+/** Minutes the times shown differ from the phone's: a widget that draws only on a change has it in its key. */
+export const wallShift = () => Math.round((wallNow() - clockNow()) / 60_000);
 const evSeen = new Set();         // event seqs already handled in this agent run (the stream and a poll can repeat one)
 const evMark = (s) => { evSeen.add(s); if (evSeen.size > 400) evSeen.delete(evSeen.values().next().value); };
 let evQueue = [];                 // live events held while a replay is armed — the backlog must apply before them
@@ -724,13 +801,35 @@ export function shortDur(ms) {
   const hr = Math.floor(m / 60);
   return hr < 24 ? tpv('{h}h {m}m', { h: hr, m: m % 60 }) : tpv('{d}d', { d: Math.floor(hr / 24) });
 }
-export const ago = (ts) => { const d = Date.now() - ts; return d < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(d) }); };
+/** How long ago the computer says something was; a moment noted on the phone itself is measured against Date.now(). */
+export const ago = (ts, now = clockNow()) => { const d = now - ts; return d < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(d) }); };
 export const r1 = (v) => (v == null ? '—' : (Math.round(v * 10) / 10).toString());
 // Swap is sent to 0.01 GB so a small one is not "No swap": below 1 GB it keeps those hundredths, or 8 MiB of 32 MiB would
 // read "0 / 0 GB".
 export const swapGb = (v) => (v == null ? '—' : v < 1 ? (Math.round(v * 100) / 100).toString() : r1(v));
 export const fmtMem = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1) + ' ' + tp('GB') : Math.round(mb) + ' ' + tp('MB'));
-export const cssVar = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+// The panel's colours by name. Reading a style between two widgets' updates makes the browser work out the whole page's
+// styles there and then, so a value is read once and kept until the page's own classes, theme or styles change.
+const cssVars = new Map();
+new MutationObserver(() => cssVars.clear()).observe(document.documentElement, { attributes: true });
+new MutationObserver(() => cssVars.clear()).observe(document.body, { attributes: true });
+export const cssVar = (name) => {
+  if (!cssVars.has(name)) cssVars.set(name, getComputedStyle(document.body).getPropertyValue(name).trim());
+  return cssVars.get(name);
+};
+/** An element's inner size, kept by an observer: asking the element itself between two updates lays the page out each time. */
+const boxes = new WeakMap();
+const boxWatch = new ResizeObserver((entries) => { for (const { target } of entries) boxes.set(target, [target.clientWidth, target.clientHeight]); });
+export function boxOf(el) {
+  let box = boxes.get(el);
+  if (!box) {
+    box = [el.clientWidth, el.clientHeight];
+    if (box[0] && box[1] && el.nodeType === 1) { boxes.set(el, box); boxWatch.observe(el); } // not laid out yet: ask again next time
+  }
+  return box;
+}
+/** Sets a text only when it is another one: the same text again would still lay the page out anew. */
+export const setText = (el, text) => { const s = String(text ?? ''); if (el.textContent !== s) el.textContent = s; };
 export const color = (c) => (c && c.startsWith('--') ? cssVar(c) : c);
 
 export let toastTimer = 0;
@@ -847,7 +946,7 @@ function finishToastSeconds() {
 // an enlarged camera (the computer's desktop, its keyboard maybe in use) keeps the banner under it, as before
 const finishCard = () => cfg.display?.finishStyle === 'card' && !document.querySelector('.cam-big');
 function sessionCard(s, kind, state, detail, say, seconds = 2.6) {
-  const now = new Date();
+  const now = wallNow();
   showFinishCard({
     kind,
     pic: icon({ ok: 'check', wait: 'warn', err: 'err' }[kind]),
@@ -907,9 +1006,9 @@ function toastChanges(line, files, total) {
 }
 
 // ---------------------------------------------------------------- charts
-export function sizeCanvas(c) {
+export function sizeCanvas(c, [cw, ch] = [c.clientWidth, c.clientHeight]) {
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(c.clientWidth * dpr)), hh = Math.max(1, Math.round(c.clientHeight * dpr));
+  const w = Math.max(1, Math.round(cw * dpr)), hh = Math.max(1, Math.round(ch * dpr));
   if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
   return [c.getContext('2d'), w, hh, dpr];
 }
@@ -920,8 +1019,9 @@ export function whiteChartDash(index) {
 
 /** Draws series as area charts. series: [{ data, color, max }] */
 export function chart(canvas, series, opts = {}) {
-  if (!canvas.clientWidth) return;
-  const [g, w, hh, dpr] = sizeCanvas(canvas);
+  const box = boxOf(canvas); // drawn with every state, between other widgets' updates
+  if (!box[0]) return;
+  const [g, w, hh, dpr] = sizeCanvas(canvas, box);
   g.clearRect(0, 0, w, hh);
   const white = document.body.dataset.theme === 'white';
   if (opts.grid) {
@@ -1355,6 +1455,11 @@ export function olderVersion(a, b) {
   return false;
 }
 
+// Another font or theme gives the same line another width, so it is drawn again then.
+let lookCount = 0;
+window.addEventListener('phonebox-fontstyle', () => { lookCount++; });
+document.fonts?.addEventListener?.('loadingdone', () => { lookCount++; });
+
 export function renderStatus(el, o = {}) {
   el.pbStatusOptions = o; // for onAppUpdate, which redraws the line at once
   const via = transport();
@@ -1404,6 +1509,10 @@ export function renderStatus(el, o = {}) {
       });
     }
   }
+  // the line as it is, in the same size (its height follows its font, and that the card) and look, stays: it is asked for with every state, and hardly ever changes
+  const mark = kids.map((k) => k.outerHTML).join('') + '|' + boxOf(el).join('x') + '|' + lookCount;
+  if (el.pbStatusMark === mark && el.firstChild) return;
+  el.pbStatusMark = mark;
   // the rebuild replaces the update notice: a keyboard that was on it stays on it
   const hadFocus = el.contains(document.activeElement) && document.activeElement.matches('[data-app-update]');
   el.replaceChildren(...kids);
@@ -2207,7 +2316,8 @@ export function syncArtTint() {
 }
 
 /** The empty media card. A function, not a constant: its texts are translated when the widget is built. The switch
- *  button's label is not written here: a corrected text may hold a quote, which would end the attribute. */
+ *  button's label is not written here: a corrected text may hold a quote, which would end the attribute. W.media names
+ *  the player's buttons and the volume for the same reason. */
 export const mediaHtml = () => `
   <div class="m-head-actions">
     <div class="m-phone-players" hidden></div>
@@ -2220,14 +2330,14 @@ export const mediaHtml = () => `
   <div class="m-lyric" hidden></div>
   <div class="m-progress"><div class="bar" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0"><div class="fill"></div><div class="scrub-tip" aria-hidden="true">0:00</div></div><div class="times"><span class="m-pos">0:00</span><span class="m-dur">0:00</span></div></div>
   <div class="m-controls">
-    <button class="ic" data-media="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
-    <button class="ic play" data-media="playpause" aria-label="Play/Pause">
+    <button class="ic" data-media="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+    <button class="ic play" data-media="playpause">
       <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
       <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
     </button>
-    <button class="ic" data-media="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+    <button class="ic" data-media="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
     <div class="vol">
-      <button class="ic sm mute" aria-label="Mute">
+      <button class="ic sm mute">
         <svg class="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm11.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
         <svg class="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.6 3 2.2-2.2-1.4-1.4-2.2 2.2-2.2-2.2-1.4 1.4 2.2 2.2-2.2 2.2 1.4 1.4 2.2-2.2 2.2 2.2 1.4-1.4z"/></svg>
       </button>
@@ -2260,20 +2370,20 @@ export const Q_STYLE = {
 
 export function fmtReset(ts, dateOnly = false) {
   if (!ts) return '';
-  const d = new Date(ts);
+  const d = wallTime(ts);
   const label = dateOnly
-    ? d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    ? new Date(ts).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
     : fmtHM(d);
-  const day = dateOnly || d.toDateString() === new Date().toDateString()
+  const day = dateOnly || d.toDateString() === wallNow().toDateString()
     ? label : d.toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ' + label;
-  return `${day} · ${t('time.inDur', { dur: fmtDur(ts - Date.now()) })}`;
+  return `${day} · ${t('time.inDur', { dur: fmtDur(ts - clockNow()) })}`;
 }
 
 /** Compares the share of the quota used with the share of the window elapsed. */
 export function paceInfo(l) {
   if (!l.resetsAt || !l.windowSec) return null;
   const win = l.windowSec * 1000;
-  const left = l.resetsAt - Date.now();
+  const left = l.resetsAt - clockNow();
   const elapsed = Math.min(1, Math.max(0, 1 - left / win));
   if (l.percent >= 100) return { elapsed, cls: 'over', text: t('pace.limitReached') };
   if (elapsed < 0.04 || l.percent < 1) return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
@@ -2379,7 +2489,26 @@ export function notifyTransitions(sessions, changes = null) {
   workLoaded = true;
 }
 
-export function prRow(p, mine) {
+export function linkGitHubPullRequest(row, { repo, number, host }) {
+  if (PREVIEW || !repo || !(number > 0)) return;
+  const targetHost = host === undefined ? 'github.com' : host;
+  if (typeof targetHost !== 'string' || targetHost === '') return;
+  const openHost = bridge?.openGitHubPullRequestHost;
+  const openLegacy = targetHost === 'github.com' && bridge?.openGitHubPullRequest;
+  if (!openHost && !openLegacy) return;
+  const open = () => {
+    haptic();
+    if (openHost) openHost(repo, number, targetHost);
+    else openLegacy(repo, number);
+  };
+  row.classList.add('link');
+  row.tabIndex = 0;
+  row.setAttribute('role', 'button');
+  row.addEventListener('click', open);
+  row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+}
+
+export function prRow(p, mine, multi) {
   const row = h('div', 'gh-pr' + (p.draft ? ' draft' : ''));
   if (mine) {
     const ciMap = { SUCCESS: '✓', FAILURE: '✗', ERROR: '✗', PENDING: '●', EXPECTED: '●' };
@@ -2387,19 +2516,11 @@ export function prRow(p, mine) {
   } else {
     row.appendChild(h('span', 'ci none', '◇'));
   }
-  row.append(h('span', 'rp', `${p.repo.split('/')[1]}#${p.number}`), h('span', 'tt', p.title));
+  const prefix = multi && p.host ? `${p.host} · ` : '';
+  row.append(h('span', 'rp', `${prefix}${p.repo.split('/')[1]}#${p.number}`), h('span', 'tt', p.title));
   if (mine && (p.review === 'APPROVED' || p.review === 'CHANGES_REQUESTED'))
     row.appendChild(h('span', 'rv ' + p.review, p.review === 'APPROVED' ? 'approved' : 'changes'));
-  // a tap opens the pull request on the phone; only the app can (a browser panel has no bridge), and the address is
-  // built by the app from the repository and number
-  if (bridge?.openGitHubPullRequest && !PREVIEW && p.repo && p.number > 0) {
-    const open = () => { haptic(); bridge.openGitHubPullRequest(p.repo, p.number); };
-    row.classList.add('link');
-    row.tabIndex = 0;
-    row.setAttribute('role', 'button');
-    row.addEventListener('click', open);
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-  }
+  linkGitHubPullRequest(row, p);
   return row;
 }
 
@@ -2641,7 +2762,7 @@ export function handleNotify(d) {
   toast(d.text || '', level, d.title || '', d.seconds || 5, null, notePic(picture, 'n-pic toast-pic'));
   if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
   const isComputer = d.source === 'computer';
-  const note = { title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() };
+  const note = { title: d.title || '', text: d.text || '', level: typeof d.level === 'string' && d.level ? d.level : 'info', at: clockNow(), isNew: true };
   if (isComputer) { note.transient = true; if (notePic(picture)) note.icon = picture; }
   D.notes.unshift(note);
   // up to 30 saved notes and, apart from them, up to 30 of the computer's session-only ones
@@ -2652,14 +2773,55 @@ export function handleNotify(d) {
     if (n.transient ? keptTransient++ < 30 : kept++ < 30) result.push(n);
   }
   D.notes = result;
-  store.set('notes', D.notes.filter((n) => !n.transient));
-  emit('notes');
+  notesChanged();
   // the webhook body is passed through as sent; like every other countdown, this one is 0-30 s (or the default)
   // only a number or a numeric string: Number() of an object such as {"toString":null} throws, which would stop the
   // events after this one from being handled
   const raw = d.countdown;
   const countdown = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
   if (d.page != null) requestPage({ page: d.page, name: d.title || null, countdown: Number.isFinite(countdown) ? Math.min(30, Math.max(0, countdown)) : undefined });
+}
+
+// ---- unread notifications (#991). A note is new until a Notifications widget has shown it for a few seconds; the mark is
+// on the note itself, so a clock that is set back or forth can't turn old ones new or new ones old.
+/** The Notifications widgets that also tell on the page dots and the night screen (an option), with their pages. */
+export const noteTellers = new Map();
+/** A note's colour, or none. The level comes from a webhook and is kept on the phone: one that isn't a word (an object, which
+ *  can't even be looked up) must not stop the panel at every start. */
+export const noteColour = (n) => (typeof n.level === 'string' && Object.prototype.hasOwnProperty.call(LEVEL_COLOR, n.level) ? LEVEL_COLOR[n.level] : '');
+const SERIOUS = ['var(--warn)', 'var(--err)'];
+const unreadSerious = () => D.notes.filter((n) => n.isNew && SERIOUS.includes(noteColour(n)));
+
+export function notesChanged() {
+  store.set('notes', D.notes.filter((n) => !n.transient));
+  emit('notes');
+  paintNoteAlerts();
+}
+
+export function markNotesRead(which = D.notes) {
+  const fresh = which.filter((n) => n.isNew);
+  if (!fresh.length) return;
+  for (const n of fresh) delete n.isNew;
+  notesChanged();
+}
+
+/** The mark on the dots of the pages whose widget tells, and the count under the night clock: never a note's text. */
+export function paintNoteAlerts() {
+  const unread = unreadSerious(), told = new Set(noteTellers.values());
+  const colour = unread.some((n) => noteColour(n) === 'var(--err)') ? 'var(--err)' : 'var(--warn)';
+  const words = unread.length ? t('w.notesUnread', { n: unread.length }) : '';
+  for (const b of document.querySelectorAll('#dots .dot')) {
+    const on = !!words && told.has(pages[b.dataset.i]);
+    b.classList.toggle('has-alert', on);
+    if (on) b.style.setProperty('--ac', colour);
+    b.setAttribute('aria-label', b.pbName + (on ? ' · ' + words : ''));
+  }
+  const el = $('nNotes');
+  el.hidden = !words || !told.size;
+  if (el.hidden) return;
+  el.style.setProperty('--ac', colour);
+  el.replaceChildren(icon('bell'), String(unread.length));
+  el.setAttribute('aria-label', words);
 }
 
 // ---------------------------------------------------------------- permission prompts (AI coding-agent hook → phone)
@@ -3151,13 +3313,12 @@ export function handleEvent(e) {
     else requestPage(e.data);
   }
   else if (e.kind === 'back' && e.data) requestBack(e.data.rule);
-  // basalt alone is gated here: every ask keeps the agent polling the engine, and llama-swap's monitor
-  // polls on its own schedule either way
-  else if (e.kind === 'refresh') { loadConfig(); loadQuotas(); loadLlamaSwap(); if (anyNeeds('basalt')) loadBasalt(); loadWork(); loadPush(); loadWeather(true); loadCalendar(); }
+  // basalt and llama-swap are gated here: every ask keeps the agent asking the engine or the router for a while
+  else if (e.kind === 'refresh') { loadConfig(); loadQuotas(); if (anyNeeds('llamaswap')) loadLlamaSwap(); if (anyNeeds('basalt')) loadBasalt(); loadWork(); loadPush(); loadWeather(true); loadCalendar(); window.dispatchEvent(new Event('phonebox-refresh')); }
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', truenas: '🗄️', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', 'audio-devices': '🎧', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', games: '🕹️', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
+export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', truenas: '🗄️', isp: '🌐', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', 'audio-devices': '🎧', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', games: '🕹️', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
   github: '🐙', gitea: '🍵', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻', 'ha-voice': '🎙️',
   push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'phone-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
@@ -3244,6 +3405,87 @@ function pageLayout(page, viewport, designed) {
   return { cols: viewport.cols, rows: packed.rows, at: (w) => packed.pos.get(w) };
 }
 
+let frameKey = ''; // the part of layoutKey that is not the widgets themselves
+let grids = [];    // the grid of each page, as in `pages`
+const widgetKey = (w, o, at, cols) => JSON.stringify([w, o, at, cols]);
+// a widget edited on the phone (Note, Checklist) writes into its own options: what it shows is not what it was built from
+const editedSince = (m) => widgetKey(m.ctx.w, m.ctx.o, m.ctx.at, m.ctx.cols) !== m.key;
+
+/** Builds one widget; `place` puts its box on the page before the widget draws in it. */
+function mountWidget(p, pi, w, def, at, cols, place) {
+  const box = h('div', `w w-${typeClass(w.type)}${def.bare ? ' bare' : ' card'}`);
+  const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
+  box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
+  box.dataset.wid = w.id; // card-edit.js finds the saved widget by it
+  place(box);
+  const ctx = { page: p, w, o: w.options || {}, box, appearance, at, cols, reflow: () => reflowPage(pi) };
+  let inst;
+  try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
+  PhoneBoxAppearance.widget(box, appearance, w.appearance);
+  return { pi, key: widgetKey(w, ctx.o, at, cols), def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true };
+}
+
+/**
+ * The same pages with other widgets on them: only the widgets that changed, came or went are built or taken away. The
+ * others stay as they are, never detached (that would reload their frames). The page objects stay too, as widgets
+ * compare theirs with pages[curPage]. False, with nothing touched, when the widgets can't be told apart by their ids
+ * or stand in another order: then everything is built again.
+ */
+function updateWidgets(next, viewport, designed, theme) {
+  const plan = [], kept = new Set();
+  for (let pi = 0; pi < next.length; pi++) {
+    const layout = pageLayout(next[pi], viewport, designed);
+    const old = mounted.filter((m) => m.pi === pi), ids = new Set();
+    const want = [];
+    let last = -1;
+    for (const w of next[pi].widgets) {
+      const def = widgetDef(w.type), at = def && layout.at(w);
+      if (!at) continue;
+      if (!w.id || ids.has(w.id)) return false;
+      ids.add(w.id);
+      const key = widgetKey(w, w.options || {}, at, layout.cols), i = old.findIndex((m) => m.key === key && !editedSince(m));
+      if (i >= 0) {
+        if (i < last) return false;
+        last = i;
+        kept.add(old[i]);
+      }
+      want.push({ w, def, at, m: old[i] });
+    }
+    plan.push({ layout, want, touched: old.some((m) => !kept.has(m)) || want.some((x) => !x.m) });
+  }
+  closeSheet();
+  const gone = mounted.filter((m) => !kept.has(m));
+  mounted = mounted.filter((m) => kept.has(m));
+  for (const m of gone) {
+    try { m.inst.destroy?.(); } catch (_) {}
+    m.ctx.box.remove();
+  }
+  plan.forEach(({ layout, want, touched }, pi) => {
+    pages[pi].widgets = next[pi].widgets;
+    if (!touched) return;
+    const grid = grids[pi];
+    if (viewport.portrait) grid.style.gridTemplateRows = `repeat(${layout.rows}, minmax(0, 1fr))`;
+    let before = null;
+    for (const x of want) {
+      if (!x.m) {
+        x.m = mountWidget(pages[pi], pi, x.w, x.def, x.at, layout.cols, (box) => grid.insertBefore(box, before ? before.nextSibling : grid.firstChild));
+        mounted.push(x.m);
+      }
+      before = x.m.ctx.box;
+    }
+    grid.parentElement.classList.toggle('has-glass', want.some((x) => x.m.ctx.appearance.style === 'glass'));
+    reflowPage(pi); // a widget that hides itself may have given its cells away, and the page may be drawn mirrored
+  });
+  mounted = [].concat(...plan.map((x) => x.want.map((y) => y.m)));
+  repaintWidgets(theme);
+  paintNoteAlerts();
+  applyCustomFont();
+  // as after a full build: until the panel leaves the page it opened on, the settings' home page is the one to show
+  if (openedOnHome && homeIndex() !== curPage) goPage(homeIndex(), true);
+  requestAnimationFrame(() => setActive());
+  return true;
+}
+
 export function buildLayout() {
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
@@ -3259,9 +3501,17 @@ export function buildLayout() {
   // Home Assistant address, which the dashboard widget reads once (of the address only the URL itself: the other
   // addresses to try, looked up again on the computer every few minutes, are read on each check), and the two
   // WorkBuddy switches that decide whether the sessions widget builds its light.
-  const key = JSON.stringify([next, cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const frame = JSON.stringify([next.map((p) => ({ ...p, widgets: null })), cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const key = frame + JSON.stringify(next.map((p) => p.widgets));
   if (key === layoutKey) { repaintWidgets(theme); cardEditCheck(); return; }
+  const sameFrame = !!layoutKey && frame === frameKey;
   layoutKey = key;
+  frameKey = frame;
+  if (sameFrame && !cardEditActive()) {
+    try {
+      if (updateWidgets(next, viewport, designed, theme)) return;
+    } catch (e) { console.warn('layout', e); } // half done: everything is built again below
+  }
   paintedTheme = theme;
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
@@ -3269,10 +3519,12 @@ export function buildLayout() {
   mainCount = ordered.main;
   for (const m of mounted) { try { m.inst.destroy?.(); } catch (_) {} }
   mounted = [];
+  mirroredPage = -1; // drawn in their own places; the next tick swaps them again
   fullscreenWebFrames.clear();
   parkedFullscreenFrames.clear();
   closeSheet();
   pager.replaceChildren();
+  grids = [];
   ringShift = 0; // the new pages start in their own order
   // the old layout's backgrounds are gone: release their pictures and stop their requests
   for (const bg of photoBg.values()) {
@@ -3294,18 +3546,11 @@ export function buildLayout() {
       if (!def) continue;
       const at = layout.at(w);
       if (!at) continue;
-      const box = h('div', `w w-${typeClass(w.type)}${def.bare ? ' bare' : ' card'}`);
-      const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
-      box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
-      box.dataset.wid = w.id; // card-edit.js finds the saved widget by it
-      grid.appendChild(box);
-      const ctx = { page: p, w, o: w.options || {}, box, appearance, at, reflow: () => reflowPage(pi) };
-      let inst;
-      try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
-      PhoneBoxAppearance.widget(box, appearance, w.appearance);
-      if (appearance.style === 'glass') glass = true;
-      mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
+      const m = mountWidget(p, pi, w, def, at, layout.cols, (box) => grid.appendChild(box));
+      if (m.ctx.appearance.style === 'glass') glass = true;
+      mounted.push(m);
     }
+    grids.push(grid);
     const sec = h('section', 'page' + (pi >= mainCount ? ' sub-page' : ''), grid);
     // a page with a glass widget draws the glass mesh behind it (appearance.css); the other pages keep their background
     sec.classList.toggle('has-glass', glass);
@@ -3345,6 +3590,7 @@ export function buildLayout() {
     pausedPageId = null;
   }
   buildDots();
+  paintNoteAlerts();
   applyCustomFont(); // the widgets drawn now decide whether the custom font is needed
   curPage = -1;
   goPage(idx, true);
@@ -3680,7 +3926,8 @@ export function buildDots() {
     const b = h('button', 'dot', h('i'), p.icon ? h('span', 'dot-ic', rich(p.icon)) : null, h('span', 'dot-nm', p.title || `${i + 1}`));
     b.type = 'button';
     b.dataset.i = i;
-    b.setAttribute('aria-label', `${i + 1} · ${`${p.icon || ''} ${p.title || ''}`.trim()}`);
+    b.pbName = `${i + 1} · ${`${p.icon || ''} ${p.title || ''}`.trim()}`;
+    b.setAttribute('aria-label', b.pbName);
     return b;
   };
   pageAllBtn = h('button', 'page-all', makeSvg('i-all', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'));
@@ -3743,7 +3990,12 @@ export function reflowPage(pi) {
       return false;
     });
   }
-  for (const m of items) { const a = area.get(m); m.ctx.box.style.gridArea = `${a.y + 1} / ${a.x + 1} / span ${a.h} / span ${a.w}`; }
+  // LCD image retention: the places are swapped left to right, the widgets themselves never; not while cards are being moved
+  const swap = pi === mirroredPage && !document.body.classList.contains('card-edit');
+  for (const m of items) {
+    const a = area.get(m), x = swap ? m.ctx.cols - a.x - a.w : a.x;
+    m.ctx.box.style.gridArea = `${a.y + 1} / ${x + 1} / span ${a.h} / span ${a.w}`;
+  }
 }
 
 export function updateDots() {
@@ -4237,7 +4489,7 @@ function renderNav(req = null, why = '') {
 /** Overview: pause the agent's rules for an hour, or resume them. */
 export async function toggleRulesPause() {
   haptic();
-  const paused = rulesPaused && rulesPaused > Date.now();
+  const paused = rulesPaused && rulesPaused > clockNow();
   try {
     const r = await api(`/rules/pause?minutes=${paused ? 0 : 60}`, 'POST', 4000);
     rulesPaused = r.pausedUntil || null;
@@ -4249,10 +4501,10 @@ export async function toggleRulesPause() {
 export function renderRulesBtn() {
   const b = $('ovRules');
   if (!b) return;
-  const paused = rulesPaused && rulesPaused > Date.now();
+  const paused = rulesPaused && rulesPaused > clockNow();
   b.hidden = PREVIEW || !online;
   b.classList.toggle('on', !!paused);
-  b.replaceChildren(icon(paused ? 'play' : 'pause', 'm'), paused ? t('panel.rulesPausedUntil', { time: fmtHM(new Date(rulesPaused)) }) : t('panel.pauseRules1h'));
+  b.replaceChildren(icon(paused ? 'play' : 'pause', 'm'), paused ? t('panel.rulesPausedUntil', { time: fmtHM(wallTime(rulesPaused)) }) : t('panel.pauseRules1h'));
 }
 
 export let titleTimer = 0;
@@ -4287,6 +4539,7 @@ export function onScroll() {
   // Pages stay mounted beside one another. Close fullscreen and release its video only when another page lands.
   if (prev >= 0) leaveFullscreenPage(pager.children[prev], pager.children[p]);
   closeDiscordMore();
+  if (prev >= 0 && prev !== p) mirrorOpen = null; // LCD image retention counts from here
   curPage = p;
   // a smooth goPage() over several pages passes the ones between: they are still its move, until it lands or runs out
   const going = !!goingTo && Date.now() < goingTo.until;
@@ -5292,7 +5545,7 @@ $('torch')?.addEventListener('click', () => setTorch(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { setTorch(false); closeFolder(); } }); // standby, or another app
 let unreachableSince = 0;
 
-function reconcileUnreachableNight(now = new Date()) {
+function reconcileUnreachableNight(now = wallNow()) {
   const enabled = !PREVIEW && cfg.display?.nightWhenUnreachable === true;
   if (!enabled) unreachableSince = 0;
   else if (online === false && unreachableSince === 0) unreachableSince = Date.now();
@@ -5310,7 +5563,7 @@ function reconcileUnreachableNight(now = new Date()) {
  * screen must already be on if the schedule says so (nightOn is null at start, and new settings may move the night).
  * Only ever turns night on; tick() keeps the state up to date as before, so the day is unchanged.
  */
-function nightBeforeBuild() { if ((aodOn || isNight(new Date())) && Date.now() > wakeUntil) setNight(true); }
+function nightBeforeBuild() { if ((aodOn || isNight(wallNow())) && Date.now() > wakeUntil) setNight(true); }
 
 // ---------------------------------------------------------------- phone sensors
 // Room light (lux) and proximity come from the Android shell. Brightness can follow the room, the night screen can
@@ -5434,13 +5687,36 @@ function wakeFromDim() {
   ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, done, true));
 }
 
+// LCD image retention (display.lcdRetention, #642): an LCD keeps a faint picture of edges that stay for hours, and a few
+// pixels don't move a card's edge far enough. The open page swaps its places left to right every ten minutes, counted
+// from the moment it was opened, and never within half a minute of a touch: nothing moves away from under a finger.
+const MIRROR_MS = 600_000;
+let mirroredPage = -1; // the page whose places are swapped now
+let mirrorOpen = null, mirrorSince = 0;
+function applyMirror(on) {
+  const now = Date.now(), open = pages[curPage]?.id;
+  if (open !== mirrorOpen) { mirrorOpen = open; mirrorSince = now; }
+  const want = on && Math.floor((now - mirrorSince) / MIRROR_MS) % 2 === 1 ? curPage : -1;
+  if (want === mirroredPage) return;
+  // the page in sight waits for the finger; one that was left, or the option switched off, goes back at once
+  if (on && (want === curPage || mirroredPage === curPage) && now - lastTouch < 30_000) return;
+  const was = mirroredPage;
+  mirroredPage = want;
+  for (const pi of new Set([was, want])) if (pi >= 0) reflowPage(pi);
+}
+
 export function applyBurnIn() {
   const d = cfg.display || {};
-  const shift = d.pixelShift === true && !PREVIEW;
+  const lcd = d.lcdRetention === true && !PREVIEW;
+  // the saved places while cards are being moved; after that the touch on Done holds the swap back like any other
+  applyMirror(lcd && !document.body.classList.contains('card-edit'));
+  const shift = (d.pixelShift === true || d.lcdRetention === true) && !PREVIEW;
   const distance = d.pixelShiftDistance === 4 || d.pixelShiftDistance === 8 ? d.pixelShiftDistance : 2;
   document.body.classList.toggle('shifted', shift);
   document.body.classList.toggle('shifted-grid', shift && distance > 2);
-  const step = shift ? Math.floor(Date.now() / SHIFT_MS) % SHIFT.length : -1;
+  // with the LCD option the shift waits for the finger as well
+  const held = lcd && shiftStep >= 0 && Date.now() - lastTouch < 30_000;
+  const step = !shift ? -1 : held ? shiftStep : Math.floor(Date.now() / SHIFT_MS) % SHIFT.length;
   if (step !== shiftStep || distance !== shiftDistance) {
     shiftStep = step;
     shiftDistance = distance;
@@ -5471,11 +5747,11 @@ const fireworks = newYearFireworks({ store, canShow: () => !PREVIEW && cfg.displ
 
 export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
-  const now = new Date();
+  const now = wallNow();
   showNightClock(now);
   $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   if (aodOn && nightOn) renderAodWeather();
-  const nowMs = now.getTime();
+  const nowMs = Date.now();
   const touching = isTouching(nowMs);
   if (touching) { lastTouch = lastUserTouch = nowMs; extendWake(nowMs); }
   if (darkSince && !touching && nowMs - Math.max(darkSince, lastUserTouch) > 30_000) darkRoom = true;
@@ -5605,6 +5881,7 @@ async function loadCustomFont(font, mapped, key) {
     customFontKey = key;
     customFontWant = null;
     customFontWait = 0;
+    window.dispatchEvent(new Event('phonebox-fontstyle')); // texts measured in the font before fit themselves again
   } catch (_) {
     if (url) URL.revokeObjectURL(url);
     if (customFontWant !== key) return;
@@ -5630,7 +5907,7 @@ function applyCustomFont() {
   else if (key !== customFontWant) {
     // another file: the old one goes now, so a new one that fails to load leaves the original font, not the old file.
     // New weights for the same file keep it until the new faces are ready.
-    if (customFontBytes && customFontBytes.rev !== font.rev) dropCustomFont();
+    if (customFontBytes && customFontBytes.rev !== font.rev) { dropCustomFont(); window.dispatchEvent(new Event('phonebox-fontstyle')); }
     loadCustomFont(font, mapped, key);
   }
 }
@@ -5650,6 +5927,8 @@ let paintedTheme = null; // the palette the mounted widgets were drawn with
 function repaintWidgets(theme) {
   if (theme === paintedTheme) return;
   paintedTheme = theme;
+  cssVars.clear(); // the observers tell only after this
+  lookCount++;
   for (const m of mounted) {
     try { m.inst.theme?.(); } catch (e) { console.warn(m.ctx.w.type, e); }
     m.dirty = true; // pages out of view redraw when they come into view
@@ -5682,6 +5961,7 @@ function applyTheme() {
     document.documentElement.dataset.fontStyle = fontStyle;
     window.dispatchEvent(new Event('phonebox-fontstyle'));
   }
+  cssVars.clear(); // widgets built right after this read the new colours; the observers tell only later
   depthMotion(name === 'depth');
   return name;
 }
@@ -5763,8 +6043,10 @@ export async function loadConfig() {
   if (PREVIEW) return;
   const request = ++configRequest;
   try {
+    const asked = storeKey('cfg'); // the computer asked: its answer is kept under its key, never another's
     const r = await api('/config', 'GET', 15000); // large layouts over a slow paired link
     if (request < appliedConfigRequest || request < writeBarrier) return;
+    const cacheKey = storeKey('cfg');
     const before = JSON.stringify(cfg);
     const previousCharge = cfg.charge;
     const first = cfgVersion === null;
@@ -5774,8 +6056,10 @@ export async function loadConfig() {
     nightKnown = true;
     appliedConfigRequest = request;
     const changed = JSON.stringify(cfg) !== before;
-    // If offline storage was full, a later identical response must retry the write too.
-    if (first || changed || configCacheFailed) store.set('cfg', cfg);
+    // If offline storage was full, a later identical response must retry the write too; and a computer whose layout
+    // equals the one on screen still needs its own copy. An answer that arrives after a USB cable made another computer
+    // active is not kept: it may be the computer asked before, and the next read stores the active one's.
+    if (cacheKey === asked && (first || changed || configCacheFailed || cfgStoredFor !== cacheKey)) store.set('cfg', cfg);
     if (first || changed) {
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
       if (changed) {
@@ -5783,6 +6067,7 @@ export async function loadConfig() {
         buildLayout();
         // the card's first ask: at setOnline nothing was mounted yet to gate on (this config is what mounts
         // the widgets), so a page showing the widget asks from here instead of waiting for the 30 s tick
+        if (anyNeeds('llamaswap')) loadLlamaSwap();
         if (anyNeeds('basalt')) loadBasalt();
         applyDisplay();
         renderMinimizeEntries();
@@ -5811,10 +6096,13 @@ export async function loadCalendar() {
 }
 
 export async function loadQuotas() {
-  try { D.quotas = await api('/quotas'); emit('quotas'); } catch (_) {}
+  // marked as the panel's: the agent reads Claude for what the panel shows, not because the panel asks (the settings page
+  // and scripts ask unmarked)
+  try { D.quotas = await api('/quotas?panel=1'); emit('quotas'); } catch (_) {}
 }
 
 let llamaSwapEpoch = 0;
+let llamaSwapRetry = 0;
 export async function loadLlamaSwap() {
   const mine = ++llamaSwapEpoch;
   try {
@@ -5822,8 +6110,14 @@ export async function loadLlamaSwap() {
     if (mine !== llamaSwapEpoch) return; // a newer request already owns the panel state
     D.llamaswap = d;
     emit('llamaswap');
+    // The agent asks the router only while something reads it, so the first ask after a quiet spell answers
+    // "loading": ask again in a couple of seconds, as for Basalt, instead of waiting for the next 30 s tick.
+    clearTimeout(llamaSwapRetry);
+    // only while a page still shows the widget: every ask keeps the agent asking the router
+    if (d.connected === false && d.configured !== false && !d.error) llamaSwapRetry = setTimeout(() => { if (anyNeeds('llamaswap')) loadLlamaSwap(); }, 2000);
   } catch (_) {
     if (mine !== llamaSwapEpoch) return; // a stale failure must not erase a newer success
+    clearTimeout(llamaSwapRetry); // a loading answer's retry is moot once a later ask failed
     D.llamaswap = { connected: false, error: 'unreachable' };
     emit('llamaswap');
   }
@@ -5950,7 +6244,7 @@ export function setOnline(on) {
   if (on) { wakeAt = 0; clearInterval(wakeTicker); wakeTicker = 0; }
   wakeRender();
   // the basalt gate keeps a reconnect from asking the engine while no widget shows it (as wokeUp does)
-  if (on && online !== true) { loadConfig(); loadQuotas(); loadLlamaSwap(); if (anyNeeds('basalt')) loadBasalt(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
+  if (on && online !== true) { loadConfig(); loadQuotas(); if (anyNeeds('llamaswap')) loadLlamaSwap(); if (anyNeeds('basalt')) loadBasalt(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
   const changed = online !== on;
   if (!on && changed) {
     offlineGeneration++;
@@ -5998,7 +6292,7 @@ export function applyState(s, replayGen = null) {
   if (s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
   if (s.pushVersion !== undefined && s.pushVersion !== pushVersion) loadPush();
   if (fresh) {
-    if (s.ts != null) { stateTs = s.ts; stateTsAt = Date.now(); }
+    if (s.ts != null) { stateTs = s.ts; stateTsAt = Date.now(); learnClock(s); }
     // the agent restarted: it counts events from 0 again — forget what was handled and replay its backlog once
     if (evSeq != null && s.evSeq != null && s.evSeq < evSeq) { evSeen.clear(); evQueue = []; evDrop = 0; evReplay = true; evGen++; evSeq = 0; }
     evSeq = Math.max(evSeq ?? 0, s.evSeq ?? 0);
@@ -6202,7 +6496,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && lastHour12 !== null && hour12() !== lastHour12) {
     buildLayout();
     renderRulesBtn();
-    showNightClock(new Date());
+    showNightClock(wallNow());
   }
 });
 // the phone's song at once: with the computer off no state frame comes to ask for it, and the push from onResume runs before this

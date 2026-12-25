@@ -1,10 +1,10 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, linkGitHubPullRequest, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic, wallNow, clockNow, noteColour, noteTellers, notesChanged, markNotesRead, nightOn, dimmed, setText, boxOf } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState, deckState, listenToggleButton, isSilencingSpeakers } from './controls.js';
 import { lyricAt, lyricKeyOf, createLyricFetcher } from './lyrics.js';
 import { parseWidgets } from './stack.js';
-import { every, emptyHider } from './helpers.js';
+import { every, emptyHider, wholeTitle } from './helpers.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -152,6 +152,9 @@ function fitClockStatus(status) {
   }
 }
 
+/** A text in its own direction (a <bdi>), replaced only when it is another one. */
+const setBdi = (el, text) => { if (el.firstChild?.nodeName !== 'BDI') el.replaceChildren(h('bdi', null, text)); else setText(el.firstChild, text); };
+
 W.clock = {
   bare: true, needs: ['tick', 'state', 'weather', 'quotas', 'work'],
   create(box, { o }) {
@@ -180,7 +183,7 @@ W.clock = {
     let statusWidth = 0;
     const refit = () => {
       fit();
-      if (status && box.clientWidth !== statusWidth) { statusWidth = box.clientWidth; renderStatus(status, o); }
+      if (status && box.clientWidth !== statusWidth) { statusWidth = box.clientWidth; status.pbStatusMark = null; renderStatus(status, o); }
     };
     const watch = (date || wx || status) && typeof ResizeObserver === 'function' ? new ResizeObserver(() => refit()) : null;
     // the parts too: a font that arrives late, the sizes filled in for a WebView without container units (cq-units.js), a
@@ -192,10 +195,10 @@ W.clock = {
       needs: wx ? W.clock.needs : W.clock.needs.filter((k) => k !== 'weather'),
       update(kind) {
         if (kind === 'tick') {
-          const now = new Date();
+          const now = wallNow();
           const H = now.getHours(), h12 = hour12();
-          hh.textContent = h12 ? String(H % 12 || 12) : pad(H);
-          ap.textContent = h12 ? clockPeriod(now) : '';
+          setText(hh, h12 ? String(H % 12 || 12) : pad(H));
+          setText(ap, h12 ? clockPeriod(now) : '');
           mm.textContent = pad(now.getMinutes());
           ss.textContent = cfg.display?.showSeconds === false ? '' : pad(now.getSeconds());
           // the colon blinks once a second from here, not from a CSS animation: a running animation makes the browser draw a frame
@@ -324,6 +327,8 @@ W.media = {
   needs: ['state', 'fast', 'media'], // 'media': the agent reads the players every second while this is on screen
   create(box, { o, page, w }) {
     box.innerHTML = mediaHtml();
+    for (const [part, text] of [['[data-media=prev]', tp('Previous track')], ['[data-media=playpause]', tp('Play or pause')], ['[data-media=next]', tp('Next track')], ['.mute', t('w.a.mute')], ['.volr', tp('Volume')]])
+      box.querySelector(part).setAttribute('aria-label', text);
     for (const name of ['aria-label', 'title']) box.querySelector('.m-swap').setAttribute(name, t('w.mediaSwitch'));
     box.classList.toggle('media-centered', o.align === 'center');
     box.classList.toggle('media-artwork-fit', o.artworkFit === 'fit');
@@ -336,6 +341,7 @@ W.media = {
     const resolved = () => resolveMedia(source, widgetKey);
     const current = () => resolved().media;
     const img = q('.art'), vol = q('.volr');
+    const showTitle = wholeTitle(q('.m-title'), box);
     const sourceIcon = q('.m-source-icon');
     const sourceIcons = {
       YouTube: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#ff0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg>',
@@ -829,14 +835,16 @@ W.media = {
           if (!m || scrub) return; // while the bar is held it shows the chosen time, not the song's
           if (m.durMs > 0) {
             const pos = mediaPosMs(m);
-            q('.fill').style.width = (pos / m.durMs) * 100 + '%';
-            q('.m-pos').textContent = fmtTime(pos);
+            // to the next whole pixel: four times a second a hair's breadth would lay the page out for nothing to see
+            const px = boxOf(q('.bar'))[0], at = pos / m.durMs, width = +((px ? Math.round(at * px) / px : at) * 100).toFixed(2) + '%';
+            if (q('.fill').style.width !== width) q('.fill').style.width = width;
+            setText(q('.m-pos'), fmtTime(pos));
             if (Math.floor(pos / 1000) !== ariaSec) { ariaSec = Math.floor(pos / 1000); paintAria(pos); } // once a second, not every 250 ms
             paintLyric(m);
           } else if (m.app === 'Internet Radio') {
             const pos = mediaPosMs(m);
             q('.fill').style.width = m.playing ? '100%' : '0';
-            q('.m-pos').textContent = fmtTime(pos);
+            setText(q('.m-pos'), fmtTime(pos));
           }
           return;
         }
@@ -871,7 +879,7 @@ W.media = {
           counter.hidden = true;
           top.style.touchAction = '';
           sourceIcon.replaceChildren();
-          q('.m-title').textContent = t('w.nothingPlaying');
+          showTitle(t('w.nothingPlaying'));
           q('.m-artist').textContent = t('w.pressToResume');
           q('.fill').style.width = '0';
           q('.m-pos').textContent = q('.m-dur').textContent = '0:00';
@@ -886,7 +894,7 @@ W.media = {
         counter.hidden = !canSwitch;
         top.style.touchAction = canSwitch ? 'pan-y' : '';
         sourceIcon.innerHTML = sourceIcons[m.app] || '';
-        q('.m-title').textContent = m.idle ? t('w.nothingPlaying') : (m.title || tp('Unknown track'));
+        showTitle(m.idle ? t('w.nothingPlaying') : (m.title || tp('Unknown track')));
         q('.m-artist').textContent = m.idle ? t('w.pressToResume') : ([m.artist, m.album].filter(Boolean).join(' · ') || '—');
         if (m.app === 'Internet Radio' && !(m.durMs > 0)) {
           q('.fill').style.width = m.playing ? '100%' : '0';
@@ -921,7 +929,7 @@ W.media = {
           else { img.classList.remove('on'); setArtColor(null); }
         }
       },
-      destroy() { artKey = ''; releaseArt(img); dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); cancelPlayerDrag(false); listenParts?.destroy(); lyricFetcher?.invalidate(); },
+      destroy() { artKey = ''; showTitle.stop(); releaseArt(img); dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); cancelPlayerDrag(false); listenParts?.destroy(); lyricFetcher?.invalidate(); },
     };
   },
 };
@@ -966,28 +974,28 @@ W.stat = {
         if (!s) return;
         const load = m.pct?.(s);
         const [v, u] = ram ? [load == null ? '—' : String(Math.round(load)), tp('%')] : metricText(m, s);
-        val.textContent = v;
-        unit.textContent = u;
-        if (o.metric === 'swap') lbl.textContent = load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`;
-        else if (o.metric === 'disk') { const name = m.title(s); lbl.textContent = name ? `${tp(m.label)} · ${name}` : tp(m.label); }
+        setText(val, v);
+        setText(unit, u);
+        if (o.metric === 'swap') setText(lbl, load == null ? tp(m.label) : `${tp(m.label)} (${Math.round(load)}%)`);
+        else if (o.metric === 'disk') { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
         let line = m.sub?.(s);
         if (cpuTile) {
           const name = cpuModel(s.pc?.cpuName);
-          lbl.textContent = name ? `${tp(m.label)} · ${name}` : tp(m.label);
+          setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label));
           line = cpuSensors(s.pc); // without sensors the line stays empty: the name is in the label already
         } else if (gpuTile) {
           const g = s.pc?.gpu;
           const name = g?.name ? shortGpu(g.name).replace(/^GeForce\s+/i, '') : '';
-          lbl.textContent = name ? `${tp(m.label)} · ${name}` : tp(m.label);
+          setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label));
           const sensors = [g?.temp != null ? degText(g.temp) : null, gpuPower(g), gpuFan(g)].filter(Boolean);
           if (g && sensors.length) line = sensors.join(' · ');
           // without any sensor the first line keeps METRICS' fallback, which already names the memory (Apple GPUs)
           const mem = sensors.length ? gpuMem(g) : null;
           const more = [mem ? `${r1(mem.used)}/${Math.round(mem.total)} ${tp('GB')}` : null,
             g?.clock != null ? `${Math.round(g.clock)} MHz` : null].filter(Boolean);
-          sub2.replaceChildren(h('bdi', null, more.join(' · ') || ' '));
+          setBdi(sub2, more.join(' · ') || ' ');
         }
-        sub.replaceChildren(h('bdi', null, line || ' '));
+        setBdi(sub, line || ' ');
         chart(canvas, [{ data: hist[m.hist || o.metric] || (m.hist ? [] : hist.cpu), color: c, max: Math.max(floor, m.max(s)) }]);
       },
     };
@@ -1023,9 +1031,9 @@ W.gauge = {
           ring = next;
         }
         const [v, u] = metricText(m, s);
-        pct.replaceChildren(v, h('small', null, u));
-        if (o.metric === 'disk') { const name = m.title(s); lbl.textContent = name ? `${tp(m.label)} · ${name}` : tp(m.label); }
-        sub.replaceChildren(h('bdi', null, m.sub?.(s) || ''));
+        if (pct.pbText !== v + '|' + u) { pct.pbText = v + '|' + u; pct.replaceChildren(v, h('small', null, u)); }
+        if (o.metric === 'disk') { const name = m.title(s); setText(lbl, name ? `${tp(m.label)} · ${name}` : tp(m.label)); }
+        setBdi(sub, m.sub?.(s) || '');
       },
     };
   },
@@ -1129,10 +1137,11 @@ W.meters = {
       if (c) e.style.setProperty('--c', c);
       return e;
     };
+    let drawn = '';
     const render = (pc) => {
         if (!pc) return;
         const s = pc.uptimeSec, d = Math.floor(s / 86400), hr = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-        up.textContent = tp('Up ') + (d ? t('time.dH', { d, h: hr }) : hr ? t('time.hMin', { h: hr, m }) : t('time.min', { m }));
+        setText(up, tp('Up ') + (d ? t('time.dH', { d, h: hr }) : hr ? t('time.hMin', { h: hr, m }) : t('time.min', { m })));
         const rows = [meter(tp('RAM'), `${r1(pc.ramUsedGb)} / ${Math.round(pc.ramTotalGb)} ${tp('GB')}`, (pc.ramUsedGb / pc.ramTotalGb) * 100)];
         if (pc.swapTotalGb) rows.push(meter(tp('SWAP'), `${swapGb(pc.swapUsedGb)} / ${swapGb(pc.swapTotalGb)} ${tp('GB')}`, (pc.swapUsedGb / pc.swapTotalGb) * 100, cssVar('--swap')));
         const gpus = gpusOf(D.state);
@@ -1159,7 +1168,8 @@ W.meters = {
         if (gpuMemory) rows.push(meter(`${gpuMemory.label === 'VRAM' ? 'VRAM' : 'GPU'} · ${shortGpu(selected.name)}`,
           `${r1(gpuMemory.used)} / ${Math.round(gpuMemory.total)} ${tp('GB')}`, (gpuMemory.used / gpuMemory.total) * 100, cssVar('--gpu')));
         const disks = h('div', 'disks', ...(pc.disks || []).map((dk) => meter(dk.name === '/' ? tp('DISK') : dk.name, Math.round((dk.usedGb / dk.totalGb) * 100) + '%', (dk.usedGb / dk.totalGb) * 100, '#94a3b8')));
-        list.replaceChildren(...rows, disks);
+        const next = [...rows, disks], mark = next.map((e) => e.outerHTML).join('');
+        if (mark !== drawn) { drawn = mark; list.replaceChildren(...next); }
     };
     return {
       theme() { box.style.setProperty('--c', cssVar('--ram')); },
@@ -1172,6 +1182,7 @@ W.meters = {
 
 // A token count, short: 1.2M, 3.4k.
 const quotaTokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+const baseProviderId = (id) => String(id || '').split('@')[0];
 
 // The agent's fixed Copilot errors (QuotaMonitor.Copilot.cs); other providers' errors are shown as they come.
 const COPILOT_ERRORS = new Set([
@@ -1181,16 +1192,43 @@ const COPILOT_ERRORS = new Set([
   'Could not reach GitHub for Copilot quotas.',
 ]);
 
+// Filter only the card copy. Other widgets (including Quota ring) still see the full feed.
+function visibleQuotaLimits(p, hidden) {
+  const labels = hidden?.[p.id];
+  if (!Array.isArray(labels) || !labels.length || !Array.isArray(p.limits) || !p.limits.length) return p;
+  const omit = new Set(labels.filter((s) => typeof s === 'string' && s));
+  const limits = p.limits.filter((l) => !omit.has(l.label));
+  return { ...p, limits, allLimitsHidden: !limits.length };
+}
+
+// A 2×2 card has room for one short name under each ring: 5h, 7d, or the model a window belongs to.
+function shortQuotaLabel(label) {
+  const s = String(label || '');
+  const scoped = /^(.*?) · (.+)$/.exec(s) || /^(.*) \((.+)\)$/.exec(s);
+  if (scoped && /hour|day|weekly|session/i.test(scoped[1])) return scoped[2];
+  const hours = /^(\d+(?:\.\d+)?)[- ]hour(?: session)?$/i.exec(s);
+  if (hours) return hours[1] + 'h';
+  if (/^weekly$/i.test(s)) return '7d';
+  const days = /^(\d+(?:\.\d+)?)-day$/i.exec(s);
+  if (days) return days[1] + 'd';
+  return quotaText(s);
+}
+
 // The card of one provider, shared by the quotas and CodexBar widgets in both layouts: the layout only changes how the
 // cards are placed, not what a card looks like.
-function quotaCard(p, { flex, sessionDetails, showRemaining = false }) {
+function quotaCard(p, { flex, sessionDetails, showRemaining = false, shortLabels = false }) {
   const limits = Array.isArray(p.limits) ? p.limits : [];
-  const st = Q_STYLE[String(p.id || '').split('@')[0]] || { color: '#94a3b8', logo: '●' };
-  const card = h('div', 'q-card' + (limits.length >= 4 ? ' q-card-compact' : ''));
+  const st = Q_STYLE[baseProviderId(p.id)] || { color: '#94a3b8', logo: '●' };
+  const card = h('div', 'q-card' + (limits.length >= 4 ? ' q-card-compact' : '') + (shortLabels ? ' q-short' : ''));
   card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
   if (flex) card.style.flex = flex;
+  if (p.allLimitsHidden) {
+    card.append(h('div', 'q-head', h('span', 'q-name', p.name)),
+      h('div', 'q-hidden-note', t('w.quotas.allHidden')));
+    return card;
+  }
   card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
-    p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
+    p.updatedAt ? h('span', 'q-upd', fmtDur(clockNow() - p.updatedAt) + ' ago') : null));
   const compact = limits.length >= 4;
   const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
   rings.style.setProperty('--n', String(Math.max(1, limits.length)));
@@ -1204,7 +1242,10 @@ function quotaCard(p, { flex, sessionDetails, showRemaining = false }) {
     else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', 'var(--warn)');
     dial.innerHTML = ringSvg(shownPct, pacePos); // numbers only
     dial.appendChild(h('div', 'q-pct', String(Math.round(shownPct)), h('small', null, '%')));
-    rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', h('div', 'q-label', quotaText(l.label)), p.id === 'codex' || showRemaining ? h('div', 'q-left', tpv('{n}% left', { n: Math.round(remPct) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt, p.id === 'copilot' && p.source === 'local') || quotaText(l.resetDescription) || ''),
+    const fullLabel = quotaText(l.label);
+    const label = h('div', 'q-label', shortLabels ? shortQuotaLabel(l.label) : fullLabel);
+    if (shortLabels) { label.setAttribute('role', 'img'); label.setAttribute('aria-label', fullLabel); } // a plain div takes no name
+    rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', label, p.id === 'codex' || showRemaining ? h('div', 'q-left', tpv('{n}% left', { n: Math.round(remPct) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt, baseProviderId(p.id) === 'copilot' && p.source === 'local') || quotaText(l.resetDescription) || ''),
       pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null)));
   }
   if (!limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));
@@ -1218,7 +1259,8 @@ function quotaCard(p, { flex, sessionDetails, showRemaining = false }) {
     if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', tpv('Last input {n} / {max} context window', { n: quotaTokens(c.lastInput), max: quotaTokens(c.contextWindow) })));
     if (details.childNodes.length) card.append(details);
   }
-  card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.id === 'copilot' && COPILOT_ERRORS.has(p.error) ? tp(p.error) : p.error) : h('span')));
+  card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', baseProviderId(p.id) === 'copilot' && COPILOT_ERRORS.has(p.error) ? tp(p.error) : p.error) : h('span')));
+  if (p.error) card.classList.add('q-card-error');
   return card;
 }
 
@@ -1227,9 +1269,11 @@ W.quotas = {
   /**
    * Creates the AI Quotas widget instance: a grid of rotating cards, or (layout: list) one scrolling list of every card.
    */
-  create(box, { o }) {
+  create(box, { o, w, at }) {
     // "list" puts every card in one scrolling list instead of the rotating grid of cards
     const isList = o.layout === 'list';
+    // A 2×2 tile cannot hold the usual two cards. One card at a time still fits, and a tap turns the page.
+    const compactTile = () => !isList && (at?.w ?? w?.w) <= 2 && (at?.h ?? w?.h) <= 2;
     const grid = h('div', isList ? 'q-list' : 'q-grid', h('div', 'empty', tp('Quota data arrives once the computer is connected.')));
     box.append(grid);
     let last = 0;
@@ -1243,6 +1287,7 @@ W.quotas = {
     };
 
     const getPageSize = () => {
+      if (compactTile()) return 1;
       if (o.pageSize !== undefined && o.pageSize !== null && o.pageSize !== '') {
         const n = Number(o.pageSize);
         return Number.isFinite(n) ? Math.max(0, Math.min(6, Math.floor(n))) : 2;
@@ -1270,7 +1315,8 @@ W.quotas = {
     const getItems = () => {
       const want = getProviders();
       const hidden = hiddenAccountsFor(o);
-      const items = quotaProviders().filter((p) => quotaWanted(want, p.id, hidden));
+      const items = quotaProviders().filter((p) => quotaWanted(want, p.id, hidden))
+        .map((p) => visibleQuotaLimits(p, o.hiddenLimits));
       if (isOverviewEnabled() && D.quotas?.overview) {
         return [{ id: '__overview__', isOverview: true, overview: D.quotas.overview }, ...items];
       }
@@ -1289,7 +1335,7 @@ W.quotas = {
       card.style.setProperty('--q', '#f97316');
       card.style.flex = flexVal;
       const days = ov.windowDays || 30;
-      const age = ov.updatedAt ? Math.max(0, Date.now() - ov.updatedAt) : null;
+      const age = ov.updatedAt ? Math.max(0, clockNow() - ov.updatedAt) : null;
       const updStr = age != null ? `checked ${age < 60_000 ? 'just now' : fmtDur(age) + ' ago'}` : '';
       card.appendChild(h('div', 'q-head',
         h('span', 'q-logo', emo('📊')),
@@ -1351,7 +1397,7 @@ W.quotas = {
       }
 
       const ps = getPageSize();
-      const needsPaging = isRotateEnabled() && ps > 0 && list.length > ps;
+      const needsPaging = (compactTile() || isRotateEnabled()) && ps > 0 && list.length > ps;
       if (offset >= list.length) offset = 0;
 
       let visible = list;
@@ -1367,12 +1413,19 @@ W.quotas = {
           grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1 1 0' : '1.5'));
           continue;
         }
-        grid.appendChild(quotaCard(p, { flex: needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), sessionDetails: isSessionDetailsEnabled(), showRemaining: isShowRemaining() }));
+        const card = quotaCard(p, { flex: needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), sessionDetails: isSessionDetailsEnabled(), showRemaining: isShowRemaining(), shortLabels: compactTile() });
+        if (needsPaging && compactTile()) { // the one card lies under the dots
+          card.classList.add('q-paged');
+          card.style.setProperty('--q-dots', String(Math.min(3, list.length)));
+        }
+        grid.appendChild(card);
       }
 
       if (needsPaging) {
         const dots = h('div', 'q-dots');
-        for (let i = 0; i < list.length; i++) {
+        // more than three dots would take the name's place on the smallest tile: a tap there still shows the next one
+        if (compactTile() && list.length > 3) dots.append(h('span', 'q-place', `${offset + 1}/${list.length}`));
+        else for (let i = 0; i < list.length; i++) {
           const dot = h('span', 'q-dot' + (i === offset ? ' active' : ''));
           dot.onclick = (e) => {
             e.stopPropagation();
@@ -1504,7 +1557,21 @@ W.sessions = {
       for (const b of wbFilter.children) b.setAttribute('aria-pressed', String(b.dataset.edition === edition));
     };
     paintEditions();
-    box.append(head, wbFilter, list);
+    const todayCard = h('div', 'wb-today');
+    // Screen readers get a named region; the card is a status summary, not an interactive control, so no
+    // role=button or tabindex is added (TalkBack reads its text directly). aria-live is left out because
+    // the card is redrawn with every stream frame and TalkBack would keep announcing it.
+    todayCard.setAttribute('role', 'region');
+    todayCard.setAttribute('aria-label', tp('WorkBuddy activity today'));
+    // Thousands are rounded, not spelled out: the agent's real figure is 11334 lines, and five digits in a widget is
+    // a number nobody reads at a glance. A count of lines is never exact in this card's purpose, so 11.3k is the whole
+    // of what it needs to say — unlike the token counts, which use the same shape for the same reason.
+    const shortNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+    // One figure under its label. The value can be a node (the two line counts share a cell), so it is appended rather
+    // than stringified — a caller passing both additions and deletions is not a caller passing a class name.
+    const todayStat = (label, ...values) => h('div', 'wb-t-item',
+      h('strong', null, ...values), h('span', null, label));
+    box.append(head, wbFilter, todayCard, list);
     box.style.setProperty('--c', '#d97757');
     // WorkBuddy history fold-out: the time the user was away. Lives on its own path, keeps its own store,
     // and is never handed to notifyTransitions — a history row is not a live session and must not trip a
@@ -1677,12 +1744,12 @@ W.sessions = {
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
     // The tool each session comes from: one glyph in the list, a glyph and a name in the details panel.
     const toolIcon = (tool) => tool === 'copilot' ? '✦' : tool === 'claude' ? '✳' : tool === 'codex' ? '◎' : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'workbuddy' ? '❖' : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : tool === 'zcode' ? '⬡' : tool === 'minimax-code' ? '✻' : tool === 'commandcode' ? '⌘' : tool === 'hermes' ? '☿' : tool === 'cline' ? '⌬' : tool === 'kiro' ? Q_STYLE.kiro.logo : tool === 'dsh' ? '✦' : '◎';
-    const ageText = (since) => Date.now() - since < 60_000 ? 'just now' : shortDur(Date.now() - since) + ' ago';
+    const ageText = (since) => clockNow() - since < 60_000 ? 'just now' : shortDur(clockNow() - since) + ' ago';
     // A session's title is the main label and the project folder goes under it: Claude Code sends it only while
     // Settings › Claude Code › "Show session titles on the phone" is on, OpenCode only while "Show OpenCode session
     // titles" is on, Antigravity only while "Show Antigravity chat titles on the phone" is on, and Hermes only while
     // "Show Hermes session titles" is on; without a title the folder is the label, as before.
-    const titleOf = (s) => s.title || s.project || s.name;
+    const titleOf = (s) => s.title || (s.tool === 'dsh' ? s.name : s.project) || s.name;
     const folderOf = (s) => (s.title ? s.project : '');
     // A Claude Code or Kiro chat's recent steps, last exchange and message list. The agent sends them only when "Show the
     // conversation on the phone" is on (Settings › Claude Code, or Settings › Kiro sessions). Returns the function that
@@ -1692,12 +1759,14 @@ W.sessions = {
       panel.append(box);
       let data = null, expanded = false, gone = false, asked = 0, applied = 0;
       let labels = []; // the time label of each step on screen, so they can move on without drawing everything again
-      const stepAge = (st) => (st.running ? (st.at ? 'running ' + shortDur(Date.now() - st.at) : 'running') : st.at ? ageText(st.at) : '');
+      const stepAge = (st) => (st.running ? (st.at ? 'running ' + shortDur(clockNow() - st.at) : 'running') : st.at ? ageText(st.at) : '');
       const refreshLabels = () => { for (const [el, st] of labels) el.textContent = stepAge(st); };
       const toolName = (n) => n.startsWith('mcp__') ? n.slice(5).replace(/__/g, ' › ') : n;
       const clip = (text, n) => text.length > n ? text.slice(0, n) + '…' : text;
-      const assistantLabel = () => s.tool === 'kiro' ? 'Kiro' : s.tool === 'opencode' ? 'OpenCode' : 'Claude';
-      const offNote = () => s.tool === 'kiro'
+      const assistantLabel = () => s.tool === 'dsh' ? toolTitle(s.tool) : s.tool === 'kiro' ? 'Kiro' : s.tool === 'opencode' ? 'OpenCode' : 'Claude';
+      const offNote = () => s.tool === 'dsh'
+        ? tp('The conversation is off. Turn on Show DSH sessions and Show the conversation on the phone in Settings › General › DeepSeek Harness.')
+        : s.tool === 'kiro'
         ? tp('The conversation is off. Turn it on in Settings › General › Kiro sessions › Show the conversation on the phone.')
         : s.tool === 'opencode'
           ? tp('The conversation is off. Turn it on in Settings › General › OpenCode › Show the conversation on the phone.')
@@ -1912,7 +1981,7 @@ W.sessions = {
         ['Status', statusText(s)],
         ['Started', s.startedAt ? ageText(s.startedAt) : null],
         ['Last activity', s.since ? ageText(s.since) : null],
-        ['Current turn', s.status === 'busy' && s.turnStartedAt ? shortDur(Date.now() - s.turnStartedAt) : null],
+        ['Current turn', s.status === 'busy' && s.turnStartedAt ? shortDur(clockNow() - s.turnStartedAt) : null],
         ['Model', s.model], ['Reasoning', s.effort],
         ['Session tokens', s.totalTokens != null ? tokens(s.totalTokens) : null],
         ['Input / output', s.inputTokens != null || s.outputTokens != null ? `${tokens(s.inputTokens)} / ${tokens(s.outputTokens)}` : null],
@@ -1951,7 +2020,7 @@ W.sessions = {
         panel.append(list);
       }
       if (s.tool === 'kiro' && s.credits != null) panel.append(h('p', 'session-note', tp('Credits are for this session; the plan\'s usage is on the AI quotas widget.')));
-      if (s.tool === 'claude' || s.tool === 'kiro' || s.tool === 'opencode') stopConversation = conversationSection(panel, s);
+      if (s.tool === 'claude' || s.tool === 'kiro' || s.tool === 'opencode' || s.tool === 'dsh') stopConversation = conversationSection(panel, s);
       // The OpenCode chat field lives in this panel, only while the switch is on, and always targets THIS
       // session's id (no fallback). The native bridge only; the reply appears in the conversation above on
       // its own poll, so nothing here needs to refresh it.
@@ -2087,6 +2156,31 @@ W.sessions = {
             light.setAttribute('aria-label', tp(verdict === 'red' ? 'Needs attention' : verdict === 'amber' ? 'Work in progress' : 'All clear'));
           }
         }
+        // The day's totals, or nothing at all: null is the agent saying the feature is off, so the card is not drawn
+        // rather than drawn with zeroes (see SessionMonitor.Today). Four figures and the live count, never a fifth for
+        // failures — a WorkBuddy task file has only pending | in_progress | completed, so a failure count would be a
+        // number nothing on disk supports. No name, no folder, no task subject: the agent sends none of those on
+        // purpose, and this card is the one place that would put someone's work on a screen without being asked.
+        const today = D.work?.today || null;
+        if (!today) { if (todayCard.childElementCount) todayCard.replaceChildren(); }
+        else {
+          // the agent reads a bounded number of files per pass; when a pass had more than that,
+          // the "+" says the day kept going — real numbers otherwise, no rounding of its own
+          const cap = (n, more) => more ? n + '+' : String(n);
+          const t0 = today.tasksDone | 0, files = today.files | 0;
+          todayCard.replaceChildren(
+            h('div', 'wb-t-head', h('span', 'wb-t-label', 'WorkBuddy · ' + tp('Today')),
+              // the live count is the one figure that moves with the list under it, so it sits in the head next to the
+              // word "working" rather than in the grid: it is a state, not a total of what the day produced
+              today.live > 0 ? h('span', 'wb-t-live', tpv('{n} working', { n: today.live | 0 })) : null),
+            h('div', 'wb-t-grid',
+              todayStat(tp('Tasks'), cap(t0, today.capped)),
+              todayStat(tp('Files'), cap(files, today.capped)),
+              // added and removed are their own cells, not one "Lines" cell holding two figures: side by side each
+              // keeps its own label and neither can be clipped away to make room for the other on a narrow card
+              todayStat(tp('Added'), h('b', 'add', '+' + shortNum(today.additions))),
+              todayStat(tp('Removed'), h('b', 'del', '−' + shortNum(today.deletions)))));
+        }
         const counts = { waiting: 0, busy: 0, shell: 0, idle: 0 };
         sessions.forEach((s) => (counts[s.status] = (counts[s.status] || 0) + 1));
         // the statuses that mean a turn is over count together as finished; unknown gets its own
@@ -2151,7 +2245,7 @@ W.sessions = {
               prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
                 + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
             ].filter(Boolean).join(' · ')), bar, list),
-            h('span', 'ds', shortDur(Date.now() - s.since)),
+            h('span', 'ds', shortDur(clockNow() - s.since)),
             stale ? h('span', 'stale-badge', tp('stale')) : null);
           // Each edition's chat wears its badge where the stale badge sits, in the
           // edition's own colour (Global blue, CN red): with both editions running,
@@ -2322,20 +2416,18 @@ W.github = {
     const noteReason = { assign: 'assign', author: 'author', comment: 'comment', ci_activity: 'ci', invitation: 'invitation',
       manual: 'manual', mention: 'mention', team_mention: 'teamMention', review_requested: 'review', approval_requested: 'approval',
       security_alert: 'security', state_change: 'stateChange', subscribed: 'subscribed' };
-    const noteRow = (n) => {
+    const noteRow = (n, multi) => {
+      const prefix = multi && n.host ? `${n.host} · ` : '';
       const row = h('div', 'gh-pr', h('span', 'ci none', noteIcon[n.type] || '•'),
-        h('span', 'rp', (n.repo.split('/')[1] || n.repo) + (n.number > 0 ? '#' + n.number : '')), h('span', 'tt', n.title));
+        h('span', 'rp', prefix + (n.repo.split('/')[1] || n.repo) + (n.number > 0 ? '#' + n.number : '')), h('span', 'tt', n.title));
       if (noteReason[n.reason]) row.appendChild(h('span', 'rv', t('w.gh.reason.' + noteReason[n.reason])));
       if (n.updated > 0) { // when it last changed; nothing without a valid time
         const at = new Date(n.updated);
-        const time = h('time', 'gh-ago', shortDur(Math.max(0, Date.now() - n.updated)));
+        const time = h('time', 'gh-ago', shortDur(Math.max(0, clockNow() - n.updated)));
         time.dateTime = at.toISOString();
         row.appendChild(time);
       }
-      if (n.type === 'PullRequest' && n.number > 0 && bridge?.openGitHubPullRequest && !PREVIEW) {
-        row.classList.add('link');
-        row.addEventListener('click', () => { haptic(); bridge.openGitHubPullRequest(n.repo, n.number); });
-      }
+      if (n.type === 'PullRequest') linkGitHubPullRequest(row, n);
       return row;
     };
     // Counter row elements
@@ -2362,6 +2454,9 @@ W.github = {
       update() {
         const g = D.work?.github;
         if (!g) return;
+        const multi = (g.hosts?.length || 0) > 1;
+        err.replaceChildren(!g.errors?.length && g.error ? 'GitHub: ' + tp(g.error) : '',
+          ...(g.errors || []).map(({ host, error }) => h('div', null, `${host}: ${tp(error)}`)));
         // the list is the widget's own option (off by default); the agent sends no titles while no widget asks for them
         const items = o?.notifications === true ? g.notificationItems || [] : [];
         
@@ -2380,24 +2475,26 @@ W.github = {
         // When the counter row is shown (any layout that also shows the lists), its height comes off the lists
         const counterRowHeight = counterRow.offsetHeight || 25;
         const countersShownAboveLists = hasCounters && effectiveLayout !== 'counters';
-        const listAvailableHeight = countersShownAboveLists ? box.clientHeight - counterRowHeight - 40 : null;
+        const availableHeight = box.clientHeight - err.offsetHeight;
+        const listAvailableHeight = countersShownAboveLists ? availableHeight - counterRowHeight - 40 : null;
         
-        const withNotes = listAvailableHeight !== null ? Math.floor(listAvailableHeight / 25) : Math.floor((box.clientHeight - 118) / 25);
+        const withNotes = listAvailableHeight !== null ? Math.floor(listAvailableHeight / 25) : Math.floor((availableHeight - 118) / 25);
         const nNotes = items.length ? Math.max(0, Math.min(items.length, Math.floor(withNotes / 2), withNotes - 2)) : 0;
         noteSec.style.display = notes.style.display = nNotes ? '' : 'none';
         const rows = listAvailableHeight !== null 
           ? (nNotes ? withNotes - nNotes : Math.max(1, Math.floor((listAvailableHeight - 20) / 25)))
-          : (nNotes ? withNotes - nNotes : Math.max(1, Math.floor((box.clientHeight - 90) / 25)));
+          : (nNotes ? withNotes - nNotes : Math.max(1, Math.floor((availableHeight - 90) / 25)));
         nc.textContent = g.notifications >= 50 ? '50+' : g.notifications;
-        notes.replaceChildren(...items.slice(0, nNotes).map(noteRow));
-        user.textContent = g.user ? '@' + g.user : '';
+        notes.replaceChildren(...items.slice(0, nNotes).map((n) => noteRow(n, multi)));
+        user.textContent = multi
+          ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
+          : g.user ? '@' + g.user : '';
         bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
         rc.textContent = g.reviewRequests.length;
         mc.textContent = g.myPrs.length;
         const nRev = Math.min(g.reviewRequests.length || 1, Math.max(1, Math.floor(rows / 2)));
-        rev.replaceChildren(...(g.reviewRequests.length ? g.reviewRequests.slice(0, nRev).map((p) => prRow(p, false)) : [h('div', 'gh-pr', t('w.noReviews'))]));
-        mine.replaceChildren(...(g.myPrs.length ? g.myPrs.slice(0, Math.max(1, rows - nRev)).map((p) => prRow(p, true)) : [h('div', 'gh-pr', t('w.noPrs'))]));
-        err.textContent = g.error ? 'GitHub: ' + g.error : '';
+        rev.replaceChildren(...(g.reviewRequests.length ? g.reviewRequests.slice(0, nRev).map((p) => prRow(p, false, multi)) : [h('div', 'gh-pr', t('w.noReviews'))]));
+        mine.replaceChildren(...(g.myPrs.length ? g.myPrs.slice(0, Math.max(1, rows - nRev)).map((p) => prRow(p, true, multi)) : [h('div', 'gh-pr', t('w.noPrs'))]));
 
         // Handle counters
         if (hasCounters) {
@@ -2500,7 +2597,7 @@ W.github = {
 W.processes = {
   needs: ['procs', 'state'],
   create(box, { o }) {
-    const canKill = o.allowKill !== false;
+    const canKill = o.allowKill === undefined || o.allowKill === true; // like the agent: a value that isn't true or false is off
     const byApp = o.groupByApp === true; // one row per app; the sheet lists its processes (#1659)
     let sort = currentProcessesSort();
     const sum = h('span', 'p-sum');
@@ -2637,11 +2734,11 @@ W.worldclock = {
     return {
       update() {
         // once a minute, and at once after ticks were missed (the page was not visible, the night screen was on)
-        const minute = Math.floor(Date.now() / 60000);
+        const minute = Math.floor(clockNow() / 60000);
         if (minute === shown) return;
         shown = minute;
-        const now = new Date();
-        const localUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
+        const now = new Date(clockNow()), wall = wallNow();
+        const localUtc = Date.UTC(wall.getFullYear(), wall.getMonth(), wall.getDate(), wall.getHours(), wall.getMinutes());
         row.classList.toggle('vert', box.clientHeight > box.clientWidth * 1.1);
         row.classList.toggle('h12', hour12());
         for (const it of items) {
@@ -2651,7 +2748,7 @@ W.worldclock = {
           it.t.replaceChildren(hm, ap ? h('span', 'wc-ap', ' ' + ap) : '');
           const zoneUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
           const diffH = (zoneUtc - localUtc) / 3600000;
-          const dayDiff = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+          const dayDiff = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day) - Date.UTC(wall.getFullYear(), wall.getMonth(), wall.getDate())) / 86400000);
           const day = dayDiff > 0 ? t('time.tomorrow') : dayDiff < 0 ? t('time.yesterday') : t('time.today');
           it.s.textContent = diffH === 0 ? day : `${day}, ${diffH > 0 ? '+' : '−'}${Math.abs(diffH)}h`;
         }
@@ -2677,7 +2774,7 @@ W.calendar = {
     };
     const self = {
       update() {
-        const now = new Date();
+        const now = wallNow();
         const firstDay = weekStartDay();
         const key = now.toDateString() + '/' + firstDay + '/' + offset;
         if (key === shown) return;
@@ -3069,7 +3166,7 @@ W.countdown = {
     sub.textContent = new Date(target).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + fmtHM(new Date(target));
     return {
       update() {
-        let d = target - Date.now();
+        let d = target - wallNow().getTime();
         const past = d < 0;
         d = Math.abs(d);
         const days = Math.floor(d / 86400000), hrs = Math.floor((d % 86400000) / 3600000), mins = Math.floor((d % 3600000) / 60000), secs = Math.floor((d % 60000) / 1000);
@@ -3510,8 +3607,30 @@ W.inbox = {
     const hideWhenEmpty = emptyHider(ctx);
     const list = h('div', 'inbox');
     const clear = h('button', 'mini-btn', tp('Clear'));
-    clear.addEventListener('click', () => { haptic(); D.notes = []; store.set('notes', []); emit('notes'); });
-    box.append(h('div', 'w-title', en('Notifications'), clear), list);
+    clear.addEventListener('click', () => { haptic(); D.notes = []; notesChanged(); });
+    const count = h('span', 'ib-n');
+    box.append(h('div', 'w-title', h('span', null, en('Notifications'), count), clear), list);
+    const me = {};
+    if (ctx.o.tellUnread === true && ctx.page) noteTellers.set(me, ctx.page);
+    list.addEventListener('click', () => { if (!PREVIEW) markNotesRead(); });
+    // a new one counts as read once it has been in sight here for about three seconds: the ticks it was seen at are
+    // counted, one a second, so neither the time behind the night screen nor the next notification changes its count
+    const seenTicks = new WeakMap();
+    let lastSeen = -Infinity; // a page or a card that comes into view gets a tick of its own, which is no second in sight
+    const readInSight = () => {
+      const seen = !PREVIEW && !idle() && !nightOn && !dimmed && $('overview').hidden && $('approval').hidden && pages[curPage] === ctx.page && !box.closest('.stack-item:not(.active)');
+      if (!seen || performance.now() - lastSeen < 700) return;
+      lastSeen = performance.now();
+      const fresh = D.notes.filter((n) => n.isNew);
+      for (const n of fresh) seenTicks.set(n, (seenTicks.get(n) || 0) + 1);
+      markNotesRead(fresh.filter((n) => seenTicks.get(n) >= 4));
+    };
+    const paintNew = () => {
+      const n = PREVIEW ? 0 : D.notes.filter((x) => x.isNew).length;
+      count.textContent = n || '';
+      if (n) count.setAttribute('aria-label', t('w.notesUnread', { n })); else count.removeAttribute('aria-label');
+      for (const w of list.children) w.classList.toggle('ib-new', !!owner.get(w)?.isNew);
+    };
     // the notes whose text is shown in full; kept here, as the list is drawn anew on every change
     const expanded = new WeakSet();
     // which notification each row belongs to, so that a list drawn anew can find it again
@@ -3519,10 +3638,9 @@ W.inbox = {
     // one notification leaves the list and the saved ones are written again, as Clear does
     const removeNote = (n) => {
       D.notes = D.notes.filter((x) => x !== n);
-      store.set('notes', D.notes.filter((x) => !x.transient));
-      emit('notes');
+      notesChanged();
     };
-    const shade = (n) => LEVEL_COLOR[n.level] || 'var(--dim)';
+    const shade = (n) => noteColour(n) || 'var(--dim)';
     // the rows that are sliding out: drawn again at their end position until they are removed, never back in place
     const leaving = new WeakMap();
     // the row (with its dismiss button) slides out and is then removed; with reduced motion it is removed at once
@@ -3650,12 +3768,17 @@ W.inbox = {
       });
       return wrap;
     };
-    let shown = '';
+    let shown = '', drawn = null;
     return {
+      destroy: () => noteTellers.delete(me),
       update(kind) {
+        if (kind === 'tick') readInSight();
         const key = D.notes.length + ':' + (D.notes[0]?.at || 0) + ':' + Math.floor(Date.now() / 60000);
         if (key === shown && kind === 'tick') return;
+        // only read now: the rows stay as they are, also under a finger
+        if (key === shown && D.notes === drawn) { paintNew(); return; }
         shown = key;
+        drawn = D.notes;
         hideWhenEmpty(!D.notes.length);
         // keyboard focus: where it is now, by notification and by control (the row or its dismiss button)
         const cur = document.activeElement;
@@ -3663,6 +3786,7 @@ W.inbox = {
         const note = at >= 0 ? owner.get(list.children[at]) : undefined;
         const onDismiss = !!cur && cur.classList.contains('ib-x');
         list.replaceChildren(...(D.notes.length ? D.notes.map(row) : [h('div', 'empty', t('w.notifyEmpty'))]));
+        paintNew();
         // now that the rows are laid out, a row says whether it can expand
         for (const w of list.children) {
           const n = owner.get(w), e = w.querySelector?.('.ib-i');

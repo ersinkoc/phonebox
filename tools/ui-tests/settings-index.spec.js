@@ -171,9 +171,12 @@ test('an option shown on Windows only does not count elsewhere', async ({ page }
 });
 
 test('battery care that can switch nothing asks for setup instead of reading On', async ({ page }) => {
-  test.slow(); // eight full page loads: over the default 30 s on a busy runner
+  test.slow(); // nine full page loads: over the default 30 s on a busy runner
   const shortcuts = [{ id: 'usb-on', label: 'USB on', cmd: 'uhubctl', args: '-a on' }, { id: 'usb-off', label: 'USB off', cmd: 'uhubctl', args: '-a off' },
-    { id: 'tools', label: 'Tools', subPage: 'tools' }]; // the last key only opens a sub page on the phone
+    { id: 'tools', label: 'Tools', subPage: 'tools' }, // this key only opens a sub page on the phone
+    { id: 'lock', label: 'Lock', cmd: 'builtin:lock' }, // and this one locks the computer
+    { id: 'macro-lock', label: 'Macro lock', cmd: 'builtin:macro', steps: ['shortcut:lock'] }, // these reach it
+    { id: 'cycle-lock', label: 'Cycle lock', cmd: 'builtin:cycle', cycle: ['usb-off', 'lock'] }];
   const row = page.locator('#nav a[data-slug="battery"] .st');
   const message = page.locator('#chargeSetup');
   const open = async (charge, homeAssistant) => {
@@ -198,6 +201,9 @@ test('battery care that can switch nothing asks for setup instead of reading On'
     [{ entity: 'switch' }, ha, 'not an entity id'],
     [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'deleted' }, {}, 'a shortcut that is gone'],
     [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'tools' }, {}, 'a key that runs no command'],
+    [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'lock' }, {}, 'a key that locks the computer (#2289)'],
+    [{ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'macro-lock' }, {}, 'a macro that reaches a key that locks the computer'],
+    [{ method: 'shortcuts', onShortcut: 'cycle-lock', offShortcut: 'usb-off' }, {}, 'a cycle that reaches a key that locks the computer'],
   ]) {
     await open(charge, homeAssistant);
     await expect(row, why).toHaveText('Needs setup');
@@ -207,6 +213,10 @@ test('battery care that can switch nothing asks for setup instead of reading On'
   await expect(row).toHaveText('On');
   await open({ method: 'shortcuts', onShortcut: 'usb-on', offShortcut: 'usb-off' }, {});
   await expect(row).toHaveText('On');
+  await expect(page.locator('#chargeOffSel option', { hasText: 'USB off' })).toHaveCount(1);
+  await expect(page.locator('#chargeOffSel option', { hasText: 'Lock' })).toHaveCount(0);
+  await expect(page.locator('#chargeOffSel option', { hasText: 'Macro lock' })).toHaveCount(0);
+  await expect(page.locator('#chargeOffSel option', { hasText: 'Cycle lock' })).toHaveCount(0);
   await open({ enabled: false }, {});
   await expect(row).toHaveText('Off');
   await expect(message).toBeHidden();

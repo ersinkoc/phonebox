@@ -11,6 +11,9 @@ public sealed class AgentConfig
     internal const int DefaultLibreHardwareMonitorPort = 8085;
 
     public CodexBarConfig CodexBar { get; set; } = new();
+    [JsonPropertyName("github")]
+    [JsonConverter(typeof(LenientSectionJsonConverter<GitHubConfig>))]
+    public GitHubConfig GitHub { get; set; } = new();
     public ControlDeckConfig Controls { get; set; } = new();
     public string? DeviceSerial { get; set; }
     public string[] IgnoredDeviceSerials { get; set; } = [];
@@ -139,7 +142,7 @@ public sealed class AgentConfig
     public List<PhoneConfig> Phones { get; set; } = [];
     internal const int MaxBlockedPhones = 50;
     /// <summary>Device ids (X-PhoneBox-Device) disconnected and blocked from connecting until re-allowed.</summary>
-    [JsonConverter(typeof(LenientStringListJsonConverter))]
+    [JsonConverter(typeof(BlockedPhoneIdsJsonConverter))]
     public List<string> BlockedPhoneIds { get; set; } = [];
 
     internal bool IsPhoneBlocked(string? deviceId) =>
@@ -213,6 +216,8 @@ public sealed class AgentConfig
     public MailConfig Mail { get; set; } = new();
     /// <summary>The Jellyfin server of the Jellyfin widget (off by default). The phone gets titles and posters, never the address, the API key or a user's id.</summary>
     public JellyfinConfig Jellyfin { get; set; } = new();
+    /// <summary>Internet providers' boxes, for the Internet box widget (off by default). The phone gets what a widget shows, never a token, a MAC address or a serial number.</summary>
+    public IspConfig Isp { get; set; } = new();
     /// <summary>Time per app, recorded on this computer for the Computer time widget (Windows; off by default). The phone cannot change it and gets only the totals its widget shows.</summary>
     public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
@@ -335,7 +340,7 @@ public sealed class AgentConfig
         // ProgressDetail rides too: the row's own step rendering is the phone's choice to draw, but the phone can
         // only draw what it is told (an older agent that sends no field reads as off on the phone).
         // ShowUsage lets an already-open details panel clear its cached usage as soon as the switch is off.
-        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShowUsage, WorkBuddy.ShareSessionTitles, WorkBuddy.AlwaysCountdownSec, ProgressDetail = WorkBuddy.ProgressDetail.ToString().ToLowerInvariant() },
+        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShowToday, WorkBuddy.ShowUsage, WorkBuddy.ShareSessionTitles, WorkBuddy.AlwaysCountdownSec, ProgressDetail = WorkBuddy.ProgressDetail.ToString().ToLowerInvariant() },
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
@@ -355,9 +360,30 @@ public sealed class AgentConfig
         .SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => includeDisabledCards || c.Enabled)
             .Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })));
 
-    /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it.</summary>
+    /// <summary>
+    /// Whether anything reads the ping, so the agent pings at all: a metric tile or gauge showing the ping or the
+    /// network (whose line under it carries the ping), a chart with the ping or the network in it (its header shows
+    /// the ping), a Custom HTML widget (it can read the whole state), on an enabled page or an enabled Smart Stack
+    /// card; an enabled "ping high" rule; or an enabled plugin that reads the "ping" state field.
+    /// </summary>
+    public bool ShowsPing()
+    {
+        if (Rules.Any(r => r is not null && r.Enabled && r.Uses("ping-high"))) return true;
+        if (Plugins.Values.Any(a => a is not null && a.Enabled && a.Reads?.State?.Contains("ping") == true)) return true;
+        return Widgets(enabledPagesOnly: true).Any(w => w.Type switch
+        {
+            "stat" or "gauge" => w.Str("metric") is "ping" or "net",
+            "chart" => w.Opt("metrics") is { ValueKind: JsonValueKind.Array } m
+                && m.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String && x.GetString() is "ping" or "down" or "up" or "net"),
+            "html" => true,
+            _ => false,
+        });
+    }
+
+    /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it: on unless it
+    /// says otherwise, and a hand-written value that isn't true or false counts as off.</summary>
     public bool AllowKill() => Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type == "processes" && w.Bool("allowKill") != false);
+        .Any(w => w.Type == "processes" && (w.Opt("allowKill") is null || w.Bool("allowKill") == true));
 
     /// <summary>True when an enabled page (including enabled Smart Stack children) shows the quota cost overview card.</summary>
     public bool ShowQuotaOverview() => Widgets(enabledPagesOnly: true)
@@ -465,7 +491,8 @@ public sealed class AgentConfig
             {
                 "codexbar" or "quotas" => WidgetShowsCard(w, id, provider),
                 "clock" => w.Bool("status") != false && WidgetShowsCard(w, id, provider),
-                "quotaring" => (w.Str("provider") ?? "claude") is var ring && (ring == id || ring == provider),
+                // a ring with no provider, or an empty one, is Claude's, as the panel draws it (o.provider || 'claude')
+                "quotaring" => (string.IsNullOrEmpty(w.Str("provider")) ? "claude" : w.Str("provider")) is var ring && (ring == id || ring == provider),
                 _ => false,
             });
     }
@@ -485,6 +512,39 @@ public sealed class AgentConfig
     internal bool HidesQuota(string id) => !ShowsQuota(id)
         && Widgets(enabledPagesOnly: true).Any(w => (w.Type is "codexbar" or "quotas" || w.Type == "clock" && w.Bool("status") != false)
             && HiddenAccounts(w).Contains(id));
+
+    /// <summary>
+    /// Whether anything reads the quotas: a Quotas, CodexBar or Quota ring widget, a Clock with its status line, a pet
+    /// that reacts to quotas, or a Custom HTML widget (it can ask for them), on an enabled page or an enabled Smart Stack
+    /// card; or an enabled quota rule.
+    /// </summary>
+    internal bool ReadsQuotas() =>
+        Rules.Any(r => r is not null && r.Enabled && (r.Uses("quota-above") || r.Uses("quota-below") || r.Uses("quota-error") || r.Uses("quota-stale")))
+        || Widgets(enabledPagesOnly: true).Any(w => w.Type switch
+        {
+            "quotas" or "codexbar" or "quotaring" or "html" => true,
+            "clock" => w.Bool("status") != false,
+            "pet" => w.Bool("reactQuota") != false,
+            _ => false,
+        });
+
+    /// <summary>
+    /// Whether anything reads Claude's quota (QuotaMonitor.ClaudeRead): a widget that shows Claude or one of its extra
+    /// accounts (<see cref="ShowsQuota"/>), a pet that reacts to quotas or a Custom HTML widget on an enabled page or
+    /// Smart Stack card, or an enabled quota rule that can match Claude (its names empty, or one of them in a Claude
+    /// card's id or name, as RuleEngine matches them).
+    /// </summary>
+    internal bool ReadsClaudeQuota()
+    {
+        List<(string Id, string Name)> cards = [("claude", "Claude")];
+        cards.AddRange((Claude?.ExtraCredentialDirs ?? []).Where(d => d is not null && !d.NoQuota).Select(d => ("claude@" + d.Label, "Claude · " + d.Label)));
+        if (cards.Any(c => ShowsQuota(c.Id))) return true;
+        if (Widgets(enabledPagesOnly: true).Any(w => w.Type == "html" || (w.Type == "pet" && w.Bool("reactQuota") != false))) return true;
+        return Rules.Any(r => r is not null && r.Enabled && r.Leaves().Any(l =>
+            l.When is "quota-above" or "quota-below" or "quota-error" or "quota-stale"
+            && RuleEngine.RuleNames(l.Match) is var names
+            && cards.Any(c => RuleEngine.QuotaNamesMatch(names, c.Id, c.Name))));
+    }
 
     /// <summary>Whether an enabled rule watches a quota's level or errors ("quota-stale" looks only at what a page shows).</summary>
     internal bool HasQuotaRule() => Rules.Any(r => r.Enabled && (r.Uses("quota-above") || r.Uses("quota-below") || r.Uses("quota-error")));
@@ -518,7 +578,7 @@ public sealed class AgentConfig
     }
 
     /// <summary>Native Copilot polling also requires the desktop opt-in, even for a widget with its own provider choice.</summary>
-    internal bool ShowCopilotQuota() => CodexBar.Providers.Contains("copilot") && ShowsQuota("copilot");
+    internal bool ShowCopilotQuota() => CodexBar.Providers.Contains("copilot") && ShowProviderQuota("copilot");
 
     // A widget shows a provider when its Providers list names the provider or one of its accounts ("zai@work"):
     // the panel matches the same way (quotaWanted in main.js).
@@ -547,6 +607,13 @@ public sealed class AgentConfig
             "quotaring" => ProviderMatches(w.Str("provider"), id),
             _ => false,
         });
+}
+
+public sealed class GitHubConfig
+{
+    /// <summary>Null uses the default host when discovered; an empty list selects no hosts.</summary>
+    [JsonConverter(typeof(LenientNullableStringListJsonConverter))]
+    public List<string>? Hosts { get; set; }
 }
 
 public sealed class WeatherConfig
@@ -657,6 +724,9 @@ public sealed class DisplayConfig
     /// it is a distinct entry from pt, not a variant of it, so it must survive a save in this exact form.</summary>
     internal static readonly string[] Languages = ["auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "ro", "nl", "pl", "ru", "el", "vi", "zh", "ja", "ko", "id", "th", "uk", "hi", "cs", "ar", "fa", "zh-Hant"];
     public bool ShowSeconds { get; set; } = true;
+    /// <summary>The panel's clocks and the night hours use this computer's time zone, not the phone's (off by default, #2272).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ComputerTimeZone { get; set; }
     /// <summary>New Year fireworks: a one-minute show over the pages at midnight on 1 January (fireworks.js). On by
     /// default; the switch turns it off for a panel that can be on screen in a stream or a recording at midnight.</summary>
     public bool NewYearShow { get; set; } = true;
@@ -819,6 +889,9 @@ public sealed class DisplayConfig
     public bool ProximityWake { get; set; } = true;
     /// <summary>OLED burn-in protection: every 2 minutes the panel moves by a few pixels and the night clock drifts.</summary>
     public bool PixelShift { get; set; }
+    /// <summary>For LCD screens: the pixel shift, and the open page's widgets swap their places left to right every ten minutes.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool LcdRetention { get; set; }
     /// <summary>Maximum offset of the widgets on either axis in CSS pixels: 2 (default), 4 or 8.</summary>
     [JsonConverter(typeof(PixelShiftDistanceJsonConverter))]
     public int PixelShiftDistance { get; set; } = 2;
@@ -1282,6 +1355,15 @@ public sealed class WorkBuddyConfig
     // config (and so the previous value of this switch) in force
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShowProgress { get; set; }
+    /// <summary>Show the "today" card on the phone: what WorkBuddy finished, touched and wrote since local
+    /// midnight, plus how many chats are working right now. Off by default — the card says what someone's
+    /// work produced, and that stays here until you ask for it (like the sessions and progress above).
+    /// It needs <see cref="Sessions"/> too: the card is drawn beside the session list, and without rows
+    /// the day's totals are not read.</summary>
+    // a hand-edited "showToday": 0 must read as off rather than fail the whole file, which would leave the
+    // previous config (and so the previous value of this switch) in force
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShowToday { get; set; }
     /// <summary>Show what one WorkBuddy task's model calls cost on the phone: today's and this
     /// month's tokens and credit, plus the models that answered in that task. Read from the
     /// selected task's own transcript — the <c>.jsonl</c> file whose name is the session id,
@@ -1364,6 +1446,9 @@ public sealed class DshConfig
     /// <summary>Show the title DSH drew from the first prompt on the phone (off by default, only with Sessions on).</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
+    /// <summary>Let the phone read the recent messages and steps of a DSH session (off by default, only with Sessions on).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareConversation { get; set; }
     /// <summary>Where DSH keeps its home (its profiles and its <c>sessions</c> folder are read from there). Empty means DSH_HOME, else ~/.dsh.</summary>
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string? Home { get; set; }
@@ -1683,7 +1768,7 @@ public sealed class RuleConfig : RuleCondition
     [JsonIgnore]
     public string? LoadProblem { get; set; }
 
-    public static readonly string[] Triggers = ["session-waiting", "session-busy", "session-ended", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
+    public static readonly string[] Triggers = ["session-waiting", "session-busy", "session-ended", "media-playing", "process-running", "app-in-front", "title-in-front", "url-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
         "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "quota-below", "quota-error", "quota-stale", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always", "discord-joined", "discord-left"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
@@ -2291,11 +2376,18 @@ public sealed partial class ConfigStore(string path)
     }
 
     private readonly Lock _lock = new();
+    // GitHub polling must check the selection and start or publish before a settings save can change it.
+    internal Lock GitHubSelectionLock => _lock;
+
     private readonly TimeSpan _statInterval;
     private readonly TimeProvider _timeProvider = TimeProvider.System;
     private AgentConfig _config = Normalize(new AgentConfig());
     private DateTime _stamp = DateTime.MinValue;
     private DateTime _seen = DateTime.MinValue; // write time of the file as last looked at, readable or not
+    // the values of the wrong type the last load left out (ConfigLoad), and whether a write has kept that file yet
+    private IReadOnlyList<IgnoredValue> _ignored = [];
+    private bool _ignoredKept;
+    private (string? Setting, int? Line) _unreadable; // why the file could not be read, the last time it could not
     private CacheSnapshot? _snapshot;
 
     private sealed record CacheSnapshot(AgentConfig Config, long Version, long CheckedAtTimestamp);
@@ -2385,8 +2477,15 @@ public sealed partial class ConfigStore(string path)
             _seen = stamp;
             if (stamp != _stamp)
             {
-                _config = Normalize(JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), ReadOpts) ?? new());
+                var (loaded, ignored) = ConfigLoad.Read(File.ReadAllText(path));
+                _config = Normalize(loaded);
                 _stamp = stamp;
+                _ignored = ignored;
+                _ignoredKept = false;
+                if (ignored.Count > 0)
+                    Console.Error.WriteLine($"config ({path}): {ignored.Count} value(s) of the wrong type left out, so their settings keep the default: "
+                        + string.Join(", ", ignored.Select(i => i.Path + (i.Line is { } line ? $" (line {line})" : "")))
+                        + $". The file as it is now is kept as {UnreadableCopy} before it is next saved.");
                 if (_config.TranslationsDropped > 0)
                     Console.Error.WriteLine($"config ({path}): {_config.TranslationsDropped} translation correction(s) left out: they break the rules of Settings › System › Translations");
                 Replaced?.Invoke(_config);
@@ -2396,6 +2495,7 @@ public sealed partial class ConfigStore(string path)
         catch (Exception ex)
         {
             Volatile.Write(ref _snapshot, null);
+            _unreadable = ex is ConfigUnreadableException u ? (u.Setting, u.Line) : (null, null);
             Console.Error.WriteLine($"could not read config ({path}): {ex.Message}");
         }
     }
@@ -2404,6 +2504,49 @@ public sealed partial class ConfigStore(string path)
     {
         if (_statInterval > TimeSpan.Zero)
             Volatile.Write(ref _snapshot, new CacheSnapshot(_config, _seen.Ticks, _timeProvider.GetTimestamp()));
+    }
+
+    /// <summary>
+    /// Under the lock, after <see cref="RefreshLocked"/>: the settings file is there but could not be read, for example a
+    /// hand edit with a value of the wrong type. The settings in memory are then older ones, or the defaults, and writing
+    /// them would lose everything in the file. A missing file has nothing to lose.
+    /// </summary>
+    private bool UnreadableLocked() => _stamp != _seen && File.Exists(path);
+
+    /// <summary>
+    /// Whether the settings file is there but could not be read. What the agent writes on its own then waits until it can be;
+    /// only a save of the whole settings page replaces it (see <see cref="UnreadableCopy"/>).
+    /// </summary>
+    internal bool Unreadable { get { lock (_lock) { RefreshLocked(); return UnreadableLocked(); } } }
+
+    /// <summary>Where a save puts a settings file it could not read, or could read only in part (values of the wrong type
+    /// left out, <see cref="ConfigLoad"/>), before it writes a new one: config.json.bak is replaced by the save after it,
+    /// this copy only by the next such file.</summary>
+    internal string UnreadableCopy => path + ".unreadable";
+
+    /// <summary>The values of the wrong type the settings file has now, left out when it was read; empty for most files.</summary>
+    internal IReadOnlyList<IgnoredValue> Ignored { get { lock (_lock) { RefreshLocked(); return UnreadableLocked() ? [] : _ignored; } } }
+
+    /// <summary>Null when the settings file can be read; otherwise the setting that stopped it, if it was one, and its line.</summary>
+    internal (string? Setting, int? Line)? WhyUnreadable { get { lock (_lock) { RefreshLocked(); return UnreadableLocked() ? _unreadable : null; } } }
+
+    /// <summary>
+    /// Under the lock, before a write: a file that was read without some of its values is copied to
+    /// <see cref="UnreadableCopy"/> first, once, as the user left it. Null when the write may go on; otherwise why not.
+    /// </summary>
+    private string? KeepIgnoredLocked()
+    {
+        if (_ignored.Count == 0 || _ignoredKept || !File.Exists(path)) return null;
+        var partial = UnreadableCopy + ".tmp"; // a copy that fails halfway must not cost an earlier one
+        try { AppPaths.CopyPrivate(path, partial); File.Move(partial, UnreadableCopy, overwrite: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(partial); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return "Some values in the settings file have the wrong type, and no copy of the file could be made, so nothing was saved: " + ex.Message;
+        }
+        _ignoredKept = true;
+        Console.Error.WriteLine($"config ({path}): kept as {UnreadableCopy} before saving, with the {_ignored.Count} value(s) of the wrong type it has");
+        return null;
     }
 
     /// <summary>Save refused: the file changed after the caller loaded it (<see cref="Save"/> with an expected version).</summary>
@@ -2459,11 +2602,11 @@ public sealed partial class ConfigStore(string path)
         {
             RefreshLocked();
             var before = _seen.Ticks;
-            // a newer file that could not be read is never overwritten with the settings read before it: the user's
-            // hand edit would be lost (a missing file has nothing to lose)
-            if (_stamp != _seen && File.Exists(path)) { _pluginScope.Value?.Fail(); return "The settings file could not be read; the plugin change was not saved."; }
+            // a newer file that could not be read is never overwritten with the settings read before it
+            if (UnreadableLocked()) { _pluginScope.Value?.Fail(); return "The settings file could not be read; the plugin change was not saved."; }
             var copy = _config.Plugins.ToDictionary(x => x.Key, x => x.Value.Clone(), StringComparer.Ordinal);
             if (change(copy) is not { } next) { _pluginScope.Value?.Note(before, before); return null; }
+            if (KeepIgnoredLocked() is { } notKept) { _pluginScope.Value?.Fail(); return notKept; }
             // only the approvals change: the rest is written back as it was read, without the settings page's checks,
             // so a setting those checks would refuse (a hand-edited shortcut) cannot block switching a plugin off
             var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
@@ -2512,8 +2655,13 @@ public sealed partial class ConfigStore(string path)
         public void Dispose() { if (ReferenceEquals(owner._pluginScope.Value, this)) owner._pluginScope.Value = null; }
     }
 
-    /// <summary>Same as <see cref="Save(string, long?)"/>, and reports the version it wrote while it still holds the lock.</summary>
-    public string? Save(string json, long? expectedVersion, out long savedVersion)
+    /// <summary>
+    /// Same as <see cref="Save(string, long?)"/>, and reports the version it wrote while it still holds the lock. With
+    /// <paramref name="replaceUnreadable"/> (the settings page only) a file that could not be read is kept as
+    /// <see cref="UnreadableCopy"/> and replaced. Every other save, such as a note edited on a phone, is refused then: it
+    /// would turn the older settings or the defaults in memory into the saved ones.
+    /// </summary>
+    public string? Save(string json, long? expectedVersion, out long savedVersion, bool replaceUnreadable = false)
     {
         savedVersion = 0;
         AgentConfig cfg;
@@ -2527,7 +2675,8 @@ public sealed partial class ConfigStore(string path)
         // two rows whose labels differ only in case are the same account: Normalize would drop the later one and its key
         if (DuplicateQuotaLabel(cfg.QuotaAccounts) is { } duplicate)
             return $"The other accounts have two rows for {QuotaAccount.NameOf((duplicate.Provider ?? "").Trim())} labelled '{duplicate.Label}': give one of them another label";
-        var staleIds = Get(force: true).Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var onDisk = Get(force: true);
+        var staleIds = onDisk.Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         cfg = Normalize(cfg, staleIds);
         foreach (var s in cfg.Shortcuts)
         {
@@ -2536,6 +2685,22 @@ public sealed partial class ConfigStore(string path)
             // A toggle with separate off arguments can reuse its main command.
             var offCmd = s.OffCmd ?? (s.Toggle && s.OffArgs is not null ? s.Cmd : null);
             if (offCmd == "builtin:wake" && WakeOnLan.ParseArgs(s.OffArgs, out _, out _) is { } offWakeError) return $"Shortcut '{s.Label}' (off action): {offWakeError}";
+        }
+        // battery care switches the phone's charging: a key that acts on the computer (itself, or through a macro or a
+        // cycle) would act on it every time the guard switches, so a newly chosen one is refused here (#2289). A key
+        // already saved that way stays allowed: the guard refuses to run it, and refusing the save would block a note on
+        // the phone, a new key or an unrelated setting for that same user.
+        if (cfg.Charge.Enabled && cfg.Charge.Method == "shortcuts")
+        {
+            var savedShortcuts = onDisk.Charge.Enabled && onDisk.Charge.Method == "shortcuts";
+            foreach (var (id, action, savedId) in new[] { (cfg.Charge.OnShortcut, "power on", onDisk.Charge.OnShortcut), (cfg.Charge.OffShortcut, "power off", onDisk.Charge.OffShortcut) })
+                if (ChargeGuard.ActsOnComputer(cfg, id) is { } wrong && !(savedShortcuts && id == savedId && ChargeGuard.ActsOnComputer(onDisk, savedId) is not null))
+                {
+                    // a caller whose snapshot someone else replaced meanwhile (a repaired battery care, say) gets the
+                    // conflict, not a repair message for settings it never saw
+                    if (expectedVersion is { } expected && File.GetLastWriteTimeUtc(path).Ticks != expected) return Conflict;
+                    return $"Battery care's {action} shortcut '{wrong.Label}' acts on this computer and can't switch the phone's power; choose another shortcut";
+                }
         }
         if (cfg.Console.Profiles.Count > AppConsole.MaxProfiles) return $"The app console has more than {AppConsole.MaxProfiles} apps";
         foreach (var p in cfg.Console.Profiles)
@@ -2558,6 +2723,22 @@ public sealed partial class ConfigStore(string path)
             // the plugin approvals come only from UpdatePlugins: any other save (the settings page, a script's PUT, a
             // phone-side edit) keeps the stored ones, whatever its body says
             RefreshLocked();
+            if (UnreadableLocked())
+            {
+                if (!replaceUnreadable) return "The settings file could not be read, so the change was not saved. Open the settings on the computer.";
+                // a file without this list counts as one from before it existed, and its known phones would be trusted at the next start
+                cfg.TrustedUsbSerials ??= [];
+                // the settings page must be able to save again after a hand edit broke the file, but not at the price of what is in it
+                var partial = UnreadableCopy + ".tmp"; // a copy that fails halfway must not cost an earlier one
+                try { AppPaths.CopyPrivate(path, partial); File.Move(partial, UnreadableCopy, overwrite: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    try { File.Delete(partial); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    return "The settings file could not be read, and no copy of it could be made, so nothing was saved: " + ex.Message;
+                }
+                Console.Error.WriteLine($"config ({path}): could not be read, so it was kept as {UnreadableCopy} before saving");
+            }
+            else if (KeepIgnoredLocked() is { } notKept) return notKept;
             cfg.Plugins = _config.Plugins;
             savedVersion = WriteLocked(cfg);
         }
@@ -2591,6 +2772,8 @@ public sealed partial class ConfigStore(string path)
         Advance(before);
         _config = cfg;
         _stamp = _seen = File.GetLastWriteTimeUtc(path);
+        _ignored = []; // what this write wrote is the whole of it
+        _ignoredKept = false;
         PublishSnapshotLocked();
         Replaced?.Invoke(cfg);
         return _seen.Ticks;
@@ -2614,6 +2797,7 @@ public sealed partial class ConfigStore(string path)
         c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "opencodego" or "zai" or "minimax" or "kimi" or "stepfun" or "nan" or "commandcode" or "cline" or "kiro" or "copilot" or "kilo").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
+        c.CodexBar.CliIntervalMinutes = Math.Clamp(c.CodexBar.CliIntervalMinutes, 3, 60);
         // the same rules as claude.extraCredentialDirs, and never ~/.codex itself: it is read already
         var defaultCodex = ClaudeCredentialDir.KeyOf(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"));
         c.CodexBar.ExtraCodexHomes = (c.CodexBar.ExtraCodexHomes ?? [])
@@ -2721,6 +2905,15 @@ public sealed partial class ConfigStore(string path)
         if (c.Ping.Host.Length > 253 || c.Ping.Host.Any(ch => ch <= ' ' || ch > '~')) c.Ping.Host = PingMonitor.DefaultHost;
         c.Claude ??= new();
         c.Copilot ??= new();
+        c.GitHub ??= new();
+        if (c.GitHub.Hosts is { } hosts)
+        {
+            var normalized = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var raw in hosts)
+                if (GitHubHosts.TryNormalizeHost(raw, out var host) && seen.Add(host)) normalized.Add(host);
+            c.GitHub.Hosts = normalized;
+        }
         c.Claude.TimeoutSec = Math.Clamp(c.Claude.TimeoutSec, 10, 3600);
         // only absolute folders (or ~/…), each once however it is spelled, and never ~/.claude itself: it is read already
         var defaultClaude = ClaudeCredentialDir.KeyOf(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"));
@@ -2961,6 +3154,7 @@ public sealed partial class ConfigStore(string path)
         c.Gitea = GiteaConfig.Normalized(c.Gitea);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
+        c.Isp = IspConfig.Normalized(c.Isp);
         c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.Translations = TranslationOverrides.Normalized(c.Translations, out var droppedTranslations);
         c.TranslationsDropped = droppedTranslations;
@@ -3268,6 +3462,7 @@ public sealed partial class ConfigStore(string path)
             var reservedWidgets = ReserveLayoutIds(supportedWidgets, w => w.Id, w => w.Type, widgetIds);
             foreach (var w in supportedWidgets)
             {
+                MicrosoftTodo.RemoveTrelloOpen(w);
                 w.Appearance?.Normalize(widget: true);
                 if (w.LandscapeHidden != true) w.LandscapeHidden = null;
                 var (minW, minH) = Catalog.MinSize(w.Type);
@@ -3419,7 +3614,7 @@ public sealed partial class ConfigStore(string path)
         }
         try
         {
-            var onDisk = JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), ReadOpts);
+            var onDisk = ConfigLoad.Read(File.ReadAllText(path)).Config;
             var damagedIcons = (onDisk?.Pages ?? []).Any(p => p is not null && IconText.Repair(p.Icon) != p.Icon)
                 || (onDisk?.Shortcuts ?? []).Any(s => s is not null && IconText.Repair(s.Icon) != s.Icon);
             // a remote machine's key or id made at load (a hand-edited file) is written too, or it would change at each start
@@ -3718,7 +3913,10 @@ internal sealed class LenientSectionJsonConverter<T> : JsonConverter<T> where T 
         if (reader.TokenType == JsonTokenType.StartObject)
             return JsonSerializer.Deserialize<T>(ref reader, options) ?? new();
         reader.Skip();
-        return new();
+        var fallback = new T();
+        // A malformed GitHub section must not enable the implicit default host.
+        if (fallback is GitHubConfig github) github.Hosts = [];
+        return fallback;
     }
 
     public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
@@ -3773,6 +3971,25 @@ internal sealed class LenientStringListJsonConverter : JsonConverter<List<string
     }
 }
 
+/// <summary>
+/// <see cref="AgentConfig.BlockedPhoneIds"/>: an entry that is not text is left out, as it names no phone; a value that is
+/// not a list, null too, makes the settings unreadable (see <see cref="ConfigLoad"/>: settings that decide who may connect
+/// stay strict).
+/// </summary>
+internal sealed class BlockedPhoneIdsJsonConverter : JsonConverter<List<string>>
+{
+    private static readonly LenientStringListJsonConverter Entries = new();
+
+    public override bool HandleNull => true;
+
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.StartArray
+            ? Entries.Read(ref reader, typeToConvert, options)
+            : throw new JsonException("blockedPhoneIds must be a list");
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options) => Entries.Write(writer, value, options);
+}
+
 /// <summary><see cref="Shortcut.Folder"/>: a list as <see cref="LenientStringListJsonConverter"/> reads it; anything else is no folder
 /// (null), not an empty one, so the key keeps its command.</summary>
 internal sealed class FolderJsonConverter : JsonConverter<List<string>>
@@ -3787,6 +4004,18 @@ internal sealed class FolderJsonConverter : JsonConverter<List<string>>
     }
 
     public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options) => Ids.Write(writer, value, options);
+}
+
+/// <summary>Reads loose string lists like <see cref="LenientStringListJsonConverter"/>, with null handled by the serializer.</summary>
+internal sealed class LenientNullableStringListJsonConverter : JsonConverter<List<string>?>
+{
+    private static readonly LenientStringListJsonConverter Lists = new();
+
+    public override List<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Lists.Read(ref reader, typeToConvert, options);
+
+    public override void Write(Utf8JsonWriter writer, List<string>? value, JsonSerializerOptions options) =>
+        Lists.Write(writer, value!, options);
 }
 
 internal sealed class ApprovalTextSizeJsonConverter : JsonConverter<int>
@@ -3944,6 +4173,8 @@ public sealed class CodexBarConfig
     public int RotateInterval { get; set; } = 8;
     /// <summary>Opt-in: poll live Codex quotas through the local Codex CLI app-server (off by default).</summary>
     public bool CodexLiveQuota { get; set; }
+    /// <summary>How often the Codex CLI and the Grok CLI are asked for quotas, in minutes. Stays on this computer.</summary>
+    public int CliIntervalMinutes { get; set; } = 3;
     /// <summary>Opt-in: read a Grok Build sign-in with <c>grok usage --json</c> (off by default). A live xAI token still uses the billing host.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool GrokCliQuota { get; set; }
@@ -3951,8 +4182,8 @@ public sealed class CodexBarConfig
     /// with its label. Paths stay on this computer; the phone only sees the labels.</summary>
     public ClaudeCredentialDir[] ExtraCodexHomes { get; set; } = [];
 
-    /// <summary>Every field but the folders of <see cref="ExtraCodexHomes"/>: a new field goes here too, unless it must stay on
-    /// this computer (a test checks that nothing else is left out).</summary>
+    /// <summary>Every field but the folders of <see cref="ExtraCodexHomes"/> and the CLI poll interval: a new field goes
+    /// here too, unless it must stay on this computer (a test checks that nothing else is left out).</summary>
     public object ForPhone() => new { Providers, Rotate, PageSize, RotateInterval, CodexLiveQuota, GrokCliQuota };
 }
 

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -138,8 +139,14 @@ builder.Services.AddSingleton(sp => new IosUsbBridge(
     sp.GetRequiredService<ILogger<IosUsbBridge>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<IosUsbBridge>());
 builder.Services.AddSingleton<SpotifyControl>();
+MicrosoftTodo.ConfigureProtection(builder.Services);
+builder.Services.AddSingleton(sp => new MicrosoftTodo(configPath + ".todo-read",
+    sp.GetRequiredService<IDataProtectionProvider>().CreateProtector("PhoneBox.MicrosoftTodo.Read"),
+    new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4 * 1024 * 1024 }, TimeProvider.System));
 builder.Services.AddSingleton<PlexControl>();
 builder.Services.AddSingleton<JellyfinMonitor>();
+builder.Services.AddSingleton<FreeboxMonitor>();
 builder.Services.AddSingleton<ControlDeck>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ControlDeck>());
 builder.Services.AddSingleton<PushStore>();
@@ -199,6 +206,7 @@ AddMonitor<FeedMonitor>(builder.Services);
 builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
 builder.Services.AddSingleton<ScreenVideo>();
+builder.Services.AddSingleton<GitHubHosts>();
 AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
 AddMonitor<ClipboardHistory>(builder.Services);
@@ -225,6 +233,7 @@ AddMonitor<TrueNasMonitor>(builder.Services);
 AddMonitor<UnraidMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
+AddMonitor<GitHubTaskLists>(builder.Services);
 AddMonitor<GiteaMonitor>(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
@@ -246,6 +255,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
 StateParts.Log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("PhoneBox.Agent.StateParts");
+DdcGuard.Log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("PhoneBox.Agent.DdcGuard");
 
 // The first start of a version with trusted USB phones keeps the phones the agent already used, and, for a moment, those
 // on the cable now (see UsbTrust.Migrate); before any adb round can run
@@ -632,38 +642,37 @@ app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Re
 // Safari shows no icon from an ICO whose entries are PNG, as phonebox.ico's are: the settings page names this one first (#2201)
 app.MapGet("/favicon-32.png", () => AppPaths.Resource("favicon-32.png") is { } s ? Results.Stream(s, "image/png") : Results.NotFound());
 
+app.MapGet("/api/github/hosts", async (GitHubHosts hosts, ConfigStore cfg, CancellationToken ct) =>
+    Results.Json(GitHubHostsResponse.From(await hosts.RefreshAsync(ct), cfg.Get())));
+
 // The version lets the settings page save only over what it loaded (X-Config-Version, see ConfigStore.Save).
 app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res) =>
 {
     var (config, version) = cfg.GetLive();
     var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
-    // Only a same-origin browser fetch from the desktop settings page gets the keys and tokens (see SettingsSecrets).
-    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
-    // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
-    MqttConfig.Redact(settings);
-    SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
-    OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
-    BasaltConfig.Redact(settings); // and the Basalt engine API key: "apiKeySet" instead
-    ZaiConfig.Redact(settings); // and the Z.ai API key: "apiKeySet" instead
-    MiniMaxConfig.Redact(settings); // and the MiniMax subscription key: "apiKeySet" instead
-    OpenCodeGoConfig.Redact(settings); // and the OpenCode Go API key: "apiKeySet" instead
-    KimiConfig.Redact(settings); // and the Kimi for Coding API key: "apiKeySet" instead
-    StepFunConfig.Redact(settings); // and the StepFun API key: "apiKeySet" instead
-    NanConfig.Redact(settings); // and the NaN Builders API key: "apiKeySet" instead
-    QuotaAccountsConfig.Redact(settings); // and the keys of the other accounts: "apiKeySet" instead
-    KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
-    BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
-    OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
-    TrueNasConfig.Redact(settings); // and each TrueNAS server's API key: "apiKeySet" instead
-    TrelloConfig.Redact(settings); // and the Trello key and token: "keySet" and "tokenSet" instead
-    GiteaConfig.Redact(settings); // and the Gitea access token: "tokenSet" instead
-    MailConfig.Redact(settings); // and each mail account's password: "passwordSet" instead
-    JellyfinConfig.Redact(settings); // and the Jellyfin API key: "apiKeySet" instead
+    SettingsSecrets.RedactFor(settings, SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers));
     res.Headers["X-Config-Version"] = version.ToString(CultureInfo.InvariantCulture);
+    res.Headers["X-GitHub-Wanted"] = GitHubMonitor.WantedBy(config) ? "1" : "0";
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
 
-app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, ShortcutIconUploads icons, OutputIcons outputIcons, PagePictures pagePictures, ILogger<Program> log, CancellationToken ct) =>
+// What the settings file holds that the agent could not use: values of the wrong type it left out (ConfigLoad), and
+// whether an earlier file that could not be read, or only in part, is kept next to it (ConfigStore.UnreadableCopy).
+// Paths and line numbers only, never a value, and only to the settings page on this computer: not over Wi-Fi, not to
+// the phone or a browser panel.
+app.MapGet("/api/settings/file", (HttpRequest req, ConfigStore cfg) =>
+{
+    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) return Results.NotFound();
+    var why = cfg.WhyUnreadable;
+    return Results.Json(new
+    {
+        unreadable = why is { } w ? new { setting = w.Setting, line = w.Line } : null,
+        ignored = cfg.Ignored.Select(i => new { path = i.Path, line = i.Line, expected = i.Expected, entry = i.Entry }),
+        kept = File.Exists(cfg.UnreadableCopy) ? Path.GetFileName(cfg.UnreadableCopy) : null,
+    });
+});
+
+app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, BambuCamera bambuCameras, ShortcutIconUploads icons, OutputIcons outputIcons, PagePictures pagePictures, ILogger<Program> log, CancellationToken ct) =>
 {
     if (req.ContentType?.StartsWith("application/json") != true) return Results.StatusCode(415);
     using var r = new StreamReader(req.Body);
@@ -702,7 +711,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         var pagesBefore = cfg.Get().Pages.Select(p => p.Id).ToList();
         // the stored keys are read again here: a save that ended while this one waited (another tab, a script, a phone
         // blocked) keeps what it wrote, instead of getting the settings read above back
-        (err, savedVersion, proposed) = SettingsSave.Commit(cfg, body, expected, steamId);
+        (err, savedVersion, proposed) = SettingsSave.Commit(cfg, body, expected, steamId,
+            // a script's save never replaces a file that could not be read
+            settingsPage: SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers));
         if (err is null)
         {
             outputIcons.Cleanup(cfg.Get());
@@ -722,6 +733,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     deck.StopDisabledControls();
     photos.SettingsSaved();
     cameras.SettingsSaved();
+    bambuCameras.SettingsSaved();
     deck.ReconcileRadios(waitForGate: true);
     icons.Cleanup(() => cfg.Get().Shortcuts.Select(s => s.Id)); // drop uploads for shortcuts that got deleted
     ShortcutIcons.ClearHasIconCache();
@@ -944,10 +956,12 @@ app.MapPost("/api/goto/{page}", (string page, int? countdown, HttpRequest req, P
 app.MapPost("/api/goto/next", (PushStore push) => Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { step = "next" }))));
 app.MapPost("/api/goto/prev", (PushStore push) => Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { step = "prev" }))));
 
-app.MapPost("/api/refresh", (bool? reload, PushStore push) =>
+// text, not a bool: a bool takes only "true" and answers ?reload=1, the form the guide and the settings page use, with 400
+app.MapPost("/api/refresh", (string? reload, PushStore push, QuotaMonitor quotas) =>
 {
+    quotas.RefreshRequested(); // whether something reads the quotas now, before the loop wakes
     Wake.Now();
-    return Results.Json(push.Emit(reload == true ? "reload" : "refresh"));
+    return Results.Json(push.Emit(reload is "1" or "true" ? "reload" : "refresh"));
 });
 
 // ---------------------------------------------------------------- phone panel API
@@ -964,12 +978,15 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
     var mediaNow = StateParts.Read("media", () => deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()));
     var audioControl = sp.GetRequiredService<AudioControl>();
     var audioNow = StateParts.Read("audio", () => audioControl.Snapshot());
+    var zoneNow = LocalZone.Now();
     return new
     {
         // the parts that call into Windows, a sound server or another lock go through StateParts: one that never returns is
         // left out of later frames instead of stopping every stream (#2139)
         update = StateParts.Read("update", () => upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null),
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        utcOffset = zoneNow.Minutes, // for the panel's times of day, when they follow this computer's time zone (#2272)
+        utcOffsetNext = zoneNow.Next, // and when the clocks change next, for an event after that
         host = Environment.MachineName,
         os = AppPaths.Os,
         gestures = KeySender.GesturesWork, // the Trackpad vibrates for a gesture only where one does something (#2286)
@@ -1194,12 +1211,31 @@ app.MapGet("/api/websites", (WebsiteMonitor sites, ConfigStore cfg) =>
     var w = cfg.Get().Websites; // one read: the switch and the sites come from the same save
     return Results.Json(new { enabled = w.Enabled, sites = sites.Snapshot(w) });
 });
+// The user code goes only to desktop Settings. Never forward the OAuth responses.
+app.MapPost("/api/todo-account/{action}", (string action, Guid? client, Guid? attempt, HttpRequest req, MicrosoftTodo todo, CancellationToken ct) =>
+{
+    req.HttpContext.Response.Headers.CacheControl = "no-store";
+    return SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)
+        ? todo.Account(action, client, attempt, ct) : Task.FromResult<IResult>(Results.NotFound());
+});
+app.MapGet("/api/todo", (string? widget, HttpRequest req, MicrosoftTodo todo, ConfigStore cfg, CancellationToken ct) =>
+{
+    req.HttpContext.Response.Headers.CacheControl = "no-store";
+    return todo.Panel(() => MicrosoftTodo.View(cfg.Get(), widget), ct);
+});
+
 // Task board: the cached Trello cards only (a phone request never calls Trello). The key and token stay on the computer.
 app.MapGet("/api/trello", (TrelloMonitor trello, ConfigStore cfg, HttpResponse res) =>
 {
     res.Headers.CacheControl = "no-store";
     var current = cfg.Get();
     return Results.Json(new { enabled = current.Trello.Enabled, canOpen = TrelloMonitor.OpenAllowed(current), snapshot = trello.Snapshot() });
+});
+// Task board with GitHub as its source: the last task lists read for the widget that asks (a phone request never asks GitHub)
+app.MapGet("/api/task-lists", (string? widget, HttpRequest req, GitHubTaskLists tasks, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return Results.Json(tasks.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget));
 });
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
@@ -1239,6 +1275,17 @@ app.MapGet("/api/jellyfin/poster", async (string? id, JellyfinMonitor jellyfin, 
 });
 app.MapPost("/api/jellyfin/test", async (JellyfinConfig body, JellyfinMonitor jellyfin, CancellationToken ct) =>
     Results.Json(await jellyfin.Test(body, ct)));
+// Internet box widget: one view of the box (its FreeboxMonitor.Views) from the provider's reader, read only while an
+// enabled page shows it; never the token, a Wi-Fi key, a MAC address or a serial number, and the public addresses and
+// the names of nearby networks only with the widget's options. Connecting the box, its state and forgetting it are for Settings and stay local.
+app.MapGet("/api/isp", async (string? provider, string? show, string? history, string? period, FreeboxMonitor freebox, HttpResponse res, CancellationToken ct) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return provider is null or FreeboxMonitor.Provider ? Results.Json(await freebox.Snapshot(show, history, period, ct)) : Results.NotFound();
+});
+app.MapGet("/api/isp/freebox/pair", async (FreeboxMonitor freebox, CancellationToken ct) => Results.Json(await freebox.Pairing(ct)));
+app.MapPost("/api/isp/freebox/pair", async (FreeboxMonitor freebox, CancellationToken ct) => Results.Json(await freebox.Pair(ct)));
+app.MapDelete("/api/isp/freebox/pair", async (FreeboxMonitor freebox) => { await freebox.Disconnect(); return Results.Ok(); });
 // Computer time: the totals and top apps one widget shows. The whole list of recorded apps and Clear are for Settings and stay local.
 app.MapGet("/api/computer-time", (string? widget, HttpRequest req, ComputerTime time) =>
 {
@@ -1823,6 +1870,9 @@ app.MapGet("/api/work/history", (string? window, long? beforeMs, string? beforeI
 // "Show the conversation on the phone" setting is on; only a session the monitor currently sees.
 app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigStore cfg, SessionMonitor sessions, CancellationToken ct) =>
 {
+    // DSH keeps the chat in the session log the monitor already found, so it needs no home lookup.
+    if (id.StartsWith("dsh:", StringComparison.Ordinal))
+        return Results.Json(DshTranscript.ForEndpoint(cfg, sessions, id));
     // a Kiro session: its own log and its own switch (Settings › Kiro › "Show the conversation on the phone")
     if (id.StartsWith("kiro:", StringComparison.Ordinal))
         return Results.Json(KiroTranscript.ForPhone(cfg.Get().Kiro.ShareConversation, sessions.Snapshot(), id, sessions.KiroSessionDir));
@@ -1974,7 +2024,13 @@ app.MapPost(WorkBuddyHook.ElicitationEndpoint, async (HttpRequest req, ConfigSto
 // The phone-safe facts (installed flag, approval switch) reach the phone inside the "work"
 // feed instead: this read would need the settings path in it (the local page names the file),
 // and that path carries the user's home folder — it never goes out, so the endpoint stays local.
-app.MapGet("/api/workbuddy/hook", () => Results.Json(new { installed = WorkBuddyHook.Installed(), path = WorkBuddyHook.SettingsPath }));
+app.MapGet("/api/workbuddy/hook", () => Results.Json(new
+{
+    installed = WorkBuddyHook.Installed(),
+    path = WorkBuddyHook.SettingsPath,
+    // both editions' files, like Claude's paths: the page names where Install would write
+    paths = WorkBuddyHook.SettingsPaths.Select(p => new { label = p == WorkBuddyHook.SettingsPath ? null : "Global", path = p, exists = File.Exists(p), installed = ClaudeHook.Installed(p, WorkBuddyHook.Endpoint) }),
+}));
 app.MapPost("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(true, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(false, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 // What WorkBuddy's Allow always remembered, for the settings page's list, and Forget / Forget all. Settings page only:
@@ -2227,9 +2283,19 @@ app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
     return ok ? Results.Json(audio.Current()) : Results.BadRequest();
 });
 
-app.MapGet("/api/quotas", (QuotaMonitor q) => Results.Json(new { providers = q.Snapshot(), overview = q.Overview() }));
+app.MapGet("/api/quotas", (QuotaMonitor q, string? panel) =>
+{
+    // the settings page and scripts read them too: the CodexBar CLI runs for a while after each request, and so does
+    // the Claude check after one that is not the panel's own (?panel=1: the panel asks for what it shows, which the
+    // Claude check already follows). A string, not a bool: a bool binds only true/false and answers "1" with a 400,
+    // and any other value is simply not the panel's.
+    q.Asked(panel == "1");
+    return Results.Json(new { providers = q.Snapshot(), overview = q.Overview() });
+});
 app.MapGet("/api/llamaswap", (LlamaSwapMonitor m) =>
 {
+    // every ask keeps the router being asked for a while (LlamaSwapMonitor.IdleGap); with none, it is not asked at all
+    m.NotePhoneAsk();
     // the snapshot is taken on the refresh timer, but the in-flight list and its elapsed times come straight from
     // the event stream, so the phone reads them fresh on every poll. Both come from one router (ReadForPhone), and
     // an offline snapshot carries no live rows. Only what the widget shows leaves the machine: per request the id,

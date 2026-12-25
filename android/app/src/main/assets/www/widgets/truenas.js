@@ -696,7 +696,7 @@ W.truenas = {
         : s.type === 'synology' && o.show === 'alerts' ? overview(s, past.get(s.name))
         : { pools, alerts, disks }[o.show]?.(s) || overview(s, past.get(s.name));
       // a request that failed keeps the last answer on screen, and says how old it is
-      box.replaceChildren(...[failed && okAt ? h('div', 'st-error', t('w.klipper.stale', { age: ago(okAt) })) : null, view].filter(Boolean));
+      box.replaceChildren(...[failed && okAt ? h('div', 'st-error', t('w.klipper.stale', { age: ago(okAt, Date.now()) })) : null, view].filter(Boolean));
       fit(view);
     };
     // ticks also reach the neighbouring pages and the Smart Stack cards that aren't showing: the servers' state is kept ready

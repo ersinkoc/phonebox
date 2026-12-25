@@ -1,5 +1,6 @@
-import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
+import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
+import { wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -362,6 +363,7 @@ function outputIcon(button, value) {
   const show = picture => {
     button.classList.add('deck-output-icon');
     button.replaceChildren(picture, h('span', '', button.textContent));
+    button.closest('.deck-chooser')?.classList.add('deck-has-icons'); // a class, as :has() would check every button at each change of the page
   };
   if (/^[a-f0-9]{64}$/.test(value)) {
     loadPanelPicture(button, API + '/shortcuts/icon?output=true&id=' + value, img => {
@@ -433,6 +435,7 @@ function chooser(box, options, which) {
       mark(b, item.id === chosen);
       return b;
     }));
+    list.classList.toggle('deck-has-icons', !!list.querySelector('.deck-output-icon'));
   };
 }
 
@@ -539,6 +542,7 @@ function mediaView(box, options, mode, heading) {
       render(latest);
     }) : null;
   const title = h('div', 'deck-track'), source = h('div', 'deck-caption'); box.append(title, source);
+  const showTitle = wholeTitle(title, box);
   let current = null;
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
@@ -553,12 +557,13 @@ function mediaView(box, options, mode, heading) {
     latest = data;
     current = selectedPlayer(data, options);
     renderSources?.(data.media || [], current);
-    title.textContent = current?.title || t('w.noMediaSelected'); source.textContent = current?.name || tp('Choose a source in Media sources');
+    showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
+  render.stop = showTitle.stop;
   return render;
 }
 
@@ -1286,7 +1291,7 @@ export function registerDeckWidget(type, title, mode = type) {
         box.append(button(tpv('Sleep in {n} min', { n: o.minutes || 30 }), () => deckCommand('sleep', { id: player?.id || '', value: o.minutes || 30 })),
           button(tp('Cancel timer'), () => deckCommand('sleep', { id: player?.id || '', value: 0 })), caption);
         render = data => { player = selectedPlayer(data, o); const timer = data.sleep?.find(t => t.id === player?.id);
-          caption.textContent = timer ? tpv('Pausing {player} in {n} min', { player: player?.name || tp('player'), n: Math.max(0, Math.ceil((timer.at - Date.now()) / 60000)) }) : t('w.noSleepTimer'); };
+          caption.textContent = timer ? tpv('Pausing {player} in {n} min', { player: player?.name || tp('player'), n: Math.max(0, Math.ceil((timer.at - clockNow()) / 60000)) }) : t('w.noSleepTimer'); };
       } else if (mode === 'brightness') {
         const list = h('div', 'deck-list'); box.append(list); const rows = new Map();
         render = data => {
@@ -1308,7 +1313,7 @@ export function registerDeckWidget(type, title, mode = type) {
           catch (_) { if (alive && (!muteOnly || stamp === epoch)) { if (muteOnly) render({}); else box.classList.add('deck-offline'); } }
           finally { loading = false; }
         },
-        destroy() { alive = false; component?.destroy(); if (meterView) meterViews.delete(meterView); },
+        destroy() { alive = false; component?.destroy(); render?.stop?.(); if (meterView) meterViews.delete(meterView); },
       };
     },
   };
@@ -1334,23 +1339,71 @@ async function integrationCommand(path, values = {}) {
   if (!result.ok) throw new Error((path.startsWith('plex/') ? plexText(result.error) : result.error) || tp('Integration refused this control'));
   return result;
 }
-function integrationWidget(type, title, endpoint, create) {
+// drawn: what of the answer the widget shows; it is drawn again only when that changes (OBS's answer carries the
+// stream and recording times, which change every second, and a mixer redrawn each second would drop a fader in use)
+function integrationWidget(type, title, endpoint, create, drawn = (data) => data) {
   W[type] = { needs: ['tick'], create(box, {o}) {
     box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en(title)));
     const root = h('div', 'deck-list'); box.append(root);
     let alive = true, busy = false, signature = '', data = null;
+    // A redraw waits only while a control is in use: held down, a fader moved by the keyboard a moment ago, a list
+    // open, or text being typed. A control that merely keeps the focus after it was let go does not hold it (a tap
+    // focuses a fader on a phone, and the list would stay as it was until the next tap elsewhere).
+    let held = false, keyedAt = 0, listOpen = false;
+    const release = () => { held = false; };
+    root.addEventListener('pointerdown', () => { held = true; }, true);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    root.addEventListener('keydown', (e) => {
+      if (e.target.matches?.('input[type=range]')) keyedAt = Date.now();
+      if (e.target.matches?.('select') && (e.key === ' ' || e.key === 'Enter' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) listOpen = true;
+    }, true);
+    root.addEventListener('mousedown', (e) => { if (e.target.matches?.('select')) listOpen = true; }, true);
+    const closeList = (e) => { if (e.target.matches?.('select')) listOpen = false; };
+    root.addEventListener('change', closeList, true);
+    root.addEventListener('focusout', closeList, true);
+    const typing = (el) => el?.matches?.('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
+    const inUse = () => held || listOpen || Date.now() - keyedAt < 1200 || (root.contains(document.activeElement) && typing(document.activeElement))
+      || root.matches(':active') || !!root.querySelector(':active');
+    // the control that has the focus, to give it back after a redraw: by its name, else by its place among the controls
+    const CONTROLS = 'input, button, select, textarea, a[href]';
+    const nameOf = (el) => el.getAttribute('aria-label') || el.textContent.trim();
+    const focusedPlace = () => {
+      const el = document.activeElement;
+      if (!el || !root.contains(el) || !el.matches(CONTROLS)) return null;
+      const all = [...root.querySelectorAll(CONTROLS)];
+      const same = all.filter((x) => x.tagName === el.tagName && nameOf(x) === nameOf(el));
+      return { tag: el.tagName, name: nameOf(el), nth: same.indexOf(el), at: all.indexOf(el) };
+    };
+    const refocus = (place) => {
+      if (!place) return;
+      const all = [...root.querySelectorAll(CONTROLS)];
+      const same = all.filter((x) => x.tagName === place.tag && nameOf(x) === place.name);
+      const el = same[place.nth] || same[0] || all[Math.min(place.at, all.length - 1)];
+      el?.focus({ preventScroll: true });
+    };
     return { async update() {
       if (!alive || busy) return; busy = true;
       try {
         data = await api('/controls/' + endpoint, 'GET', 20000); if (!alive) return;
-        if (root.contains(document.activeElement) && document.activeElement.matches('input,textarea,select') || root.matches(':active') || root.querySelector(':active')) return;
-        const key = JSON.stringify(data); if (key === signature) return; signature = key;
+        if (inUse()) return;
+        const key = JSON.stringify(drawn(data)); if (key === signature) return; signature = key;
+        const place = focusedPlace();
         if (!data.connected) { empty(root, (endpoint.startsWith('plex/') ? plexText(data.error) : data.error) || tp('Connect this integration in desktop settings')); return; }
         root.replaceChildren();
         create(root, data, (action, args) => integrationCommand(endpoint === 'obs' ? 'obs/' + action : endpoint.startsWith('plex/') ? 'plex/action/' + action : 'spotify/action/' + action, args).finally(()=>{signature='';}), o);
-      } catch (error) { if (alive) empty(root, error.message || tp('Integration is unavailable')); }
+        refocus(place);
+      } catch (error) {
+        // the error replaces the list: the next answer is drawn again, even one the same as before the failure
+        signature = '';
+        if (alive) empty(root, error.message || tp('Integration is unavailable'));
+      }
       finally { busy = false; }
-    }, destroy() { alive = false; } };
+    }, destroy() {
+      alive = false;
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+    } };
   } };
 }
 integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
@@ -1364,14 +1417,14 @@ integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
     mute.disabled = input.muted == null;
     root.append(h('div','deck-channel',h('div','deck-channel-name',input.name),s.input,h('div','deck-channel-foot',s.number,mute)));
   }
-});
+}, (d) => [d.connected, d.error, d.inputs]);
 integrationWidget('obs-scenes', 'OBS scenes', 'obs', (root, data, send) => {
   for (const name of data.scenes || []) { const b=button(name,()=>send('scene',{id:name}));b.classList.toggle('selected',name===data.scene);root.append(b); }
-});
+}, (d) => [d.connected, d.error, d.scenes, d.scene]);
 integrationWidget('obs-sources', 'OBS sources', 'obs', (root, data, send) => {
   if (!data.sources?.length) empty(root,'No sources in the current scene');
   for(const source of data.sources || []) { const b=button((source.enabled?'● ':'○ ')+source.name,()=>send('source',{id:source.id,enabled:!source.enabled}));b.setAttribute('aria-pressed',String(source.enabled));root.append(b); }
-});
+}, (d) => [d.connected, d.error, d.sources]);
 integrationWidget('obs-recording', 'OBS recording and stream', 'obs', (root,data,send)=>{
   root.append(h('div','deck-track',tp('Recording ')+fmtTime(data.recordMs)),h('div','deck-caption',tp('Stream ')+fmtTime(data.streamMs)),
     button(data.recording?tp('Stop recording'):tp('Start recording'),()=>send('record')),
@@ -1381,14 +1434,14 @@ integrationWidget('obs-recording', 'OBS recording and stream', 'obs', (root,data
 integrationWidget('obs-replay', 'OBS replay buffer', 'obs', (root,data,send)=>{
   const toggle=button(data.replayActive?tp('Stop replay buffer'):tp('Start replay buffer'),()=>send('replay'));toggle.disabled=!data.replayAvailable;
   const save=button(tp('Save replay'),()=>send('save-replay'));save.disabled=!data.replayActive;root.append(toggle,save);
-});
+}, (d) => [d.connected, d.error, d.replayAvailable, d.replayActive]);
 integrationWidget('obs-transition', 'OBS transition', 'obs', (root,data,send)=>{
   for(const t of data.transitions || []) {const b=button(t.transitionName,()=>send('transition',{id:t.transitionName}));b.classList.toggle('selected',data.transition===t.transitionName);root.append(b);}
   const s=slider(tp('Transition duration'),value=>send('duration',{value}),10000);s.input.min=50;s.input.step=50;s.set(data.duration || 300);s.input.disabled=data.duration==null;root.append(s.input,s.number);
-});
+}, (d) => [d.connected, d.error, d.transitions, d.transition, d.duration]);
 integrationWidget('obs-camera', 'OBS virtual camera', 'obs', (root,data,send)=>{
   const b=button(data.cameraActive?tp('Stop virtual camera'):tp('Start virtual camera'),()=>send('camera'));b.disabled=!data.cameraAvailable;root.append(b);
-});
+}, (d) => [d.connected, d.error, d.cameraAvailable, d.cameraActive]);
 // Spotify's image server only (the agent passes nothing else); the phone loads covers itself while the option is on.
 const SPOTIFY_COVER = /^https:\/\/i\.scdn\.co\/image\/[A-Za-z0-9]+$/;
 function spotifyCover(url, o) {

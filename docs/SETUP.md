@@ -421,6 +421,9 @@ uses.
 
 With several computers (each paired once over USB), the page overview on the phone lists them and switches between
 them over Wi-Fi. Hold one there to give it an icon and a colour; the phone keeps them with its paired computers.
+The phone also keeps each computer's last layout apart: switched to a computer that does not answer, it shows that
+computer's pages from the last time it answered (or the first-start page if it never has), never the pages of the
+computer it showed before.
 
 ## Updates
 
@@ -562,6 +565,18 @@ the phone go away for a few seconds. **Protect battery** (charging stops at 85 %
 this every few minutes, and fast charging can too. Turning Protect battery off made the drops rare on a Galaxy A31
 (Android 11), but not gone ([#410](https://github.com/ersinkoc/phonebox/issues/410)); there, Wi-Fi with the phone on
 a charger of its own works without drops.
+</details>
+
+<details><summary><b>Windows stops with a blue screen (KERNEL_SECURITY_CHECK_FAILURE) a minute after the agent starts.</b></summary>
+
+With some monitors and graphics drivers, Windows' own DDC/CI read of a monitor's brightness stops the system
+(stop code `0x139`, in `win32kfull.sys`, `DdcciGetVCPFeature`). The agent reads it only while a **Display brightness**
+widget is on an enabled page. When the computer restarts in the middle of a DDC/CI call, the agent turns DDC/CI off at
+its next start and writes why in `agent.log`: the Display brightness widget then shows no level, and turning the screens
+off from the phone covers them with a black window instead. An ordinary shutdown or restart does not count. To try DDC/CI again, for example after a driver update,
+delete `ddc-off` in `%LOCALAPPDATA%\PhoneBox` and restart the agent. Removing the Display brightness widget stops the
+brightness reads only: a key that turns the screens off still writes DDC/CI, so keep `ddc-off` to avoid DDC/CI
+altogether.
 </details>
 
 <details><summary><b>Some widgets show "—" or "No data".</b></summary>

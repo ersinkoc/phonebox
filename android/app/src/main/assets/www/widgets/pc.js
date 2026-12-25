@@ -1,5 +1,6 @@
-import { $, API, BROWSER, D, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
+import { batteryStep, batteryTime } from './battery-pace.js';
 import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
 import { sameOriginFrame } from '../browser.js';
 import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
@@ -584,7 +585,7 @@ const dcFocus = {
     };
     const when = (ms) => {
       if (!ms) return '';
-      const d = new Date(ms), now = new Date();
+      const d = wallTime(ms), now = wallNow();
       const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
@@ -1582,7 +1583,7 @@ W.discord = {
     };
     const when = (ms) => {
       if (!ms) return '';
-      const d = new Date(ms), now = new Date();
+      const d = wallTime(ms), now = wallNow();
       const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
@@ -2067,11 +2068,11 @@ function steamPortrait(friend) {
 function refreshSteamTimes(box) {
   box.querySelectorAll('.st-sub[data-last-logoff]').forEach((label) => {
     const lastLogoff = Number(label.dataset.lastLogoff);
-    if (lastLogoff > 0) label.textContent = t('w.steam.lastSeen', { time: shortDur(Date.now() - lastLogoff * 1000) });
+    if (lastLogoff > 0) label.textContent = t('w.steam.lastSeen', { time: shortDur(clockNow() - lastLogoff * 1000) });
   });
   box.querySelectorAll('.st-time[data-at]').forEach((label) => {
     const at = Number(label.dataset.at);
-    const age = Math.max(0, Date.now() - at);
+    const age = Math.max(0, clockNow() - at);
     label.textContent = age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) });
   });
 }
@@ -2121,7 +2122,7 @@ W.steam = {
       else body.push(h('div', 'st-list', ...friends.map((f) => steamFriendRow(f,
         f.game ? t('w.steam.playing', { game: f.game })
           : f.state > 0 ? stateLabel(f.state)
-            : f.lastLogoff ? t('w.steam.lastSeen', { time: shortDur(Date.now() - f.lastLogoff * 1000) })
+            : f.lastLogoff ? t('w.steam.lastSeen', { time: shortDur(clockNow() - f.lastLogoff * 1000) })
               : Number.isInteger(f.state) ? stateLabel(f.state) : '?'))));
       box.replaceChildren(h('div', 'st-head', h('div', 'w-title', t('w.steam.title')),
         h('span', 'st-count', t('w.steam.onlineCount', { online: s.onlineCount || 0, total: s.totalFriends || 0 }))), ...body);
@@ -2155,7 +2156,7 @@ W['steam-activity'] = {
       const rows = events.map((e) => {
         const label = e.kind === 'playing' ? t('w.steam.activity.playing', { game: e.game || '' })
           : e.kind === 'offline' ? t('w.steam.activity.offline') : t('w.steam.activity.online');
-        const age = e.at ? Date.now() - e.at : 0;
+        const age = e.at ? clockNow() - e.at : 0;
         const time = h('small', 'st-time', age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) }));
         if (e.at) time.dataset.at = String(e.at);
         return h('div', 'st-event', steamPortrait(e),
@@ -2220,7 +2221,7 @@ W.ha = {
       if (seenIds.size >= HA_MAX_ITEMS) break; // the cap counts usable rows, like the agent's
       seenIds.add(id);
       items.push({ id, name: String(it.name || '').trim(), icon: String(it.icon || '').trim(), showName: it.showName !== false, showIcon: it.showIcon !== false,
-        control: typeof it.control === 'boolean' ? it.control : o.control === true });
+        control: 'control' in it ? it.control === true : o.control === true }); // like the agent: not true or false is off
     }
     // like the agent: a non-empty "items" list is final, even when none of its rows is usable
     if (!listed.length) for (const id of String(o.entities || '').split(/[\s,;]+/).filter((x) => x.includes('.')).slice(0, HA_MAX_ITEMS)) items.push({ id, name: '', icon: '', showName: true, showIcon: true, control: o.control === true });
@@ -2470,6 +2471,9 @@ W.apps = {
   },
 };
 
+// A calendar's events in the time of day to show (wallTime), as `now` is there; an all-day event is a date already.
+const wallEvents = (cal) => (cal?.events || []).map((e) => (e.allDay ? e : { ...e, start: wallTime(e.start).getTime(), end: wallTime(e.end).getTime() }));
+
 // Upcoming events from the calendars set up in the agent (ICS feeds). Small: the current / next event; larger: a
 // list grouped by day, with the event that is happening now highlighted.
 W.agenda = {
@@ -2488,23 +2492,23 @@ W.agenda = {
       : `${tp('Now')} · ${hm(event.start)}`;
     const dayKey = (ms) => new Date(ms).toDateString();
     const dayName = (ms) => {
-      const d = new Date(ms), now = new Date();
+      const d = new Date(ms), now = wallNow();
       const diff = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 864e5);
       return diff === 0 ? t('time.today') : diff === 1 ? t('time.tomorrow') : d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
     };
     const inMin = (ms) => {
-      const m = Math.round((ms - Date.now()) / 60000);
-      return m < 1 ? t('time.now') : m < 60 ? t('time.inDur', { dur: t('time.min', { m }) }) : m < 24 * 60 ? t('time.inDur', { dur: fmtDur(ms - Date.now()) }) : '';
+      const left = ms - wallNow().getTime(), m = Math.round(left / 60000);
+      return m < 1 ? t('time.now') : m < 60 ? t('time.inDur', { dur: t('time.min', { m }) }) : m < 24 * 60 ? t('time.inDur', { dur: fmtDur(left) }) : '';
     };
     const render = () => {
       const cal = D.calendar;
-      const now = Date.now();
+      const now = wallNow().getTime();
       const today = new Date(now);
       // Whole days follow the local calendar even when the clocks change, also where a day starts at 01:00 because
       // its midnight is skipped (Santiago): the end is built from the date, not moved on from today's start.
       const wholeDays = Math.floor(days);
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
-      const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
+      const list = wallEvents(cal).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
       hideWhenEmpty(!!cal?.updated && !list.length);
       const small = box.clientHeight < 110;
       const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
@@ -2588,9 +2592,11 @@ W['meeting-status'] = W.onair;
 
 W.battery = {
   needs: ['tick'],
+  always: true, // the pace needs every change of the level, also while another page is open
   create(box) {
-    const dial = dialEl(), sub = h('div', 'g-sub');
-    box.append(dial, h('div', 'g-label', tp('PHONE')), sub);
+    const dial = dialEl(), sub = h('div', 'g-sub'), time = h('div', 'g-sub bat-time');
+    box.append(dial, h('div', 'g-label', tp('PHONE')), sub, time);
+    let pace = store.get('batpace', null);
     const load = every(20_000, () => {
       if (!bridge) { dial.set(0, '—'); sub.textContent = tp('Only on the phone'); return; }
       try {
@@ -2598,6 +2604,13 @@ W.battery = {
         box.style.setProperty('--q', b.plugged ? '#22c55e' : b.level <= 20 ? '#ef4444' : b.level <= 40 ? '#f59e0b' : '#84cc16');
         dial.set(b.level, b.level, '%');
         sub.replaceChildren(rich((b.plugged ? '⚡ ' + tp('Charging') : tp('On battery')) + (b.temp ? ' · ' + degText(b.temp) : '')));
+        const now = Date.now();
+        const next = Number.isFinite(b.level) ? batteryStep(pace, b, now) : null;
+        if (next !== pace) store.set('batpace', next);
+        pace = next;
+        const est = batteryTime(pace, now);
+        box.classList.toggle('bat-est', !!est);
+        setText(time, !est ? '' : est.kind === 'wait' ? t('w.battery.wait') : t('w.battery.' + est.kind, { dur: fmtDur(est.ms) }));
       } catch (_) {}
     });
     return { update: load };
@@ -2737,13 +2750,14 @@ W.quotaring = {
   needs: ['quotas', 'tick'],
   create(box, { o, at }) {
     const prov = o.provider || 'claude';
+    const baseProviderId = (id) => String(id || '').split('@')[0];
     const layoutOpt = ['single', 'dual', 'bars', 'auto'].includes(o.layout) ? o.layout : 'single';
     const idx1 = parseQuotaLimit(o.limit) ?? 0;
     // a layout uses only its own limits; the others stay saved for switching back
     const indices = layoutOpt === 'single'
       ? [idx1]
       : [idx1, parseQuotaLimit(o.limit2), layoutOpt === 'dual' ? null : parseQuotaLimit(o.limit3)].filter((v) => v != null);
-    const st = Q_STYLE[String(prov).split('@')[0]] || { color: '#94a3b8', logo: '●' };
+    const st = Q_STYLE[baseProviderId(prov)] || { color: '#94a3b8', logo: '●' };
     const paint = () => {
       const white = document.body.dataset.theme === 'white';
       const base = white ? st.light || 'var(--muted)' : st.color;
@@ -2764,8 +2778,8 @@ W.quotaring = {
     const showRemaining = o.showRemaining === true;
     const displayPct = (l) => showRemaining ? Math.max(0, Math.min(100, 100 - l.percent)) : l.percent;
     const displayElapsed = (pace) => pace?.elapsed != null ? (showRemaining ? 1 - pace.elapsed : pace.elapsed) : undefined;
-    const resetTextOf = (p, l) => fmtReset(l.resetsAt, p.id === 'copilot' && p.source === 'local') || quotaText(l.resetDescription) || '';
-    const emptyMsg = (p) => tp(prov === 'copilot' && p?.error ? p.error : D.quotas ? 'No data' : 'Waiting…');
+    const resetTextOf = (p, l) => fmtReset(l.resetsAt, baseProviderId(p?.id || prov) === 'copilot' && p.source === 'local') || quotaText(l.resetDescription) || '';
+    const emptyMsg = (p) => tp(baseProviderId(p?.id || prov) === 'copilot' && p?.error ? p.error : D.quotas ? 'No data' : 'Waiting…');
 
     const renderSingle = (p, l) => {
       box.classList.remove('qr-bars-mode', 'qr-dual-mode');
@@ -2880,7 +2894,8 @@ W.quotaring = {
       })]);
 
     const render = () => {
-      const p = quotaProviders().find((x) => x.id === prov);
+      const providers = quotaProviders();
+      const p = providers.find((x) => x.id === prov) ?? providers.find((x) => baseProviderId(x.id) === prov);
       const limits = indices.map((i) => p?.limits?.[i]).filter(Boolean).slice(0, 3);
       resolvedCount = limits.length || indices.length;
       const mode = resolveMode(limits.length);
@@ -2917,7 +2932,7 @@ W.volume = {
   needs: ['state'],
   create(box) {
     const fill = h('i'), bar = h('div', 'vb', fill), pct = h('div', 'vb-v', '--');
-    const mute = labelled(h('button', 'pb', icon('volume-x')), t('w.a.mute')), down = h('button', 'pb', '−'), up = h('button', 'pb', '+');
+    const mute = labelled(h('button', 'pb', icon('volume-x')), t('w.a.mute')), down = labelled(h('button', 'pb', '−'), tp('Volume') + ' −'), up = labelled(h('button', 'pb', '+'), tp('Volume') + ' +');
     box.append(h('div', 'w-title', en('Volume')), h('div', 'vb-row', bar, pct), h('div', 'pomo-btns', mute, down, up));
     let dragging = false, timer = 0, dragEndTimer = 0, level = 0;
     const vertical = () => box.clientHeight > box.clientWidth * 1.15;
@@ -2959,7 +2974,7 @@ W.volume = {
 };
 
 // The agent's automation rules: which hold right now, and a button to pause them all for an hour.
-const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'process-running': '🪟', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
+const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'process-running': '🪟', 'title-in-front': '🪟', 'url-in-front': '🌐', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
   'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', 'phone-battery-below': '🪫', 'phone-battery-above': '🔋', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'quota-below': '🪫', 'quota-error': '⚠️', 'quota-stale': '⏳', 'review-requested': '👀',
   'ci-failed': '❌', 'battery-low': '🔋', 'ping-high': '📶', always: '📅' };
 W.rules = {
@@ -2973,7 +2988,7 @@ W.rules = {
       update() {
         const rules = (cfg.rules || []).filter((r) => r.enabled !== false);
         const active = D.state?.rules || [];
-        const paused = rulesPaused && rulesPaused > Date.now();
+        const paused = rulesPaused && rulesPaused > clockNow();
         const k = JSON.stringify([rules, active, paused]);
         if (k === key) return;
         key = k;
@@ -2982,7 +2997,7 @@ W.rules = {
         box.classList.toggle('paused', !!paused);
         if (!rules.length) { list.replaceChildren(h('div', 'empty', tp('Add rules in Settings › Rules'))); return; }
         const sorted = [...rules].sort((a, b) => active.includes(b.id) - active.includes(a.id));
-        list.replaceChildren(...(paused ? [h('div', 'ru-note', tpv('Paused until {time}', { time: fmtHM(new Date(rulesPaused)) }))] : []),
+        list.replaceChildren(...(paused ? [h('div', 'ru-note', tpv('Paused until {time}', { time: fmtHM(wallTime(rulesPaused)) }))] : []),
           ...sorted.map((r) => h('div', 'ru-row' + (active.includes(r.id) && !paused ? ' on' : ''),
             h('span', 'ru-ico', emo(RULE_WHEN[r.when] || '⚡')), h('span', 'ru-name', r.name || r.when), h('i', 'ru-dot'))));
       },
@@ -3036,8 +3051,8 @@ W.nextup = {
     const hm = (ms) => fmtHM(new Date(ms));
     return {
       update() {
-        const cal = D.calendar, now = Date.now();
-        const evs = (cal?.events || []).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
+        const cal = D.calendar, now = wallNow().getTime();
+        const evs = wallEvents(cal).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
         const cur = evs.find((e) => e.start <= now), next = evs.find((e) => e.start > now);
         const ev = cur || next;
         hideWhenEmpty(!ev && !!(cal?.updated || evs.length));
@@ -3053,7 +3068,7 @@ W.nextup = {
         }
         const left = Math.round(((cur ? ev.end : ev.start) - now) / 60000);
         const dur = left < 60 ? t('time.min', { m: Math.max(1, left) }) : fmtDur((cur ? ev.end : ev.start) - now);
-        const sameDay = new Date(ev.start).toDateString() === new Date().toDateString();
+        const sameDay = new Date(ev.start).toDateString() === new Date(now).toDateString();
         when.textContent = cur ? t('w.nowLeft', { dur }) : sameDay || left < 12 * 60 ? t('time.inDur', { dur }) : new Date(ev.start).toLocaleDateString(LOCALE, { weekday: 'long' });
         title.textContent = ev.title;
         meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location,

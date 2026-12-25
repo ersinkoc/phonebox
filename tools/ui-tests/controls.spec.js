@@ -642,7 +642,7 @@ for (const { label, viewport, w, h } of [
     }
     if (label === '2x2') {
       const title = remote.locator('.deck-track');
-      expect(await title.evaluate(el => el.clientHeight + 1)).toBeGreaterThanOrEqual(15);
+      expect(await title.evaluate(el => el.clientHeight + 1)).toBeGreaterThanOrEqual(14); // a line at 11 px, the smallest a long title gets
       for (const control of await remote.locator('.deck-toolbar button').all()) {
         await expect(control).toBeInViewport({ ratio: 1 });
       }
@@ -667,6 +667,71 @@ test('OBS mixer mute is reflected by the integration state', async ({page})=>{
   await page.getByRole('button',{name:'Mute Desktop Audio',exact:true}).click();
   await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/obs')).json()).inputs[0].muted)).toBe(true);
   await expect(page.getByRole('button',{name:'Mute Desktop Audio',exact:true})).toHaveText('Unmute');
+});
+
+test('OBS mixer keeps its faders while only the stream time changes', async ({ page }) => {
+  // the demo's OBS streams, so its answer changes every second; the faders are drawn again only when an input does
+  await show(page, 'obs-mixer', { control: true });
+  const desktop = page.getByRole('slider', { name: 'Desktop Audio volume', exact: true });
+  await expect(desktop).toHaveValue('70');
+  await page.evaluate(() => {
+    window.__fader = document.querySelector('.w .deck-channel input');
+    window.__obsReads = 0;
+    const fetch = window.fetch;
+    window.fetch = (url, init) => { if (String(url).endsWith('/controls/obs')) window.__obsReads++; return fetch(url, init); };
+  });
+  await expect.poll(() => page.evaluate(() => window.__obsReads), { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  expect(await page.evaluate(() => window.__fader.isConnected)).toBe(true);
+
+  // a drag under way also survives a real change of another input: the list waits until the fader is let go
+  const box = await desktop.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(async () => { await fetch('/agent/api/controls/obs/volume?id=Mic%2FAux&value=55', { method: 'POST' }); window.__obsReads = 0; });
+  await expect.poll(() => page.evaluate(() => window.__obsReads), { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  expect(await page.evaluate(() => window.__fader.isConnected)).toBe(true);
+  await page.mouse.up();
+  // let go, the change is drawn, though the fader keeps the focus; and the focus stays on the same fader
+  await expect(page.getByRole('slider', { name: 'Mic/Aux volume', exact: true })).toHaveValue('55');
+  expect(await page.evaluate(() => window.__fader.isConnected)).toBe(false); // drawn again
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Desktop Audio volume');
+});
+
+test('a list of the computer\'s controls waits while text is typed in it', async ({ page }) => {
+  // no such list has a text field today: one is put in, as a list with a search box would have one
+  await show(page, 'obs-mixer', { control: true });
+  await expect(page.getByRole('slider', { name: 'Desktop Audio volume', exact: true })).toHaveValue('70');
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    field.type = 'text'; field.id = 'typing';
+    document.querySelector('.w .deck-list').append(field);
+    window.__obsReads = 0;
+    const fetch = window.fetch;
+    window.fetch = (url, init) => { if (String(url).endsWith('/controls/obs')) window.__obsReads++; return fetch(url, init); };
+  });
+  await page.locator('#typing').click();
+  await page.keyboard.type('Desk');
+  await page.evaluate(() => fetch('/agent/api/controls/obs/volume?id=Mic%2FAux&value=55', { method: 'POST' }));
+  await expect.poll(() => page.evaluate(() => window.__obsReads), { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('#typing')).toHaveValue('Desk'); // still there, with what was typed
+  await expect(page.locator('#typing')).toBeFocused();
+});
+
+test('OBS mixer draws its faders again after one failed read, though the answer is the same as before', async ({ page }) => {
+  await show(page, 'obs-mixer', { control: true });
+  const desktop = page.getByRole('slider', { name: 'Desktop Audio volume', exact: true });
+  await expect(desktop).toHaveValue('70');
+  // one read of the mixer fails; the ones after it answer as before
+  await page.evaluate(() => {
+    const fetch = window.fetch;
+    let failed = false;
+    window.fetch = (url, init) => {
+      if (!failed && String(url).endsWith('/controls/obs')) { failed = true; return Promise.reject(new Error('OBS is out of reach')); }
+      return fetch(url, init);
+    };
+  });
+  await expect(page.locator('.w')).toContainText('OBS is out of reach');
+  await expect(desktop).toHaveValue('70');
 });
 
 test('OBS mixer stays horizontal by default and can stand its faders upright side by side (#1174)', async ({ page }) => {
