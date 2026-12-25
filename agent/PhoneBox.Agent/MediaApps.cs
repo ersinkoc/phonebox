@@ -76,18 +76,29 @@ internal static class MediaApps
     internal static bool MediaKeyAllowed(MediaAppsConfig? c, IEnumerable<(string Key, string Name)> players) =>
         !Filters(c) || !players.Any(p => !Counts(c, p.Key, p.Name));
 
+    /// <summary><see cref="Pick"/>: the system's current player.</summary>
+    internal const int CurrentOne = -2;
+    /// <summary><see cref="Pick"/>: no player to show.</summary>
+    internal const int NoneCounts = -1;
+
     /// <summary>
-    /// The player Now playing follows, among <paramref name="players"/> (the system's order): the one picked by a swipe while
-    /// it is still there and counts, else the system's current one if it counts, else the first that counts. -1: none.
+    /// The player Now playing follows: the one picked by a swipe while it is still there and counts, else the system's
+    /// current one if it counts, else the first in <paramref name="players"/> (the system's order) that counts. An index
+    /// into <paramref name="players"/>, <see cref="CurrentOne"/> or <see cref="NoneCounts"/>. Two players can share a
+    /// key (two windows or profiles of a browser): where the current one has the key asked for, it is the one.
     /// </summary>
-    internal static int Pick(MediaAppsConfig? c, IReadOnlyList<(string Key, string Name)> players, string? selectedKey, string? currentKey)
+    internal static int Pick(MediaAppsConfig? c, IReadOnlyList<(string Key, string Name)> players, string? selectedKey,
+        (string Key, string Name)? current)
     {
-        int Find(string? key) => key is null ? -1 : players.ToList().FindIndex(p => p.Key == key);
-        bool Ok(int i) => i >= 0 && Counts(c, players[i].Key, players[i].Name);
-        if (Find(selectedKey) is var s && Ok(s)) return s;
-        if (Find(currentKey) is var cur && Ok(cur)) return cur;
-        if (!Filters(c)) return -1; // every app counts: Windows' own choice, none when it has none
-        for (var i = 0; i < players.Count; i++) if (Ok(i)) return i;
-        return -1;
+        bool Ok((string Key, string Name) p) => Counts(c, p.Key, p.Name);
+        if (selectedKey is not null)
+        {
+            if (current is { } cur && cur.Key == selectedKey && Ok(cur)) return CurrentOne;
+            for (var i = 0; i < players.Count; i++) if (players[i].Key == selectedKey && Ok(players[i])) return i;
+        }
+        if (current is { } now && Ok(now)) return CurrentOne;
+        if (!Filters(c)) return NoneCounts; // every app counts and the system has no current one
+        for (var i = 0; i < players.Count; i++) if (Ok(players[i])) return i;
+        return NoneCounts;
     }
 }

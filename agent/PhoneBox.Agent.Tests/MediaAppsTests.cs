@@ -59,13 +59,25 @@ public sealed class MediaAppsTests : IDisposable
     public void NowPlayingFollowsTheSwipedOrCurrentPlayerWhileItCounts_ElseTheFirstThatDoes()
     {
         var except = Apps("except", "chrome");
-        Assert.Equal(1, MediaApps.Pick(except, Players, selectedKey: null, currentKey: "chrome")); // Windows' current is left out
-        Assert.Equal(2, MediaApps.Pick(except, Players, selectedKey: "MSEdge", currentKey: "Spotify.exe")); // a swipe's pick stays
-        Assert.Equal(1, MediaApps.Pick(except, Players, selectedKey: "chrome", currentKey: "chrome")); // ...while it counts
-        Assert.Equal(-1, MediaApps.Pick(Apps("only", "vlc"), Players, null, "chrome")); // only apps that don't count play
+        (string, string) chrome = ("chrome", "Chrome"), spotify = ("Spotify.exe", "Spotify");
+        Assert.Equal(1, MediaApps.Pick(except, Players, selectedKey: null, current: chrome)); // Windows' current is left out
+        Assert.Equal(2, MediaApps.Pick(except, Players, selectedKey: "MSEdge", current: spotify)); // a swipe's pick stays
+        Assert.Equal(MediaApps.CurrentOne, MediaApps.Pick(except, Players, selectedKey: "chrome", current: spotify)); // ...while it counts
+        Assert.Equal(MediaApps.NoneCounts, MediaApps.Pick(Apps("only", "vlc"), Players, null, chrome)); // only apps that don't count play
         // every app counts: Windows' own choice, as before
-        Assert.Equal(0, MediaApps.Pick(Apps("all"), Players, null, "chrome"));
-        Assert.Equal(-1, MediaApps.Pick(Apps("all"), Players, null, null));
+        Assert.Equal(MediaApps.CurrentOne, MediaApps.Pick(Apps("all"), Players, null, chrome));
+        Assert.Equal(MediaApps.NoneCounts, MediaApps.Pick(Apps("all"), Players, null, null));
+    }
+
+    [Fact]
+    public void TwoPlayersWithOneKey_TheCurrentOneIsTheOne()
+    {
+        // two windows (or profiles) of a browser share the app id: the current session wins, not the first with the id
+        (string, string)[] two = [("chrome", "Chrome"), ("chrome", "Chrome"), ("Spotify.exe", "Spotify")];
+        var current = ("chrome", "Chrome");
+        Assert.Equal(MediaApps.CurrentOne, MediaApps.Pick(Apps("except", "Spotify.exe"), two, selectedKey: "chrome", current));
+        Assert.Equal(MediaApps.CurrentOne, MediaApps.Pick(Apps("only", "chrome"), two, selectedKey: null, current));
+        Assert.Equal(MediaApps.CurrentOne, MediaApps.Pick(Apps("all"), two, selectedKey: "chrome", current));
     }
 
     [Fact]
@@ -138,6 +150,33 @@ public sealed class MediaAppsTests : IDisposable
             monitor.Snapshot();
             Assert.True(await Until(() => monitor.Peek()?.App == "Spotify"));
             Assert.False(monitor.OnlyIgnoredPlay);
+        }
+        finally { await monitor.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task OnTheMac_AnAppListedByItsBundleIdIsLeftOut()
+    {
+        // the Now Playing reading (the helper's stream and the one-off read alike go through ReadMacSystemMedia) keeps the
+        // app's bundle id as its key, so an entry by bundle id holds as well as one by the name shown
+        var cfg = Store("""{"mediaApps":{"mode":"except","apps":["com.spotify.client"]}}""");
+        const string json = """{"title":"505","artist":"Arctic Monkeys","album":"Mix","bundleIdentifier":"com.spotify.client","duration":200,"elapsedTime":0,"playbackRate":1,"playing":true}""";
+        using var polled = new SemaphoreSlim(0);
+        MediaMonitor? monitor = null;
+        monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, cfg)
+        {
+            ActivePollInterval = TimeSpan.FromSeconds(30),
+            IdlePollInterval = TimeSpan.FromSeconds(30),
+            AppPosition = _ => 0,
+            LocalArtWanted = () => false,
+            ReadPlatform = () => { var r = monitor!.ReadMacSystemMedia(json); polled.Release(); return r; },
+        };
+        await monitor.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.True(await polled.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.True(await Until(() => monitor.OnlyIgnoredPlay));
+            Assert.Null(monitor.Peek());
         }
         finally { await monitor.StopAsync(CancellationToken.None); }
     }

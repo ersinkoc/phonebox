@@ -544,18 +544,6 @@ public sealed class MediaMonitor : BackgroundService
     private volatile bool _readFailed;
 
     /// <summary>
-    /// The player to show from <c>playerctl --all-players metadata</c> (one tab-separated line per player, instance
-    /// first): the one shown before while it still plays, else the first playing that reports a length, else the first
-    /// playing, else the one shown before, else the first. Null when no line is complete.
-    /// </summary>
-    /// <remarks>
-    /// The length matters for browsers: Firefox's own MPRIS player has no length and stays at Position 0, so a video read
-    /// 0:00 / 0:00, while KDE's Plasma Integration add-on publishes a second player for the same tab with both (#932).
-    /// The shown player still stays while it plays, with or without a length: the add-on's player reports its length
-    /// within seconds, so it is the one picked once the shown player stops or when nothing was shown.
-    /// Chromium's <c>long.MaxValue</c> length for a live stream is not a length either: see <see cref="MprisLengthMs"/>.
-    /// </remarks>
-    /// <summary>
     /// The lines of <c>playerctl --all-players metadata</c> without the players that don't count (Settings › Now playing),
     /// by the player's name (<c>{{playerName}}</c>), its instance without the instance part, or the name shown for it.
     /// <paramref name="leftOut"/>: a complete line was taken out.
@@ -589,6 +577,18 @@ public sealed class MediaMonitor : BackgroundService
             .Select(k => (k, PlayerApp(k))).ToList();
     }
 
+    /// <summary>
+    /// The player to show from <c>playerctl --all-players metadata</c> (one tab-separated line per player, instance
+    /// first): the one shown before while it still plays, else the first playing that reports a length, else the first
+    /// playing, else the one shown before, else the first. Null when no line is complete.
+    /// </summary>
+    /// <remarks>
+    /// The length matters for browsers: Firefox's own MPRIS player has no length and stays at Position 0, so a video read
+    /// 0:00 / 0:00, while KDE's Plasma Integration add-on publishes a second player for the same tab with both (#932).
+    /// The shown player still stays while it plays, with or without a length: the add-on's player reports its length
+    /// within seconds, so it is the one picked once the shown player stops or when nothing was shown.
+    /// Chromium's <c>long.MaxValue</c> length for a live stream is not a length either: see <see cref="MprisLengthMs"/>.
+    /// </remarks>
     internal static string[]? PickPlayer(string? lines, string? previous)
     {
         var players = (lines ?? "").Split('\n').Select(l => l.TrimEnd('\r').Split('\t')).Where(f => f.Length >= 9 && f[0].Length > 0).ToList();

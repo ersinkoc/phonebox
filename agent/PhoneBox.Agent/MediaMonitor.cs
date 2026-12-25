@@ -96,13 +96,17 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
     {
         if (_mgr is null) return null;
         var apps = Apps;
-        var all = _mgr.GetSessions().ToList();
         var current = _mgr.GetCurrentSession();
-        var i = MediaApps.Pick(apps, all.Select(Of).ToList(), _selected, current?.SourceAppUserModelId);
+        // every app counts and nothing is swiped: Windows' current session itself, the same path as before #1826
+        if (!MediaApps.Filters(apps) && _selected is null) return current;
+        var all = _mgr.GetSessions().ToList();
+        // the current session is the one returned where it is the pick: two sessions can share an app id, and Observe
+        // compares by reference
+        var i = MediaApps.Pick(apps, all.Select(Of).ToList(), _selected, current is null ? null : Of(current));
+        var picked = i == MediaApps.CurrentOne ? current : i >= 0 ? all[i] : null;
         // the picked player closed, or no longer counts: back to Windows' choice among the ones that do
-        if (_selected is { } id && (i < 0 || all[i].SourceAppUserModelId != id)) _selected = null;
-        if (i >= 0) return all[i];
-        return MediaApps.Filters(apps) ? null : current; // only apps that don't count play: as if nothing played
+        if (_selected is { } id && picked?.SourceAppUserModelId != id) _selected = null;
+        return picked; // null while only apps that don't count play: as if nothing played
     }
 
     /// <summary>The media sessions of the apps that count, in Windows' order.</summary>
