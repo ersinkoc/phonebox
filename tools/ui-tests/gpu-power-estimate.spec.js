@@ -23,7 +23,7 @@ test('the estimate is text only, and never replaces a reading', async ({ page })
   const seen = await page.evaluate(async () => {
     const m = await import('/panel/main.js');
     const gpu = { name: 'NVIDIA GeForce RTX 4060', util: 45, temp: 50, power: null, powerPct: null, powerLimit: 115 };
-    const s = { ...m.D.state, ts: Date.now() + 500, events: [], pc: { ...m.D.state.pc, gpu, gpus: [gpu] } };
+    const s = { ...m.D.state, ts: Date.now() + 500, events: [], pc: { ...m.D.state.pc, seq: (m.D.state.pc.seq ?? 0) + 1000, gpu, gpus: [gpu] } };
     m.applyState(s);
     return { gpu: document.querySelector('[data-wid="g"]').textContent, power: document.querySelector('[data-wid="w"]').textContent, history: m.hist.gpupower[m.hist.gpupower.length - 1] };
   });
