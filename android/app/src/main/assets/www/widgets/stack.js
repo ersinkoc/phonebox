@@ -1,4 +1,4 @@
-import { h, haptic, t, tp } from '../main.js';
+import { boxKind, h, haptic, t, tp } from '../main.js';
 import { W, widgetDef, isPluginType, typeClass } from '../registry.js';
 
 // Only a Custom HTML card with its own page code, or a plugin's card, can ask for attention: one that shows a web address
@@ -99,7 +99,7 @@ W.stack = {
       itemEl.setAttribute('aria-hidden', String(i !== currentIndex));
       itemEl.inert = i !== currentIndex;
       const child = { item, inst: {}, needs: [], always: false, el: itemEl, asking: false };
-      const subBox = h('div', `w w-${typeClass(item.type)}${def?.bare ? ' bare' : ' card'}`);
+      const subBox = h('div', `w w-${typeClass(item.type)}${boxKind(def, item.options)}`);
       PhoneBoxAppearance.widget(subBox, ctx.appearance, ctx.w.appearance);
       // a shadow chosen in Appearance is the stack's frame, drawn on its own card: on the card inside it would draw a second
       // one (#2201). "false" stays, which the depth theme reads for the keys and rows inside

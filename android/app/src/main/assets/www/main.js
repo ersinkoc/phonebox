@@ -3480,9 +3480,12 @@ const widgetKey = (w, o, at, cols) => JSON.stringify([w, o, at, cols]);
 // a widget edited on the phone (Note, Checklist) writes into its own options: what it shows is not what it was built from
 const editedSince = (m) => widgetKey(m.ctx.w, m.ctx.o, m.ctx.at, m.ctx.cols) !== m.key;
 
+/** A widget without a card (the clocks) gets one with its Card background option: then it looks like the others in every theme (#2466). */
+export const boxKind = (def, o) => (!def?.bare ? ' card' : o?.card === true ? ' card bare-card' : ' bare');
+
 /** Builds one widget; `place` puts its box on the page before the widget draws in it. */
 function mountWidget(p, pi, w, def, at, cols, place) {
-  const box = h('div', `w w-${typeClass(w.type)}${def.bare ? ' bare' : ' card'}`);
+  const box = h('div', `w w-${typeClass(w.type)}${boxKind(def, w.options)}`);
   const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
   box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
   box.dataset.wid = w.id; // card-edit.js finds the saved widget by it

@@ -597,6 +597,9 @@ body.toast-bg .tchg-a.delete, body.toast-bg .tchg-c .del { color: var(--toast-er
 /* ---------- clock ---------- */
 .w-clock { display: flex; flex-direction: column; justify-content: center; padding-inline-start: 2px; text-align: start; }
 .w-clock.clock-centered { padding-inline-start: 2px; padding-inline-end: 2px; text-align: center; }
+/* the clocks with their Card background option (#2466): the text keeps off the card's round corners */
+.w-clock.bare-card, .w.w-wordclock.bare-card { padding: 4px clamp(10px, 5cqmin, 20px); }
+.w-analog.bare-card { padding: clamp(4px, 2.5cqmin, 12px); }
 .w-clock.clock-centered > .status, .w-clock.clock-centered > .wx { align-self: center; width: fit-content; max-width: 100%; }
 .status { font-size: 11.5px; font-size: clamp(10px, 5cqh, 12.5px); color: var(--muted); display: flex; align-items: center; gap: 5px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; }
 .status .sep { color: var(--dim); }
