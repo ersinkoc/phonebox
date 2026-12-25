@@ -1700,6 +1700,7 @@ body.e-ink .cl-i.done .cl-run { color: var(--text); }
 .w.cam { padding: 0; overflow: hidden; background: #000; }
 .cam-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; visibility: hidden; }
 .cam-img.on { visibility: visible; }
+.cam-frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 4px solid var(--warn); border-radius: inherit; pointer-events: none; }
 /* Tap to enlarge (#1628): one camera over the whole page, under the night screen and the permission prompt */
 .w.cam.cam-tap { cursor: zoom-in; }
 .cam-big { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: #000; cursor: zoom-out; overflow: hidden; }
