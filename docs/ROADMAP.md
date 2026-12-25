@@ -272,9 +272,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   (its self-signed certificate accepted for loopback only), GET only with a 2 s timeout and a size cap, devices listed
   rather than hard-coded, read only while the Device batteries widget is shown; low battery through the existing
   rule; a PRIVACY.md row and tests with recorded replies.
-- **Custom HTML: wake the computer and know when it's offline** ([#1511](https://github.com/ersinkoc/phonebox/issues/1511)): an `online` value for every Custom HTML
-  widget, and `phonebox.wake()` behind a per-widget "Can wake the computer" option, off by default; the Wake button's
-  own code with its cooldown, accepted only right after a tap inside that widget, never in the editor preview.
 
 - **Smart Stack: show a card when it needs attention** ([#1491](https://github.com/ersinkoc/phonebox/issues/1491),
   [#1490](https://github.com/ersinkoc/phonebox/issues/1490)): start with a token-checked, frame-local Custom HTML signal
