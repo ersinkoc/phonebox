@@ -945,7 +945,7 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
 
     fun close() {
         synchronized(pcsLock) { closed = true }
-        trackpadSocket.close()
+        trackpadSocket.shutdown()
         background.shutdownNow()
     }
 
@@ -1251,6 +1251,13 @@ class TrackpadSocket(private val link: AgentLink) {
     @Volatile private var connecting = false
     private val lock = Any()
     private val random = java.util.Random()
+    /**
+     * Bumped by every [close] that isn't the reader's own: a connect still under way then finds it changed and closes
+     * the socket it made instead of keeping it, with its reader thread, for nobody (a pause, the link's close).
+     */
+    private var generation = 0
+    /** Set by [shutdown], with the link's close: no connect starts or is kept after it. */
+    @Volatile private var shut = false
 
     fun send(type: String, dx: Float, dy: Float, delta: Float): Boolean {
         synchronized(lock) {
@@ -1287,15 +1294,16 @@ class TrackpadSocket(private val link: AgentLink) {
     @Volatile private var lastAttempt = 0L
 
     fun ensureConnected() {
-        if (connecting || link.route == AgentLink.Route.USB) return
+        if (shut || connecting || link.route == AgentLink.Route.USB) return
         val now = System.currentTimeMillis()
         if (now - lastAttempt < 3000L) return
         val pc = link.activePc() ?: return
         connecting = true
         lastAttempt = now
+        val gen = synchronized(lock) { generation }
         Thread({
             try {
-                connect(pc)
+                connect(pc, gen)
             } finally {
                 connecting = false
             }
@@ -1331,7 +1339,7 @@ class TrackpadSocket(private val link: AgentLink) {
         return sb.toString()
     }
 
-    private fun connect(pc: AgentLink.Pc) {
+    private fun connect(pc: AgentLink.Pc, gen: Int) {
         val hosts = link.addresses(pc)
         val port = pc.port
         val token = pc.token
@@ -1380,7 +1388,7 @@ class TrackpadSocket(private val link: AgentLink) {
                 s.soTimeout = 0
 
                 synchronized(lock) {
-                    if (link.activePc()?.id != pin) {
+                    if (shut || gen != generation || link.activePc()?.id != pin) {
                         try { s.close() } catch (_: Exception) {}
                         return
                     }
@@ -1403,11 +1411,20 @@ class TrackpadSocket(private val link: AgentLink) {
     }
 
     fun close(target: java.net.Socket? = null) {
-        val s = socket
-        if (target == null || s === target) {
+        val s = synchronized(lock) {
+            if (target == null) generation++ // a connect under way must not install its socket after this
+            val s = socket
+            if (target != null && s !== target) return
             socket = null
             out = null
-            try { s?.close() } catch (_: Exception) {}
+            s
         }
+        try { s?.close() } catch (_: Exception) {}
+    }
+
+    /** The link is closing for good: closes the socket, and no connect starts or is kept from now on. */
+    fun shutdown() {
+        shut = true
+        close()
     }
 }

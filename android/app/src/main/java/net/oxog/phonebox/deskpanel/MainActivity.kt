@@ -282,6 +282,11 @@ class MainActivity : Activity(), SensorEventListener {
     private val standbyProbes = Executors.newSingleThreadExecutor()
     // #1035: a minute's count of this process's open file descriptors, logged by kind as it climbs (FdCensus)
     private val fdChecks = Executors.newSingleThreadScheduledExecutor()
+    // the census and the watchdog run while the panel is in front (startChecks/stopChecks): a hidden panel writes and
+    // wakes nothing for them
+    private lateinit var watchdog: MainThreadWatchdog
+    private var fdCheckTask: java.util.concurrent.ScheduledFuture<*>? = null
+    private var watchdogTask: java.util.concurrent.ScheduledFuture<*>? = null
     private var standbyPowerReceiver: BroadcastReceiver? = null
     private var standbyUsbReceiver: BroadcastReceiver? = null
     private var standbyScreenReceiver: BroadcastReceiver? = null
@@ -600,13 +605,10 @@ class MainActivity : Activity(), SensorEventListener {
         link = AgentLink(this) { standbyHandler.post { updateStandbyMode() } }
         // once per process, not per activity, on a thread of its own: this activity's executor may be shut down before it runs
         if (lastRunLogged.compareAndSet(false, true)) Thread({ logLastRun() }, "fd-last-run").apply { isDaemon = true }.start()
-        fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
         // #1291: a main thread that stops answering puts where it (and the page's JavaBridge thread) is stuck in the log.
         // Its clock is uptime, which stops while the phone sleeps: a nap is not a stall.
-        val watchdog = MainThreadWatchdog(now = { SystemClock.uptimeMillis() }, post = { standbyHandler.post(it) },
+        watchdog = MainThreadWatchdog(now = { SystemClock.uptimeMillis() }, post = { standbyHandler.post(it) },
             report = { silent -> logStall(silent) })
-        fdChecks.scheduleWithFixedDelay({ try { watchdog.tick() } catch (_: Throwable) {} },
-            MainThreadWatchdog.TICK_MS, MainThreadWatchdog.TICK_MS, TimeUnit.MILLISECONDS)
         // while the agent can't be reached, the stream asks less and less often, up to every 30 s (#1035): each
         // attempt costs a connection, and the panel's own poll still notices the computer coming back
         stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS) { event, data ->
@@ -1190,6 +1192,24 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */
+    /** The fd census (#1035) and the main-thread watchdog (#1291), while the panel is in front. */
+    private fun startChecks() {
+        if (fdCheckTask != null || standbyDestroyed) return
+        watchdog.rearm() // the time in the background was no stall
+        try {
+            fdCheckTask = fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
+            watchdogTask = fdChecks.scheduleWithFixedDelay({ try { watchdog.tick() } catch (_: Throwable) {} },
+                MainThreadWatchdog.TICK_MS, MainThreadWatchdog.TICK_MS, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {}
+    }
+
+    private fun stopChecks() {
+        fdCheckTask?.cancel(false)
+        watchdogTask?.cancel(false)
+        fdCheckTask = null
+        watchdogTask = null
+    }
+
     private fun checkFds() {
         try {
             val counts = FdCensus.take()
@@ -1234,6 +1254,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        startChecks()
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true
@@ -1305,6 +1326,9 @@ class MainActivity : Activity(), SensorEventListener {
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
+        stopChecks()
+        // the trackpad's Wi-Fi socket and its reader thread are not kept for a hidden panel; the next touch opens it again
+        link.trackpadSocket.close()
         if (otherPcsWatchLazy.isInitialized()) otherPcsWatch.update()
         // WebView.onPause() leaves JavaScript running: tell the panel to stop polling and refreshing while nobody sees it
         if (hasWeb) {
