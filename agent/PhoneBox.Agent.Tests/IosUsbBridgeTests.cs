@@ -269,6 +269,7 @@ public sealed class IosUsbBridgeTests
                 lan = new { enabled = true, port = 8766, token = "phonebox-test-token" },
             }));
             var attempts = 0;
+            var refusals = 0;
             var answers = false;
             long now = 1_000_000;
             using var bridge = new IosUsbBridge(
@@ -278,7 +279,11 @@ public sealed class IosUsbBridgeTests
                 _ =>
                 {
                     Interlocked.Increment(ref attempts);
-                    if (!Volatile.Read(ref answers)) throw new SocketException((int)SocketError.ConnectionRefused);
+                    if (!Volatile.Read(ref answers))
+                    {
+                        Interlocked.Increment(ref refusals);
+                        throw new SocketException((int)SocketError.ConnectionRefused);
+                    }
                     // it answers (a socket comes back), and the pipe fails a moment later on: reached all the same
                     return Task.FromResult(new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp));
                 }) { Now = () => Volatile.Read(ref now) };
@@ -302,11 +307,15 @@ public sealed class IosUsbBridgeTests
             Volatile.Write(ref answers, true);
             Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
             Assert.True(await AttemptsReach(4)); // it answers: no rest, the pipes try
+            // refused again: a rest that starts over at the first length. Waited for by the refusal itself, before the clock
+            // moves: a pipe may already have been refused between the switch and a count of all attempts
+            var refusedBefore = Volatile.Read(ref refusals);
             Volatile.Write(ref answers, false);
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (Volatile.Read(ref refusals) == refusedBefore && DateTime.UtcNow < deadline) await Task.Delay(20);
+            Assert.True(Volatile.Read(ref refusals) > refusedBefore);
+            await Task.Delay(500); // a dial already on its way when the rest began has ended too
             var before = Volatile.Read(ref attempts);
-            Assert.True(await AttemptsReach(before + 1)); // refused again: a rest that starts over at the first length
-            await Task.Delay(500);
-            before = Volatile.Read(ref attempts);
             Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
             Assert.True(await AttemptsReach(before + 1));
             await bridge.StopAsync(CancellationToken.None);
