@@ -247,15 +247,26 @@ public sealed class AdbUsbReconnectTests : IDisposable
         using (var on = new AdbReverse(Store(fake, on: true), NullLogger<AdbReverse>.Instance)) await Round(on);
         File.WriteAllText(Pending, "");
         using var off = new AdbReverse(Store(fake, on: false), NullLogger<AdbReverse>.Instance);
-        await Round(off);
-        await Round(off);
-        Assert.Equal(2, Stopped);                       // asked again each round (StoppingTheScriptAsksBackARoleItsSwapLeft)
-        Assert.Equal(new[] { "FAKE1" }, NotedPhones);   // and still noted, so an agent restarted meanwhile asks too
-        File.Delete(Pending);
-        await Round(off);
-        await Round(off);
-        Assert.Equal(3, Stopped);
-        Assert.Empty(NotedPhones);
+        var clock = AdbReverse.Clock;
+        long now = 1_000_000;
+        AdbReverse.Clock = () => now;
+        try
+        {
+            await Round(off);
+            await Round(off);
+            Assert.Equal(1, Stopped);                       // not every round: its stop command waits up to 5 s on the phone
+            now += AdbReverse.SwapRetryMs;
+            await Round(off);
+            Assert.Equal(2, Stopped);                       // asked again after the pause (StoppingTheScriptAsksBackARoleItsSwapLeft)
+            Assert.Equal(new[] { "FAKE1" }, NotedPhones);   // and still noted, so an agent restarted meanwhile asks too
+            File.Delete(Pending);
+            now += AdbReverse.SwapRetryMs;
+            await Round(off);
+            await Round(off);
+            Assert.Equal(3, Stopped);
+            Assert.Empty(NotedPhones);
+        }
+        finally { AdbReverse.Clock = clock; }
     }
 
     [Fact]

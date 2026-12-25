@@ -122,7 +122,8 @@ public sealed partial class AdbReverse
         var answered = true;
         var all = _all;
         if (all.All(AgentConfig.IsNetworkSerial) || UsbScripts is not { } noted) return true; // unreadable: next round
-        foreach (var d in all.Where(d => !AgentConfig.IsNetworkSerial(d) && noted.Contains(d) && !(on && devices.Contains(d))))
+        foreach (var d in all.Where(d => !AgentConfig.IsNetworkSerial(d) && noted.Contains(d) && !(on && devices.Contains(d))
+                     && !StepRefused(d, "swap", SwapRetryMs)))
         {
             try
             {
@@ -131,12 +132,14 @@ public sealed partial class AdbReverse
                 // removal is what counts: a script that was still starting, or that this could not stop, sees its own
                 // file gone and ends by itself.
                 // A swapped role the script could not get back is asked back before that (UsbSwapBack); while Android
-                // still keeps it, the phone stays noted and the next round asks again.
+                // still keeps it, the phone stays noted and is asked again after SwapRetryMs.
                 if ((await Adb(adb, ["-s", d, "shell", UsbStopCommand], ct)).Contains(UsbSwapPending, StringComparison.Ordinal))
                 {
+                    NoteStepRefused(d, "swap");
                     if (_usbSwapPending.Add(d)) log.LogInformation("{Device}: the phone still powers the computer: asking for its USB role back", d);
                     continue;
                 }
+                _stepRefused.Remove($"{d}:swap");
                 _usbSwapPending.Remove(d);
                 noted.Remove(d);
                 SaveUsbScripts();
