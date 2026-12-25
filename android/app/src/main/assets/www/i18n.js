@@ -18057,8 +18057,12 @@
     if (own !== undefined) return own;
     const dict = PANEL[active];
     // own entries only: text such as "constructor" must not pick up Object's inherited members
-    if (!dict || !Object.prototype.hasOwnProperty.call(dict, text)) return text;
-    return dict[text];
+    if (dict && Object.prototype.hasOwnProperty.call(dict, text)) return dict[text];
+    // the widget catalog is keyed by the same English text: a page tab title (Home, Shortcuts…) is
+    // translated through the catalog the same way, so tab names follow the panel language
+    const cat = CATALOG[active];
+    if (cat && Object.prototype.hasOwnProperty.call(cat, text)) return cat[text];
+    return text;
   }
 
   // ---- the user's corrections ------------------------------------------------------------------------------------
