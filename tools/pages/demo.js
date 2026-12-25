@@ -1373,6 +1373,11 @@
         return { repo, stars, today: fresh ? null : 3 + h % 60, week: fresh ? null : 20 + h % 400, weekDays: fresh ? null : 7, error: null, updated: now() - 120000 };
       }) });
     }
+    // Settings › Cameras › a camera's row: made-up ONVIF cameras and streams (the demo asks nothing)
+    if (path === '/api/onvif/search' && method === 'POST') return json({ cameras: [{ address: '192.168.1.20:8000', name: 'Front door' }, { address: 'https://192.168.1.21', name: 'Garage' }] });
+    if (path === '/api/onvif/streams' && method === 'POST') return json({ streams: [
+      { name: 'Main (H264 1920x1080)', url: 'rtsp://demo:demo@192.168.1.20:554/stream1' },
+      { name: 'Sub (H264 640x360)', url: 'rtsp://demo:demo@192.168.1.20:554/stream2' }], error: null });
     // Settings › Klipper printers › Test: Moonraker's answer as a printer that is ready would give it (the demo asks nothing)
     if (path === '/api/klipper/test' && method === 'POST') return json({ ok: true, errorKind: null, klippyState: 'ready', version: 'v0.9.3' });
     // Klipper printers: the agent's last read of each printer in Settings › General › Klipper printers, made up (never an
