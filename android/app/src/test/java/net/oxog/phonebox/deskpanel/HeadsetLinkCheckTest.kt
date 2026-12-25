@@ -1,30 +1,40 @@
 package net.oxog.phonebox.deskpanel
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import net.oxog.phonebox.deskpanel.HeadsetLinkCheck.Answer
+import net.oxog.phonebox.deskpanel.HeadsetLinkCheck.Verdict
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** The headset's call link while the panel is in the background: kept while the agent wants it, ended otherwise. */
 class HeadsetLinkCheckTest {
+    private fun decide(a: Answer?, now: Long = 15_000, last: Long = 15_000) = HeadsetLinkCheck.decide(a, now, last)
+
     @Test
-    fun theLinkIsWantedOnlyForThisPhonesLiveUnmutedMic() {
-        assertTrue(HeadsetLinkCheck.wanted(bluetooth = true, state = "live", muted = false))
-        assertTrue(HeadsetLinkCheck.wanted(bluetooth = true, state = "connecting", muted = false))
-        assertFalse(HeadsetLinkCheck.wanted(bluetooth = true, state = "live", muted = true)) // muted on the computer
-        assertFalse(HeadsetLinkCheck.wanted(bluetooth = true, state = "off", muted = false)) // stopped
-        assertFalse(HeadsetLinkCheck.wanted(bluetooth = true, state = null, muted = false)) // the mic is switched off
-        assertFalse(HeadsetLinkCheck.wanted(bluetooth = false, state = "live", muted = false)) // another phone, or no Bluetooth option
+    fun thisPhonesLiveUnmutedMicKeepsTheLink() {
+        assertEquals(Verdict.KEEP, decide(Answer(bluetooth = true, state = "live", muted = false)))
+        assertEquals(Verdict.KEEP, decide(Answer(bluetooth = true, state = "connecting", muted = false)))
     }
 
     @Test
-    fun anAnswerDecidesAtOnce() {
-        assertFalse(HeadsetLinkCheck.ends(wanted = true, nowMs = 600_000, lastAnswerMs = 0)) // a recording goes on with the panel hidden
-        assertTrue(HeadsetLinkCheck.ends(wanted = false, nowMs = 15_000, lastAnswerMs = 15_000))
+    fun aMuteThenAnUnmuteClosesTheLinkAndOpensItAgain() {
+        val live = Answer(bluetooth = true, state = "live", muted = false)
+        assertEquals(Verdict.KEEP, decide(live, now = 15_000))
+        assertEquals(Verdict.CLOSE_AND_ASK, decide(live.copy(muted = true), now = 30_000)) // muted: closed, still asking
+        assertEquals(Verdict.CLOSE_AND_ASK, decide(live.copy(muted = true), now = 300_000, last = 300_000))
+        assertEquals(Verdict.KEEP, decide(live, now = 315_000, last = 315_000)) // unmuted: opened again
+    }
+
+    @Test
+    fun aMicOffOrAnotherPhoneStopsTheChecks() {
+        assertEquals(Verdict.CLOSE_AND_STOP, decide(Answer(bluetooth = true, state = "off", muted = false)))
+        assertEquals(Verdict.CLOSE_AND_STOP, decide(Answer(bluetooth = true, state = null, muted = false))) // switched off
+        assertEquals(Verdict.CLOSE_AND_STOP, decide(Answer(bluetooth = false, state = "live", muted = false))) // another phone
+        assertEquals(Verdict.CLOSE_AND_STOP, decide(Answer(bluetooth = false, state = "live", muted = true)))
     }
 
     @Test
     fun noAnswerEndsTheLinkOnlyAfterAboutAMinute() {
-        assertFalse(HeadsetLinkCheck.ends(wanted = null, nowMs = 59_999, lastAnswerMs = 0)) // a moment without the computer
-        assertTrue(HeadsetLinkCheck.ends(wanted = null, nowMs = 60_000, lastAnswerMs = 0)) // nothing can record over adb now
+        assertEquals(Verdict.KEEP, decide(null, now = 59_999, last = 0)) // a moment without the computer
+        assertEquals(Verdict.CLOSE_AND_STOP, decide(null, now = 60_000, last = 0)) // nothing can record over adb now
     }
 }

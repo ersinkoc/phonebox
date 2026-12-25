@@ -24,26 +24,6 @@ import android.os.Looper
  * [set] can be called again while on: it opens the link again if the headset dropped it (switched off and back on).
  * Android ends the link by itself when this app's process dies.
  */
-/**
- * While the panel is in the background its page hears nothing from the agent, so a phone mic stopped or muted on the
- * computer cannot end the link from there. The panel then asks the agent itself every [EVERY_MS] (MainActivity) and
- * ends the link on this decision. The recording itself (the agent's scrcpy-server) goes on with the panel hidden, so
- * the link is kept as long as the agent says it is wanted.
- */
-object HeadsetLinkCheck {
-    const val EVERY_MS = 15_000L
-    /** With no answer this long (computer asleep, cable out) nothing can be recording over adb: the link ends. */
-    const val NO_ANSWER_MS = 60_000L
-
-    /** What the agent's state says (its phoneMic, null while the mic is off): the same test as the page's syncBluetoothMic. */
-    fun wanted(bluetooth: Boolean, state: String?, muted: Boolean): Boolean =
-        bluetooth && (state == "live" || state == "connecting") && !muted
-
-    /** After a check: [wanted] is the answer's verdict, null when no answer came. */
-    fun ends(wanted: Boolean?, nowMs: Long, lastAnswerMs: Long): Boolean =
-        if (wanted != null) !wanted else nowMs - lastAnswerMs >= NO_ANSWER_MS
-}
-
 class BluetoothMic(context: Context, private val onRoute: (linkUp: Boolean) -> Unit) {
     private val app = context.applicationContext
     private val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager

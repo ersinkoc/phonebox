@@ -106,28 +106,39 @@ class MainActivity : Activity(), SensorEventListener {
     private var headsetAnsweredAt = 0L
     private val headsetCheck = object : Runnable {
         override fun run() {
-            if (destroyed || resumed || !bluetoothMicLazy.isInitialized() || !bluetoothMic.isOn) return
+            if (destroyed || resumed || !bluetoothMicLazy.isInitialized()) return
             try {
                 headsetChecks.execute {
                     // /api/state's phoneMic.bluetooth is worked out for the asking phone only: whether it is the one
                     // the phone mic records, with the Bluetooth option on (the page reads the same answer)
-                    val wanted: Boolean? = try {
+                    val answer: HeadsetLinkCheck.Answer? = try {
                         link.request("GET", "/api/state", 5_000).let { r ->
                             r.body.use { body ->
                                 if (r.code != 200) null
                                 else JSONObject(body.readBytes().toString(Charsets.UTF_8)).optJSONObject("phoneMic").let { m ->
-                                    HeadsetLinkCheck.wanted(m?.optBoolean("bluetooth") == true,
-                                        m?.optString("state"), m?.optBoolean("muted") == true)
+                                    // no phoneMic: the mic is switched off
+                                    HeadsetLinkCheck.Answer(m?.optBoolean("bluetooth") == true,
+                                        m?.optString("state")?.takeIf { it.isNotEmpty() }, m?.optBoolean("muted") == true)
                                 }
                             }
                         }
                     } catch (_: Exception) { null }
                     standbyHandler.post {
-                        if (destroyed || resumed || !bluetoothMic.isOn) return@post
+                        if (destroyed || resumed) return@post
                         val now = SystemClock.elapsedRealtime()
-                        if (wanted != null) headsetAnsweredAt = now
-                        if (HeadsetLinkCheck.ends(wanted, now, headsetAnsweredAt)) bluetoothMic.set(false)
-                        else standbyHandler.postDelayed(this, HeadsetLinkCheck.EVERY_MS)
+                        if (answer != null) headsetAnsweredAt = now
+                        when (HeadsetLinkCheck.decide(answer, now, headsetAnsweredAt)) {
+                            HeadsetLinkCheck.Verdict.KEEP -> {
+                                // after an unmute (or with no answer yet) the link that was closed for the mute opens again
+                                if (answer != null && !bluetoothMic.isOn) bluetoothMic.set(true)
+                                standbyHandler.postDelayed(this, HeadsetLinkCheck.EVERY_MS)
+                            }
+                            HeadsetLinkCheck.Verdict.CLOSE_AND_ASK -> {
+                                if (bluetoothMic.isOn) bluetoothMic.set(false)
+                                standbyHandler.postDelayed(this, HeadsetLinkCheck.EVERY_MS)
+                            }
+                            HeadsetLinkCheck.Verdict.CLOSE_AND_STOP -> if (bluetoothMic.isOn) bluetoothMic.set(false)
+                        }
                     }
                 }
             } catch (_: RejectedExecutionException) {}
