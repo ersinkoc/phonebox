@@ -1299,6 +1299,8 @@ class MainActivity : Activity(), SensorEventListener {
         // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
         // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
         panelInFront = false
+        // a pause and resume between two standby ticks must start the grace over too (StandbyPolicy.dataPresence)
+        standbyLostSince = 0L
         synchronized(torch) {
             resumed = false
             torch.set(false)
