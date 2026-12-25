@@ -2240,6 +2240,8 @@ public sealed class PhoneConfig
 
 public sealed class FeedSource
 {
+    /// <summary>The row's own id: a save that leaves the address out (a plain settings read) keeps the stored one by it.</summary>
+    public string? Id { get; set; }
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public string Category { get; set; } = "";
@@ -2247,6 +2249,8 @@ public sealed class FeedSource
 
 public sealed class CalendarSource
 {
+    /// <summary>The row's own id: a save that leaves the address out (a plain settings read) keeps the stored one by it.</summary>
+    public string? Id { get; set; }
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public string? Color { get; set; }
@@ -3214,8 +3218,11 @@ public sealed partial class ConfigStore(string path)
             p.DialPress = string.IsNullOrWhiteSpace(p.DialPress) ? null : p.DialPress.Trim();
         }
         c.Calendars = (c.Calendars ?? []).Where(x => x is not null).Take(20).ToList();
-        foreach (var cal in c.Calendars) { cal.Name = cal.Name?.Trim() ?? ""; cal.Url = cal.Url?.Trim() ?? ""; }
+        var calendarIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var cal in c.Calendars) { cal.Name = cal.Name?.Trim() ?? ""; cal.Url = cal.Url?.Trim() ?? ""; cal.Id = RowId(cal.Id, calendarIds); }
         c.Feeds = (c.Feeds ?? []).Where(x => x is not null).Take(30).ToList();
+        var feedIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var f in c.Feeds) f.Id = RowId(f.Id, feedIds);
         c.Photos ??= new();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();
         c.Photos.Source = string.Equals(c.Photos.Source?.Trim(), PhotoFrameConfig.SourceImmich, StringComparison.OrdinalIgnoreCase) ? PhotoFrameConfig.SourceImmich : PhotoFrameConfig.SourceFolder;
@@ -3255,9 +3262,7 @@ public sealed partial class ConfigStore(string path)
             cam.Url = (cam.Url ?? "").Trim() is { Length: > 2048 } longUrl ? longUrl[..2048] : (cam.Url ?? "").Trim();
             cam.Transport = string.Equals(cam.Transport?.Trim(), "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp";
             cam.Fps = cam.Fps is >= 1 and <= CameraFeeds.MaxFps ? cam.Fps : CameraFeeds.DefaultFps;
-            var id = (cam.Id ?? "").Trim().ToLowerInvariant();
-            if (!CameraId().IsMatch(id) || !cameraIds.Add(id)) { id = Guid.NewGuid().ToString("N")[..12]; cameraIds.Add(id); }
-            cam.Id = id;
+            cam.Id = RowId(cam.Id, cameraIds);
         }
 
         c.Charge ??= new();
@@ -3620,13 +3625,33 @@ public sealed partial class ConfigStore(string path)
             // a remote machine's key or id made at load (a hand-edited file) is written too, or it would change at each start
             var sameMachines = (onDisk?.Claude?.RemoteMachines ?? []).Select(m => (m?.Id, m?.Name, m?.Key))
                 .SequenceEqual(c.Claude.RemoteMachines.Select(m => ((string?)m.Id, (string?)m.Name, m.Key)));
-            if (!damagedIcons && sameMachines && onDisk?.Lan?.Token == c.Lan.Token && onDisk?.Lan?.WebhookToken == c.Lan.WebhookToken) return;
+            // so are the ids made at load for calendar, feed and camera rows without one: a save that leaves a row's address
+            // out (a plain settings read) keeps the stored one by its id, which must not change at each start
+            static bool SameIds<T>(IEnumerable<T?>? disk, IEnumerable<T> now, Func<T, string?> id) where T : class
+            {
+                var onFile = (disk ?? []).Where(x => x is not null).Select(x => (id(x!) ?? "").Trim().ToLowerInvariant()).ToHashSet();
+                return now.All(x => onFile.Contains(id(x) ?? "")); // no id made here that the file does not have
+            }
+            var sameRowIds = SameIds(onDisk?.Calendars, c.Calendars, x => x.Id) && SameIds(onDisk?.Feeds, c.Feeds, x => x.Id)
+                && SameIds(onDisk?.Cameras?.Sources, c.Cameras.Sources, x => x.Id);
+            if (!damagedIcons && sameMachines && sameRowIds && onDisk?.Lan?.Token == c.Lan.Token && onDisk?.Lan?.WebhookToken == c.Lan.WebhookToken) return;
         }
         catch { }
         Save(JsonSerializer.Serialize(c, WriteOpts), version);
     }
 
     private static string Cap(string s, int max) => s.Length > max ? s[..max] : s;
+
+    /// <summary>
+    /// A row's id as it is kept (trimmed, lower case, 6-32 letters and digits), or a new one when it has none, an unusable
+    /// one or one an earlier row of the list took. New ones are written at the start (PersistGenerated), so they stay.
+    /// </summary>
+    internal static string RowId(string? id, HashSet<string> taken)
+    {
+        var kept = (id ?? "").Trim().ToLowerInvariant();
+        if (!CameraId().IsMatch(kept) || !taken.Add(kept)) { kept = Guid.NewGuid().ToString("N")[..12]; taken.Add(kept); }
+        return kept;
+    }
 
     // What the user types is not always a URL: "localhost:8080" needs a scheme, and an address with a path must keep
     // it - the relative endpoints (api/version, api/events) resolve under the path, and only a trailing slash makes

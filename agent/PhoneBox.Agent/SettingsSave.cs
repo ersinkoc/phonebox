@@ -35,6 +35,9 @@ internal static class SettingsSave
         // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
         if (SettingsSecrets.Keep(proposed, current, body))
             body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+        // a calendar, feed or website row left without an address that none could be kept for: said, not saved empty
+        if (SettingsSecrets.MissingAddress(proposed, rawBody) is { } addressError)
+            return new(body, proposed, addressError);
         // the trusted USB phones change only through Trust (UsbTrustApi): a save from a page that loaded them earlier, or from a
         // script that leaves them out, keeps them as they are
         if (UsbTrustApi.KeepTrusted(proposed, current))
