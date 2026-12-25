@@ -34,13 +34,41 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     [GeneratedRegex(@"v_(\w+)=""([^""]*)""")]
     private static partial Regex LineRe();
 
-    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|us[a-z][a-z0-9]{0,7})\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|kr[0-9]{6}|tw[0-9]{4,6}[a-z]?|us[a-z][a-z0-9]{0,7})\z", RegexOptions.CultureInvariant)]
     private static partial Regex CodePattern();
 
     internal static string? NormalizeCode(string? code)
     {
         var value = code?.Trim().ToLowerInvariant();
         return value is not null && CodePattern().IsMatch(value) ? value : null;
+    }
+
+    /// <summary>The Yahoo Finance symbol of a watchlist code (US: plain ticker, KR: <c>.KS</c>, TW: <c>.TW</c>,
+    /// HK: <c>.HK</c>), or null when Yahoo has no page for it (the A-share markets).</summary>
+    internal static string? YahooSymbol(string? code)
+    {
+        var n = NormalizeCode(code);
+        return n is null ? null : n[..2] switch
+        {
+            "us" => n[2..].ToUpperInvariant(),
+            "kr" => n[2..] + ".KS",
+            "tw" => n[2..] + ".TW",
+            "hk" => n[2..] + ".HK",
+            _ => null,
+        };
+    }
+
+    /// <summary>Opens a watchlist symbol's Yahoo Finance page on this computer; an error message, or null.</summary>
+    public string? Open(string? code)
+    {
+        var n = NormalizeCode(code);
+        if (n is null || !config.Get().Stocks.Contains(n, StringComparer.Ordinal)) return "That symbol is not in the watchlist";
+        var symbol = YahooSymbol(n);
+        if (symbol is null) return "Yahoo has no page for this symbol";
+        try { FeedMonitor.OpenInBrowser(new Uri("https://finance.yahoo.com/quote/" + Uri.EscapeDataString(symbol) + "/")); }
+        catch (Exception ex) { log.LogWarning("stocks: could not open the quote page: {Msg}", ex.Message); return "Could not open it on the computer"; }
+        log.LogInformation("stock quote opened from the phone: {Symbol}", symbol);
+        return null;
     }
 
     /// <summary>Quotes for the watchlist saved on the agent.</summary>

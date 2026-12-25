@@ -3443,11 +3443,21 @@ W.push = {
       let body;
       if (style === 'list') {
         const items = v.items || (v.value != null ? [v.value] : []);
-        body = h('div', 'push-list', items.slice(0, 30).map((x) => {
+        body = h('div', 'push-list', items.slice(0, 30).map((x, i) => {
           if (x && typeof x === 'object') {
             const li = h('div', 'pl-i', h('span', 'pl-l', x.label ?? x.title ?? x.name ?? ''), h('span', 'pl-v', fmtValue(x.value ?? x.status ?? '')));
             const lc = LEVEL_COLOR[x.level || levelOf({ value: x.value ?? x.status })];
             if (lc) li.style.setProperty('--lc', lc);
+            // an item that carries its own web address (the mail headers' Gmail link) opens it on the PC,
+            // but only when the widget's open option is on, like the feeds widget: a tap must not start
+            // opening pages for people who have the widget today without asking for it
+            if (typeof x.url === 'string' && /^https?:/i.test(x.url)) {
+              li.classList.add('link');
+              li.onclick = () => {
+                if (o.open !== true) { toast(t('w.feeds.openOff'), 'err'); return; }
+                haptic(); openOnPc('/push/open?key=' + encodeURIComponent(key) + '&id=' + i, 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err'));
+              };
+            }
             return li;
           }
           return h('div', 'pl-i', h('span', 'pl-l', fmtValue(x)));
