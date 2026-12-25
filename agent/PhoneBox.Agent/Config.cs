@@ -857,6 +857,10 @@ public sealed class DisplayConfig
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool EInk { get; set; }
+    /// <summary>High contrast on an e-ink display (#2273): black outlines, no tints, stronger tracks and chart lines. The
+    /// panel draws it only with <see cref="EInk"/> on and the White theme.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool EInkContrast { get; set; }
     public bool NoShadows { get; set; }
     /// <summary>Widget surface fill as a percentage of the selected appearance's default opacity.</summary>
     public int WidgetFill { get; set; } = 100;

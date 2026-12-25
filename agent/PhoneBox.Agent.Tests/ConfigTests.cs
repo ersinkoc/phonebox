@@ -2126,6 +2126,16 @@ public class DisplayThemeConfigTests
     [InlineData("{}", false)]
     public void EInkRequiresAnExplicitBooleanTrue(string input, bool expected) =>
         Assert.Equal(expected, SavedDisplay(input).EInk);
+
+    [Theory]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":true}}""", true)]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":false}}""", false)]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":"true"}}""", false)]
+    [InlineData("""{"display":{"eInk":true,"eInkContrast":null}}""", false)]
+    [InlineData("""{"display":{"eInk":true}}""", false)]
+    [InlineData("{}", false)]
+    public void EInkContrastRequiresAnExplicitBooleanTrue(string input, bool expected) =>
+        Assert.Equal(expected, SavedDisplay(input).EInkContrast);
 }
 
 /// <summary>The shared "Tracked AI services" list (#351) that widgets without their own Providers list follow.</summary>
