@@ -50,8 +50,11 @@ public sealed class IosUsbBridge : BackgroundService
         _config = config;
         _lanPort = lanPort;
         _log = log;
+        // every connection to usbmuxd goes through here, the ones for each device inside a pipe too: none is dialled while
+        // the pipes rest
         _connectUsbmuxd = async ct =>
         {
+            if (Resting()) throw new SocketException((int)SocketError.ConnectionRefused);
             try
             {
                 var socket = await connectUsbmuxd(ct);
@@ -94,11 +97,17 @@ public sealed class IosUsbBridge : BackgroundService
     private readonly Lock _rest = new();
     private long _restUntil, _restMs;
     internal Func<long> Now { get; init; } = () => Environment.TickCount64;
+    /// <summary>
+    /// Windows only: there usbmuxd is found only by trying. On Linux and macOS its socket file says whether it is there
+    /// (UsbmuxdPresent), and a daemon that refuses for a moment is tried again after the usual 4 s.
+    /// </summary>
+    internal bool RestWhenRefused { get; init; } = OperatingSystem.IsWindows();
 
     private bool Resting() { lock (_rest) return Now() < _restUntil; }
 
     private void Unreachable()
     {
+        if (!RestWhenRefused) return;
         lock (_rest)
         {
             if (Now() < _restUntil) return; // another pipe noted it already

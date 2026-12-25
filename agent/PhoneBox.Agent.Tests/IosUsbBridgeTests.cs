@@ -281,7 +281,7 @@ public sealed class IosUsbBridgeTests
                     if (!Volatile.Read(ref answers)) throw new SocketException((int)SocketError.ConnectionRefused);
                     // it answers (a socket comes back), and the pipe fails a moment later on: reached all the same
                     return Task.FromResult(new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp));
-                }) { Now = () => Volatile.Read(ref now) };
+                }) { Now = () => Volatile.Read(ref now), RestWhenRefused = true };
             async Task<bool> AttemptsReach(int n)
             {
                 var until = DateTime.UtcNow.AddSeconds(10);
@@ -296,8 +296,11 @@ public sealed class IosUsbBridgeTests
             Assert.True(await AttemptsReach(2));
             await Task.Delay(500);
             Assert.Equal(2, Volatile.Read(ref attempts)); // once more after the rest, by one pipe again; now it rests twice as long
+            Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
+            await Task.Delay(4500); // every pipe has had a turn (each every 4 s): still resting
+            Assert.Equal(2, Volatile.Read(ref attempts));
             Volatile.Write(ref answers, true);
-            Interlocked.Add(ref now, 2 * IosUsbBridge.FirstRestMs);
+            Interlocked.Add(ref now, IosUsbBridge.FirstRestMs);
             Assert.True(await AttemptsReach(4)); // it answers: no rest, the pipes try
             Volatile.Write(ref answers, false);
             var before = Volatile.Read(ref attempts);
@@ -312,6 +315,30 @@ public sealed class IosUsbBridgeTests
         {
             dir.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task NoDeviceConnectionIsDialledWhileThePipesRest()
+    {
+        var dir = Directory.CreateTempSubdirectory("phonebox-ios-usb-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "config.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(new { lan = new { enabled = true, port = 8766, token = "phonebox-test-token" } }));
+            var dials = 0;
+            var bridge = new IosUsbBridge(new ConfigStore(path), 8766, NullLogger<IosUsbBridge>.Instance, _ =>
+            {
+                Interlocked.Increment(ref dials);
+                throw new SocketException((int)SocketError.ConnectionRefused);
+            }) { Now = () => 1_000_000, RestWhenRefused = true };
+            using var _ = bridge;
+            var connect = (Func<CancellationToken, Task<Socket>>)typeof(IosUsbBridge)
+                .GetField("_connectUsbmuxd", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(bridge)!;
+            await Assert.ThrowsAsync<SocketException>(() => connect(CancellationToken.None)); // refused: the rest begins
+            await Assert.ThrowsAsync<SocketException>(() => connect(CancellationToken.None)); // a device's connection meanwhile
+            Assert.Equal(1, dials);
+        }
+        finally { dir.Delete(recursive: true); }
     }
 
     [Fact]
