@@ -304,6 +304,7 @@ public sealed class CodexQuotaTests : IDisposable
         await agent.ExtraCodexLiveTickAsync(() => "codex", Read, 1_000_000, default);
         Assert.Equal(1, asked);
         File.WriteAllText(path, """{"codexBar":{"codexLiveQuota":true,"cliIntervalMinutes":3,"providers":["codex"]},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["codex"]}}]}]}""");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5)); // two writes within one clock step look unchanged
         await agent.ExtraCodexLiveTickAsync(() => "codex", Read, 1_000_000 + 3 * 60_000, default);
         Assert.Equal(2, asked);
     }

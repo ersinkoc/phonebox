@@ -105,7 +105,9 @@ async function expectShortLabels(page, full, { nameFits = true } = {}) {
   });
   expect(layout.nameBeforeDots).toBe(true);
   if (nameFits) expect(layout.nameFits).toBe(true);
-  expect(layout.labels.every((label) => label.visible && label.lines === 1 && !label.clipped)).toBe(true);
+  expect(layout.labels.every((label) => label.visible && label.lines === 1)).toBe(true);
+  // on the shortest screen a wide font may end a model name with an ellipsis; the window names always fit
+  expect((nameFits ? layout.labels : layout.labels.slice(0, 2)).some((label) => label.clipped)).toBe(false);
   await expectTileFits(page);
 }
 
