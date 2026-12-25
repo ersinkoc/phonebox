@@ -80,24 +80,28 @@ internal static class SettingsSecrets
     }
 
     /// <summary>
-    /// A calendar, feed or website row the body sends without its address (none, or null) that has no stored one to keep
-    /// (its id is new, or it has none): the save is refused, naming the row, rather than kept without an address.
-    /// "" is the way to clear one.
+    /// A calendar, feed or website row the body sends without its address (none, or null) that matches no stored row (its
+    /// id is new, or it has none): the save is refused, naming the row, rather than kept without an address. A stored row
+    /// of the same id keeps what it had, an empty address too (a row the settings page added and left blank). A calendar
+    /// or feed is cleared with "", a website row only by removing it.
     /// </summary>
-    internal static string? MissingAddress(AgentConfig? proposed, string body)
+    internal static string? MissingAddress(AgentConfig? proposed, AgentConfig stored, string body)
     {
         if (proposed is null) return null;
-        string? Missing<T>(List<T>? rows, string[] path, Func<T, string?> url, Func<T, string?> name, string kind)
+        static string Id(string? id) => (id ?? "").Trim().ToLowerInvariant();
+        string? Missing<T>(List<T>? rows, List<T>? oldRows, string[] path, Func<T, string?> id, Func<T, string?> url, Func<T, string?> name,
+            string kind, string remove)
         {
             if (rows is null) return null;
             foreach (var i in RowsWithoutUrl(body, path))
-                if (i < rows.Count && rows[i] is { } row && url(row) is null or "")
-                    return $"The {kind} \"{(name(row) is { Length: > 0 } n ? n : $"#{i + 1}")}\" has no address: send it with its url, or \"\" to remove it";
+                if (i < rows.Count && rows[i] is { } row && url(row) is null or ""
+                    && !(Id(id(row)) is { Length: > 0 } rowId && (oldRows ?? []).Any(o => o is not null && Id(id(o)) == rowId)))
+                    return $"The {kind} \"{(name(row) is { Length: > 0 } n ? n : $"#{i + 1}")}\" has no address: send it with its url, or {remove}";
             return null;
         }
-        return Missing(proposed.Calendars, ["calendars"], c => c.Url, c => c.Name, "calendar")
-            ?? Missing(proposed.Feeds, ["feeds"], f => f.Url, f => f.Name, "feed")
-            ?? Missing(proposed.Websites?.Sites, ["websites", "sites"], w => w.Url, w => w.Name, "website");
+        return Missing(proposed.Calendars, stored.Calendars, ["calendars"], c => c.Id, c => c.Url, c => c.Name, "calendar", "\"\" to remove it")
+            ?? Missing(proposed.Feeds, stored.Feeds, ["feeds"], f => f.Id, f => f.Url, f => f.Name, "feed", "\"\" to remove it")
+            ?? Missing(proposed.Websites?.Sites, stored.Websites?.Sites, ["websites", "sites"], w => w.Id, w => w.Url, w => w.Name, "website", "remove the row");
     }
 
     /// <summary>

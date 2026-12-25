@@ -269,7 +269,7 @@ public class SettingsSecretsTests
         Assert.Equal(["https://cal.example/private/secret-cal2.ics", "https://cal.example/private/secret-cal1.ics"], proposed.Calendars.Select(c => c.Url));
         Assert.Equal("https://feeds.example/rss?token=secret-feed1", proposed.Feeds[0].Url);
         Assert.Equal("https://admin:secret-site1@10.0.0.1/", proposed.Websites.Sites[0].Url);
-        Assert.Null(SettingsSecrets.MissingAddress(proposed, body));
+        Assert.Null(SettingsSecrets.MissingAddress(proposed, Read(Rows), body));
     }
 
     [Theory]
@@ -278,13 +278,28 @@ public class SettingsSecretsTests
     [InlineData("""{ "calendars": [ { "id": "cal999", "name": "New" } ] }""", "The calendar \"New\" has no address")]
     [InlineData("""{ "calendars": [ { "name": "" } ] }""", "The calendar \"#1\" has no address")]
     [InlineData("""{ "feeds": [ { "id": "feed99", "name": "Other", "url": null } ] }""", "The feed \"Other\" has no address")]
-    [InlineData("""{ "websites": { "sites": [ { "id": "renamed", "name": "Renamed" } ] } }""", "The website \"Renamed\" has no address")]
+    [InlineData("""{ "websites": { "sites": [ { "id": "renamed", "name": "Renamed" } ] } }""", "The website \"Renamed\" has no address: send it with its url, or remove the row")]
     public void ARowThatGetsNoAddressIsRefusedByName(string body, string? error)
     {
         var proposed = Read(body);
         SettingsSecrets.Keep(proposed, Read(Rows), body);
-        var said = SettingsSecrets.MissingAddress(proposed, body);
+        var said = SettingsSecrets.MissingAddress(proposed, Read(Rows), body);
         if (error is null) Assert.Null(said); else Assert.StartsWith(error, said);
+    }
+
+    [Fact]
+    public void AStoredRowLeftBlankIsSavedBackBlank_NotRefused()
+    {
+        // the settings page added a row and left its address empty; a plain read of it, saved back as it is
+        var stored = Read("""{ "calendars": [ { "id": "blank1", "name": "", "url": "" } ], "feeds": [ { "id": "blank2", "name": "", "url": "" } ] }""");
+        var json = Json(stored);
+        SettingsSecrets.Redact(json);
+        var body = json.ToJsonString(ConfigStore.WriteOpts);
+        var proposed = Read(body);
+        SettingsSecrets.Keep(proposed, stored, body);
+        Assert.Null(SettingsSecrets.MissingAddress(proposed, stored, body));
+        Assert.Equal("", proposed.Calendars[0].Url);
+        Assert.Equal("", proposed.Feeds[0].Url);
     }
 
     [Fact]
