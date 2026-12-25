@@ -3407,6 +3407,10 @@ function pageLayout(page, viewport, designed) {
 
 let frameKey = ''; // the part of layoutKey that is not the widgets themselves
 let grids = [];    // the grid of each page, as in `pages`
+// The widgets that read the shortcut list when they are built, on their own or as a Smart Stack card (whose list may be
+// JSON text): a changed shortcut builds these again. What reads cfg.shortcuts only at a tap needs no place here.
+const SHORTCUT_WIDGETS = /"(shortcuts|button|steam-library)\\?"/;
+const shortcutsOf = (w) => (SHORTCUT_WIDGETS.test(JSON.stringify([w.type, w.type === 'stack' ? w.options?.widgets : null])) ? JSON.stringify(cfg.shortcuts || []) : '');
 const widgetKey = (w, o, at, cols) => JSON.stringify([w, o, at, cols]);
 // a widget edited on the phone (Note, Checklist) writes into its own options: what it shows is not what it was built from
 const editedSince = (m) => widgetKey(m.ctx.w, m.ctx.o, m.ctx.at, m.ctx.cols) !== m.key;
@@ -3422,7 +3426,7 @@ function mountWidget(p, pi, w, def, at, cols, place) {
   let inst;
   try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
   PhoneBoxAppearance.widget(box, appearance, w.appearance);
-  return { pi, key: widgetKey(w, ctx.o, at, cols), def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true };
+  return { pi, key: widgetKey(w, ctx.o, at, cols), shortcuts: shortcutsOf(w), def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true };
 }
 
 /**
@@ -3443,7 +3447,8 @@ function updateWidgets(next, viewport, designed, theme) {
       if (!at) continue;
       if (!w.id || ids.has(w.id)) return false;
       ids.add(w.id);
-      const key = widgetKey(w, w.options || {}, at, layout.cols), i = old.findIndex((m) => m.key === key && !editedSince(m));
+      const key = widgetKey(w, w.options || {}, at, layout.cols), keys = shortcutsOf(w);
+      const i = old.findIndex((m) => m.key === key && m.shortcuts === keys && !editedSince(m));
       if (i >= 0) {
         if (i < last) return false;
         last = i;
@@ -3501,8 +3506,8 @@ export function buildLayout() {
   // Home Assistant address, which the dashboard widget reads once (of the address only the URL itself: the other
   // addresses to try, looked up again on the computer every few minutes, are read on each check), and the two
   // WorkBuddy switches that decide whether the sessions widget builds its light.
-  const frame = JSON.stringify([next.map((p) => ({ ...p, widgets: null })), cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
-  const key = frame + JSON.stringify(next.map((p) => p.widgets));
+  const frame = JSON.stringify([next.map((p) => ({ ...p, widgets: null })), cfg.display?.theme, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const key = frame + JSON.stringify([next.map((p) => p.widgets), cfg.shortcuts]);
   if (key === layoutKey) { repaintWidgets(theme); cardEditCheck(); return; }
   const sameFrame = !!layoutKey && frame === frameKey;
   layoutKey = key;
