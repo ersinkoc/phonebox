@@ -70,12 +70,16 @@ export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];
 // About 15 frames a second (~66.7 ms on the 30 fps live stream, with a few ms for timer jitter) so custom pages do not
 // get flooded at 30 fps while staying smooth.
 export const HTML_SPECTRUM_GAP = 62;
-// phonebox.wake() counts only with a real tap: the browser's own word for it, which the page can't make up (a tap in a frame
-// counts for the panel around it too), and without that word nothing is woken. A finger still down, as in a hold-to-confirm,
-// becomes a tap when it lifts, so a call waits that long. The frame must have reported a touch of its own shortly before: a
-// tap on a Sleep key elsewhere must not let a page that hears "away" wake the computer again.
-const HTML_WAKE_WAIT_MS = 3000, HTML_WAKE_TOUCH_MS = 10_000;
-const tapped = () => navigator.userActivation?.isActive === true;
+// phonebox.wake() counts only with a real tap in the widget, and the page is never asked for its word. The browser tells the
+// panel of a tap anywhere (user activation, for 5 s, frames included). A tap on the panel itself is seen here too, one inside
+// a frame is not: so an activation without a tap of the panel's own in that time came from a frame. A tap on a Sleep key can't
+// let a page that hears "away" wake the computer again. A call waits for a finger still down (a hold-to-confirm becomes a tap
+// when it lifts) and for an earlier tap on the panel (the swipe to this page) to grow old. Without the API nothing is woken.
+const HTML_WAKE_WAIT_MS = 6000, PANEL_TAP_MS = 5500;
+let panelTap = -Infinity;
+for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'])
+  document.addEventListener(type, (e) => { if (e.isTrusted) panelTap = performance.now(); }, { capture: true, passive: true });
+const frameTapped = () => navigator.userActivation?.isActive === true && performance.now() - panelTap > PANEL_TAP_MS;
 
 const httpUrl = (v) => (typeof v === 'string' && /^https?:\/\/[^\s]+$/i.test(v.trim()) ? v.trim() : '');
 
@@ -166,11 +170,11 @@ W.html = {
     // Share Spectrum bars' capture keep-alive and visibility check so a Custom HTML widget counts only while on screen.
     const unwatchSpectrum = wantsSpectrum ? watchSpectrum(box, page) : null;
     let loaded = false, lastSpecSent = -Infinity, lastSpecAt = null;
-    let lastPush = null, lastOnline = null, wakeTimer = 0, touchedAt = -Infinity;
+    let lastPush = null, lastOnline = null, wakeTimer = 0;
     const wake = (until) => {
       clearTimeout(wakeTimer);
       if (gone || pages[curPage] !== page) return;
-      if (tapped()) wakeComputer();
+      if (frameTapped()) wakeComputer();
       else if (performance.now() < until) wakeTimer = setTimeout(wake, 100, until);
     };
     const sendOnline = () => {
@@ -241,8 +245,8 @@ W.html = {
       // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
       if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
-      if (m.phonebox === 'touch' && pages[curPage] === page) { noteFrameTouch(); touchedAt = performance.now(); }
-      if (m.phonebox === 'wake' && o.wake === true && performance.now() - touchedAt < HTML_WAKE_TOUCH_MS) wake(performance.now() + HTML_WAKE_WAIT_MS);
+      if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
+      if (m.phonebox === 'wake' && o.wake === true) wake(performance.now() + HTML_WAKE_WAIT_MS);
       // a sideways swipe inside the frame, which the pager never sees: only with the widget's option on, and only from the
       // page on screen
       if (m.phonebox === 'swipe' && o.swipe === true && (m.dir === 1 || m.dir === -1) && pages[curPage] === page) frameSwipe(m.dir);

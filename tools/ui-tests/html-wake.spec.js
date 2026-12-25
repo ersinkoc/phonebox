@@ -51,7 +51,7 @@ test('a page that calls wake() by itself, and even claims a touch, wakes nothing
   const frame = await open(page, { wake: true });
   await offline(page);
   await callsLater(frame);
-  await page.waitForTimeout(9500); // the call and the 3 seconds it waits for a finger to lift
+  await page.waitForTimeout(12_500); // the call and the 6 seconds it waits
   expect(woken).toEqual([]);
 });
 
@@ -71,12 +71,14 @@ test('a hold that asks before the finger lifts wakes the computer when it does',
   await expect.poll(() => woken.length).toBe(1);
 });
 
-test('a tap elsewhere on the panel does not let the page wake the computer', async ({ page }) => {
+test('a tap elsewhere on the panel does not let the page wake the computer, whatever the page claims', async ({ page }) => {
   const woken = heard(page);
   const frame = await open(page, { wake: true });
-  await offline(page); // evaluate() is such a tap: the browser counts it for the whole panel
-  await frame.evaluate(() => window.phonebox.wake());
-  await page.waitForTimeout(500);
+  await offline(page);
+  await callsLater(frame); // it posts a touch of its own making first
+  await page.waitForTimeout(5500);
+  await page.touchscreen.tap(600, 200); // on the panel, beside the widget
+  await page.waitForTimeout(7500);
   expect(woken).toEqual([]);
 });
 
