@@ -113,7 +113,25 @@ test('a refresh keeps the sensor query, its selection and the filtered results',
   await expect(search).toHaveValue('CPU RPM');
 });
 
-test('a refresh follows the device id across the saved and live lists without stealing focus', async ({ page }) => {
+test('the sensor filter survives a refresh while focus is elsewhere', async ({ page }) => {
+  const inspector = await openInspector(page, 'stat', { metric: 'sensor' });
+  const search = inspector.getByRole('searchbox');
+  await search.fill('CPU Fan');
+  const width = inspector.getByRole('spinbutton', { name: 'Width' });
+  await width.focus();
+  await reportInfo(page, 'linux');
+  await expect(width).toBeFocused();
+  await expect(search).toHaveValue('CPU Fan');
+
+  const palette = page.locator('#palSearch');
+  await palette.focus();
+  await reportInfo(page, 'windows');
+  await expect(palette).toBeFocused();
+  await expect(search).toHaveValue('CPU Fan');
+  await expect(inspector.locator('optgroup option')).toHaveCount(1);
+});
+
+async function delayedDevices(page) {
   const inspector = await openInspector(page, 'audio-outputs', { devices: ['headphones'] });
   const speakers = inspector.getByRole('checkbox', { name: 'Desk speakers' });
   const headphones = inspector.getByRole('checkbox', { name: 'Headphones' });
@@ -128,7 +146,11 @@ test('a refresh follows the device id across the saved and live lists without st
     };
     window.holdDevices();
   });
+  return { inspector, speakers, headphones };
+}
 
+test('a refresh follows the device id across the saved and live lists without stealing focus', async ({ page }) => {
+  const { inspector, speakers, headphones } = await delayedDevices(page);
   // Until the live list arrives only the saved headphones are shown, where the speakers used to be.
   await speakers.focus();
   await reportInfo(page, 'linux');
@@ -146,4 +168,27 @@ test('a refresh follows the device id across the saved and live lists without st
   await page.evaluate(() => window.releaseDevices());
   await expect(speakers).toBeVisible();
   await expect(palette).toBeFocused();
+});
+
+test('moving focus away cancels device restoration even after focus returns to the body', async ({ page }) => {
+  const { inspector, speakers } = await delayedDevices(page);
+  await speakers.focus();
+  await reportInfo(page, 'linux');
+  await page.locator('#palSearch').focus();
+  await inspector.locator('h3').click();
+  await expect(page.locator('body')).toBeFocused();
+  await page.evaluate(() => window.releaseDevices());
+  await expect(speakers).toBeVisible();
+  await expect(page.locator('body')).toBeFocused();
+});
+
+test('a second refresh carries the pending device focus to the new list', async ({ page }) => {
+  const { speakers, headphones } = await delayedDevices(page);
+  await headphones.focus();
+  await reportInfo(page, 'linux');
+  await reportInfo(page, 'linux', { rapl: 'available' });
+  await expect(speakers).toHaveCount(0);
+  await page.evaluate(() => window.releaseDevices());
+  await expect(speakers).toBeVisible();
+  await expect(headphones).toBeFocused();
 });

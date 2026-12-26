@@ -3884,42 +3884,71 @@ function addWidget(d, cell = null) {
 
 // A device field first draws saved ids, then replaces them with the live list.
 const deviceListReady = new WeakMap();
+let pendingDeviceFocus = null;
+// A user can focus another field and then click a heading, leaving the body focused again.
+document.addEventListener('focusin', () => { pendingDeviceFocus = null; }, true);
+
+function inspectorFieldKey(el) {
+  return el.closest('[data-inspector-field]')?.dataset.inspectorField ?? el.getAttribute('aria-controls');
+}
 
 // An OS-specific option can appear or disappear ahead of the focused control. Never guess by position.
-function refreshInspectorForInfo() {
-  const box = $('inspector'), active = document.activeElement;
-  if (!box?.contains(active)) { renderInspector(); return; }
-  const field = (el) => el.closest('[data-inspector-field]')?.dataset.inspectorField ?? el.getAttribute('aria-controls');
+function inspectorFocusTarget(box, active) {
   const device = (el) => el.closest('[data-inspector-device]')?.dataset.inspectorDevice;
-  const key = field(active), deviceId = device(active);
-  const matches = () => [...box.querySelectorAll(active.localName)].filter(el =>
-    field(el) === key && el.type === active.type && device(el) === deviceId && !el.closest('[hidden]') &&
-    (el.type !== 'checkbox' || el.value === active.value));
-  const unique = matches().length === 1;
-  const { selectionStart, selectionEnd, selectionDirection } = active;
-  const query = active.type === 'search' ? active.value : null;
-  active.blur(); // commit pending edits, including the widget's position and size
-  renderInspector();
-  if (!unique) return;
+  const key = inspectorFieldKey(active), deviceId = device(active);
+  const { localName, type, value, selectionStart, selectionEnd, selectionDirection } = active;
+  const find = () => {
+    const matches = [...box.querySelectorAll(localName)].filter(el =>
+      inspectorFieldKey(el) === key && el.type === type && device(el) === deviceId && !el.closest('[hidden]') &&
+      (type !== 'checkbox' || el.value === value));
+    return matches.length === 1 ? matches[0] : null;
+  };
+  if (find() !== active) return null;
   const restore = () => {
     if (document.activeElement !== document.body) return;
-    const candidates = matches();
-    if (candidates.length !== 1) return;
-    const next = candidates[0];
-    // The sensor filter is transient. Other values come from the committed settings.
-    if (query != null) {
-      next.value = query;
-      next.dispatchEvent(new Event('input'));
-    }
+    const next = find();
+    if (!next) return;
     next.focus({ preventScroll: true });
     if (selectionStart != null) next.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
   };
-  if (deviceId == null) { restore(); return; }
-  const list = box.querySelector(`[data-inspector-field="${CSS.escape(key)}"]`);
-  deviceListReady.get(list)?.then(() => { if (list.isConnected) restore(); });
+  return { key, deviceId, restore };
+}
+
+function refreshInspectorForInfo() {
+  const box = $('inspector'), active = document.activeElement;
+  if (!box) return;
+  const widget = curPage()?.widgets[selWidget];
+  const pending = pendingDeviceFocus;
+  const target = box.contains(active) ? inspectorFocusTarget(box, active)
+    : active === document.body && pending?.list.isConnected && pending.widget === widget ? pending.target : null;
+
+  // Search filters belong to the editor, not the saved settings. Keep them even when focus is elsewhere.
+  const searches = () => [...box.querySelectorAll('input[type="search"]')];
+  const filters = new Map(searches().map(el => [inspectorFieldKey(el), el.value]));
+  if (box.contains(active)) active.blur(); // commit pending edits, including the widget's position and size
+  renderInspector();
+  for (const el of searches()) {
+    const query = filters.get(inspectorFieldKey(el));
+    if (query == null || query === el.value) continue;
+    el.value = query;
+    el.dispatchEvent(new Event('input'));
+  }
+  if (!target || document.activeElement !== document.body) return;
+  if (target.deviceId == null) { target.restore(); return; }
+  const list = box.querySelector(`[data-inspector-field="${CSS.escape(target.key)}"]`);
+  const ready = deviceListReady.get(list);
+  if (!ready) return;
+  const request = { list, widget, target };
+  pendingDeviceFocus = request;
+  ready.then(() => {
+    if (pendingDeviceFocus !== request) return;
+    pendingDeviceFocus = null;
+    if (list.isConnected) target.restore();
+  });
 }
 
 function renderInspector() {
+  pendingDeviceFocus = null;
   const box = $('inspector'), p = curPage();
   if (!box) return;
   const w = p?.widgets[selWidget];
