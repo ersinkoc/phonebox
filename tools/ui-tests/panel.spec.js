@@ -447,7 +447,10 @@ test('a Codex permission prompt shows the Codex mark, project and working direct
     tool: 'Run a command', detail: 'npm test', description: 'Run the test suite' }));
   const prompt = page.locator('#approval');
   await expect(prompt).toBeVisible();
-  await expect(page.locator('#apLogo')).toHaveText('◎');
+  const logo = page.locator('#apLogo svg');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('aria-hidden', 'true');
+  await expect(logo).toHaveAttribute('fill', 'currentColor');
   await expect(page.locator('#apSource')).toHaveText('Codex');
   await expect(page.locator('#apProject')).toHaveText('phonebox');
   await expect(page.locator('#apCwd')).toHaveText('/Users/me/Desktop/applications/phonebox');

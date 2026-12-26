@@ -1123,6 +1123,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .sess .tl { font-size: 12px; width: 14px; text-align: center; flex: 0 0 14px; }
 .sess .tl.claude { color: #d97757; }
 .sess .tl.codex { color: #e5e7eb; }
+.codex-logo { width: 1em; height: 1em; vertical-align: -.125em; }
+.sess .tl .codex-logo { display: block; width: 14px; height: 14px; }
 .sess .tl.cursor { color: #67e8f9; }
 .sess .tl.opencode { color: #a78bfa; }
 .sess .tl.antigravity { color: #38bdf8; }
@@ -3145,6 +3147,7 @@ body[data-theme="white"] .cpt-bar { background: var(--line); }
 .ap-logo { color: #d97757; font-size: calc(16px * var(--approval-scale, 1)); }
 .ap-logo.opencode { color: #a78bfa; }
 .ap-logo.codex { color: #67e8f9; }
+body[data-theme="white"] .ap-logo.codex { color: var(--text); }
 .ap-logo.claude { color: #d97757; }
 .ap-logo.workbuddy { color: #34d399; }
 .ap-logo.agent { color: #a78bfa; }

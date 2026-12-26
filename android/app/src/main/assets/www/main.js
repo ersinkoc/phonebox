@@ -2502,7 +2502,7 @@ export const Q_STYLE = {
   antigravity: { color: '#38bdf8', light: '#245c98', logo: '✦' },
   // U+FE0E: as text, in its colour. Without it Samsung's emoji font draws a green emoji (#887)
   claude: { color: '#d97757', light: '#8f432d', logo: '✳\uFE0E' },
-  codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
+  codex: { color: '#e5e7eb', light: '#161616', logo: codexLogo },
   commandcode: { color: '#fbbf24', light: '#92400e', logo: '⌘' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
@@ -2518,6 +2518,28 @@ export const Q_STYLE = {
   kiro: { color: '#a78bfa', light: '#5b21b6', logo: 'ᗣ' },
   kilo: { color: '#f8f674', light: '#5f5c00', logo: '●' },
 };
+
+// A fresh node for each placement: several cards and sessions can show the same provider at once.
+export function providerLogo({ logo }) {
+  return typeof logo === 'function' ? logo() : logo;
+}
+
+function codexLogo() {
+  // Six lobes, with the centre and the six openings cut out of a single path.
+  const svg = makeSvg('codex-logo',
+    'M8.252 4.045A6.44 6.44 0 0 1 19.748 4.045A6.44 6.44 0 0 1 25.495 14A6.44 6.44 0 0 1 19.748 23.955A6.44 6.44 0 0 1 8.252 23.955A6.44 6.44 0 0 1 2.505 14A6.44 6.44 0 0 1 8.252 4.045Z' +
+    'M14 10.52L17.014 12.26L17.014 15.74L14 17.48L10.986 15.74L10.986 12.26Z' +
+    'M9.92 5.73A4.26 4.26 0 0 1 18.26 6.95L18.26 10.545Z' +
+    'M19.122 6.332A4.26 4.26 0 0 1 22.235 14.164L19.122 15.962Z' +
+    'M23.202 14.602A4.26 4.26 0 0 1 17.975 21.214L14.862 19.417Z' +
+    'M18.08 22.27A4.26 4.26 0 0 1 9.74 21.05L9.74 17.455Z' +
+    'M8.878 21.668A4.26 4.26 0 0 1 5.765 13.836L8.878 12.038Z' +
+    'M4.798 13.398A4.26 4.26 0 0 1 10.025 6.786L13.138 8.583Z',
+    '0 0 28 28');
+  svg.setAttribute('fill', 'currentColor');
+  svg.setAttribute('fill-rule', 'evenodd');
+  return svg;
+}
 
 export function fmtReset(ts, dateOnly = false) {
   if (!ts) return '';
@@ -3152,8 +3174,8 @@ export function renderApproval() {
   if (asking && a.custom) $('apCustomText').placeholder = t('panel.answerCustom');
   const source = a.source || 'AI agent';
   const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /vibe/i.test(source) ? 'vibe' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
-  // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk, Vibe's star
-  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? Q_STYLE.claude.logo : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
+  $('apLogo').replaceChildren(sourceKind === 'codex' || sourceKind === 'claude' ? providerLogo(Q_STYLE[sourceKind])
+    : sourceKind === 'opencode' ? '◈' : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆');
   $('apLogo').className = `ap-logo ${sourceKind}`;
   // Claude Code on another machine: the machine's name (from the key it asked with, set on the PC) and a remote mark,
   // so a request from a server never reads as one from this PC
@@ -4061,12 +4083,12 @@ let pageAllBtn = null;
 let scrubFrom = null, scrubbed = false; // { x, id, at }: a press on the dots that may turn into a slide along them
 let pageOverlayTimer = 0;
 
-/** Builds an inline SVG element for the page pause toggle and center overlay. */
-function makeSvg(cls, d) {
+/** Builds a decorative inline SVG from a built-in path. */
+function makeSvg(cls, d, viewBox = '0 0 24 24') {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   if (cls) svg.setAttribute('class', cls);
-  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('viewBox', viewBox);
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('d', d);
