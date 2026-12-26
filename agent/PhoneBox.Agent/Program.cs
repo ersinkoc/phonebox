@@ -755,8 +755,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
-// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the two below change
-// only a Discord widget's favourites and a Checklist widget's items.
+// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the three below change
+// only a Discord widget's favourites, an All apps widget's favourites and a Checklist widget's items.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>
 {
@@ -785,6 +785,23 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
     return r.Status switch
     {
         200 => Results.Ok(new { version = r.Version }),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
+// The same for an All apps widget's favourites: only an app of the agent's own scan, only into that widget's
+// "Apps shown first" list (AppFavorites). Query string only.
+app.MapPost("/api/widget/{pageId}/{widgetId}/app-favorite", (string pageId, string widgetId, string? id, bool? on, string? version, ConfigStore cfg, AppCatalog apps) =>
+{
+    if (!long.TryParse(version, NumberStyles.Integer, CultureInfo.InvariantCulture, out var expected)) return Results.BadRequest(new { error = "version is missing" });
+    apps.List(); // a first scan happens before the lock, not under it
+    AppFavorites.Result r;
+    lock (IconCommit) r = AppFavorites.Apply(cfg, pageId, widgetId, id, on ?? true, apps.Find, expected);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version, pinned = r.Pinned }),
         404 => Results.NotFound(new { error = r.Error }),
         409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
         _ => Results.BadRequest(new { error = r.Error }),

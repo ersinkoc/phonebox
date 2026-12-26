@@ -2143,8 +2143,8 @@ Bytes are hexadecimal, offsets start at zero and unspecified bytes are zero.
   the phone asks for a widget's output and never sees the command.
 - The phone's writes into the settings are narrow ones, each into one widget: a Note's text, a Checklist's items (one
   item at a time, checked against the settings version and the item the phone showed; the list is saved back the way
-  the panel shows it, each item trimmed and empty lines dropped) and a Discord widget's
-  favourites.
+  the panel shows it, each item trimmed and empty lines dropped), a Discord widget's
+  favourites, and an All apps widget's *Apps shown first* (★ in the widget; only apps the computer listed itself).
 - `config.json` (with the Wi-Fi, webhook and Home Assistant keys), its backup and the pushed data are readable only by
   your user on macOS and Linux (0600); on Windows they live in your profile folder.
 - Webhooks from other machines need the separate webhook key, which cannot open the phone API and can be replaced

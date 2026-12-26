@@ -2735,6 +2735,12 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ha-err { grid-column: 1 / -1; font-size: 12px; color: #f59e0b; }
 .w-apps { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
 .w-apps .w-title { color: #a78bfa; }
+.w-apps .w-title { display: flex; align-items: center; gap: 8px; }
+.ap-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-favs { flex: none; }
+.ap-favs[hidden], .ap-star[hidden] { display: none; }
+.ap-star { position: absolute; top: 2px; right: 6px; color: var(--muted); font-size: 20px; line-height: 1; }
+.ap-star.on { color: #f0b232; }
 .ap-count { color: var(--muted); font-weight: 600; }
 .ap-search { width: 100%; box-sizing: border-box; padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .08);
   background: rgba(255, 255, 255, .05); color: inherit; font: inherit; font-size: 14px; outline: none; }

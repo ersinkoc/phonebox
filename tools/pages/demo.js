@@ -1179,6 +1179,20 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion() });
     }
+    if (path.startsWith('/api/widget/') && path.endsWith('/app-favorite') && method === 'POST') {
+      const parts = path.split('/');
+      const c = await config();
+      const w = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]))?.widgets?.find((x) => x.id === decodeURIComponent(parts[4]));
+      const app = DEMO_APPS.find((a) => a.id === q.get('id'));
+      if (!w || w.type !== 'apps' || !app) return json({ error: 'option not allowed' }, 400);
+      if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
+      const names = String(w.options?.pinned || '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== app.name.toLowerCase());
+      const pinned = (q.get('on') === 'false' ? names : [...names, app.name]).join(', ');
+      w.options = { ...(w.options || {}), pinned };
+      store.set('pb-demo-config', c);
+      store.set('pb-demo-version', cfgVersion() + 1);
+      return json({ version: cfgVersion(), pinned });
+    }
     if ((path === '/api/volume' || path === '/api/media/volume') && method === 'POST') {
       // the agent answers with the new volume state (AudioSnapshot); the demo player has no mixer session of its own,
       // so Now Playing's volume row falls back to the computer's volume, as on a PC whose player has none

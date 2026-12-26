@@ -74,3 +74,48 @@ test('a search still narrows and restores the list with the same tiles', async (
   await expect(widget.locator('.ap-tile')).toHaveCount(all);
   expect(await page.evaluate(() => window.__music === document.querySelector('[data-id="apps-page"] .ap-tile[title="Music"]'))).toBe(true);
 });
+
+const names = (widget) => widget.locator('.ap-tile').evaluateAll((tiles) => tiles.map((tile) => tile.title));
+const savedPinned = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.pinned);
+
+test('a star puts an app first, saved on the computer, without opening it (#947)', async ({ page }) => {
+  const widget = await show(page, { pinned: 'safari' });
+  let opened = 0;
+  await page.exposeFunction('__opened', () => { opened++; });
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = (...a) => { if (String(a[0]).includes('/apps/open')) window.__opened(); return real(...a); };
+  });
+  expect((await names(widget)).slice(0, 2)).toEqual(['Safari', 'Calculator']);
+  await expect(widget.locator('.ap-star:visible')).toHaveCount(0);
+  const button = widget.locator('.ap-favs');
+  await expect(button).toHaveAttribute('aria-label', 'Favourites');
+  await button.click();
+  await expect(widget.locator('.ap-star.on')).toHaveCount(1);
+  const before = await names(widget);
+  await widget.locator('.ap-tile[title="Music"]').click();
+  await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).toHaveClass(/\bon\b/);
+  // written by hand in another case, Safari is still the same app
+  await widget.locator('.ap-tile[title="Safari"]').click();
+  await expect(widget.locator('.ap-tile[title="Safari"] .ap-star')).not.toHaveClass(/\bon\b/);
+  expect(await savedPinned(page)).toBe('Music');
+  expect(await names(widget)).toEqual(before); // nothing jumps under the finger while choosing
+  await button.click();
+  await expect(widget.locator('.ap-star:visible')).toHaveCount(0);
+  expect((await names(widget)).slice(0, 2)).toEqual(['Music', 'Calculator']);
+  expect(opened).toBe(0);
+  // still there after a restart of the panel
+  await page.reload();
+  await expect.poll(async () => (await names(widget))[0]).toBe('Music');
+});
+
+test('settings changed on the computer meanwhile are not written over by a star', async ({ page }) => {
+  const widget = await show(page, { pinned: 'Mail' });
+  await widget.locator('.ap-favs').click();
+  await page.evaluate(() => {
+    localStorage.setItem('pb-demo-version', JSON.stringify(JSON.parse(localStorage.getItem('pb-demo-version') || '1') + 1));
+    document.querySelector('[data-id="apps-page"] .ap-tile[title="Zoom"]').click();
+  });
+  await expect(page.getByText('The settings were changed on the computer, try again')).toBeVisible();
+  expect(await savedPinned(page)).toBe('Mail');
+});

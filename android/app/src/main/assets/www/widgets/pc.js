@@ -2377,12 +2377,26 @@ W.docker = {
 // The phone only sends the app's id; the agent opens apps from its own scan.
 W.apps = {
   needs: ['tick'],
-  create(box, { o }) {
-    const pinned = String(o.pinned || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  create(box, { o, page, w }) {
+    const names = () => String(o.pinned || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    let pinned = names(); // the order on screen: while stars are being set the tiles stay where they are
+    // Favourites (★) are that same list, saved in this widget's options on the computer. A widget inside a Smart Stack
+    // or a preview has no saved place of its own to write to.
+    const canEdit = !PREVIEW && !!w && !String(w.id).includes(':') && !!page?.id;
+    let editing = false, saving = false;
     const confirm = o.confirm !== false; // first tap selects, a second tap within a few seconds opens
     let data = null, q = '', busy = null, armed = null, armTimer = 0, lastKey = '';
     const disarm = () => { clearTimeout(armTimer); if (armed) { armed = null; render(true); } };
-    const head = h('div', 'w-title', o.title || en('Apps'), h('span', 'ap-count'));
+    const favs = h('button', 'dc-favbtn ap-favs');
+    favs.hidden = true;
+    favs.addEventListener('click', () => {
+      haptic();
+      editing = !editing;
+      clearTimeout(armTimer); armed = null;
+      if (!editing) pinned = names();
+      render(true);
+    });
+    const head = h('div', 'w-title', h('span', 'ap-title', o.title || en('Apps'), h('span', 'ap-count')), favs);
     const search = h('input', 'ap-search');
     search.type = 'search';
     search.placeholder = tp('Search apps');
@@ -2403,6 +2417,27 @@ W.apps = {
         if (r.ok) toast(tpv('Opening {name}', { name: a.name }), 'ok'); else toast(j.error || tpv('Could not open {name}', { name: a.name }), 'err');
       } catch (_) { toast(tp('The PC did not answer'), 'err'); }
       busy = null; render(true);
+    };
+    const starred = (a) => names().includes(a.name.trim().toLowerCase());
+    const star = async (a) => {
+      if (saving) return; // one save at a time: each one carries the settings version the previous one produced
+      // without a settings version from the computer, what is on screen may be an old copy: nothing is written over it
+      if (cfgVersion == null) { toast(t('w.discord.favFailed'), 'err'); return; }
+      saving = true;
+      haptic(); render(true);
+      try {
+        const mark = configMark();
+        const r = await api('/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(w.id) + '/app-favorite?id=' + encodeURIComponent(a.id)
+          + '&on=' + !starred(a) + '&version=' + encodeURIComponent(cfgVersion), 'POST', 8000);
+        o.pinned = r.pinned;
+        // keep the panel's own copy of the settings in step, so the saved version doesn't rebuild the page (as Discord does)
+        if (!configReadSince(mark)) {
+          const saved = (cfg.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
+          if (saved) { saved.options = { ...(saved.options || {}), pinned: r.pinned }; store.set('cfg', cfg); }
+          localWriteStored(r.version);
+        } else await loadConfig();
+      } catch (e) { toast(t(e?.status === 409 ? 'w.discord.favChanged' : 'w.discord.favFailed'), 'err'); }
+      saving = false; render(true);
     };
     const rank = (a) => { const i = pinned.indexOf(a.name.toLowerCase()); return i < 0 ? pinned.length : i; };
     // Tiles keep their elements from one paint to the next (app id -> { el, label, icon, failed, a }): a new <img>
@@ -2445,10 +2480,13 @@ W.apps = {
         rec = { a, failed: false };
         rec.icon = iconEl(rec);
         rec.label = h('span', 'ap-name');
-        rec.el = h('button', 'ap-tile', rec.icon, rec.label);
+        rec.star = h('span', 'ap-star');
+        rec.star.setAttribute('aria-hidden', 'true');
+        rec.el = h('button', 'ap-tile', rec.icon, rec.label, rec.star);
         // rec.a, not a: the same tile serves the app after a rename in a later scan
         rec.el.addEventListener('click', () => {
           const app = rec.a;
+          if (editing) { star(app); return; }
           if (!confirm || armed === app.id) { clearTimeout(armTimer); armed = null; open(app); return; }
           haptic();
           armed = app.id;
@@ -2473,9 +2511,22 @@ W.apps = {
       rec.el.classList.toggle('armed', isArmed);
       const text = isArmed ? tp('Tap again to open') : rec.a.name;
       if (rec.label.textContent !== text) rec.label.textContent = text;
+      const on = editing && starred(rec.a);
+      rec.star.hidden = !editing;
+      rec.star.textContent = on ? '★' : '☆';
+      rec.star.classList.toggle('on', on);
+      // a name with a comma can't stand in the comma-separated list
+      rec.el.disabled = editing && (saving || rec.a.name.includes(','));
+      if (editing) rec.el.setAttribute('aria-label', rec.a.name + ' · ' + t(on ? 'w.discord.removeFav' : 'w.discord.addFav'));
+      else rec.el.removeAttribute('aria-label');
     };
     const render = (force = false) => {
       const all = data?.apps || [];
+      favs.hidden = !canEdit || !all.length;
+      const favsText = editing ? t('w.discord.done') : '★';
+      if (favs.textContent !== favsText) favs.textContent = favsText;
+      favs.classList.toggle('on', editing);
+      favs.setAttribute('aria-label', editing ? t('w.discord.done') : t('w.discord.favorites'));
       const items = all.filter((a) => !q || a.name.toLowerCase().includes(q))
         .sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
       const key = JSON.stringify([items.map((a) => [a.id, a.name]), busy, armed, data?.supported, data?.canOpen]);
