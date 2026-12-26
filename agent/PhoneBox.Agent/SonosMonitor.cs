@@ -241,7 +241,7 @@ public sealed class SonosMonitor : BackgroundService
         {
             var station = SonosReport.Station((await Call(at, "GetMediaInfo", ct)).GetValueOrDefault("CurrentURIMetaData"));
             // a programme, an artist alone, or the station's own name (some send "Station - News"), is no song to look up
-            notMusic = title.Length == 0 || artist.Length == 0 || Same(artist, station) || Same(title, station);
+            notMusic = title.Length == 0 || artist.Length == 0 || Names(artist, station) || Names(title, station);
             if (title.Length == 0) title = station;
             else if (artist.Length == 0) artist = station;
             else if (album.Length == 0) (album, albumIsStation) = (station, true);
@@ -254,7 +254,10 @@ public sealed class SonosMonitor : BackgroundService
         });
     }
 
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    /// <summary>The station's name, alone or as one part of a line such as "Radio X | News" or "Radio X (live)".</summary>
+    private static bool Names(string text, string station) => station.Length > 0
+        && text.Split(["|", "•", "·", "/", ":", "(", ")", "[", "]", " - ", " – ", " — "], StringSplitOptions.TrimEntries)
+            .Append(text).Any(part => string.Equals(part, station, StringComparison.OrdinalIgnoreCase));
 
     private async Task<AlbumArt?> ReadArt(Uri at, CancellationToken ct)
     {

@@ -96,6 +96,9 @@ public sealed class SonosTests
     [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>RADIO X - News</r:streamContent>", "News", "RADIO X", "Radio X", true)]
     [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>News - Radio X</r:streamContent>", "Radio X", "News", "Radio X", true)]
     [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>TYPE=SNG|TITLE |ARTIST Name|ALBUM </r:streamContent>", "Radio X", "Name", "", true)]
+    [InlineData("<dc:title>Radio X | News</dc:title><dc:creator>Someone</dc:creator>", "Radio X | News", "Someone", "Radio X", true)]
+    [InlineData("<dc:title>Song</dc:title><dc:creator>radio x (live)</dc:creator>", "Song", "radio x (live)", "Radio X", true)]
+    [InlineData("<dc:title>Radio Xylophone</dc:title><dc:creator>Someone</dc:creator>", "Radio Xylophone", "Someone", "Radio X", false)]
     [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>ZPSTR_CONNECTING</r:streamContent>", "Radio X", "", "", true)]
     [InlineData("<dc:title>stream.mp3</dc:title>", "Radio X", "", "", true)]
     public async Task ARadioStationShowsItsSongOrItsName(string item, string title, string artist, string album, bool notMusic)
