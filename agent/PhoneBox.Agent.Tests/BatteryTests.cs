@@ -1358,6 +1358,56 @@ public class BatteryTests
     }
 
     [Fact]
+    public void QueryLogitechDevice_ReadsTheMeasuredVoltageOfAHeadset()
+    {
+        var device = new FakeLogitechDevice();
+        device.Has(0x1F20, 5); // the measured voltage is all this headset has
+        device.Has(0x0005, 3);
+        device.Answers[(5, 0x00)] = [0x0F, 0x13, 0x01]; // 3859 mV
+        device.Answers[(3, 0x00)] = [(byte)"G535 Wireless Gaming Headset".Length, 0, 0];
+        device.Answers[(3, 0x02)] = [0x08];
+        device.DeviceName = "G535 Wireless Gaming Headset";
+
+        Assert.Equal(new DeviceBattery("Logitech G535", 60, "headphones", false), BatteryMonitor.QueryLogitechDevice(0xFF, device.Call));
+
+        device.Answers[(5, 0x00)] = [0, 0, 0]; // switched off: the receiver answers without a voltage
+        Assert.Null(BatteryMonitor.QueryLogitechDevice(0xFF, device.Call));
+    }
+
+    [Fact]
+    public void ParseLogitechAdcMeasurement_ReadsTheVoltageAndTheState()
+    {
+        Assert.Equal((60, false), BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x01]));
+        Assert.Equal((60, true), BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x03]));
+        Assert.Equal((100, true), BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x07]));
+        Assert.Null(BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x0F]));
+        Assert.Null(BatteryMonitor.ParseLogitechAdcMeasurement([0x00, 0x00, 0x01]));
+        Assert.Null(BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13]));
+    }
+
+    [Theory]
+    [InlineData(0xFF00, 0x0001, 7, 7, true)]
+    [InlineData(0xFF00, 0x0002, 20, 20, true)]
+    [InlineData(0xFF00, 0x0004, 32, 32, false)]
+    [InlineData(0xFF43, 0x0202, 20, 20, true)]
+    [InlineData(0xFF43, 0x0202, 0, 20, false)]
+    [InlineData(0x000C, 0x0001, 20, 20, true)]
+    [InlineData(0x000C, 0x0001, 0, 5, false)] // the media keys of a keyboard
+    [InlineData(0x000C, 0x0001, 2, 20, false)]
+    [InlineData(0x0001, 0x0006, 20, 20, false)]
+    public void IsLogitechHidppCollection_TakesOnlyTheOnesThatAnswer(int usagePage, int usage, int output, int input, bool expected)
+        => Assert.Equal(expected, BatteryMonitor.IsLogitechHidppCollection((ushort)usagePage, (ushort)usage, output, input));
+
+    [Fact]
+    public void LogitechIndices_AsksAHeadsetItselfAlsoThroughItsReceiver()
+    {
+        Assert.Equal([1, 2, 3, 4, 5, 6], BatteryMonitor.LogitechIndices(0xFF00, "USB Receiver"));
+        Assert.Equal([0xFF], BatteryMonitor.LogitechIndices(0xFF00, "G502 LIGHTSPEED"));
+        Assert.Equal([0xFF], BatteryMonitor.LogitechIndices(0xFF43, "G733 Receiver"));
+        Assert.Equal([0xFF], BatteryMonitor.LogitechIndices(0x000C, "USB Receiver"));
+    }
+
+    [Fact]
     public void ParseLogitechUnifiedBattery_KeepsAZeroPercentOfAStateOfChargeDevice()
     {
         // a state-of-charge device that really reports 0 % is empty, not low: no level-code fallback
