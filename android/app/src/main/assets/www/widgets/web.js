@@ -742,6 +742,11 @@ W.stocks = {
           const row = h('div', 'fx-i', name, h('span', 'fx-v', price.format(q.price)), pct,
             h('span', 'fx-c', (q.change > 0 ? '+' : '') + (q.change || 0).toFixed(2)));
           row.style.color = col;
+          // opt-in like the feeds widget: a tap opens the quote page only when the widget's open option is on
+          row.onclick = () => {
+            if (o.open !== true) { toast(t('w.feeds.openOff'), 'err'); return; }
+            haptic(); openOnPc('/stocks/open?s=' + encodeURIComponent(q.code), 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err'));
+          };
           return row;
         }));
         fitNameColumn();

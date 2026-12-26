@@ -50,6 +50,26 @@ public sealed partial class PushStore : IDisposable
     /// inside /api/state's event list, in /api/push's item list. The rest is the room those envelopes need.
     /// </summary>
     public const int MaxDepth = 32;
+
+    /// <summary>
+    /// The http(s) URL of the <c>items[id]</c> entry of a pushed payload, or null when the payload, the entry or its URL
+    /// is missing or not a web address. The phone only ever asks by index; the address opened is the one stored here.
+    /// </summary>
+    public static string? ResolveUrl(JsonElement data, int id)
+    {
+        if (id < 0 || data.ValueKind != JsonValueKind.Object) return null;
+        if (!data.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) return null;
+        var i = 0;
+        foreach (var entry in items.EnumerateArray())
+        {
+            if (i++ != id) continue;
+            if (entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("url", out var url)
+                && url.ValueKind == JsonValueKind.String
+                && Uri.TryCreate(url.GetString(), UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)) return uri.ToString();
+        }
+        return null;
+    }
     private const int MaxItems = 200;
 
     /// <summary>

@@ -924,6 +924,20 @@ app.MapGet("/api/catalog", (PluginStore plugins, ConfigStore config) => Results.
     "application/json; charset=utf-8"));
 
 // ---------------------------------------------------------------- webhook API: push data and events into the panel
+app.MapPost("/api/push/open", (string? key, int? id, PushStore push) =>
+    PushStore.ResolveUrl(push.Get(key ?? "")?.Data ?? default, id ?? -1) is not { } url
+        ? Results.BadRequest(new { error = "That message is no longer in the list" })
+        : OpenOnPc(url));
+app.MapPost("/api/stocks/open", (string? s, StockService stocks) =>
+    stocks.Open(s) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+static IResult OpenOnPc(string url)
+{
+    try { FeedMonitor.OpenInBrowser(new Uri(url)); }
+    catch (Exception) { return Results.BadRequest(new { error = "Could not open it on the computer" }); }
+    return Results.Ok(new { ok = true });
+}
+
 // POST /api/push/{key}       body: JSON or plain text (or ?value=); optional ?ttl=seconds. Shown by "push" widgets.
 // DELETE /api/push/{key}     removes a value; GET /api/push lists them.
 // POST /api/notify           {"title","text","level":"info|ok|warn|error","vibrate":true,"sound":true|false|"<tone>","page":"<page id>","seconds":5} or plain text
