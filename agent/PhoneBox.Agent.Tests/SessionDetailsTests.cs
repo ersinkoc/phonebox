@@ -32,6 +32,44 @@ public sealed class SessionDetailsTests : IDisposable
     }
 
     [Fact]
+    public void CodexFindsAGrowingRolloutEvenWhenItsWriteTimeStaysOld()
+    {
+        var file = Rollout(40);
+        var stamp = DateTime.UtcNow.AddHours(-5);
+        void Append(object payload)
+        {
+            File.AppendAllText(file, Line("event_msg", payload));
+            File.SetLastWriteTimeUtc(file, stamp);
+        }
+
+        Append(new { type = "task_complete" });
+        Assert.Empty(_monitor.ReadCodex(_root));
+        Assert.Empty(_monitor.ReadCodex(_root, rescan: true));
+
+        Append(new { type = "task_started", turn_id = "next" });
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root, rescan: true)).Status);
+        // A quiet scan must not lose a session that was just rediscovered.
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root, rescan: true)).Status);
+
+        Append(new { type = "task_complete", turn_id = "next" });
+        Assert.Equal("completed", Assert.Single(_monitor.ReadCodex(_root)).Outcome);
+    }
+
+    [Fact]
+    public void CodexDoesNotReviveAnOldRolloutWhenItShrinks()
+    {
+        var file = Rollout();
+        var stamp = DateTime.UtcNow.AddHours(-5);
+        File.AppendAllText(file, Line("event_msg", new { type = "task_complete" }));
+        File.SetLastWriteTimeUtc(file, stamp);
+        Assert.Empty(_monitor.ReadCodex(_root));
+
+        File.WriteAllText(file, Line("session_meta", new { cwd = "/work/project" }));
+        File.SetLastWriteTimeUtc(file, stamp);
+        Assert.Empty(_monitor.ReadCodex(_root, rescan: true));
+    }
+
+    [Fact]
     public void CodexUsesRecentRolloutEventsWhenTheFileTimeLags()
     {
         var file = Rollout();

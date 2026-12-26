@@ -81,7 +81,9 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     }
     private volatile Published _pub = new([], new Dictionary<string, string>());
     // per sessions root: ~/.codex's and each extra Codex home's
-    private readonly ConcurrentDictionary<string, (long Next, string[] Files)> _codexDiscovery = new();
+    private readonly ConcurrentDictionary<string, CodexDiscovery> _codexDiscovery = new();
+    /// <summary>The rollout files of a Codex root found recently, and each file's size and last activity as of this scan.</summary>
+    private sealed record CodexDiscovery(long Next, string[] Files, Dictionary<string, (long Length, DateTime Active)> Seen);
     // per projects root: the Windows one and, with WSL watching on, each running distro's
     private readonly ConcurrentDictionary<string, (long Next, string[] Files)> _cursorDiscovery = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (DateTime LastWrite, long Length, string? Role)> _cursorRoles = new();
@@ -1423,19 +1425,35 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         return list;
     }
 
-    internal IEnumerable<AgentSession> ReadCodex(string? sessionsRoot = null)
+    internal IEnumerable<AgentSession> ReadCodex(string? sessionsRoot = null, bool rescan = false)
     {
         var root = sessionsRoot ?? Path.Combine(Home, ".codex", "sessions");
         if (!Directory.Exists(root)) yield break;
-        var cutoff = DateTime.UtcNow.AddHours(-3);
+        var now = DateTime.UtcNow;
+        var cutoff = now.AddHours(-3);
         // A resumed session appends to its original directory, even months later.
-        if (!_codexDiscovery.TryGetValue(root, out var discovered) || Environment.TickCount64 >= discovered.Next)
+        if (!_codexDiscovery.TryGetValue(root, out var discovered) || rescan || Environment.TickCount64 >= discovered.Next)
         {
-            var found = new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories)
-                .Where(f => f.LastWriteTimeUtc > cutoff).Select(f => f.FullName).ToArray();
-            _codexDiscovery[root] = discovered = (Environment.TickCount64 + 30_000, found);
+            // Windows can delay the write time while a rollout stays open. Remember sizes even for old files
+            // so an append brings the session back without opening every historical rollout.
+            var before = discovered?.Seen;
+            var seen = new Dictionary<string, (long Length, DateTime Active)>();
+            foreach (var f in new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories))
+            {
+                var last = f.LastWriteTimeUtc;
+                if (before is not null && before.TryGetValue(f.FullName, out var was))
+                {
+                    if (f.Length > was.Length) last = now;
+                    else if (f.Length == was.Length && was.Active > last) last = was.Active;
+                }
+                seen[f.FullName] = (f.Length, last);
+            }
+            _codexDiscovery[root] = discovered = new CodexDiscovery(Environment.TickCount64 + 30_000,
+                seen.Where(e => e.Value.Active > cutoff).Select(e => e.Key).ToArray(), seen);
         }
-        var files = discovered.Files.Select(path => new FileInfo(path)).Where(f => f.Exists && f.LastWriteTimeUtc > cutoff).ToArray();
+        var files = discovered.Files.Select(path => new FileInfo(path))
+            .Where(f => f.Exists && (f.LastWriteTimeUtc > cutoff || discovered.Seen[f.FullName].Active > cutoff))
+            .ToArray();
         var active = files.Select(f => f.FullName).ToHashSet();
         // only this root's files: another root's are dropped when that root is read
         var mine = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
