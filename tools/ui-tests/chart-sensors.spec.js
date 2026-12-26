@@ -107,3 +107,50 @@ test('the Windows sensor port rejects invalid values and stays set after Save', 
   await expect(port).toHaveValue('18085');
   await expect(hint).toContainText('port 18085');
 });
+
+test('Linux RAPL permission hint appears only on Linux with permission status and CPU power selected', async ({ page }) => {
+  await page.goto('/settings/#pages');
+  await expect(page.locator('#ver')).toHaveText(/^v\d/);
+  await page.evaluate(() => {
+    const read = window.fetch;
+    window.fetch = (input, ...rest) => input === '/api/info' && window.__report
+      ? Promise.resolve(Response.json(window.__report)) : read(input, ...rest);
+    const p = curPage();
+    p.widgets.push({ id: 'rapl-test', type: 'stat', x: 0, y: 0, w: 3, h: 2, options: { metric: 'cpupower' } });
+    selWidget = p.widgets.length - 1;
+    renderInspector();
+  });
+  const report = (os, rapl, raplRule = false) => page.evaluate(async (r) => {
+    window.__report = r;
+    await loadInfo();
+  }, { os, sensors: { lhm: null, source: null, rapl, raplRule }, devices: [], version: 'test' });
+
+  const notice = page.locator('#linuxRaplHint');
+  await report('linux', 'permission');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('CVE-2020-8694');
+  await expect(notice).toContainText('/etc/tmpfiles.d/phonebox-rapl.conf');
+
+  // Switching to another metric hides the notice
+  await page.locator('#inspector .field', { has: page.getByText('Metric', { exact: true }) }).locator('select').selectOption('cpu');
+  await expect(notice).toHaveCount(0);
+
+  // Switching back to CPU power shows it again, then granting permission hides it
+  await page.locator('#inspector .field', { has: page.getByText('Metric', { exact: true }) }).locator('select').selectOption('cpupower');
+  await expect(notice).toBeVisible();
+  await report('linux', 'available', true);
+  await expect(notice).toHaveCount(0);
+
+  // Unselecting the last CPU power widget while rapl.conf exists shows the inline undo card
+  await page.locator('#inspector .field', { has: page.getByText('Metric', { exact: true }) }).locator('select').selectOption('cpu');
+  const undoNotice = page.locator('#linuxRaplUndoHint');
+  await expect(undoNotice).toBeVisible();
+  await expect(undoNotice).toContainText('sudo rm -f /etc/tmpfiles.d/phonebox-rapl.conf && sudo chmod 0400 /sys/class/powercap/intel-rapl:0/energy_uj');
+  await expect(undoNotice).toContainText('CVE-2020-8694');
+
+  // Never shown on Windows
+  await page.locator('#inspector .field', { has: page.getByText('Metric', { exact: true }) }).locator('select').selectOption('cpupower');
+  await report('windows', 'permission');
+  await expect(notice).toHaveCount(0);
+  await expect(undoNotice).toHaveCount(0);
+});
