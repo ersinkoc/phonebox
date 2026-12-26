@@ -10011,6 +10011,8 @@ function activeHoursError(schedule) {
   return null;
 }
 
+// A language change rebinds the same schedule. Reverting or loading settings replaces it.
+const lastActiveTimes = new WeakMap();
 function bindActiveHours() {
   const schedule = cfg.codexBar.activeHours ??= { ...DEFAULT_ACTIVE_HOURS };
   const enabled = $('quotaActiveEnabled'), days = $('quotaActiveDays');
@@ -10018,9 +10020,6 @@ function bindActiveHours() {
   enabled.checked = schedule.enabled;
   start.value = schedule.start;
   end.value = schedule.end;
-  const validPair = (from, to) => validActiveTime(from) && validActiveTime(to) && from !== to;
-  const savedSchedule = JSON.parse(saved || '{}').codexBar?.activeHours ?? DEFAULT_ACTIVE_HOURS;
-  let lastTimes = validPair(start.value, end.value) ? [start.value, end.value] : [savedSchedule.start, savedSchedule.end];
   const buttons = DAYS.map(([day, label]) => h('button', { type: 'button', class: 'day', onclick: () => {
     const selected = new Set(schedule.days);
     if (selected.has(day)) selected.delete(day); else selected.add(day);
@@ -10031,6 +10030,8 @@ function bindActiveHours() {
 
   function update() {
     const problem = activeHoursError(schedule);
+    if (validActiveTime(schedule.start) && validActiveTime(schedule.end) && schedule.start !== schedule.end)
+      lastActiveTimes.set(schedule, { start: schedule.start, end: schedule.end });
     $('quotaActiveSchedule').hidden = !schedule.enabled;
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(schedule.days.includes(DAYS[i][0]))));
     days.setAttribute('aria-invalid', String(problem === 's.quotas.activeHoursNoDays'));
@@ -10046,14 +10047,14 @@ function bindActiveHours() {
     schedule.enabled = enabled.checked;
     if (!schedule.enabled) {
       // Closing the editor keeps the last valid times, even if one input was cleared during editing.
-      [schedule.start, schedule.end] = lastTimes;
-      [start.value, end.value] = lastTimes;
+      const times = lastActiveTimes.get(schedule) ?? JSON.parse(saved || '{}').codexBar?.activeHours ?? DEFAULT_ACTIVE_HOURS;
+      start.value = schedule.start = times.start;
+      end.value = schedule.end = times.end;
     }
     update(); changed();
   };
   start.oninput = end.oninput = () => {
     schedule.start = start.value; schedule.end = end.value;
-    if (validPair(start.value, end.value)) lastTimes = [start.value, end.value];
     update(); changed();
   };
   update();

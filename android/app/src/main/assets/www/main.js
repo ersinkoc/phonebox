@@ -251,7 +251,8 @@ export const agentClock = () => (stateTs && stateTsAt ? stateTs + (Date.now() - 
 // the largest difference is the right one, and a new one counts only when a second state agrees with it.
 let clockSkew = 0, clockSkewSeen = null;
 let clockZone = null;              // the computer's UTC offset in minutes, and the next change of it: { min, next: { at, min } }
-const observedOffsetChanges = [];  // Only changes advertised and then seen during this panel session.
+let offsetSource = null;           // USB can switch computers without reloading the panel.
+const observedOffsetChanges = [];  // Only changes advertised and then seen on the same computer.
 const validOffset = (min) => Number.isInteger(min) && Math.abs(min) < 1440;
 const validClockChange = (change) => Number.isSafeInteger(change?.at) && validOffset(change.min);
 const startedAt = performance.now();
@@ -265,8 +266,9 @@ function learnClock(s) {
     if (Math.abs(seen - clockSkew) <= 2000) clockKnown = true;
     clockSkewSeen = seen;
   }
+  const source = s.pc?.runId ?? s.host;
   const previous = clockZone?.next;
-  if (!validOffset(s.utcOffset)) observedOffsetChanges.length = 0;
+  if (source !== offsetSource || !validOffset(s.utcOffset)) observedOffsetChanges.length = 0;
   else if (clockZone?.min !== s.utcOffset) {
     if (validOffset(clockZone?.min) && validClockChange(previous) && previous.min === s.utcOffset && previous.at <= s.ts
       && previous.at > (observedOffsetChanges[observedOffsetChanges.length - 1]?.at ?? -Infinity)) {
@@ -274,6 +276,7 @@ function learnClock(s) {
       if (observedOffsetChanges.length > 32) observedOffsetChanges.shift();
     } else observedOffsetChanges.length = 0;
   }
+  offsetSource = source;
   clockZone = Number.isFinite(s.utcOffset) ? { min: s.utcOffset, next: s.utcOffsetNext || null } : null;
   if (!clockKnown || PREVIEW) return;
   if (clockKept && Math.abs(clockKept.skew - clockSkew) <= 2000 && JSON.stringify(clockKept.zone) === JSON.stringify(clockZone)) return;

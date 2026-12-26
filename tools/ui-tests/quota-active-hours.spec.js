@@ -217,6 +217,36 @@ test('uses the current PC offset on first connection and applies observed DST ch
   expect(markers).toMatchObject({ displayOff: 3 / 8, displayOn: 3 / 8, stale: 3 / 8, changed: 0 });
 });
 
+test('does not carry observed or pending offset changes between computers', async ({ page }) => {
+  const switchAt = Date.parse('2026-03-08T10:00:00Z');
+  const now = switchAt + HOUR;
+  await page.clock.install({ time: new Date(now - 60_000) });
+  await page.clock.pauseAt(new Date(now));
+  await page.goto('/panel/');
+  const markers = await page.evaluate(async ({ now, switchAt, HOUR, WEEK }) => {
+    const { cfg, paceInfo, applyState, D } = await import('/panel/main.js');
+    cfg.codexBar = { ...cfg.codexBar, activeHours: { enabled: true, days: ['sun'], start: '00:00', end: '09:00' } };
+    const limit = { resetsAt: switchAt - 3 * HOUR + WEEK, windowSec: WEEK / 1000, percent: 10 };
+    const state = (runId, ts, utcOffset, utcOffsetNext = null, host = 'DESKTOP') =>
+      applyState({ ...D.state, host, pc: { ...D.state?.pc, runId }, ts, utcOffset, utcOffsetNext, events: [] });
+    const spring = { at: switchAt, min: -420 };
+    state('A', switchAt - HOUR, -480, spring);
+    state('A', now, -420);
+    const observed = paceInfo(limit).elapsed;
+    state('B', now, -420);
+    const sameOffset = paceInfo(limit).elapsed;
+    state('A', switchAt - HOUR, -480, spring);
+    state('B', now, -420);
+    const pending = paceInfo(limit).elapsed;
+    state(null, switchAt - HOUR, -480, spring);
+    state(null, now, -420);
+    const withoutRunId = paceInfo(limit).elapsed;
+    state(null, now, -420, null, 'LAPTOP');
+    return { observed, sameOffset, pending, withoutRunId, newHost: paceInfo(limit).elapsed };
+  }, { now, switchAt, HOUR, WEEK });
+  expect(markers).toEqual({ observed: 3 / 8, sameOffset: 4 / 9, pending: 4 / 9, withoutRunId: 3 / 8, newHost: 4 / 9 });
+});
+
 test('does not report exhaustion without elapsed active time or a forecast without remaining active time', async ({ page }) => {
   const now = Date.parse('2026-03-08T11:00:00Z');
   await page.clock.install({ time: new Date(now - 60_000) });
@@ -333,6 +363,21 @@ test('Settings validates, preserves and saves the schedule with keyboard support
   await expect(days.nth(4)).toHaveAttribute('aria-pressed', 'true');
   await end.fill('03:00');
   await page.locator('#revert').click();
+  await expect(end).toHaveValue('02:00');
+});
+
+test('keeps the last valid unsaved time pair when changing language during an edit', async ({ page }) => {
+  await page.goto('/settings/#s/ai/quotas');
+  const enabled = page.locator('#quotaActiveEnabled');
+  const start = page.locator('#quotaActiveStart'), end = page.locator('#quotaActiveEnd');
+  await enabled.check();
+  await start.fill('22:00');
+  await end.fill('02:00');
+  await end.fill('');
+  await page.getByRole('combobox', { name: 'Language', exact: true }).first().selectOption('ko');
+  await enabled.uncheck();
+  await enabled.check();
+  await expect(start).toHaveValue('22:00');
   await expect(end).toHaveValue('02:00');
 });
 
