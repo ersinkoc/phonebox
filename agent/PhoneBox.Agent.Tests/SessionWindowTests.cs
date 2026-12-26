@@ -111,11 +111,14 @@ public class SessionWindowTests
     [Fact]
     public void ASessionFileLeftBehindDoesNotLendItsNumberToALaterProcess()
     {
-        static long Ms(DateTime t) => new DateTimeOffset(t).ToUnixTimeMilliseconds();
+        static long Ms(DateTime utc) => new DateTimeOffset(utc, TimeSpan.Zero).ToUnixTimeMilliseconds();
         Assert.True(CanBeSession(T, Ms(T.AddSeconds(2)))); // the process starts, then writes the session's start
-        Assert.False(CanBeSession(T.AddMinutes(10), Ms(T))); // the session's process is gone and its number taken
+        Assert.True(CanBeSession(T.AddSeconds(1), Ms(T))); // ps rounds the running time down
+        Assert.False(CanBeSession(T.AddSeconds(30), Ms(T))); // its number taken half a minute after it was gone
+        Assert.False(CanBeSession(T.AddMinutes(10), Ms(T)));
         Assert.True(CanBeSession(null, Ms(T)));
         Assert.True(CanBeSession(T.AddMinutes(10), 0)); // a session file without a start
+        Assert.True(CanBeSession(T.AddMinutes(10), long.MaxValue)); // or with one out of range: no exception
     }
 
     [Fact]

@@ -161,10 +161,14 @@ internal static class SessionWindow
     }
 
     /// <summary>Whether a process can be the session's. A session file left by a killed process may name a number that a later
-    /// process took; Claude Code writes the session's start a moment after its process starts.</summary>
-    internal static bool CanBeSession(DateTime? processStarted, long sessionStartedMs) =>
-        processStarted is not { } started || sessionStartedMs <= 0
-        || started <= DateTimeOffset.FromUnixTimeMilliseconds(sessionStartedMs).LocalDateTime.AddMinutes(1);
+    /// process took; Claude Code writes the session's start a moment after its process starts. Both times are UTC, so a
+    /// daylight saving change in between doesn't count. A start that is missing or out of range is not held against it.</summary>
+    internal static bool CanBeSession(DateTime? processStartedUtc, long sessionStartedMs) =>
+        processStartedUtc is not { } started || sessionStartedMs <= 0 || sessionStartedMs > MaxUnixMs
+        // ps rounds the running time down to the second, so the process can look a second younger than it is
+        || started <= DateTimeOffset.FromUnixTimeMilliseconds(sessionStartedMs).UtcDateTime.AddSeconds(5);
+
+    private static readonly long MaxUnixMs = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
 
 #if WINDOWS
     // the session list already compares the process's start with the session file's on Windows
@@ -231,13 +235,17 @@ internal static class SessionWindow
     private static bool Bring(int pid, string project, long startedAt)
     {
         if (!OperatingSystem.IsMacOS()) return false;
-        // 4.5 s at most in all: the phone gives up after 5 s and would say "not found" for a window that comes up later
-        var procs = ParsePs(Sh.RunWithTimeout(1000, "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", DateTime.Now);
+        // One budget of 4.5 s for the three calls: the phone gives up after 5 s and says "not found", so a window raised
+        // later would contradict it. A call with less than half a second left is not started.
+        var clock = Stopwatch.StartNew();
+        int Left(int most) => Math.Min(most, 4500 - (int)clock.ElapsedMilliseconds);
+        var now = DateTime.UtcNow; // read before ps: the time ps takes then makes a process look older, never younger
+        var procs = ParsePs(Sh.RunWithTimeout(Left(1000), "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", now);
         var parents = Parents(pid, procs);
         return parents.Count > 0 && CanBeSession(procs[pid].Started, startedAt)
-            && Sh.RunWithTimeout(2000, "osascript", ListArgs(parents)) is { } listed
+            && Left(2000) is >= 500 and var listing && Sh.RunWithTimeout(listing, "osascript", ListArgs(parents)) is { } listed
             && Find(pid, project, procs, ParseWindows(listed)) is { } window
-            && Sh.RunWithTimeout(1500, "osascript", RaiseArgs(window)) is not null;
+            && Left(1500) is >= 500 and var raising && Sh.RunWithTimeout(raising, "osascript", RaiseArgs(window)) is not null;
     }
 #endif
 }
