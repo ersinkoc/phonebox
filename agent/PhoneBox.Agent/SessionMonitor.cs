@@ -1332,6 +1332,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     /// </summary>
     internal static string? ReadClaudeTitle(string claudeDir, string cwd, string sessionId)
     {
+        if (string.IsNullOrEmpty(sessionId) || sessionId.Contains('/') || sessionId.Contains('\\')
+            || sessionId.Contains(':') || sessionId.Contains("..", StringComparison.Ordinal)
+            || sessionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return null;
         try
         {
             // Claude Code names the folder after the working directory with every other character turned into "-"

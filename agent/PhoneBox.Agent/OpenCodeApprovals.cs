@@ -475,7 +475,8 @@ public sealed class OpenCodeApprovals : BackgroundService
     internal static bool IsLoopbackService(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
-        if (u.Scheme != "http" || u.Authority.Length == 0) return false;
+        if (u.Scheme != "http" || u.Authority.Length == 0 || u.UserInfo.Length > 0
+            || u.Query.Length > 0 || u.Fragment.Length > 0) return false;
         return u.Host is "127.0.0.1" or "localhost" or "::1" or "[::1]";
     }
 

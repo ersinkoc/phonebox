@@ -224,6 +224,8 @@ public sealed partial class ObsMonitor(ConfigStore config, ILogger<ObsMonitor> l
     private static Task SendOnce(ClientWebSocket ws, JsonObject msg, CancellationToken ct) =>
         ws.SendAsync(Encoding.UTF8.GetBytes(msg.ToJsonString()), WebSocketMessageType.Text, true, ct);
 
+    private const int MaxMessageBytes = 8 * 1024 * 1024;
+
     private static async Task<JsonNode?> Receive(ClientWebSocket ws, CancellationToken ct)
     {
         var buffer = new byte[16 * 1024];
@@ -232,6 +234,7 @@ public sealed partial class ObsMonitor(ConfigStore config, ILogger<ObsMonitor> l
         {
             var r = await ws.ReceiveAsync(buffer, ct);
             if (r.MessageType == WebSocketMessageType.Close) return null;
+            if (ms.Length + r.Count > MaxMessageBytes) throw new IOException("OBS message too large");
             ms.Write(buffer, 0, r.Count);
             if (r.EndOfMessage) break;
         }

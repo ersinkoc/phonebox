@@ -444,7 +444,7 @@ public sealed partial class SessionMonitor
     /// <summary>Forget what was read from Vibe when its switch is turned off.</summary>
     internal void TrimVibeCache(IEnumerable<string> keepRoots)
     {
-        var keep = new HashSet<string>(keepRoots, StringComparer.Ordinal);
+        var keep = new HashSet<string>(keepRoots.Select(r => Path.Combine(r, "unified")), StringComparer.Ordinal);
         foreach (var root in _vibeDiscovery.Keys.Where(root => !keep.Contains(root)).ToArray())
         {
             if (_vibeDiscovery.TryRemove(root, out _))

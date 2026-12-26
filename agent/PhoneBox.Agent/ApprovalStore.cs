@@ -170,10 +170,13 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log, 
         finally
         {
             // Only this ask's own pending entry goes: a withdrawn offer whose id was re-offered in the meantime
-            // must not drop the newer card's pending (same id, newer approval)
-            if (_pending.TryGetValue(a.Id, out var current) && ReferenceEquals(current, pending))
-                _pending.TryRemove(new KeyValuePair<string, Pending>(a.Id, current));
-            events.Emit("approval-done", JsonSerializer.SerializeToElement(new { id = a.Id }));
+            // must not drop the newer card's pending (same id, newer approval) or emit a stale approval-done
+            var replaced = _pending.TryGetValue(a.Id, out var current) && !ReferenceEquals(current, pending);
+            if (!replaced)
+            {
+                _pending.TryRemove(new KeyValuePair<string, Pending>(a.Id, pending));
+                events.Emit("approval-done", JsonSerializer.SerializeToElement(new { id = a.Id }));
+            }
         }
     }
 
