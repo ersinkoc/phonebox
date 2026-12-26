@@ -1297,6 +1297,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" style="margin:0 0 12px" data-i18n="s.freebox.hint">Read-only, for a Freebox from Free (France) on this computer's network. The box asks you once, on its own front, to accept PhoneBox. The access it grants stays on this computer and never reaches the phone; to withdraw it, remove PhoneBox in Freebox OS › Access management › Applications. The box is asked only while an enabled page shows the widget. See docs/FREEBOX.md.</p>
         <div class="row"><button class="btn sm" id="freeboxConnect" data-i18n="s.freebox.connect">Connect the Freebox</button><button class="btn sm" id="freeboxDisconnect" data-i18n="s.freebox.forget" hidden>Forget this Freebox</button><span class="hint" id="freeboxState" role="status"></span></div>
       </div>
+      <div class="card" data-status="lights.enabled" data-area="connections" id="lightsCard" data-keywords="elgato key light air ring light strip lamp brightness color temperature">
+        <h3 data-i18n="s.lights.title">Lights</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="lights.enabled" aria-labelledby="lightsEnabledLabel"><span></span></label> <span id="lightsEnabledLabel" data-i18n="s.lights.enable">Read Elgato lights (for the Lights widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.lights.hint">For Elgato lights on your local network, such as a Key Light. Enter each light's IP address, as your router lists it. A light is asked only while an enabled page shows it. It changes only from a Lights widget whose own option allows it, which is off by default. The phone never gets the address.</p>
+        <div id="lightsElgato"></div>
+        <button class="btn sm" id="lightsAdd" data-i18n="s.lights.add">＋ Add a light</button>
+      </div>
 
       <div class="card" data-status="computerTime.enabled" data-area="data" id="computerTimeCard">
         <h3 data-i18n="s.computerTime.title">Computer time</h3>
@@ -2224,6 +2231,7 @@ codex</pre>
 <script src="../panel/locale-zz-mail-from.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
 <script src="../panel/locale-zz-isp.js"></script>
+<script src="../panel/locale-zz-lights.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
@@ -6930,6 +6938,40 @@ async function renderTrueNasState() {
   } catch (_) {}
 }
 setInterval(renderTrueNasState, 3000);
+// Lights: one row per Elgato light. Test asks the address typed in the row what it is, once
+const LIGHTS_MAX = 8;
+const lightError = (kind) => t('w.lights.err.' + (['notLocal', 'notLight'].includes(kind) ? kind : 'network'));
+function renderLights() {
+  const rows = cfg.lights.elgato ??= [];
+  $('lightsElgato').replaceChildren(...rows.map((l, i) => {
+    const state = h('span', { class: 'hint', role: 'status' });
+    let run = 0;
+    const edited = () => { run++; state.textContent = ''; changed(); };
+    const text = (key, label, flex, max) => h('input', { type: 'text', class: key === 'name' ? '' : 'technical-input', value: l[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { l[key] = e.target.value; edited(); } });
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: l.port ?? 9123, placeholder: '9123', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { l.port = Number(e.target.value) || 9123; edited(); } });
+    const test = async () => {
+      const mine = ++run;
+      state.textContent = t('panel.connecting');
+      let r;
+      try { r = await (await fetch('/api/lights/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(l) })).json(); } catch (_) { r = { ok: false }; }
+      if (mine === run) state.textContent = r.ok ? t('s.lights.testOk', { name: r.product || '?' }) : lightError(r.errorKind);
+    };
+    return h('div', { class: 'ha-row elgato-light' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderLights(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: test }, t('s.test')), state));
+  }));
+  $('lightsAdd').disabled = rows.length >= LIGHTS_MAX;
+}
+$('lightsAdd').onclick = () => {
+  const rows = cfg.lights.elgato ??= [];
+  if (rows.length >= LIGHTS_MAX) return;
+  rows.push({ name: '', host: '', port: 9123 });
+  renderLights();
+  $('lightsElgato').querySelector('.elgato-light:last-child input')?.focus();
+  changed();
+};
 // Website status: one row per site. Test checks the address typed in the row once; a certificate it refused can be pinned
 // with one press (there is no switch to skip the check)
 const WEBSITES_MAX = 8;
@@ -10101,6 +10143,7 @@ function bindForm() {
   renderKlipper();
   renderBambu();
   renderOctoPrint();
+  renderLights();
   renderTrueNas();
   renderWebsites();
   renderMail();
@@ -10603,6 +10646,7 @@ function fillDefaults() {
   cfg.kodi ??= { enabled: false, port: 8080 };
   cfg.isp ??= {};
   cfg.isp.freebox ??= { enabled: false };
+  cfg.lights ??= { enabled: false, elgato: [] };
   cfg.computerTime = { enabled: false, idleMin: 5, ignore: [], ...cfg.computerTime };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, answerElicitations: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, showToday: false, ...cfg.workBuddy };
@@ -10624,16 +10668,17 @@ const KEYED_SETTINGS_LISTS = new Set([
   '.mail.accounts',
   '.klipper.printers',
   '.octoPrint.printers',
+  '.lights.elgato',
   '.bambu.printers',
   '.trueNas.servers',
 ]);
 function settingsRowKey(path, row) {
   if (!settingsRecord(row)) return null;
   if (path === '.mail.accounts') return mailHost(row) ? mailId(row) : null;
-  if (path === '.klipper.printers' || path === '.octoPrint.printers') {
+  if (path === '.klipper.printers' || path === '.octoPrint.printers' || path === '.lights.elgato') {
     const host = mailHost(row);
     if (!host) return null;
-    const def = path === '.klipper.printers' ? 7125 : 80;
+    const def = path === '.klipper.printers' ? 7125 : path === '.lights.elgato' ? 9123 : 80;
     const n = Number(row.port);
     const port = Number.isInteger(n) && n >= 1 && n <= 65535 ? n : def;
     return JSON.stringify([host, port]);
