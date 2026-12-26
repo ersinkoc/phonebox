@@ -2566,6 +2566,9 @@ const plain = (text) => String(text == null ? '' : text).replace(EMOJI_RE, '').r
 const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#e5b84b', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#2f80ed', '#6366f1', '#a855f7', '#ec4899', '#d97757', '#64748b', '#9ca3af'];
 const EMOJIS = ['⌨️', '💻', '📁', '📝', '🌐', '🎧', '🎵', '💬', '📧', '📅', '🧮', '⚙️', '✂️', '📊', '🔇', '🔊', '🌙', '🔒', '🚀', '🐙', '🐳', '🧪', '🛠️', '📦', '🎮', '📷', '🎙️', '⭐', '✳️', '🦊'];
 let osName = 'windows';
+let raplStatus = null;
+let raplRuleExists = false;
+let raplUndoTarget = null;
 const PRESETS_LINUX = [
   ['', 'Pick a preset…'],
   ['x-terminal-emulator', 'Terminal'],
@@ -3945,9 +3948,73 @@ function renderInspector() {
     h('div', { role: 'tabpanel', id: 'widget-panel-' + widgetTab, 'aria-labelledby': 'widget-tab-' + widgetTab },
       ...(widgetTab === 'appearance'
         ? [appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true)]
-        : [...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
-          h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
-            num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))])))
+        : (() => {
+            const raplNotice = linuxRaplNotice(w);
+            return [...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
+              ...(raplNotice ? [raplNotice] : []),
+              h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
+                num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))];
+          })())))
+}
+
+const LINUX_RAPL_CMD = "echo 'z /sys/class/powercap/intel-rapl:0/energy_uj 0444 root root -' | sudo tee /etc/tmpfiles.d/phonebox-rapl.conf && sudo systemd-tmpfiles --create /etc/tmpfiles.d/phonebox-rapl.conf";
+const LINUX_RAPL_UNDO_CMD = "sudo rm -f /etc/tmpfiles.d/phonebox-rapl.conf && sudo chmod 0400 /sys/class/powercap/intel-rapl:0/energy_uj";
+function widgetUsesCpuPower(w) {
+  if (w.type === 'stat' || w.type === 'gauge') return optVal(w, { key: 'metric', default: 'cpu' }) === 'cpupower';
+  if (w.type === 'chart') {
+    const metrics = optVal(w, { key: 'metrics', default: ['cpu'] });
+    return Array.isArray(metrics) && metrics.includes('cpupower');
+  }
+  return false;
+}
+function anyWidgetUsesCpuPower() {
+  for (const p of cfg?.pages || []) {
+    for (const w of p.widgets || []) {
+      if (widgetUsesCpuPower(w)) return true;
+      if (w.type === 'stack') {
+        for (const sub of getStackItems(w, { key: 'widgets', default: [] })) {
+          if (widgetUsesCpuPower({ type: sub.type, options: sub.options })) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+function raplCopyButton(cmd) {
+  const btn = h('button', { type: 'button', class: 'btn sm', onclick: async () => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      btn.textContent = t('s.rapl.copied');
+      setTimeout(() => { btn.textContent = t('s.rapl.copy'); }, 1800);
+    } catch {
+      toast(t('s.rapl.copyFailed'), true);
+    }
+  } }, t('s.rapl.copy'));
+  return btn;
+}
+function raplUndoKey(w, stack) {
+  const pageKey = curPage()?.id || String(selPage);
+  return stack ? `${pageKey}:${stack.parent.id || selWidget}:${stack.cardId || ''}` : `${pageKey}:${w.id || selWidget}`;
+}
+function linuxRaplNotice(w, undoKey = raplUndoKey(w)) {
+  if (osName !== 'linux') return null;
+  if (raplStatus === 'permission' && widgetUsesCpuPower(w)) {
+    return h('div', { class: 'card', id: 'linuxRaplHint', style: { margin: '8px 0 12px', padding: '10px 12px' } },
+      h('p', { class: 'hint', style: { margin: '0 0 8px' } }, t('s.rapl.hint')),
+      h('pre', { style: { margin: '0 0 8px', padding: '8px', fontSize: '11px', whiteSpace: 'pre-wrap', wordBreak: 'break-all', borderRadius: '6px', background: 'rgba(0,0,0,.2)' } }, LINUX_RAPL_CMD),
+      h('div', { class: 'row', style: { gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+        raplCopyButton(LINUX_RAPL_CMD),
+        h('span', { class: 'hint', style: { margin: '0' } }, t('s.rapl.undo'))));
+  }
+  if ((raplRuleExists || raplStatus === 'available') && raplUndoTarget && undoKey && raplUndoTarget === undoKey && !anyWidgetUsesCpuPower()) {
+    return h('div', { class: 'card', id: 'linuxRaplUndoHint', style: { margin: '8px 0 12px', padding: '10px 12px' } },
+      h('p', { class: 'hint', style: { margin: '0 0 8px' } }, t('s.rapl.undoHint')),
+      h('pre', { style: { margin: '0 0 8px', padding: '8px', fontSize: '11px', whiteSpace: 'pre-wrap', wordBreak: 'break-all', borderRadius: '6px', background: 'rgba(0,0,0,.2)' } }, LINUX_RAPL_UNDO_CMD),
+      h('div', { class: 'row', style: { gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+        raplCopyButton(LINUX_RAPL_UNDO_CMD),
+        h('button', { type: 'button', class: 'btn sm', onclick: () => { raplUndoTarget = null; renderInspector(); } }, t('panel.close'))));
+  }
+  return null;
 }
 
 /** Card types that can ask a Smart Stack for attention (#1491). */
@@ -4105,7 +4172,8 @@ function renderStackWidgetsOption(w, o) {
                 save(false);
               }, { parent: w, cardId: item.id, option: o }),
             ])
-          : [h('p', { class: 'hint', style: { margin: '2px 0 0', fontSize: '12px' } }, tc('This widget has no additional settings.'))])
+          : [h('p', { class: 'hint', style: { margin: '2px 0 0', fontSize: '12px' } }, tc('This widget has no additional settings.'))]),
+        ...(() => { const n = linuxRaplNotice(subW, raplUndoKey(subW, { parent: w, cardId: item.id })); return n ? [n] : []; })()
       );
       rowsAndConfigs.push(configBox);
     }
@@ -4301,12 +4369,16 @@ function optionField(w, o, onValChange, stack) {
   }
   const v = optVal(w, o);
   const set = (key, val) => {
+    const hadCpuPower = osName === 'linux' && (key === 'metric' || key === 'metrics') && widgetUsesCpuPower(w);
     if (w.type === 'trello' && key === 'source' && val === 'todo') {
       if (w.options) delete w.options.open;
       if (onValChange) onValChange('open', undefined);
     }
     if (onValChange) { w.options = w.options || {}; w.options[key] = val; onValChange(key, val); }
     else setWOpt(w, key, val);
+    const keyOfW = raplUndoKey(w, stack);
+    if (hadCpuPower && !widgetUsesCpuPower(w) && !anyWidgetUsesCpuPower()) raplUndoTarget = keyOfW;
+    else if (widgetUsesCpuPower(w) && raplUndoTarget === keyOfW) raplUndoTarget = null;
   };
   const d = widgetDef(w.type);
   const label = optionLabel(w, d, o);
@@ -10166,15 +10238,19 @@ async function loadInfo() {
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
     const osBefore = osName;
     osName = i.os || 'windows';
+    const raplBefore = raplStatus;
+    const raplRuleBefore = raplRuleExists;
+    raplStatus = i.sensors?.rapl ?? null;
+    raplRuleExists = i.sensors?.raplRule === true;
+    if ((osName !== osBefore || raplStatus !== raplBefore || raplRuleExists !== raplRuleBefore) && selWidget >= 0) {
+      // Commit an uncommitted inspector edit before the inspector is rebuilt.
+      const f = document.activeElement;
+      if (f && $('inspector')?.contains(f)) f.blur();
+      renderInspector(); // widget options such as silenceSpeakers and Linux RAPL hint are per system
+    }
     if (osName !== osBefore) {
       if (cfg?.pages) renderRules(); // some conditions are per system
       if ($('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
-      if (selWidget >= 0) {
-        // Commit an uncommitted inspector edit before the inspector is rebuilt.
-        const f = document.activeElement;
-        if (f && $('inspector')?.contains(f)) f.blur();
-        renderInspector(); // widget options such as silenceSpeakers are per system
-      }
     }
     $('codexMcp').hidden = i.os !== 'windows';
     $('copilotWatchWslOption').hidden = osName !== 'windows';

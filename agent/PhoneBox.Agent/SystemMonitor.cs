@@ -72,9 +72,14 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private volatile string? _sensorSource;
     /// <summary>Where the CPU temperature comes from on Windows: "lhm", "afterburner", or null while neither supplies it.</summary>
     public string? SensorSource => _sensorSource;
+    public string? RaplStatus => null;
+    public bool RaplRuleExists => false;
 #else
     public string? LhmStatus => null;
     public string? SensorSource => null;
+    /// <summary>Linux RAPL readability: "available", "permission", "unavailable", or null off Linux.</summary>
+    public string? RaplStatus => OperatingSystem.IsLinux() ? RaplPower.Status() : null;
+    public bool RaplRuleExists => RaplPower.HasTmpfilesRule();
 #endif
 
     public PcSnapshot? Snapshot() => _snap;

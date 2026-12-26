@@ -842,7 +842,7 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
 {
     version = AppPaths.Version,
     os = AppPaths.Os,
-    sensors = new { lhm = monitor.LhmStatus, source = monitor.SensorSource },
+    sensors = new { lhm = monitor.LhmStatus, source = monitor.SensorSource, rapl = monitor.RaplStatus, raplRule = monitor.RaplRuleExists },
     fps = new { source = RtssMonitor.ActiveSource(cfg.Get()), rtss = rtss.Info() },
     configPath = cfg.Path,
     logPath = AppPaths.LogPath,

@@ -266,6 +266,37 @@ internal sealed class RaplPower(string zone = "/sys/class/powercap/intel-rapl:0"
 {
     private (long Microjoules, long Timestamp)? _last;
 
+    /// <summary>
+    /// Linux RAPL energy counter accessibility: "available" when readable, "permission" when the file or directory
+    /// cannot be accessed by this user (CVE-2020-8694), or "unavailable" when no RAPL zone exists; null off Linux.
+    /// </summary>
+    public static string? Status(string zone = "/sys/class/powercap/intel-rapl:0")
+    {
+        if (!OperatingSystem.IsLinux()) return null;
+        return CheckStatus(zone);
+    }
+
+    public static bool HasTmpfilesRule(string path = "/etc/tmpfiles.d/phonebox-rapl.conf") =>
+        OperatingSystem.IsLinux() && File.Exists(path);
+
+    internal static string CheckStatus(string zone)
+    {
+        var path = Path.Combine(zone, "energy_uj");
+        try
+        {
+            using var _ = File.OpenRead(path);
+            return "available";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return "permission";
+        }
+        catch (IOException)
+        {
+            return "unavailable";
+        }
+    }
+
     /// <summary>The watts since the previous read; null on the first read or when the counter can't be read.</summary>
     public double? Read(long timestamp)
     {
