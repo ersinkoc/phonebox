@@ -636,7 +636,8 @@ default, adds `phonebox.obs.act(action, args)` with the OBS widgets' own actions
 | `save-replay` | none |
 
 It gives back a promise with `{ ok: true }` or `{ ok: false, error }`, and works only while the widget is on screen on an
-enabled page. OBS's address and password stay on the computer. Both options are for the HTML written into the widget, not
+enabled page. OBS's address and password stay on the computer. A page you import comes with **Control OBS** off: tick it
+again after you have looked at its HTML. Both options are for the HTML written into the widget, not
 for a **Web page address**.
 
 ```html

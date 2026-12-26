@@ -74,3 +74,30 @@ test('on another page the widget asks for nothing and controls nothing', async (
   await page.evaluate(async () => (await import('/panel/main.js')).gotoPageRef('two'));
   await expect.poll(() => frame.evaluate(() => window.phonebox.data.obs?.connected)).toBe(true);
 });
+
+test('an imported page never brings control over OBS, and its HTML is asked about inside a Smart Stack too', async ({ page }) => {
+  const html = (id) => ({ id, type: 'html', x: 0, y: 0, w: 3, h: 2, options: { html: '<p>hi</p>', obs: true, obsControl: true } });
+  const file = (widgets) => ({ name: 'pages.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ phonebox: 'pages', version: 1, pages: [{ title: 'Shared', widgets }] })) });
+  const stack = (widgets) => ({ id: 's', type: 'stack', x: 6, y: 0, w: 3, h: 2, options: { widgets } });
+  await page.goto('/settings/#pages');
+  await expect(page.locator('#ver')).toHaveText(/^v\d/);
+  await page.waitForFunction(() => cfg?.pages?.length);
+  const asks = [];
+  let keep = true;
+  // the first question is about the code in the file, the second one about replacing the pages: always "add"
+  page.on('dialog', (d) => { asks.push(d.message()); return d.message().includes('run code') && keep ? d.accept() : d.dismiss(); });
+  const load = async (widgets) => {
+    asks.length = 0;
+    const chooser = page.waitForEvent('filechooser');
+    await page.evaluate(() => { importPages(); });
+    await (await chooser).setFiles(file(widgets));
+    await expect.poll(() => asks.length).toBe(2);
+    return page.evaluate(() => cfg.pages.at(-1).widgets.flatMap((w) => (w.type === 'stack' ? stackCards(w) : [w])).map((w) => w.options));
+  };
+  expect(await load([html('a'), stack([html('b')])])).toEqual([{ html: '<p>hi</p>', obs: true }, { html: '<p>hi</p>', obs: true }]);
+  expect(asks[0]).toContain('2 widget(s)');
+  keep = false;
+  // an older file keeps a stack's cards as text
+  expect(await load([stack(JSON.stringify([html('b')]))])).toEqual([{ html: '', obs: true }]);
+  expect(asks[0]).toContain('1 widget(s)');
+});
