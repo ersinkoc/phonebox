@@ -191,7 +191,7 @@ test('Discord page rules expose Hold and While active and keep the existing trig
   await expect(hold).toHaveValue('30');
   await hold.fill('8');
   await expect(sentence(card)).toContainText('8 s');
-  const undo = card.locator('label.check input[type="checkbox"]').filter({ visible: true }).last();
+  const undo = card.locator(':scope > label.check input[type="checkbox"]'); // not the phones of the open options
   await expect(undo).toBeChecked();
   await undo.uncheck();
   await trigger.selectOption('discord-left');
