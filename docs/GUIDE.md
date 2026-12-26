@@ -759,6 +759,12 @@ anything in Trello. The phone gets each card's id, title, due date, done state, 
 colours, never descriptions, comments, members or links. With **Open cards on the PC** on, a tap opens the card
 in the computer's browser. More in [TRELLO.md](TRELLO.md).
 
+With its **Source** option set to **Jira**, the widget lists the Jira Cloud issues that are assigned to you and not done, by
+due date, with their key, status and priority. Enter your site, your account's email and an API token in **Settings › General ›
+Jira**: the agent reads them every 5 minutes, only while such a widget is on an enabled page, and never changes anything in
+Jira. With **Open issues on the PC** on (off by default), a tap opens the issue in the computer's browser. More in
+[JIRA.md](JIRA.md).
+
 With its **Source** option set to **GitHub**, the widget shows the task lists (`- [ ]`) of your open GitHub issues that carry a
 label (`phonebox` unless you change it) in the repositories you list. Swipe its title bar, or tap ‹ and ›, for the next
 issue; tap the title to choose one. The agent reads them with `gh` every 3 minutes, only while such a widget is on an
