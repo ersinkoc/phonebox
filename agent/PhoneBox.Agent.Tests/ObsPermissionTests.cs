@@ -40,6 +40,24 @@ public sealed class ObsPermissionTests
         Assert.Equal(2, fixture.Mutations);
     }
 
+    // #2177: a Custom HTML widget controls OBS only with both of its options, on an enabled page, and with HTML of its own.
+    [Theory]
+    [InlineData(true, true, true, "", true)]
+    [InlineData(true, false, true, "", false)]
+    [InlineData(true, true, false, "", false)]
+    [InlineData(false, true, true, "", false)]
+    [InlineData(true, true, true, "https://example.com/", false)]
+    public async Task ACustomHtmlWidgetNeedsBothOptionsToControlObs(bool pageEnabled, bool obs, bool obsControl, string url, bool allowed)
+    {
+        await using var fixture = await ObsPermissionFixture.Create();
+        fixture.Configure(pageEnabled, new { type = "html", options = new { obs, obsControl, url } });
+        Assert.Equal(allowed, (await fixture.Monitor.DeckAct("record", null, null, null, default)).Ok);
+        Assert.Equal(allowed ? 1 : 0, fixture.Mutations);
+        // nothing beyond the OBS widgets' own actions, whatever the options say
+        Assert.False((await fixture.Monitor.DeckAct("StartRecord", null, null, null, default)).Ok);
+        Assert.Equal(allowed ? 1 : 0, fixture.Mutations);
+    }
+
     [Fact]
     public async Task HidingTheWidgetDuringDiscoveryStopsTheDeckAction()
     {
@@ -146,6 +164,11 @@ public sealed class ObsPermissionFixture : IAsyncDisposable
     {
         object widget = new { type = "obs", options = new { control } };
         if (stack) widget = new { type = "stack", options = new { widgets = new[] { widget } } };
+        Configure(pageEnabled, widget, obsEnabled);
+    }
+
+    public void Configure(bool pageEnabled, object widget, bool obsEnabled = false)
+    {
         var error = _config.Save(JsonSerializer.Serialize(new { obs = new { enabled = obsEnabled }, pages = new object[] {
             new { id = "home", enabled = true, widgets = new[] { new { type = "clock" } } },
             new { id = "obs", enabled = pageEnabled, widgets = new[] { widget } },

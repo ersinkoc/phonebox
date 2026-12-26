@@ -7,11 +7,15 @@ import { sameOriginFrame } from '../browser.js';
 import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
 
 // ---------------------------------------------------------------- phone & PC
+// The most OBS actions one Custom HTML widget has under way at a time: a page in a loop can't fill the agent's queue.
+const HTML_OBS_ACTS = 4;
 // Your own HTML / CSS / JavaScript in a sandboxed iframe (no access to the panel, the agent or the phone). It gets
 // the panel's data through window.phonebox: phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn), plus
 // phonebox.on('spectrum', fn) when the widget's "Receive the audio spectrum" option is on (at about 15 fps, only while
 // on screen), phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
 // give a value range, #677) or phonebox.goto(page). phonebox.on('online', fn) tells whether the computer answers, and
+// phonebox.on('obs', fn) and phonebox.obs.act(action, args) are the OBS widgets' state and actions, each behind an option of
+// its own (#2177, both off by default) and only while the widget is on screen; the agent checks the second one again.
 // phonebox.wake() does what the panel's Wake button does when the widget may (#1511, off by default). A touch inside the frame tells the panel, at most once a second, so
 // the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
 // inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a
@@ -39,7 +43,9 @@ if(wait<=0){q.at=now;return post({phonebox:'run',id:id,value:v,asked:q.asked})}
 q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'run',id:id,value:q.v,asked:q.asked})},wait)},
 goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')},
 wake:function(){post({phonebox:'wake'})},
-attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})}};var asking=false;
+attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})},
+obs:{act:function(a,p){if(p===undefined||p===null)p={};else if(typeof p!=='object')p={id:p};
+return new Promise(function(done){acts[++actNo]=done;post({phonebox:'obs',act:actNo,action:String(a),id:p.id,value:p.value,enabled:p.enabled})})}}};var asking=false,acts={},actNo=0;
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
 var sw=null,keeps=function(n){for(;n&&n.nodeType===1;n=n.parentElement){if(n.matches('input,textarea,select,[contenteditable]'))return true;var cs=getComputedStyle(n),ta=cs.touchAction;
@@ -52,7 +58,9 @@ addEventListener('touchcancel',function(){sw=null},{capture:true,passive:true});
 addEventListener('touchend',function(e){var s=sw,t=Date.now();sw=null;if(!s||e.changedTouches.length!==1)return;var dx=e.changedTouches[0].screenX-s.x,dy=e.changedTouches[0].screenY-s.y;
 after(e,function(no){if(!no&&!s.no&&t-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})})},{capture:true,passive:true});
 addEventListener('pagehide',function(){if(asking){asking=false;post({phonebox:'attention',on:false})}for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
-addEventListener('message',function(e){var m=e.data;if(e.source!==parent||!m||m.phonebox!=='data')return;
+addEventListener('message',function(e){var m=e.data;if(e.source!==parent||!m)return;
+if(m.phonebox==='acted'){var done=acts[m.act];delete acts[m.act];if(done)done(m.answer);return}
+if(m.phonebox!=='data')return;
 if(m.kind==='push'){
 // The public map is mutable; the baseline must not share any of its objects or the message's objects.
 // Push values are JSON trees. Preserve -0 and overflowed numbers even on older WebViews.
@@ -172,6 +180,8 @@ W.html = {
     const wantsSpectrum = o.spectrum === true;
     // Share Spectrum bars' capture keep-alive and visibility check so a Custom HTML widget counts only while on screen.
     const unwatchSpectrum = wantsSpectrum ? watchSpectrum(box, page) : null;
+    const wantsObs = o.obs === true, controlsObs = wantsObs && o.obsControl === true;
+    let lastObs = '', obsBusy = false, obsActs = 0;
     let loaded = false, lastSpecSent = -Infinity, lastSpecAt = null;
     let lastPush = null, lastOnline = null, wakeTimer = 0, touchedAt = -Infinity;
     const wake = (until) => {
@@ -219,13 +229,46 @@ W.html = {
       lastSpecAt = D.spectrumAt;
       send('spectrum');
     };
+    const sendObs = async () => {
+      if (!wantsObs || !loaded || obsBusy || !spectrumShown(box, page)) return;
+      obsBusy = true;
+      let value;
+      try { value = await api('/controls/obs', 'GET', 20000); }
+      catch (_) { value = { connected: false, error: 'PhoneBox did not answer' }; }
+      finally { obsBusy = false; }
+      const text = JSON.stringify(value);
+      if (gone || text === lastObs || !frame.contentWindow) return;
+      lastObs = text;
+      frame.contentWindow.postMessage({ phonebox: 'data', kind: 'obs', value }, '*');
+    };
+    // The page gets an answer to every call, also one that was not allowed: its promise never stays open.
+    const actObs = async (m) => {
+      const answer = (value) => { if (!gone) frame.contentWindow?.postMessage({ phonebox: 'acted', act: m.act, answer: value }, '*'); };
+      const refuse = (error) => answer({ ok: false, error });
+      if (!controlsObs) return refuse('Control OBS is off in the widget\'s settings');
+      if (!spectrumShown(box, page)) return refuse('The widget is not on screen');
+      if (typeof m.action !== 'string' || !/^[a-z-]{1,20}$/.test(m.action)) return refuse('This OBS control is unavailable');
+      if (obsActs >= HTML_OBS_ACTS) return refuse('Too many OBS actions at once');
+      const args = {};
+      if (typeof m.id === 'string' || typeof m.id === 'number') args.id = m.id;
+      if (typeof m.value === 'number' && Number.isFinite(m.value)) args.value = Math.round(m.value);
+      if (typeof m.enabled === 'boolean') args.enabled = m.enabled;
+      obsActs++;
+      try {
+        const r = await api('/controls/obs/' + m.action + '?' + new URLSearchParams(args), 'POST', 20000);
+        answer(r?.ok === true ? { ok: true } : { ok: false, error: r?.error || 'This OBS control is unavailable' });
+      } catch (_) { refuse('PhoneBox did not answer'); }
+      finally { obsActs--; sendObs(); }
+    };
     frame.addEventListener('load', () => {
       loaded = true;
+      lastObs = '';
       lastPush = null; // a new frame has no prior push data
       lastOnline = null;
       sendOnline();
       HTML_KINDS.forEach(send);
       sendSpectrum();
+      sendObs();
     });
     let gone = false;
     const onMsg = (e) => {
@@ -237,6 +280,7 @@ W.html = {
       if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token && loaded) {
         lastPush = null;
         lastOnline = null;
+        lastObs = '';
         send('push');
         sendOnline();
       }
@@ -245,6 +289,7 @@ W.html = {
         else if (typeof m.value === 'number' && Number.isFinite(m.value)) runValue(m.id, m.value, m.asked);
       }
       if (m.phonebox === 'goto') gotoPageRef(m.page);
+      if (m.phonebox === 'obs' && e.source === frame.contentWindow && m.frame === token) actObs(m);
       // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
       if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
@@ -256,9 +301,10 @@ W.html = {
     };
     window.addEventListener('message', onMsg);
     return {
-      needs: wantsSpectrum ? [...HTML_KINDS, 'spectrum'] : HTML_KINDS,
+      needs: [...HTML_KINDS, ...(wantsSpectrum ? ['spectrum'] : []), ...(wantsObs ? ['tick'] : [])],
       update(kind) {
         if (kind === 'spectrum') sendSpectrum();
+        else if (kind === 'tick') sendObs();
         else if (HTML_KINDS.includes(kind)) { if (kind === 'state') sendOnline(); send(kind); }
       },
       // a moment more for the value a removed frame sends as it unloads

@@ -1014,7 +1014,9 @@
       : { state: 'unavailable', why: 'only on macOS', calendars: [] });
     if (path.startsWith('/api/controls/obs/') && method === 'POST') {
       // ObsMonitor.DeckAct: only when a widget allows control, and only for inputs, sources and scenes OBS really has
-      if (!allows(await config(), isObs)) return json({ ok: false, error: "Enable OBS control in the widget's desktop settings" });
+      const c = await config();
+      if (!allows(c, isObs) && !shownWidgets(c).some((w) => w.type === 'html' && w.options?.obs === true && w.options.obsControl === true && !String(w.options.url || '').trim()))
+        return json({ ok: false, error: "Enable OBS control in the widget's desktop settings" });
       const action = path.split('/').pop(), id = q.get('id'), value = q.has('value') ? +q.get('value') : null, enabled = q.has('enabled') ? q.get('enabled') === 'true' : null;
       const x = deckObsExtra, input = x.inputs.find((i) => i.id === id), source = (x.sources[obs.scene] || []).find((i) => String(i.id) === id);
       const refused = json({ ok: false, error: 'OBS refused this control' });

@@ -618,6 +618,35 @@ levels (0–100, the same numbers **Spectrum bars** draws) at about 15 frames a 
 page and on screen (Windows, and Linux with **Show sound levels on Linux** on), and pauses while it is hidden, on
 another page or under the night screen. Without that option on, `phonebox.on('spectrum', fn)` never fires and the
 widget does not start audio capture. It works for the HTML written into the widget, not with a **Web page address**.
+
+With **Receive OBS state** on (off by default), `phonebox.on('obs', fn)` gets what the OBS widgets get, each time it changes
+while the widget is on screen: `connected` (with `error` when it is `false`), `scene` and `scenes`, `sources` of the current
+scene (`id`, `name`, `enabled`), `inputs` (`id`, `name`, `volume` 0–100, `muted`), `streaming`, `recording`, `recordPaused`, `streamMs`,
+`recordMs`, the transitions, the replay buffer and the virtual camera. **Control OBS**, a second option that is also off by
+default, adds `phonebox.obs.act(action, args)` with the OBS widgets' own actions:
+
+| Action | Arguments |
+|---|---|
+| `scene`, `transition` | `{ id: 'name' }`, or just the name |
+| `source` | `{ id: 2, enabled: true }` |
+| `mute` | `{ id: 'Mic/Aux', enabled: true }` (`true` mutes) |
+| `volume` | `{ id: 'Mic/Aux', value: 0–100 }` |
+| `duration` | `{ value: 300 }`, the transition in milliseconds |
+| `record`, `pause`, `stream`, `replay`, `camera` | none: each switches between on and off |
+| `save-replay` | none |
+
+It gives back a promise with `{ ok: true }` or `{ ok: false, error }`, and works only while the widget is on screen on an
+enabled page. OBS's address and password stay on the computer. Both options are for the HTML written into the widget, not
+for a **Web page address**.
+
+```html
+<button id="rec">Record</button>
+<script>
+  phonebox.on('obs', (o) => { rec.textContent = !o.connected ? 'OBS is off' : o.recording ? 'Stop recording' : 'Record'; });
+  rec.onclick = async () => { const r = await phonebox.obs.act('record'); if (!r.ok) rec.textContent = r.error; };
+</script>
+```
+
 With **A sideways swipe turns the page** on (off by default), a quick sideways swipe inside it turns the page like a
 swipe anywhere else on the panel; to keep sideways moves for a part of your page, give that part a `touch-action` such
 as `pan-y` or `none`, or call `preventDefault()` on its touch events.
