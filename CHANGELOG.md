@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+New widget: **Lights** (Web & data).
+
+- **Lights** ([#2554](https://github.com/ersinkoc/phonebox/issues/2554), [#2573](https://github.com/ersinkoc/phonebox/pull/2573), thanks @sammyyakk): Elgato lights on your network, such as a Key Light, with their state, brightness and color temperature. A switch and sliders appear once you allow them in the widget's options. Enter the lights' addresses in Settings › Connections › Lights. Off by default, and not yet tried with a real light: a report is welcome.
 - **Browser panel: view only** ([#2565](https://github.com/ersinkoc/phonebox/issues/2565), [#2566](https://github.com/ersinkoc/phonebox/pull/2566), thanks @sammyyakk): a browser can be paired as **View only**, for a tablet on a wall that anyone can reach: it shows the panel, and the computer refuses everything it would run or change. An already paired browser can be switched in Settings.
 - **Rules: run on chosen phones** ([#1800](https://github.com/ersinkoc/phonebox/issues/1800), [#2568](https://github.com/ersinkoc/phonebox/pull/2568), thanks @minster586 for the idea): with more than one phone, **Run on** in a rule's options limits its page switch, notification or night screen to the phones you tick, for example one tablet that shows *On air* while you stream. Nothing ticked means every phone, as before. Not yet tried with two real phones.
 - **AI quotas: active hours** ([#2365](https://github.com/ersinkoc/phonebox/issues/2365), [#2544](https://github.com/ersinkoc/phonebox/pull/2544), thanks @Uguls): pick the weekdays and hours you work, and the pace and the forecast of weekly and monthly limits count only those instead of nights and weekends. Off by default.
