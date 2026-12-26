@@ -50,13 +50,20 @@ test('another port empties the list and drops an answer still on its way', async
   await device.fill('');
   await page.evaluate(() => {
     const real = window.fetch;
-    window.fetch = (url, options) => (String(url).includes('/streamerbot/actions') ? new Promise((done) => { window.__answer = () => done(real(url, options)); }) : real(url, options));
+    window.fetch = (url, options) => (String(url).includes('/streamerbot/actions') ? new Promise((done) => {
+      // resolves once the page has read the answer and gone on with it
+      window.__answer = () => new Promise((read) => real(url, options).then((r) => {
+        const json = r.json.bind(r);
+        r.json = async () => { const list = await json(); setTimeout(() => read(list.actions.length), 0); return list; };
+        done(r);
+      }));
+    }) : real(url, options));
   });
   await load.click();
   await device.fill('8080');
-  await page.evaluate(() => window.__answer());
-  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__answer())).toBeGreaterThan(0); // a list did come, for the old port
   await expect(pick).toBeHidden();
+  await expect(pick.locator('option')).toHaveCount(0);
   expect(await page.evaluate(() => { const { target, label, device } = cfg.controls.actions[0]; return { target, label, device }; })).toEqual({ target: ID, label: 'Pause', device: '8080' });
 });
 
