@@ -1,4 +1,4 @@
-import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, openOnPc, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { batteryStep, batteryTime } from './battery-pace.js';
 import { bindCpuDetails } from './basic.js';
@@ -2507,6 +2507,10 @@ const wallEvents = (cal) => (cal?.events || []).map((e) => (e.allDay ? e : { ...
 
 // Upcoming events from the calendars set up in the agent (ICS feeds). Small: the current / next event; larger: a
 // list grouped by day, with the event that is happening now highlighted.
+// tapping a calendar row opens that event's own page on the computer; the agent resolves the index
+// against the snapshot it holds, so a stale index fails closed instead of opening a different event
+function openEvent(idx) { haptic(); openOnPc('/calendar/open?i=' + idx, 'POST', 5000).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); }
+
 W.agenda = {
   needs: ['calendar', 'tick'],
   create(box, ctx) {
@@ -2575,6 +2579,13 @@ W.agenda = {
           h('span', 'ag-when', isNow && showEndTime ? tpv('until {time}', { time: hm(e.end) })
             : showCountdown && e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
+        // tapping a row opens the event's own page on the computer, by its index in the snapshot the
+        // agent holds, so a refresh between render and tap cannot open a different event silently
+        if (e.url) {
+          const idx = (cal?.events || []).indexOf(e);
+          row.classList.add('link');
+          row.onclick = () => { haptic(); openEvent(idx); };
+        }
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
       }
@@ -3092,6 +3103,11 @@ W.nextup = {
         key = k;
         box.classList.toggle('now', !!cur);
         track.hidden = !cur;
+        if (ev?.url) {
+          const idx = (cal?.events || []).indexOf(ev);
+          title.classList.add('link');
+          title.onclick = () => { haptic(); openEvent(idx); };
+        }
         if (!ev) {
           when.textContent = ''; meta.textContent = '';
           title.textContent = !cal ? t('w.loading') : cal.updated || evs.length ? t('w.noEvents') : tp('Add a calendar in Settings › General');
