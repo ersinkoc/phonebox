@@ -366,29 +366,44 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private static List<DeviceBattery> Linux()
     {
         var list = new List<DeviceBattery>();
-        var coarse = new List<DeviceBattery>();
+        var coarse = new List<(string Address, DeviceBattery Reading)>();
+        var exact = new HashSet<string>();
         foreach (var path in (Sh.Run("upower", "-e") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (path.EndsWith("DisplayDevice") || path.Contains("line_power")) continue;
             var info = Sh.Run("upower", "-i", path) ?? "";
-            if (LinuxDevice(path, info) is { } device) list.Add(device);
+            if (LinuxDevice(path, info) is { } device)
+            {
+                list.Add(device);
+                if (UpowerBluetoothAddress(info) is { } own) exact.Add(own);
+            }
             else if (CoarseBluetoothAddress(info) is { } address
                 && BluezBatteryLevel(Sh.Run("bluetoothctl", "info", address)) is { } level
-                && LinuxDevice(path, info, level) is { } bluetooth) coarse.Add(bluetooth);
+                && LinuxDevice(path, info, level) is { } bluetooth) coarse.Add((address, bluetooth));
         }
         // UPower can list the same device a second time with a real percentage: that one is kept
-        list.AddRange(coarse.Where(c => !list.Any(d => string.Equals(d.Name, c.Name, StringComparison.OrdinalIgnoreCase))));
+        list.AddRange(WithoutExact(coarse, exact));
         return list;
     }
+
+    /// <summary>
+    /// The readings taken from BlueZ, each device once and only while UPower has no percentage for the same device. Told
+    /// apart by address: two mice of one model have the same name.
+    /// </summary>
+    internal static IEnumerable<DeviceBattery> WithoutExact(IEnumerable<(string Address, DeviceBattery Reading)> coarse, IReadOnlySet<string> exact)
+        => coarse.Where(c => !exact.Contains(c.Address)).DistinctBy(c => c.Address).Select(c => c.Reading);
+
+    /// <summary>The Bluetooth address in `upower -i`, from the path or the serial number; null for a device without one.</summary>
+    internal static string? UpowerBluetoothAddress(string info)
+        => BluetoothAddress().Match(UpowerField(info, "native-path") + " " + UpowerField(info, "serial")) is { Success: true } address
+            ? address.Value.Replace('_', ':').ToUpperInvariant() : null;
 
     /// <summary>
     /// The address of a Bluetooth device for which UPower only knows a coarse level ("normal", "low") and says itself
     /// that its percentage should be ignored; null for any other device. BlueZ may have the real number (#1803).
     /// </summary>
     internal static string? CoarseBluetoothAddress(string info)
-        => UpowerField(info, "percentage")?.Contains("should be ignored") == true
-            && BluetoothAddress().Match(UpowerField(info, "native-path") + " " + UpowerField(info, "serial")) is { Success: true } address
-            ? address.Value.Replace('_', ':').ToUpperInvariant() : null;
+        => UpowerField(info, "percentage")?.Contains("should be ignored") == true ? UpowerBluetoothAddress(info) : null;
 
     /// <summary>The percentage in `bluetoothctl info`: "Battery Percentage: 0x32 (50)".</summary>
     internal static int? BluezBatteryLevel(string? info)

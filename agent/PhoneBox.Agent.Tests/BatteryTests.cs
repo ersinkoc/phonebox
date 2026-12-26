@@ -191,6 +191,16 @@ public class BatteryTests
     public void OnlyABluetoothDeviceWithACoarseLevelIsLookedUpInBluez(string info, string? expected)
         => Assert.Equal(expected, BatteryMonitor.CoarseBluetoothAddress(info));
 
+    [Fact]
+    public void TwoMiceOfOneModelAreToldApartByTheirAddress()
+    {
+        var first = new DeviceBattery("MX Master 2S", 50, "mouse", false);
+        var second = first with { Level = 80 };
+        // UPower has a percentage for 01 after all, and lists 02 twice
+        Assert.Equal([second], BatteryMonitor.WithoutExact([("00:00:00:00:00:01", first), ("00:00:00:00:00:02", second), ("00:00:00:00:00:02", second)],
+            new HashSet<string> { "00:00:00:00:00:01" }));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("Device 00:11:22:AA:BB:CC not available")]
