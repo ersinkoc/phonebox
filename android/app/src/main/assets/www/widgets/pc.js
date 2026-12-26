@@ -1,4 +1,4 @@
-import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { batteryStep, batteryTime } from './battery-pace.js';
 import { bindCpuDetails } from './basic.js';
@@ -2891,14 +2891,14 @@ W.quotaring = {
       const dial = dialEl(), label = h('div', 'g-label'), sub = h('div', 'g-sub');
       if (!l) {
         dial.set(0, '—');
-        label.textContent = `${st.logo} ${p?.name || prov}`;
+        label.append(providerLogo(st), ' ', p?.name || prov);
         sub.textContent = emptyMsg(p);
       } else {
         const pace = paceInfo(l);
         const shown = displayPct(l);
         dial.style.setProperty('--qc', quotaLimitColor(l));
         dial.set(shown, Math.round(shown), '%', displayElapsed(pace));
-        label.textContent = `${st.logo} ${p.name} · ${quotaText(l.label)}`;
+        label.append(providerLogo(st), ` ${p.name} · ${quotaText(l.label)}`);
         sub.textContent = resetTextOf(p, l);
         if (pace?.cls === 'over') sub.className = 'g-sub hot';
       }
@@ -2920,7 +2920,7 @@ W.quotaring = {
         return n;
       };
       dial.appendChild(h('div', 'g-val qr-dual-val', num('qr-v1', l1, c1), num('qr-v2', l2, c2)));
-      const label = h('div', 'g-label', `${st.logo} ${p.name}`);
+      const label = h('div', 'g-label', providerLogo(st), ' ', p.name);
       const subs = h('div', 'qr-dual-subs');
       for (const [l, pace, c] of [[l1, p1, c1], [l2, p2, c2]]) {
         const rst = resetTextOf(p, l);
@@ -2949,7 +2949,7 @@ W.quotaring = {
     const renderBars = (p, items) => {
       box.classList.remove('qr-dual-mode');
       box.classList.add('qr-bars-mode');
-      const head = h('div', 'qr-head', h('span', 'qr-logo', st.logo), h('span', 'qr-name', p?.name || prov));
+      const head = h('div', 'qr-head', h('span', 'qr-logo', providerLogo(st)), h('span', 'qr-name', p?.name || prov));
       if (!items.length) {
         box.replaceChildren(head, h('div', 'qr-empty', emptyMsg(p)));
         return;
