@@ -347,6 +347,15 @@ export async function safeFetch(url, opts = {}) {
   }
 }
 
+// The open-on-pc endpoints answer 400 with the reason in the body; surface that text instead of a generic toast.
+export async function openOnPc(path) {
+  const r = await fetch(API + path, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.error || 'HTTP ' + r.status);
+  }
+}
+
 export async function api(path, method = 'GET', timeout = 2500) {
   const ctl = new AbortController();
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body

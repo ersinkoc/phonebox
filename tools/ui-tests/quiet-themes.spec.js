@@ -192,10 +192,14 @@ test('Font: a live change refits the Stocks name and price columns', async ({ pa
   });
   await expect(page.locator('.fx-list .fx-v').first()).toHaveText('1,234,567.89', { timeout: 20000 });
   const overlaps = () => page.evaluate(() => [...document.querySelectorAll('.fx-list .fx-i')].map((row) => {
-    // the text, not its grid cell: a price wider than its track overflows the cell and the box stays put
+    // the text, not its grid cell: a price wider than its track overflows the cell and the box stays put.
+    // The reference is the next visible column: a narrow widget hides the percent and change cells,
+    // and a hidden cell has no rect to measure against.
+    const ref = [...row.children].slice(2).find((c) => getComputedStyle(c).display !== 'none');
+    if (!ref) return 0;
     const range = document.createRange();
     range.selectNodeContents(row.querySelector('.fx-v'));
-    return range.getBoundingClientRect().right - row.children[2].getBoundingClientRect().left; // above 0: runs into the percentage column
+    return range.getBoundingClientRect().right - ref.getBoundingClientRect().left; // above 0: runs into the next column
   }));
   expect(Math.max(...await overlaps())).toBeLessThanOrEqual(0);
   // change only the font through the agent, as Settings does; the widgets are not rebuilt
