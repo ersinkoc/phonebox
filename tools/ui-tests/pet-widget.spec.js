@@ -443,7 +443,9 @@ for (const look of ['slime', 'screen']) {
       return { rate, writes };
     });
     expect(calm.writes).toBe(0);
-    expect(calm.rate).toBeLessThan(42);
+    // wake-ups, not drawings: on a slow runner the loop wakes now and then just before a drawing is due (13 in 300 ms
+    // were seen, for 9 drawings). Always at full rate it is 18.
+    expect(calm.rate).toBeLessThan(52);
     expect(calm.rate).toBeGreaterThan(5);
   });
 }
