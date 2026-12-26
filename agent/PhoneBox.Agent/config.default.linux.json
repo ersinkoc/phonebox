@@ -201,6 +201,9 @@
   // Kodi in Now playing (off by default; Settings › Now playing › Kodi, see "Kodi" in docs/GUIDE.md): "host" (a name or an address on
   // your local network) and "port" of its web server, "user" and "password" (write-only in Settings). None go to the phone.
   "kodi": { "enabled": false, "host": null, "port": 8080, "user": null, "password": null },
+  // Sonos in Now playing (off by default; Settings › Now playing, see "Sonos" in docs/GUIDE.md): "host" is the speaker's name
+  // or address on your local network. It does not go to the phone.
+  "sonos": { "enabled": false, "host": null },
   // Internet providers' boxes (off by default; Settings › Connections › Internet box, see docs/FREEBOX.md). "freebox":
   // read Free's Freebox for the Internet box widget. The token the box grants is in freebox-token.json, not here.
   "isp": { "freebox": { "enabled": false } },
