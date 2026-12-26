@@ -127,4 +127,8 @@ test('Sonos: the address comes with the switch, and Test says what is wrong with
   await says('192.168.1.40', 'The speaker answers.');
   await page.click('#save');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).sonos)).toEqual({ enabled: true, host: '192.168.1.40' });
+  await says('192.168.1.41', 'The speaker answers.');
+  await page.click('#revert');
+  await expect(page.locator('#sonosHost')).toHaveValue('192.168.1.40');
+  await expect(page.locator('#sonosState')).toHaveText(''); // that answer was about the other address
 });
