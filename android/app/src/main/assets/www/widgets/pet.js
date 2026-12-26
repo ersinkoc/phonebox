@@ -8,7 +8,7 @@ import { babblePlan, playPlan, touchPlan } from './pet-voice.js';
 import { spritePet } from './pet-sprites.js';
 import { screenPet } from './pet-screen.js';
 import { fullScreen } from './pet-full.js';
-import { petLoop, writer } from './pet-loop.js';
+import { easing, petLoop, writer } from './pet-loop.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -217,7 +217,7 @@ W.pet = {
     const put = writer();
     // something quick goes on: a squish, a hop, a blink, a finger on it, or one face turning into another
     const lively = () => Math.abs(squish) + Math.abs(squishV) + Math.abs(hop) + Math.abs(hopV) > 0.02 || blink > 0 || nextBlink < 0.05
-      || Date.now() < gazeUntil || Math.abs(face(mood).mouthW - cur.mouthW) + Math.abs(face(mood).eyeH - cur.eyeH) * 10 > 0.1;
+      || Date.now() < gazeUntil || easing(cur, face(mood), { mouthW: 10, mouthOpen: 10, smile: 10, browTilt: 5, browLift: 5 });
 
     const draw = (t, dt) => {
       const moving = !still();

@@ -12,6 +12,10 @@ export function writer() {
   };
 }
 
+/** Whether the face shown (numbers eased towards the mood's own) still has to change in a way that can be seen. scale: how
+ * large a number's whole step is where it is not about 1. */
+export const easing = (shown, target, scale = {}) => Object.keys(target).some((k) => Math.abs(target[k] - shown[k]) > 0.02 * (scale[k] || 1));
+
 /**
  * The loop: it draws only while the widget is really visible (shows()), once when nothing may move (still()), at the
  * screen's own rate while something quick goes on (lively()), and otherwise about 30 times a second, which looks the same

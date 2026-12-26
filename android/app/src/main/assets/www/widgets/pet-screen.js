@@ -7,7 +7,7 @@ import { D, I18n, curPage, eInk, haptic, idle, pages, playSound } from '../main.
 import { babbles, petMood, readSignals } from './pet-mood.js';
 import { babblePlan, playPlan, touchPlan } from './pet-voice.js';
 import { fullScreen } from './pet-full.js';
-import { petLoop, writer } from './pet-loop.js';
+import { easing, petLoop, writer } from './pet-loop.js';
 import { watchSpectrum } from './spectrum.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -198,7 +198,7 @@ export function screenPet(box, { o, page, w, opts, rawSignals }) {
   const put = writer();
   // something quick goes on: a blink, a bounce, a finger on it, a quirk, singing, or one face turning into another
   const lively = () => blink > 0 || nextBlink < 0.05 || bounce > 0 || quirk !== null || cur.sing > 0.01 || Date.now() < gazeUntil
-    || Math.abs(face(mood).mouthW - cur.mouthW) + Math.abs(face(mood).eyeH - cur.eyeH) + Math.abs(face(mood).arc - cur.arc) > 0.02;
+    || easing(cur, face(mood));
 
   const draw = (t, dt) => {
     const moving = !still();
