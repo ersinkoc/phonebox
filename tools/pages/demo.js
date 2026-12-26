@@ -2095,7 +2095,7 @@
           delete j.apiKeySet;
         }
         if (c.kodi) { // write-only too: kept for the same address, port and user name, and "" removes it
-          const k = c.kodi, kept = ['host', 'port', 'user'].every((f) => (k[f] || '') === (oldKodi[f] || ''));
+          const k = c.kodi, kept = ['host', 'port', 'user'].every((f) => String(k[f] || '').trim().toLowerCase() === String(oldKodi[f] || '').trim().toLowerCase());
           k.password ??= kept ? oldKodi.password : null;
           if (!k.password) delete k.password;
           delete k.passwordSet;

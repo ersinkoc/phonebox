@@ -97,6 +97,19 @@ test('a player that is only shown (Kodi) has its buttons off, and they come back
   for (const name of ['prev', 'playpause', 'next']) await expect(page.locator(`[data-media="${name}"]`).first()).toBeEnabled();
 });
 
+test('a player elsewhere has no volume here: the row that follows the player is off for it', async ({ page }) => {
+  await open(page, null, [{ ...PAGES[0], widgets: [{ ...PAGES[0].widgets[0], options: { volume: true } }] }]);
+  const send = (media) => page.evaluate(async (m) => {
+    const main = await import('/panel/main.js');
+    main.applyState({ ts: Date.now() + 1e12 + (window.__n = (window.__n || 0) + 1), evSeq: 0, media: m, audio: { volume: 30, muted: false, canControl: true } });
+  }, media);
+  await send(mac({ app: 'Kodi', title: 'Film', readOnly: true }));
+  await expect(page.locator('.volr').first()).toBeDisabled();
+  await expect(page.locator('.mute').first()).toBeDisabled();
+  await send(mac());
+  await expect(page.locator('.volr').first()).toBeEnabled();
+});
+
 test('a paused song on the computer gives way to the phone\'s playing one, and when the phone pauses too the phone stays shown', async ({ page }) => {
   await open(page, song());
   await frame(page, mac({ playing: false }));

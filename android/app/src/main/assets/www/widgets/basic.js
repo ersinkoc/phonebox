@@ -866,7 +866,8 @@ W.media = {
         if (listenParts) deckState().then((data) => listenParts.render(data)).catch(() => {});
         if (lyricEl) { fetchLyrics(m); paintLyric(m); }
         const usePhoneAudio = usePhoneVolume(sw, m);
-        const a = usePhoneAudio ? phoneAudio() : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
+        // a player elsewhere (Kodi) has no volume here: the row that follows the player is off, the computer's own row stays
+        const a = usePhoneAudio ? phoneAudio() : perApp && m?.readOnly ? null : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
         vol.disabled = (!a || a.canControl === false);
         box.classList.toggle('volume-unavailable', (!a || a.canControl === false));
         q('.mute').disabled = (!a || a.canControl === false);

@@ -6906,7 +6906,8 @@ $('jellyfinConnect').onclick = async () => {
 // Kodi in Now playing (#1278): the password is write-only ("passwordSet" instead), and the agent keeps it only for the
 // address, port and user name it was saved for, so the page says when it has to be typed again.
 let kodiSavedFor = '', kodiSeq = 0; // the newest test: an older answer, or one for other values, is dropped
-const kodiFor = (k) => JSON.stringify([String(k?.host ?? '').trim().toLowerCase(), +(k?.port || 8080), String(k?.user ?? '').trim()]);
+const kodiPort = (k) => { const n = Math.trunc(+k?.port); return n > 0 && n <= 65535 ? n : 8080; }; // emptied: Kodi's own, as the agent takes it
+const kodiFor = (k) => JSON.stringify([String(k?.host ?? '').trim().toLowerCase(), kodiPort(k), String(k?.user ?? '').trim()]);
 function renderKodi() {
   const k = cfg.kodi, moved = kodiFor(k) !== kodiSavedFor;
   if (k.password === '') markRemoving(k);
@@ -6929,10 +6930,10 @@ $('kodiPassword').oninput = () => {
 };
 $('kodiPasswordRemove').onclick = () => { markRemoving(cfg.kodi); cfg.kodi.password = ''; kodiChanged(); changed(); };
 $('kodiTest').onclick = async () => {
-  const seq = ++kodiSeq, form = cfg, { host, port, user, password } = cfg.kodi; // no password typed: the agent uses the saved one
+  const seq = ++kodiSeq, form = cfg, { host, user, password } = cfg.kodi, port = kodiPort(cfg.kodi); // no password typed: the agent uses the saved one
   $('kodiState').textContent = t('panel.connecting');
   let r;
-  try { r = await (await fetch('/api/kodi/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host, port: port || 8080, user, password }) })).json(); } catch (_) { r = {}; }
+  try { r = await (await fetch('/api/kodi/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host, port, user, password }) })).json(); } catch (_) { r = {}; }
   if (seq !== kodiSeq) return;
   $('kodiState').textContent = form !== cfg ? '' : r.ok ? t('s.kodi.ok') : t('s.kodi.err.' + (['config', 'auth', 'notKodi'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
 };

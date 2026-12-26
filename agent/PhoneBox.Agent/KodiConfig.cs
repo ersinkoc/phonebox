@@ -44,6 +44,7 @@ public sealed class KodiConfig
     internal static string? Invalid(KodiConfig? c, KodiConfig stored)
     {
         if (c is null || Trimmed(c.Host) is null) return null;
+        c.Port = PortOf(c); // an emptied field is Kodi's own port, not a wrong address
         var changed = Trimmed(c.Host) != Trimmed(stored.Host) || c.Port != stored.Port;
         return (changed || (c.Enabled && !stored.Enabled)) && Server(c) is null
             ? "The Kodi address must be the name or the address of a computer on your local network, without http://" : null;
@@ -54,12 +55,13 @@ public sealed class KodiConfig
     {
         c ??= new();
         c.Host = Trimmed(c.Host);
-        if (c.Port is <= 0 or > 65535) c.Port = DefaultPort;
+        c.Port = PortOf(c);
         c.User = Usable(Trimmed(c.User), MaxUser) is { } user && !user.Contains(':') ? user : null; // ":" ends the name in the header
         c.Password = Usable(c.Password, MaxPassword);
         return c;
     }
 
+    private static int PortOf(KodiConfig c) => c.Port is > 0 and <= 65535 ? c.Port : DefaultPort;
     private static string? Trimmed(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     private static string? Usable(string? s, int max) => s is { Length: > 0 } && s.Length <= max && !s.Any(char.IsControl) ? s : null;
 
@@ -87,7 +89,7 @@ public sealed class KodiConfig
     internal static string? PasswordFor(KodiConfig sent, KodiConfig stored)
     {
         if (sent.Password is not null) return Usable(sent.Password, MaxPassword);
-        return string.Equals(Trimmed(sent.Host), Trimmed(stored.Host), StringComparison.OrdinalIgnoreCase) && sent.Port == stored.Port
+        return string.Equals(Trimmed(sent.Host), Trimmed(stored.Host), StringComparison.OrdinalIgnoreCase) && PortOf(sent) == PortOf(stored)
             && Trimmed(sent.User) == Trimmed(stored.User) ? stored.Password : null;
     }
 }

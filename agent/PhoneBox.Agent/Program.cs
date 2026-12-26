@@ -2311,7 +2311,9 @@ app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, Co
 {
     // only while an enabled Now Playing widget allows the volume row to control the playing app
     if (!ControlDeck.MediaVolumeAllowed(cfg.Get())) return Results.NotFound();
-    var result = deck.SetMediaAppVolume(deck.EffectiveMedia(media.Peek()), level, op);
+    var shown = deck.EffectiveMedia(media.Peek());
+    if (shown is { ReadOnly: true }) return Results.BadRequest(); // a player elsewhere: this computer's volume is not its own
+    var result = deck.SetMediaAppVolume(shown, level, op);
     if (result.Outcome == MediaVolumeOutcome.Applied && result.Audio is { } app)
     {
         StateSignal.Poke();

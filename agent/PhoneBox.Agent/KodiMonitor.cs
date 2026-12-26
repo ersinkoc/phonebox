@@ -106,7 +106,9 @@ public sealed class KodiMonitor : BackgroundService
     /// <summary>One reading; how long to wait for the next one.</summary>
     internal async Task<TimeSpan> ReadOnce(CancellationToken ct)
     {
-        if (Current() is not { } s || s == _refused) { Show(null); return IdlePoll; }
+        var now = Current();
+        if (now != _refused) _refused = null; // other settings, or turned off, in between: the same ones may be tried again
+        if (now is not { } s || s == _refused) { Show(null); return IdlePoll; }
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(_limit);
         try
@@ -126,7 +128,7 @@ public sealed class KodiMonitor : BackgroundService
                 _picture = new(s, key, art, ++_artId); // a picture that can't be read is not asked for again for this item
                 if (art is not null) Show(new(s, media with { ArtId = _artId }));
             }
-            return PlayingPoll;
+            return media.Playing ? PlayingPoll : IdlePoll;
         }
         catch (Exception) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
         catch (Exception e)

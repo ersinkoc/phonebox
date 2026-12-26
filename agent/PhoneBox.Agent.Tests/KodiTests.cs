@@ -105,7 +105,7 @@ public sealed class KodiTests
     public async Task PausedPicturesAndAStoppedPlayer()
     {
         using var f = new Fixture { State = """{"live":true,"speed":0,"time":{"hours":0,"minutes":0,"seconds":9,"milliseconds":0},"totaltime":{"hours":0,"minutes":30,"seconds":0,"milliseconds":0}}""" };
-        await f.Monitor.ReadOnce(default);
+        Assert.Equal(KodiMonitor.IdlePoll, await f.Monitor.ReadOnce(default)); // nothing moves: asked less often
         var m = f.Monitor.Peek()!;
         Assert.Equal((false, 9_000L, 0L), (m.Playing, m.PosMs, m.DurMs)); // live: no length
 
@@ -130,6 +130,9 @@ public sealed class KodiTests
         Assert.Single(f.Calls);
         f.Override = null;
         f.Write(password: "other");
+        await f.Monitor.ReadOnce(default);
+        Assert.NotNull(f.Monitor.Peek());
+        f.Write(); // back to the first one: tried again
         await f.Monitor.ReadOnce(default);
         Assert.NotNull(f.Monitor.Peek());
     }
@@ -202,6 +205,7 @@ public sealed class KodiTests
     {
         Assert.Equal(ok, KodiConfig.Server(new() { Host = host }) is not null);
         Assert.Equal(ok, KodiConfig.Invalid(new() { Host = host }, new()) is null);
+        Assert.Null(KodiConfig.Invalid(new() { Host = "kodi", Port = 0 }, new())); // an emptied port is Kodi's own
         Assert.Null(KodiConfig.Invalid(new() { Host = host }, new() { Host = host })); // a stored one does not block other settings
     }
 
