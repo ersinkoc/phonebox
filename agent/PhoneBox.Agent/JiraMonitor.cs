@@ -39,6 +39,7 @@ public sealed partial class JiraMonitor : BackgroundService
     /// <summary>Jira may put fewer issues on a page than asked for: the requests of one reading are limited as well.</summary>
     internal const int MaxPages = 5;
     internal static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan LongestWait = TimeSpan.FromDays(1);
 
     private sealed record Published(JiraSnapshot Value, string? Account);
 
@@ -155,12 +156,19 @@ public sealed partial class JiraMonitor : BackgroundService
             if (!IsActive(_config.Get(), account)) return;
             retryAfter = answer?.RetryAfter;
             _failures++;
-            _nextPoll = _time.GetUtcNow() + SteamMonitor.RateLimitDelay(_failures, retryAfter);
+            _nextPoll = _time.GetUtcNow() + RetryDelay(_failures, retryAfter);
             // a refusal takes the issues off the phone; after any other failure the last ones stay, marked as not current
             _published = new(refused ? Empty("refused") : _published.Value with { Connected = false, ErrorKind = "failed" }, account);
             // never the site, the email, the token or an issue
             _log.LogInformation("jira: {Msg}", answer is null ? ex.GetType().Name : "HTTP " + (int)answer.Status);
         }
+    }
+
+    /// <summary>1 minute, then 2, 4, 8 and 15; all of the wait Jira asks for when that is longer, up to a day.</summary>
+    internal static TimeSpan RetryDelay(int failures, TimeSpan? asked)
+    {
+        var own = SteamMonitor.RateLimitDelay(failures, null);
+        return asked is { } wait && wait > own ? (wait < LongestWait ? wait : LongestWait) : own;
     }
 
     private void Reset(string? account)

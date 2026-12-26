@@ -222,13 +222,15 @@ public sealed class JiraMonitorTests : IDisposable
         Assert.All(_jira.Calls, c => Assert.Equal("example.atlassian.net", c.Uri.Host)); // a redirect is not followed
     }
 
-    [Fact]
-    public async Task AWaitJiraAsksForIsKept()
+    [Theory]
+    [InlineData(10)]
+    [InlineData(60)]
+    public async Task AWaitJiraAsksForIsKept(int minutes)
     {
         var (_, monitor, _) = Start(Json(scoped: false));
-        (_jira.Status, _jira.RetryAfter) = (HttpStatusCode.TooManyRequests, TimeSpan.FromMinutes(10));
+        (_jira.Status, _jira.RetryAfter) = (HttpStatusCode.TooManyRequests, TimeSpan.FromMinutes(minutes));
         await Tick(monitor);
-        _time.Now += TimeSpan.FromMinutes(9);
+        _time.Now += TimeSpan.FromMinutes(minutes - 1);
         await Tick(monitor);
         Assert.Single(_jira.Calls);
         _time.Now += TimeSpan.FromMinutes(1);

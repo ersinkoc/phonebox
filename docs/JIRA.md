@@ -37,7 +37,7 @@ empty.
   people, the site's address or your email.
 - After Jira refuses the token, the issues leave the phone and nothing is asked again until you change the token, the email,
   the site or the switch (or restart the agent). After any other failure the agent tries again 1 minute later, then after 2,
-  4, 8 and 15 minutes, or later when Jira asks for it.
+  4, 8 and 15 minutes, or later when Jira asks for it (a day at most).
 
 ## Open an issue on the PC
 
