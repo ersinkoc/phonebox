@@ -10,9 +10,10 @@ public sealed class RuleScreenOff(ConfigStore config, RuleEngine rules, AdbRever
     private readonly RuleScreenPolicy _policy = new(
         () => Wanted(config.Get(), rules.Active()), () => AdbReverse.SessionEnding, adb.ComputerLockHoldsPhone, adb.SleepLitUsbAsync, adb.WakeAsleepAsync);
 
-    /// <summary>Whether a rule that holds now asks for the screen to be off.</summary>
+    /// <summary>Whether a rule that holds now asks for the screen to be off. Not one that runs on chosen phones: the sleep
+    /// key goes to the phone chosen in "Phone to use" by its adb serial, which may be one the rule leaves alone.</summary>
     internal static bool Wanted(AgentConfig cfg, IReadOnlyList<string> active) =>
-        active.Count > 0 && cfg.Rules.Any(r => r.Enabled && r.Then == "night" && r.ScreenOff && active.Contains(r.Id));
+        active.Count > 0 && cfg.Rules.Any(r => r.Enabled && r.Then == "night" && r.ScreenOff && r.Phones is null && active.Contains(r.Id));
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

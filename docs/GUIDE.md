@@ -411,6 +411,11 @@ the providers there.
 The Quota ring's provider picker offers only the providers in this list, plus Cursor. A ring keeps the provider it
 already shows, so a ring set to Grok still asks for Grok quotas after Grok is turned off here.
 
+**The white mark on a quota ring** is the pace: how much of the limit's time has passed, so halfway through a five-hour
+window it stands at 50 %. The coloured ring and the number are what you have used. A ring behind the mark means that you use
+less than the time allows, a ring past it that the limit may be full before it resets. With **Show remaining quota instead of
+used** on, the ring is what is left and the mark is the time that is left.
+
 **Active hours.** In **Settings › General › AI quotas & CodexBar**, choose the days and hours when you normally use AI
 services. For limits lasting at least seven days with a known reset time and window length, the pace marker and exhaustion
 forecast count only those hours in your computer’s time zone. An overnight schedule belongs to the day it starts. The
@@ -2014,6 +2019,14 @@ as `github` matches that part of the address's host, and `github.com/pulls` only
 `192.168.1.50` is not `192.168.1.50:32400`; `192.168.1.50:*` covers every port. For a site whose tab keeps the same name,
 the window title works too; put both under **any of these is true** to accept either. Firefox and Vivaldi show their address
 only to accessibility tools, so a rule of this kind turns that support on in them, which can make them use a little more memory.
+
+**Run on chosen phones.** With more than one phone, a rule's options have **Run on**: tick the phones that take part in its
+page switch, notification or night screen, for example the tablet that shows the *On air* page while you stream. Nothing
+ticked means every phone. The other phones ignore the rule and don't list it in their Rules widget. A pushed value and a
+shortcut have no such list: they happen on the computer. **Also turn the phone's screen off** isn't there for a rule with
+chosen phones, because it always acts on the phone chosen in **Phone to use**. A paired browser isn't one of the phones, so
+it doesn't get a rule that is limited to some, unless its address names a phone with `?device=<id>`: it then stands in for that
+phone, with its pages and its rules.
 
 **A sentence under each rule.** Under every rule, **Settings › Rules** writes in plain words what it does, from its own
 settings and in the language of the page, and keeps it up to date while you edit: *When the CPU load is 90% or higher

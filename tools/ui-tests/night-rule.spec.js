@@ -9,7 +9,7 @@ test('the night preset only runs while the rule is active', async ({ page }) => 
   await expect(rule).toContainText('then the night screen turns off');
   // the switch, the condition's "not" and "also turn the screen off": no "only while it lasts" box
   await expect(rule.getByRole('checkbox')).toHaveCount(3);
-  await expect(rule.locator('label.check:not(.rnot)')).toHaveText(/^Also turn the phone's screen off/);
+  await expect(rule.locator(':scope > label.check')).toHaveText(/^Also turn the phone's screen off/);
 });
 
 test('an active night rule dims the panel until the rule ends', async ({ page }) => {

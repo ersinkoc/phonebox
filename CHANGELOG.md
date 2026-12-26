@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Rules: run on chosen phones** ([#1800](https://github.com/ersinkoc/phonebox/issues/1800), [#2568](https://github.com/ersinkoc/phonebox/pull/2568), thanks @minster586 for the idea): with more than one phone, **Run on** in a rule's options limits its page switch, notification or night screen to the phones you tick, for example one tablet that shows *On air* while you stream. Nothing ticked means every phone, as before. Not yet tried with two real phones.
 - **AI quotas: active hours** ([#2365](https://github.com/ersinkoc/phonebox/issues/2365), [#2544](https://github.com/ersinkoc/phonebox/pull/2544), thanks @Uguls): pick the weekdays and hours you work, and the pace and the forecast of weekly and monthly limits count only those instead of nights and weekends. Off by default.
 - **OBS in Custom HTML** ([#2177](https://github.com/ersinkoc/phonebox/issues/2177), [#2553](https://github.com/ersinkoc/phonebox/pull/2553), thanks @orlane2c for the idea): `phonebox.on('obs', fn)` gives your own page OBS's scenes, sources, audio and recording state, and `phonebox.obs.act()` controls them. Each is an option of the widget, off by default; a page you import never brings the control with it. Not yet tried against a real OBS.
 - **An own icon for Codex** ([#2522](https://github.com/ersinkoc/phonebox/issues/2522), [#2548](https://github.com/ersinkoc/phonebox/pull/2548), thanks @metergames) in the sessions, the quotas and the approval prompts, in place of a double circle.

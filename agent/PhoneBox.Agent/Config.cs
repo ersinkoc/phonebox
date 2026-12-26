@@ -337,7 +337,7 @@ public sealed class AgentConfig
         // names, what a rule reacts to and its action (the phone keeps a rule's page and, for the "night" action,
         // shows the night screen while the rule is active); what a rule matches on stays here. A rule with a group of
         // conditions names its first trigger, which the phone draws an icon for
-        rules = Rules.Select(r => new { r.Id, r.Name, r.Enabled, When = r.Leaves().FirstOrDefault()?.When ?? r.When, r.Then }),
+        rules = Rules.Where(r => r.RunsOn(deviceId)).Select(r => new { r.Id, r.Name, r.Enabled, When = r.Leaves().FirstOrDefault()?.When ?? r.When, r.Then }),
         charge = new { Charge.Enabled, Charge.Min, Charge.Max, Charge.Reminders, Charge.ReminderAutoDismiss },
         // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern),
         // and the chat switch the panel's send row follows (the read switches stay enforced here, not forwarded)
@@ -1789,6 +1789,16 @@ public sealed class RuleConfig : RuleCondition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [JsonPropertyOrder(28)]
     public bool ScreenOff { get; set; }
+    /// <summary>"Run on" (#1800): the device ids (X-PhoneBox-Device) the page switch, the notification or the night screen is
+    /// for; null = every phone. The other actions happen on the computer and have no list.</summary>
+    [JsonConverter(typeof(FolderJsonConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyOrder(29)]
+    public List<string>? Phones { get; set; }
+
+    /// <summary>Whether the phone that sent <paramref name="deviceId"/> takes part in this rule.</summary>
+    internal bool RunsOn(string? deviceId) =>
+        Phones is null || (!string.IsNullOrEmpty(deviceId) && Phones.Contains(deviceId, StringComparer.Ordinal));
     /// <summary>Why the rule was turned off when the file was read (a file edited by hand), for the log; never saved.</summary>
     [JsonIgnore]
     public string? LoadProblem { get; set; }
@@ -1796,6 +1806,8 @@ public sealed class RuleConfig : RuleCondition
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "session-ended", "media-playing", "media-title", "process-running", "app-in-front", "title-in-front", "url-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
         "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "quota-below", "quota-error", "quota-stale", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "mail-from", "always", "discord-joined", "discord-left"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
+    /// <summary>The actions that happen on a phone, so they can run on chosen ones.</summary>
+    public static readonly string[] PhoneActions = ["goto", "notify", "night"];
 }
 
 /// <summary>Charge guard: keep the phone's battery between Min and Max by switching its power supply.</summary>
@@ -2652,14 +2664,53 @@ public sealed partial class ConfigStore(string path)
     /// other one for null. A value it already has writes nothing. Returns an error message or null.
     /// </summary>
     public string? SetNotifySound(bool? on) =>
-        SetSwitch(on, "the notification sound", c => c.Display.NotifySound, (c, v) => c.Display.NotifySound = v);
+        SetSwitch(on, NotifySoundSwitch);
 
     /// <summary>Switches Phone mic on or off (#1780), as <see cref="SetNotifySound"/> does for its setting.</summary>
     public string? SetPhoneMic(bool? on) =>
-        SetSwitch(on, "the phone mic", c => c.PhoneMic.Enabled, (c, v) => c.PhoneMic.Enabled = v);
+        SetSwitch(on, PhoneMicSwitch);
 
-    private string? SetSwitch(bool? on, string what, Func<AgentConfig, bool> read, Action<AgentConfig, bool> write)
+    /// <summary>One saved setting that a key can switch without the settings page.</summary>
+    private sealed record KeySwitch(string What, Func<AgentConfig, bool> Read, Action<AgentConfig, bool> Write);
+    private static readonly KeySwitch NotifySoundSwitch = new("the notification sound", c => c.Display.NotifySound, (c, v) => c.Display.NotifySound = v);
+    private static readonly KeySwitch PhoneMicSwitch = new("the phone mic", c => c.PhoneMic.Enabled, (c, v) => c.PhoneMic.Enabled = v);
+
+    /// <summary>The last switches written, oldest first: the version each started from and made, and the value before it.</summary>
+    private readonly List<(long Before, long After, KeySwitch Switch, bool Was)> _switched = [];
+    private const int MaxSwitched = 200;
+
+    /// <summary>
+    /// When nothing but such keys wrote the settings between <paramref name="version"/> (what a settings page loaded) and
+    /// <paramref name="live"/>: what brings the page's settings up to date, so its save does not have to be refused (#2570).
+    /// A switch the page left as it was takes the value it has now; one the page changed stays as the page has it. Null
+    /// when anything else wrote the file, which is a conflict.
+    /// </summary>
+    internal Action<AgentConfig>? SwitchesBetween(long version, long live)
     {
+        lock (_lock)
+        {
+            var loaded = new Dictionary<KeySwitch, bool>();
+            var at = version;
+            foreach (var w in _switched)
+            {
+                if (w.Before != at) continue;
+                loaded.TryAdd(w.Switch, w.Was);
+                at = w.After;
+                if (at == live) break;
+            }
+            if (loaded.Count == 0 || at != live || _seen.Ticks != live) return null;
+            var now = loaded.Keys.ToDictionary(s => s, s => s.Read(_config));
+            return page =>
+            {
+                foreach (var (s, was) in loaded)
+                    if (s.Read(page) == was) s.Write(page, now[s]);
+            };
+        }
+    }
+
+    private string? SetSwitch(bool? on, KeySwitch it)
+    {
+        var (what, read, write) = it;
         lock (_lock)
         {
             RefreshLocked();
@@ -2670,7 +2721,12 @@ public sealed partial class ConfigStore(string path)
             // like the plugin approvals: the rest is written back as it was read, without the settings page's checks
             var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
             write(cfg, next);
-            try { WriteLocked(cfg); }
+            var before = _seen.Ticks;
+            try
+            {
+                _switched.Add((before, WriteLocked(cfg), it, !next));
+                if (_switched.Count > MaxSwitched) _switched.RemoveAt(0);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
             return null;
         }
@@ -3365,6 +3421,8 @@ public sealed partial class ConfigStore(string path)
             r.During = string.IsNullOrWhiteSpace(r.During) ? null : r.During.Trim();
             r.Shortcut = string.IsNullOrWhiteSpace(r.Shortcut) ? null : r.Shortcut.Trim();
             if (r.Page is { } page) r.Page = PageId(page);
+            // an id of a phone that is away or forgotten stays: dropping it would turn "on that one" into "on every phone"
+            r.Phones = RuleConfig.PhoneActions.Contains(r.Then) && PanelEvent.DeviceIds(r.Phones ?? []) is { } phones ? [.. phones] : null;
         }
         return c;
     }

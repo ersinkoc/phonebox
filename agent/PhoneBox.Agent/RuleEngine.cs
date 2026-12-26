@@ -327,14 +327,14 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                     // Test has no RuleState, so there is no matching release for a held page.
                     page = r.Page, rule = r.Id, hold = state is not null && r.WhileActive, name = r.Name.Length > 0 ? r.Name : null,
                     detail = r.HasDiscordEvent() ? "" : detail, priority = r.Priority, countdown = r.CountdownSec,
-                }));
+                }), r.Phones);
                 break;
             case "notify":
                 var title = r.Name.Length > 0 ? r.Name : "PhoneBox";
                 var text = string.IsNullOrWhiteSpace(r.Text)
                     ? (r.HasDiscordEvent() ? "Discord" : detail)
                     : r.Text.Replace("{detail}", detail);
-                push.Emit("notify", JsonSerializer.SerializeToElement(new { title, text, level = r.Level ?? "info", wake = r.Level is "warn" or "error", sound = r.Sound ? true : (bool?)null }));
+                push.Emit("notify", JsonSerializer.SerializeToElement(new { title, text, level = r.Level ?? "info", wake = r.Level is "warn" or "error", sound = r.Sound ? true : (bool?)null }), r.Phones);
                 break;
             case "push" when !string.IsNullOrWhiteSpace(r.Key) && PushStore.ValidKey(r.Key):
                 var value = (r.PushValue ?? "true").Replace("{detail}", detail);
@@ -361,7 +361,8 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 break;
             case "night":
                 // no event: the phone shows the night screen while the rule is in its active list and goes back when
-                // it leaves it (the list empties on a pause too, so the screen returns then as well)
+                // it leaves it (the list empties on a pause too, so the screen returns then as well). A phone that is not
+                // in the rule's "Run on" is not told of the rule (AgentConfig.ToPublic), so it shows nothing
                 break;
         }
     }
@@ -369,7 +370,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     private void Undo(RuleState st)
     {
         var r = st.Rule;
-        if (r.Then == "goto") push.Emit("back", JsonSerializer.SerializeToElement(new { rule = r.Id }));
+        if (r.Then == "goto") push.Emit("back", JsonSerializer.SerializeToElement(new { rule = r.Id }), r.Phones);
         else if (r.Then == "push" && !string.IsNullOrWhiteSpace(r.Key))
         {
             if (!st.TracksDiscord) push.Remove(r.Key);
