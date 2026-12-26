@@ -1120,7 +1120,8 @@ not put the phone to sleep. Android's own screen-off timeout does the sleeping; 
 screen.
 
 When the computer is back, the agent wakes the phone and opens the panel. A swipe-only lock screen is dismissed, but
-only after a wake the agent started. If the phone is protected by a PIN, password or pattern, you still unlock it
+only after a wake the agent started; where Android's own command leaves it up (Huawei's EMUI), the agent sends the menu key
+once. If the phone is protected by a PIN, password or pattern, you still unlock it
 yourself.
 
 Standby only acts on the USB phone you chose under **Phone connection**. While it is on,

@@ -1023,29 +1023,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         // a swipe-only keyguard.
         if (cfg.Get().Display.WakeOnUnlock &&
             await KeyguardShowingAsync(adb, device, ct))
-        {
-            try
-            {
-                await Adb(adb,
-                    ["-s", device, "shell", "wm", "dismiss-keyguard"],
-                    ct);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex) when (
-                ex is IOException or
-                TimeoutException or
-                OperationCanceledException or
-                System.ComponentModel.Win32Exception)
-            {
-                log.LogInformation(
-                    "{Device}: the lock screen could not be stepped over ({Why})",
-                    device,
-                    ex.Message);
-            }
-        }
+            await StepOverKeyguardAsync(adb, device, ct);
 
         var startArguments = new List<string> { "-s", device, "shell", "am", "start", "-n", PanelActivity };
         // Only a standby wake with Wake on unlock on may let the app dismiss the keyguard.
@@ -1127,7 +1105,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         {
             await Adb(adb, ["-s", device, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], ct);
             // A secure PIN/password keyguard still needs the user's unlock.
-            await Adb(adb, ["-s", device, "shell", "wm", "dismiss-keyguard"], ct);
+            await StepOverKeyguardAsync(adb, device, ct);
             await Adb(adb, ["-s", device, "shell", "am", "start", "-n", PanelActivity], ct);
         }
         log.LogInformation("{Device}: phone screen {State}", device, locked ? "asleep" : "awake");
@@ -1645,15 +1623,41 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     }
 
     /// <summary>
-    /// True when a "dumpsys window" dump says a keyguard is on screen. Which flag says so depends on the build:
-    /// "mShowingLockscreen=true" (Android 11 and older), "isKeyguardShowing=true" (Android 12 and newer), or only
-    /// "showing=true" on devices whose window service prints neither — measured on a Redmi Note 7 (MIUI 12.5, Android
-    /// 10), which when locked printed just "showing=true", "showingAndNotOccluded=true", "secure=false" and
-    /// "mDreamingLockscreen=true", and when unlocked printed "showing=false". "showing=" is therefore compared as a
-    /// whole trimmed line, so MIUI's "showingAndNotOccluded=true", which is not a keyguard state, cannot match. A dump
-    /// that names no flag reads false: the unlock is then skipped, which is the safe direction, the phone being left as
-    /// it is rather than acted on blindly.
+    /// Steps over a swipe-only lock screen: "wm dismiss-keyguard", which the phone itself refuses for a PIN, pattern or
+    /// password. Huawei's EMUI takes the command and leaves even a swipe lock up (#1472), where the menu key opens it; so
+    /// when the phone says that its lock screen is still there and has no code, that key is sent, once. A phone that does
+    /// not say so gets nothing more. A failure is not an error: the panel is opened all the same.
     /// </summary>
+    private async Task StepOverKeyguardAsync(string adb, string d, CancellationToken ct)
+    {
+        try
+        {
+            await Adb(adb, ["-s", d, "shell", "wm", "dismiss-keyguard"], ct);
+            for (var look = 0; look < 2; look++) // the lock screen takes a moment to slide away where the command worked
+            {
+                if (look > 0) await Task.Delay(KeyguardSettle, ct);
+                if (!SwipeLockShowing(await Adb(adb, ["-s", d, "shell", "dumpsys", "window"], ct, anyExit: true))) return;
+            }
+            await Adb(adb, ["-s", d, "shell", "input", "keyevent", "82"], ct);
+            log.LogInformation("{Device}: the swipe lock stayed up, menu key sent", d);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            log.LogInformation("{Device}: the lock screen could not be stepped over ({Why})", d, ex.Message);
+        }
+    }
+    internal TimeSpan KeyguardSettle { get; init; } = TimeSpan.FromMilliseconds(700);
+
+    /// <summary>Whether a lock screen is up that the phone itself calls not secure (no PIN, pattern or password). A dump
+    /// that does not say so, or says both, reads false.</summary>
+    internal static bool SwipeLockShowing(string dumpsysWindow)
+    {
+        if (!KeyguardShowing(dumpsysWindow)) return false;
+        var lines = dumpsysWindow.Split('\n').Select(l => l.Trim()).ToHashSet();
+        return lines.Contains("secure=false") && !lines.Contains("secure=true");
+    }
+
     /// <summary>Whether the phone shows a keyguard; a dump that fails or takes too long reads false, so the unlock is
     /// skipped and the panel still opens.</summary>
     private async Task<bool> KeyguardShowingAsync(string adb, string d, CancellationToken ct)
@@ -1667,6 +1671,16 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         }
     }
 
+    /// <summary>
+    /// True when a "dumpsys window" dump says a keyguard is on screen. Which flag says so depends on the build:
+    /// "mShowingLockscreen=true" (Android 11 and older), "isKeyguardShowing=true" (Android 12 and newer), or only
+    /// "showing=true" on devices whose window service prints neither — measured on a Redmi Note 7 (MIUI 12.5, Android
+    /// 10), which when locked printed just "showing=true", "showingAndNotOccluded=true", "secure=false" and
+    /// "mDreamingLockscreen=true", and when unlocked printed "showing=false". "showing=" is therefore compared as a
+    /// whole trimmed line, so MIUI's "showingAndNotOccluded=true", which is not a keyguard state, cannot match. A dump
+    /// that names no flag reads false: the unlock is then skipped, which is the safe direction, the phone being left as
+    /// it is rather than acted on blindly.
+    /// </summary>
     internal static bool KeyguardShowing(string dumpsysWindow) =>
         dumpsysWindow.Contains("mShowingLockscreen=true", StringComparison.Ordinal) ||
         dumpsysWindow.Contains("isKeyguardShowing=true", StringComparison.Ordinal) ||

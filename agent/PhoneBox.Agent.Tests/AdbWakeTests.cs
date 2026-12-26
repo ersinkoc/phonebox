@@ -360,6 +360,35 @@ public sealed class AdbWakeTests : IDisposable
         await ApplyScreenAsync(adb, "FAKE1", locked: false);
         var calls = Calls();
         Assert.Contains("-s FAKE1 shell wm dismiss-keyguard", calls);
-        Assert.DoesNotContain("-s FAKE1 shell dumpsys window", calls);
+        Assert.True(Array.IndexOf(calls, "-s FAKE1 shell wm dismiss-keyguard") < Array.IndexOf(calls, "-s FAKE1 shell dumpsys window"));
+        Assert.DoesNotContain(MenuKey, calls);
+    }
+
+    private const string MenuKey = "-s FAKE1 shell input keyevent 82";
+
+    /// <summary>
+    /// Huawei's EMUI takes "wm dismiss-keyguard" and leaves the swipe lock up (#1472); the menu key opens it there. It is
+    /// sent once, and only to a lock screen the phone itself calls not secure: never to one with a PIN, pattern or
+    /// password, nor to one that does not say.
+    /// </summary>
+    [Theory]
+    [InlineData(MiuiLocked, true)] // the fake phone's lock screen stays up whatever it is sent
+    [InlineData(MiuiUnlocked, false)]
+    [InlineData(AndroidNewLocked, false)] // does not say whether it is secure
+    [InlineData("\n  showing=true\n  secure=true\n", false)]
+    [InlineData("\n  showing=true\n  secure=false\n  secure=true\n", false)]
+    [InlineData("error: closed", false)]
+    public async Task ASwipeLockThatStaysUpGetsTheMenuKeyOnce(string dump, bool sent)
+    {
+        Assert.Equal(sent, AdbReverse.SwipeLockShowing(dump));
+        var fake = FakeAdb(dump);
+        var cfgPath = Path.Combine(_dir, "config.json");
+        File.WriteAllText(cfgPath, JsonSerializer.Serialize(Settings(fake, wakeOnUnlock: false, openOnConnect: false)));
+        var adb = new AdbReverse(new ConfigStore(cfgPath), NullLogger<AdbReverse>.Instance) { KeyguardSettle = TimeSpan.Zero };
+        await ApplyScreenAsync(adb, "FAKE1", locked: false);
+        var calls = Calls();
+        Assert.Equal(sent ? 1 : 0, calls.Count(c => c == MenuKey));
+        Assert.EndsWith("am start -n net.oxog.phonebox.deskpanel/.MainActivity", calls[^1]); // the panel opens either way
+        if (sent) Assert.Equal(2, calls.Count(c => c == "-s FAKE1 shell dumpsys window")); // looked at twice before
     }
 }
