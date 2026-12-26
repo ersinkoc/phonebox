@@ -2375,6 +2375,9 @@ W.docker = {
 
 // The computer's installed applications (macOS, Linux): search, tap one to open it (or bring it forward) on the computer.
 // The phone only sends the app's id; the agent opens apps from its own scan.
+// Widgets whose stars are being set (page/widget -> the order on screen, and when it was last touched): reading the
+// settings again after a star can draw the widget anew, and it then goes on choosing instead of opening the next app tapped
+const appsChoosing = new Map();
 W.apps = {
   needs: ['tick'],
   create(box, { o, page, w }) {
@@ -2384,6 +2387,10 @@ W.apps = {
     // or a preview has no saved place of its own to write to.
     const canEdit = !PREVIEW && !!w && !String(w.id).includes(':') && !!page?.id;
     let editing = false, saving = false;
+    const place = canEdit ? page.id + '/' + w.id : '';
+    const keepChoosing = () => { if (editing) appsChoosing.set(place, { pinned, at: Date.now() }); else appsChoosing.delete(place); };
+    const before = appsChoosing.get(place);
+    if (before && Date.now() - before.at < 15_000) { editing = true; pinned = before.pinned; }
     const confirm = o.confirm !== false; // first tap selects, a second tap within a few seconds opens
     let data = null, q = '', busy = null, armed = null, armTimer = 0, lastKey = '';
     const disarm = () => { clearTimeout(armTimer); if (armed) { armed = null; render(true); } };
@@ -2394,6 +2401,7 @@ W.apps = {
       editing = !editing;
       clearTimeout(armTimer); armed = null;
       if (!editing) pinned = names();
+      keepChoosing();
       render(true);
     });
     const head = h('div', 'w-title', h('span', 'ap-title', o.title || en('Apps'), h('span', 'ap-count')), favs);
@@ -2424,12 +2432,14 @@ W.apps = {
       // without a settings version from the computer, what is on screen may be an old copy: nothing is written over it
       if (cfgVersion == null) { toast(t('w.discord.favFailed'), 'err'); return; }
       saving = true;
+      keepChoosing();
       haptic(); render(true);
       try {
         const mark = configMark();
         const r = await api('/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(w.id) + '/app-favorite?id=' + encodeURIComponent(a.id)
           + '&on=' + !starred(a) + '&version=' + encodeURIComponent(cfgVersion), 'POST', 8000);
         o.pinned = r.pinned;
+        if (!editing) pinned = names(); // Done came before the answer
         // keep the panel's own copy of the settings in step, so the saved version doesn't rebuild the page (as Discord does)
         if (!configReadSince(mark)) {
           const saved = (cfg.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);

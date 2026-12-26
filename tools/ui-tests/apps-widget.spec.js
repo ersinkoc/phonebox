@@ -119,3 +119,41 @@ test('settings changed on the computer meanwhile are not written over by a star'
   await expect(page.getByText('The settings were changed on the computer, try again')).toBeVisible();
   expect(await savedPinned(page)).toBe('Mail');
 });
+
+// Holds the answer of a star back until window.__answer() is called; the save itself is done at once.
+const holdAnswer = (page) => page.evaluate(() => {
+  const real = window.fetch;
+  window.fetch = async (...a) => {
+    const r = await real(...a);
+    if (String(a[0]).includes('/app-favorite')) await new Promise((done) => { window.__answer = done; });
+    return r;
+  };
+});
+
+test('settings read again during a save do not end the choosing', async ({ page }) => {
+  const widget = await show(page, { confirm: false });
+  const before = await names(widget);
+  await widget.locator('.ap-favs').click();
+  await holdAnswer(page);
+  await widget.locator('.ap-tile[title="Music"]').click();
+  await expect.poll(() => page.evaluate(() => !!window.__answer)).toBe(true);
+  await page.evaluate(() => { window.__old = document.querySelector('[data-id="apps-page"] .w-apps'); });
+  await page.evaluate(async () => (await import(document.querySelector('script[type=module]').src)).loadConfig());
+  expect(await page.evaluate(() => window.__old.isConnected)).toBe(false); // the widget was drawn anew
+  await page.evaluate(() => window.__answer());
+  await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).toHaveClass(/\bon\b/);
+  expect(await names(widget)).toEqual(before);
+  await widget.locator('.ap-favs').click();
+  await expect.poll(async () => (await names(widget))[0]).toBe('Music');
+});
+
+test('Done before the answer still shows the new order', async ({ page }) => {
+  const widget = await show(page);
+  await widget.locator('.ap-favs').click();
+  await holdAnswer(page);
+  await widget.locator('.ap-tile[title="Music"]').click();
+  await expect.poll(() => page.evaluate(() => !!window.__answer)).toBe(true);
+  await widget.locator('.ap-favs').click();
+  await page.evaluate(() => window.__answer());
+  await expect.poll(async () => (await names(widget))[0]).toBe('Music');
+});
