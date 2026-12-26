@@ -196,7 +196,7 @@ public sealed class SonosTests
     [InlineData("pet", """{"reactMusic":false}""", true, false)]
     [InlineData("clock", "{}", true, false)]
     [InlineData("media", "{}", false, false)]
-    [InlineData("stack", """{"items":[{"id":"a","type":"media","enabled":true}]}""", true, true)]
+    [InlineData("stack", """{"widgets":[{"id":"a","type":"media","enabled":true}]}""", true, true)]
     public void OnlyAPageWithAWidgetThatShowsTheMediaHasTheSpeakerRead(string type, string options, bool enabled, bool read)
     {
         using var f = new Fixture();
@@ -235,7 +235,7 @@ public sealed class SonosTests
         f.Override = _ => throw new HttpRequestException("refused");
         Assert.Equal("unreachable", (await f.Monitor.Test(new() { Host = Host }, default)).ErrorKind);
         Assert.Equal("config", (await f.Monitor.Test(new() { Host = "203.0.113.5" }, default)).ErrorKind);
-        using var outside = new SonosMonitor(f.Config, NullLogger<SonosMonitor>.Instance, KlipperMonitor.NewClient((_, _) => Task.FromResult(new[] { IPAddress.Parse("203.0.113.5") })));
+        using var outside = new SonosMonitor(f.Config, NullLogger<SonosMonitor>.Instance, KlipperMonitor.NewClient((_, _) => Task.FromResult(new[] { IPAddress.Parse("203.0.113.5") })), (_, _) => Task.FromResult<IPAddress[]>([]));
         Assert.Equal("config", (await outside.Test(new() { Host = "sonos.example.test" }, default)).ErrorKind);
     }
 
