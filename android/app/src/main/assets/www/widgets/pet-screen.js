@@ -196,8 +196,9 @@ export function screenPet(box, { o, page, w, opts, rawSignals }) {
   box.dataset.still = still() ? '1' : '0';
 
   const put = writer();
-  // something quick goes on: a blink, a bounce, a finger on it, a quirk, singing, or one face turning into another
-  const lively = () => blink > 0 || nextBlink < 0.05 || bounce > 0 || quirk !== null || cur.sing > 0.01 || Date.now() < gazeUntil
+  // something quick goes on: a blink, a bounce, a finger on it, a quirk, or one face turning into another. Not singing:
+  // the loudness it follows comes no more often than the calm rate draws
+  const lively = () => blink > 0 || nextBlink < 0.05 || bounce > 0 || quirk !== null || Date.now() < gazeUntil
     || easing(cur, face(mood));
 
   const draw = (t, dt) => {
