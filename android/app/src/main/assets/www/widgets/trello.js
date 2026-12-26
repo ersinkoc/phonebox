@@ -29,6 +29,11 @@ export function listedBoards(text) {
 /** Which group a card goes in, on the panel's clock: overdue, today, soon (the next 7 days), later or none (no due date). */
 export function dueGroup(card, now = clockNow()) {
   if (card.due == null) return 'none';
+  if (card.date) { // a day without a time: compared as a day, whatever the clocks do in between
+    const today = wallTime(now); today.setHours(12, 0, 0, 0);
+    const days = Math.round((new Date(card.date + 'T12:00').getTime() - today.getTime()) / 86_400_000);
+    return days < 0 && !card.done ? 'overdue' : days <= 0 ? 'today' : days <= 6 ? 'soon' : 'later';
+  }
   const due = wallTime(card.due).getTime(), end = wallTime(now); end.setHours(24, 0, 0, 0);
   if (card.due < now && !card.done) return 'overdue';
   if (due < end.getTime()) return 'today';
@@ -127,9 +132,8 @@ W.trello = {
       // the agent names what is wrong, the panel says it in its own language
       if (jira) s = { ...s, cards: (s.issues || []).map(issueCard), error: s.errorKind ? t('w.jira.' + (['setup', 'refused'].includes(s.errorKind) ? s.errorKind : 'failed')) : null };
       if (!s.connected && !(s.cards || []).length) { empty(s.error || t('w.loading')); return; }
-      // A To Do or Jira due date has no time. Keep it in today's group until the end of the day the panel shows
-      // (the computer's with "Use the computer's time zone", which wallShift is the difference to).
-      const shown = todo || jira ? s.cards.map(c => ({ ...c, due: c.date ? new Date(c.date + 'T23:59:59.999').getTime() - wallShift() * 60_000 : null }))
+      // a To Do or Jira due date has no time: dueGroup compares its day with the one the panel shows
+      const shown = todo || jira ? s.cards.map(c => ({ ...c, due: c.date ? new Date(c.date + 'T12:00').getTime() : null }))
         : shownCards(s.cards, o, listed);
       const overdue = shown.filter((c) => dueGroup(c) === 'overdue').length;
       sub.textContent = overdue ? t('w.trello.overdue', { n: overdue }) : shown.length ? String(shown.length) : '';
