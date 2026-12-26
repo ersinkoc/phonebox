@@ -44,7 +44,7 @@ export async function deckCommand(kind, values = {}) {
   return result;
 }
 // the Plex page-gate messages are translated on every path, also when a deck control (a playlist) is refused
-const fail = error => toast(plexText(error?.message) || tp('The computer did not answer'), 'err');
+const fail = error => toast(streamerBotText(plexText(error?.message)) || tp('The computer did not answer'), 'err');
 // `locked` says whether the button must stay disabled once its request has settled (read then, not when it was pressed)
 const button = (label, click, name = label, locked = () => false) => {
   const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', name);
@@ -584,11 +584,11 @@ function mediaView(box, options, mode, heading) {
 }
 
 const groups = {
-  'app-dock': ['app', 'shortcut'], hotkeys: ['keys'], 'macro-pad': ['macro'], 'window-layouts': ['window-layout'],
+  'app-dock': ['app', 'shortcut'], hotkeys: ['keys'], 'macro-pad': ['macro', 'streamerbot'], 'window-layouts': ['window-layout'],
   'project-launcher': ['project', 'app'], snippets: ['snippet', 'text'], presentation: ['presentation'],
   'display-profiles': ['display-profile'], 'focus-profile': ['focus', 'macro'],
   'meeting-controls': ['meeting'], 'discord-controls': ['discord'], 'meeting-profile': ['meeting', 'macro'],
-  'task-runner': ['task'], 'dev-servers': ['server'], services: ['service'], 'workflow-runner': ['workflow'], 'script-pad': ['task', 'shortcut'],
+  'task-runner': ['task'], 'dev-servers': ['server'], services: ['service'], 'workflow-runner': ['workflow'], 'script-pad': ['task', 'shortcut', 'streamerbot'],
   soundboard: ['sound'], radio: ['radio'], playlists: ['playlist'], 'plex-playlists': ['plex-playlist'], 'audio-routing': ['audio-route'],
   'external-mixer': ['mixer', 'mixer-mute'], 'midi-pad': ['midi'], 'osc-pad': ['osc'],
 };
@@ -1589,6 +1589,7 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
 });
 // Agent error text for the Plex widgets: the two page-gate messages are translated; any other text is shown as the agent sent it.
 const plexText = text => text === 'Add a Plex widget to an enabled page' ? tp('Add a Plex widget to an enabled page') : text === 'Add a Plex playlists widget to an enabled page' ? tp('Add a Plex playlists widget to an enabled page') : text;
+const streamerBotText = text => text === 'Streamer.bot does not answer. Is its HTTP server on?' ? tp('Streamer.bot does not answer. Is its HTTP server on?') : text === 'Choose a Streamer.bot action in the computer’s Control Deck settings' ? tp('Choose a Streamer.bot action in the computer’s Control Deck settings') : text;
 // Plex music (Caldera Amp): the same queue as above without covers. The agent passes on only an id, a name and an artist.
 integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send,o)=>{
   const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);
