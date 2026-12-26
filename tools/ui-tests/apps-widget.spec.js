@@ -179,3 +179,24 @@ test('a phone turned during a save goes on choosing, waits for the save and show
   await expect(mail.locator('.ap-star')).toHaveClass(/\bon\b/);
   expect(await savedPinned(page)).toBe('Music, Mail');
 });
+
+test('a late answer does not bring back a star taken away on another phone', async ({ page }) => {
+  const widget = await show(page);
+  await widget.locator('.ap-favs').click();
+  await holdAnswer(page);
+  await widget.locator('.ap-tile[title="Music"]').click();
+  await expect.poll(() => page.evaluate(() => !!window.__answer)).toBe(true);
+  await page.evaluate(async () => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config')); // the other phone: Music off, Mail on
+    c.pages[0].widgets[0].options.pinned = 'Mail';
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+    localStorage.setItem('pb-demo-version', JSON.stringify(JSON.parse(localStorage.getItem('pb-demo-version') || '1') + 1));
+    await (await import(document.querySelector('script[type=module]').src)).loadConfig();
+    window.__answer();
+  });
+  await expect(widget.locator('.ap-tile[title="Mail"]')).toBeEnabled(); // the save is settled
+  await expect(widget.locator('.ap-tile[title="Mail"] .ap-star')).toHaveClass(/\bon\b/);
+  await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).not.toHaveClass(/\bon\b/);
+  await widget.locator('.ap-favs').click();
+  expect((await names(widget))[0]).toBe('Mail');
+});
