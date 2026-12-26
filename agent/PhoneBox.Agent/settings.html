@@ -5941,7 +5941,10 @@ async function importPages() {
   const pages = Array.isArray(data) ? data : Array.isArray(data.pages) ? data.pages : data.widgets ? [data] : null;
   if (!pages?.length || !pages.every((x) => x && typeof x === 'object' && Array.isArray(x.widgets))) { toast(t('s.js.noPagesInFile'), true); return; }
   const known = new Set(catalog.widgets.map((w) => w.type));
-  const clean = fitPages(pages.map((x) => ({ ...JSON.parse(JSON.stringify(x)), id: '', widgets: x.widgets.filter((w) => known.has(w.type)).map((w) => ({ ...w, id: '' })) })));
+  // The agent reads these names in any capitals and lets the last one win; the checks below read only the exact ones.
+  const read = ['type', 'options', 'widgets', 'template'];
+  const exact = (x) => Object.fromEntries(Object.entries(x).filter(([k]) => read.includes(k) || !read.some((n) => k.toLowerCase() === n || k.toUpperCase() === n.toUpperCase())));
+  const clean = fitPages(pages.map((x) => ({ ...exact(JSON.parse(JSON.stringify(x))), id: '', widgets: x.widgets.filter((w) => known.has(w?.type)).map((w) => ({ ...exact(w), id: '' })) })));
   const dropped = pages.reduce((n, x) => n + x.widgets.length, 0) - clean.reduce((n, x) => n + x.widgets.length, 0);
   // Command widgets run their command on this computer once saved, and custom HTML can run shortcuts: a file from
   // someone else must not bring those in unseen. Show them and keep them only with an explicit yes.
