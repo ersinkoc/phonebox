@@ -170,18 +170,20 @@ public sealed class LightsTests
         Assert.Equal("notLight", (await f.Monitor.Test(new() { Host = "192.168.1.30" }, default)).ErrorKind);
     }
 
-    [Fact]
-    public async Task TheRealClientStopsAnAnswerThatIsTooLarge()
+    [Theory]
+    [InlineData(-1024, true)]
+    [InlineData(1, false)] // the same answer, only longer than the limit
+    public async Task TheRealClientStopsAnAnswerThatIsTooLarge(int past, bool ok)
     {
         using var server = TestPorts.Listen();
         var serve = Task.Run(async () =>
         {
             var ctx = await server.GetContextAsync();
-            try { await ctx.Response.OutputStream.WriteAsync(new byte[LightsMonitor.MaxAnswer * 2]); ctx.Response.Close(); } catch { } // the client hangs up
+            try { await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(Info.PadRight(LightsMonitor.MaxAnswer + past))); ctx.Response.Close(); } catch { } // the client hangs up
         });
         var f = new Fixture();
         var real = new LightsMonitor(f.Config, NullLogger<LightsMonitor>.Instance);
-        Assert.False((await real.Test(new() { Host = "127.0.0.1", Port = new Uri(server.Prefixes.Single()).Port }, default)).Ok);
+        Assert.Equal(ok, (await real.Test(new() { Host = "127.0.0.1", Port = new Uri(server.Prefixes.Single()).Port }, default)).Ok);
         await serve.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
