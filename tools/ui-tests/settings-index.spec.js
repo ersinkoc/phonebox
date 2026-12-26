@@ -67,6 +67,97 @@ test('the filter narrows the index and keeps the open setting open', async ({ pa
   await expect(generalCards(page)).toHaveCount(await cardCount(page));
 });
 
+test('the filter finds a closed card by its translated label and opens that card', async ({ page }) => {
+  await page.goto('/settings/#s/connections/mqtt');
+  await settled(page);
+  const filter = page.locator('#idxFilter');
+  const display = page.locator('#nav a[data-slug="display"]');
+  await filter.fill('THEM');
+  await expect(display.locator('.idx-match')).toHaveText('Theme');
+  await expect(card(page, 'mqtt')).toBeVisible();
+  await filter.fill('heme');
+  await expect(display).toBeHidden(); // no mid-word hit from the previous subtitle
+  await filter.fill('theme');
+  await page.locator('#langSel').selectOption('es');
+  await expect(display).toBeHidden();
+  await filter.fill('tema');
+  await expect(display.locator('.idx-match')).toHaveText('Tema');
+  await display.click();
+  await expect(page.locator('#general [data-bind="display.theme"]')).toBeVisible();
+  await filter.press('Escape');
+  await expect(display.locator('.idx-match')).toBeEmpty();
+});
+
+test('titles precede label matches within and across areas, and clearing restores the list', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  const filter = page.locator('#idxFilter');
+  const order = () => generalCards(page).evaluateAll((links) => links.map((a) => a.dataset.slug));
+  const original = await order();
+  const results = page.locator('#idxList a:visible');
+  await filter.fill('control');
+  await expect(results.first().locator('.nm')).toHaveText('Control Deck');
+  await expect(page.locator('#nav a[data-slug="appearance"] .idx-match')).toContainText('Control icon');
+  await filter.fill('phone');
+  const phones = page.locator('#nav a[data-slug="phones"]');
+  await expect(phones).toBeVisible();
+  const hits = await results.evaluateAll((links) => links.map((a) => a.querySelector('.idx-match')?.textContent ? 'label' : a.dataset.slug));
+  expect(hits.indexOf('label')).toBeGreaterThan(hits.indexOf('phones'));
+  await filter.fill('');
+  expect(await order()).toEqual(original);
+});
+
+test('the filter follows a redrawn heading and its visibility without another keystroke', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  const control = page.locator('#nav a[data-slug="control"]');
+  const heading = page.locator('#controlSettings h4').filter({ hasText: 'Control bindings' });
+  await page.locator('#idxFilter').fill('bindings');
+  await expect(control.locator('.idx-match')).toHaveText('Control bindings');
+  await heading.evaluate((el) => { el.hidden = true; });
+  await expect(control).toBeHidden();
+  await heading.evaluate((el) => { el.hidden = false; });
+  await expect(control).toBeVisible();
+  await heading.evaluate((el) => el.replaceWith(Object.assign(document.createElement('h4'), { textContent: 'New actions' })));
+  await expect(control).toBeHidden();
+  await page.locator('#idxFilter').fill('new act');
+  await expect(control.locator('.idx-match')).toHaveText('New actions');
+});
+
+test('the filter ignores private rows, field values, placeholders, options and live readouts', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  await page.evaluate(() => {
+    for (const id of ['netAdapters', 'mediaAppsList', 'rotationPages', 'githubHosts', 'cdOutputs']) {
+      const row = document.createElement('label');
+      row.append(document.createElement('input'), 'PrivateName-' + id);
+      document.getElementById(id).append(row);
+    }
+    const field = document.getElementById('lyricsFolder');
+    field.value = 'PrivateName-path';
+    field.placeholder = 'PrivateName-placeholder';
+    document.getElementById('nbv').textContent = 'PrivateName-readout';
+    document.querySelector('[data-bind="display.theme"]').add(new Option('PrivateName-option'));
+    buildIndex();
+  });
+  const filter = page.locator('#idxFilter');
+  await filter.fill('PrivateName');
+  await expect(page.locator('#idxEmpty')).toBeVisible();
+  await filter.fill('brightness');
+  await expect(page.locator('#nav a[data-slug="night"] .idx-match')).toHaveText('Night brightness:');
+});
+
+test('platform-specific cards and fields only match where they are offered', async ({ page }) => {
+  const filter = page.locator('#idxFilter');
+  for (const os of ['windows', 'linux']) {
+    await openOn(page, os, '#s/layout');
+    await filter.fill('trusted artwork');
+    await expect(page.locator('#nav a[data-slug="mediaArtwork"]')).toBeVisible({ visible: os === 'linux' });
+    await filter.fill('start muted');
+    await expect(page.locator('#nav a[data-slug="phoneMic"]')).toBeVisible({ visible: os === 'windows' });
+  }
+});
+
 test('a filter with no match says so and keeps a way back', async ({ page }) => {
   await page.goto('/settings/#s/device/display');
   await page.locator('#idxFilter').fill('zzzz');

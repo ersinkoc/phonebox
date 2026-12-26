@@ -659,6 +659,10 @@ nav a.on::before { color: var(--accent); }
 .idx-group a .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st { flex: none; font-size: 11px; color: var(--muted); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st.warn { color: var(--warn); }
+.idx-caption { flex: 1; min-width: 0; }
+.idx-caption .nm, .idx-match { display: block; }
+.idx-match { margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.idx-match:empty { display: none; }
 .idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden] { display: none; }
 /* focus mode hides through a class, never the hidden attribute: loadInfo() already uses that attribute per system */
 .card.solo-off { display: none; }
@@ -12616,8 +12620,64 @@ function currentRoute() {
   return { legacy: '', area, slug: asked ? parts[2] : (area === 'layout' ? '' : (first?.dataset.slug || '')) };
 }
 
+// These lists use labels for the user's own devices, accounts, apps and pages, not setting names.
+const indexPrivateLists = '#netAdapters, #mediaAppsList, #rotationPages, .phone-pages, #githubHosts, #cdOutputs';
+// Switches draw the translated caption beside the slider.
+const indexLabelSelector = 'label:not(.switch), label.switch + span[data-i18n], h1, h2, h3, h4, h5, h6';
+const indexLabels = new Map();
+let labelObserver;
+
+function cardLabels(card) {
+  const title = card.querySelector('h3');
+  const labels = new Set();
+  // Routing can hide the whole card with solo-off. Check only the content inside it.
+  const visible = (el) => {
+    for (; el && el !== card; el = el.parentElement) {
+      if (el.hidden || el.matches('details:not([open]), [aria-hidden="true"]')) return false;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+    }
+    return true;
+  };
+  for (const el of card.querySelectorAll(indexLabelSelector)) {
+    if (el === title || el.closest(indexPrivateLists) || !visible(el)) continue;
+    // Read only the caption. A label can wrap a form control, output or live brightness value.
+    const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE
+      || (n.matches?.('span:not(.hint):not(#nbv)') && !n.childElementCount && visible(n)))
+      .map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    if (text) labels.add(text);
+  }
+  return [...labels].map((text) => ({ text, lower: text.toLowerCase() }));
+}
+
+// A renderer can replace fields or reveal a platform-specific option after buildIndex.
+// Revisit only the affected cards, once per batch, never while typing in the filter.
+function observeIndexLabels() {
+  const containsLabel = (node) => node.matches?.(indexLabelSelector) || node.querySelector?.(indexLabelSelector);
+  const observer = new MutationObserver((changes) => {
+    const cards = new Set();
+    for (const change of changes) {
+      const el = change.type === 'characterData' ? change.target.parentElement : change.target;
+      const card = el?.closest('.card');
+      if (!card || cards.has(card) || el.closest(indexPrivateLists)) continue;
+      if (change.type === 'attributes' && el === card) continue; // opening another card
+      const affected = change.type === 'attributes' ? containsLabel(el)
+        : [...change.addedNodes, ...change.removedNodes].some(containsLabel);
+      if (affected || el.closest(indexLabelSelector)) cards.add(card);
+    }
+    for (const card of cards) indexLabels.set(card.dataset.slug, cardLabels(card));
+    if (cards.size && $('idxFilter').value) filterIndex($('idxFilter').value);
+  });
+  observer.observe($('general'), { subtree: true, childList: true, characterData: true,
+    attributeFilter: ['hidden', 'style', 'class', 'open', 'aria-hidden'] });
+  return observer;
+}
+
+const indexAreas = [];
 function indexRow(href, slug, title) {
-  const a = h('a', { href }, h('span', { class: 'nm' }, title), h('span', { class: 'st' }));
+  const name = h('span', { class: 'nm' }, title);
+  const caption = slug ? h('span', { class: 'idx-caption' }, name, h('small', { class: 'idx-match' })) : name;
+  const a = h('a', { href }, caption, h('span', { class: 'st' }));
   if (slug) a.dataset.slug = slug; else a.dataset.section = href.slice(1);
   return a;
 }
@@ -12642,13 +12702,18 @@ function indexGroup(id, title, more = false) {
 function buildIndex({ keepView = false } = {}) {
   const host = $('idxList');
   if (!host) return;
-  const query = $('idxFilter')?.value || '';
   const nav = $('nav');
   const focusedIndex = host.contains(document.activeElement) ? document.activeElement : null;
   const focusedHref = focusedIndex?.getAttribute('href');
   const focusedId = focusedIndex?.id;
   const navTop = nav ? nav.scrollTop : 0;
-  for (const card of generalCards()) card.dataset.slug = slugOf(card);
+  labelObserver.takeRecords(); // the full rebuild below already sees pending changes
+  indexLabels.clear();
+  indexAreas.length = 0;
+  for (const card of generalCards()) {
+    card.dataset.slug = slugOf(card);
+    indexLabels.set(card.dataset.slug, cardLabels(card));
+  }
   host.textContent = '';
   for (const area of AREAS) {
     const { group, items } = indexGroup(area.id, t(area.key));
@@ -12669,8 +12734,17 @@ function buildIndex({ keepView = false } = {}) {
   const { group: rest, items } = indexGroup('more', t('s.idx.more'), true);
   for (const id of LEGACY_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
   host.append(rest);
+  for (const group of host.children) {
+    const items = group.lastElementChild;
+    const heading = h('button', { class: 'idx-title', disabled: true, 'aria-expanded': 'true' }, group.firstElementChild.textContent);
+    const overflow = h('div', { class: 'idx-group', 'data-area': group.dataset.area }, heading, h('div', { class: 'idx-links' }));
+    const rows = [...items.children].map((link) => ({
+      link, title: link.querySelector('.nm').textContent.toLowerCase(),
+      status: link.querySelector('.st'), hint: link.querySelector('.idx-match'),
+    }));
+    indexAreas.push({ group, items, rows, overflow });
+  }
   refreshIndexStatus();
-  filterIndex(query);
   markIndex({ reveal: !keepView });
   if (keepView) {
     if (nav) nav.scrollTop = navTop;
@@ -12726,34 +12800,57 @@ function revealIndexRow(row) {
   else if (bottom + pad > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + pad - nav.clientHeight;
 }
 
+// Keep the same links (and keyboard order) when label-only hits move below all title hits.
+function showIndexRows(items, rows) {
+  rows.forEach((row, i) => {
+    if (items.children[i] !== row) items.insertBefore(row, items.children[i] || null);
+  });
+}
+
 function filterIndex(query) {
   const needle = (query || '').trim().toLowerCase();
-  let shown = 0;
-  document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
-    let visible = 0;
+  const wordStart = (text) => text.startsWith(needle) || text.includes(' ' + needle);
+  const main = [], extra = [];
+  let laterDirect = false;
+  for (const { group, items, rows, overflow } of [...indexAreas].reverse()) {
     const toggle = group.firstElementChild;
-    // an area's name matches only from the start of one of its words, so "on" doesn't list every Connections row
-    const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
-    group.querySelectorAll('a').forEach((a) => {
-      // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle)
-        || (a.dataset.keywords || '').includes(needle));
-      a.hidden = !hit;
-      if (hit) visible++;
-    });
-    group.hidden = visible === 0;
+    const matchesGroup = !needle || wordStart(toggle.textContent.toLowerCase().replace(/\s+/g, ' '));
+    const primary = [], secondary = [];
+    for (const { link, title, status, hint } of rows) {
+      const available = !link.classList.contains('idx-off');
+      const direct = matchesGroup || title.includes(needle) || status.textContent.toLowerCase().includes(needle)
+        || (link.dataset.keywords || '').includes(needle);
+      const label = available && !direct && indexLabels.get(link.dataset.slug)?.find((l) => wordStart(l.lower));
+      if (hint && hint.textContent !== (label?.text || '')) hint.textContent = label?.text || '';
+      link.hidden = !available || !(direct || label);
+      (label ? secondary : primary).push(link);
+    }
+    const directHit = primary.some((a) => !a.hidden);
+    // Split a mixed area only if another area's direct matches still have to come first.
+    if (directHit && secondary.length && laterDirect) {
+      showIndexRows(overflow.lastElementChild, secondary);
+      extra.unshift(overflow);
+    } else {
+      overflow.remove();
+      primary.push(...secondary);
+    }
+    showIndexRows(items, primary);
+    group.hidden = !directHit && !secondary.length;
+    (directHit || group.hidden ? main : extra).unshift(group);
+    if (directHit) laterDirect = true;
     const expanded = !!needle || group.dataset.area === revealedIndexGroup || !collapsedIndexGroups.has(group.dataset.area);
     // Keep matches open during search and preserve the manual state for when the filter clears.
     toggle.setAttribute('aria-expanded', String(expanded));
     toggle.disabled = !!needle;
-    group.querySelector('.idx-links').hidden = !expanded;
-    shown += visible;
-  });
+    items.hidden = !expanded;
+  }
+  showIndexRows($('idxList'), [...main, ...extra]);
   const empty = $('idxEmpty');
-  if (empty) empty.hidden = shown > 0 || !needle;
+  if (empty) empty.hidden = !needle || laterDirect || extra.length > 0;
 }
 
 function bindIndex() {
+  labelObserver = observeIndexLabels();
   // a link to a section is handled here: the browser's own jump runs before the section is shown and can stop short under
   // the header. The hash is still set, so Back and Forward keep working through hashchange.
   $('nav')?.addEventListener('click', (e) => {
