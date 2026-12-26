@@ -22,10 +22,10 @@ public sealed class LightsTests
         public Func<HttpRequestMessage, HttpResponseMessage>? Override;
         public string Lights = KeyLight;
 
-        public Fixture(bool enabled = true, bool control = true, string light = "", bool page = true)
+        public Fixture(bool enabled = true, bool control = true, string light = "", bool page = true, bool cached = false)
         {
             Write(enabled, control, light, page);
-            Config = new ConfigStore(_file);
+            Config = new ConfigStore(_file, cached ? TimeSpan.FromHours(1) : TimeSpan.Zero);
             Monitor = new(Config, NullLogger<LightsMonitor>.Instance, new HttpClient(this, false)) { PollEvery = TimeSpan.Zero };
         }
 
@@ -144,7 +144,7 @@ public sealed class LightsTests
     [InlineData(true, true, "192.168.1.99")]
     public async Task AChangeThatWaitedIsNotSentOnceSettingsTookItAway(bool enabled, bool control, string host)
     {
-        var f = new Fixture();
+        var f = new Fixture(cached: true); // the file is edited by hand: nothing tells the store
         using var hold = new ManualResetEventSlim();
         f.Override = r => { hold.Wait(TimeSpan.FromSeconds(2)); return Json(KeyLight); };
         var first = Task.Run(() => f.Set("left", on: true)); // holds the light's turn
