@@ -239,6 +239,18 @@ public sealed class BrowserPanelTests : IAsyncLifetime
     }
 
     [Fact]
+    public void TheSessionCheckSaysWhetherTheBrowserIsViewOnly()
+    {
+        var sessions = new BrowserSessions();
+        var wall = sessions.Add("wall", 1, viewOnly: true).Key;
+        var desk = sessions.Add("desk", 2).Key;
+        string Json(string? cookie) => System.Text.Json.JsonSerializer.Serialize(BrowserPanel.SessionAnswer(sessions, cookie, 3));
+        Assert.Equal("{\"ok\":true,\"viewOnly\":true}", Json(wall));
+        Assert.Equal("{\"ok\":true,\"viewOnly\":false}", Json(desk));
+        Assert.Equal("{\"ok\":true,\"viewOnly\":false}", Json(null)); // the local port has no cookie
+    }
+
+    [Fact]
     public void ACodeKeepsItsAccessOnlyUntilTheNextOne()
     {
         var codes = PairingCodes.ForBrowsers();

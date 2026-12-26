@@ -589,7 +589,8 @@ app.MapPost(BrowserPanel.ClaimPath, (HttpRequest req, HttpResponse res, ConfigSt
     BrowserPanel.ClaimAsync(req, res, cfg, browserCodes, browserSessions, activeLanPort, app.Logger));
 // The panel asks this first: 401 (from the gate) shows its pairing screen. On the local port (the live preview) it is
 // simply there.
-app.MapGet(BrowserPanel.SessionPath, () => Results.Json(new { ok = true }));
+app.MapGet(BrowserPanel.SessionPath, (HttpRequest req) =>
+    Results.Json(BrowserPanel.SessionAnswer(browserSessions, req.Cookies[BrowserPanel.CookieName], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())));
 
 app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
 {
