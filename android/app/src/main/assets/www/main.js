@@ -3645,6 +3645,24 @@ function updateWidgets(next, viewport, designed, theme) {
   return true;
 }
 
+// A start shows one page, but the browser works out the style and layout of all of them before the first picture, which
+// took a quarter of the start with a dozen pages. So a new layout leaves the pages further off out of it (.later, style.css)
+// until the panel stands, then takes them in one by one; one that is opened or becomes a neighbour comes in at once.
+let laterTimer = 0;
+const takeIn = (pi) => grids[pi]?.parentElement?.classList.remove('later');
+function takeInNear(pi) {
+  for (const i of [pi - 1, pi, pi + 1]) takeIn(pi < mainCount ? (i + mainCount) % mainCount : i); // around the ends too: a ring
+}
+function takeInLater() {
+  clearTimeout(laterTimer);
+  laterTimer = setTimeout(function next() {
+    const sec = pager.querySelector('.page.later');
+    if (!sec) return;
+    sec.classList.remove('later');
+    laterTimer = setTimeout(next, 250);
+  }, 1500);
+}
+
 export function buildLayout() {
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
@@ -3710,7 +3728,7 @@ export function buildLayout() {
       mounted.push(m);
     }
     grids.push(grid);
-    const sec = h('section', 'page' + (pi >= mainCount ? ' sub-page' : ''), grid);
+    const sec = h('section', 'page later' + (pi >= mainCount ? ' sub-page' : ''), grid);
     // a page with a glass widget draws the glass mesh behind it (appearance.css); the other pages keep their background
     sec.classList.toggle('has-glass', glass);
     // a page's own picture (photo background "A picture for this page"): drawn once, dimmed, over the wallpaper.
@@ -3752,7 +3770,9 @@ export function buildLayout() {
   paintNoteAlerts();
   applyCustomFont(); // the widgets drawn now decide whether the custom font is needed
   curPage = -1;
+  takeInNear(idx);
   goPage(idx, true);
+  takeInLater();
   requestAnimationFrame(() => setActive(true));
   cardEditRebuilt();
 }
@@ -3786,6 +3806,7 @@ export function emit(kind, alarmsOnly = false) {
 
 export function setActive(all = false) {
   const act = activeSet();
+  for (const pi of act) takeIn(pi);
   for (const m of mounted) {
     if ((m.dirty || all) && (act.has(m.pi) || pinned(m))) {
       m.dirty = false;
