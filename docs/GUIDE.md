@@ -947,7 +947,8 @@ section.
   you added last come first under **Recently used** (kept in this browser). Click a widget to add it in the first free
   spot, or drag it onto the canvas to place it on the cell you drop it on (it moves in at an edge, shrinks toward its
   minimum size when it has to, and is refused on a taken cell). `/` jumps to the search; the arrow keys move over the list.
-  Drop a widget onto another of the same size to swap their positions.
+  Drop a widget onto another of the same size to swap their positions. Two of different sizes change places too when they
+  stand in one row with the same height, or in one column with the same width.
   The canvas comes first: above it a single row holds the page's icon, name, **Shown** and **Home page**, and **Page settings**
   opens the rest (move the page, **Replace with template**, duplicate, export, **Clear**, delete, **Back home after**, the
   photo background and the page appearance). Below the canvas the inspector and the widget list sit side by side, the list
@@ -1010,7 +1011,7 @@ section.
   whenever the room is dark (light sensor), when the computer is unreachable, and a hand near the phone to wake it; theme and accent colour, the album art tint (*Off*, *Subtle*, *Vivid* or *Immersive*, see [Appearance](APPEARANCE.md#album-art-tint); a page can have its own in **Page appearance**), orientation (landscape, portrait or follow the phone; how a page looks upright is set in **Pages**), clock seconds,
   vibration, including the **Completion vibration pattern** and **Completion vibration strength** in Display.
   Android phones can play the selected pattern at their normal strength, with adjustable strength on compatible models.
-  Display also controls the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), whether a tap on it brings the session's window (its terminal or editor) to the front on a Windows computer (off by default; not for Codex, whose sessions don't tell their process, nor inside WSL), volume-key paging and brightness that follows the room (light sensor); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
+  Display also controls the message when a session finishes and how long it stays (3 to 30 seconds, or until tapped), whether a tap on it brings the session's window (its terminal or editor) to the front on a Windows computer or a Mac (off by default; on a Mac it needs the Accessibility permission for PhoneBoxAgent, macOS asks once whether it may control System Events, and a window on another desktop (Space) or in full screen is not seen: another window of the app comes up instead, or, with none, the tap says the window was not found; not for Codex, whose sessions don't tell their process, nor inside WSL or tmux), volume-key paging and brightness that follows the room (light sensor); [OLED burn-in protection](#appearance); [page switching](#rules) (home page, countdown, back home after);
   kiosk options (screen pinning, the panel as the phone's home screen so it starts after a reboot, open an app's call screen
   when it rings over the panel (internet calls such as Telegram or WhatsApp; needs Notification access on the phone), keep the phone
   awake on the charger (or let it sleep when the computer is gone: [power standby](#power-standby)), open the
@@ -1257,6 +1258,11 @@ Mute is the built-in key (`builtin:mute`), and a web address as the command open
 `builtin:notify-sound` is a key for **Sound when a notification arrives**, on every system: it is lit while the sound is
 on and a tap switches it; with `on` or `off` as its arguments it only sets it. A rule can run it like any other key; it does so
 once, also with *while active*, and leaves the setting as it is afterwards.
+
+`builtin:phone-mic-power` (Windows) does the same for the **phone mic**: a tap starts or stops recording, `on` and `off` set
+it. Off really ends the recording on the phone, so Android's microphone sign goes away, which `builtin:phone-mic` (mute)
+doesn't do. Add such a key to an **audio profile's actions** to switch the phone mic together with the outputs. The mic has
+to be set up once in Settings first.
 
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
@@ -1951,6 +1957,13 @@ Every rule can also be limited to **some days** and **some hours**, act only whe
 **hold** for N seconds after its condition ends (it stays active, so a page or a pushed value stays too; without a hold a
 rule ends 4 s after its condition), **rest** for a while before acting again, and has a **priority** and its own
 **countdown** for page switches.
+
+**Night screen, and the phone's screen off.** *Show the night screen* lasts as long as the rule holds, for example while you
+are away from the keyboard for 5 minutes. **Also turn the phone's screen off** (off by default) sends the phone chosen in
+**Phone to use** to sleep too, over USB only: over Wi-Fi a sleeping phone may drop its connection, so there it keeps the night
+screen. When the rule ends, PhoneBox wakes the phone with the panel in front, but only if it put the phone to sleep itself
+and it is still asleep; a PIN, pattern or password still asks. While the computer is locked and the phone
+follows its lock, it is woken after the unlock.
 
 <a id="a-website-in-front"></a>**A website in front.** Write the address as the browser shows it. `example.com` also covers its subdomains, one word such
 as `github` matches that part of the address's host, and `github.com/pulls` only the pages below it. Another port is another site:

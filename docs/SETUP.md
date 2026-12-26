@@ -642,7 +642,8 @@ saver); `adb logcat -b crash` tells which it is.
 
 <details><summary><b>I want the volume keys to change the phone's volume.</b></summary>
 
-Turn off **Settings › General › Display › The phone's volume keys switch pages**.
+Turn off **Settings › General › Display › The phone's volume keys switch pages**. If they turn the pages the wrong way round
+on your device, such as a smart display with its keys on the right, turn on **Reverse the volume keys** below it instead.
 </details>
 
 <details><summary><b>The update was not installed on the phone.</b></summary>

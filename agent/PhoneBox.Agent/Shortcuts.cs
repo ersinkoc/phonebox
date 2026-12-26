@@ -11,7 +11,7 @@ namespace PhoneBox.Agent;
 public static class Shortcuts
 {
     /// <summary>Keys that read their on / off state from the computer: always on / off keys, with no state key or off action.</summary>
-    public static bool HasOwnState(string? cmd) => cmd is "builtin:mute" or "builtin:screens" or PhoneDevices.MicCmd or NotifySoundCmd;
+    public static bool HasOwnState(string? cmd) => cmd is "builtin:mute" or "builtin:screens" or PhoneDevices.MicCmd or PhoneDevices.MicPowerCmd or NotifySoundCmd;
 
     /// <summary>Switches Settings › Display › Sound when a notification arrives (#1835); the arguments on or off set it.</summary>
     public const string NotifySoundCmd = "builtin:notify-sound";
@@ -23,10 +23,13 @@ public static class Shortcuts
     internal static Func<bool>? NotifySoundOn { get; set; }
 
     /// <summary>
-    /// A key a rule may switch on for as long as it is active and off again after it. Not the notification sound
-    /// key: it changes a saved setting, which a rule must not leave at a guess of what it was before.
+    /// A key a rule may switch on for as long as it is active and off again after it. Not a key that changes a saved
+    /// setting, which a rule must not leave at a guess of what it was before.
     /// </summary>
-    internal static bool SwitchesBack(Shortcut sc) => sc.Cmd != NotifySoundCmd && (sc.Toggle || sc.Cmd == "builtin:mute");
+    internal static bool SwitchesBack(Shortcut sc) => !ChangesSetting(sc.Cmd) && (sc.Toggle || sc.Cmd == "builtin:mute");
+
+    /// <summary>The keys that change a saved setting: the notification sound and the phone mic's switch.</summary>
+    internal static bool ChangesSetting(string? cmd) => cmd is NotifySoundCmd or PhoneDevices.MicPowerCmd;
 
     private static (bool Known, bool? On) NotifySoundValue(string? args) => (args ?? "").Trim().ToLowerInvariant() switch
     {
@@ -118,6 +121,7 @@ public static class Shortcuts
         if (sc.Cmd == "builtin:mute" && sc.StateKey is null) return (audioNow is not null ? audioNow() : audio?.Snapshot())?.Muted;
         // the phone mic key is lit while the mic is live and not muted
         if (sc.Cmd == PhoneDevices.MicCmd && sc.StateKey is null) return PhoneDevices.MicOn;
+        if (sc.Cmd == PhoneDevices.MicPowerCmd && sc.StateKey is null) return PhoneDevices.MicPowerOn;
         if (sc.Cmd == NotifySoundCmd && sc.StateKey is null) return NotifySoundOn?.Invoke();
         // lit while the screens are on
         if (sc.Cmd == "builtin:screens" && sc.StateKey is null) return Screens.Supported ? !Screens.Off : null;
@@ -395,6 +399,7 @@ public static class Shortcuts
                     if (WakeOnLan.Wake(sc.Args) is { } wakeError) throw new InvalidOperationException(wakeError);
                     break;
                 case PhoneDevices.MicCmd:
+                case PhoneDevices.MicPowerCmd:
                     PhoneDevices.Run(sc.Cmd, sc.Args);
                     break;
                 case NotifySoundCmd:
