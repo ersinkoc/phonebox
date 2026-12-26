@@ -1,0 +1,213 @@
+using System.Net;
+using System.Security;
+using System.Text;
+using System.Text.Json;
+using System.Xml;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>Sonos in Now playing, against made-up answers in the shape of the speaker's UPnP AVTransport service.</summary>
+public sealed class SonosTests
+{
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    private const string Host = "192.168.1.40";
+
+    private static string Didl(string inner) =>
+        $"""<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="-1" parentID="-1" restricted="true">{inner}</item></DIDL-Lite>""";
+    private static readonly string Song = Didl("<upnp:albumArtURI>/getaa?s=1&amp;u=x-sonos-spotify%3atrack%3f1</upnp:albumArtURI><dc:title>Rock &amp; Roll</dc:title><dc:creator>The Band</dc:creator><upnp:album>Album</upnp:album>");
+
+    private sealed class Fixture : HttpMessageHandler
+    {
+        private static int _writes;
+        private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-sonos-").FullName;
+        public readonly ConfigStore Config;
+        public readonly SonosMonitor Monitor;
+        public readonly List<string> Calls = [];
+        public long Clock = 1_000_000;
+        public string State = "PLAYING", Metadata = Song, Uri = "x-sonos-spotify:track", Duration = "0:03:45", Station = "";
+        public Func<HttpRequestMessage, HttpResponseMessage?>? Override;
+
+        public Fixture()
+        {
+            Write();
+            Config = new ConfigStore(Path.Combine(_dir, "config.json"));
+            Monitor = new(Config, NullLogger<SonosMonitor>.Instance, new HttpClient(this, false), () => Clock);
+            Monitor.Want();
+        }
+
+        public void Write(bool enabled = true, string host = Host)
+        {
+            var path = Path.Combine(_dir, "config.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(new { sonos = new { enabled, host } }));
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(Interlocked.Increment(ref _writes)));
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var action = r.Headers.TryGetValues("SOAPACTION", out var a) ? a.Single().Trim('"').Split('#')[1] : null;
+            Calls.Add(action ?? r.RequestUri!.AbsoluteUri);
+            return Task.FromResult(Override?.Invoke(r) ?? action switch
+            {
+                null => new(HttpStatusCode.OK) { Content = new ByteArrayContent(Jpeg) },
+                "GetTransportInfo" => Soap(action, ("CurrentTransportState", State), ("CurrentTransportStatus", "OK"), ("CurrentSpeed", "1")),
+                "GetMediaInfo" => Soap(action, ("NrTracks", "1"), ("CurrentURIMetaData", Station)),
+                _ => Soap(action, ("Track", "1"), ("TrackDuration", Duration), ("TrackMetaData", Metadata), ("TrackURI", Uri), ("RelTime", "0:01:02"), ("AbsTime", "NOT_IMPLEMENTED")),
+            });
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) { Monitor.Dispose(); try { Directory.Delete(_dir, true); } catch (IOException) { } }
+        }
+    }
+
+    private static HttpResponseMessage Text(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, "text/xml") };
+    private static HttpResponseMessage Soap(string action, params (string Name, string Value)[] values) => Text(
+        $"""<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:{action}Response xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">{string.Concat(values.Select(v => $"<{v.Name}>{SecurityElement.Escape(v.Value)}</{v.Name}>"))}</u:{action}Response></s:Body></s:Envelope>""");
+
+    [Fact]
+    public async Task ASongIsShownWithItsPositionAndCover()
+    {
+        using var f = new Fixture();
+        Assert.Equal(SonosMonitor.PlayingPoll, await f.Monitor.ReadOnce(default));
+        var m = f.Monitor.Peek()!;
+        Assert.Equal(("Sonos", "Rock & Roll", "The Band", "Album", true, 225_000L), (m.App, m.Title, m.Artist, m.Album, m.Playing, m.DurMs));
+        Assert.InRange(m.PosMs, 62_000, 72_000);
+        Assert.True(m.ReadOnly);
+        Assert.False(m.NotMusic || m.CanSeek);
+        Assert.Equal(Jpeg, f.Monitor.Art(m.ArtId)!.Bytes);
+        Assert.Equal("image/jpeg", f.Monitor.Art(m.ArtId)!.Mime);
+        await f.Monitor.ReadOnce(default);
+        // only questions, and the cover once
+        Assert.Equal(["GetTransportInfo", "GetPositionInfo", $"http://{Host}:1400/getaa?s=1&u=x-sonos-spotify%3atrack%3f1", "GetTransportInfo", "GetPositionInfo"], f.Calls);
+        Assert.Equal(m.ArtId, f.Monitor.Peek()!.ArtId);
+    }
+
+    [Theory]
+    [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>One - Two - Three</r:streamContent>", "Two - Three", "One", "Radio X", false)]
+    [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>BR P|TYPE=SNG|TITLE Song|ARTIST Name|ALBUM </r:streamContent>", "Song", "Name", "Radio X", false)]
+    [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>The news</r:streamContent>", "The news", "Radio X", "", true)]
+    [InlineData("<dc:title>stream.mp3</dc:title><r:streamContent>ZPSTR_CONNECTING</r:streamContent>", "Radio X", "", "", true)]
+    [InlineData("<dc:title>stream.mp3</dc:title>", "Radio X", "", "", true)]
+    public async Task ARadioStationShowsItsSongOrItsName(string item, string title, string artist, string album, bool notMusic)
+    {
+        using var f = new Fixture { Metadata = Didl(item), Duration = "0:00:00", Uri = "x-rincon-mp3radio://radio.example/stream.mp3", Station = Didl("<dc:title>Radio X</dc:title>") };
+        await f.Monitor.ReadOnce(default);
+        var m = f.Monitor.Peek()!;
+        Assert.Equal((title, artist, album, 0L, notMusic), (m.Title, m.Artist, m.Album, m.DurMs, m.NotMusic));
+    }
+
+    [Fact]
+    public async Task PausedIsShownAndStoppedTheTvAndAFollowerAreNot()
+    {
+        using var f = new Fixture { State = "PAUSED_PLAYBACK" };
+        Assert.Equal(SonosMonitor.IdlePoll, await f.Monitor.ReadOnce(default));
+        Assert.Equal((false, 62_000L), (f.Monitor.Peek()!.Playing, f.Monitor.Peek()!.PosMs));
+        async Task Nothing() { Assert.Equal(SonosMonitor.IdlePoll, await f.Monitor.ReadOnce(default)); Assert.Null(f.Monitor.Peek()); }
+        f.State = "STOPPED";
+        await Nothing();
+        (f.State, f.Uri, f.Metadata) = ("PLAYING", "x-sonos-htastream:RINCON_1:spdif", "NOT_IMPLEMENTED");
+        await Nothing();
+        (f.Uri, f.Metadata) = ("x-rincon:RINCON_1", Song); // the last song of its own, not the group's
+        await Nothing();
+    }
+
+    [Theory]
+    [InlineData("/getaa?u=1", true)]
+    [InlineData("http://192.168.1.40:1400/getaa?u=1", true)]
+    [InlineData("https://i.example.com/cover.jpg", false)]
+    [InlineData("//i.example.com:1400/cover.jpg", false)]
+    [InlineData("http://192.168.1.40:80/x", false)]
+    [InlineData("http://192.168.1.41:1400/x", false)]
+    [InlineData("http://user@192.168.1.40:1400/x", false)]
+    [InlineData("file:///etc/passwd", false)]
+    public async Task ACoverIsOnlyReadFromTheSpeakerItself(string address, bool read)
+    {
+        using var f = new Fixture { Metadata = Didl($"<dc:title>Song</dc:title><upnp:albumArtURI>{address}</upnp:albumArtURI>") };
+        await f.Monitor.ReadOnce(default);
+        Assert.Equal(read, f.Monitor.Peek()!.ArtId != 0);
+        Assert.Equal(read ? 3 : 2, f.Calls.Count);
+    }
+
+    [Fact]
+    public async Task ADocumentTypeOrAnAnswerThatIsTooLargeIsRefused()
+    {
+        const string bomb = """<!DOCTYPE x [<!ENTITY a "aaaaaaaaaa">]>""";
+        Assert.Throws<XmlException>(() => SonosReport.Xml(bomb + "<x>&a;</x>"));
+        Assert.Throws<XmlException>(() => SonosReport.ItemOf(bomb + Song, null, 1));
+        using var f = new Fixture { Override = _ => Text(bomb + "<x>&a;</x>") };
+        Assert.Equal("notSonos", (await f.Monitor.Test(new() { Host = Host }, default)).ErrorKind);
+        f.Override = _ => Text("<x>" + new string('a', 300 * 1024) + "</x>");
+        Assert.Equal("notSonos", (await f.Monitor.Test(new() { Host = Host }, default)).ErrorKind);
+    }
+
+    [Fact]
+    public async Task OneMissedAnswerKeepsTheSongTheSecondTakesItOff()
+    {
+        using var f = new Fixture();
+        await f.Monitor.ReadOnce(default);
+        f.Override = _ => throw new HttpRequestException("gone");
+        Assert.Equal(SonosMonitor.PlayingPoll, await f.Monitor.ReadOnce(default));
+        Assert.NotNull(f.Monitor.Peek());
+        Assert.Equal(SonosMonitor.FailedPoll, await f.Monitor.ReadOnce(default));
+        Assert.Null(f.Monitor.Peek());
+    }
+
+    [Fact]
+    public async Task NothingIsShownOnceNobodyLooksOrItIsTurnedOff()
+    {
+        using var f = new Fixture();
+        await f.Monitor.ReadOnce(default);
+        f.Clock += SonosMonitor.WantedForMs;
+        Assert.Null(f.Monitor.Peek());
+        f.Monitor.Want();
+        var id = f.Monitor.Peek()!.ArtId;
+        f.Write(enabled: false);
+        Assert.Null(f.Monitor.Peek());
+        Assert.Null(f.Monitor.Art(id));
+        var asked = f.Calls.Count;
+        await f.Monitor.ReadOnce(default);
+        Assert.Equal(asked, f.Calls.Count);
+    }
+
+    [Fact]
+    public async Task TheTestSaysWhatIsWrong()
+    {
+        using var f = new Fixture { State = "STOPPED" };
+        Assert.Equal(new SonosTestResult(true, null), await f.Monitor.Test(new() { Host = Host }, default));
+        f.Uri = "x-rincon:RINCON_1";
+        Assert.Equal("follower", (await f.Monitor.Test(new() { Host = Host }, default)).ErrorKind);
+        f.Override = _ => new(HttpStatusCode.NotFound);
+        Assert.Equal("notSonos", (await f.Monitor.Test(new() { Host = Host }, default)).ErrorKind);
+        f.Override = _ => throw new HttpRequestException("refused");
+        Assert.Equal("unreachable", (await f.Monitor.Test(new() { Host = Host }, default)).ErrorKind);
+        Assert.Equal("config", (await f.Monitor.Test(new() { Host = "203.0.113.5" }, default)).ErrorKind);
+        using var outside = new SonosMonitor(f.Config, NullLogger<SonosMonitor>.Instance, KlipperMonitor.NewClient((_, _) => Task.FromResult(new[] { IPAddress.Parse("203.0.113.5") })));
+        Assert.Equal("config", (await outside.Test(new() { Host = "sonos.example.test" }, default)).ErrorKind);
+    }
+
+    [Fact]
+    public void ThePlayerThatPlaysComesBeforeOneThatIsPaused()
+    {
+        static MediaSnapshot M(string app, bool playing) => new(app, "t", "", "", playing, 0, 0, 0, false);
+        Assert.Equal("Sonos", ControlDeck.FirstPlaying(M("Kodi", false), M("Sonos", true))!.App);
+        Assert.Equal("Kodi", ControlDeck.FirstPlaying(M("Kodi", true), M("Sonos", true))!.App);
+        Assert.Equal("Sonos", ControlDeck.FirstPlaying(null, M("Sonos", false))!.App);
+        Assert.Null(ControlDeck.FirstPlaying(null, null));
+    }
+
+    [Fact]
+    public void AWrongAddressIsRefusedOnSaveAndThePhoneNeverGetsOne()
+    {
+        Assert.NotNull(SonosConfig.Invalid(new() { Host = "http://192.168.1.40" }, new()));
+        Assert.NotNull(SonosConfig.Invalid(new() { Host = "8.8.8.8" }, new()));
+        Assert.Null(SonosConfig.Invalid(new() { Host = "8.8.8.8" }, new() { Host = "8.8.8.8" })); // a stored one does not block other settings
+        Assert.Null(SonosConfig.Invalid(new() { Host = "sonos-kitchen.local" }, new()));
+        using var f = new Fixture();
+        Assert.DoesNotContain(Host, JsonSerializer.Serialize(f.Config.Get().ToPublic()));
+        Assert.False(Lan.AllowedOverLan(new PathString("/api/sonos/test")));
+    }
+}
