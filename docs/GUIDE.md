@@ -196,6 +196,18 @@ same user name and password; **Test** says whether Kodi answers.
 - Kodi's web server has no encryption by default, so the password is readable on your network: use one you use nowhere else.
   PhoneBox speaks http only and refuses an address outside your local network.
 
+**Sonos in Now playing** (off by default): **Now playing** can also show what a Sonos speaker on your local network plays:
+title, artist, album, cover, position and length, or the station and its current song for a radio. Open **Settings › Now
+playing**, turn on **Show what a Sonos speaker plays too** and enter the speaker's IP address (such as `192.168.1.40`), as your
+router or the Sonos app lists it; **Test** says whether the speaker answers.
+
+- For a group, enter the speaker that leads it. One that follows another does not know what the group plays; **Test** says so.
+- What plays on this computer comes first, then Kodi, then Sonos, then what is only paused.
+- It is only shown: the widget's buttons are greyed out while Sonos is on it, and rules do not follow Sonos.
+- The cover comes from the speaker itself. When it only names a cover on the internet, none is shown.
+- The TV sound of a soundbar and a line-in have no title, so nothing is shown for them.
+- PhoneBox does not look for speakers on the network; give yours a fixed address in the router if it keeps changing.
+
 **Camera** shows an IP camera that streams over RTSP. Add it in **Settings › General › Cameras** with a name and its
 RTSP address (`rtsp://user:password@192.168.1.20:554/…`; the camera's manual or app has the exact path), then pick it
 in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `winget install
