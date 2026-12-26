@@ -2664,14 +2664,53 @@ public sealed partial class ConfigStore(string path)
     /// other one for null. A value it already has writes nothing. Returns an error message or null.
     /// </summary>
     public string? SetNotifySound(bool? on) =>
-        SetSwitch(on, "the notification sound", c => c.Display.NotifySound, (c, v) => c.Display.NotifySound = v);
+        SetSwitch(on, NotifySoundSwitch);
 
     /// <summary>Switches Phone mic on or off (#1780), as <see cref="SetNotifySound"/> does for its setting.</summary>
     public string? SetPhoneMic(bool? on) =>
-        SetSwitch(on, "the phone mic", c => c.PhoneMic.Enabled, (c, v) => c.PhoneMic.Enabled = v);
+        SetSwitch(on, PhoneMicSwitch);
 
-    private string? SetSwitch(bool? on, string what, Func<AgentConfig, bool> read, Action<AgentConfig, bool> write)
+    /// <summary>One saved setting that a key can switch without the settings page.</summary>
+    private sealed record KeySwitch(string What, Func<AgentConfig, bool> Read, Action<AgentConfig, bool> Write);
+    private static readonly KeySwitch NotifySoundSwitch = new("the notification sound", c => c.Display.NotifySound, (c, v) => c.Display.NotifySound = v);
+    private static readonly KeySwitch PhoneMicSwitch = new("the phone mic", c => c.PhoneMic.Enabled, (c, v) => c.PhoneMic.Enabled = v);
+
+    /// <summary>The last switches written, oldest first: the version each started from and made, and the value before it.</summary>
+    private readonly List<(long Before, long After, KeySwitch Switch, bool Was)> _switched = [];
+    private const int MaxSwitched = 200;
+
+    /// <summary>
+    /// When nothing but such keys wrote the settings between <paramref name="version"/> (what a settings page loaded) and
+    /// <paramref name="live"/>: what brings the page's settings up to date, so its save does not have to be refused (#2570).
+    /// A switch the page left as it was takes the value it has now; one the page changed stays as the page has it. Null
+    /// when anything else wrote the file, which is a conflict.
+    /// </summary>
+    internal Action<AgentConfig>? SwitchesBetween(long version, long live)
     {
+        lock (_lock)
+        {
+            var loaded = new Dictionary<KeySwitch, bool>();
+            var at = version;
+            foreach (var w in _switched)
+            {
+                if (w.Before != at) continue;
+                loaded.TryAdd(w.Switch, w.Was);
+                at = w.After;
+                if (at == live) break;
+            }
+            if (loaded.Count == 0 || at != live || _seen.Ticks != live) return null;
+            var now = loaded.Keys.ToDictionary(s => s, s => s.Read(_config));
+            return page =>
+            {
+                foreach (var (s, was) in loaded)
+                    if (s.Read(page) == was) s.Write(page, now[s]);
+            };
+        }
+    }
+
+    private string? SetSwitch(bool? on, KeySwitch it)
+    {
+        var (what, read, write) = it;
         lock (_lock)
         {
             RefreshLocked();
@@ -2682,7 +2721,12 @@ public sealed partial class ConfigStore(string path)
             // like the plugin approvals: the rest is written back as it was read, without the settings page's checks
             var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
             write(cfg, next);
-            try { WriteLocked(cfg); }
+            var before = _seen.Ticks;
+            try
+            {
+                _switched.Add((before, WriteLocked(cfg), it, !next));
+                if (_switched.Count > MaxSwitched) _switched.RemoveAt(0);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
             return null;
         }
