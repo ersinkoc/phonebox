@@ -169,8 +169,9 @@ public sealed class LightsMonitor : BackgroundService
     internal Task PollOnce(CancellationToken ct)
     {
         var shown = Shown(_config.Get());
-        foreach (var id in _slots.Keys)
-            if (!shown.Any(l => l.Id == id)) _slots.TryRemove(id, out _);
+        // a busy one stays until it is done: a light shown again meanwhile keeps its one queue, so changes stay in order
+        foreach (var (id, old) in _slots)
+            if (old.Turn.CurrentCount > 0 && !shown.Any(l => l.Id == id)) _slots.TryRemove(id, out _);
         return Task.WhenAll(shown.Select(async l =>
         {
             var slot = SlotOf(l);

@@ -160,6 +160,26 @@ public sealed class LightsTests
     }
 
     [Fact]
+    public async Task ALightTakenAwayAndPutBackKeepsItsChangesInOrder()
+    {
+        var f = new Fixture();
+        using var hold = new ManualResetEventSlim();
+        f.Override = r => { if (r.RequestUri!.Host == "192.168.1.30") hold.Wait(TimeSpan.FromSeconds(10)); return Json(KeyLight); };
+        var first = Task.Run(() => f.Set("left", brightness: 10));
+        while (true) { lock (f.Calls) if (f.Calls.Count > 0) break; await Task.Delay(5); }
+        var second = f.Set("left", brightness: 20);
+        f.Write(light: "Right");
+        await f.Monitor.PollOnce(default);
+        f.Write();
+        var third = Task.Run(() => f.Set("left", brightness: 30));
+        await Task.Delay(200);
+        lock (f.Calls) Assert.Single(f.Calls, c => c.StartsWith("PUT")); // the third waits as well
+        hold.Set();
+        Assert.Equal([null, null, null], await Task.WhenAll(first, second, third));
+        Assert.Equal([10, 20, 30], f.Calls.Where(c => c.StartsWith("PUT")).Select(c => int.Parse(System.Text.RegularExpressions.Regex.Match(c, "brightness\":(\\d+)").Groups[1].Value)));
+    }
+
+    [Fact]
     public async Task AChangeIsOnlyForTheLightThePanelShowed()
     {
         var f = new Fixture();
