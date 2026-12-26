@@ -116,6 +116,18 @@ test('a browser made view only in Settings says so at the next refused tap', asy
   await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 4000 });
 });
 
+test('the view-only note does not take the place of a session that waits', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(async () => (await import('/panel/main.js')).toast('Waiting for you', 'warn', 'Build the page', 8, () => { window.__opened = true; }));
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(600); // the note comes 120 ms after the refusal
+  await expect(page.locator('#toast')).toContainText('Build the page');
+  await page.locator('#toast').click();
+  expect(await page.evaluate(() => window.__opened)).toBe(true);
+});
+
 test('a full-control browser is not told it is view only', async ({ page }) => {
   const calls = await open(page, { viewOnly: false, widgets: [shortcutsWidget] });
   await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(false);

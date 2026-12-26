@@ -371,7 +371,11 @@ async function viewOnlyNote() {
   viewOnlyAt = now;
   // asked again: Settings may have changed this browser since the last check
   await refreshAccess(API, PANEL_HEADERS).catch(() => {});
-  if (window.__pbViewOnly) setTimeout(() => toast(t('bp.viewOnly'), 'warn'), 120);
+  if (window.__pbViewOnly) setTimeout(() => {
+    // in place of the caller's own plain failure only: a session's banner, or anything that takes a tap, says more and does not come back
+    const up = $('toast');
+    if (!up.matches('.on.tap, .on.ok') && !(up.matches('.on') && up.querySelector('b'))) toast(t('bp.viewOnly'), 'warn');
+  }, 120);
 }
 
 export async function api(path, method = 'GET', timeout = 2500) {
