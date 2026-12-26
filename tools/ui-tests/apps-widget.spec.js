@@ -226,4 +226,18 @@ test('a saved star shows also when the settings could not be read again after it
   });
   await widget.locator('.ap-tile[title="Music"]').click();
   await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).toHaveClass(/\bon\b/);
+  // and the panel holds the version of that save, for the next star
+  expect(await page.evaluate(async () => String((await import(document.querySelector('script[type=module]').src)).cfgVersion)))
+    .toBe(await page.evaluate(() => localStorage.getItem('pb-demo-version')));
+});
+
+test('a save whose answer was lost shows all the same', async ({ page }) => {
+  const widget = await show(page);
+  await widget.locator('.ap-favs').click();
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (...a) => { const r = await real(...a); if (String(a[0]).includes('/app-favorite')) throw new TypeError('network'); return r; };
+  });
+  await widget.locator('.ap-tile[title="Music"]').click();
+  await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).toHaveClass(/\bon\b/);
 });
