@@ -123,6 +123,26 @@ public sealed class LightsTests
         Assert.Empty(f.Calls);
     }
 
+    [Theory]
+    [InlineData(false, true, "192.168.1.30")]
+    [InlineData(true, false, "192.168.1.30")]
+    [InlineData(true, true, "192.168.1.99")]
+    public async Task AChangeThatWaitedIsNotSentOnceSettingsTookItAway(bool enabled, bool control, string host)
+    {
+        var f = new Fixture();
+        using var hold = new ManualResetEventSlim();
+        f.Override = r => { hold.Wait(TimeSpan.FromSeconds(2)); return Json(KeyLight); };
+        var first = Task.Run(() => f.Set("left", on: true)); // holds the light's turn
+        while (true) { lock (f.Calls) if (f.Calls.Count > 0) break; await Task.Delay(5); }
+        var second = f.Set("left", on: false);
+        Assert.False(second.IsCompleted);
+        f.Write(enabled, control, host: host);
+        hold.Set();
+        Assert.Null(await first);
+        Assert.Equal(LightsMonitor.NotAllowed, await second);
+        Assert.Single(f.Calls, c => c.StartsWith("PUT"));
+    }
+
     [Fact]
     public async Task ChangesAreLimitedPerLight()
     {

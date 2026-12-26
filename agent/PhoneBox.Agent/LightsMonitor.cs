@@ -196,6 +196,8 @@ public sealed class LightsMonitor : BackgroundService
         await slot.Turn.WaitAsync(ct);
         try
         {
+            // Settings may have been saved while this waited: what was taken away then is not sent any more
+            if (Controlled(_config.Get(), deviceId, widget, id) is not { } still || Address(still) != Address(light)) return NotAllowed;
             await Ask(light, HttpMethod.Put, "elgato/lights", ElgatoReport.Body(change), ct);
             await Read(light, slot, ct); // what the light made of it
             return null;
