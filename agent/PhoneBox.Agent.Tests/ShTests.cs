@@ -42,6 +42,45 @@ public sealed class ShTests
         }
     }
 
+    [Fact]
+    public void ARunCancelledBeforeItStartsDoesNotStartTheTool()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "phonebox-sh-" + Guid.NewGuid().ToString("N"));
+        var (tool, args) = Touching(path);
+        try
+        {
+            Assert.Null(Sh.RunWithTimeout(8000, new CancellationToken(canceled: true), tool, args));
+            Assert.False(File.Exists(path));
+            Assert.NotNull(Sh.RunWithTimeout(8000, CancellationToken.None, tool, args));
+            Assert.True(File.Exists(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task ARunningToolIsStoppedWhenItsRunIsCancelled()
+    {
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var (tool, args) = OsWindows
+            ? (Cmd, new[] { "/d", "/c", "ping", "-n", "30", "127.0.0.1" })
+            : ("/bin/sleep", new[] { "30" });
+        var run = Task.Run(() => Sh.RunWithTimeout(20000, cancel.Token, tool, args));
+        // well before its own 20 s limit
+        Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(8))));
+        Assert.Null(await run);
+    }
+
+    private static bool OsWindows => OperatingSystem.IsWindows();
+    private static string Cmd => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
+
+    private static (string Tool, string[] Args) Touching(string path)
+    {
+        if (!OsWindows) return ("/bin/sh", ["-c", ": > \"$1\"", "phonebox-test", path]);
+        var script = $"[IO.File]::WriteAllText('{path.Replace("'", "''")}', '')";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        return (Cmd, ["/d", "/c", "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]);
+    }
+
     private static (string Tool, string[] Args) HoldingProcess(string path)
     {
         if (OperatingSystem.IsWindows())

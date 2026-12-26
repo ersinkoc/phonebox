@@ -251,16 +251,17 @@ internal static class SessionWindow
     {
         if (!OperatingSystem.IsMacOS()) return false;
         // One budget of 4.5 s for the three calls: the phone gives up after 5 s and says "not found", so a window raised
-        // later would contradict it. A call with less than half a second left is not started, nor one after the phone gave up.
+        // later would contradict it. A call with less than half a second left is not started. Once the phone gave up, none
+        // starts and a running one is stopped.
         var clock = Stopwatch.StartNew();
         int Left(int most) => Budget(most, clock.ElapsedMilliseconds, cancel.IsCancellationRequested);
         var now = DateTime.UtcNow; // read before ps: the time ps takes then makes a process look older, never younger
-        var procs = ParsePs(Sh.RunWithTimeout(Left(1000), "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", now);
+        var procs = ParsePs(Sh.RunWithTimeout(Left(1000), cancel, "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", now);
         var parents = Parents(pid, procs);
         return parents.Count > 0 && CanBeSession(procs[pid].Started, startedAt)
-            && Left(2000) is >= 500 and var listing && Sh.RunWithTimeout(listing, "osascript", ListArgs(parents)) is { } listed
+            && Left(2000) is >= 500 and var listing && Sh.RunWithTimeout(listing, cancel, "osascript", ListArgs(parents)) is { } listed
             && Find(pid, project, procs, ParseWindows(listed)) is { } window
-            && Left(1500) is >= 500 and var raising && Sh.RunWithTimeout(raising, "osascript", RaiseArgs(window)) is not null;
+            && Left(1500) is >= 500 and var raising && Sh.RunWithTimeout(raising, cancel, "osascript", RaiseArgs(window)) is not null;
     }
 #endif
 }
