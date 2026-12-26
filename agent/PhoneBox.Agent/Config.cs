@@ -76,6 +76,10 @@ public sealed class AgentConfig
     public ClaudeConfig Claude { get; set; } = new();
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
     public List<string> Stocks { get; set; } = [];
+
+    /// <summary>Quote source for the stocks widget: auto and tencent keep today's behaviour,
+    /// yahoo leads with Yahoo for the codes Yahoo covers.</summary>
+    public string StockSource { get; set; } = "auto";
     /// <summary>WorkBuddy sessions and phone approvals (off by default).</summary>
     public WorkBuddyConfig WorkBuddy { get; set; } = new();
     /// <summary>Cursor agent-transcript sessions on the AI sessions widget (off by default).</summary>
@@ -2878,6 +2882,7 @@ public sealed partial class ConfigStore(string path)
             .Where(PhoneRegistry.IsValidId).Cast<string>().Distinct(StringComparer.Ordinal).Take(AgentConfig.MaxBlockedPhones).ToList();
         c.Stocks = (c.Stocks ?? []).Select(StockService.NormalizeCode).OfType<string>()
             .Distinct(StringComparer.Ordinal).Take(20).ToList();
+        c.StockSource = c.StockSource is "yahoo" or "tencent" ? c.StockSource : "auto";
         c.WorkBuddy ??= new();
         // Normalize quickReplies: trim texts, drop empty and overlong ones (a cut text would not be the
         // answer the user saved), deduplicate, cap at six; a null list reads as empty

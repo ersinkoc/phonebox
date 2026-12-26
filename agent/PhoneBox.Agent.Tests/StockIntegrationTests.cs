@@ -90,6 +90,15 @@ public sealed class StockIntegrationTests : IDisposable
     private static string Quote(string code, string price, string? name = null, string? englishName = null)
     {
         var fields = new string[47];
+        // the real feed's first field is its own market code (1/51/62 A-share boards, 100 HK, 200 US, 352 KR);
+        // the fixture mirrors that contract so the parser takes its market from the payload, not the prefix
+        fields[0] = code.StartsWith("us") ? "200"
+            : code.StartsWith("hk") ? "100"
+            : code.StartsWith("kr") ? "352"
+            : code.StartsWith("sh") ? "1"
+            : code.StartsWith("sz") ? "51"
+            : code.StartsWith("bj") ? "62"
+            : "";
         fields[1] = name ?? code;
         fields[3] = price;
         fields[45] = "123456.78"; // market value, never a fallback share price
@@ -156,4 +165,75 @@ public sealed class StockIntegrationTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void StockSourceTencentKeepsTheTencentFeedForUsCodes()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"tencent"}"""));
+        using var feed = new QuoteFeed { Body = Quote("usNVDA", "130.10", "NVDA") };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Equal("NVDA", snap.Quotes.Single().Name);
+    }
+
+    [Fact]
+    public void StockSourceAutoKeepsTheTencentFeedForUsCodes()
+    {
+        // auto is the default and keeps today's behaviour: no request to a new service on its own
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda"],"stockSource":"auto"}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed
+        {
+            Reply = uri => { asked.Add(uri.Host); return Quote("usNVDA", "130.10", "NVDA"); }
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Equal("NVDA", snap.Quotes.Single().Name);
+        Assert.DoesNotContain(asked, h => h.Contains("yahoo"));
+    }
+
+    [Fact]
+    public void StockSourceYahooUsesYahooForCoveredCodesAndTencentForTheRest()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":["usnvda","sh600000"],"stockSource":"yahoo"}"""));
+        var asked = new List<string>();
+        using var feed = new QuoteFeed
+        {
+            Reply = uri =>
+            {
+                asked.Add(uri.Host);
+                return uri.Host.Contains("query1.finance.yahoo.com")
+                    ? YahooJson("NVIDIA Corp", 130.1, 128.9)
+                    : Quote("sh600000", "10.00");
+            }
+        };
+        using var http = new HttpClient(feed);
+        var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
+        var snap = stocks.Snapshot();
+        Assert.Contains(asked, h => h.Contains("query1.finance.yahoo.com"));
+        Assert.Equal(2, snap.Quotes.Count);
+        Assert.Equal("NVIDIA Corp", snap.Quotes.First(q => q.Code == "usnvda").Name);
+    }
+
+    [Fact]
+    public void StockSourceNormalizesGarbageToAuto()
+    {
+        var store = new ConfigStore(Path.Combine(_root, "config.json"));
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"garbage"}"""));
+        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"YAHOO"}"""));
+        Assert.Equal("auto", store.Get().StockSource);
+        Assert.Null(store.Save("""{"stocks":[],"stockSource":"yahoo"}"""));
+        Assert.Equal("yahoo", store.Get().StockSource);
+    }
+
+    private static string YahooJson(string shortName, double price, double prev) =>
+        "{\"chart\":{\"result\":[{\"meta\":{\"shortName\":\"" + shortName
+        + "\",\"regularMarketPrice\":" + price.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + ",\"chartPreviousClose\":" + prev.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}]}}";
 }
