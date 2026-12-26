@@ -97,7 +97,9 @@ test('an imported page never brings control over OBS, and its HTML is asked abou
   expect(await load([html('a'), stack([html('b')])])).toEqual([{ html: '<p>hi</p>', obs: true }, { html: '<p>hi</p>', obs: true }]);
   expect(asks[0]).toContain('2 widget(s)');
   keep = false;
-  // an older file keeps a stack's cards as text
-  expect(await load([stack(JSON.stringify([html('b')]))])).toEqual([{ html: '', obs: true }]);
-  expect(asks[0]).toContain('1 widget(s)');
+  // every other way a stack's cards can be written: all as one text, or each card as a text
+  for (const cards of [JSON.stringify([html('b')]), [JSON.stringify(html('b'))], [{ ...html('b'), type: ' html ' }]]) {
+    expect(await load([stack(cards)])).toEqual([{ html: '', obs: true }]);
+    expect(asks[0]).toContain('1 widget(s)');
+  }
 });
