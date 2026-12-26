@@ -102,7 +102,11 @@ internal static class SettingsSave
             // settings it never saw. A key that only switched a setting meanwhile (builtin:notify-sound) is no conflict
             Action<AgentConfig>? switches = null;
             if (expected is { } version && version != liveVersion && (switches = cfg.SwitchesBetween(version, liveVersion)) is null)
+            {
+                // written again since the read above: that may have been such a key too, so look once more
+                if (attempt < Attempts && cfg.Version != liveVersion) continue;
                 return (ConfigStore.Conflict, 0, null);
+            }
             var prepared = Prepare(rawBody, current, steamId);
             if (prepared.Error is { } error) return (error, 0, null);
             if (switches is not null) prepared = WithSwitches(prepared, switches);
