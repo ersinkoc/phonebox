@@ -2144,9 +2144,9 @@
         }
         if (Array.isArray(c.lights?.elgato)) { // as LightsConfig.Normalized: an id stays when its light is renamed, and no two are the same
           const ids = new Set();
-          for (const l of c.lights.elgato) if (!l.id || ids.has(l.id)) delete l.id; else ids.add(l.id);
+          for (const l of c.lights.elgato) if (!/^[a-z0-9-]{1,48}$/.test(l.id || '') || ids.has(l.id)) delete l.id; else ids.add(l.id);
           for (const l of c.lights.elgato.filter((x) => !x.id)) {
-            const stem = String(l.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'light';
+            const stem = String(l.name || '').trim().slice(0, 40).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'light';
             let id = stem;
             for (let i = 2; ids.has(id); i++) id = `${stem}-${i}`;
             ids.add(l.id = id);
