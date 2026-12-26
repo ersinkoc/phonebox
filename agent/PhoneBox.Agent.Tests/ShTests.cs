@@ -60,14 +60,58 @@ public sealed class ShTests
     [Fact]
     public async Task ARunningToolIsStoppedWhenItsRunIsCancelled()
     {
-        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-        var (tool, args) = OsWindows
-            ? (Cmd, new[] { "/d", "/c", "ping", "-n", "30", "127.0.0.1" })
-            : ("/bin/sleep", new[] { "30" });
+        var path = Path.Combine(Path.GetTempPath(), "phonebox-sh-" + Guid.NewGuid().ToString("N"));
+        using var cancel = new CancellationTokenSource();
+        var (tool, args) = Sleeping(path);
         var run = Task.Run(() => Sh.RunWithTimeout(20000, cancel.Token, tool, args));
-        // well before its own 20 s limit
-        Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(8))));
-        Assert.Null(await run);
+        try
+        {
+            var pid = await ReadPid(path + ".ready"); // the tool is running
+            cancel.Cancel();
+            // well before its own 20 s limit
+            Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(8))));
+            Assert.Null(await run);
+            Assert.True(Gone(pid));
+        }
+        finally
+        {
+            cancel.Cancel();
+            try { await run.WaitAsync(TimeSpan.FromSeconds(25)); } catch (TimeoutException) { }
+            File.Delete(path + ".ready");
+        }
+    }
+
+    // writes its process id once it runs, then sleeps for 30 s
+    private static (string Tool, string[] Args) Sleeping(string path)
+    {
+        if (!OsWindows) return ("/bin/sh", ["-c", "echo $$ > \"$1.ready\"; exec /bin/sleep 30", "phonebox-test", path]);
+        var script = $"[IO.File]::WriteAllText('{path.Replace("'", "''")}.ready', [string]$PID); Start-Sleep -Seconds 30";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        return (Cmd, ["/d", "/c", "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]);
+    }
+
+    private static async Task<int> ReadPid(string path)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (true)
+        {
+            try
+            {
+                if (File.Exists(path) && int.TryParse(File.ReadAllText(path).Trim(), out var pid) && pid > 0) return pid;
+            }
+            catch (IOException) { } // still being written
+            await Task.Delay(25, limit.Token);
+        }
+    }
+
+    private static bool Gone(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.WaitForExit(5000);
+        }
+        catch (ArgumentException) { return true; } // no such process
     }
 
     private static bool OsWindows => OperatingSystem.IsWindows();
