@@ -62,6 +62,23 @@ for (const [name, body, language, text] of [
   });
 }
 
+test.describe('a phone whose clocks change on the due day', () => {
+  test.use({ timezoneId: 'America/New_York' }); // back an hour on 1 November 2026
+  test("the day is still the computer's", async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-11-01T00:30:00Z') });
+    await page.addInitScript(() => { window.__demoUtcOffset = 0; });
+    const issue = (key, due) => ({ key, summary: key, status: 'To Do', priority: 'Low', due });
+    const cfg = config();
+    cfg.display.computerTimeZone = true;
+    const box = await show(page, cfg, { body: { enabled: true, canOpen: false, snapshot: { connected: true, errorKind: null, updated: 1, issues: [
+      issue('A-1', '2026-10-31'), issue('A-2', '2026-11-01'), issue('A-3', '2026-11-02'), issue('A-4', '2026-11-07'), issue('A-5', '2026-11-08')] } } });
+    await expect(box).toHaveCount(1);
+    await page.clock.runFor(5_000);
+    const rows = box.locator('.tb-row');
+    for (const [i, group] of ['overdue', 'today', 'soon', 'soon', 'later'].entries()) await expect(rows.nth(i)).toHaveClass(new RegExp('tb-' + group));
+  });
+});
+
 test('the settings card keeps the token write-only and saves the account', async ({ page }) => {
   await page.goto('/settings/');
   await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderJira === 'function');
