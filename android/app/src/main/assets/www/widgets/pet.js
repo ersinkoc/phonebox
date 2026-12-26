@@ -215,9 +215,9 @@ W.pet = {
     box.dataset.still = still() ? '1' : '0';
 
     const put = writer();
-    // something quick goes on: a squish, a hop, a blink, a finger on it, or one face turning into another
+    // something quick goes on: a squish, a hop, a blink, a finger on it, a face that trembles, or one face turning into another
     const lively = () => Math.abs(squish) + Math.abs(squishV) + Math.abs(hop) + Math.abs(hopV) > 0.02 || blink > 0 || nextBlink < 0.05
-      || Date.now() < gazeUntil || easing(cur, face(mood), { mouthW: 10, mouthOpen: 10, smile: 10, browTilt: 5, browLift: 5 });
+      || cur.jitter > 0.02 || Date.now() < gazeUntil || easing(cur, face(mood), { mouthW: 10, mouthOpen: 10, smile: 10, browTilt: 5, browLift: 5 });
 
     const draw = (t, dt) => {
       const moving = !still();
