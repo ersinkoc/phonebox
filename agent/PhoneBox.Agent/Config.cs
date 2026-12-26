@@ -816,6 +816,8 @@ public sealed class DisplayConfig
     public int FinishSoundVolume { get; set; } = 70;
     /// <summary>The phone's volume keys switch pages.</summary>
     public bool VolumeKeys { get; set; } = true;
+    /// <summary>The volume keys the other way round (#2521): for a screen that never turns and has them on its other side.</summary>
+    public bool VolumeKeysSwap { get; set; }
     /// <summary>Whether the panel releases its keep-awake hold when the computer goes away: "off" (today's
     /// behaviour - hold the screen while the panel runs and keep it lit at system level while plugged), "power"
     /// (when USB charge is cut) or "data" (when the agent stops answering, whatever the cable reports). Any

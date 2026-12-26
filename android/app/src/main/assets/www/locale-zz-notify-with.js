@@ -1,4 +1,4 @@
-// PhoneBox interface translations for Settings › Display › When a notification arrives (#1835). See docs/DEVELOPMENT.md for the locale checks.
+// PhoneBox interface translations for Settings › Display › When a notification arrives (#1835) and the swapped volume keys (#2521). See docs/DEVELOPMENT.md for the locale checks.
 // Loads after locale-zz-night.js and uses its deep merge (check-release.py parses the literal below).
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
@@ -7,7 +7,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Message and vibration",
       "s.display.notifyWith.show": "Message only",
       "s.display.notifyWith.vibrate": "Vibration only",
-      "s.display.notifyWith.hint": "It is in the Notifications widget either way. The message still shows when the phone can't vibrate, such as with vibration off. A webhook that asks for a vibration gets it."
+      "s.display.notifyWith.hint": "It is in the Notifications widget either way. The message still shows when the phone can't vibrate, such as with vibration off. A webhook that asks for a vibration gets it.",
+      "s.display.volumeKeysSwap": "Swap the volume keys: + goes to the next page, − to the previous one"
     }
   },
   "tr": {
@@ -16,7 +17,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Mesaj ve titreşim",
       "s.display.notifyWith.show": "Yalnızca mesaj",
       "s.display.notifyWith.vibrate": "Yalnızca titreşim",
-      "s.display.notifyWith.hint": "Her durumda Bildirimler widget'ında yer alır. Telefon titreyemiyorsa, örneğin titreşim kapalıyken, mesaj yine görünür. Titreşim isteyen bir webhook titreştirir."
+      "s.display.notifyWith.hint": "Her durumda Bildirimler widget'ında yer alır. Telefon titreyemiyorsa, örneğin titreşim kapalıyken, mesaj yine görünür. Titreşim isteyen bir webhook titreştirir.",
+      "s.display.volumeKeysSwap": "Ses tuşlarını değiştir: + sonraki sayfaya, − öncekine gider"
     }
   },
   "de": {
@@ -25,7 +27,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Meldung und Vibration",
       "s.display.notifyWith.show": "Nur Meldung",
       "s.display.notifyWith.vibrate": "Nur Vibration",
-      "s.display.notifyWith.hint": "Sie steht in jedem Fall im Widget „Benachrichtigungen“. Kann das Telefon nicht vibrieren, etwa bei ausgeschalteter Vibration, erscheint die Meldung trotzdem. Ein Webhook, der eine Vibration verlangt, bekommt sie."
+      "s.display.notifyWith.hint": "Sie steht in jedem Fall im Widget „Benachrichtigungen“. Kann das Telefon nicht vibrieren, etwa bei ausgeschalteter Vibration, erscheint die Meldung trotzdem. Ein Webhook, der eine Vibration verlangt, bekommt sie.",
+      "s.display.volumeKeysSwap": "Lautstärketasten tauschen: + geht zur nächsten Seite, − zur vorherigen"
     }
   },
   "fr": {
@@ -34,7 +37,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Message et vibration",
       "s.display.notifyWith.show": "Message seulement",
       "s.display.notifyWith.vibrate": "Vibration seulement",
-      "s.display.notifyWith.hint": "Elle figure toujours dans le widget Notifications. Le message s'affiche quand même si le téléphone ne peut pas vibrer, par exemple avec la vibration désactivée. Un webhook qui demande une vibration l'obtient."
+      "s.display.notifyWith.hint": "Elle figure toujours dans le widget Notifications. Le message s'affiche quand même si le téléphone ne peut pas vibrer, par exemple avec la vibration désactivée. Un webhook qui demande une vibration l'obtient.",
+      "s.display.volumeKeysSwap": "Inverser les touches de volume : + va à la page suivante, − à la précédente"
     }
   },
   "es": {
@@ -43,7 +47,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Mensaje y vibración",
       "s.display.notifyWith.show": "Solo mensaje",
       "s.display.notifyWith.vibrate": "Solo vibración",
-      "s.display.notifyWith.hint": "En todos los casos aparece en el widget Notificaciones. El mensaje se muestra igualmente si el teléfono no puede vibrar, por ejemplo con la vibración desactivada. Un webhook que pide vibración la obtiene."
+      "s.display.notifyWith.hint": "En todos los casos aparece en el widget Notificaciones. El mensaje se muestra igualmente si el teléfono no puede vibrar, por ejemplo con la vibración desactivada. Un webhook que pide vibración la obtiene.",
+      "s.display.volumeKeysSwap": "Intercambiar las teclas de volumen: + va a la página siguiente, − a la anterior"
     }
   },
   "it": {
@@ -52,7 +57,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Messaggio e vibrazione",
       "s.display.notifyWith.show": "Solo messaggio",
       "s.display.notifyWith.vibrate": "Solo vibrazione",
-      "s.display.notifyWith.hint": "È comunque nel widget Notifiche. Il messaggio appare lo stesso se il telefono non può vibrare, per esempio con la vibrazione disattivata. Un webhook che chiede una vibrazione la ottiene."
+      "s.display.notifyWith.hint": "È comunque nel widget Notifiche. Il messaggio appare lo stesso se il telefono non può vibrare, per esempio con la vibrazione disattivata. Un webhook che chiede una vibrazione la ottiene.",
+      "s.display.volumeKeysSwap": "Inverti i tasti volume: + va alla pagina successiva, − alla precedente"
     }
   },
   "pt": {
@@ -61,7 +67,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Mensagem e vibração",
       "s.display.notifyWith.show": "Só mensagem",
       "s.display.notifyWith.vibrate": "Só vibração",
-      "s.display.notifyWith.hint": "Fica sempre no widget Notificações. A mensagem aparece na mesma se o telemóvel não puder vibrar, por exemplo com a vibração desligada. Um webhook que pede vibração obtém-na."
+      "s.display.notifyWith.hint": "Fica sempre no widget Notificações. A mensagem aparece na mesma se o telemóvel não puder vibrar, por exemplo com a vibração desligada. Um webhook que pede vibração obtém-na.",
+      "s.display.volumeKeysSwap": "Trocar as teclas de volume: + vai para a página seguinte, − para a anterior"
     }
   },
   "pt-BR": {
@@ -70,7 +77,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Mensagem e vibração",
       "s.display.notifyWith.show": "Só mensagem",
       "s.display.notifyWith.vibrate": "Só vibração",
-      "s.display.notifyWith.hint": "Ela fica sempre no widget Notificações. A mensagem aparece mesmo assim se o celular não puder vibrar, por exemplo com a vibração desativada. Um webhook que pede vibração a recebe."
+      "s.display.notifyWith.hint": "Ela fica sempre no widget Notificações. A mensagem aparece mesmo assim se o celular não puder vibrar, por exemplo com a vibração desativada. Um webhook que pede vibração a recebe.",
+      "s.display.volumeKeysSwap": "Inverter as teclas de volume: + vai para a próxima página, − para a anterior"
     }
   },
   "ro": {
@@ -79,7 +87,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Mesaj și vibrație",
       "s.display.notifyWith.show": "Doar mesaj",
       "s.display.notifyWith.vibrate": "Doar vibrație",
-      "s.display.notifyWith.hint": "Rămâne oricum în widgetul Notificări. Mesajul apare totuși dacă telefonul nu poate vibra, de exemplu cu vibrația oprită. Un webhook care cere vibrație o primește."
+      "s.display.notifyWith.hint": "Rămâne oricum în widgetul Notificări. Mesajul apare totuși dacă telefonul nu poate vibra, de exemplu cu vibrația oprită. Un webhook care cere vibrație o primește.",
+      "s.display.volumeKeysSwap": "Inversează tastele de volum: + merge la pagina următoare, − la cea anterioară"
     }
   },
   "nl": {
@@ -88,7 +97,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Bericht en trilling",
       "s.display.notifyWith.show": "Alleen bericht",
       "s.display.notifyWith.vibrate": "Alleen trilling",
-      "s.display.notifyWith.hint": "Hij staat hoe dan ook in de widget Meldingen. Het bericht verschijnt toch als de telefoon niet kan trillen, bijvoorbeeld met trillen uit. Een webhook die om een trilling vraagt, krijgt die."
+      "s.display.notifyWith.hint": "Hij staat hoe dan ook in de widget Meldingen. Het bericht verschijnt toch als de telefoon niet kan trillen, bijvoorbeeld met trillen uit. Een webhook die om een trilling vraagt, krijgt die.",
+      "s.display.volumeKeysSwap": "Volumeknoppen omwisselen: + gaat naar de volgende pagina, − naar de vorige"
     }
   },
   "pl": {
@@ -97,7 +107,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Komunikat i wibracja",
       "s.display.notifyWith.show": "Tylko komunikat",
       "s.display.notifyWith.vibrate": "Tylko wibracja",
-      "s.display.notifyWith.hint": "I tak trafia do widżetu Powiadomienia. Komunikat pojawi się mimo to, jeśli telefon nie może wibrować, na przykład przy wyłączonych wibracjach. Webhook, który prosi o wibrację, ją otrzyma."
+      "s.display.notifyWith.hint": "I tak trafia do widżetu Powiadomienia. Komunikat pojawi się mimo to, jeśli telefon nie może wibrować, na przykład przy wyłączonych wibracjach. Webhook, który prosi o wibrację, ją otrzyma.",
+      "s.display.volumeKeysSwap": "Zamień klawisze głośności: + przechodzi do następnej strony, − do poprzedniej"
     }
   },
   "ru": {
@@ -106,7 +117,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Сообщение и вибрация",
       "s.display.notifyWith.show": "Только сообщение",
       "s.display.notifyWith.vibrate": "Только вибрация",
-      "s.display.notifyWith.hint": "В виджете «Уведомления» оно появится в любом случае. Если телефон не может вибрировать, например вибрация выключена, сообщение всё равно показывается. Вебхук, который просит вибрацию, её получает."
+      "s.display.notifyWith.hint": "В виджете «Уведомления» оно появится в любом случае. Если телефон не может вибрировать, например вибрация выключена, сообщение всё равно показывается. Вебхук, который просит вибрацию, её получает.",
+      "s.display.volumeKeysSwap": "Поменять кнопки громкости местами: + — следующая страница, − — предыдущая"
     }
   },
   "el": {
@@ -115,7 +127,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Μήνυμα και δόνηση",
       "s.display.notifyWith.show": "Μόνο μήνυμα",
       "s.display.notifyWith.vibrate": "Μόνο δόνηση",
-      "s.display.notifyWith.hint": "Υπάρχει έτσι κι αλλιώς στο widget Ειδοποιήσεις. Το μήνυμα εμφανίζεται και πάλι αν το τηλέφωνο δεν μπορεί να δονηθεί, π.χ. με τη δόνηση κλειστή. Ένα webhook που ζητά δόνηση την παίρνει."
+      "s.display.notifyWith.hint": "Υπάρχει έτσι κι αλλιώς στο widget Ειδοποιήσεις. Το μήνυμα εμφανίζεται και πάλι αν το τηλέφωνο δεν μπορεί να δονηθεί, π.χ. με τη δόνηση κλειστή. Ένα webhook που ζητά δόνηση την παίρνει.",
+      "s.display.volumeKeysSwap": "Αντιστροφή πλήκτρων έντασης: το + πηγαίνει στην επόμενη σελίδα, το − στην προηγούμενη"
     }
   },
   "vi": {
@@ -124,7 +137,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Thông điệp và rung",
       "s.display.notifyWith.show": "Chỉ thông điệp",
       "s.display.notifyWith.vibrate": "Chỉ rung",
-      "s.display.notifyWith.hint": "Thông báo luôn có trong widget Thông báo. Thông điệp vẫn hiện nếu điện thoại không rung được, chẳng hạn khi tắt rung. Webhook yêu cầu rung thì vẫn rung."
+      "s.display.notifyWith.hint": "Thông báo luôn có trong widget Thông báo. Thông điệp vẫn hiện nếu điện thoại không rung được, chẳng hạn khi tắt rung. Webhook yêu cầu rung thì vẫn rung.",
+      "s.display.volumeKeysSwap": "Đổi chiều phím âm lượng: + sang trang sau, − về trang trước"
     }
   },
   "zh": {
@@ -133,7 +147,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "消息和振动",
       "s.display.notifyWith.show": "仅消息",
       "s.display.notifyWith.vibrate": "仅振动",
-      "s.display.notifyWith.hint": "无论如何，通知都会出现在“通知”小组件中。如果手机无法振动（例如已关闭振动），仍会显示消息。要求振动的 webhook 会触发振动。"
+      "s.display.notifyWith.hint": "无论如何，通知都会出现在“通知”小组件中。如果手机无法振动（例如已关闭振动），仍会显示消息。要求振动的 webhook 会触发振动。",
+      "s.display.volumeKeysSwap": "对调音量键：+ 转到下一页，− 转到上一页"
     }
   },
   "ja": {
@@ -142,7 +157,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "メッセージとバイブレーション",
       "s.display.notifyWith.show": "メッセージのみ",
       "s.display.notifyWith.vibrate": "バイブレーションのみ",
-      "s.display.notifyWith.hint": "どの場合も「通知」ウィジェットに残ります。バイブレーションがオフのときなど、端末が振動できない場合はメッセージが表示されます。振動を指定した Webhook では振動します。"
+      "s.display.notifyWith.hint": "どの場合も「通知」ウィジェットに残ります。バイブレーションがオフのときなど、端末が振動できない場合はメッセージが表示されます。振動を指定した Webhook では振動します。",
+      "s.display.volumeKeysSwap": "音量キーを入れ替える：＋で次のページ、−で前のページ"
     }
   },
   "ko": {
@@ -151,7 +167,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "메시지와 진동",
       "s.display.notifyWith.show": "메시지만",
       "s.display.notifyWith.vibrate": "진동만",
-      "s.display.notifyWith.hint": "어느 경우든 알림 위젯에 남습니다. 진동이 꺼져 있는 등 휴대폰이 진동할 수 없으면 메시지가 표시됩니다. 진동을 요청한 웹훅은 진동합니다."
+      "s.display.notifyWith.hint": "어느 경우든 알림 위젯에 남습니다. 진동이 꺼져 있는 등 휴대폰이 진동할 수 없으면 메시지가 표시됩니다. 진동을 요청한 웹훅은 진동합니다.",
+      "s.display.volumeKeysSwap": "볼륨 키 바꾸기: +는 다음 페이지, −는 이전 페이지"
     }
   },
   "id": {
@@ -160,7 +177,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Pesan dan getaran",
       "s.display.notifyWith.show": "Hanya pesan",
       "s.display.notifyWith.vibrate": "Hanya getaran",
-      "s.display.notifyWith.hint": "Notifikasi tetap ada di widget Notifikasi. Pesan tetap tampil jika ponsel tidak dapat bergetar, misalnya saat getaran dimatikan. Webhook yang meminta getaran akan mendapatkannya."
+      "s.display.notifyWith.hint": "Notifikasi tetap ada di widget Notifikasi. Pesan tetap tampil jika ponsel tidak dapat bergetar, misalnya saat getaran dimatikan. Webhook yang meminta getaran akan mendapatkannya.",
+      "s.display.volumeKeysSwap": "Tukar tombol volume: + ke halaman berikutnya, − ke halaman sebelumnya"
     }
   },
   "th": {
@@ -169,7 +187,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "ข้อความและการสั่น",
       "s.display.notifyWith.show": "เฉพาะข้อความ",
       "s.display.notifyWith.vibrate": "เฉพาะการสั่น",
-      "s.display.notifyWith.hint": "การแจ้งเตือนจะอยู่ในวิดเจ็ตการแจ้งเตือนเสมอ หากโทรศัพท์สั่นไม่ได้ เช่น ปิดการสั่นไว้ ข้อความจะยังแสดง webhook ที่ขอให้สั่นจะทำให้สั่น"
+      "s.display.notifyWith.hint": "การแจ้งเตือนจะอยู่ในวิดเจ็ตการแจ้งเตือนเสมอ หากโทรศัพท์สั่นไม่ได้ เช่น ปิดการสั่นไว้ ข้อความจะยังแสดง webhook ที่ขอให้สั่นจะทำให้สั่น",
+      "s.display.volumeKeysSwap": "สลับปุ่มปรับระดับเสียง: + ไปหน้าถัดไป − ไปหน้าก่อนหน้า"
     }
   },
   "uk": {
@@ -178,7 +197,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Повідомлення і вібрація",
       "s.display.notifyWith.show": "Лише повідомлення",
       "s.display.notifyWith.vibrate": "Лише вібрація",
-      "s.display.notifyWith.hint": "У віджеті «Сповіщення» воно буде в будь-якому разі. Якщо телефон не може вібрувати, наприклад вібрацію вимкнено, повідомлення все одно показується. Вебхук, який просить вібрацію, її отримує."
+      "s.display.notifyWith.hint": "У віджеті «Сповіщення» воно буде в будь-якому разі. Якщо телефон не може вібрувати, наприклад вібрацію вимкнено, повідомлення все одно показується. Вебхук, який просить вібрацію, її отримує.",
+      "s.display.volumeKeysSwap": "Поміняти клавіші гучності місцями: + — наступна сторінка, − — попередня"
     }
   },
   "hi": {
@@ -187,7 +207,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "संदेश और कंपन",
       "s.display.notifyWith.show": "केवल संदेश",
       "s.display.notifyWith.vibrate": "केवल कंपन",
-      "s.display.notifyWith.hint": "सूचना हर हाल में सूचनाएँ विजेट में रहती है। यदि फ़ोन कंपन नहीं कर सकता, जैसे कंपन बंद होने पर, तो संदेश फिर भी दिखता है। कंपन माँगने वाले वेबहुक पर कंपन होता है।"
+      "s.display.notifyWith.hint": "सूचना हर हाल में सूचनाएँ विजेट में रहती है। यदि फ़ोन कंपन नहीं कर सकता, जैसे कंपन बंद होने पर, तो संदेश फिर भी दिखता है। कंपन माँगने वाले वेबहुक पर कंपन होता है।",
+      "s.display.volumeKeysSwap": "वॉल्यूम कुंजियाँ बदलें: + अगले पृष्ठ पर, − पिछले पृष्ठ पर जाता है"
     }
   },
   "cs": {
@@ -196,7 +217,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "Zpráva a vibrace",
       "s.display.notifyWith.show": "Jen zpráva",
       "s.display.notifyWith.vibrate": "Jen vibrace",
-      "s.display.notifyWith.hint": "Ve widgetu Oznámení je tak či tak. Zpráva se přesto zobrazí, když telefon nemůže vibrovat, třeba s vypnutými vibracemi. Webhook, který žádá o vibraci, ji dostane."
+      "s.display.notifyWith.hint": "Ve widgetu Oznámení je tak či tak. Zpráva se přesto zobrazí, když telefon nemůže vibrovat, třeba s vypnutými vibracemi. Webhook, který žádá o vibraci, ji dostane.",
+      "s.display.volumeKeysSwap": "Prohodit klávesy hlasitosti: + přejde na další stránku, − na předchozí"
     }
   },
   "ar": {
@@ -205,7 +227,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "رسالة واهتزاز",
       "s.display.notifyWith.show": "رسالة فقط",
       "s.display.notifyWith.vibrate": "اهتزاز فقط",
-      "s.display.notifyWith.hint": "يبقى الإشعار في أداة الإشعارات في كل الأحوال. تظهر الرسالة مع ذلك إذا تعذّر على الهاتف الاهتزاز، كأن يكون الاهتزاز متوقفًا. الويب هوك الذي يطلب اهتزازًا يحصل عليه."
+      "s.display.notifyWith.hint": "يبقى الإشعار في أداة الإشعارات في كل الأحوال. تظهر الرسالة مع ذلك إذا تعذّر على الهاتف الاهتزاز، كأن يكون الاهتزاز متوقفًا. الويب هوك الذي يطلب اهتزازًا يحصل عليه.",
+      "s.display.volumeKeysSwap": "تبديل مفتاحي الصوت: + ينتقل إلى الصفحة التالية و− إلى السابقة"
     }
   },
   "zh-Hant": {
@@ -214,7 +237,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "訊息和震動",
       "s.display.notifyWith.show": "僅訊息",
       "s.display.notifyWith.vibrate": "僅震動",
-      "s.display.notifyWith.hint": "無論如何，通知都會出現在「通知」小工具中。如果手機無法震動（例如已關閉震動），仍會顯示訊息。要求震動的 webhook 會觸發震動。"
+      "s.display.notifyWith.hint": "無論如何，通知都會出現在「通知」小工具中。如果手機無法震動（例如已關閉震動），仍會顯示訊息。要求震動的 webhook 會觸發震動。",
+      "s.display.volumeKeysSwap": "對調音量鍵：+ 前往下一頁，− 前往上一頁"
     }
   },
   "fa": {
@@ -223,7 +247,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.notifyWith.both": "پیام و لرزش",
       "s.display.notifyWith.show": "فقط پیام",
       "s.display.notifyWith.vibrate": "فقط لرزش",
-      "s.display.notifyWith.hint": "اعلان در هر حال در ویجت اعلان‌ها می‌ماند. اگر تلفن نتواند بلرزد، مثلاً وقتی لرزش خاموش است، پیام باز هم نشان داده می‌شود. وب‌هوکی که لرزش بخواهد آن را می‌گیرد."
+      "s.display.notifyWith.hint": "اعلان در هر حال در ویجت اعلان‌ها می‌ماند. اگر تلفن نتواند بلرزد، مثلاً وقتی لرزش خاموش است، پیام باز هم نشان داده می‌شود. وب‌هوکی که لرزش بخواهد آن را می‌گیرد.",
+      "s.display.volumeKeysSwap": "جابه‌جایی کلیدهای صدا: + به صفحهٔ بعد و − به صفحهٔ قبل می‌رود"
     }
   }
 }));
