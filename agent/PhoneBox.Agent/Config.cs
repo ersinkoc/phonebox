@@ -225,6 +225,8 @@ public sealed class AgentConfig
     public JellyfinConfig Jellyfin { get; set; } = new();
     /// <summary>Internet providers' boxes, for the Internet box widget (off by default). The phone gets what a widget shows, never a token, a MAC address or a serial number.</summary>
     public IspConfig Isp { get; set; } = new();
+    /// <summary>Elgato lights on the local network, for the Lights widget (off by default). The phone gets their ids, names and state, never their addresses.</summary>
+    public LightsConfig Lights { get; set; } = new();
     /// <summary>Time per app, recorded on this computer for the Computer time widget (Windows; off by default). The phone cannot change it and gets only the totals its widget shows.</summary>
     public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
@@ -3220,6 +3222,7 @@ public sealed partial class ConfigStore(string path)
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
         c.Kodi = KodiConfig.Normalized(c.Kodi);
         c.Isp = IspConfig.Normalized(c.Isp);
+        c.Lights = LightsConfig.Normalized(c.Lights);
         c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.Translations = TranslationOverrides.Normalized(c.Translations, out var droppedTranslations);
         c.TranslationsDropped = droppedTranslations;
