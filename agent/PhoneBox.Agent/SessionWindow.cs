@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
 
@@ -8,7 +10,8 @@ namespace PhoneBox.Agent;
 /// The window an AI session runs in, brought to the front from a tap on its message on the phone (#1164). The phone names
 /// the session only. From the session's own process the parents are followed up to the first one with a window: the
 /// terminal, or the editor of an extension session. An editor has one process for all its windows, so the one whose title
-/// names the session's project is taken.
+/// names the session's project is taken. On macOS the windows are found and raised through System Events, which needs the
+/// Accessibility permission for PhoneBoxAgent (the same one Press keys needs).
 /// </summary>
 internal static class SessionWindow
 {
@@ -45,6 +48,105 @@ internal static class SessionWindow
                 && (at + project.Length == title.Length || !char.IsLetterOrDigit(title[at + project.Length]))) return true;
         return false;
     }
+
+    /// <summary>The running time ps prints, [[dd-]hh:]mm:ss; unlike its start time it reads the same in every locale.</summary>
+    internal static TimeSpan? Elapsed(string etime)
+    {
+        var m = Regex.Match(etime, @"^(?:(?:([0-9]{1,5})-)?([0-9]{1,2}):)?([0-9]{1,2}):([0-9]{1,2})\z");
+        if (!m.Success) return null;
+        int Part(int group) => m.Groups[group].Success ? int.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture) : 0;
+        return new TimeSpan(Part(1), Part(2), Part(3), Part(4));
+    }
+
+    /// <summary>The processes of "ps -axo pid=,ppid=,etime=,comm=".</summary>
+    internal static Dictionary<int, Proc> ParsePs(string output, DateTime now)
+    {
+        var all = new Dictionary<int, Proc>();
+        foreach (var line in output.Split('\n'))
+        {
+            // comm is last because it is a path that may hold spaces
+            var f = line.TrimEnd('\r').Split(' ', 4, StringSplitOptions.RemoveEmptyEntries);
+            if (f.Length == 4 && int.TryParse(f[0], NumberStyles.None, CultureInfo.InvariantCulture, out var pid)
+                && int.TryParse(f[1], NumberStyles.None, CultureInfo.InvariantCulture, out var parent) && Elapsed(f[2]) is { } age)
+                all[pid] = new Proc(parent, f[3][(f[3].LastIndexOf('/') + 1)..], now - age);
+        }
+        return all;
+    }
+
+    /// <summary>The process and its parents, whose windows are asked for; <see cref="Find"/> still decides among them.</summary>
+    internal static List<int> Parents(int pid, IReadOnlyDictionary<int, Proc> procs)
+    {
+        var all = new List<int>();
+        // launchd (1) and the kernel (0) never own a window
+        for (; all.Count < 16 && pid > 1 && !all.Contains(pid) && procs.TryGetValue(pid, out var p); pid = p.Parent)
+            all.Add(pid);
+        return all;
+    }
+
+    /// <summary>The "pid, tab, title" lines of the list script. A handle is AppleScript's "window N of process".</summary>
+    internal static List<Window> ParseWindows(string output)
+    {
+        var all = new List<Window>();
+        foreach (var line in output.Split('\n'))
+        {
+            var f = line.TrimEnd('\r').Split('\t', 2);
+            if (f.Length == 2 && int.TryParse(f[0], NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
+                all.Add(new Window(all.Count(w => w.Pid == pid) + 1, pid, f[1]));
+        }
+        return all;
+    }
+
+    // a process without a user interface raises an error, which only leaves it out
+    private const string ListScript = """
+        on run argv
+          set out to ""
+          tell application "System Events"
+            repeat with a in argv
+              try
+                set n to name of every window of (first process whose unix id is (a as integer))
+                repeat with t in n
+                  set v to contents of t
+                  if v is missing value then set v to ""
+                  set out to out & a & tab & (v as text) & linefeed
+                end repeat
+              end try
+            end repeat
+          end tell
+          return out
+        end run
+        """;
+
+    // the window at the index may be another one by now, so its title is checked
+    private const string RaiseScript = """
+        on run argv
+          set wanted to item 3 of argv
+          tell application "System Events"
+            set p to first process whose unix id is ((item 1 of argv) as integer)
+            set found to false
+            try
+              set w to window ((item 2 of argv) as integer) of p
+              set v to name of w
+              if v is missing value then set v to ""
+              set found to (v as text) is wanted
+            end try
+            if not found then set w to first window of p whose name is wanted
+            try
+              set value of attribute "AXMinimized" of w to false
+            end try
+            perform action "AXRaise" of w
+            set frontmost of p to true
+          end tell
+        end run
+        """;
+
+    // Everything after "--" is data for "on run argv": a window title is never script text, and one that starts with "-"
+    // is not read as an osascript option (as in OsaScriptNotifier).
+    internal static string[] ListArgs(IEnumerable<int> pids) =>
+        ["-e", ListScript, "--", .. pids.Select(p => p.ToString(CultureInfo.InvariantCulture))];
+
+    internal static string[] RaiseArgs(Window w) =>
+        ["-e", RaiseScript, "--",
+            w.Pid.ToString(CultureInfo.InvariantCulture), w.Handle.ToString(CultureInfo.InvariantCulture), w.Title];
 
     /// <summary>An error for the phone, or null when the window came to the front.</summary>
     internal static string? Show(AgentConfig cfg, IReadOnlyList<AgentSession> sessions, string? id, Func<int, string, bool>? bring = null)
@@ -115,6 +217,16 @@ internal static class SessionWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint window, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
 #else
-    private static bool Bring(int pid, string project) => false;
+    private static bool Bring(int pid, string project)
+    {
+        if (!OperatingSystem.IsMacOS()) return false;
+        // 4.5 s at most in all: the phone gives up after 5 s and would say "not found" for a window that comes up later
+        var procs = ParsePs(Sh.RunWithTimeout(1000, "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", DateTime.Now);
+        var parents = Parents(pid, procs);
+        return parents.Count > 0
+            && Sh.RunWithTimeout(2000, "osascript", ListArgs(parents)) is { } listed
+            && Find(pid, project, procs, ParseWindows(listed)) is { } window
+            && Sh.RunWithTimeout(1500, "osascript", RaiseArgs(window)) is not null;
+    }
 #endif
 }

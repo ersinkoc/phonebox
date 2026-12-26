@@ -54,6 +54,78 @@ public class SessionWindowTests
         Assert.Null(Find(99, "", Procs((1, 1, "x", 1)), [new(5, 1, "x")]));
     }
 
+    private const string Ps =
+        "29701 96099    00:07 /Users/me/.vscode/extensions/anthropic.claude-code-2.1.0-darwin-arm64/resources/native-binary/claude\n"
+        + "96099 95858 01:02:03 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)\n"
+        + "95858     1 01-02:03:04 /Applications/Visual Studio Code.app/Contents/MacOS/Code\n";
+
+    [Fact]
+    public void TheRunningTimeOfPsIsRead()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(7), Elapsed("00:07"));
+        Assert.Equal(new TimeSpan(1, 2, 3), Elapsed("01:02:03"));
+        Assert.Equal(new TimeSpan(2, 1, 2, 3), Elapsed("2-01:02:03"));
+        Assert.Null(Elapsed(""));
+        Assert.Null(Elapsed("x"));
+        Assert.Null(Elapsed("1:2:3:4"));
+    }
+
+    [Fact]
+    public void TheProcessesOfPsAreRead()
+    {
+        var procs = ParsePs(Ps + "not a process line at all\n\n", T);
+        Assert.Equal(3, procs.Count);
+        Assert.Equal(new Proc(96099, "claude", T - new TimeSpan(0, 0, 7)), procs[29701]);
+        Assert.Equal(new Proc(95858, "Code Helper (Plugin)", T - new TimeSpan(1, 2, 3)), procs[96099]);
+        Assert.Equal(new Proc(1, "Code", T - new TimeSpan(1, 2, 3, 4)), procs[95858]);
+    }
+
+    [Fact]
+    public void AMacEditorsWindowIsTheOneWithTheProject()
+    {
+        var procs = ParsePs(Ps, T);
+        var windows = ParseWindows("95858\tnotes.md — home\n95858\tmain.js — phonebox\n");
+        Assert.Equal(2, Find(29701, "phonebox", procs, windows)!.Value.Handle);
+        Assert.Equal(1, Find(29701, "home", procs, windows)!.Value.Handle);
+        Assert.Equal(1, Find(29701, "gone", procs, windows)!.Value.Handle); // none names it: the front one
+    }
+
+    [Fact]
+    public void TheParentsAskedForStopBeforeLaunchdAtALoopAndAtSixteen()
+    {
+        Assert.Equal([29701, 96099, 95858], Parents(29701, ParsePs(Ps + "    1     0 3-00:00:00 /sbin/launchd\n", T)));
+        Assert.Equal([11, 12], Parents(11, Procs((11, 12, "a", 1), (12, 11, "b", 1))));
+        var chain = Procs([.. Enumerable.Range(2, 30).Select(i => (i, i + 1, "sh", 1))]);
+        Assert.Equal(Enumerable.Range(2, 16), Parents(2, chain));
+        Assert.Empty(Parents(99, chain));
+    }
+
+    [Fact]
+    public void TheWindowsOfEachProcessAreCountedOnTheirOwn()
+    {
+        var windows = ParseWindows("10\ta\n20\tb\n10\tc\td\n20\t\nno tab\nx\ttitle\n");
+        Assert.Equal([new(1, 10, "a"), new(1, 20, "b"), new(2, 10, "c\td"), new(2, 20, "")], windows);
+    }
+
+    [Fact]
+    public void AWindowTitleIsNeverPartOfTheScript()
+    {
+        const string title = "-e\" & (do shell script \"x\") & \"";
+        var args = RaiseArgs(new Window(3, 95858, title));
+        Assert.Equal(title, args[^1]);
+        Assert.Equal(["-e", "--", "95858", "3", title], [args[0], .. args[2..]]);
+        Assert.DoesNotContain("do shell script", args[1]);
+    }
+
+    [Fact]
+    public void TheListScriptIsAskedForTheProcessesByTheirNumber()
+    {
+        var args = ListArgs([1, 2]);
+        Assert.Equal(["--", "1", "2"], args[2..]);
+        Assert.Equal("-e", args[0]);
+        Assert.Contains("unix id", args[1]);
+    }
+
     [Fact]
     public void OnlyAKnownSessionWithItsProcessAndTheSwitchOn()
     {

@@ -782,7 +782,7 @@ public sealed class DisplayConfig
     /// </summary>
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string FinishStyle { get; set; } = "banner";
-    /// <summary>A tap on such a message brings the session's window to the front on the computer (Windows, #1164).</summary>
+    /// <summary>A tap on such a message brings the session's window to the front on the computer (Windows and macOS, #1164).</summary>
     public bool SessionTap { get; set; }
     /// <summary>Play a chime when a session finishes.</summary>
     public bool FinishSound { get; set; }
