@@ -1589,7 +1589,12 @@ integrationWidget('media-queue', 'Spotify queue', 'spotify/state', (root,data,se
 });
 // Agent error text for the Plex widgets: the two page-gate messages are translated; any other text is shown as the agent sent it.
 const plexText = text => text === 'Add a Plex widget to an enabled page' ? tp('Add a Plex widget to an enabled page') : text === 'Add a Plex playlists widget to an enabled page' ? tp('Add a Plex playlists widget to an enabled page') : text;
-const streamerBotText = text => text === 'Streamer.bot does not answer. Is its HTTP server on?' ? tp('Streamer.bot does not answer. Is its HTTP server on?') : text === 'Choose a Streamer.bot action in the computer’s Control Deck settings' ? tp('Choose a Streamer.bot action in the computer’s Control Deck settings') : text;
+const streamerBotText = text => {
+  if (text === 'Streamer.bot does not answer. Is its HTTP server on?') return tp('Streamer.bot does not answer. Is its HTTP server on?');
+  if (text === 'Choose a Streamer.bot action in the computer’s Control Deck settings') return tp('Choose a Streamer.bot action in the computer’s Control Deck settings');
+  if (text === "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings") return tp("Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings");
+  return text;
+};
 // Plex music (Caldera Amp): the same queue as above without covers. The agent passes on only an id, a name and an artist.
 integrationWidget('plex-queue', 'Plex queue', 'plex/state', (root,data,send,o)=>{
   const text = (name, artist) => h('div','sq-txt', h('div','sq-name',name || ''), artist ? h('div','sq-artist',artist) : null);

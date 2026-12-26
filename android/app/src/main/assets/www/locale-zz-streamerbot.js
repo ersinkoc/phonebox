@@ -24,7 +24,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot yanıt vermiyor. HTTP sunucusu açık mı?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Bilgisayardaki Control Deck ayarlarında bir Streamer.bot eylemi seçin"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Bilgisayardaki Control Deck ayarlarında bir Streamer.bot eylemi seçin",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Ayarlar'da bu widget'ın seçeneklerinden “Telefondan Streamer.bot eylemlerine izin ver” seçeneğini açın"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Telefondan Streamer.bot eylemlerine izin ver"
     }
   },
   "de": {
@@ -39,7 +43,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot antwortet nicht. Ist sein HTTP-Server eingeschaltet?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Wählen Sie in den Control-Deck-Einstellungen des Computers eine Streamer.bot-Aktion"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Wählen Sie in den Control-Deck-Einstellungen des Computers eine Streamer.bot-Aktion",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Schalten Sie in den Einstellungen in den Optionen dieses Widgets „Streamer.bot-Aktionen vom Telefon erlauben“ ein"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Streamer.bot-Aktionen vom Telefon erlauben"
     }
   },
   "fr": {
@@ -54,7 +62,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot ne répond pas. Son serveur HTTP est-il activé ?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Choisissez une action Streamer.bot dans les réglages Control Deck de l'ordinateur"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Choisissez une action Streamer.bot dans les réglages Control Deck de l'ordinateur",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Activez « Autoriser les actions Streamer.bot depuis le téléphone » dans les options de ce widget, dans les Paramètres"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Autoriser les actions Streamer.bot depuis le téléphone"
     }
   },
   "es": {
@@ -69,7 +81,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot no responde. ¿Está activado su servidor HTTP?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Elige una acción de Streamer.bot en los ajustes de Control Deck del ordenador"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Elige una acción de Streamer.bot en los ajustes de Control Deck del ordenador",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Activa «Permitir acciones de Streamer.bot desde el teléfono» en las opciones de este widget, en Ajustes"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Permitir acciones de Streamer.bot desde el teléfono"
     }
   },
   "it": {
@@ -84,7 +100,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot non risponde. Il suo server HTTP è attivo?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Scegli un'azione di Streamer.bot nelle impostazioni Control Deck del computer"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Scegli un'azione di Streamer.bot nelle impostazioni Control Deck del computer",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Attiva «Consenti le azioni di Streamer.bot dal telefono» nelle opzioni di questo widget, nelle Impostazioni"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Consenti le azioni di Streamer.bot dal telefono"
     }
   },
   "pt": {
@@ -99,7 +119,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "O Streamer.bot não responde. O servidor HTTP dele está ligado?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Escolha uma ação do Streamer.bot nas definições Control Deck do computador"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Escolha uma ação do Streamer.bot nas definições Control Deck do computador",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Ative «Permitir ações do Streamer.bot a partir do telemóvel» nas opções deste widget, nas Definições"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Permitir ações do Streamer.bot a partir do telemóvel"
     }
   },
   "pt-BR": {
@@ -114,7 +138,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "O Streamer.bot não responde. O servidor HTTP dele está ativado?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Escolha uma ação do Streamer.bot nas configurações do Control Deck no computador"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Escolha uma ação do Streamer.bot nas configurações do Control Deck no computador",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Ative “Permitir ações do Streamer.bot pelo celular” nas opções deste widget, nas Configurações"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Permitir ações do Streamer.bot pelo celular"
     }
   },
   "ro": {
@@ -129,7 +157,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot nu răspunde. Este pornit serverul său HTTP?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Alegeți o acțiune Streamer.bot în setările Control Deck de pe computer"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Alegeți o acțiune Streamer.bot în setările Control Deck de pe computer",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Activează „Permite acțiuni Streamer.bot de pe telefon” în opțiunile acestui widget, în Setări"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Permite acțiuni Streamer.bot de pe telefon"
     }
   },
   "nl": {
@@ -144,7 +176,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot antwoordt niet. Staat de HTTP-server aan?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Kies een Streamer.bot-actie in de Control Deck-instellingen op de computer"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Kies een Streamer.bot-actie in de Control Deck-instellingen op de computer",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Zet ‘Streamer.bot-acties vanaf de telefoon toestaan’ aan in de opties van deze widget, in Instellingen"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Streamer.bot-acties vanaf de telefoon toestaan"
     }
   },
   "pl": {
@@ -159,7 +195,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot nie odpowiada. Czy jego serwer HTTP jest włączony?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Wybierz akcję Streamer.bot w ustawieniach Control Deck na komputerze"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Wybierz akcję Streamer.bot w ustawieniach Control Deck na komputerze",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Włącz „Zezwalaj na akcje Streamer.bot z telefonu” w opcjach tego widżetu w Ustawieniach"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Zezwalaj na akcje Streamer.bot z telefonu"
     }
   },
   "ru": {
@@ -174,7 +214,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot не отвечает. Его HTTP-сервер включён?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Выберите действие Streamer.bot в настройках Control Deck на компьютере"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Выберите действие Streamer.bot в настройках Control Deck на компьютере",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Включите «Разрешить действия Streamer.bot с телефона» в параметрах этого виджета в настройках"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Разрешить действия Streamer.bot с телефона"
     }
   },
   "el": {
@@ -189,7 +233,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Το Streamer.bot δεν απαντά. Είναι ενεργός ο διακομιστής HTTP του;",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Επιλέξτε μια ενέργεια Streamer.bot στις ρυθμίσεις Control Deck του υπολογιστή"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Επιλέξτε μια ενέργεια Streamer.bot στις ρυθμίσεις Control Deck του υπολογιστή",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Ενεργοποιήστε το «Να επιτρέπονται ενέργειες του Streamer.bot από το τηλέφωνο» στις επιλογές αυτού του widget, στις Ρυθμίσεις"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Να επιτρέπονται ενέργειες του Streamer.bot από το τηλέφωνο"
     }
   },
   "vi": {
@@ -204,7 +252,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot không phản hồi. Máy chủ HTTP của nó đã bật chưa?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Chọn một hành động Streamer.bot trong cài đặt Control Deck trên máy tính"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Chọn một hành động Streamer.bot trong cài đặt Control Deck trên máy tính",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Bật “Cho phép hành động Streamer.bot từ điện thoại” trong tùy chọn của widget này ở phần Cài đặt"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Cho phép hành động Streamer.bot từ điện thoại"
     }
   },
   "zh": {
@@ -219,7 +271,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot 没有响应。它的 HTTP 服务器开启了吗？",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "请在电脑的 Control Deck 设置中选择一个 Streamer.bot 动作"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "请在电脑的 Control Deck 设置中选择一个 Streamer.bot 动作",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "请在设置中此小组件的选项里打开“允许从手机运行 Streamer.bot 动作”"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "允许从手机运行 Streamer.bot 动作"
     }
   },
   "ja": {
@@ -234,7 +290,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot が応答しません。HTTP サーバーはオンになっていますか？",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "コンピューターの Control Deck 設定で Streamer.bot のアクションを選んでください"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "コンピューターの Control Deck 設定で Streamer.bot のアクションを選んでください",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "設定でこのウィジェットのオプション「スマートフォンからの Streamer.bot アクションを許可」をオンにしてください"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "スマートフォンからの Streamer.bot アクションを許可"
     }
   },
   "ko": {
@@ -249,7 +309,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot이 응답하지 않습니다. HTTP 서버가 켜져 있나요?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "컴퓨터의 Control Deck 설정에서 Streamer.bot 동작을 선택하세요"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "컴퓨터의 Control Deck 설정에서 Streamer.bot 동작을 선택하세요",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "설정에서 이 위젯의 옵션 ‘휴대폰에서 Streamer.bot 액션 허용’을(를) 켜세요"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "휴대폰에서 Streamer.bot 액션 허용"
     }
   },
   "id": {
@@ -264,7 +328,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot tidak menjawab. Apakah server HTTP-nya aktif?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Pilih aksi Streamer.bot di pengaturan Control Deck di komputer"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Pilih aksi Streamer.bot di pengaturan Control Deck di komputer",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Nyalakan “Izinkan aksi Streamer.bot dari ponsel” di opsi widget ini, di Pengaturan"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Izinkan aksi Streamer.bot dari ponsel"
     }
   },
   "th": {
@@ -279,7 +347,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot ไม่ตอบกลับ เซิร์ฟเวอร์ HTTP เปิดอยู่หรือไม่",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "เลือกการทำงานของ Streamer.bot ในการตั้งค่า Control Deck บนคอมพิวเตอร์"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "เลือกการทำงานของ Streamer.bot ในการตั้งค่า Control Deck บนคอมพิวเตอร์",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "เปิด “อนุญาตการทำงานของ Streamer.bot จากโทรศัพท์” ในตัวเลือกของวิดเจ็ตนี้ในการตั้งค่า"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "อนุญาตการทำงานของ Streamer.bot จากโทรศัพท์"
     }
   },
   "uk": {
@@ -294,7 +366,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot не відповідає. Його HTTP-сервер увімкнено?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Виберіть дію Streamer.bot у налаштуваннях Control Deck на комп'ютері"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Виберіть дію Streamer.bot у налаштуваннях Control Deck на комп'ютері",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Увімкніть «Дозволити дії Streamer.bot з телефона» у параметрах цього віджета в налаштуваннях"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Дозволити дії Streamer.bot з телефона"
     }
   },
   "hi": {
@@ -309,7 +385,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot जवाब नहीं दे रहा। क्या उसका HTTP सर्वर चालू है?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "कंप्यूटर की Control Deck सेटिंग्स में Streamer.bot की एक क्रिया चुनें"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "कंप्यूटर की Control Deck सेटिंग्स में Streamer.bot की एक क्रिया चुनें",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "सेटिंग्स में इस विजेट के विकल्पों में “फ़ोन से Streamer.bot के एक्शन की अनुमति दें” चालू करें"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "फ़ोन से Streamer.bot के एक्शन की अनुमति दें"
     }
   },
   "cs": {
@@ -324,7 +404,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot neodpovídá. Je jeho HTTP server zapnutý?",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Vyberte akci Streamer.bot v nastavení Control Deck na počítači"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "Vyberte akci Streamer.bot v nastavení Control Deck na počítači",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "Zapněte „Povolit akce Streamer.bot z telefonu“ v možnostech tohoto widgetu v Nastavení"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "Povolit akce Streamer.bot z telefonu"
     }
   },
   "ar": {
@@ -339,7 +423,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot لا يستجيب. هل خادم HTTP الخاص به قيد التشغيل؟",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "اختر إجراءً من Streamer.bot في إعدادات Control Deck على الكمبيوتر"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "اختر إجراءً من Streamer.bot في إعدادات Control Deck على الكمبيوتر",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "فعّل «السماح بإجراءات Streamer.bot من الهاتف» في خيارات هذه الأداة في الإعدادات"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "السماح بإجراءات Streamer.bot من الهاتف"
     }
   },
   "fa": {
@@ -354,7 +442,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot پاسخ نمی‌دهد. آیا سرور HTTP آن روشن است؟",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "یک کنش Streamer.bot را در تنظیمات Control Deck رایانه انتخاب کنید"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "یک کنش Streamer.bot را در تنظیمات Control Deck رایانه انتخاب کنید",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "«اجازهٔ اجرای کنش‌های Streamer.bot از تلفن» را در گزینه‌های این ویجت در تنظیمات روشن کنید"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "اجازهٔ اجرای کنش‌های Streamer.bot از تلفن"
     }
   },
   "zh-Hant": {
@@ -369,7 +461,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "panel": {
       "Streamer.bot does not answer. Is its HTTP server on?": "Streamer.bot 沒有回應。它的 HTTP 伺服器開啟了嗎？",
-      "Choose a Streamer.bot action in the computer’s Control Deck settings": "請在電腦的 控制面板 設定中選擇一個 Streamer.bot 動作"
+      "Choose a Streamer.bot action in the computer’s Control Deck settings": "請在電腦的 控制面板 設定中選擇一個 Streamer.bot 動作",
+      "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings": "請在設定中此小工具的選項裡開啟「允許從手機執行 Streamer.bot 動作」"
+    },
+    "catalog": {
+      "Allow Streamer.bot actions from the phone": "允許從手機執行 Streamer.bot 動作"
     }
   }
 }));

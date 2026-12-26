@@ -769,7 +769,7 @@ public sealed partial class ControlDeck : BackgroundService
                     if (res.Ok) StopAllRadios(clearLast: true);
                     return res;
                 }, ct);
-            case StreamerBot.Kind: return await StreamerBot.Run(action, ct);
+            case StreamerBot.Kind: return StreamerBot.Allowed(c, action.Id) ? await StreamerBot.Run(action, ct) : new(false, StreamerBot.NotAllowed);
             case "audio-route": return await RouteAudio(action.Target, action.Device, ct, action.Id);
             case "mixer": case "mixer-mute": return MixerAction(action, value);
             default:

@@ -55,10 +55,18 @@ public sealed class StreamerBotTests : IDisposable
         Assert.All(_calls, c => Assert.Equal("http://127.0.0.1:8080/GetActions", c.Url));
     }
 
-    private ControlDeck Deck(string target, string? device = null, bool enabled = true)
+    private ControlDeck Deck(string target, string? device = null, bool enabled = true, string pad = "macro-pad", object? options = null, bool page = true)
     {
         var path = Path.Combine(_dir, "config.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(new { controls = new { actions = new[] { new { id = "brb", label = "Be right back", kind = "streamerbot", target, device, argument = "secret", enabled } } } }));
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            controls = new { actions = new[] { new { id = "brb", label = "Be right back", kind = "streamerbot", target, device, argument = "secret", enabled } } },
+            pages = new object[]
+            {
+                new { id = "home", title = "Home", widgets = Array.Empty<object>() },
+                new { id = "p", title = "P", enabled = page, widgets = new[] { new { id = "w", type = pad, x = 0, y = 0, w = 6, h = 4, options = options ?? new { streamerbot = true } } } },
+            },
+        }));
         return new(new ConfigStore(path), new PortableDeckNative(null!, null!), NullLogger<ControlDeck>.Instance) { StreamerBot = Client() };
     }
 
@@ -73,6 +81,27 @@ public sealed class StreamerBotTests : IDisposable
         var failed = await deck.Act("action", "brb", null, null, null, null, default);
         Assert.Equal((false, StreamerBot.NoAnswer), (failed.Ok, failed.Error));
         Assert.Equal(2, _calls.Count); // not repeated: the first one may have run
+    }
+
+    public static TheoryData<string, string, bool, bool> Pads => new()
+    {
+        { "macro-pad", """{"streamerbot":true}""", true, true },
+        { "script-pad", """{"streamerbot":true,"ids":["other","brb"]}""", true, true },
+        { "macro-pad", "{}", true, false }, // off by default
+        { "macro-pad", """{"streamerbot":true}""", false, false }, // its page is hidden
+        { "macro-pad", """{"streamerbot":true,"ids":["other"]}""", true, false }, // it does not show this control
+        { "macro-pad", """{"streamerbot":true,"ids":"other"}""", true, false }, // no list: not taken for "all of them"
+        { "clock", """{"streamerbot":true}""", true, false },
+    };
+
+    [Theory]
+    [MemberData(nameof(Pads))]
+    public async Task ItRunsOnlyWhileAPadThatMayShowsIt(string pad, string options, bool page, bool runs)
+    {
+        using var deck = Deck(Id, pad: pad, options: JsonDocument.Parse(options).RootElement, page: page);
+        var result = await deck.Act("action", "brb", null, null, null, null, default);
+        Assert.Equal((runs, runs ? null : StreamerBot.NotAllowed), (result.Ok, result.Error));
+        Assert.Equal(runs ? 1 : 0, _calls.Count);
     }
 
     [Theory]

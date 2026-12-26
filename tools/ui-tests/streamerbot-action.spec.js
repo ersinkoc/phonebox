@@ -60,6 +60,22 @@ test('another port empties the list and drops an answer still on its way', async
   expect(await page.evaluate(() => { const { target, label, device } = cfg.controls.actions[0]; return { target, label, device }; })).toEqual({ target: ID, label: 'Pause', device: '8080' });
 });
 
+test('a pad without its own option says where to turn it on', async ({ page }) => {
+  for (const [streamerbot, language, text] of [[undefined, 'en', 'Turn on “Allow Streamer.bot actions from the phone”'], [undefined, 'de', 'Schalten Sie in den Einstellungen'], [true, 'en', null]]) {
+    await page.goto('/panel/style.css');
+    await page.evaluate(({ target, streamerbot, language }) => {
+      localStorage.clear();
+      localStorage.setItem('pb-demo-config', JSON.stringify({ display: { language }, night: { enabled: false }, shortcuts: [],
+        controls: { actions: [{ id: 'brb', label: 'Be right back', kind: 'streamerbot', target, enabled: true }], profiles: [] },
+        pages: [{ id: 'p', title: 'P', enabled: true, widgets: [{ id: 'w', type: 'macro-pad', x: 0, y: 0, w: 6, h: 4, options: { streamerbot } }] }] }));
+    }, { target: ID, streamerbot, language });
+    await page.goto('/panel/');
+    await page.getByRole('button', { name: 'Be right back' }).click();
+    if (text) await expect(page.locator('#toast')).toContainText(text);
+    else { await page.waitForTimeout(500); await expect(page.locator('#toast')).not.toHaveClass(/err/); }
+  }
+});
+
 for (const type of ['macro-pad', 'script-pad'])
   test(`${type} shows it and sends only the control's id`, async ({ page }) => {
     await page.goto('/panel/style.css');

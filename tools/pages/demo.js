@@ -906,6 +906,10 @@
       app.deviceId = output;
       return { ok: true };
     }
+    if (kind === 'action' && (c.controls?.actions || []).some((a) => a.id === id && a.kind === 'streamerbot')
+        && !shownWidgets(c).some((w) => ['macro-pad', 'script-pad'].includes(w.type) && w.options?.streamerbot === true
+          && (!w.options.ids?.length || w.options.ids.includes(id))))
+      return { ok: false, error: "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings" };
     if (kind === 'device' || kind === 'session') {
       // the first output follows the computer's volume (/api/volume, the mute key): start from its current state, so a
       // mute-only command keeps the volume and a volume-only one keeps the mute

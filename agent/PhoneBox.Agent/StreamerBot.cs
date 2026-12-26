@@ -17,6 +17,17 @@ internal sealed class StreamerBot : IDisposable
 {
     internal const string Kind = "streamerbot";
     internal const int DefaultPort = 7474;
+    internal const string NotAllowed = "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings";
+
+    /// <summary>
+    /// Whether a Macro pad or Script pad on an enabled page has its own option on (off by default) and shows this control:
+    /// removing or hiding the pad, or leaving the control out of its list, takes the right to run it away.
+    /// </summary>
+    internal static bool Allowed(AgentConfig c, string id) => c.Widgets(enabledPagesOnly: true).Any(w =>
+        w.Type is "macro-pad" or "script-pad" && w.Bool("streamerbot") == true
+        && (w.Opt("ids") is not { ValueKind: not JsonValueKind.Null } ids // without a list the pad shows every control
+            || ids.ValueKind == JsonValueKind.Array
+            && (ids.GetArrayLength() == 0 || ids.EnumerateArray().Any(i => i.ValueKind == JsonValueKind.String && i.GetString() == id))));
     internal const string NoAnswer = "Streamer.bot does not answer. Is its HTTP server on?", NotChosen = "Choose a Streamer.bot action in the computer’s Control Deck settings";
     private const int MaxBytes = 4 * 1024 * 1024, MaxActions = 2000;
     private readonly HttpClient _http;
