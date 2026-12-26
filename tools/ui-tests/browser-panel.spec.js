@@ -13,7 +13,7 @@ const config = (widgets) => ({ night: { enabled: false }, shortcuts: [{ id: 'cal
 
 /** Opens /panel/ as a browser on another device would: the panel's own page, the agent's answers from `api`. */
 async function open(page, { session = 200, widgets = [], wakeLock = true, viewOnly = false } = {}) {
-  const calls = { wake: 0, claims: [], runs: 0 };
+  const calls = { wake: 0, claims: [], runs: 0, viewOnly };
   await page.exposeFunction('__pbWakeRequested', () => { calls.wake++; });
   await page.addInitScript((stub) => {
     if (!stub) return;
@@ -25,9 +25,9 @@ async function open(page, { session = 200, widgets = [], wakeLock = true, viewOn
   await page.route('**/agent/api/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname.replace(/^\/agent\/api/, '');
-    if (p === '/browser/session') return route.fulfill({ status: session, contentType: 'application/json', body: session === 200 ? JSON.stringify({ ok: true, viewOnly }) : '' });
+    if (p === '/browser/session') return route.fulfill({ status: session, contentType: 'application/json', body: session === 200 ? JSON.stringify({ ok: true, viewOnly: calls.viewOnly }) : '' });
     // a view-only browser is refused every write, the way the agent's gate does it
-    if (p.startsWith('/run/')) { calls.runs++; return route.fulfill({ status: viewOnly ? 403 : 200, contentType: 'application/json', body: viewOnly ? '' : '{"ok":true}' }); }
+    if (p.startsWith('/run/')) { calls.runs++; return route.fulfill({ status: calls.viewOnly ? 403 : 200, contentType: 'application/json', body: calls.viewOnly ? '' : '{"ok":true}' }); }
     if (p === '/pair/browser') {
       calls.claims.push(route.request().postDataJSON());
       session = 200;
@@ -105,6 +105,14 @@ test('a view-only browser says so when a tap is refused', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
   await page.getByText('Calculator').first().click();
   await expect.poll(() => calls.runs).toBe(1);
+  await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 4000 });
+});
+
+test('a browser made view only in Settings says so at the next refused tap', async ({ page }) => {
+  const calls = await open(page, { widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(false);
+  calls.viewOnly = true; // before the panel's own check a minute later
+  await page.getByText('Calculator').first().click();
   await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 4000 });
 });
 

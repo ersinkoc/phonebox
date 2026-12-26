@@ -5,7 +5,7 @@ import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWid
 import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
-import { startBrowserPanel } from './browser.js';
+import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
 import { batteryReminder } from './battery-reminder.js';
@@ -365,11 +365,13 @@ export async function safeFetch(url, opts = {}) {
 
 // A browser paired as view only is refused every write: say why, once in a while, after the caller's own message so this one stays.
 let viewOnlyAt = 0;
-function viewOnlyNote() {
+async function viewOnlyNote() {
   const now = Date.now();
   if (now - viewOnlyAt < 4000) return;
   viewOnlyAt = now;
-  setTimeout(() => toast(t('bp.viewOnly'), 'warn'), 120);
+  // asked again: Settings may have changed this browser since the last check
+  await refreshAccess(API, PANEL_HEADERS).catch(() => {});
+  if (window.__pbViewOnly) setTimeout(() => toast(t('bp.viewOnly'), 'warn'), 120);
 }
 
 export async function api(path, method = 'GET', timeout = 2500) {
@@ -391,7 +393,7 @@ export async function api(path, method = 'GET', timeout = 2500) {
       const r = await fetch(API + path, { method, keepalive: !!window.__pbRecovered && method === 'GET',
         signal: ctl.signal, cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
       if (!r.ok) {
-        if (r.status === 403 && method !== 'GET' && window.__pbViewOnly) viewOnlyNote();
+        if (BROWSER && r.status === 403 && method !== 'GET') viewOnlyNote();
         throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
       }
       const ct = r.headers.get('content-type') || '';
