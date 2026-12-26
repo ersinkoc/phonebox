@@ -10,8 +10,8 @@ public sealed record AppEntry(string Id, string Name, string Path);
 /// <summary>
 /// The applications installed on the computer, for the All apps widget: the list, their icons and opening one.
 /// The phone only ever sends an app's id; the agent looks it up in its own scan, so a request cannot name a path or a
-/// command. Opening apps is allowed only while an All apps widget is on one of the pages. macOS (app bundles) and Linux
-/// (the menu's launchers, see AppCatalog.Linux.cs).
+/// command. Opening apps is allowed only while an All apps widget is on one of the pages. Windows (AppsFolder), macOS
+/// (app bundles) and Linux (the menu's launchers, see AppCatalog.Linux.cs).
 /// </summary>
 public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> log)
 {
@@ -45,7 +45,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         ? ["/Applications", "/System/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications")]
         : [];
 
-    public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
+    public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
 
     /// <summary>Convert all icons in the background after a scan (off in tests, which scan fake bundles).</summary>
     internal bool WarmIcons { get; init; } = true;
@@ -84,6 +84,15 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
                 var entry = new AppEntry(IdOf(l.Path), l.Name, l.Path);
                 if (found.TryAdd(entry.Id, entry)) icons[entry.Id] = l.Icon;
             }
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (var app in ReadWindowsApps(WindowsShell))
+            {
+                if (string.IsNullOrWhiteSpace(app.AppUserModelId)) continue;
+                var entry = new AppEntry(IdOf("windows:" + app.AppUserModelId), app.Name, app.AppUserModelId);
+                found.TryAdd(entry.Id, entry);
+            }
+        }
         foreach (var root in Roots)
             foreach (var app in Bundles(root))
             {
@@ -139,9 +148,16 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     /// <summary>Opens (or brings forward) an app from the last scan; returns an error message, or null when it worked.</summary>
     public string? Open(string id, CancellationToken ct = default)
     {
-        if (!Supported) return "Opening apps is supported on macOS and Linux only";
+        if (!Supported) return "Opening apps is supported on macOS, Linux, and Windows only";
         if (!OpenAllowed()) return "Add an All apps widget to a page to open apps from the phone";
         if (Find(id) is not { } app) return "Unknown app";
+        if (OperatingSystem.IsWindows())
+        {
+            if (string.IsNullOrWhiteSpace(app.Path)) return "Unknown app";
+            var started = LaunchWindowsApp(app.Path, ct);
+            log.LogInformation("app {Name} opened from the phone: {Result}", app.Name, started ? "ok" : "failed");
+            return started ? null : $"Could not open {app.Name}";
+        }
         if (OperatingSystem.IsLinux())
         {
             if (!File.Exists(app.Path)) return $"{app.Name} is no longer installed";
@@ -182,7 +198,10 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
             {
                 Dictionary<string, string?> linuxIcons;
                 lock (_lock) linuxIcons = _linuxIcons;
-                var png = linuxIcons.TryGetValue(id, out var icon) && Converter == MakeIcon ? LinuxIcon(icon) : Converter(app);
+                var defaultConverter = Converter.Method.DeclaringType == typeof(AppCatalog) && Converter.Method.Name == nameof(MakeIcon);
+                var png = OperatingSystem.IsWindows()
+                    ? defaultConverter ? WindowsIcon(app) : Converter(app)
+                    : linuxIcons.TryGetValue(id, out var icon) && defaultConverter ? LinuxIcon(icon) : Converter(app);
                 _icons[id] = new IconEntry(png, Environment.TickCount64);
                 return png;
             }
@@ -257,7 +276,10 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         {
             var psi = new ProcessStartInfo(command[0])
             {
-                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = AppPaths.NeutralCwd,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                WorkingDirectory = AppPaths.NeutralCwd,
             };
             foreach (var a in command[1..]) psi.ArgumentList.Add(a);
             // a request that went away while the launchers were looked up starts nothing

@@ -2606,7 +2606,7 @@ W.apps = {
       if (!force && key === lastKey) return;
       lastKey = key;
       head.querySelector('.ap-count').textContent = all.length ? ` ${q ? items.length + '/' : ''}${all.length}` : '';
-      const empty = !data ? tp('Loading…') : !data.supported ? tp('The apps list is available on macOS and Linux for now')
+      const empty = !data ? tp('Loading…') : !data.supported ? tp('The apps list is available on Windows, macOS and Linux')
         : !items.length ? (q ? tpv('No apps match "{q}"', { q: search.value.trim() }) : tp('No apps found')) : '';
       if (empty) { listKey = ''; grid.replaceChildren(h('div', 'empty', empty)); return; }
       const nextList = JSON.stringify(items.map((a) => [a.id, a.name]));
