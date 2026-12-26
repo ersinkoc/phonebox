@@ -328,7 +328,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
             try { await client.DisconnectAsync(true, deadline.Token); } catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { }
             // a sign-out that ran into the deadline swallows the cancellation: the count took too long all the same
             ct.ThrowIfCancellationRequested();
-            if (deadline.IsCancellationRequested) return (false, "timeout", folders, null, missing);
+            if (deadline.IsCancellationRequested) return (false, "timeout", folders, Latest(), missing);
             return folderError is null ? (true, null, folders, Latest(), missing) : (folders.Count > 0, folderError, folders, Latest(), missing);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
