@@ -123,6 +123,16 @@ public class SessionWindowTests
     }
 
     [Fact]
+    public void OnlyAClaudeSessionsStartIsCheckedAgainstItsProcess()
+    {
+        AgentSession Of(string tool) => new(tool + ":a", tool, "A", "proj", "idle", null, 0, StartedAt: 1_700_000_000_000, Pid: 42);
+        Assert.Equal(1_700_000_000_000, ProcessCheckStart(Of("claude")));
+        // a Kiro session's start is when it was made, older than the process that holds it now
+        Assert.Equal(0, ProcessCheckStart(Of("kiro")));
+        Assert.Equal(0, ProcessCheckStart(Of("workbuddy")));
+    }
+
+    [Fact]
     public void AWindowTitleIsNeverPartOfTheScript()
     {
         const string title = "-e\" & (do shell script \"x\") & \"";

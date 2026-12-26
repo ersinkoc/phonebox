@@ -156,9 +156,14 @@ internal static class SessionWindow
     {
         if (!cfg.Display.SessionTap) return "Bringing a session's window to the front is off in Settings › Display";
         if (sessions.FirstOrDefault(s => s.Id == id) is not { } session) return "That session is no longer in the list";
-        return session.Pid is { } pid && (bring ?? ((p, project) => Bring(p, project, session.StartedAt)))(pid, session.Project)
+        return session.Pid is { } pid && (bring ?? ((p, project) => Bring(p, project, ProcessCheckStart(session))))(pid, session.Project)
             ? null : "Its window was not found";
     }
+
+    /// <summary>The session's start that <see cref="CanBeSession"/> checks its process against: only Claude Code's, which it
+    /// writes a moment after its process starts. A Kiro session's start is when the session was made, which can be older than
+    /// the process holding it now; for the other tools it isn't known what it means. 0 for them: not held against anything.</summary>
+    internal static long ProcessCheckStart(AgentSession session) => session.Tool == "claude" ? session.StartedAt : 0;
 
     /// <summary>Whether a process can be the session's. A session file left by a killed process may name a number that a later
     /// process took; Claude Code writes the session's start a moment after its process starts. Both times are UTC, so a
