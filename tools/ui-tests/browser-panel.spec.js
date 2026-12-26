@@ -158,6 +158,17 @@ test('the view-only note does not take the place of a session that waits', async
   expect(await page.evaluate(() => window.__opened)).toBe(true);
 });
 
+test('the view-only note waits until an alert without a title is gone', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(async () => (await import('/panel/main.js')).toast('The backup failed', 'err', '', 3));
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(800);
+  await expect(page.locator('#toast')).toContainText('The backup failed');
+  await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 6000 });
+});
+
 test('a full-control browser is not told it is view only', async ({ page }) => {
   const calls = await open(page, { viewOnly: false, widgets: [shortcutsWidget] });
   await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(false);

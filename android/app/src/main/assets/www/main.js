@@ -363,7 +363,7 @@ export async function safeFetch(url, opts = {}) {
   }
 }
 
-// A browser paired as view only is refused every write: say why, once in a while, after the caller's own message so this one stays.
+// A browser paired as view only is refused every write: say why, once in a while, after the caller's own message.
 let viewOnlyAt = 0, viewOnlyShown = 0;
 async function viewOnlyNote() {
   const now = Date.now();
@@ -372,13 +372,16 @@ async function viewOnlyNote() {
   // asked again: Settings may have changed this browser since the last check
   // (and no longer than this: without an answer the last one known counts)
   await Promise.race([refreshAccess(API, PANEL_HEADERS), new Promise((done) => setTimeout(done, 2500))]).catch(() => {});
-  if (window.__pbViewOnly) setTimeout(() => {
-    // in place of the caller's own plain failure only: a session's banner, or anything that takes a tap, says more and does not come back
-    const up = $('toast');
-    if (up.matches('.on.tap, .on.ok') || (up.matches('.on') && up.querySelector('b')) || Date.now() - viewOnlyShown < 4000) return;
+  if (!window.__pbViewOnly) return;
+  // it takes no message's place, whoever sent that one: it waits until the screen is free, and is dropped after 10 seconds
+  const until = Date.now() + 10_000;
+  const show = () => {
+    if (Date.now() - viewOnlyShown < 4000 || Date.now() > until) return;
+    if ($('toast').classList.contains('on')) { setTimeout(show, 300); return; }
     viewOnlyShown = Date.now();
     toast(t('bp.viewOnly'), 'warn');
-  }, 120);
+  };
+  setTimeout(show, 120); // the caller's own message first
 }
 
 export async function api(path, method = 'GET', timeout = 2500) {
