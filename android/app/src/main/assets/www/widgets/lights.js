@@ -39,12 +39,22 @@ W.lights = {
       Object.assign(input, { type: 'range', min, max, step });
       input.setAttribute('aria-label', t('w.lights.' + field));
       const s = { el: h('div', 'lt-slider', input, value), held: false, from: undefined };
+      let finger;
       const label = () => { value.textContent = show[field](+input.value); input.setAttribute('aria-valuetext', value.textContent); };
-      input.addEventListener('pointerdown', () => { s.held = true; s.from = rows.get(light)?.target; }); // a drag is for the light it began on
-      input.addEventListener('keydown', () => { s.from = undefined; });
-      for (const end of ['pointerup', 'pointercancel']) input.addEventListener(end, () => { s.held = false; });
+      input.addEventListener('pointerdown', (e) => {
+        if (s.held) return; // a second finger
+        s.held = true; s.from = rows.get(light)?.target; finger = e.pointerId;
+        for (const type of ends) addEventListener(type, end, true);
+      }); // a drag is for the light it began on
+      // window: a finger or mouse let go beside the slider ends the drag too
+      const ends = ['pointerup', 'pointercancel'], end = (e) => {
+        if (e.pointerId !== finger) return;
+        s.held = false;
+        for (const type of ends) removeEventListener(type, end, true);
+      };
+      input.addEventListener('keydown', () => { if (!s.held) s.from = undefined; });
       input.addEventListener('input', label);
-      input.addEventListener('change', () => { s.held = false; send(light, field, +input.value, s.from); s.from = undefined; });
+      input.addEventListener('change', () => { send(light, field, +input.value, s.from); if (!s.held) s.from = undefined; });
       s.set = (v) => { s.el.hidden = v == null; if (v != null && !s.held) { input.value = v; label(); } };
       return s;
     };

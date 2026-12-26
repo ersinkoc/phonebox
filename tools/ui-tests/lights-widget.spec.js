@@ -116,11 +116,18 @@ test('a drag is for the light it began on, also when another one takes its place
   await bar.dispatchEvent('pointerdown');
   await page.evaluate(() => { window.__light = { target: 'new', name: 'New Light' }; });
   await expect(row(page, 'New Light')).toBeVisible({ timeout: 10_000 });
+  await bar.press('ArrowRight'); // a key sends a change of its own and does not end the drag
+  await expect.poll(() => page.evaluate(() => window.__targets)).toEqual(['old']);
   await bar.dispatchEvent('pointerup');
   await slide(bar, 80);
-  await expect.poll(() => page.evaluate(() => window.__targets)).toEqual(['old']);
+  await expect.poll(() => page.evaluate(() => window.__targets)).toEqual(['old', 'old']);
   await slide(bar, 60); // the next one is for the light on the screen
-  await expect.poll(() => page.evaluate(() => window.__targets)).toEqual(['old', 'new']);
+  await expect.poll(() => page.evaluate(() => window.__targets)).toEqual(['old', 'old', 'new']);
+  // let go beside the slider, as a mouse can: the drag is over and the slider follows its light again
+  await bar.dispatchEvent('pointerdown');
+  await page.locator('body').dispatchEvent('pointerup');
+  await page.evaluate(() => { window.__light.brightness = 33; });
+  await expect(bar).toHaveValue('33', { timeout: 10_000 });
 });
 
 test('one light by its name, and a word for each thing that is missing', async ({ page }) => {
