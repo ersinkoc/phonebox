@@ -101,6 +101,10 @@ public sealed class SonosTests
         await f.Monitor.ReadOnce(default);
         var m = f.Monitor.Peek()!;
         Assert.Equal((title, artist, album, 0L, notMusic), (m.Title, m.Artist, m.Album, m.DurMs, m.NotMusic));
+        // what a lyrics search gets: the song and its artist, the station's name in no field
+        var song = MediaSnapshot.AsSong(m);
+        Assert.Equal(notMusic, song is null);
+        if (song is not null) Assert.Equal((title, artist, ""), (song.Title, song.Artist, song.Album));
     }
 
     [Fact]

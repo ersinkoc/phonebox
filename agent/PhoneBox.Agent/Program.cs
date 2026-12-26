@@ -1568,8 +1568,7 @@ app.MapPost("/api/steam/launch", (string? id, string? widget, HttpRequest req, S
 // is never looked up): the phone sends no text that could reach LRCLIB.
 app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor media, ControlDeck deck, LyricsService lyrics, CancellationToken ct) =>
 {
-    var shown = deck.EffectiveMedia(media.Snapshot());
-    if (shown?.App == "Internet Radio" || shown is { NotMusic: true }) shown = null;
+    var shown = MediaSnapshot.AsSong(deck.EffectiveMedia(media.Snapshot()));
     return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
 });
 // settings page only (not in Lan.AllowedOverLan): how many .lrc files the typed folder has; null when it can't be used
