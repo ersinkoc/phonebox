@@ -3882,22 +3882,41 @@ function addWidget(d, cell = null) {
   if (count) count.textContent = p.widgets.length;
 }
 
-// An OS-specific option can appear or disappear ahead of the focused control. Match within its own
-// field, since the inspector's generated label ids and the overall tab order can both change.
+// A device field first draws saved ids, then replaces them with the live list.
+const deviceListReady = new WeakMap();
+
+// An OS-specific option can appear or disappear ahead of the focused control. Never guess by position.
 function refreshInspectorForInfo() {
   const box = $('inspector'), active = document.activeElement;
   if (!box?.contains(active)) { renderInspector(); return; }
-  const field = (el) => el.closest('[data-inspector-field]')?.dataset.inspectorField;
-  const key = field(active);
-  const peers = () => [...box.querySelectorAll(active.localName)].filter(el => field(el) === key && el.type === active.type);
-  const index = peers().indexOf(active);
+  const field = (el) => el.closest('[data-inspector-field]')?.dataset.inspectorField ?? el.getAttribute('aria-controls');
+  const device = (el) => el.closest('[data-inspector-device]')?.dataset.inspectorDevice;
+  const key = field(active), deviceId = device(active);
+  const matches = () => [...box.querySelectorAll(active.localName)].filter(el =>
+    field(el) === key && el.type === active.type && device(el) === deviceId && !el.closest('[hidden]') &&
+    (el.type !== 'checkbox' || el.value === active.value));
+  const unique = matches().length === 1;
   const { selectionStart, selectionEnd, selectionDirection } = active;
+  const query = active.type === 'search' ? active.value : null;
   active.blur(); // commit pending edits, including the widget's position and size
   renderInspector();
-  const next = peers()[index];
-  if (!next || document.activeElement !== document.body) return;
-  next.focus({ preventScroll: true });
-  if (selectionStart != null) next.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+  if (!unique) return;
+  const restore = () => {
+    if (document.activeElement !== document.body) return;
+    const candidates = matches();
+    if (candidates.length !== 1) return;
+    const next = candidates[0];
+    // The sensor filter is transient. Other values come from the committed settings.
+    if (query != null) {
+      next.value = query;
+      next.dispatchEvent(new Event('input'));
+    }
+    next.focus({ preventScroll: true });
+    if (selectionStart != null) next.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+  };
+  if (deviceId == null) { restore(); return; }
+  const list = box.querySelector(`[data-inspector-field="${CSS.escape(key)}"]`);
+  deviceListReady.get(list)?.then(() => { if (list.isConnected) restore(); });
 }
 
 function renderInspector() {
@@ -4743,7 +4762,7 @@ function buildOptionField(w, o, onValChange, stack) {
         const live = new Set((items || []).map((item) => item.id));
         devices = items;
         const icons = outputs ? outputIconMap(w) : new Map();
-        const row = (id, text) => outputs ? outputDeviceRow(check(id, text), text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
+        const deviceRow = (id, text) => outputs ? outputDeviceRow(check(id, text), text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
           if (!list.isConnected) return finishDetachedOutputUpload(page, w, stack, id, previous, next);
           const updated = outputIconMap(w);
           if (replaced && updated.get(id) !== previous) return;
@@ -4751,6 +4770,11 @@ function buildOptionField(w, o, onValChange, stack) {
           set('outputIcons', updated.size ? Object.fromEntries(updated) : undefined);
           if (replaced) render(devices); // Refresh replaced the rows while the file was in flight
         }) : check(id, text);
+        const row = (id, text) => {
+          const el = deviceRow(id, text);
+          el.dataset.inspectorDevice = id;
+          return el;
+        };
         // An unplugged output may have an icon without being checked. Keep it editable without filtering the list.
         const known = new Set([...cur(), ...icons.keys()]);
         list.replaceChildren(...(items || []).map((item) => row(item.id, item.name || item.id)),
@@ -4769,8 +4793,9 @@ function buildOptionField(w, o, onValChange, stack) {
         } catch (_) { }
       };
       render(null);
-      load();
-      return field(h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } }, list, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+      const editor = field(h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } }, list, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+      deviceListReady.set(editor, load());
+      return editor;
     }
     case 'number':
       return field(h('input', { type: 'number', min: o.min, max: o.max, step: o.step, value: v ?? '', style: { maxWidth: '140px' }, onchange: (e) => set(o.key, e.target.value === '' ? o.default : Number(e.target.value)) }));

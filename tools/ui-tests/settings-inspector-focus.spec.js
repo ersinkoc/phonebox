@@ -96,3 +96,54 @@ test('a CPU power permission update on the same OS keeps focus when the hint app
   await expect(hint).toHaveCount(0);
   await expect(inspector.locator(':focus')).toHaveCount(0);
 });
+
+test('a refresh keeps the sensor query, its selection and the filtered results', async ({ page }) => {
+  const inspector = await openInspector(page, 'stat', { metric: 'sensor' });
+  const search = inspector.getByRole('searchbox');
+  const matches = inspector.locator('optgroup option');
+  await search.fill('CPU Fan');
+  await expect(matches).toHaveCount(1);
+  await search.evaluate(el => el.setSelectionRange(4, 7, 'backward'));
+  await reportInfo(page, 'linux');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('CPU Fan');
+  await expect(matches).toHaveCount(1);
+  await expect(matches.first()).toContainText('CPU Fan');
+  await page.keyboard.type('RPM');
+  await expect(search).toHaveValue('CPU RPM');
+});
+
+test('a refresh follows the device id across the saved and live lists without stealing focus', async ({ page }) => {
+  const inspector = await openInspector(page, 'audio-outputs', { devices: ['headphones'] });
+  const speakers = inspector.getByRole('checkbox', { name: 'Desk speakers' });
+  const headphones = inspector.getByRole('checkbox', { name: 'Headphones' });
+  await expect(speakers).toBeVisible();
+  await page.evaluate(() => {
+    const read = window.fetch;
+    let ready;
+    window.holdDevices = () => { ready = new Promise(resolve => { window.releaseDevices = resolve; }); };
+    window.fetch = async (url, ...args) => {
+      if (url === '/api/controls/state') await ready;
+      return read(url, ...args);
+    };
+    window.holdDevices();
+  });
+
+  // Until the live list arrives only the saved headphones are shown, where the speakers used to be.
+  await speakers.focus();
+  await reportInfo(page, 'linux');
+  await expect(speakers).toHaveCount(0);
+  await expect(inspector.locator(':focus')).toHaveCount(0);
+  await page.evaluate(() => window.releaseDevices());
+  await expect(speakers).toBeFocused();
+  await expect(headphones).toBeChecked();
+
+  await page.evaluate(() => window.holdDevices());
+  await headphones.focus();
+  await reportInfo(page, 'windows');
+  const palette = page.locator('#palSearch');
+  await palette.focus();
+  await page.evaluate(() => window.releaseDevices());
+  await expect(speakers).toBeVisible();
+  await expect(palette).toBeFocused();
+});
