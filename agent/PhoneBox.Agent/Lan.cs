@@ -266,6 +266,10 @@ public static class Lan
         // names of nearby networks only with the widget's options). Connecting the box,
         // /api/isp/freebox/pair, stays local
         || path == "/api/isp"
+        // the Lights widget: the lights' ids, names and how they are set (never an address), and a change to one of them: its
+        // id and one checked value, sent only for a widget of this phone with its control option on (off by default) that
+        // shows that light. /api/lights/test, which asks a typed address, stays local
+        || path == "/api/lights" || path.StartsWithSegments("/api/lights/set")
         // the Computer time widget: the totals and the top apps' names that one widget shows (read-only; off unless switched
         // on in Settings). The list of all recorded apps and Clear, /api/computer-time/apps and /clear, stay local
         || path == "/api/computer-time"

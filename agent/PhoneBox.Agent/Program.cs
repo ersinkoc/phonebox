@@ -229,6 +229,7 @@ AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
+AddMonitor<LightsMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<BambuCamera>();
@@ -1206,6 +1207,18 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
     var k = cfg.Get().Klipper; // one read: the switch and the printers come from the same save
     return Results.Json(new { enabled = k.Enabled, printers = klipper.Snapshot(k) });
 });
+// Lights widget: each light's id, name and how it is set (never its address), and one change to one light, which the agent
+// checks against the asking widget. The test, which asks the address typed in Settings, stays local.
+app.MapGet("/api/lights", (LightsMonitor lights, ConfigStore cfg) =>
+{
+    var l = cfg.Get().Lights; // one read: the switch and the lights come from the same save
+    return Results.Json(new { enabled = l.Enabled, lights = lights.Snapshot(l) });
+});
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
+    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, ValueRateGate.Shared, ct) is { } refused
+        ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
+        : Results.Json(new { ok = true }));
+app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));
 // GitHub stars widget: each listed repository's star count and its changes, read from api.github.com only while a widget
 // on an enabled page lists it
 app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
