@@ -152,11 +152,14 @@ internal static class SessionWindow
             w.Pid.ToString(CultureInfo.InvariantCulture), w.Handle.ToString(CultureInfo.InvariantCulture), w.Title];
 
     /// <summary>An error for the phone, or null when the window came to the front.</summary>
-    internal static string? Show(AgentConfig cfg, IReadOnlyList<AgentSession> sessions, string? id, Func<int, string, bool>? bring = null)
+    internal static string? Show(AgentConfig cfg, IReadOnlyList<AgentSession> sessions, string? id, Func<int, string, bool>? bring = null,
+        CancellationToken cancel = default)
     {
         if (!cfg.Display.SessionTap) return "Bringing a session's window to the front is off in Settings › Display";
         if (sessions.FirstOrDefault(s => s.Id == id) is not { } session) return "That session is no longer in the list";
-        return session.Pid is { } pid && (bring ?? ((p, project) => Bring(p, project, ProcessCheckStart(session))))(pid, session.Project)
+        // the phone gave up and said "not found": a window raised now would contradict it
+        if (cancel.IsCancellationRequested) return "Its window was not found";
+        return session.Pid is { } pid && (bring ?? ((p, project) => Bring(p, project, ProcessCheckStart(session), cancel)))(pid, session.Project)
             ? null : "Its window was not found";
     }
 
@@ -176,10 +179,16 @@ internal static class SessionWindow
 
     private static readonly long MaxUnixMs = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
 
+    /// <summary>The time a step on the Mac may take: at most <paramref name="most"/> ms, from one budget of 4.5 s; none once
+    /// the phone gave up.</summary>
+    internal static int Budget(int most, long elapsedMs, bool cancelled) =>
+        cancelled ? 0 : (int)Math.Clamp(4500 - elapsedMs, 0, most);
+
 #if WINDOWS
     // the session list already compares the process's start with the session file's on Windows
-    private static bool Bring(int pid, string project, long startedAt) =>
-        Find(pid, project, Processes(), Windows()) is { } window && WindowsDeckNative.FocusWindow(window.Handle);
+    private static bool Bring(int pid, string project, long startedAt, CancellationToken cancel) =>
+        !cancel.IsCancellationRequested && Find(pid, project, Processes(), Windows()) is { } window
+        && WindowsDeckNative.FocusWindow(window.Handle);
 
     internal static Dictionary<int, Proc> Processes()
     {
@@ -238,13 +247,13 @@ internal static class SessionWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint window, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
 #else
-    private static bool Bring(int pid, string project, long startedAt)
+    private static bool Bring(int pid, string project, long startedAt, CancellationToken cancel)
     {
         if (!OperatingSystem.IsMacOS()) return false;
         // One budget of 4.5 s for the three calls: the phone gives up after 5 s and says "not found", so a window raised
-        // later would contradict it. A call with less than half a second left is not started.
+        // later would contradict it. A call with less than half a second left is not started, nor one after the phone gave up.
         var clock = Stopwatch.StartNew();
-        int Left(int most) => Math.Min(most, 4500 - (int)clock.ElapsedMilliseconds);
+        int Left(int most) => Budget(most, clock.ElapsedMilliseconds, cancel.IsCancellationRequested);
         var now = DateTime.UtcNow; // read before ps: the time ps takes then makes a process look older, never younger
         var procs = ParsePs(Sh.RunWithTimeout(Left(1000), "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", now);
         var parents = Parents(pid, procs);

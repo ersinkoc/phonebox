@@ -1913,8 +1913,9 @@ app.MapGet("/api/work/history", (string? window, long? beforeMs, string? beforeI
 
 // A tap on a session's message brings its window to the front (Settings › Display, off by default); the phone names the
 // session, and the computer finds the window (#1164)
-app.MapPost("/api/work/show", (string? id, ConfigStore cfg, SessionMonitor sessions) =>
-    SessionWindow.Show(cfg.Get(), sessions.Snapshot(), id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+app.MapPost("/api/work/show", (string? id, ConfigStore cfg, SessionMonitor sessions, CancellationToken cancel) =>
+    SessionWindow.Show(cfg.Get(), sessions.Snapshot(), id, cancel: cancel) is { } error
+        ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
 // The recent messages and steps of one running session, for the phone's session details. Off until the matching
 // "Show the conversation on the phone" setting is on; only a session the monitor currently sees.

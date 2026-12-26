@@ -133,6 +133,29 @@ public class SessionWindowTests
     }
 
     [Fact]
+    public void TheStepsShareOneBudgetAndStopWhenThePhoneGivesUp()
+    {
+        Assert.Equal(2000, Budget(2000, 0, cancelled: false));
+        Assert.Equal(300, Budget(1500, 4200, cancelled: false)); // less than half a second: the step isn't started
+        Assert.Equal(0, Budget(1500, 6000, cancelled: false));
+        Assert.Equal(0, Budget(2000, 0, cancelled: true));
+    }
+
+    [Fact]
+    public void ARequestThePhoneGaveUpOnRaisesNothing()
+    {
+        AgentSession[] sessions = [new("claude:a", "claude", "A", "proj", "idle", null, 0, 0, Pid: 42)];
+        var asked = 0;
+        bool Bring(int pid, string project) { asked++; return true; }
+        var cfg = new AgentConfig();
+        cfg.Display.SessionTap = true;
+        Assert.NotNull(Show(cfg, sessions, "claude:a", Bring, new CancellationToken(canceled: true)));
+        Assert.Equal(0, asked);
+        Assert.Null(Show(cfg, sessions, "claude:a", Bring, CancellationToken.None));
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
     public void AWindowTitleIsNeverPartOfTheScript()
     {
         const string title = "-e\" & (do shell script \"x\") & \"";
