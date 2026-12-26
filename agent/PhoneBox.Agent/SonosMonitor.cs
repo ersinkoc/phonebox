@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
@@ -213,7 +214,18 @@ public sealed class SonosMonitor : BackgroundService
         if (IPAddress.TryParse(speaker.DnsSafeHost, out _)) return (speaker, await Call(speaker, action, ct));
         var known = _peer is { } p && p.Speaker == speaker ? p : default;
         if (known.At is not null && _now() - known.Since < PeerForMs) return (known.At, await Call(known.At, action, ct));
-        var addresses = await KlipperMonitor.LocalAddressesAsync(speaker.DnsSafeHost, _resolve, ct);
+        List<IPAddress> addresses;
+        using var lookup = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (known.At is not null) lookup.CancelAfter(TimeSpan.FromSeconds(2)); // leaves time to ask the known address
+        try { addresses = await KlipperMonitor.LocalAddressesAsync(speaker.DnsSafeHost, _resolve, lookup.Token); }
+        catch (Exception e) when (known.At is not null && !ct.IsCancellationRequested && (e is SocketException or OperationCanceledException))
+        {
+            // no answer about the name (one that leads outside the local network is refused): the speaker may still be where
+            // it was, and the name is tried again in a minute
+            var answer = await Call(known.At!, action, ct);
+            _peer = (speaker, known.At!, _now());
+            return (known.At!, answer);
+        }
         // the one that answered before comes first, as long as the name still leads to it
         var all = addresses.Select(a => new UriBuilder(speaker) { Host = a.ToString() }.Uri).OrderByDescending(a => a == known.At).ToList();
         for (var i = 0; ; i++)

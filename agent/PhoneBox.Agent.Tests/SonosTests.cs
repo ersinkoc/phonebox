@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security;
 using System.Text;
 using System.Text.Json;
@@ -30,12 +31,13 @@ public sealed class SonosTests
         public Func<HttpRequestMessage, HttpResponseMessage?>? Override;
         public IPAddress[] Addresses = [IPAddress.Parse("192.168.1.41"), IPAddress.Parse("192.168.1.42")];
         public readonly List<string> Asked = [];
+        public Func<CancellationToken, Task<IPAddress[]>>? Resolve;
 
         public Fixture()
         {
             Write();
             Config = new ConfigStore(Path.Combine(_dir, "config.json"));
-            Monitor = new(Config, NullLogger<SonosMonitor>.Instance, new HttpClient(this, false), (_, _) => Task.FromResult(Addresses), () => Clock);
+            Monitor = new(Config, NullLogger<SonosMonitor>.Instance, new HttpClient(this, false), (_, ct) => Resolve?.Invoke(ct) ?? Task.FromResult(Addresses), () => Clock);
             Monitor.Want();
         }
 
@@ -188,21 +190,38 @@ public sealed class SonosTests
     {
         using var f = new Fixture();
         f.Write(host: "speaker.local");
-        async Task<string[]> Read(long after)
-        {
-            f.Clock += after;
-            f.Monitor.Want();
-            f.Asked.Clear();
-            await f.Monitor.ReadOnce(default);
-            return f.Asked.Distinct().ToArray();
-        }
+        Task<string[]> Read(long after) => AskedAfter(f, after);
         f.Override = r => r.RequestUri!.Host == "192.168.1.41" ? throw new HttpRequestException("gone") : null;
         Assert.Equal(["192.168.1.41", "192.168.1.42"], await Read(0));
         f.Override = null;
         Assert.Equal(["192.168.1.42"], await Read(61_000)); // still one of the name's: no change to the other one
         f.Addresses = [IPAddress.Parse("192.168.1.43")]; // the old one would still answer
-        Assert.Equal(["192.168.1.42"], await Read(30_000));
-        Assert.Equal(["192.168.1.43"], await Read(31_000));
+        Assert.Equal(["192.168.1.42"], await Read(59_999));
+        Assert.Equal(["192.168.1.43"], await Read(1));
+    }
+
+    [Fact]
+    public async Task ASpeakerIsStillAskedWhileItsNameCannotBeLookedUp()
+    {
+        using var f = new Fixture { Addresses = [IPAddress.Parse("192.168.1.41")] };
+        f.Write(host: "speaker.local");
+        await AskedAfter(f, 0);
+        f.Resolve = _ => Task.FromException<IPAddress[]>(new SocketException((int)SocketError.HostNotFound));
+        Assert.Equal(["192.168.1.41"], await AskedAfter(f, 60_000));
+        f.Resolve = async ct => { await Task.Delay(Timeout.Infinite, ct); return []; }; // no answer at all
+        Assert.Equal(["192.168.1.41"], await AskedAfter(f, 60_000));
+        Assert.NotNull(f.Monitor.Peek());
+        (f.Resolve, f.Addresses) = (null, [IPAddress.Parse("8.8.8.8")]); // an answer, but not a local one: nothing is asked
+        Assert.Empty(await AskedAfter(f, 60_000));
+    }
+
+    private static async Task<string[]> AskedAfter(Fixture f, long ms)
+    {
+        f.Clock += ms;
+        f.Monitor.Want();
+        f.Asked.Clear();
+        await f.Monitor.ReadOnce(default);
+        return f.Asked.Distinct().ToArray();
     }
 
     [Fact]
