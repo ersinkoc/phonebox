@@ -320,6 +320,8 @@ public sealed class BrowserSessions
     private readonly ILogger? _log;
     private bool _saveBlocked;
     private bool _saveFailureLogged;
+    /// <summary>The file does not hold what is in memory: the last save failed, or saving is off for this run.</summary>
+    private bool _unsaved;
 
     /// <summary>
     /// Loads <paramref name="path"/>. A file that is empty, not JSON, not a list, too large or unreadable is treated as "no
@@ -474,15 +476,19 @@ public sealed class BrowserSessions
         }
     }
 
-    /// <summary>Changes what a paired browser may do, without pairing it again. False when there is no such browser.</summary>
-    public bool SetViewOnly(string id, bool viewOnly)
+    public enum AccessChange { NoSuchBrowser, Saved, NotSaved }
+
+    /// <summary>Changes what a paired browser may do, without pairing it again. The change holds in this run even when the
+    /// file cannot be written, but then a restart would bring the old access back: that is <see cref="AccessChange.NotSaved"/>,
+    /// and asking again writes the file again although the access is already the one asked for.</summary>
+    public AccessChange SetViewOnly(string id, bool viewOnly)
     {
         lock (_lock)
         {
             var entry = _entries.FirstOrDefault(e => e.Id == id);
-            if (entry is null) return false;
-            if (entry.ViewOnly != viewOnly) { entry.ViewOnly = viewOnly; Save(); }
-            return true;
+            if (entry is null) return AccessChange.NoSuchBrowser;
+            if (entry.ViewOnly != viewOnly || _unsaved) { entry.ViewOnly = viewOnly; Save(); }
+            return _unsaved ? AccessChange.NotSaved : AccessChange.Saved;
         }
     }
 
@@ -514,12 +520,15 @@ public sealed class BrowserSessions
 
     private void Save()
     {
-        if (_path is not { } path || _saveBlocked) return;
+        if (_path is not { } path) return;
+        _unsaved = true;
+        if (_saveBlocked) return;
         try
         {
             var tmp = path + ".tmp";
             AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(_entries, Json));
             File.Move(tmp, path, overwrite: true);
+            _unsaved = false;
             _saveFailureLogged = false;
         }
         catch (Exception e) when (e is not OutOfMemoryException)

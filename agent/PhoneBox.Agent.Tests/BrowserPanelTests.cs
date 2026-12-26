@@ -203,7 +203,7 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         // and the browser that is switched to view only loses it at once
         var added = _sessions.Add("Tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         Assert.Equal(3, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", added.Key)));
-        Assert.True(_sessions.SetViewOnly(added.Id, true));
+        Assert.Equal(BrowserSessions.AccessChange.Saved, _sessions.SetViewOnly(added.Id, true));
         Assert.Equal(3, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", added.Key)));
     }
 
@@ -258,12 +258,12 @@ public sealed class BrowserPanelTests : IAsyncLifetime
     {
         var added = _sessions.Add("Tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
-        Assert.True(_sessions.SetViewOnly(added.Id, true));
+        Assert.Equal(BrowserSessions.AccessChange.Saved, _sessions.SetViewOnly(added.Id, true));
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
         Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", added.Key)));
-        Assert.True(_sessions.SetViewOnly(added.Id, false));
+        Assert.Equal(BrowserSessions.AccessChange.Saved, _sessions.SetViewOnly(added.Id, false));
         Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
-        Assert.False(_sessions.SetViewOnly("nobody", true));
+        Assert.Equal(BrowserSessions.AccessChange.NoSuchBrowser, _sessions.SetViewOnly("nobody", true));
     }
 
     [Fact]
