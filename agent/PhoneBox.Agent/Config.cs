@@ -337,7 +337,7 @@ public sealed class AgentConfig
         // names, what a rule reacts to and its action (the phone keeps a rule's page and, for the "night" action,
         // shows the night screen while the rule is active); what a rule matches on stays here. A rule with a group of
         // conditions names its first trigger, which the phone draws an icon for
-        rules = Rules.Select(r => new { r.Id, r.Name, r.Enabled, When = r.Leaves().FirstOrDefault()?.When ?? r.When, r.Then }),
+        rules = Rules.Where(r => r.RunsOn(deviceId)).Select(r => new { r.Id, r.Name, r.Enabled, When = r.Leaves().FirstOrDefault()?.When ?? r.When, r.Then }),
         charge = new { Charge.Enabled, Charge.Min, Charge.Max, Charge.Reminders, Charge.ReminderAutoDismiss },
         // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern),
         // and the chat switch the panel's send row follows (the read switches stay enforced here, not forwarded)
@@ -1789,6 +1789,16 @@ public sealed class RuleConfig : RuleCondition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [JsonPropertyOrder(28)]
     public bool ScreenOff { get; set; }
+    /// <summary>"Run on" (#1800): the device ids (X-PhoneBox-Device) the page switch, the notification or the night screen is
+    /// for; null = every phone. The other actions happen on the computer and have no list.</summary>
+    [JsonConverter(typeof(FolderJsonConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyOrder(29)]
+    public List<string>? Phones { get; set; }
+
+    /// <summary>Whether the phone that sent <paramref name="deviceId"/> takes part in this rule.</summary>
+    internal bool RunsOn(string? deviceId) =>
+        Phones is null || (!string.IsNullOrEmpty(deviceId) && Phones.Contains(deviceId, StringComparer.Ordinal));
     /// <summary>Why the rule was turned off when the file was read (a file edited by hand), for the log; never saved.</summary>
     [JsonIgnore]
     public string? LoadProblem { get; set; }
@@ -1796,6 +1806,8 @@ public sealed class RuleConfig : RuleCondition
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "session-ended", "media-playing", "media-title", "process-running", "app-in-front", "title-in-front", "url-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
         "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "quota-below", "quota-error", "quota-stale", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "mail-from", "always", "discord-joined", "discord-left"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
+    /// <summary>The actions that happen on a phone, so they can run on chosen ones.</summary>
+    public static readonly string[] PhoneActions = ["goto", "notify", "night"];
 }
 
 /// <summary>Charge guard: keep the phone's battery between Min and Max by switching its power supply.</summary>
@@ -3365,6 +3377,8 @@ public sealed partial class ConfigStore(string path)
             r.During = string.IsNullOrWhiteSpace(r.During) ? null : r.During.Trim();
             r.Shortcut = string.IsNullOrWhiteSpace(r.Shortcut) ? null : r.Shortcut.Trim();
             if (r.Page is { } page) r.Page = PageId(page);
+            // an id of a phone that is away or forgotten stays: dropping it would turn "on that one" into "on every phone"
+            r.Phones = RuleConfig.PhoneActions.Contains(r.Then) && PanelEvent.DeviceIds(r.Phones ?? []) is { } phones ? [.. phones] : null;
         }
         return c;
     }

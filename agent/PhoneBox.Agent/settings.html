@@ -8147,6 +8147,7 @@ function renderRules() {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
   } }, rich(tl(label)))));
+  rulePhonesShown = rulePhonesKey();
   const list = $('ruleList');
   if (!cfg.rules.length) { list.replaceChildren(h('p', { class: 'hint' }, t('s.r.noRules'))); return; }
   list.replaceChildren(...cfg.rules.map((r, i) => ruleCard(r, i)));
@@ -8327,6 +8328,18 @@ function ruleCard(r, i) {
       sel(String(r.priority ?? 5), PRIORITIES[r.priority ?? 5] ? PRIORITIES : { ...PRIORITIES, [r.priority]: String(r.priority) }, (v) => set('priority', +v)),
       h('span', { class: 'hint' }, '· ' + t('s.r.countdown')), num('countdownSec', 0, 30, 56), h('span', { class: 'hint' }, t('s.r.countdownEmpty', { n: cfg.display.switchCountdownSec ?? 3 }))) : null);
 
+  // Run on (#1800): the phones PhoneBox knows, and any the rule still names; not offered to somebody with one phone
+  const phones = RULE_PHONE_ACTIONS.includes(r.then) ? rulePhoneChoices(r) : [];
+  if (phones.length > 1 || r.phones?.length) opts.append(h('div', { class: 'line run-on' }, h('b', {}, t('s.r.runOn')),
+    ...phones.map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-phone': p.id, checked: !!r.phones?.includes(p.id), onchange: (e) => {
+      const next = (r.phones || []).filter((id) => id !== p.id);
+      if (e.target.checked) next.push(p.id);
+      // the night screen's "also turn the screen off" is there only without chosen phones
+      set('phones', next.length ? next : undefined, r.then === 'night');
+    } }), p.name)),
+    h('span', { class: 'hint' }, t('s.r.runOnHint'))));
+  if (r.phones?.length) opts.open = true;
+
   const live = activeRules.includes(r.id);
   const sentence = h('p', { class: 'rsentence' }, ruleSentence(r));
   const card = h('div', { class: 'card rule' + (r.enabled === false ? ' off' : '') },
@@ -8344,7 +8357,7 @@ function ruleCard(r, i) {
     ...whenLine,
     h('div', { class: 'line' }, h('b', {}, t('s.r.then')), sel(r.then, pulse ? instantActions : ACTIONS, (v) => { if (v === 'goto' && !cfg.pages.some((p) => p.id === r.page)) r.page = cfg.pages[0]?.id || null; set('then', v, true); }), ...act),
     r.then === 'night' ? h('span', { class: 'hint' }, t('s.r.onlyWhileNight')) : null,
-    r.then === 'night' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.screenOff === true, onchange: (e) => set('screenOff', e.target.checked || undefined) }), t('s.r.screenOff')) :
+    r.then === 'night' ? r.phones?.length ? null : h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.screenOff === true, onchange: (e) => set('screenOff', e.target.checked || undefined) }), t('s.r.screenOff')) :
       r.then !== 'notify' && !ruleUses(r, 'session-ended') ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.whileActive !== false, onchange: (e) => set('whileActive', e.target.checked, pulse && r.then === 'push') }),
         r.then === 'goto' ? t('s.r.onlyWhileGoto') : r.then === 'shortcut' ? t('s.r.onlyWhileShortcut') : t('s.r.onlyWhileValue')) : null,
     sentence,
@@ -8403,7 +8416,7 @@ function ruleSentence(r) {
     notify: () => r.text ? sn('then.notifyText', { text: r.text }) : sn('then.notify'),
     push: () => sn('then.push', { key: r.key || '…', value: r.pushValue ?? 'true' }),
     shortcut: () => sn('then.shortcut', { name: shortcut ? plain(shortcut.label) || shortcut.id : '…' }),
-    night: () => sn(r.screenOff === true ? 'then.nightOff' : 'then.night'),
+    night: () => sn(r.screenOff === true && !r.phones?.length ? 'then.nightOff' : 'then.night'),
   }[r.then]?.() || '…';
   const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then }) : sn('rule', { when, then })];
   if (r.then === 'night' || (r.then !== 'notify' && r.whileActive !== false && !ruleUses(r, 'session-ended'))) out.push(sn('undo.' + r.then));
@@ -8418,6 +8431,7 @@ function ruleSentence(r) {
     out.push(to ? sn('during', { from, to }) : sn('duringAt', { at: from }));
   }
   if (r.cooldownMin > 0) out.push(sn('cooldown', { n: r.cooldownMin }));
+  if (RULE_PHONE_ACTIONS.includes(r.then) && r.phones?.length) out.push(sn('phones', { phones: rulePhoneNames(r) }));
   if (r.enabled === false) out.push(sn('off'));
   // no space after an ideographic full stop; an abbreviated weekday ("wt.") must not double the sentence's own full stop
   return out.join(' ').replace(/([。！？]) /g, '$1').replace(/\.\.(?= |$)/g, '.');
@@ -8432,8 +8446,22 @@ function ruleSummary(r) {
   if (r.cooldownMin) parts.push(t('s.r.restMin', { n: r.cooldownMin }));
   if (r.then === 'goto' && (r.priority ?? 5) !== 5) parts.push(t('s.r.priorityPart', { level: tl(PRIORITIES[r.priority] || r.priority) }));
   if (r.then === 'goto' && r.countdownSec != null) parts.push(r.countdownSec ? t('s.r.countdownSec', { n: r.countdownSec }) : t('s.r.noCountdown'));
+  if (RULE_PHONE_ACTIONS.includes(r.then) && r.phones?.length) parts.push(rulePhoneNames(r));
   return parts.length ? '· ' + parts.join(' · ') : '· ' + t('s.r.everyDayAtOnce');
 }
+
+// The actions that happen on a phone (RuleConfig.PhoneActions), and the phones a rule can be limited to: those the agent
+// lists, and an id the rule names that is not among them (away since the agent started, never named), so it can be unticked.
+const RULE_PHONE_ACTIONS = ['goto', 'notify', 'night'];
+function rulePhoneChoices(r) {
+  const known = phonesSeen.map((p) => ({ id: p.id, name: plain(cfg.phones?.find((x) => x.id === p.id)?.name || p.name || p.model || p.id) }));
+  const away = (r.phones || []).filter((id) => !known.some((p) => p.id === id))
+    .map((id) => ({ id, name: plain(cfg.phones?.find((x) => x.id === id)?.name || t('s.r.runOnAway', { id: id.slice(0, 8) })) }));
+  return [...known, ...away];
+}
+const rulePhoneNames = (r) => rulePhoneChoices(r).filter((p) => r.phones.includes(p.id)).map((p) => p.name).join(', ');
+const rulePhonesKey = () => JSON.stringify(phonesSeen.map((p) => [p.id, p.name, p.model]));
+let rulePhonesShown = '';
 
 // shows which rules hold right now while the Rules section is open
 async function pollRules() {
@@ -8445,7 +8473,7 @@ async function pollRules() {
     $('rulesPauseBtn').textContent = rulesPausedUntil ? t('s.r.resumeRules') : t('s.rules.pause1h');
     $('rulesPausedState').textContent = rulesPausedUntil ? t('s.rules.pausedUntil', { time: new Date(rulesPausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
       : t('s.rules.countdown');
-    if (next.join() !== activeRules.join()) { activeRules = next; if (!document.activeElement?.closest?.('#ruleList')) renderRules(); }
+    if (next.join() !== activeRules.join() || rulePhonesShown !== rulePhonesKey()) { activeRules = next; if (!document.activeElement?.closest?.('#ruleList')) renderRules(); }
   } catch (_) {}
 }
 setInterval(pollRules, 2000);

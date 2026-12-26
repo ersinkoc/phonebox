@@ -2007,6 +2007,13 @@ as `github` matches that part of the address's host, and `github.com/pulls` only
 the window title works too; put both under **any of these is true** to accept either. Firefox and Vivaldi show their address
 only to accessibility tools, so a rule of this kind turns that support on in them, which can make them use a little more memory.
 
+**Run on chosen phones.** With more than one phone, a rule's options have **Run on**: tick the phones that take part in its
+page switch, notification or night screen, for example the tablet that shows the *On air* page while you stream. Nothing
+ticked means every phone. The other phones ignore the rule and don't list it in their Rules widget. A pushed value and a
+shortcut have no such list: they happen on the computer. **Also turn the phone's screen off** isn't there for a rule with
+chosen phones, because it always acts on the phone chosen in **Phone to use**. A paired browser isn't one of the phones, so
+it doesn't get a rule that is limited to some.
+
 **A sentence under each rule.** Under every rule, **Settings › Rules** writes in plain words what it does, from its own
 settings and in the language of the page, and keeps it up to date while you edit: *When the CPU load is 90% or higher
 for 30 s, show the notification “CPU busy”. It stays active for 20 s after the condition ends. Only on Mon, Tue.* It
