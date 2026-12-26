@@ -1022,7 +1022,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       </div>
 
       <!-- the id stays: the card's address (#s/data/mediaArtwork) and its search words ("artwork") are the ones it had -->
-      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec">
+      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec sonos speaker">
         <h3 data-i18n="s.mediaApps.title">Now playing</h3>
         <div class="field">
           <label for="mediaAppsMode" data-i18n="s.mediaApps.mode">Apps on this computer</label>
@@ -1063,6 +1063,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
               <button class="btn sm" id="kodiPasswordRemove" data-i18n="s.mqtt.removePassword" hidden>Remove the saved password</button></div>
           </div>
           <div class="row" style="margin-bottom:12px"><button class="btn sm" id="kodiTest" data-i18n="s.test">Test</button><span class="hint" id="kodiState" role="status"></span></div>
+        </div>
+        <div class="row" style="margin:14px 0 8px"><label class="switch"><input type="checkbox" data-bind="sonos.enabled" aria-labelledby="sonosEnabledLabel"><span></span></label> <span id="sonosEnabledLabel" data-i18n="s.sonos.enable">Show what a Sonos speaker plays too</span></div>
+        <div id="sonosFields" hidden>
+          <p class="hint" style="margin:0 0 12px" data-i18n="s.sonos.hint">For a Sonos speaker on your local network. Enter its IP address, as your router or the Sonos app lists it; for a group, the speaker that leads it. What plays on this computer comes first. The buttons of Now playing do not control Sonos.</p>
+          <div class="field"><label for="sonosHost" data-i18n="s.ha.address">Address</label><input id="sonosHost" type="text" data-bind="sonos.host" maxlength="253" placeholder="192.168.1.40" autocomplete="off" spellcheck="false"></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn sm" id="sonosTest" data-i18n="s.test">Test</button><span class="hint" id="sonosState" role="status"></span></div>
         </div>
         <div id="mediaArtworkRow" hidden>
           <div class="field" style="margin-top:12px">
@@ -2239,6 +2245,7 @@ codex</pre>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-kodi.js"></script>
+<script src="../panel/locale-zz-sonos.js"></script>
 <script src="../panel/locale-zz-notify-with.js"></script>
 <script src="../panel/locale-zz-phonechoice.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
@@ -7096,6 +7103,21 @@ $('jellyfinConnect').onclick = async () => {
   $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
 };
 
+// Sonos in Now playing (#2555)
+let sonosSeq = 0; // the newest test: an older answer, or one for another address, is dropped
+const renderSonos = () => { $('sonosFields').hidden = cfg.sonos.enabled !== true; };
+const sonosChanged = () => { sonosSeq++; $('sonosState').textContent = ''; renderSonos(); };
+$('sonosHost').addEventListener('input', () => setTimeout(sonosChanged)); // once data-bind has written it
+document.querySelector('[data-bind="sonos.enabled"]').addEventListener('change', () => setTimeout(sonosChanged));
+$('sonosTest').onclick = async () => {
+  const seq = ++sonosSeq, form = cfg;
+  $('sonosState').textContent = t('panel.connecting');
+  let r;
+  try { r = await (await fetch('/api/sonos/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: cfg.sonos.host }) })).json(); } catch (_) { r = {}; }
+  if (seq !== sonosSeq) return;
+  $('sonosState').textContent = form !== cfg ? '' : r.ok ? t('s.sonos.ok') : t('s.sonos.err.' + (['config', 'follower', 'notSonos'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
+};
+
 // Kodi in Now playing (#1278): the password is write-only ("passwordSet" instead), and the agent keeps it only for the
 // address, port and user name it was saved for, so the page says when it has to be typed again.
 let kodiSavedFor = '', kodiSeq = 0; // the newest test: an older answer, or one for other values, is dropped
@@ -10134,6 +10156,7 @@ function bindForm() {
   renderMail();
   renderJellyfin();
   renderKodi();
+  renderSonos();
   readFreeboxPairing();
   renderComputerTimeApps();
   renderSlack();
@@ -10629,6 +10652,7 @@ function fillDefaults() {
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.jellyfin ??= { enabled: false };
   cfg.kodi ??= { enabled: false, port: 8080 };
+  cfg.sonos ??= { enabled: false };
   cfg.isp ??= {};
   cfg.isp.freebox ??= { enabled: false };
   cfg.computerTime = { enabled: false, idleMin: 5, ignore: [], ...cfg.computerTime };
