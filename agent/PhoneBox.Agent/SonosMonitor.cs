@@ -204,9 +204,12 @@ public sealed class SonosMonitor : BackgroundService
         var durMs = SonosReport.Millis(position.GetValueOrDefault("TrackDuration"));
         if (SonosReport.Follows(uri) || SonosReport.ItemOf(position.GetValueOrDefault("TrackMetaData"), uri, durMs) is not { } item) return null;
         string title = item.Title, artist = item.Artist, album = item.Album;
+        var notMusic = false;
         if (item.Radio)
         {
             var station = SonosReport.Station((await Call(speaker, "GetMediaInfo", ct)).GetValueOrDefault("CurrentURIMetaData"));
+            // a programme, or the station's own name (some send "Station - News"), is no song to look up
+            notMusic = artist.Length == 0 || Same(artist, station) || Same(title, station);
             if (title.Length == 0) title = station;
             else if (artist.Length == 0) artist = station;
             else if (album.Length == 0) album = station;
@@ -215,10 +218,11 @@ public sealed class SonosMonitor : BackgroundService
         if (artist == title) artist = "";
         return (item.Picture, new MediaSnapshot(App, title, artist, album, state != "PAUSED_PLAYBACK", SonosReport.Millis(position.GetValueOrDefault("RelTime")), durMs, 0, false)
         {
-            // a station's own name is no song to look up
-            SampledAt = sampledAt, ReadOnly = true, NotMusic = item.Radio && item.Artist.Length == 0,
+            SampledAt = sampledAt, ReadOnly = true, NotMusic = notMusic,
         });
     }
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private async Task<AlbumArt?> ReadArt(Uri at, CancellationToken ct)
     {
