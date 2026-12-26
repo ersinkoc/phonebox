@@ -311,15 +311,18 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .rule .ropts { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 8px; }
 .rule .ropts summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; }
 .rule .ropts[open] summary { margin-bottom: 4px; }
-.rule .days { display: inline-flex; gap: 3px; }
-.rule .day { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: var(--r-md); padding: 3px 7px; font-size: var(--fs-sm); cursor: pointer; }
+.rule .days, #quotaActiveDays { display: inline-flex; gap: 3px; }
+.rule .day, #quotaActiveDays .day { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: var(--r-md); padding: 3px 7px; font-size: var(--fs-sm); cursor: pointer; }
 .rule .rgroup { display: grid; gap: 8px; border-inline-start: 2px solid var(--line); padding-inline-start: 10px; margin-inline-start: 4px; }
 .rule .rsub { display: grid; gap: 8px; }
 .rule .rnot { margin-inline-end: 0; font-size: 13px; color: var(--muted); }
 .rule .rdel { margin-inline-start: auto; }
 .rule .rsentence { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .rule input[aria-invalid="true"] { border-color: var(--danger); }
-.rule .day.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.rule .day.on, #quotaActiveDays .day[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+#quotaActiveDays { flex-wrap: wrap; }
+#quotaActiveDays [aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
+#quotaActiveHours input[aria-invalid="true"] { border-color: var(--danger); }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .phone-row { border-top: 1px solid var(--line); padding: 10px 0; }
 .phone-row:first-child { border-top: 0; padding-top: 0; }
@@ -1861,7 +1864,7 @@ codex</pre>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="antigravity.phoneApprovals" aria-labelledby="antigravityAskOnPhoneLabel"><span></span></label> <span id="antigravityAskOnPhoneLabel" data-i18n="s.antigravity.askOnPhone">Ask on the phone for Antigravity</span></div>
       </div>
 
-      <div class="card" data-area="ai">
+      <div class="card" data-area="ai" data-search-i18n="s.quotas.activeHours">
         <h3 data-i18n="s.quotas.title">AI quotas &amp; CodexBar</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.quotas.lead">Choose which AI coding services to track and show on the panel, and configure rotation.</p>
         <div class="field"><label data-i18n="s.quotas.tracked">Tracked AI services</label>
@@ -1923,6 +1926,22 @@ codex</pre>
           <span class="hint" style="margin-top:10px" data-i18n="s.quotas.codexHomes">Other Codex profiles for the quota and sessions: a label and the folder used as CODEX_HOME. Only the label reaches the phone. The label is part of the card id: renaming it changes the id, so pick the profile again in widgets set to it.</span>
           <div id="codexHomeList"></div>
           <button class="btn sm" id="codexHomeAdd" data-i18n="s.quotas.codexHomesAdd">＋ Add a profile</button>
+        </div>
+        <div class="field" id="quotaActiveHours" role="group" aria-labelledby="quotaActiveHoursTitle" style="margin-top:10px">
+          <label id="quotaActiveHoursTitle" data-i18n="s.quotas.activeHours">Active hours</label>
+          <label class="check"><input type="checkbox" id="quotaActiveEnabled" aria-controls="quotaActiveSchedule" aria-describedby="quotaActiveHint">
+            <span data-i18n="s.quotas.activeHoursEnable">Use active hours for quota estimates</span></label>
+          <span id="quotaActiveHint" class="hint" data-i18n="s.quotas.activeHoursHint">Estimate usage pace and time to exhaustion during these hours. Applies to limits of 7 days or longer and uses the computer’s time zone.</span>
+          <div id="quotaActiveSchedule" class="field" hidden>
+            <label id="quotaActiveDaysLabel" data-i18n="s.quotas.activeDays">Active days</label>
+            <div id="quotaActiveDays" role="group" aria-labelledby="quotaActiveDaysLabel" aria-describedby="quotaActiveError"></div>
+            <div class="row">
+              <div class="field"><label for="quotaActiveStart" data-i18n="s.quotas.activeHoursStart">Start time</label><input id="quotaActiveStart" type="time" aria-describedby="quotaActiveError"></div>
+              <div class="field"><label for="quotaActiveEnd" data-i18n="s.quotas.activeHoursEnd">End time</label><input id="quotaActiveEnd" type="time" aria-describedby="quotaActiveError quotaActiveOvernight"></div>
+            </div>
+            <span class="hint" id="quotaActiveOvernight" data-i18n="s.quotas.activeHoursOvernight" hidden>The end time is on the following day.</span>
+            <span class="hint" id="quotaActiveError" role="status" style="color:var(--danger)"></span>
+          </div>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -2326,6 +2345,7 @@ codex</pre>
 <script src="../panel/locale-zz-clock-card.js"></script>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
+<script src="../panel/locale-zz-quota-active-hours.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -8015,6 +8035,7 @@ const TRIGGERS = {
 };
 const ACTIONS = { goto: 'show the page', notify: 'show a notification', push: 'push a value', shortcut: 'run a shortcut', night: 'show the night screen' };
 const DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
+const DEFAULT_ACTIVE_HOURS = { enabled: false, days: DAYS.slice(0, 5).map(([day]) => day), start: '09:00', end: '18:00' };
 const PRIORITIES = { 2: 'low', 5: 'normal', 8: 'high' };
 const pageId = (...ids) => ids.find((id) => cfg.pages.some((p) => p.id === id)) || cfg.pages[0]?.id || '';
 const RULE_PRESETS = [
@@ -9891,6 +9912,7 @@ function bindLanguage() {
     renderCameras();
     renderConsole();
     renderCharge();
+    bindActiveHours();
     if (typeof queuePreview === 'function') queuePreview();
     changed();
     buildIndex({ keepView: true }); route({ keepView: true }); // a language is a new coat of paint on the same setting, not a move
@@ -10044,6 +10066,70 @@ function bindCodexBar() {
       changed();
     };
   });
+  bindActiveHours();
+}
+
+const validActiveTime = (value) => typeof value === 'string' && value.length === 5 && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+function activeHoursError(schedule) {
+  if (schedule == null) return null;
+  const { enabled, days, start, end } = { ...DEFAULT_ACTIVE_HOURS, ...schedule };
+  if (typeof schedule !== 'object' || Array.isArray(schedule) || typeof enabled !== 'boolean')
+    return 's.quotas.activeHoursInvalid';
+  if (!validActiveTime(start) || !validActiveTime(end)) return 's.quotas.activeHoursInvalid';
+  if (start === end) return 's.quotas.activeHoursSameTime';
+  if (!Array.isArray(days) || days.some(day => !DAYS.some(([id]) => id === day))) return 's.quotas.activeHoursBadDays';
+  if (enabled && !days.length) return 's.quotas.activeHoursNoDays';
+  return null;
+}
+
+// A language change rebinds the same schedule. Reverting or loading settings replaces it.
+const lastActiveTimes = new WeakMap();
+function bindActiveHours() {
+  const schedule = cfg.codexBar.activeHours ??= { ...DEFAULT_ACTIVE_HOURS };
+  const enabled = $('quotaActiveEnabled'), days = $('quotaActiveDays');
+  const start = $('quotaActiveStart'), end = $('quotaActiveEnd');
+  enabled.checked = schedule.enabled;
+  start.value = schedule.start;
+  end.value = schedule.end;
+  const buttons = DAYS.map(([day, label]) => h('button', { type: 'button', class: 'day', onclick: () => {
+    const selected = new Set(schedule.days);
+    if (selected.has(day)) selected.delete(day); else selected.add(day);
+    schedule.days = DAYS.map(([id]) => id).filter(id => selected.has(id));
+    update(); changed();
+  } }, tl(label)));
+  days.replaceChildren(...buttons);
+
+  function update() {
+    const problem = activeHoursError(schedule);
+    if (validActiveTime(schedule.start) && validActiveTime(schedule.end) && schedule.start !== schedule.end)
+      lastActiveTimes.set(schedule, { start: schedule.start, end: schedule.end });
+    $('quotaActiveSchedule').hidden = !schedule.enabled;
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(schedule.days.includes(DAYS[i][0]))));
+    days.setAttribute('aria-invalid', String(problem === 's.quotas.activeHoursNoDays'));
+    const same = problem === 's.quotas.activeHoursSameTime';
+    start.setAttribute('aria-invalid', String(same || !validActiveTime(schedule.start)));
+    end.setAttribute('aria-invalid', String(same || !validActiveTime(schedule.end)));
+    $('quotaActiveError').textContent = problem ? t(problem) : '';
+    $('quotaActiveOvernight').hidden = same || !validActiveTime(schedule.start) || !validActiveTime(schedule.end)
+      || schedule.end >= schedule.start;
+  }
+
+  enabled.onchange = () => {
+    schedule.enabled = enabled.checked;
+    if (!schedule.enabled) {
+      // Closing the editor keeps the last valid times, even if one input was cleared during editing.
+      const times = lastActiveTimes.get(schedule) ?? JSON.parse(saved || '{}').codexBar?.activeHours ?? DEFAULT_ACTIVE_HOURS;
+      start.value = schedule.start = times.start;
+      end.value = schedule.end = times.end;
+    }
+    update(); changed();
+  };
+  start.oninput = end.oninput = () => {
+    schedule.start = start.value; schedule.end = end.value;
+    update(); changed();
+  };
+  update();
 }
 
 // The place search of Settings › Weather and of the setup guide: each passes its own field and result list.
@@ -10410,6 +10496,7 @@ function fillDefaults() {
   if (typeof cfg.copilot.watchWsl !== 'boolean') cfg.copilot.watchWsl = false;
   if (typeof cfg.copilot.shareSessionTitles !== 'boolean') cfg.copilot.shareSessionTitles = false;
   cfg.codexBar ??= { providers: DEFAULT_PROVIDERS, rotate: true, pageSize: 2, rotateInterval: 8 }; cfg.codexBar.extraCodexHomes ??= [];
+  cfg.codexBar.activeHours = { ...DEFAULT_ACTIVE_HOURS, ...cfg.codexBar.activeHours };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     finishVibrationPattern: 'default', finishVibrationStrength: 'default',
     showSeconds: true, computerTimeZone: false, newYearShow: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', sessionTap: false, finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', notifyWith: 'both', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, phoneCardEdit: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
@@ -10776,6 +10863,14 @@ function save() {
   return saving;
 }
 async function doSave() {
+  const scheduleError = activeHoursError(cfg.codexBar?.activeHours);
+  if (scheduleError) {
+    const card = $('quotaActiveHours').closest('.card');
+    if (card.offsetParent === null) { location.hash = '#s/ai/' + card.dataset.slug; route(); }
+    toast(t(scheduleError), true);
+    $('quotaActiveHours').querySelector('input[aria-invalid="true"], [role="group"][aria-invalid="true"] button')?.focus();
+    return false;
+  }
   if (!$('lhmHelp').hidden && !$('lhmPort').reportValidity()) return false;
   if (!$('mediaArtworkRow').hidden && !$('mediaArtworkOrigin').checkValidity()) {
     // the field may be in a setting that is not open (another one is): it is opened, so its message can be seen
@@ -12100,6 +12195,8 @@ $('applyJson').onclick = () => {
   try {
     const c = JSON.parse($('json').value);
     if (typeof c !== 'object' || c === null || Array.isArray(c)) throw new Error(tc('Settings JSON must be an object.'));
+    const scheduleError = activeHoursError(c.codexBar?.activeHours);
+    if (scheduleError) throw new Error(t(scheduleError));
     cfg = c;
     fillDefaults();
     $('jsonErr').textContent = '';
@@ -12562,7 +12659,8 @@ function buildIndex({ keepView = false } = {}) {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
         const row = indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card));
         // names a card's heading leaves out (the tools a shared card covers) still find it
-        if (card.dataset.keywords) row.dataset.keywords = card.dataset.keywords.toLowerCase();
+        const keywords = [card.dataset.keywords, card.dataset.searchI18n && t(card.dataset.searchI18n)].filter(Boolean);
+        if (keywords.length) row.dataset.keywords = keywords.join(' ').toLowerCase();
         items.append(row);
       }
     }

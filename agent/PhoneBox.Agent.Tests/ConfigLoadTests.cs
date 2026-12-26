@@ -81,6 +81,8 @@ public sealed class ConfigLoadTests : IDisposable
     /// <summary>The list entry a value belongs to: the outermost one, or a page's widget, whose entries stand alone.</summary>
     private static string? EntryOf(string path)
     {
+        // A partially readable quota schedule could opt the user into hours they did not choose.
+        if (path.StartsWith("codexBar.activeHours.", StringComparison.OrdinalIgnoreCase)) return "codexBar.activeHours";
         var first = path.IndexOf('[');
         if (first < 0) return null;
         var entry = path[..(path.IndexOf(']', first) + 1)];

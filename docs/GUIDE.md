@@ -411,6 +411,12 @@ the providers there.
 The Quota ring's provider picker offers only the providers in this list, plus Cursor. A ring keeps the provider it
 already shows, so a ring set to Grok still asks for Grok quotas after Grok is turned off here.
 
+**Active hours.** In **Settings › General › AI quotas & CodexBar**, choose the days and hours when you normally use AI
+services. For limits lasting at least seven days with a known reset time and window length, the pace marker and exhaustion
+forecast count only those hours in your computer’s time zone. An overnight schedule belongs to the day it starts. The
+forecast includes nights and other inactive periods in the time it shows until exhaustion. Actual usage and reset times
+stay the same. Active hours are off by default.
+
 **Claude quotas** need the sign-in of the Claude Code command-line tool (run `claude` and sign in). The Claude Desktop
 app keeps its own sign-in to itself, so with only the desktop app the widget shows the plan and says so; its sessions
 still show up in the Sessions widget.

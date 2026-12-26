@@ -54,7 +54,9 @@
     const action = (id, label, kind, target, value = 0) => ({ id, label, kind, target, argument: null, value, device: null });
     // every section the agent serves, with its defaults (Config.cs), so the settings page shows what a real one does
     c = {
-      codexBar: { providers: ['claude', 'codex', 'antigravity', 'grok', 'vibe'], rotate: true, pageSize: 2, rotateInterval: 8, codexLiveQuota: false, grokCliQuota: false, cliIntervalMinutes: 3 },
+      codexBar: { providers: ['claude', 'codex', 'antigravity', 'grok', 'vibe'], rotate: true, pageSize: 2, rotateInterval: 8,
+        codexLiveQuota: false, grokCliQuota: false, cliIntervalMinutes: 3,
+        activeHours: { enabled: false, days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' } },
       controls: { allowListening: false, allowPower: false, actions: [
         action('build', 'Build', 'task', 'npm run build'), action('tests', 'Run tests', 'task', 'npm test'),
         action('web', 'Web dev server', 'server', 'npm run dev'), action('api', 'API dev server', 'server', 'dotnet watch'),
@@ -378,8 +380,9 @@
   }
   function state(since) {
     const [title, artist, album, dur] = TRACKS[player.track];
+    const utcOffset = '__demoUtcOffset' in window ? window.__demoUtcOffset : -new Date(now()).getTimezoneOffset();
     return {
-      update: window.__demoUpdate || null, ts: now() + (window.__demoClockSkew || 0), ...('__demoUtcOffset' in window ? { utcOffset: window.__demoUtcOffset, utcOffsetNext: window.__demoUtcOffsetNext || null } : {}), host: 'DESK-PC', os: window.__demoOs || 'windows', ...('__demoGestures' in window ? { gestures: window.__demoGestures } : {}), ...('__demoTouchpadScroll' in window ? { touchpadScroll: window.__demoTouchpadScroll } : {}), phoneMic: window.__demoPhoneMic || null, cfgVersion: cfgVersion(), pushVersion, ...(window.__demoNoAgentVersion ? {} : { agentVersion: '__demoAgentVersion' in window ? window.__demoAgentVersion : VERSION }), evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
+      update: window.__demoUpdate || null, ts: now() + (window.__demoClockSkew || 0), ...(utcOffset == null ? {} : { utcOffset, utcOffsetNext: window.__demoUtcOffsetNext || null }), host: 'DESK-PC', os: window.__demoOs || 'windows', ...('__demoGestures' in window ? { gestures: window.__demoGestures } : {}), ...('__demoTouchpadScroll' in window ? { touchpadScroll: window.__demoTouchpadScroll } : {}), phoneMic: window.__demoPhoneMic || null, cfgVersion: cfgVersion(), pushVersion, ...(window.__demoNoAgentVersion ? {} : { agentVersion: '__demoAgentVersion' in window ? window.__demoAgentVersion : VERSION }), evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
       events: since == null ? [] : events.filter((e) => e.seq > since),
       rtss: window.__demoRtss || demoRtssSnapshot(true),
       pc: {

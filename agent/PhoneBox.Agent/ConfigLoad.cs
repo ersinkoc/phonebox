@@ -132,6 +132,8 @@ public static class ConfigLoad
     private static void Modify(JsonTypeInfo info)
     {
         if (info.Kind != JsonTypeInfoKind.Object || info.Type.Assembly != typeof(AgentConfig).Assembly) return;
+        // A bad value in the schedule disables the whole schedule through its parent's default.
+        if (info.Type == typeof(ActiveHoursConfig)) return;
         foreach (var p in info.Properties)
         {
             var member = $"{info.Type.Name}.{(p.AttributeProvider as System.Reflection.MemberInfo)?.Name ?? p.Name}";

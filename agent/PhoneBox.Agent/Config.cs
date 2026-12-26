@@ -2728,6 +2728,8 @@ public sealed partial class ConfigStore(string path)
         catch (JsonException ex) { return "Invalid JSON: " + ex.Message; }
 
         // before Normalize, which would quietly drop what the editor got wrong
+        if (cfg.CodexBar?.ActiveHours is { } activeHours && activeHours.Problem() is { } scheduleProblem)
+            return scheduleProblem;
         foreach (var r in cfg.Rules ?? [])
             if (r is not null && (RuleConfig.Triggers.Contains(r.When) || RuleCondition.Groups.Contains(r.When)) && RuleProblem(r) is { } ruleProblem)
                 return ruleProblem;
@@ -2858,6 +2860,7 @@ public sealed partial class ConfigStore(string path)
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.CodexBar.CliIntervalMinutes = Math.Clamp(c.CodexBar.CliIntervalMinutes, 3, 60);
+        c.CodexBar.ActiveHours = ActiveHoursConfig.Normalize(c.CodexBar.ActiveHours);
         // the same rules as claude.extraCredentialDirs, and never ~/.codex itself: it is read already
         var defaultCodex = ClaudeCredentialDir.KeyOf(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"));
         c.CodexBar.ExtraCodexHomes = (c.CodexBar.ExtraCodexHomes ?? [])
@@ -4257,6 +4260,7 @@ public sealed class CodexBarConfig
     public bool Rotate { get; set; } = true;
     public int PageSize { get; set; } = 2;
     public int RotateInterval { get; set; } = 8;
+    public ActiveHoursConfig? ActiveHours { get; set; } = new();
     /// <summary>Opt-in: poll live Codex quotas through the local Codex CLI app-server (off by default).</summary>
     public bool CodexLiveQuota { get; set; }
     /// <summary>How often the Codex CLI and the Grok CLI are asked for quotas, in minutes. Stays on this computer.</summary>
@@ -4270,7 +4274,36 @@ public sealed class CodexBarConfig
 
     /// <summary>Every field but the folders of <see cref="ExtraCodexHomes"/> and the CLI poll interval: a new field goes
     /// here too, unless it must stay on this computer (a test checks that nothing else is left out).</summary>
-    public object ForPhone() => new { Providers, Rotate, PageSize, RotateInterval, CodexLiveQuota, GrokCliQuota };
+    public object ForPhone() => new { Providers, Rotate, PageSize, RotateInterval, CodexLiveQuota, GrokCliQuota, ActiveHours };
+}
+
+public sealed class ActiveHoursConfig
+{
+    private static readonly string[] Week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+    public bool Enabled { get; set; }
+    public string[] Days { get; set; } = Week[..5];
+    public string Start { get; set; } = "09:00";
+    public string End { get; set; } = "18:00";
+
+    internal string? Problem()
+    {
+        if (!IsTime(Start) || !IsTime(End)) return "Active hours times must be in HH:MM format";
+        if (Start == End) return "Active hours must start and end at different times";
+        if (Days is null || Days.Any(day => !Week.Contains(day))) return "Active hours has an invalid weekday";
+        if (Enabled && Days.Length == 0) return "Choose at least one active day";
+        return null;
+    }
+
+    internal static ActiveHoursConfig Normalize(ActiveHoursConfig? schedule)
+    {
+        if (schedule is null || schedule.Problem() is not null) return new();
+        schedule.Days = Week.Where(schedule.Days.Contains).ToArray();
+        return schedule;
+    }
+
+    private static bool IsTime(string? value) => value is { Length: 5 }
+        && TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 }
 
 /// <summary>
