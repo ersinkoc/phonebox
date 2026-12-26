@@ -1,4 +1,4 @@
-import { API, LOCALE, PANEL_HEADERS, api, curPage, h, haptic, pages, t, toast, tp } from '../main.js';
+import { LOCALE, api, curPage, h, haptic, pages, t, toast, tp } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -25,11 +25,10 @@ W.lights = {
       sent++;
       try {
         const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value) });
-        const r = await fetch(`${API}/lights/set/${encodeURIComponent(light)}?${q}`, { method: 'POST', cache: 'no-store',
-          headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': '10000' } }); // a light that is off the network takes the agent a few seconds
-        if (!r.ok) toast((await r.json().catch(() => ({}))).code === 'rate' ? tp('Too many taps. Try again in a moment.') : t('w.lights.refused'), 'err');
-      } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); }
-      sent--;
+        await api(`/lights/set/${encodeURIComponent(light)}?${q}`, 'POST', 10000); // a light that is off the network takes the agent a few seconds
+      } catch (e) {
+        toast(e.status === 429 ? tp('Too many taps. Try again in a moment.') : t(e.status ? 'w.lights.refused' : 'panel.pcNoAnswer'), 'err');
+      } finally { sent--; }
       await load(); // what the light made of it, or its old state after a refusal
     };
 

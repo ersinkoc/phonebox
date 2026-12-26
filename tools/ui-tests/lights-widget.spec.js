@@ -50,6 +50,27 @@ test('a refused change says so and the old state comes back', async ({ page }) =
   await expect(key.getByLabel('Brightness')).toHaveValue('42');
 });
 
+test('a change the computer never answers does not hold the widget', async ({ page }) => {
+  await page.clock.install();
+  await open(page, config({ control: true }));
+  const key = row(page, 'Key Light').getByRole('button'), fill = row(page, 'Fill Light').getByRole('button');
+  await expect(fill).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    let first = true;
+    window.fetch = (url, init) => {
+      if (!String(url).includes('/lights/set/') || !first) return real(url, init);
+      first = false; // the headers come, the rest never does
+      return Promise.resolve(new Response(new ReadableStream({}), { headers: { 'Content-Type': 'application/json' } }));
+    };
+  });
+  await key.click();
+  await page.clock.runFor(10_500);
+  await expect(page.getByText('The PC did not answer')).toBeVisible();
+  await fill.click();
+  await expect(fill).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('one light by its name, and a word for each thing that is missing', async ({ page }) => {
   await open(page, config({ light: 'fill light' }));
   await expect(page.locator('.w-lights .lt-row')).toHaveCount(1);
