@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.1 — 2026-12-26
+
 New widgets: **Basalt** (AI & code), **CPU details** (Computer) and **Internet box** (Web & data).
 
 - **Basalt** ([#2281](https://github.com/ersinkoc/phonebox/pull/2281), thanks @Nero-Dark): a card for a local Basalt engine with its decode speed, expert map, slots, KV cache and request totals. Set its address and key in Settings; the engine is only asked while one of the phone's pages has the widget.
@@ -88,6 +90,11 @@ New widgets: **Basalt** (AI & code), **CPU details** (Computer) and **Internet b
 - **AI sessions: a tap on a session's message on a Mac** ([#1164](https://github.com/ersinkoc/phonebox/issues/1164), [#2532](https://github.com/ersinkoc/phonebox/pull/2532), thanks @mehmetnadir): its terminal or editor comes to the front, as on Windows. Codex sessions don't tell their process, so a tap does nothing there. Off by default; it needs the Accessibility permission Press keys already asks for.
 - **Rules: turn the phone's screen off** ([#944](https://github.com/ersinkoc/phonebox/issues/944), [#2536](https://github.com/ersinkoc/phonebox/pull/2536), thanks @IzhanGV for the idea and the prototype): the *show the night screen* action has a new option, *Also turn the phone's screen off* (off by default), for example while you are away from the keyboard. It sleeps the phone chosen in *Phone to use*, over USB only, and wakes it when the rule ends; a phone you switched on yourself is left alone.
 - **All apps: favourites with a star** ([#947](https://github.com/ersinkoc/phonebox/issues/947), [#2535](https://github.com/ersinkoc/phonebox/pull/2535), thanks @IzhanGV for the idea and the prototype): ★ in the widget's title, then a tap on an app stars it; *Done* ends the choosing and shows the starred ones first. The list is the widget's *Apps shown first* on the computer, so every phone shows the same.
+- **Chart: hide the title row** ([#2539](https://github.com/ersinkoc/phonebox/pull/2539), thanks @longforus): *Hide widget title*, off by default, gives a small chart more room. On a network chart the ping and loss go with it.
+- **Linux: CPU clocks on any page** ([#2540](https://github.com/ersinkoc/phonebox/pull/2540), thanks @longforus): the clock of a Metric tile, Gauge or Chart showed only while a page also had CPU details. It works in a virtual machine too.
+- **Linux: why CPU power is empty** ([#2541](https://github.com/ersinkoc/phonebox/pull/2541), thanks @longforus): where Linux lets only root read it, the widget's settings say so and show the command that allows it, what that opens up and how to undo it.
+- **Traditional Chinese: the terms used in Taiwan** ([#2491](https://github.com/ersinkoc/phonebox/pull/2491), thanks @jacklu333333).
+- **USB: a step the phone refuses is asked again after a pause** ([#2445](https://github.com/ersinkoc/phonebox/pull/2445)), not every few seconds while it is plugged in.
 - **Volume keys the other way round** ([#2521](https://github.com/ersinkoc/phonebox/issues/2521), [#2529](https://github.com/ersinkoc/phonebox/pull/2529), thanks @datequ): for a smart display that never turns and has its keys on the right. In Settings › General › Display, off by default.
 - **Smart Stack: a pet that fills the screen no longer costs its hidden cards' work** ([#2537](https://github.com/ersinkoc/phonebox/pull/2537)): on another page a Processes card in the same stack kept asking the computer for its list every 2 seconds, although nobody saw it.
 - **Pet: much less work while nothing happens** ([#2512](https://github.com/ersinkoc/phonebox/pull/2512)): the slime and the screen face draw half as often while nothing happens and leave their hidden parts alone, so they take a third (slime) to half (screen face) of the work they did. They look the same.
