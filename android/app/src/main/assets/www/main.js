@@ -376,7 +376,7 @@ async function viewOnlyNote() {
   // it takes no message's place, whoever sent that one: it waits until the screen is free, and is dropped after 10 seconds
   const until = Date.now() + 10_000;
   const show = () => {
-    if (Date.now() - viewOnlyShown < 4000 || Date.now() > until) return;
+    if (!window.__pbViewOnly || Date.now() - viewOnlyShown < 4000 || Date.now() > until) return; // full control again meanwhile: nothing to say
     if ($('toast').classList.contains('on')) { setTimeout(show, 300); return; }
     viewOnlyShown = Date.now();
     toast(t('bp.viewOnly'), 'warn');

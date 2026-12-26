@@ -169,6 +169,24 @@ test('the view-only note waits until an alert without a title is gone', async ({
   await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 6000 });
 });
 
+test('a view-only note that waits is dropped once the browser has full control', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(async () => {
+    window.__notes = 0;
+    const up = document.getElementById('toast');
+    new MutationObserver(() => { if (up.textContent.includes('view only')) window.__notes++; }).observe(up, { childList: true, subtree: true, characterData: true });
+    (await import('/panel/main.js')).toast('The backup failed', 'err', '', 2);
+  });
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { window.__pbViewOnly = false; }); // as the next session check would
+  await expect(page.locator('#toast')).not.toHaveClass(/\bon\b/, { timeout: 5000 });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__notes)).toBe(0);
+});
+
 test('a full-control browser is not told it is view only', async ({ page }) => {
   const calls = await open(page, { viewOnly: false, widgets: [shortcutsWidget] });
   await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(false);
