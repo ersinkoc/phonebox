@@ -116,6 +116,7 @@
       trueNas: { enabled: true, servers: [{ name: 'NAS', host: '192.168.1.70', port: 443, username: 'phonebox', apiKeySet: true, fingerprint: '3f9a0c71d2e84b5a96c3e1f07b2d48a5c6e9f1032b7d4a8e5c1f9b3d7a2e6c40' },
         { name: 'Unraid', type: 'unraid', host: '192.168.1.71', port: 443, apiKeySet: true, fingerprint: '9b1e47c03a5d28f6e4c7a91b0d3f58e2a6c4917b3e0d5f82c1a7e46b9d03f5a8' }] },
       gitea: { enabled: true, host: 'https://gitea.example.com' },
+      lights: { enabled: true, elgato: [{ id: 'key-light', name: 'Key Light', host: '192.168.1.80', port: 9123 }, { id: 'fill-light', name: 'Fill Light', host: '192.168.1.81', port: 9123 }] },
     };
     c = JSON.parse(JSON.stringify(c, (_, v) => v === null ? undefined : v)); // the agent leaves unset (null) settings out
     store.set('pb-demo-config', c);
@@ -1449,6 +1450,27 @@
       else if (store.get('pb-demo-freebox', 'on') === 'pending') { store.set('pb-demo-freebox', 'on'); return json({ paired: true, state: 'granted', errorKind: null }); }
       const s = store.get('pb-demo-freebox', 'on');
       return json({ paired: s === 'on', state: s === 'pending' ? 'pending' : 'none', errorKind: null });
+    }
+    // Lights: made-up Elgato lights that remember what the widget sets. A change is allowed only for a widget that shows the
+    // light with its control option on, as the agent checks (LightsMonitor)
+    if (path === '/api/lights/test' && method === 'POST') return json({ ok: true, errorKind: null, product: 'Elgato Key Light Air' });
+    if (path === '/api/lights' || (path.startsWith('/api/lights/set/') && method === 'POST')) {
+      const c = await config(), l = c.lights || { enabled: true, elgato: [{ name: 'Key Light' }, { name: 'Fill Light' }] };
+      const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 }, ...store.get('pb-demo-lights', {}) };
+      const lights = (l.elgato || []).map((x) => {
+        const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id] };
+      });
+      if (path === '/api/lights') return json({ enabled: !!l.enabled, lights });
+      const w = panelWidget(c, q.get('widget'), 'lights'), want = String(w?.options?.light || '').trim().toLowerCase();
+      const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
+      if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
+      const now = { on: light.on, brightness: light.brightness, temperature: light.temperature };
+      if (q.has('on')) now.on = q.get('on') === 'true';
+      else if (q.has('brightness')) now.brightness = +q.get('brightness');
+      else now.temperature = +q.get('temperature');
+      store.set('pb-demo-lights', { ...set, [light.id]: now });
+      return json({ ok: true });
     }
     if (path === '/api/isp') {
       const c = await config(), show = q.get('show') || 'overview', at = now();

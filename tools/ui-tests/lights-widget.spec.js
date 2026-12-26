@@ -1,0 +1,96 @@
+// The Lights widget: how each light is set, the switch and the sliders behind the widget's own option, and Settings ›
+// Connections › Lights. The demo answers as the agent would, from made-up lights.
+const { test, expect } = require('@playwright/test');
+
+const LIGHTS = { enabled: true, elgato: [{ id: 'key-light', name: 'Key Light', host: '192.168.1.80', port: 9123 }, { id: 'fill-light', name: 'Fill Light', host: '192.168.1.81', port: 9123 }] };
+const config = (options = {}, { lights = LIGHTS, language = 'en', size = { w: 5, h: 6 } } = {}) => ({
+  night: { enabled: false }, rules: [], shortcuts: [], display: { language }, lights,
+  pages: [{ id: 'one', title: 'One', widgets: [{ id: 'l', type: 'lights', x: 0, y: 0, ...size, options }] }],
+});
+async function open(page, cfg, at = '/panel/') {
+  await page.goto('/panel/');
+  await page.evaluate((c) => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify(c)); }, cfg);
+  await page.goto(at);
+  await page.reload();
+}
+const row = (page, name) => page.locator('.w-lights .lt-row', { hasText: name });
+const slide = (locator, value) => locator.evaluate((el, v) => { el.value = v; for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true })); }, String(value));
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-lights') || '{}'));
+
+test('without the option the widget only shows the lights', async ({ page }) => {
+  await open(page, config());
+  await expect(row(page, 'Key Light')).toContainText('On · 42% · 4700 K');
+  await expect(row(page, 'Fill Light')).toContainText('Off · 20% · 3400 K');
+  await expect(page.locator('.w-lights').locator('button, input')).toHaveCount(0);
+});
+
+test('the option brings a switch and the sliders, and a change goes to that light only', async ({ page }) => {
+  await open(page, config({ control: true }));
+  const fill = row(page, 'Fill Light'), toggle = fill.getByRole('button');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await slide(fill.getByLabel('Brightness'), 75);
+  await expect(fill.locator('.lt-value').first()).toHaveText('75%');
+  await expect.poll(async () => (await saved(page))['fill-light']?.brightness).toBe(75);
+  await slide(fill.getByLabel('Color temperature'), 6500);
+  await expect.poll(() => saved(page)).toMatchObject({ 'fill-light': { on: true, brightness: 75, temperature: 6500 }, 'key-light': { on: true, brightness: 42, temperature: 4700 } });
+});
+
+test('a refused change says so and the old state comes back', async ({ page }) => {
+  await open(page, config({ control: true }));
+  const key = row(page, 'Key Light');
+  await expect(key.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init) => (String(url).includes('/lights/set/') ? Promise.resolve(new Response('{"code":"refused"}', { status: 502 })) : real(url, init));
+  });
+  await slide(key.getByLabel('Brightness'), 90);
+  await expect(page.getByText('The light did not take the change')).toBeVisible();
+  await expect(key.getByLabel('Brightness')).toHaveValue('42');
+});
+
+test('one light by its name, and a word for each thing that is missing', async ({ page }) => {
+  await open(page, config({ light: 'fill light' }));
+  await expect(page.locator('.w-lights .lt-row')).toHaveCount(1);
+  for (const [cfg, text] of [
+    [config({ light: 'Nobody' }), 'No light with this name'],
+    [config({}, { lights: { enabled: true, elgato: [] } }), 'Add a light in Settings'],
+    [config({}, { lights: { ...LIGHTS, enabled: false } }), 'Turn on the lights in Settings'],
+  ]) {
+    await open(page, cfg);
+    await expect(page.locator('.w-lights')).toContainText(text);
+  }
+});
+
+test('a light that cannot be reached shows no old values', async ({ page }) => {
+  await open(page, config({ control: true }));
+  await expect(row(page, 'Key Light').getByLabel('Brightness')).toBeVisible();
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = (url, init) => (/\/lights$/.test(String(url)) ? Promise.resolve(new Response(JSON.stringify({ enabled: true, lights: [
+      { id: 'key-light', name: 'Key Light', state: 'error', errorKind: 'network', on: null, brightness: null, temperature: null }] }), { headers: { 'Content-Type': 'application/json' } })) : real(url, init));
+  });
+  await expect(row(page, 'Key Light')).toContainText('can\'t be reached', { timeout: 10_000 });
+  await expect(row(page, 'Key Light').getByRole('button')).toBeDisabled();
+  await expect(row(page, 'Key Light').locator('input:visible')).toHaveCount(0);
+});
+
+test('Settings adds, tests and saves a light', async ({ page }) => {
+  await open(page, config({}, { lights: { enabled: false, elgato: [] } }), '/settings/#s/connections/lights');
+  const card = page.locator('#lightsCard');
+  await expect(card).toBeVisible();
+  await card.locator('#lightsAdd').click();
+  await card.getByLabel('Name').fill('Desk');
+  await card.getByLabel('IP address').fill('192.168.1.90');
+  await card.getByRole('button', { name: 'Test' }).click();
+  await expect(card.getByRole('status')).toHaveText('Found: Elgato Key Light Air');
+  await page.locator('#save').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).lights.elgato)).toMatchObject([{ name: 'Desk', host: '192.168.1.90', port: 9123 }]);
+});
+
+test('the widget speaks the chosen language', async ({ page }) => {
+  await open(page, config({ control: true }, { language: 'de' }));
+  await expect(row(page, 'Key Light').getByLabel('Farbtemperatur')).toBeVisible();
+  await expect(row(page, 'Key Light')).toContainText('An');
+});
