@@ -239,6 +239,7 @@ AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
 AddMonitor<GitHubTaskLists>(builder.Services);
 AddMonitor<GiteaMonitor>(builder.Services);
+AddMonitor<JiraMonitor>(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
@@ -1298,6 +1299,15 @@ app.MapGet("/api/task-lists", (string? widget, HttpRequest req, GitHubTaskLists 
 // Ticks or unticks one of those tasks on GitHub (only with the asking widget's own option on), by the ids in the answer above
 app.MapPost("/api/task-lists/tick", async (string? widget, string? list, string? task, bool done, HttpRequest req, GitHubTaskLists tasks) =>
     Results.Json(await tasks.SetDone(req.Headers["X-PhoneBox-Device"].ToString(), widget, list, task, done)));
+// Task board with Jira as its source: the last issues read, for the widget that asks (a phone request never asks Jira)
+app.MapGet("/api/jira", (string? widget, HttpRequest req, JiraMonitor jira, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return jira.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } board ? Results.Json(board) : Results.NotFound();
+});
+// Opens one of those issues in this computer's browser by its key (only with the asking widget's own option on)
+app.MapPost("/api/jira/open", (string? widget, string? key, HttpRequest req, JiraMonitor jira) =>
+    jira.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
 {
