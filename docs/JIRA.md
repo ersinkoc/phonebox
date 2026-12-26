@@ -47,5 +47,8 @@ list is still the current one and the issue is in it. After a change of the site
 
 ## Turning it off
 
+Before you go back to a PhoneBox version without Jira, remove the widget or choose another source for it: an older version
+does not know this source and takes the widget for a Trello board.
+
 Turn off **Connect Jira Cloud**, remove the token, or remove the widget. The previous token stays in `config.json.bak` until
 the next save, so to retire a token, revoke it on the Atlassian page above.
