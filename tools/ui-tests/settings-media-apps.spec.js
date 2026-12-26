@@ -110,3 +110,21 @@ test('Kodi: the fields come with the switch, and the saved password belongs to i
   await page.click('#kodiPasswordRemove');
   expect(await page.evaluate(() => cfg.kodi.password)).toBe('');
 });
+
+test('Sonos: the address comes with the switch, and Test says what is wrong with it', async ({ page }) => {
+  await openCard(page);
+  await expect(page.locator('#sonosFields')).toBeHidden();
+  await page.locator('label.switch', { has: page.locator('[data-bind="sonos.enabled"]') }).click();
+  await expect(page.locator('#sonosFields')).toBeVisible();
+  const says = async (host, text) => {
+    await page.fill('#sonosHost', host);
+    await expect(page.locator('#sonosState')).toHaveText(''); // an answer for another address is gone
+    await page.click('#sonosTest');
+    await expect(page.locator('#sonosState')).toHaveText(text);
+  };
+  await says('http://sonos', 'Enter the name or the address of a speaker on your local network, without http://');
+  await says('sonos-kitchen.local', 'This speaker follows another one in a group. Enter the address of the speaker that leads the group.');
+  await says('192.168.1.40', 'The speaker answers.');
+  await page.click('#save');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).sonos)).toEqual({ enabled: true, host: '192.168.1.40' });
+});

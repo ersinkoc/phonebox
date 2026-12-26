@@ -1425,6 +1425,12 @@
       const sent = parse(body) || {};
       return json(/^[\w.-]+$/.test(String(sent.host || '').trim()) ? { ok: true, errorKind: null } : { ok: false, errorKind: 'config' });
     }
+    // Sonos in Now playing: likewise; a name with "kitchen" is a speaker that follows another one
+    if (path === '/api/sonos/test' && method === 'POST') {
+      const host = String((parse(body) || {}).host || '').trim();
+      const errorKind = !/^[\w.-]+$/.test(host) ? 'config' : host.includes('kitchen') ? 'follower' : null;
+      return json({ ok: !errorKind, errorKind });
+    }
     if (path === '/api/jellyfin/test' && method === 'POST') {
       const sent = parse(body) || {}, stored = (await config()).jellyfin || {};
       if (!jfServer(sent.url)) return json({ ok: false, errorKind: 'config', users: [] });
