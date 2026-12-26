@@ -83,6 +83,12 @@ struct PanelView: UIViewRepresentable {
             battery.start { [weak self] in self?.pushBattery() }
 
             let controller = configuration.userContentController
+            // The shim builds window.Android from this list, so it runs before the shim at document start.
+            controller.addUserScript(WKUserScript(
+                source: "window.__phoneboxBridgeMethods = \(Self.bridgeMethodsJSON);",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
             let shim = Self.panelShim(bridgeKey: bridgeKey, computers: pairedComputers)
             controller.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             let languages = Self.languagesJSON()
@@ -98,6 +104,9 @@ struct PanelView: UIViewRepresentable {
             webView.navigationDelegate = self
             webView.uiDelegate = self
             webView.isOpaque = false
+            // The shell already places the web view full-bleed; the scroll view must not add a second inset.
+            webView.scrollView.contentInsetAdjustmentBehavior = .never
+            nativeBridge.attach(webView: webView)
             webView.backgroundColor = .black
             webView.scrollView.backgroundColor = .black
             webView.scrollView.bounces = false
@@ -131,6 +140,13 @@ struct PanelView: UIViewRepresentable {
             webView?.uiDelegate = nil
             webView = nil
         }
+
+        /// The bridge methods the shim exposes as window.Android, as a JSON array literal for the page.
+        private static let bridgeMethodsJSON: String = {
+            guard let data = try? JSONEncoder().encode(PanelBridgeMethods.supported),
+                  let text = String(data: data, encoding: .utf8) else { return "[]" }
+            return text
+        }()
 
         private static func panelShim(bridgeKey: String, computers: [PairedComputer]) -> String {
             let source: String
