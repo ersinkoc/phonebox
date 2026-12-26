@@ -1461,7 +1461,7 @@
         const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-'); // saved ones have an id
         return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id], target: 'demo-' + id };
       });
-      if (path === '/api/lights') return json({ enabled: !!l.enabled, lights });
+      if (path === '/api/lights') return json({ enabled: !!l.enabled, configured: lights.length > 0, lights });
       const w = panelWidget(c, q.get('widget'), 'lights'), want = String(w?.options?.light || '').trim().toLowerCase();
       const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
       if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);

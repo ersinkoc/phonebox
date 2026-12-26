@@ -144,6 +144,13 @@ public sealed class LightsMonitor : BackgroundService
     /// </summary>
     internal string TargetOf(ElgatoLight l) => Convert.ToHexString(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(l.Id + "\n" + Address(l))), 0, 8);
 
+    /// <summary>What one phone gets: the lights its own Lights widgets show, not the names of the others.</summary>
+    internal IReadOnlyList<LightStatus> ForPhone(AgentConfig c, string? deviceId)
+    {
+        var ids = PanelWidgets.OnPagesOf(c, deviceId, WidgetType).SelectMany(w => ShownBy(w, c.Lights)).Select(l => l.Id).ToHashSet();
+        return Snapshot(c.Lights).Where(l => ids.Contains(l.Id)).ToList();
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         try

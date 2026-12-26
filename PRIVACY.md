@@ -128,8 +128,9 @@ Last updated: 2026-12-26 (PhoneBox 0.13.1).
   list devices that left**) and other people's network names (**Show the names of nearby networks**). All are off by default,
   and all this is kept in memory only.
 - **Lights** (Elgato): each light's name, IP address and port, entered in **Settings › Connections › Lights**, are stored in
-  `config.json` on this computer. The phone gets each light's name, an id made from the name, the connection's state and how
-  the light is set (on or off, brightness, color temperature), never the address, which is not written to the log either.
+  `config.json` on this computer. The phone gets, for the lights its own Lights widgets show, the name, an id made from the
+  name, the connection's state, how the light is set (on or off, brightness, color temperature) and a random-looking code that
+  stands for its address, never the address itself, which is not written to the log either.
 - **Jellyfin**: the server address, the API key and the chosen user, entered in **Settings › General › Jellyfin**, are stored
   in `config.json` on this computer. The key is write-only: the settings page never gets it back. The address, the key and
   the user's id are never sent to the phone, and none of these is written to the log. A key you remove or replace stays in

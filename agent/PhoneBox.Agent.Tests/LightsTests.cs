@@ -160,6 +160,15 @@ public sealed class LightsTests
     }
 
     [Fact]
+    public void APhoneGetsOnlyTheLightsItsOwnWidgetsShow()
+    {
+        string[] Names(Fixture f) => f.Monitor.ForPhone(f.Config.Get(), null).Select(l => l.Name).ToArray();
+        Assert.Equal(["Left", "Right"], Names(new()));
+        Assert.Equal(["Right"], Names(new(light: "right")));
+        Assert.Empty(Names(new(page: false)));
+    }
+
+    [Fact]
     public async Task ChangesAreLimitedPerLight()
     {
         var f = new Fixture();

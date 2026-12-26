@@ -1218,10 +1218,10 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
 });
 // Lights widget: each light's id, name and how it is set (never its address), and one change to one light, which the agent
 // checks against the asking widget. The test, which asks the address typed in Settings, stays local.
-app.MapGet("/api/lights", (LightsMonitor lights, ConfigStore cfg) =>
+app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, ConfigStore cfg) =>
 {
-    var l = cfg.Get().Lights; // one read: the switch and the lights come from the same save
-    return Results.Json(new { enabled = l.Enabled, lights = lights.Snapshot(l) });
+    var c = cfg.Get(); // one read: the switch and the lights come from the same save
+    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0, lights = lights.ForPhone(c, req.Headers["X-PhoneBox-Device"].ToString()) });
 });
 app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
     await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct) is { } refused

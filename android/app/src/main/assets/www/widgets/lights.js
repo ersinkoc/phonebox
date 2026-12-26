@@ -71,7 +71,8 @@ W.lights = {
     const render = (a) => {
       if (!a) return say('w.unavailable');
       if (!a.enabled) return say('w.lights.turnOn');
-      if (!a.lights.length) return say('w.lights.none');
+      // configured, but none for this phone: a widget not saved yet, or a name no light has
+      if (!a.lights.length) return say(!a.configured ? 'w.lights.none' : want ? 'w.lights.notFound' : 'w.loading');
       const list = a.lights.filter((l) => !want || l.name.toLowerCase() === want), key = JSON.stringify(list.map((l) => l.id));
       if (!list.length) return say('w.lights.notFound');
       const fresh = key !== shown;
