@@ -128,6 +128,11 @@ public sealed class KodiTests
         await f.Monitor.ReadOnce(default);
         await f.Monitor.ReadOnce(default);
         Assert.Single(f.Calls);
+        f.Clock += KodiMonitor.WantedForMs; // off the screen for a while, and back on it: once more
+        f.Monitor.Want();
+        await f.Monitor.ReadOnce(default);
+        await f.Monitor.ReadOnce(default);
+        Assert.Equal(2, f.Calls.Count);
         f.Override = null;
         f.Write(password: "other");
         await f.Monitor.ReadOnce(default);

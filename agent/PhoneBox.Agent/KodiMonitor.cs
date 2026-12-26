@@ -36,7 +36,7 @@ public sealed class KodiMonitor : BackgroundService
     private readonly SemaphoreSlim _wake = new(0, 1);
     private volatile Reading? _last;
     private volatile Picture? _picture;
-    private volatile Settings? _refused; // the sign-in Kodi did not take: not tried again until the settings change
+    private volatile Settings? _refused; // the sign-in Kodi did not take: not tried again until the settings change or a widget comes back on screen
     private long _wanted = long.MinValue / 2;
     private int _artId = FirstArtId, _failures;
 
@@ -64,6 +64,7 @@ public sealed class KodiMonitor : BackgroundService
     {
         var before = Interlocked.Exchange(ref _wanted, _now());
         if (_now() - before < WantedForMs) return;
+        _refused = null; // nobody looked for a while: the password may have been put right meanwhile, here or in Kodi
         try { _wake.Release(); } catch (SemaphoreFullException) { } // already waking
     }
 

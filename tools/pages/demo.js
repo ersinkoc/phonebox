@@ -2095,10 +2095,11 @@
           delete j.apiKeySet;
         }
         if (c.kodi) { // write-only too: kept for the same address, port and user name, and "" removes it
-          const k = c.kodi, kept = ['host', 'port', 'user'].every((f) => String(k[f] || '').trim().toLowerCase() === String(oldKodi[f] || '').trim().toLowerCase());
+          const k = c.kodi, port = (c) => +c.port || 8080, kept = port(k) === port(oldKodi) && ['host', 'user'].every((f) => String(k[f] || '').trim().toLowerCase() === String(oldKodi[f] || '').trim().toLowerCase());
           k.password ??= kept ? oldKodi.password : null;
           if (!k.password) delete k.password;
           delete k.passwordSet;
+          k.port = port(k);
         }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);
