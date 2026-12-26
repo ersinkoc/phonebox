@@ -12,6 +12,15 @@ public class IcsTests
     private static DateTime Utc(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime;
 
     [Fact]
+    public void EventUrlIsKept()
+    {
+        var with = Ics.Parse(Cal("UID:1\nDTSTART:20261110T090000Z\nDTEND:20261110T093000Z\nURL:https://example.com/x"), From, To).Single();
+        Assert.Equal("https://example.com/x", with.Url);
+        var without = Ics.Parse(Cal("UID:2\nDTSTART:20261110T090000Z\nSUMMARY:Plain"), From, To).Single();
+        Assert.Null(without.Url);
+    }
+
+    [Fact]
     public void SingleEventInUtc()
     {
         var e = Ics.Parse(Cal("UID:1\nDTSTART:20261110T090000Z\nDTEND:20261110T093000Z\nSUMMARY:Stand-up\\, team\nLOCATION:Room 1"), From, To).Single();

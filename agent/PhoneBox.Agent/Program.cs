@@ -865,6 +865,9 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
 }));
 
 // Quotes for the Stocks widget: the watchlist comes from Config.Stocks.
+app.MapPost("/api/calendar/open", (int? i, CalendarMonitor cal) =>
+    cal.Open(i ?? -1) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
 app.MapGet("/api/stocks", (StockService stocks, ConfigStore cfg) =>
 {
     if (!cfg.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "stocks")) return Results.NotFound();
