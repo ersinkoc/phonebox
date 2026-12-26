@@ -139,3 +139,45 @@ test('while the computer is away it waits, and asks as soon as it is back', asyn
   await page.evaluate(() => { clearInterval(window.__hold); window.__main.setOnline(true); });
   await expect.poll(() => asked(page), { timeout: 2000 }).toBe(2);
 });
+
+// the options changed while it waits (Settings saved, the page rebuilt): the new ones count
+async function change(page, options) {
+  await page.evaluate(async (o) => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.pages[0].widgets[0].options = o;
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+    const main = await import('/panel/main.js');
+    await main.loadConfig(true);
+  }, options);
+}
+
+test('turning the option off while a try is on its way ends it', async ({ page }) => {
+  await open(page, { autoResume: true });
+  await play(page);
+  await page.evaluate(() => {
+    const now = window.fetch;
+    window.fetch = (input, init) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      return url.pathname.endsWith('/api/controls/listen') ? new Promise((done) => { window.__let = () => done(now(input, init)); }) : now(input, init);
+    };
+  });
+  await drop(page);
+  await expect.poll(() => page.evaluate(() => typeof window.__let), { timeout: 5000 }).toBe('function');
+  await change(page, {});
+  await page.evaluate(() => window.__let());
+  await expect(button(page)).toHaveText('Listen');
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => document.body.classList.contains('pb-listening'))).toBe(false);
+});
+
+test('turning Keep playing off while it waits counts for the page it is left on', async ({ page }) => {
+  await open(page, { autoResume: true, keepPlaying: true }, { second: true });
+  await play(page);
+  await page.evaluate(() => { window.__answer = 503; });
+  await drop(page);
+  await expect(page.locator('.pb-listen-sign')).toBeVisible();
+  await change(page, { autoResume: true });
+  await expect(page.locator('.pb-listen-sign')).toBeHidden({ timeout: 3000 });
+  await page.locator('#dots .dot').nth(1).click();
+  await expect(button(page)).toHaveText('Listen');
+});

@@ -1054,7 +1054,9 @@ function listenAgainLater() {
 function listenAgain() {
   const again = listenPlayer.again;
   if (listenPlayer.ctl || document.hidden) return;   // a hidden panel plays nothing; it goes on when it shows again
-  if (listenWidgets.get(again.key)?.o?.autoResume !== true || (!again.keep && !listenShown(again.key))) { stopListenPlayer(); return; }
+  const o = listenWidgets.get(again.key)?.o;   // the options as they are now: they may have changed while it waited
+  if (again.keep !== (o?.keepPlaying === true)) { again.keep = !again.keep; paintListenViews(); }
+  if (o?.autoResume !== true || (!again.keep && !listenShown(again.key))) { stopListenPlayer(); return; }
   if (!online) { again.at = 0; again.tries = 0; return; }   // the computer is away: try as soon as it is back
   if (Date.now() >= again.at) startListenPlayer(again.key, again.keep, again.silence);
 }
@@ -1092,6 +1094,8 @@ async function startListenPlayer(key, keep, silence = false) {
     const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
     if (response.status === 403) listenPlayer.again = null;   // listening was turned off, or the widget is gone: not an interruption
     if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
+    // a try of its own, and the option was turned off while it was asking
+    if (listenPlayer.ctl === own && listenPlayer.again && listenWidgets.get(key)?.o?.autoResume !== true) { stopListenPlayer(); return; }
     if (listenPlayer.ctl === own) {
       listenPlayer.ready = true;
       if (listenWidgets.get(key)?.o?.autoResume === true)
