@@ -79,9 +79,7 @@ public sealed partial class AdbReverse
             }
             try
             {
-                await Adb(adb, ["-s", d, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], ct);
-                await StepOverKeyguardAsync(adb, d, ct);
-                await Adb(adb, ["-s", d, "shell", "am", "start", "-n", PanelActivity], ct);
+                await WakeWithPanelAsync(adb, d, ct);
                 done.Add(id);
                 log.LogInformation("{Device}: phone screen awake, panel opened (computer unlock or resume)", d);
             }
@@ -89,6 +87,13 @@ public sealed partial class AdbReverse
             catch (Exception ex) { log.LogWarning(ex, "{Device}: failed to wake phone screen", d); }
         }
         return [.. done];
+    }
+
+    private async Task WakeWithPanelAsync(string adb, string d, CancellationToken ct)
+    {
+        await Adb(adb, ["-s", d, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], ct);
+        await StepOverKeyguardAsync(adb, d, ct);
+        await Adb(adb, ["-s", d, "shell", "am", "start", "-n", PanelActivity], ct);
     }
 }
 

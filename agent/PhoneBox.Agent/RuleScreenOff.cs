@@ -31,7 +31,7 @@ public sealed class RuleScreenOff(ConfigStore config, RuleEngine rules, AdbRever
         await base.StopAsync(ct);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(3));
-        try { await _policy.ReleaseAsync(limit.Token); }
+        try { await _policy.ReleaseAsync(limit.Token, stopping: true); }
         catch (Exception ex) { log.LogInformation("rules: the phone's screen stays off: {Msg}", ex.Message); }
     }
 }
@@ -41,18 +41,21 @@ public sealed class RuleScreenOff(ConfigStore config, RuleEngine rules, AdbRever
 /// a rule starts to hold: a phone somebody switches on meanwhile stays on. Only a phone that was put to sleep here, and
 /// still sleeps, is woken.
 /// </summary>
-/// <param name="lockHolds">Whether the computer is locked and "follow the computer lock" keeps the phone dark: its unlock
-/// then wakes the phone, not the first touch of the mouse on the lock screen.</param>
-/// <param name="sleep">Sends the sleep key to the phones that are lit; returns the ids that took it.</param>
+/// <param name="lockHolds">Whether the computer is locked and "follow the computer lock" keeps the phone dark: it is then
+/// woken after the unlock, not at the first touch of the mouse on the lock screen.</param>
+/// <param name="sleep">Sends the sleep key to the phones that are lit, naming each just before.</param>
 /// <param name="wake">Wakes these phones where they still sleep; returns the ids that need no further try.</param>
 internal sealed class RuleScreenPolicy(Func<bool> wanted, Func<bool> ending, Func<CancellationToken, bool> lockHolds,
-    Func<CancellationToken, Task<string[]>> sleep, Func<IReadOnlyCollection<string>, CancellationToken, Task<string[]>> wake)
+    Func<Action<string>, CancellationToken, Task> sleep, Func<IReadOnlyCollection<string>, CancellationToken, Task<string[]>> wake)
 {
-    /// <summary>Tries, a second apart, to wake a phone that is not connected right now or did not answer.</summary>
-    internal const int WakeTries = 30;
+    /// <summary>How long a phone that is not connected right now or did not answer is tried again, a second apart.</summary>
+    internal const long WakeForMs = 30_000;
+
+    /// <summary>The clock (ms); the tests move it by hand.</summary>
+    internal Func<long> Ticks { get; init; } = () => Environment.TickCount64;
 
     private bool _on;
-    private int _tries;
+    private long? _wakeSince;
     private volatile string[] _slept = [];
 
     public string[] Slept => _slept;
@@ -60,25 +63,26 @@ internal sealed class RuleScreenPolicy(Func<bool> wanted, Func<bool> ending, Fun
     public async Task StepAsync(CancellationToken ct)
     {
         if (ending()) return; // a process started while Windows ends the session fails (#179)
-        if (wanted())
+        if (!wanted())
         {
-            _tries = 0;
-            if (_on) return;
-            _on = true;
-            var took = await sleep(ct);
-            _slept = [.. _slept.Union(took)]; // one still waiting to be woken from the last time stays ours
+            _on = false;
+            await ReleaseAsync(ct);
             return;
         }
-        _on = false;
-        await ReleaseAsync(ct);
+        _wakeSince = null;
+        if (_on) return;
+        _on = true;
+        await sleep(id => _slept = [.. _slept.Union([id])], ct); // one still waiting to be woken from the last time stays ours
     }
 
-    public async Task ReleaseAsync(CancellationToken ct)
+    /// <param name="stopping">The agent stops: there is no later unlock to wait for.</param>
+    public async Task ReleaseAsync(CancellationToken ct, bool stopping = false)
     {
         if (_slept.Length == 0 || ending()) return;
-        if (lockHolds(ct)) { _slept = []; return; }
+        if (!stopping && lockHolds(ct)) { _wakeSince = null; return; }
+        var since = _wakeSince ??= Ticks();
         var done = await wake(_slept, ct);
-        _slept = ++_tries >= WakeTries ? [] : [.. _slept.Except(done)];
-        if (_slept.Length == 0) _tries = 0;
+        _slept = Ticks() - since >= WakeForMs ? [] : [.. _slept.Except(done)];
+        if (_slept.Length == 0) _wakeSince = null;
     }
 }

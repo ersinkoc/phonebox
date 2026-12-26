@@ -48,13 +48,14 @@ public sealed class RuleScreenOffTests : IDisposable
     private sealed class Rig
     {
         public bool Wanted, Ending, LockHolds, Absent;
+        public long Now;
         public string[] Lit = ["P1"];
         public List<string> Calls = [];
         public RuleScreenPolicy Policy;
         public Rig() => Policy = new(() => Wanted, () => Ending, _ => LockHolds,
-            _ => { Calls.Add("sleep"); return Task.FromResult(Lit); },
-            (ids, _) => { Calls.Add("wake:" + string.Join(",", ids)); return Task.FromResult(Absent ? [] : ids.ToArray()); });
-        public async Task Step(bool wanted, int times = 1) { Wanted = wanted; for (var i = 0; i < times; i++) await Policy.StepAsync(default); }
+            (ours, ct) => { Calls.Add("sleep"); foreach (var id in Lit) ours(id); ct.ThrowIfCancellationRequested(); return Task.CompletedTask; },
+            (ids, _) => { Calls.Add("wake:" + string.Join(",", ids)); return Task.FromResult(Absent ? [] : ids.ToArray()); }) { Ticks = () => Now };
+        public async Task Step(bool wanted, int times = 1) { Wanted = wanted; for (var i = 0; i < times; i++) { await Policy.StepAsync(default); Now += 1000; } }
     }
 
     [Fact]
@@ -89,7 +90,7 @@ public sealed class RuleScreenOffTests : IDisposable
         Assert.Equal(["P1"], rig.Policy.Slept);
         await rig.Step(false, 100);
         Assert.Empty(rig.Policy.Slept);
-        Assert.Equal(RuleScreenPolicy.WakeTries, rig.Calls.Count(c => c == "wake:P1"));
+        Assert.Equal(1 + RuleScreenPolicy.WakeForMs / 1000, rig.Calls.Count(c => c == "wake:P1"));
 
         // it starts over the next time
         rig.Absent = false;
@@ -99,14 +100,33 @@ public sealed class RuleScreenOffTests : IDisposable
     }
 
     [Fact]
-    public async Task WhileTheComputersLockKeepsThePhoneDarkTheUnlockWakesIt()
+    public async Task WhileTheComputersLockKeepsThePhoneDarkItIsWokenAfterTheUnlock()
     {
         var rig = new Rig { LockHolds = true };
         await rig.Step(true);
-        await rig.Step(false); // the mouse moved on the lock screen
+        await rig.Step(false, 100); // the mouse moved on the lock screen
+        Assert.Equal(["sleep"], rig.Calls);
         rig.LockHolds = false;
         await rig.Step(false);
-        Assert.Equal(["sleep"], rig.Calls);
+        Assert.Equal(["sleep", "wake:P1"], rig.Calls);
+    }
+
+    [Fact]
+    public async Task AnAgentThatStopsDoesNotWaitForTheUnlock()
+    {
+        var rig = new Rig { LockHolds = true };
+        await rig.Step(true);
+        await rig.Policy.ReleaseAsync(default, stopping: true);
+        Assert.Equal(["sleep", "wake:P1"], rig.Calls);
+    }
+
+    [Fact]
+    public async Task ASleepCutOffHalfwayStillLeavesThePhoneKnown()
+    {
+        var rig = new Rig { Wanted = true };
+        await Assert.ThrowsAsync<OperationCanceledException>(() => rig.Policy.StepAsync(new CancellationToken(canceled: true)));
+        await rig.Policy.ReleaseAsync(default, stopping: true);
+        Assert.Equal(["sleep", "wake:P1"], rig.Calls);
     }
 
     [Fact]
@@ -151,7 +171,9 @@ public sealed class RuleScreenOffTests : IDisposable
     [Fact]
     public async Task OnlyTheChosenPhoneOverUsbGetsTheSleepKey()
     {
-        Assert.Equal(["P1"], await Adb(["P1", "P2"], "P1", "Awake").SleepLitUsbAsync(default));
+        List<string> ours = [];
+        await Adb(["P1", "P2"], "P1", "Awake").SleepLitUsbAsync(ours.Add, default);
+        Assert.Equal(["P1"], ours);
         Assert.Equal(["-s P1 shell dumpsys power", "-s P1 shell input keyevent KEYCODE_SLEEP"], Calls());
     }
 
@@ -161,7 +183,7 @@ public sealed class RuleScreenOffTests : IDisposable
     [InlineData("P1", "P1", "Asleep")]                              // dark already: not ours to wake later
     public async Task OtherwiseNoKeyIsSent(string device, string? chosen, string wakefulness)
     {
-        Assert.Empty(await Adb([device], chosen, wakefulness).SleepLitUsbAsync(default));
+        await Adb([device], chosen, wakefulness).SleepLitUsbAsync(_ => Assert.Fail("not ours"), default);
         Assert.DoesNotContain(Calls(), c => c.Contains("keyevent"));
     }
 
@@ -195,5 +217,37 @@ public sealed class RuleScreenOffTests : IDisposable
         Assert.Contains("-s P1 shell input keyevent KEYCODE_WAKEUP", Calls());
         Assert.Contains("-s P1 shell am start -n " + AdbReverse.PanelActivity, Calls());
         Assert.DoesNotContain(Calls(), c => c.Contains("input text") || c.Contains("input swipe"));
+    }
+
+    [Fact]
+    public async Task ThePhoneThatWasPutToSleepIsWokenAlsoWhenAnotherOneIsChosenNow()
+    {
+        Assert.Equal(["P1"], await Adb(["P1", "P2"], "P2", "Asleep").WakeAsleepAsync(["P1"], default));
+        Assert.Contains("-s P1 shell input keyevent KEYCODE_WAKEUP", Calls());
+        Assert.DoesNotContain(Calls(), c => c.Contains("P2"));
+    }
+
+    [Theory]
+    [InlineData("P1", "Unheard")] // no clear answer: somebody may be using it
+    [InlineData("P2", "Asleep")]  // not connected right now
+    public async Task WithoutAClearAnswerNothingIsSentAndItIsTriedAgain(string connected, string wakefulness)
+    {
+        Assert.Empty(await Adb([connected], "P1", wakefulness).WakeAsleepAsync(["P1"], default));
+        Assert.DoesNotContain(Calls(), c => c.Contains("keyevent") || c.Contains("am start"));
+    }
+
+    [Fact]
+    public async Task APanelThatDidNotOpenIsTriedAgainAlthoughThePhoneIsAwakeByThen()
+    {
+        var adb = Adb(["P1"], "P1", "Asleep");
+        var path = Path.Combine(_dir, OperatingSystem.IsWindows() ? "adb.cmd" : "adb");
+        var works = File.ReadAllText(path);
+        File.WriteAllText(path, OperatingSystem.IsWindows()
+            ? works.Replace("exit /b 0", "if \"%4\"==\"am\" exit /b 1\r\nexit /b 0")
+            : works.Replace("exit 0", "if [ \"$4\" = am ]; then exit 1; fi\nexit 0"));
+        Assert.Empty(await adb.WakeAsleepAsync(["P1"], default));
+        File.WriteAllText(path, works.Replace("Asleep", "Awake"));
+        Assert.Equal(["P1"], await adb.WakeAsleepAsync(["P1"], default));
+        Assert.Equal(2, Calls().Count(c => c.Contains("am start")));
     }
 }

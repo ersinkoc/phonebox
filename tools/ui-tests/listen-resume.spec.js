@@ -25,6 +25,8 @@ async function open(page, options, { second = false } = {}) {
     const inner = window.fetch;
     window.fetch = (input, init) => {
       const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      // a state answer would bring the panel back online at once
+      if (window.__away && url.pathname.endsWith('/api/state')) return Promise.reject(new TypeError('network'));
       if (url.pathname.endsWith('/api/controls/listen')) {
         window.__asked++;
         if (window.__answer !== 200) return Promise.resolve(new Response('', { status: window.__answer }));
@@ -131,12 +133,12 @@ test('without Keep playing, leaving the page ends the waiting too', async ({ pag
 test('while the computer is away it waits, and asks as soon as it is back', async ({ page }) => {
   await open(page, { autoResume: true, keepPlaying: true });
   await play(page);
-  await page.evaluate(async () => { window.__main = await import('/panel/main.js'); window.__hold = setInterval(() => window.__main.setOnline(false), 20); window.__main.setOnline(false); });
+  await page.evaluate(async () => { window.__main = await import('/panel/main.js'); window.__away = true; window.__main.setOnline(false); });
   await drop(page);
   await page.waitForTimeout(2500);
   expect(await asked(page)).toBe(1);
   await expect(page.locator('.pb-listen-sign')).toContainText('Waiting');
-  await page.evaluate(() => { clearInterval(window.__hold); window.__main.setOnline(true); });
+  await page.evaluate(() => { window.__away = false; window.__main.setOnline(true); });
   await expect.poll(() => asked(page), { timeout: 2000 }).toBe(2);
 });
 

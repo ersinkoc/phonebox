@@ -5,38 +5,56 @@ public sealed partial class AdbReverse
 {
     /// <summary>
     /// Sends the sleep key to the chosen phone when it is connected over USB and its screen is on. Over Wi-Fi nothing is
-    /// sent: a sleeping phone may drop its Wi-Fi, and then nothing could wake it. Returns the ids that took the key.
+    /// sent: a sleeping phone may drop its Wi-Fi, and then nothing could wake it. <paramref name="ours"/> hears the phone's id
+    /// just before the key goes out, so a call that is cut off halfway still leaves it known.
     /// </summary>
-    internal async Task<string[]> SleepLitUsbAsync(CancellationToken ct)
+    internal async Task SleepLitUsbAsync(Action<string> ours, CancellationToken ct)
     {
-        if (ResolveAdb() is not { } adb) return [];
-        List<string> done = [];
+        if (ResolveAdb() is not { } adb) return;
         foreach (var d in ChosenUsbPhones())
         {
             if (await AsleepAsync(adb, d, ct) != false) continue; // dark already, or it can't be told: not ours to wake later
+            if (!ChosenUsbPhones().Contains(d)) continue;         // another phone was chosen meanwhile
+            _ruleWoken.TryRemove(StableIdOf(d), out _);
+            ours(StableIdOf(d));
             try
             {
                 await Adb(adb, ["-s", d, "shell", "input", "keyevent", "KEYCODE_SLEEP"], ct);
-                done.Add(StableIdOf(d));
                 log.LogInformation("{Device}: phone screen off (rule)", d);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { log.LogWarning(ex, "{Device}: failed to turn the phone screen off", d); }
         }
-        return [.. done];
     }
 
+    // phones whose wake was begun here but didn't get as far as the panel: awake by our doing, not by somebody's hand
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _ruleWoken = new();
+
     /// <summary>
-    /// Wakes the phones in <paramref name="ids"/> that still sleep, as after the computer's unlock (<see cref="WakeChosenAsync"/>:
-    /// a secure lock screen stays and asks). One that somebody has switched on meanwhile is left alone, whatever it shows.
+    /// Wakes the phones in <paramref name="ids"/> that still sleep, with the panel in front, whether or not they are still the
+    /// one chosen in "Phone to use" (a secure lock screen stays and asks). One that is awake already is left alone, whatever it
+    /// shows. Returns the ids that need no further try; one that isn't connected or gave no answer is not among them.
     /// </summary>
     internal async Task<string[]> WakeAsleepAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
     {
         if (ResolveAdb() is not { } adb) return [];
         List<string> done = [];
         foreach (var id in ids)
-            if (ChosenPhones().FirstOrDefault(d => StableIdOf(d) == id) is { } device && await AsleepAsync(adb, device, ct) == false) done.Add(id);
-            else done.AddRange(await WakeChosenAsync([id], ct));
+        {
+            if (_devices.FirstOrDefault(d => StableIdOf(d) == id) is not { } device) continue;
+            var asleep = await AsleepAsync(adb, device, ct);
+            if (asleep is null) continue;
+            if (asleep == true || _ruleWoken.ContainsKey(id))
+            {
+                _ruleWoken[id] = true;
+                try { await WakeWithPanelAsync(adb, device, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { log.LogWarning(ex, "{Device}: failed to wake phone screen", device); continue; }
+                log.LogInformation("{Device}: phone screen on, panel opened (rule)", device);
+            }
+            _ruleWoken.TryRemove(id, out _);
+            done.Add(id);
+        }
         return [.. done];
     }
 
