@@ -118,6 +118,12 @@ test('settings changed on the computer meanwhile are not written over by a star'
   });
   await expect(page.getByText('The settings were changed on the computer, try again')).toBeVisible();
   expect(await savedPinned(page)).toBe('Mail');
+  // the settings were read again: the next tap is saved
+  const zoom = widget.locator('.ap-tile[title="Zoom"]');
+  await expect(zoom).toBeEnabled();
+  await zoom.click();
+  await expect(zoom.locator('.ap-star')).toHaveClass(/\bon\b/);
+  expect(await savedPinned(page)).toBe('Mail, Zoom');
 });
 
 // Holds the answer of a star back until window.__answer() is called; the save itself is done at once.
@@ -199,4 +205,25 @@ test('a late answer does not bring back a star taken away on another phone', asy
   await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).not.toHaveClass(/\bon\b/);
   await widget.locator('.ap-favs').click();
   expect((await names(widget))[0]).toBe('Mail');
+});
+
+test('a saved star shows also when the settings could not be read again after it', async ({ page }) => {
+  const widget = await show(page);
+  await widget.locator('.ap-favs').click();
+  await page.evaluate(async () => {
+    const main = await import(document.querySelector('script[type=module]').src);
+    const real = window.fetch;
+    let away = false;
+    window.fetch = async (...a) => {
+      const url = String(a[0]);
+      if (away && !url.includes('/apps')) throw new TypeError('network');
+      if (!url.includes('/app-favorite')) return real(...a);
+      await main.loadConfig(true); // read from before the save, while the save runs
+      const r = await real(...a);
+      away = true;
+      return r;
+    };
+  });
+  await widget.locator('.ap-tile[title="Music"]').click();
+  await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).toHaveClass(/\bon\b/);
 });

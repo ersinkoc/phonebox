@@ -2440,18 +2440,25 @@ W.apps = {
       st.saving = true;
       haptic(); render(true);
       let list;
+      const sent = cfgVersion;
       try {
         const mark = configMark();
         const r = await api('/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(w.id) + '/app-favorite?id=' + encodeURIComponent(a.id)
-          + '&on=' + !starred(a) + '&version=' + encodeURIComponent(cfgVersion), 'POST', 8000);
+          + '&on=' + !starred(a) + '&version=' + encodeURIComponent(sent), 'POST', 8000);
         // keep the panel's own copy of the settings in step, so the saved version doesn't rebuild the page (as Discord does)
         if (!configReadSince(mark)) {
           list = r.pinned;
           const saved = (cfg.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
           if (saved) { saved.options = { ...(saved.options || {}), pinned: r.pinned }; store.set('cfg', cfg); }
           localWriteStored(r.version);
-        } else await loadConfig(); // the settings read meanwhile may be newer than this answer: they count, not its list
-      } catch (e) { toast(t(e?.status === 409 ? 'w.discord.favChanged' : 'w.discord.favFailed'), 'err'); }
+        } else {
+          await loadConfig(); // settings read meanwhile may be newer than this answer: then they count, not its list
+          if (cfgVersion === sent) list = r.pinned; // that read failed: the panel still has the settings from before
+        }
+      } catch (e) {
+        toast(t(e?.status === 409 ? 'w.discord.favChanged' : 'w.discord.favFailed'), 'err');
+        if (e?.status === 409) await loadConfig(); // or the next star would be refused the same way
+      }
       st.saving = false;
       st.show(list);
     };
