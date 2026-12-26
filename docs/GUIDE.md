@@ -947,7 +947,8 @@ section.
   you added last come first under **Recently used** (kept in this browser). Click a widget to add it in the first free
   spot, or drag it onto the canvas to place it on the cell you drop it on (it moves in at an edge, shrinks toward its
   minimum size when it has to, and is refused on a taken cell). `/` jumps to the search; the arrow keys move over the list.
-  Drop a widget onto another of the same size to swap their positions.
+  Drop a widget onto another of the same size to swap their positions. Two of different sizes change places too when they
+  stand in one row with the same height, or in one column with the same width.
   The canvas comes first: above it a single row holds the page's icon, name, **Shown** and **Home page**, and **Page settings**
   opens the rest (move the page, **Replace with template**, duplicate, export, **Clear**, delete, **Back home after**, the
   photo background and the page appearance). Below the canvas the inspector and the widget list sit side by side, the list
