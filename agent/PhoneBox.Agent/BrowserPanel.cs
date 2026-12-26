@@ -151,32 +151,40 @@ public static class BrowserPanel
         Session,
     }
 
+    /// <summary>The <see cref="HttpContext.Items"/> key the gate sets on a request from a view-only browser, for the GET routes
+    /// that would otherwise start something (see <see cref="ForceAllowed"/>).</summary>
+    public const string ViewOnlyItem = "PhoneBox.ViewOnlyBrowser";
+
+    /// <summary>Whether a request's <c>force</c> may be honoured: not from a view-only browser, which may read the last
+    /// answer but not make the agent run something now (older phone apps send that run as a GET, so the method cannot tell).</summary>
+    public static bool ForceAllowed(HttpContext ctx, bool? force) => force == true && ctx.Items[ViewOnlyItem] is not true;
+
     /// <summary>
     /// Whether this Wi-Fi request belongs to the browser panel, and if so whether it may go on. A request that carries an
     /// Authorization header is the phone's or a webhook sender's (never a browser's), and stays with their checks.
     /// </summary>
-    public static (Verdict Verdict, int Status, string? Id) Decide(LanConfig lan, BrowserSessions sessions,
+    public static (Verdict Verdict, int Status, string? Id, bool ViewOnly) Decide(LanConfig lan, BrowserSessions sessions,
         IReadOnlySet<string> ownHosts, Request r, long nowMs)
     {
         var panel = IsPanelPath(r.Path);
         var claim = r.Path == ClaimPath;
         var browserPath = panel || claim || r.Path == SessionPath;
-        if (!browserPath && (r.HasAuthorization || string.IsNullOrEmpty(r.Cookie))) return (Verdict.NotBrowser, 0, null);
+        if (!browserPath && (r.HasAuthorization || string.IsNullOrEmpty(r.Cookie))) return (Verdict.NotBrowser, 0, null, false);
         // invisible while off: the page, the claim and every cookie request
-        if (!lan.Enabled || !lan.BrowserPanel) return (Verdict.Denied, StatusCodes.Status404NotFound, null);
+        if (!lan.Enabled || !lan.BrowserPanel) return (Verdict.Denied, StatusCodes.Status404NotFound, null, false);
         // DNS rebinding: a foreign name that resolves to this computer is not this computer's origin
-        if (string.IsNullOrEmpty(r.Host) || !ownHosts.Contains(r.Host)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null);
+        if (string.IsNullOrEmpty(r.Host) || !ownHosts.Contains(r.Host)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
         if (panel)
             return HttpMethods.IsGet(r.Method) || HttpMethods.IsHead(r.Method)
-                ? (Verdict.PanelFile, 0, null) : (Verdict.Denied, StatusCodes.Status405MethodNotAllowed, null);
-        if (!SameOrigin(r)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null);
+                ? (Verdict.PanelFile, 0, null, false) : (Verdict.Denied, StatusCodes.Status405MethodNotAllowed, null, false);
+        if (!SameOrigin(r)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
         if (claim)
-            return HttpMethods.IsPost(r.Method) ? (Verdict.Claim, 0, null) : (Verdict.Denied, StatusCodes.Status405MethodNotAllowed, null);
+            return HttpMethods.IsPost(r.Method) ? (Verdict.Claim, 0, null, false) : (Verdict.Denied, StatusCodes.Status405MethodNotAllowed, null, false);
         var (id, viewOnly) = sessions.FindAccess(r.Cookie, nowMs);
-        if (id is null) return (Verdict.Denied, StatusCodes.Status401Unauthorized, null);
+        if (id is null) return (Verdict.Denied, StatusCodes.Status401Unauthorized, null, false);
         // a view-only browser reads: everything that changes something on this computer is a write
-        if (viewOnly && !HttpMethods.IsGet(r.Method) && !HttpMethods.IsHead(r.Method)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null);
-        return AllowedForBrowser(r.Path, r.Method) ? (Verdict.Session, 0, id) : (Verdict.Denied, StatusCodes.Status403Forbidden, null);
+        if (viewOnly && !HttpMethods.IsGet(r.Method) && !HttpMethods.IsHead(r.Method)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
+        return AllowedForBrowser(r.Path, r.Method) ? (Verdict.Session, 0, id, viewOnly) : (Verdict.Denied, StatusCodes.Status403Forbidden, null, false);
     }
 
     /// <summary>
@@ -440,32 +448,30 @@ public sealed class BrowserSessions
 
     /// <summary>The id of the browser whose key this is, or null; a match also marks it seen. Every entry is compared, in
     /// constant time, so the time taken says nothing about the key.</summary>
-    public string? Find(string? key, long nowMs)
+    public string? Find(string? key, long nowMs) => Lookup(key, nowMs).Id;
+
+    /// <summary>As <see cref="Find"/>, with the browser's access, read under the same lock as the match: a browser revoked
+    /// a moment later cannot turn up as an id with full control. Null (an unmatched key) is <c>(null, false)</c>.</summary>
+    public (string? Id, bool ViewOnly) FindAccess(string? key, long nowMs) => Lookup(key, nowMs);
+
+    private (string? Id, bool ViewOnly) Lookup(string? key, long nowMs)
     {
-        if (string.IsNullOrEmpty(key) || key.Length > 128) return null;
+        if (string.IsNullOrEmpty(key) || key.Length > 128) return (null, false);
         var hash = Encoding.ASCII.GetBytes(Hash(key));
         lock (_lock)
         {
             Entry? found = null;
             foreach (var e in _entries)
                 if (CryptographicOperations.FixedTimeEquals(hash, Encoding.ASCII.GetBytes(e.KeyHash))) found = e;
-            if (found is null) return null;
+            if (found is null) return (null, false);
             found.LastSeen = Math.Max(found.LastSeen, nowMs);
             if (!_savedSeen.TryGetValue(found.Id, out var saved) || nowMs - saved >= SaveSeenEveryMs)
             {
                 _savedSeen[found.Id] = nowMs;
                 Save();
             }
-            return found.Id;
+            return (found.Id, found.ViewOnly);
         }
-    }
-
-    /// <summary>As <see cref="Find"/>, with the browser's access. Null (an unmatched key) is <c>(null, false)</c>.</summary>
-    public (string? Id, bool ViewOnly) FindAccess(string? key, long nowMs)
-    {
-        var id = Find(key, nowMs);
-        if (id is null) return (null, false);
-        lock (_lock) return (id, _entries.FirstOrDefault(e => e.Id == id)?.ViewOnly ?? false);
     }
 
     /// <summary>Changes what a paired browser may do, without pairing it again. False when there is no such browser.</summary>

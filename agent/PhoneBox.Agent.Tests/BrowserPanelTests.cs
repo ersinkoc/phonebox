@@ -31,6 +31,9 @@ public sealed class BrowserPanelTests : IAsyncLifetime
     private X509Certificate2? _cert;
     private HttpClient? _http;
     private RequestGate? _gate;
+    private CommandRunner? _commands;
+    private int _commandRuns;
+    private readonly List<Task> _commandWork = [];
     private int _local, _usbPort, _wifi;
     private static readonly HashSet<string> Hosts = new(StringComparer.OrdinalIgnoreCase) { "127.0.0.1", "pc.tailnet.ts.net" };
 
@@ -47,7 +50,8 @@ public sealed class BrowserPanelTests : IAsyncLifetime
     {
         static string Bool(bool b) => b ? "true" : "false";
         File.WriteAllText(_config, "{\"lan\":{\"enabled\":" + Bool(wifiOn) + ",\"browserPanel\":" + Bool(panelOn) + ",\"token\":\"" + WifiKey
-            + "\",\"webhookToken\":\"" + WebhookKey + "\"}}");
+            + "\",\"webhookToken\":\"" + WebhookKey + "\"},\"pages\":[{\"id\":\"cmds\",\"enabled\":true,\"widgets\":[{\"id\":\"probe\","
+            + "\"type\":\"command\",\"options\":{\"command\":\"echo hi\",\"commandUnix\":\"echo hi\"}}]}]}");
         File.SetLastWriteTimeUtc(_config, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++_stamp));
     }
 
@@ -83,6 +87,18 @@ public sealed class BrowserPanelTests : IAsyncLifetime
             k.Listen(IPAddress.Loopback, _wifi, l => l.UseHttps(_cert!));
         });
         builder.Services.AddSingleton(_store);
+        // the real command widget route, with its runs counted (the command itself is a harmless echo)
+        _commands = new CommandRunner(_store, NullLogger<CommandRunner>.Instance)
+        {
+            StartWorker = work =>
+            {
+                Interlocked.Increment(ref _commandRuns);
+                var run = Task.Run(work);
+                lock (_commandWork) _commandWork.Add(run);
+                return run;
+            },
+        };
+        builder.Services.AddSingleton(_commands);
         var app = builder.Build();
         var usb = new UsbLink(_usbPort, "pin");
         _gate = new RequestGate(_local, [$"http://127.0.0.1:{_local}"], usb, _wifi, _store, _ => false, NullLogger.Instance,
@@ -93,6 +109,7 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         app.MapPost("/panel/{*file}", () => Results.Text("panel"));
         app.MapGet("/api/state", () => Results.Text("state"));
         app.MapGet(BrowserPanel.SessionPath, () => Results.Json(new { ok = true }));
+        app.MapGet("/api/widget/{page}/{widget}", CommandRunner.Answer);
         app.MapGet("/api/push", () => Results.Text("values"));
         app.MapGet("/api/push/{key}", () => Results.Text("value"));
         app.MapPost("/api/push/{key}", () => Results.Text("pushed"));
@@ -160,6 +177,53 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/volume", key, body: "{}")));
         // a request that says it is not a write does not turn one into a read
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push/x", key)));
+    }
+
+    private async Task<int> CommandRunsAfter(HttpRequestMessage request)
+    {
+        using (var res = await _http!.SendAsync(request)) Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Task[] work;
+        lock (_commandWork) work = [.. _commandWork];
+        await Task.WhenAll(work).WaitAsync(TimeSpan.FromSeconds(30)); // a run in flight would hide the next start
+        return Volatile.Read(ref _commandRuns);
+    }
+
+    [Fact]
+    public async Task AViewOnlyBrowserCannotStartACommandWidgetWithForce()
+    {
+        var full = Paired();
+        var view = PairedViewOnly();
+        // the first read starts the command (nothing is cached yet); a full-control browser's force starts it again
+        Assert.Equal(1, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe", full)));
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", full)));
+        // a view-only browser reads the answer, and its force is ignored, as is the same force on a plain GET
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", view)));
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", view)));
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe", view)));
+        // and the browser that is switched to view only loses it at once
+        var added = _sessions.Add("Tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        Assert.Equal(3, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", added.Key)));
+        Assert.True(_sessions.SetViewOnly(added.Id, true));
+        Assert.Equal(3, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", added.Key)));
+    }
+
+    [Fact]
+    public async Task AViewOnlyBrowserIsNeverAnsweredAsFullControlWhileItIsRevoked()
+    {
+        // FindAccess reads the match and the access under one lock: revoking from another thread cannot leave an id with full control
+        var wrong = 0;
+        for (var round = 0; round < 200; round++)
+        {
+            var added = _sessions.Add("Wall", 1, viewOnly: true);
+            var revoke = Task.Run(() => _sessions.Revoke(added.Id));
+            for (var i = 0; i < 20; i++)
+            {
+                var (id, viewOnly) = _sessions.FindAccess(added.Key, 2);
+                if (id is not null && !viewOnly) wrong++;
+            }
+            await revoke;
+        }
+        Assert.Equal(0, wrong);
     }
 
     [Fact]

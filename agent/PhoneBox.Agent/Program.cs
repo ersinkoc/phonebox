@@ -2176,8 +2176,7 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 });
 
 // Output of a command widget (the command itself stays here).
-app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? force, CommandRunner runner) =>
-    runner.Get(page, widget, force == true) is { } r ? Results.Json(r) : Results.NotFound());
+app.MapGet("/api/widget/{page}/{widget}", CommandRunner.Answer);
 
 app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore) =>
 {
