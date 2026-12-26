@@ -639,8 +639,12 @@ public sealed partial class ControlDeck : BackgroundService
 
     private async Task<DeckResult> Profile(string id, CancellationToken ct)
     {
-        var profile = _config.Get().Controls.Profiles.FirstOrDefault(p => p.Id == id);
+        var c = _config.Get();
+        var profile = c.Controls.Profiles.FirstOrDefault(p => p.Id == id);
         if (profile is null) return new(false, "No such profile");
+        // known before anything changes: no volume is set for a profile that would end at this action (Action checks it again)
+        if (c.Controls.Actions.Any(a => a.Enabled && a.Kind == StreamerBot.Kind && profile.Actions.Contains(a.Id) && !StreamerBot.Allowed(c, a.Id)))
+            return new(false, StreamerBot.NotAllowed);
         await _profiles.WaitAsync(ct);
         try
         {

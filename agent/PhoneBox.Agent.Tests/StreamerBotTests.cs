@@ -60,7 +60,7 @@ public sealed class StreamerBotTests : IDisposable
         var path = Path.Combine(_dir, "config.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
         {
-            controls = new { actions = new[] { new { id = "brb", label = "Be right back", kind = "streamerbot", target, device, argument = "secret", enabled } } },
+            controls = new { actions = new[] { new { id = "brb", label = "Be right back", kind = "streamerbot", target, device, argument = "secret", enabled } }, profiles = new[] { new { id = "live", label = "Live", actions = new[] { "brb" } } } },
             pages = new object[]
             {
                 new { id = "home", title = "Home", widgets = Array.Empty<object>() },
@@ -102,6 +102,15 @@ public sealed class StreamerBotTests : IDisposable
         var result = await deck.Act("action", "brb", null, null, null, null, default);
         Assert.Equal((runs, runs ? null : StreamerBot.NotAllowed), (result.Ok, result.Error));
         Assert.Equal(runs ? 1 : 0, _calls.Count);
+    }
+
+    [Fact]
+    public async Task AnAudioProfileThatMayNotRunItChangesNothing()
+    {
+        using var deck = Deck(Id, options: new { }); // reading or changing the sound would throw here: there is no native side
+        var result = await deck.Act("profile", "live", null, null, null, null, default);
+        Assert.Equal((false, StreamerBot.NotAllowed), (result.Ok, result.Error));
+        Assert.Empty(_calls);
     }
 
     [Theory]
