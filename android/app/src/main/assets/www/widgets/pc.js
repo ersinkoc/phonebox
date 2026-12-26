@@ -45,7 +45,10 @@ goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')},
 wake:function(){post({phonebox:'wake'})},
 attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})},
 obs:{act:function(a,p){if(p===undefined||p===null)p={};else if(typeof p!=='object')p={id:p};
-return new Promise(function(done){acts[++actNo]=done;post({phonebox:'obs',act:actNo,action:String(a),id:p.id,value:p.value,enabled:p.enabled})})}}};var asking=false,acts={},actNo=0;
+var ok=function(v){return /^(string|number|boolean)$/.test(typeof v)?v:undefined},n=actDoc+(++actNo);
+return new Promise(function(done){acts[n]=done;post({phonebox:'obs',act:n,action:String(a),id:ok(p.id),value:ok(p.value),enabled:ok(p.enabled)})})}}};
+// an answer to the page before a reload must not settle a call of the new one
+var asking=false,acts={},actNo=0,actDoc=Math.random().toString(36).slice(2)+'-';
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
 var sw=null,keeps=function(n){for(;n&&n.nodeType===1;n=n.parentElement){if(n.matches('input,textarea,select,[contenteditable]'))return true;var cs=getComputedStyle(n),ta=cs.touchAction;
@@ -237,7 +240,7 @@ W.html = {
       catch (_) { value = { connected: false, error: 'PhoneBox did not answer' }; }
       finally { obsBusy = false; }
       const text = JSON.stringify(value);
-      if (gone || text === lastObs || !frame.contentWindow) return;
+      if (gone || text === lastObs || !frame.contentWindow || !spectrumShown(box, page)) return;
       lastObs = text;
       frame.contentWindow.postMessage({ phonebox: 'data', kind: 'obs', value }, '*');
     };

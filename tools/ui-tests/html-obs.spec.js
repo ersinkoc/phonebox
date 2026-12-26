@@ -59,6 +59,8 @@ test('with both options the page switches scenes, sources and volume, and hears 
   expect(await act(frame, 'volume', { id: 'Mic/Aux', value: 41.7 })).toEqual({ ok: true });
   await expect.poll(() => frame.evaluate(() => window.phonebox.data.obs.inputs[1].volume)).toBe(42);
   expect(await act(frame, 'scene', 'No such scene')).toMatchObject({ ok: false });
+  // what can't be sent to the panel is left out, and the call is still answered
+  expect(await frame.evaluate(() => window.phonebox.obs.act('scene', { id: () => 1 }))).toMatchObject({ ok: false });
   // a name that would leave the OBS address is not sent at all
   const before = (await asked(page)).filter((x) => x.startsWith('POST')).length;
   expect(await act(frame, '../spotify/action/next')).toMatchObject({ ok: false });

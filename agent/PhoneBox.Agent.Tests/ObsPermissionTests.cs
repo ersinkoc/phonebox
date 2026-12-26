@@ -53,7 +53,10 @@ public sealed class ObsPermissionTests
         fixture.Configure(pageEnabled, new { type = "html", options = new { obs, obsControl, url } });
         Assert.Equal(allowed, (await fixture.Monitor.DeckAct("record", null, null, null, default)).Ok);
         Assert.Equal(allowed ? 1 : 0, fixture.Mutations);
+        fixture.Configure(pageEnabled, new { type = "html", options = new { obs, obsControl, url } }, obsEnabled: false);
+        Assert.False((await fixture.Monitor.DeckAct("record", null, null, null, default)).Ok); // OBS itself is off
         // nothing beyond the OBS widgets' own actions, whatever the options say
+        fixture.Configure(pageEnabled, new { type = "html", options = new { obs, obsControl, url } });
         Assert.False((await fixture.Monitor.DeckAct("StartRecord", null, null, null, default)).Ok);
         Assert.Equal(allowed ? 1 : 0, fixture.Mutations);
     }
@@ -160,14 +163,14 @@ public sealed class ObsPermissionFixture : IAsyncDisposable
     /// <summary>When set, requests are read but never answered.</summary>
     public volatile bool Silent;
 
-    public void Configure(bool pageEnabled, bool control, bool stack = false, bool obsEnabled = false)
+    public void Configure(bool pageEnabled, bool control, bool stack = false, bool obsEnabled = true)
     {
         object widget = new { type = "obs", options = new { control } };
         if (stack) widget = new { type = "stack", options = new { widgets = new[] { widget } } };
         Configure(pageEnabled, widget, obsEnabled);
     }
 
-    public void Configure(bool pageEnabled, object widget, bool obsEnabled = false)
+    public void Configure(bool pageEnabled, object widget, bool obsEnabled = true)
     {
         var error = _config.Save(JsonSerializer.Serialize(new { obs = new { enabled = obsEnabled }, pages = new object[] {
             new { id = "home", enabled = true, widgets = new[] { new { type = "clock" } } },
