@@ -83,13 +83,14 @@ internal static class SessionWindow
         return all;
     }
 
-    /// <summary>The "pid, tab, title" lines of the list script. A handle is AppleScript's "window N of process".</summary>
+    /// <summary>The records of the list script: pid, unit separator, title, record separator. Control characters, because a
+    /// title may hold a tab or a line break. A handle is AppleScript's "window N of process".</summary>
     internal static List<Window> ParseWindows(string output)
     {
         var all = new List<Window>();
-        foreach (var line in output.Split('\n'))
+        foreach (var record in output.Split('\u001e'))
         {
-            var f = line.TrimEnd('\r').Split('\t', 2);
+            var f = record.Split('\u001f', 2);
             if (f.Length == 2 && int.TryParse(f[0], NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
                 all.Add(new Window(all.Count(w => w.Pid == pid) + 1, pid, f[1]));
         }
@@ -107,7 +108,7 @@ internal static class SessionWindow
                 repeat with t in n
                   set v to contents of t
                   if v is missing value then set v to ""
-                  set out to out & a & tab & (v as text) & linefeed
+                  set out to out & a & (character id 31) & (v as text) & (character id 30)
                 end repeat
               end try
             end repeat
@@ -116,7 +117,9 @@ internal static class SessionWindow
         end run
         """;
 
-    // the window at the index may be another one by now, so its title is checked
+    // The window at the index may be another one by now, so its title is checked. System Events has no lasting window id:
+    // another window with the same title may come up instead (also when the chosen one has closed), and with none the
+    // raise fails.
     private const string RaiseScript = """
         on run argv
           set wanted to item 3 of argv
@@ -153,11 +156,19 @@ internal static class SessionWindow
     {
         if (!cfg.Display.SessionTap) return "Bringing a session's window to the front is off in Settings › Display";
         if (sessions.FirstOrDefault(s => s.Id == id) is not { } session) return "That session is no longer in the list";
-        return session.Pid is { } pid && (bring ?? Bring)(pid, session.Project) ? null : "Its window was not found";
+        return session.Pid is { } pid && (bring ?? ((p, project) => Bring(p, project, session.StartedAt)))(pid, session.Project)
+            ? null : "Its window was not found";
     }
 
+    /// <summary>Whether a process can be the session's. A session file left by a killed process may name a number that a later
+    /// process took; Claude Code writes the session's start a moment after its process starts.</summary>
+    internal static bool CanBeSession(DateTime? processStarted, long sessionStartedMs) =>
+        processStarted is not { } started || sessionStartedMs <= 0
+        || started <= DateTimeOffset.FromUnixTimeMilliseconds(sessionStartedMs).LocalDateTime.AddMinutes(1);
+
 #if WINDOWS
-    private static bool Bring(int pid, string project) =>
+    // the session list already compares the process's start with the session file's on Windows
+    private static bool Bring(int pid, string project, long startedAt) =>
         Find(pid, project, Processes(), Windows()) is { } window && WindowsDeckNative.FocusWindow(window.Handle);
 
     internal static Dictionary<int, Proc> Processes()
@@ -217,13 +228,13 @@ internal static class SessionWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint window, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
 #else
-    private static bool Bring(int pid, string project)
+    private static bool Bring(int pid, string project, long startedAt)
     {
         if (!OperatingSystem.IsMacOS()) return false;
         // 4.5 s at most in all: the phone gives up after 5 s and would say "not found" for a window that comes up later
         var procs = ParsePs(Sh.RunWithTimeout(1000, "ps", "-axo", "pid=,ppid=,etime=,comm=") ?? "", DateTime.Now);
         var parents = Parents(pid, procs);
-        return parents.Count > 0
+        return parents.Count > 0 && CanBeSession(procs[pid].Started, startedAt)
             && Sh.RunWithTimeout(2000, "osascript", ListArgs(parents)) is { } listed
             && Find(pid, project, procs, ParseWindows(listed)) is { } window
             && Sh.RunWithTimeout(1500, "osascript", RaiseArgs(window)) is not null;

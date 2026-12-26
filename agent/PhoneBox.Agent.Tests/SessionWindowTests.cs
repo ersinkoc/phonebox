@@ -84,7 +84,7 @@ public class SessionWindowTests
     public void AMacEditorsWindowIsTheOneWithTheProject()
     {
         var procs = ParsePs(Ps, T);
-        var windows = ParseWindows("95858\tnotes.md — home\n95858\tmain.js — phonebox\n");
+        var windows = ParseWindows("95858\u001fnotes.md — home\u001e95858\u001fmain.js — phonebox\u001e\n");
         Assert.Equal(2, Find(29701, "phonebox", procs, windows)!.Value.Handle);
         Assert.Equal(1, Find(29701, "home", procs, windows)!.Value.Handle);
         Assert.Equal(1, Find(29701, "gone", procs, windows)!.Value.Handle); // none names it: the front one
@@ -103,8 +103,19 @@ public class SessionWindowTests
     [Fact]
     public void TheWindowsOfEachProcessAreCountedOnTheirOwn()
     {
-        var windows = ParseWindows("10\ta\n20\tb\n10\tc\td\n20\t\nno tab\nx\ttitle\n");
-        Assert.Equal([new(1, 10, "a"), new(1, 20, "b"), new(2, 10, "c\td"), new(2, 20, "")], windows);
+        // osascript ends its answer with a line break; a title may hold a tab or a line break of its own
+        var windows = ParseWindows("10\u001fa\u001e20\u001fb\u001e10\u001fc\td\ne\u001e20\u001f\u001eno separator\u001ex\u001ftitle\u001e\n");
+        Assert.Equal([new(1, 10, "a"), new(1, 20, "b"), new(2, 10, "c\td\ne"), new(2, 20, "")], windows);
+    }
+
+    [Fact]
+    public void ASessionFileLeftBehindDoesNotLendItsNumberToALaterProcess()
+    {
+        static long Ms(DateTime t) => new DateTimeOffset(t).ToUnixTimeMilliseconds();
+        Assert.True(CanBeSession(T, Ms(T.AddSeconds(2)))); // the process starts, then writes the session's start
+        Assert.False(CanBeSession(T.AddMinutes(10), Ms(T))); // the session's process is gone and its number taken
+        Assert.True(CanBeSession(null, Ms(T)));
+        Assert.True(CanBeSession(T.AddMinutes(10), 0)); // a session file without a start
     }
 
     [Fact]
