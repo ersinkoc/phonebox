@@ -379,10 +379,11 @@ W.batteries = {
       if (o.phone !== false && bridge) {
         try { const b = JSON.parse(bridge.battery()); if (b.level >= 0) devices.push({ name: tp('This phone'), level: b.level, kind: 'phone', charging: b.plugged }); } catch (_) {}
       }
-      const key = JSON.stringify([devices, box.clientHeight]);
+      const loading = !data && !devices.length;
+      const key = JSON.stringify([loading, devices, box.clientHeight]);
       if (key === lastKey) return;
       lastKey = key;
-      if (!data && !devices.length) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (loading) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
       if (!devices.length) { list.replaceChildren(h('div', 'empty', tp('No wireless devices report a battery level'))); return; }
       // Keep the bars aligned and reserve room for a bolt only while a displayed device is charging.
       list.classList.toggle('has-charging', devices.some(d => d.charging));
