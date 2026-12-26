@@ -2012,7 +2012,8 @@ page switch, notification or night screen, for example the tablet that shows the
 ticked means every phone. The other phones ignore the rule and don't list it in their Rules widget. A pushed value and a
 shortcut have no such list: they happen on the computer. **Also turn the phone's screen off** isn't there for a rule with
 chosen phones, because it always acts on the phone chosen in **Phone to use**. A paired browser isn't one of the phones, so
-it doesn't get a rule that is limited to some.
+it doesn't get a rule that is limited to some, unless its address names a phone with `?device=<id>`: it then stands in for that
+phone, with its pages and its rules.
 
 **A sentence under each rule.** Under every rule, **Settings › Rules** writes in plain words what it does, from its own
 settings and in the language of the page, and keeps it up to date while you edit: *When the CPU load is 90% or higher

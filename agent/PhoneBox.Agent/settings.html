@@ -8329,8 +8329,8 @@ function ruleCard(r, i) {
       h('span', { class: 'hint' }, '· ' + t('s.r.countdown')), num('countdownSec', 0, 30, 56), h('span', { class: 'hint' }, t('s.r.countdownEmpty', { n: cfg.display.switchCountdownSec ?? 3 }))) : null);
 
   // Run on (#1800): the phones PhoneBox knows, and any the rule still names; not offered to somebody with one phone
-  const phones = RULE_PHONE_ACTIONS.includes(r.then) ? rulePhoneChoices(r) : [];
-  if (phones.length > 1 || r.phones?.length) opts.append(h('div', { class: 'line run-on' }, h('b', {}, t('s.r.runOn')),
+  const onPhone = RULE_PHONE_ACTIONS.includes(r.then), phones = onPhone ? rulePhoneChoices(r) : [];
+  if (onPhone && (phones.length > 1 || r.phones?.length)) opts.append(h('div', { class: 'line run-on' }, h('b', {}, t('s.r.runOn')),
     ...phones.map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-phone': p.id, checked: !!r.phones?.includes(p.id), onchange: (e) => {
       const next = (r.phones || []).filter((id) => id !== p.id);
       if (e.target.checked) next.push(p.id);
@@ -8338,7 +8338,7 @@ function ruleCard(r, i) {
       set('phones', next.length ? next : undefined, r.then === 'night');
     } }), p.name)),
     h('span', { class: 'hint' }, t('s.r.runOnHint'))));
-  if (r.phones?.length) opts.open = true;
+  if (onPhone && r.phones?.length) opts.open = true;
 
   const live = activeRules.includes(r.id);
   const sentence = h('p', { class: 'rsentence' }, ruleSentence(r));
@@ -8362,8 +8362,8 @@ function ruleCard(r, i) {
         r.then === 'goto' ? t('s.r.onlyWhileGoto') : r.then === 'shortcut' ? t('s.r.onlyWhileShortcut') : t('s.r.onlyWhileValue')) : null,
     sentence,
     opts);
-  // most fields change the rule without drawing the card again: the sentence follows every edit
-  const refresh = () => { sentence.textContent = ruleSentence(r); };
+  // most fields change the rule without drawing the card again: the sentence and the options' summary follow every edit
+  const refresh = () => { sentence.textContent = ruleSentence(r); opts.querySelector('summary .hint').textContent = ' ' + ruleSummary(r); };
   card.addEventListener('input', refresh);
   card.addEventListener('change', refresh);
   return card;

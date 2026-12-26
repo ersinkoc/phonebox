@@ -29,9 +29,11 @@ test('ticked phones are kept by the rule, named in its sentence, and none means 
   await card.getByRole('checkbox', { name: 'Desk tablet' }).check();
   expect(await inEditor(page)).toEqual([TABLET]);
   await expect(card.locator('.rsentence')).toContainText('Only on these phones: Desk tablet.');
+  await expect(card.locator('.ropts summary')).toContainText('Desk tablet');
 
   await card.getByRole('checkbox', { name: 'Desk tablet' }).uncheck();
   expect(await inEditor(page)).toBeNull();
+  await expect(card.locator('.ropts summary')).not.toContainText('Desk tablet');
   await expect(card.locator('.rsentence')).not.toContainText('Only on these phones');
 });
 
@@ -49,7 +51,7 @@ test('a phone that is away stays listed, and the phone screen option leaves with
 test('what happens on the computer has no phones to choose', async ({ page }) => {
   const cards = await openRules(page, [
     { id: 'n', enabled: true, when: 'always', then: 'notify' }, { id: 'p', enabled: true, when: 'always', then: 'push', key: 'x' },
-    { id: 's', enabled: true, when: 'always', then: 'shortcut' },
+    { id: 's', enabled: true, when: 'always', then: 'shortcut', phones: [TABLET] }, // left from another action
   ]);
   await expect(cards.nth(0).locator('.run-on')).toHaveCount(1);
   await expect(cards.nth(1).locator('.run-on')).toHaveCount(0);
