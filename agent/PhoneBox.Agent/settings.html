@@ -5279,6 +5279,14 @@ async function pairOverWifi() {
 // key of its own (a cookie). The paired browsers live in browsers.json, not in the settings, so Save never touches them.
 let browserAttempt = 0;
 let browserClaims = 0;
+async function setBrowserAccess(e, id, viewOnly) {
+  e.currentTarget.disabled = true;
+  try {
+    const done = await fetch(`/api/browsers/${encodeURIComponent(id)}/access?viewOnly=${viewOnly}`, { method: 'POST' });
+    if (done.ok && (await done.json()).saved === false) toast(t('s.browser.accessNotSaved'), true);
+  } catch (_) { }
+  loadBrowsers();
+}
 async function loadBrowsers() {
   let r;
   try { r = await (await fetch('/api/browsers')).json(); } catch (_) { return null; }
@@ -5288,14 +5296,10 @@ async function loadBrowsers() {
   $('browserList').replaceChildren(...(list.length ? list.map((b) => h('div', { class: 'row', style: { gap: '10px', marginBottom: '6px' } },
     h('b', {}, b.name),
     h('span', { class: 'hint' }, `${t('s.browser.pairedOn', { date: new Date(b.created).toLocaleDateString() })} · ${ago(b.lastSeen)}${b.viewOnly ? ' · ' + t('s.browser.accessView') : ''}`),
-    h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: async (e) => {
-      e.currentTarget.disabled = true;
-      try {
-        const done = await fetch(`/api/browsers/${encodeURIComponent(b.id)}/access?viewOnly=${b.viewOnly ? 'false' : 'true'}`, { method: 'POST' });
-        if (done.ok && (await done.json()).saved === false) toast(t('s.browser.accessNotSaved'), true);
-      } catch (_) { }
-      loadBrowsers();
-    } }, t(b.viewOnly ? 's.browser.allowControl' : 's.browser.makeViewOnly')),
+    // an access that works now but is not in the file yet can be sent again as it is
+    b.accessUnsaved ? h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setBrowserAccess(e, b.id, b.viewOnly) }, t('s.browser.saveAgain')) : null,
+    h('button', { type: 'button', class: 'btn sm', style: b.accessUnsaved ? {} : { marginLeft: 'auto' }, onclick: (e) => setBrowserAccess(e, b.id, !b.viewOnly) },
+      t(b.viewOnly ? 's.browser.allowControl' : 's.browser.makeViewOnly')),
     h('button', { type: 'button', class: 'btn sm', onclick: async (e) => {
       if (!confirm(t('s.browser.revokeConfirm'))) return;
       e.currentTarget.disabled = true;
