@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 // #2521: a screen that never turns and has its volume keys on the other side can swap them. The app says "next" or
-// "prev" for the key; the panel turns it round, so the option needs no newer app. Arrow keys stay as they are.
+// "prev" for the key, already following the screen's rotation; the panel turns that round. Arrow keys stay as they are.
 const PAGES = ['one', 'two', 'three'].map((id) => ({ id, title: id, widgets: [{ id: 'n-' + id, type: 'note', x: 0, y: 0, w: 12, h: 6, options: { text: id } }] }));
 
 async function open(page, display) {
