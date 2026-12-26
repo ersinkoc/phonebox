@@ -738,6 +738,12 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 var (unread, accounts) = mail?.Unread(names) ?? (0, []);
                 return unread == 0 ? (false, "") : (true, accounts.Count == 1 ? $"{accounts[0]}: {unread} unread" : $"{unread} unread");
             }
+            case "mail-from":
+            {
+                // the number only: the detail is logged and can be pushed, and who sent it stays out of both
+                var n = mail?.UnreadFrom(names) ?? 0;
+                return n == 0 ? (false, "") : (true, $"{n} unread");
+            }
             case "website-down":
             {
                 // the name only: the address stays on this computer

@@ -208,3 +208,13 @@ test('temporary Discord pushes cannot be tested as permanent writes', async ({ p
   await card.locator('label.check input[type="checkbox"]').filter({ visible: true }).last().uncheck();
   await expect(run).toBeVisible();
 });
+
+test('a rule for unread mail from a sender says who, and saves the senders as typed', async ({ page }) => {
+  const card = (await openRules(page, 'en', [{ id: 'mail', enabled: true, when: 'mail-unread', then: 'notify', text: 'Mail' }])).first();
+  await card.locator('select').first().selectOption('mail-from');
+  await card.getByPlaceholder(/^senders/).fill('ana@example.com|@example.org');
+  await expect(sentence(card)).toContainText('there is unread mail from a sender');
+  await expect(sentence(card)).toContainText('ana@example.com');
+  await page.locator('#save').click();
+  await expect.poll(async () => { const r = await savedRule(page); return [r.when, r.match]; }).toEqual(['mail-from', 'ana@example.com|@example.org']);
+});

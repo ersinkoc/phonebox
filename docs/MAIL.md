@@ -25,7 +25,7 @@ Microsoft 365 and Outlook.com accounts need OAuth instead of a password, which i
 ## What it does, and what reaches the phone
 
 - Every 2 minutes by default (**Count every**, never less than 60 seconds), only while Mail is on and a Mail widget on an
-  enabled page shows the account or an enabled rule names it, the agent connects to the server over TLS, signs in, asks
+  enabled page shows the account or an enabled rule uses it (one for a sender uses every account), the agent connects to the server over TLS, signs in, asks
   `STATUS folder (UNSEEN)` for each folder and signs out (with the senders option on, it reads a few headers before it
   signs out, see below). One count serves every phone.
 - TLS is required: port 993 is TLS from the start, and with **STARTTLS** the upgrade must succeed before the password is
@@ -74,7 +74,7 @@ Turn this on only if everyone who can see the phone may read them: **with it on,
 newest unread mail are readable by anyone who sees the phone's screen**, and a paired browser panel that shows the
 page gets them too.
 
-- Only the accounts a widget with the option on lists are read this way, and only while that widget is on an enabled
+- For the widget, only the accounts a widget with the option on lists are read this way, and only while that widget is on an enabled
   page. A phone whose own page selection (Settings › Phones) leaves that page out gets none, and so does any widget
   with the option off, even for the same account. Each widget gets as many as its own **How many to show**.
 - At each count, for each folder that has unread mail, the agent opens the folder read-only (`EXAMINE`), looks for
@@ -92,6 +92,18 @@ page gets them too.
 
 **there is unread mail** holds while an account it names has unread messages. Its text field takes account names
 separated by `|`; empty means any account. The rule's text says how many are unread, never who sent them.
+
+**there is unread mail from a sender** holds while one of the 50 newest unread messages of any account is from a sender
+in its text field, again separated by `|`, in any letter case:
+
+- a whole address: `ana@example.com`
+- everyone at a domain: `@example.com`
+- a part of the sender's name or address: `Ana`
+
+An empty field matches nobody. While such a rule is on, the agent reads the headers of those messages as described in
+[The latest senders and subjects](#the-latest-senders-and-subjects), for every account and without the widget's option.
+The senders are compared on the computer and stay there: the phone, the log and the rule's text get the number only.
+Anyone can write any sender into a mail, so don't let such a rule run a shortcut that would do harm.
 
 ## Turning it off
 
