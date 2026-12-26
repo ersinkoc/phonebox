@@ -159,6 +159,54 @@ public class BatteryTests
         Assert.Null(BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/mouse_hidpp_battery_0", "  mouse\n    present:             yes\n"));
     }
 
+    // #1803: UPower knows only "normal" for this mouse and prints a percentage it tells everyone to ignore. The kernel's
+    // hid-logitech-hidpp names its battery hidpp_battery_N and keeps the Bluetooth address as its serial number.
+    [Fact]
+    public void ABluetoothMouseWithACoarseLevelTakesThePercentageOfBluez()
+    {
+        const string path = "/org/freedesktop/UPower/devices/battery_hidpp_battery_0";
+        const string info = """
+              native-path:          hidpp_battery_0
+              vendor:               Logitech
+              model:                MX Master 2S
+              serial:               00:11:22:aa:bb:cc
+              power supply:         no
+              mouse
+                present:             yes
+                state:               discharging
+                battery-level:       normal
+                percentage:          55% (should be ignored)
+            """;
+        Assert.Null(BatteryMonitor.LinuxDevice(path, info)); // 55 % is never shown
+        Assert.Equal("00:11:22:AA:BB:CC", BatteryMonitor.CoarseBluetoothAddress(info));
+        var level = BatteryMonitor.BluezBatteryLevel("Device 00:11:22:AA:BB:CC (public)\n\tConnected: yes\n\tBattery Percentage: 0x32 (50)\n");
+        Assert.Equal(new DeviceBattery("MX Master 2S", 50, "mouse", false), BatteryMonitor.LinuxDevice(path, info, level));
+    }
+
+    [Theory]
+    [InlineData("  serial: 00:11:22:aa:bb:cc\n  percentage: 55%\n", null)] // a real percentage needs no second source
+    [InlineData("  native-path: hidpp_battery_0\n  serial: 4069-55-6c-7d-8e\n  percentage: 55% (should be ignored)\n", null)] // on a receiver
+    [InlineData("  native-path: hid-00:11:22:aa:bb:cc-battery\n  percentage: 55% (should be ignored)\n", "00:11:22:AA:BB:CC")]
+    [InlineData("  native-path: /org/bluez/hci0/dev_00_11_22_AA_BB_CC\n  percentage: 55% (should be ignored)\n", "00:11:22:AA:BB:CC")]
+    public void OnlyABluetoothDeviceWithACoarseLevelIsLookedUpInBluez(string info, string? expected)
+        => Assert.Equal(expected, BatteryMonitor.CoarseBluetoothAddress(info));
+
+    [Fact]
+    public void TwoMiceOfOneModelAreToldApartByTheirAddress()
+    {
+        var first = new DeviceBattery("MX Master 2S", 50, "mouse", false);
+        var second = first with { Level = 80 };
+        // UPower has a percentage for 01 after all, and lists 02 twice
+        Assert.Equal([second], BatteryMonitor.WithoutExact([("00:00:00:00:00:01", first), ("00:00:00:00:00:02", second), ("00:00:00:00:00:02", second)],
+            new HashSet<string> { "00:00:00:00:00:01" }));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Device 00:11:22:AA:BB:CC not available")]
+    [InlineData("\tBattery Percentage: 0xff (255)")]
+    public void BluezWithoutAUsableLevelGivesNone(string? info) => Assert.Null(BatteryMonitor.BluezBatteryLevel(info));
+
     [Theory]
     [InlineData(false, 0, true)]
     [InlineData(true, 0, false)]
