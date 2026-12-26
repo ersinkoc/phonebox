@@ -116,6 +116,36 @@ test('a browser made view only in Settings says so at the next refused tap', asy
   await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 4000 });
 });
 
+test('the view-only note does not wait for a session check that never ends, and comes once in four seconds', async ({ page }) => {
+  await page.clock.install();
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await page.clock.runFor(1000);
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.__notes = 0;
+    new MutationObserver(() => { if (document.getElementById('toast').textContent.includes('view only')) window.__notes++; }).observe(document.getElementById('toast'), { childList: true });
+    let first = true;
+    window.fetch = (url, init) => {
+      if (!String(url).includes('/browser/session') || !first) return real(url, init);
+      first = false;
+      return new Promise(() => {});
+    };
+  });
+  const notes = () => page.evaluate(() => window.__notes);
+  const tap = async (n) => { await page.getByText('Calculator').first().click(); await expect.poll(() => calls.runs).toBe(n); };
+  await tap(1);
+  await page.clock.runFor(1500);
+  expect(await notes()).toBe(0);
+  await page.clock.runFor(1500); // the check was given up
+  await expect.poll(notes).toBe(1);
+  await page.clock.runFor(1200); // more than four seconds after the first tap, less after its note
+  await tap(2);
+  await page.waitForTimeout(300);
+  await page.clock.runFor(300);
+  expect(await notes()).toBe(1);
+});
+
 test('the view-only note does not take the place of a session that waits', async ({ page }) => {
   const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
   await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
