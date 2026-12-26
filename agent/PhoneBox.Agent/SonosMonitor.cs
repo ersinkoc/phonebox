@@ -117,6 +117,11 @@ public sealed class SonosMonitor : BackgroundService
     private Uri? Current() => _config.Get().Sonos is { Enabled: true } c ? SonosConfig.Speaker(c) : null;
     private bool Wanted => _now() - Interlocked.Read(ref _wanted) < WantedForMs;
 
+    /// <summary>Whether a page this phone shows has a widget that shows the media: Now playing, Synced lyrics, or a pet that dances to it.</summary>
+    internal static bool ShownOn(AgentConfig c, string? deviceId) =>
+        PanelWidgets.OnPagesOf(c, deviceId, "media").Any() || PanelWidgets.OnPagesOf(c, deviceId, "lyrics").Any()
+        || PanelWidgets.OnPagesOf(c, deviceId, "pet").Any(w => w.Bool("reactMusic") != false);
+
     /// <summary>A widget that shows the media asks (GET /api/media): the speaker is read while that goes on.</summary>
     public void Want()
     {

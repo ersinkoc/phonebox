@@ -2291,10 +2291,10 @@ app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi, SonosMoni
 app.MapGet("/api/media/apps", (HttpRequest req, MediaMonitor media) =>
     req.HttpContext.Connection.LocalPort != Port ? Results.NotFound()
         : Results.Json(new { apps = media.Players().Select(p => new { key = p.Key, name = p.Name }) }));
-app.MapGet("/api/media", (MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos) =>
+app.MapGet("/api/media", (HttpRequest req, MediaMonitor media, ControlDeck deck, KodiMonitor kodi, SonosMonitor sonos, ConfigStore cfg) =>
 {
     kodi.Want();
-    sonos.Want();
+    if (SonosMonitor.ShownOn(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString())) sonos.Want();
     return Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) });
 });
 // settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed

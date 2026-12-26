@@ -189,6 +189,23 @@ public sealed class SonosTests
         Assert.Null(f.Monitor.Peek());
     }
 
+    [Theory]
+    [InlineData("media", "{}", true, true)]
+    [InlineData("lyrics", "{}", true, true)]
+    [InlineData("pet", "{}", true, true)]
+    [InlineData("pet", """{"reactMusic":false}""", true, false)]
+    [InlineData("clock", "{}", true, false)]
+    [InlineData("media", "{}", false, false)]
+    [InlineData("stack", """{"items":[{"id":"a","type":"media","enabled":true}]}""", true, true)]
+    public void OnlyAPageWithAWidgetThatShowsTheMediaHasTheSpeakerRead(string type, string options, bool enabled, bool read)
+    {
+        using var f = new Fixture();
+        var path = f.Config.Path;
+        File.WriteAllText(path, $$"""{"pages":[{"id":"home","title":"Home","widgets":[]},{"id":"p","title":"P","enabled":{{(enabled ? "true" : "false")}},"widgets":[{"id":"w","type":"{{type}}","x":0,"y":0,"w":4,"h":4,"options":{{options}}}]}]}""");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(1));
+        Assert.Equal(read, SonosMonitor.ShownOn(f.Config.Get(), null));
+    }
+
     [Fact]
     public async Task NothingIsShownOnceNobodyLooksOrItIsTurnedOff()
     {
