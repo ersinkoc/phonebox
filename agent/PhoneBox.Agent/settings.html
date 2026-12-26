@@ -3865,6 +3865,24 @@ function addWidget(d, cell = null) {
   if (count) count.textContent = p.widgets.length;
 }
 
+// An OS-specific option can appear or disappear ahead of the focused control. Match within its own
+// field, since the inspector's generated label ids and the overall tab order can both change.
+function refreshInspectorForOS() {
+  const box = $('inspector'), active = document.activeElement;
+  if (!box?.contains(active)) { renderInspector(); return; }
+  const field = (el) => el.closest('[data-inspector-field]')?.dataset.inspectorField;
+  const key = field(active);
+  const peers = () => [...box.querySelectorAll(active.localName)].filter(el => field(el) === key && el.type === active.type);
+  const index = peers().indexOf(active);
+  const { selectionStart, selectionEnd, selectionDirection } = active;
+  active.blur(); // commit pending edits, including the widget's position and size
+  renderInspector();
+  const next = peers()[index];
+  if (!next || document.activeElement !== document.body) return;
+  next.focus({ preventScroll: true });
+  if (selectionStart != null) next.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+}
+
 function renderInspector() {
   const box = $('inspector'), p = curPage();
   if (!box) return;
@@ -3877,7 +3895,7 @@ function renderInspector() {
   const shownPlan = autoPlan();
   const at = shownPlan ? shownPlan.get(w) : place(w);
   const num = (key, label, min, max) => h('div', { class: 'field', style: { flex: '1' } }, h('label', {}, label),
-    h('input', { type: 'number', min, max, value: at ? at[key] : '', disabled: !at, onchange: (e) => {
+    h('input', { type: 'number', 'data-inspector-field': 'place:' + key, min, max, value: at ? at[key] : '', disabled: !at, onchange: (e) => {
       const start = autoPlan();
       const cur = start ? start.get(w) : place(w);
       if (!cur) return;
@@ -4282,6 +4300,11 @@ function nasServerType(w) {
   return ['unraid', 'synology'].includes(s?.type) ? s.type : 'truenas';
 }
 function optionField(w, o, onValChange, stack) {
+  const field = buildOptionField(w, o, onValChange, stack);
+  field.dataset.inspectorField = stack ? 'card:' + o.key : 'option:' + o.key;
+  return field;
+}
+function buildOptionField(w, o, onValChange, stack) {
   if (o.type === 'stack-widgets' || (w.type === 'stack' && o.key === 'widgets')) {
     return renderStackWidgetsOption(w, o);
   }
@@ -10154,12 +10177,7 @@ async function loadInfo() {
     if (osName !== osBefore) {
       if (cfg?.pages) renderRules(); // some conditions are per system
       if ($('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
-      if (selWidget >= 0) {
-        // Commit an uncommitted inspector edit before the inspector is rebuilt.
-        const f = document.activeElement;
-        if (f && $('inspector')?.contains(f)) f.blur();
-        renderInspector(); // widget options such as silenceSpeakers are per system
-      }
+      if (selWidget >= 0) refreshInspectorForOS();
     }
     $('codexMcp').hidden = i.os !== 'windows';
     $('copilotWatchWslOption').hidden = osName !== 'windows';
