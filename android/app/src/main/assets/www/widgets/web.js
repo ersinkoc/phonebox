@@ -482,18 +482,15 @@ W.crypto = {
 
 const stockText = source => I18n?.tc(source) ?? source;
 const quotePercent = n => (n > 0 ? '+' : '') + (n || 0).toFixed(2) + '%';
-const CJK_RE = /[一-鿿]/;
-// Market-local names: a stock shows in the language of its listing market — US in English,
-// A-share in simplified Chinese — picked from the candidates the feeds provide for that
-// script class; a market whose feed has no name in its own language falls back to what it gives.
-const MARKET_SCRIPT = { us: 'latin', kr: 'latin', tw: 'cjk', a: 'cjk', hk: 'cjk' };
-const stockName = q => {
-  const cands = [q.nativeName, q.name, q.englishName].filter(Boolean);
-  if (!cands.length) return q.code;
-  const market = (q.market || String(q.code).slice(0, 2)).toLowerCase();
-  const wantCjk = MARKET_SCRIPT[market] === 'cjk';
-  return (wantCjk ? cands.find((s) => CJK_RE.test(s)) : cands.find((s) => !CJK_RE.test(s))) || cands[0] || q.code;
-};
+// Today's rule: a stock's name follows the panel's language — a Chinese panel shows the
+// feed's name, any other panel the English name when the feed provides one. With the
+// widget's market-names option on (off by default) a stock shows in the language of its
+// listing market instead: the feed's own name for that listing (its native name when the
+// source sends one, else the feed's name field). Names come from the feed's payload only —
+// no per-stock, per-market or per-language table lives here.
+const stockName = (q, o) => o?.marketNames === true
+  ? (q.nativeName || q.name || q.englishName || q.code)
+  : (((I18n?.getLang?.() || 'en').startsWith('zh') ? q.name : q.englishName || q.name) || q.code);
 const marketTag = q => (q.market || '').toUpperCase();
 
 W.stocks = {
@@ -705,7 +702,7 @@ W.stocks = {
         canvas.style.cssText = 'flex:1;width:100%;height:100%;min-height:0;display:block';
         const tag = h('span', null, marketTag(q));
         tag.style.cssText = 'font-size:.78em;opacity:.6;font-weight:600;letter-spacing:.03em;flex:none';
-        const name = h('b', 'sc-name', stockName(q));
+        const name = h('b', 'sc-name', stockName(q, o));
         name.style.cssText = 'overflow:hidden;text-overflow:ellipsis;min-width:0';
         const pct = h('span', 'sc-pct', quotePercent(q.changePct));
         pct.style.color = quoteColor(q.changePct);
@@ -880,7 +877,7 @@ W.stocks = {
           for (const q of g.rows) {
             // up = red, down = green, flat = dim (A-share colours); the whole row takes the colour
             const col = quoteColor(q.changePct);
-            const name = h('b', null, stockName(q));
+            const name = h('b', null, stockName(q, o));
             name.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0';
             const pct = h('span', 'fx-p', quotePercent(q.changePct));
             pct.style.cssText = 'font-weight:600;min-width:56px;text-align:right';

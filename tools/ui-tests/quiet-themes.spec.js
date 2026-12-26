@@ -163,7 +163,7 @@ test('Font: an uploaded font still wins where a widget chooses Custom font', asy
 test('Font: a live change refits the Stocks name and price columns', async ({ page }) => {
   const fixture = { quotes: [
     { code: 'sh000001', name: 'Shanghai Composite Index Extended Market Name', price: 1234567.89, changePct: 0.8, change: 26.7 },
-    { code: 'hk00700', name: 'Tencent', price: 410.8, changePct: -0.29, change: -1.2 },
+    { code: 'hk00700', name: '腾讯控股', englishName: 'TENCENT', price: 410.8, changePct: -0.29, change: -1.2 },
   ] };
   await page.addInitScript(() => {
     const config = JSON.stringify({
@@ -191,6 +191,8 @@ test('Font: a live change refits the Stocks name and price columns', async ({ pa
     if (!res.ok) throw new Error('save failed ' + res.status);
   });
   await expect(page.locator('.fx-list .fx-v').first()).toHaveText('1,234,567.89', { timeout: 20000 });
+  // today's rule is the default: the name follows the panel's language — an English panel shows TENCENT
+  await expect(page.locator('.fx-list .fx-i').nth(1).locator('b')).toHaveText('TENCENT');
   const overlaps = () => page.evaluate(() => [...document.querySelectorAll('.fx-list .fx-i')].map((row) => {
     // the text, not its grid cell: a price wider than its track overflows the cell and the box stays put.
     // The reference is the next visible column: a narrow widget hides the percent and change cells,
