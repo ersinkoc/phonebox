@@ -96,6 +96,17 @@ for (const [name, held, target, after] of [
   expect((await draft(page)).widgets).toMatchObject(after);
 });
 
+test('two that lie on each other in an imported page do not swap', async ({ page }) => {
+  const items = [{ ...notes[0], x: 0, w: 4 }, { ...notes[1], x: 2, w: 3 }];
+  await openLayout(page, items);
+  await page.mouse.move(...await point(widgets(page).first(), 0.2));
+  await page.mouse.down();
+  await page.mouse.move(...await point(widgets(page).nth(1), 0.8), { steps: 8 });
+  await expect(page.locator('#canvas .swap-target')).toHaveCount(0);
+  await page.mouse.up();
+  expect((await draft(page)).widgets[1]).toMatchObject(items[1]);
+});
+
 test('no swap when a third widget between the two would be in the way', async ({ page }) => {
   const items = [{ ...notes[0], w: 2 }, { ...notes[1], x: 5, w: 4 }, { ...notes[0], id: 'mid', x: 2, w: 3 }];
   await openLayout(page, items);

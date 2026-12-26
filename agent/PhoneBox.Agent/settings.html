@@ -3554,6 +3554,7 @@ function startDrag(e, w, i, mode) {
     const along = dest.y === s.y && dest.h === s.h ? ['x', 'w'] : dest.x === s.x && dest.w === s.w ? ['y', 'h'] : null;
     if (!along) return null;
     const [axis, size] = along, start = Math.min(s[axis], dest[axis]), end = Math.max(s[axis] + s[size], dest[axis] + dest[size]);
+    if (s[size] + dest[size] > end - start) return null;   // they lie on each other (an imported page): there is no order to change
     const first = { x: s.x, y: s.y, [axis]: start }, last = (o) => ({ x: s.x, y: s.y, [axis]: end - o[size] });
     return s[axis] < dest[axis] ? { mine: last(s), theirs: first } : { mine: first, theirs: last(dest) };
   };
