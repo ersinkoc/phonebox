@@ -1058,6 +1058,7 @@ function listenAgain() {
   if (again.keep !== (o?.keepPlaying === true)) { again.keep = !again.keep; paintListenViews(); }
   if (o?.autoResume !== true || (!again.keep && !listenShown(again.key))) { stopListenPlayer(); return; }
   if (!online) { again.at = 0; again.tries = 0; return; }   // the computer is away: try as soon as it is back
+  again.silence = listenWidgets.get(again.key).silence();
   if (Date.now() >= again.at) startListenPlayer(again.key, again.keep, again.silence);
 }
 async function startListenPlayer(key, keep, silence = false) {
@@ -1177,16 +1178,15 @@ addEventListener('pb-audio-route', (e) => {
 // both drive the one shared player above. compact keeps only the headphone glyph (the words stay in the aria-label).
 export function listenToggleButton(key, o, guardBox, compact = false, onState = null, { canSilence = false } = {}) {
   let allowed = false, lastState = '';   // the desktop permission from render(); toggle.disabled also flaps while a tap is handled
+  const widget = { box: guardBox, o, silence: () => canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux' };
+  listenWidgets.set(key, widget);
   // not awaited: the stream loop runs until stopped, and button() keeps the button disabled while its handler runs
   const toggle = button(t('w.listen'), async () => {
     if (listenPlayer.ctl || listenPlayer.again) stopListenPlayer();
     else {
-      const silence = canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux';
-      startListenPlayer(key, o?.keepPlaying === true, silence);
+      startListenPlayer(key, o?.keepPlaying === true, widget.silence());
     }
   });
-  const widget = { box: guardBox, o };
-  listenWidgets.set(key, widget);
   const paint = () => {
     const on = !!(listenPlayer.ctl || listenPlayer.again);
     toggle.textContent = compact ? '🎧' : t(on ? 'w.stopListening' : 'w.listen');
