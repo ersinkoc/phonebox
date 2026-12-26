@@ -126,7 +126,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, computerTimeZone: false, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, computerTimeZone: false, idleReturnSec: 90, vibrate: true, confirmHighRiskSecondTap: true, finishToast: true, finishToastSec: 3, finishStyle: 'banner', finishSound: false, approvalSound: false, notifySound: false, notifySpeak: false, tapSound: false, minimizeButton: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', notifyWith: 'both', finishSoundVolume: 70, volumeKeys: true, vibratePageWrap: true, otherPcsAsking: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
@@ -376,12 +376,14 @@ export async function api(path, method = 'GET', timeout = 2500) {
 }
 
 export const haptic = () => { try { bridge && bridge.haptic(); } catch (_) {} tapClick(); };
+/** Vibrates; false when it can't: no app around the panel, the night screen, or vibration switched off. */
 export function buzz(pattern, strength = 0) {
-  if (!bridge || nightOn || cfg.display?.vibrate === false) return;
+  if (!bridge || nightOn || cfg.display?.vibrate === false) return false;
   try {
     if (strength && bridge.buzzAtStrength) bridge.buzzAtStrength(pattern, strength);
     else bridge.buzz(pattern);
-  } catch (_) {}
+    return true;
+  } catch (_) { return false; }
 }
 const completionPatterns = new Map([['single', '0,70'], ['long', '0,240']]);
 const completionStrengths = new Map([['soft', 35], ['medium', 65], ['strong', 100]]);
@@ -2900,14 +2902,18 @@ export function handleNotify(d) {
   }
   notifyVoice(d); // before the night screen wakes, like the chime
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
-  undim();
+  // Settings › Display › When a notification arrives (#1835): with its message, a vibration, or both. The notification's own
+  // "vibrate" wins. Only a vibration that went out stands in for the message, or nobody would learn of it.
+  const how = cfg.display?.notifyWith;
+  const buzzed = (d.vibrate === true || (d.vibrate !== false && how !== 'show')) && buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
+  const show = how !== 'vibrate' || !buzzed;
+  if (show) undim();
   // the computer's summary of notifications held back by its burst limit, in this phone's language
   if (d.source === 'computer' && Number.isInteger(d.more) && d.more > 0 && typeof d.app === 'string')
     d = { ...d, title: t('computerNotifications.more', { n: d.more, app: d.app }) };
   // only the computer's own notifications carry a picture; a webhook's is not kept, so saved notes stay small
   const picture = d.source === 'computer' ? d.icon : null;
-  toast(d.text || '', level, d.title || '', d.seconds || 5, null, notePic(picture, 'n-pic toast-pic'));
-  if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
+  if (show) toast(d.text || '', level, d.title || '', d.seconds || 5, null, notePic(picture, 'n-pic toast-pic'));
   const isComputer = d.source === 'computer';
   const note = { title: d.title || '', text: d.text || '', level: typeof d.level === 'string' && d.level ? d.level : 'info', at: clockNow(), isNew: true };
   if (isComputer) { note.transient = true; if (notePic(picture)) note.icon = picture; }
