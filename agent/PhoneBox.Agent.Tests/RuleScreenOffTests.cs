@@ -151,7 +151,7 @@ public sealed class RuleScreenOffTests : IDisposable
     [InlineData("", null)]
     public void ThePowerDumpTellsWhetherThePhoneSleeps(string dump, bool? asleep) => Assert.Equal(asleep, AdbReverse.Asleep(dump));
 
-    private AdbReverse Adb(string[] devices, string? chosen, string wakefulness)
+    private AdbReverse Adb(string[] devices, string? chosen, string wakefulness, string[]? ignored = null)
     {
         var win = OperatingSystem.IsWindows();
         var path = Path.Combine(_dir, win ? "adb.cmd" : "adb");
@@ -160,7 +160,7 @@ public sealed class RuleScreenOffTests : IDisposable
             : string.Join("\n", "#!/bin/sh", "echo \"$*\" >> \"$(dirname \"$0\")/calls.log\"", $"if [ \"$5\" = power ]; then echo '  mWakefulness={wakefulness}'; fi", "exit 0", ""));
         if (!win) File.SetUnixFileMode(path, (UnixFileMode)0b111_101_101);
         var cfg = Path.Combine(_dir, "config.json");
-        File.WriteAllText(cfg, System.Text.Json.JsonSerializer.Serialize(new { adbPath = path, deviceSerial = chosen ?? "" }));
+        File.WriteAllText(cfg, System.Text.Json.JsonSerializer.Serialize(new { adbPath = path, deviceSerial = chosen ?? "", ignoredDeviceSerials = ignored ?? [] }));
         var adb = new AdbReverse(new ConfigStore(cfg), NullLogger<AdbReverse>.Instance) { Finder = _ => path };
         void Set(string field, string[] value) => typeof(AdbReverse).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(adb, value);
         Set("_all", devices);
@@ -235,6 +235,13 @@ public sealed class RuleScreenOffTests : IDisposable
     {
         Assert.Empty(await Adb([connected], "P1", wakefulness).WakeAsleepAsync(["P1"], default));
         Assert.DoesNotContain(Calls(), c => c.Contains("keyevent") || c.Contains("am start"));
+    }
+
+    [Fact]
+    public async Task APhoneIgnoredMeanwhileGetsNothing()
+    {
+        Assert.Empty(await Adb(["P1"], "P1", "Asleep", ignored: ["P1"]).WakeAsleepAsync(["P1"], default));
+        Assert.Empty(Calls());
     }
 
     // the fake adb from now on: the phone's state, and a word of "adb shell" that fails

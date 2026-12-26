@@ -40,13 +40,15 @@ public sealed partial class AdbReverse
     internal async Task<string[]> WakeAsleepAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
     {
         if (ResolveAdb() is not { } adb) return [];
+        // _devices holds only the phone chosen now. So: the choice of a round with no "Phone to use" set, which keeps its
+        // rules for ignored phones and for one attached over USB and Wi-Fi. One that lost its trust meanwhile gets nothing
+        var c = cfg.Get();
+        var usable = AdbAutoConnect.Choose(_all, new AgentConfig { IgnoredDeviceSerials = c.IgnoredDeviceSerials }, _hwView, auto?.Phones ?? [])
+            .Where(d => trust is null || UsbTrust.IsTrusted(c, d)).ToArray();
         List<string> done = [];
         foreach (var id in ids)
         {
-            // among all attached phones: _devices holds only the chosen one. One that lost its trust meanwhile gets nothing
-            var c = cfg.Get();
-            if (_all.FirstOrDefault(d => StableIdOf(d) == id && (trust is null || UsbTrust.IsTrusted(c, d))
-                && !c.IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)) is not { } device) continue;
+            if (usable.FirstOrDefault(d => StableIdOf(d) == id) is not { } device) continue;
             var asleep = await AsleepAsync(adb, device, ct);
             if (asleep is null) continue;
             if (asleep == true || _ruleWoken.ContainsKey(id))
