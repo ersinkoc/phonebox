@@ -21,6 +21,7 @@ test('the stock watchlist and charts render and refresh', async ({ page }) => {
   await expect(charts.locator('.sc-pct').first()).toHaveText('+0.51%');
   await expect(charts.locator('.sc-pct').first()).toHaveCSS('color', 'rgb(34, 197, 94)');
   await expect(page.locator('.fx-list')).toContainText('Shanghai Composite');
+  // today's rule is the default: the name follows the panel's language — an English panel shows TENCENT
   await expect(page.locator('.fx-list')).toContainText('TENCENT');
   await expect(page.locator('.fx-list')).not.toContainText('腾讯控股');
   await expect(page.locator('.fx-list .fx-v').first()).toHaveText('3,375.21');
@@ -72,5 +73,32 @@ test('the stock watchlist and charts render and refresh', async ({ page }) => {
   await expect(listStatus).toHaveText(stale);
   await expect(chartStatus).toHaveText(stale);
   await expect(page.locator('.fx-list')).toContainText('Shanghai Composite');
+  expect(errors).toEqual([]);
+});
+
+test('the market-names option shows the market-local name, and is off by default', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.addInitScript(() => {
+    const config = JSON.stringify({
+      display: { language: 'en' }, night: { enabled: false }, rules: [], shortcuts: [],
+      pages: [{ id: 'markets', title: 'Markets', widgets: [
+        { id: 'plain', type: 'stocks', x: 0, y: 0, w: 3, h: 3 },
+        { id: 'local', type: 'stocks', x: 3, y: 0, w: 3, h: 3, options: { marketNames: true } },
+      ] }],
+    });
+    localStorage.setItem('cfg', config);
+    localStorage.setItem('pb-demo-config', config);
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/panel/');
+  const lists = page.locator('.w-stocks .fx-list');
+  await expect(lists).toHaveCount(2);
+  // today's rule is the default: the name follows the panel's language — an English panel shows TENCENT
+  await expect(lists.nth(0)).toContainText('TENCENT');
+  await expect(lists.nth(0)).not.toContainText('腾讯控股');
+  // with the option on, the HK listing shows in its market's own language
+  await expect(lists.nth(1)).toContainText('腾讯控股');
+  await expect(lists.nth(1)).not.toContainText('TENCENT');
   expect(errors).toEqual([]);
 });
