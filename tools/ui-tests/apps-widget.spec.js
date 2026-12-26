@@ -157,3 +157,25 @@ test('Done before the answer still shows the new order', async ({ page }) => {
   await page.evaluate(() => window.__answer());
   await expect.poll(async () => (await names(widget))[0]).toBe('Music');
 });
+
+test('a phone turned during a save goes on choosing, waits for the save and shows it', async ({ page }) => {
+  const widget = await show(page, { confirm: false });
+  await widget.locator('.ap-favs').click();
+  await holdAnswer(page);
+  await widget.locator('.ap-tile[title="Music"]').click();
+  await expect.poll(() => page.evaluate(() => !!window.__answer)).toBe(true);
+  await page.evaluate(() => { window.__old = document.querySelector('[data-id="apps-page"] .w-apps'); });
+  await page.setViewportSize({ width: 400, height: 800 });
+  await expect.poll(() => page.evaluate(() => window.__old.isConnected)).toBe(false); // drawn anew for the other way up
+  const mail = widget.locator('.ap-tile[title="Mail"]');
+  await expect(mail.locator('.ap-star')).toBeVisible();
+  await expect(mail).toBeDisabled(); // the save before it is still under way
+  await page.evaluate(() => window.__answer());
+  await expect(widget.locator('.ap-tile[title="Music"] .ap-star')).toHaveClass(/\bon\b/);
+  await page.evaluate(() => { window.__answer = null; });
+  await mail.click();
+  await expect.poll(() => page.evaluate(() => !!window.__answer)).toBe(true);
+  await page.evaluate(() => window.__answer());
+  await expect(mail.locator('.ap-star')).toHaveClass(/\bon\b/);
+  expect(await savedPinned(page)).toBe('Music, Mail');
+});
