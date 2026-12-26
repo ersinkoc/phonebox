@@ -1459,12 +1459,13 @@
       const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 }, ...store.get('pb-demo-lights', {}) };
       const lights = (l.elgato || []).map((x) => {
         const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-'); // saved ones have an id
-        return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id] };
+        return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id], target: 'demo-' + id };
       });
       if (path === '/api/lights') return json({ enabled: !!l.enabled, lights });
       const w = panelWidget(c, q.get('widget'), 'lights'), want = String(w?.options?.light || '').trim().toLowerCase();
       const light = lights.find((x) => x.id === decodeURIComponent(path.slice('/api/lights/set/'.length)) && (!want || x.name.toLowerCase() === want));
       if (!l.enabled || !light || w?.options?.control !== true) return json({ error: 'This light is not on a Lights widget that may control it.', code: 'not-allowed' }, 403);
+      if (q.get('target') !== light.target) return json({ error: 'This is not the light the panel showed.', code: 'changed' }, 409);
       const now = { on: light.on, brightness: light.brightness, temperature: light.temperature };
       if (q.has('on')) now.on = q.get('on') === 'true';
       else if (q.has('brightness')) now.brightness = +q.get('brightness');

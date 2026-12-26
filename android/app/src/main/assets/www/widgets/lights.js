@@ -26,7 +26,7 @@ W.lights = {
       haptic();
       sent.set(light, (sent.get(light) || 0) + 1);
       try {
-        const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value) });
+        const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value), target: rows.get(light)?.target || '' });
         await api(`/lights/set/${encodeURIComponent(light)}?${q}`, 'POST', 10000); // a light that is off the network takes the agent a few seconds
       } catch (e) {
         toast(e.status === 429 ? tp('Too many taps. Try again in a moment.') : t(e.status ? 'w.lights.refused' : 'panel.pcNoAnswer'), 'err');
@@ -57,6 +57,7 @@ W.lights = {
     };
     const draw = (l) => {
       const r = rows.get(l.id), ok = l.state === 'connected';
+      r.target = l.target; // goes back with a change: the agent refuses it once this is another light
       r.on = ok ? l.on : null;
       r.name.textContent = l.name;
       r.state.textContent = l.state === 'error' ? t(ERR(l.errorKind)) : !ok ? t('panel.connecting')

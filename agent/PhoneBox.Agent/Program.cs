@@ -1223,8 +1223,8 @@ app.MapGet("/api/lights", (LightsMonitor lights, ConfigStore cfg) =>
     var l = cfg.Get().Lights; // one read: the switch and the lights come from the same save
     return Results.Json(new { enabled = l.Enabled, lights = lights.Snapshot(l) });
 });
-app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
-    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, ValueRateGate.Shared, ct) is { } refused
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
+    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct) is { } refused
         ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
         : Results.Json(new { ok = true }));
 app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));

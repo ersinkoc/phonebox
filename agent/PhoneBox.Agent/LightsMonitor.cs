@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -7,9 +8,10 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// What the Lights widget gets for one light: its id and name, the connection's state (and only the kind of an error), and
-/// how it is set. <paramref name="Temperature"/> is in kelvin, null for a light that has none. Never the address.
+/// how it is set. <paramref name="Temperature"/> is in kelvin, null for a light that has none. Never the address:
+/// <paramref name="Target"/> stands for it, and a change sends it back (<see cref="LightsMonitor.TargetOf"/>).
 /// </summary>
-public sealed record LightStatus(string Id, string Name, string State, string? ErrorKind, bool? On, int? Brightness, int? Temperature);
+public sealed record LightStatus(string Id, string Name, string State, string? ErrorKind, bool? On, int? Brightness, int? Temperature, string Target);
 
 /// <summary>The answer to Settings › Lights › Test: the product's own name, or the kind of failure.</summary>
 public sealed record LightTestResult(bool Ok, string? ErrorKind, string? Product);
@@ -72,6 +74,7 @@ public sealed class LightsMonitor : BackgroundService
     public sealed record Refusal(int Status, string Code, string Error);
     internal static readonly Refusal NotAllowed = new(StatusCodes.Status403Forbidden, "not-allowed", "This light is not on a Lights widget that may control it.");
     internal static readonly Refusal BadValue = new(StatusCodes.Status400BadRequest, "value", "Send one of on, brightness (1 to 100) or temperature (2900 to 7000).");
+    internal static readonly Refusal Changed = new(StatusCodes.Status409Conflict, "changed", "This is not the light the panel showed.");
     internal static readonly Refusal TooFast = new(StatusCodes.Status429TooManyRequests, "rate", $"At most {ValueRateGate.PerSecond} changes a second for one light.");
     internal static readonly Refusal NotTaken = new(StatusCodes.Status502BadGateway, "refused", "The light did not take the change.");
 
@@ -89,6 +92,7 @@ public sealed class LightsMonitor : BackgroundService
     private readonly ConfigStore _config;
     private readonly ILogger<LightsMonitor> _log;
     private readonly HttpClient _http;
+    private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
     private readonly ConcurrentDictionary<string, Slot> _slots = new(StringComparer.Ordinal);
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
@@ -131,8 +135,14 @@ public sealed class LightsMonitor : BackgroundService
         var slot = c.Enabled ? _slots.GetValueOrDefault(l.Id!) : null;
         // an address changed a moment ago: the last reading is another light's
         var r = slot is null ? new(Off, null, null, null, null) : slot.Address != Address(l) ? new(Connecting, null, null, null, null) : slot.Last;
-        return new LightStatus(l.Id!, l.Name!, r.State, r.ErrorKind, r.On, r.Brightness, r.Temperature);
+        return new LightStatus(l.Id!, l.Name!, r.State, r.ErrorKind, r.On, r.Brightness, r.Temperature, TargetOf(l));
     }).ToList();
+
+    /// <summary>
+    /// Which light at which address, of this run of this agent, without telling the address. A change made on what another
+    /// computer showed, or before the address was edited, has another one.
+    /// </summary>
+    internal string TargetOf(ElgatoLight l) => Convert.ToHexString(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(l.Id + "\n" + Address(l))), 0, 8);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -185,12 +195,13 @@ public sealed class LightsMonitor : BackgroundService
         }
     }
 
-    /// <summary>The whole check and the change: the asking widget, the value, the rate, then the light.</summary>
+    /// <summary>The whole check and the change: the asking widget, the value, that it is the light the panel showed, the rate, then the light.</summary>
     /// <returns>Null when the light took it, or why not.</returns>
-    public async Task<Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, ValueRateGate gate, CancellationToken ct)
+    public async Task<Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, string? target, ValueRateGate gate, CancellationToken ct)
     {
         if (Controlled(_config.Get(), deviceId, widget, id) is not { } light) return NotAllowed;
         if (LightChange.From(on, brightness, temperature) is not { } change) return BadValue;
+        if (target != TargetOf(light)) return Changed;
         if (!gate.TryTake("light:" + id)) return TooFast;
         var slot = SlotOf(light);
         await slot.Turn.WaitAsync(ct);

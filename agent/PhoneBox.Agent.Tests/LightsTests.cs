@@ -40,7 +40,8 @@ public sealed class LightsTests
         }
 
         public Task<LightsMonitor.Refusal?> Set(string id, bool? on = null, int? brightness = null, int? temperature = null, string? widget = "desk/l1") =>
-            Monitor.Set(null, widget, id, on, brightness, temperature, new ValueRateGate(), default);
+            Monitor.Set(null, widget, id, on, brightness, temperature, Target(id), new ValueRateGate(), default);
+        public string? Target(string id) => Config.Get().Lights.Elgato.Where(l => l.Id == id).Select(Monitor.TargetOf).FirstOrDefault();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
@@ -144,13 +145,28 @@ public sealed class LightsTests
     }
 
     [Fact]
+    public async Task AChangeIsOnlyForTheLightThePanelShowed()
+    {
+        var f = new Fixture();
+        Task<LightsMonitor.Refusal?> Tap(string? target) => f.Monitor.Set(null, "desk/l1", "left", true, null, null, target, new ValueRateGate(), default);
+        var shown = f.Monitor.Snapshot(f.Config.Get().Lights)[0].Target;
+        Assert.NotEqual(shown, new Fixture().Target("left")); // the same light on another computer
+        Assert.Equal(LightsMonitor.Changed, await Tap(new Fixture().Target("left")));
+        Assert.Equal(LightsMonitor.Changed, await Tap(null));
+        f.Write(host: "192.168.1.99");
+        Assert.Equal(LightsMonitor.Changed, await Tap(shown)); // the id stayed, the light behind it did not
+        Assert.Empty(f.Calls);
+        Assert.Null(await Tap(f.Target("left")));
+    }
+
+    [Fact]
     public async Task ChangesAreLimitedPerLight()
     {
         var f = new Fixture();
         var gate = new ValueRateGate(() => 0);
-        for (var i = 0; i < ValueRateGate.PerSecond; i++) Assert.Null(await f.Monitor.Set(null, "desk/l1", "left", true, null, null, gate, default));
-        Assert.Equal(LightsMonitor.TooFast, await f.Monitor.Set(null, "desk/l1", "left", true, null, null, gate, default));
-        Assert.Null(await f.Monitor.Set(null, "desk/l1", "right", true, null, null, gate, default));
+        for (var i = 0; i < ValueRateGate.PerSecond; i++) Assert.Null(await f.Monitor.Set(null, "desk/l1", "left", true, null, null, f.Target("left"), gate, default));
+        Assert.Equal(LightsMonitor.TooFast, await f.Monitor.Set(null, "desk/l1", "left", true, null, null, f.Target("left"), gate, default));
+        Assert.Null(await f.Monitor.Set(null, "desk/l1", "right", true, null, null, f.Target("right"), gate, default));
     }
 
     [Fact]
