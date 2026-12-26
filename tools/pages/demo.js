@@ -1458,7 +1458,7 @@
       const c = await config(), l = c.lights || { enabled: true, elgato: [{ name: 'Key Light' }, { name: 'Fill Light' }] };
       const set = { 'key-light': { on: true, brightness: 42, temperature: 4700 }, 'fill-light': { on: false, brightness: 20, temperature: 3400 }, ...store.get('pb-demo-lights', {}) };
       const lights = (l.elgato || []).map((x) => {
-        const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const id = x.id || String(x.name || 'light').toLowerCase().replace(/[^a-z0-9]+/g, '-'); // saved ones have an id
         return { id, name: x.name || 'Light', state: l.enabled ? 'connected' : 'off', errorKind: null, on: false, brightness: 50, temperature: 5000, ...set[id] };
       });
       if (path === '/api/lights') return json({ enabled: !!l.enabled, lights });
@@ -2141,6 +2141,16 @@
           if (!k.password) delete k.password;
           delete k.passwordSet;
           k.port = port(k);
+        }
+        if (Array.isArray(c.lights?.elgato)) { // as LightsConfig.Normalized: an id stays when its light is renamed, and no two are the same
+          const ids = new Set();
+          for (const l of c.lights.elgato) if (!l.id || ids.has(l.id)) delete l.id; else ids.add(l.id);
+          for (const l of c.lights.elgato.filter((x) => !x.id)) {
+            const stem = String(l.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'light';
+            let id = stem;
+            for (let i = 2; ids.has(id); i++) id = `${stem}-${i}`;
+            ids.add(l.id = id);
+          }
         }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);

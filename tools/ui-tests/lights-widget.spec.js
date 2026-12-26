@@ -110,6 +110,23 @@ test('Settings adds, tests and saves a light', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).lights.elgato)).toMatchObject([{ name: 'Desk', host: '192.168.1.90', port: 9123 }]);
 });
 
+test('two new lights with the same name are two lights in the demo, and keep their ids', async ({ page }) => {
+  const light = (name, host) => ({ name, host, port: 9123 });
+  const save = (elgato) => page.evaluate(async (elgato) => {
+    const cfg = await (await fetch('/api/settings')).json();
+    cfg.lights = { enabled: true, elgato };
+    await fetch('/api/settings', { method: 'PUT', headers: { 'X-Config-Version': String((await (await fetch('/api/config')).json()).version) }, body: JSON.stringify(cfg) });
+    return JSON.parse(localStorage.getItem('pb-demo-config')).lights.elgato;
+  }, elgato);
+  await open(page, config({ control: true }), '/settings/#s/connections/lights');
+  const kept = await save([light('Desk', '192.168.1.2'), light('Desk', '192.168.1.3'), light('Света', '192.168.1.4'), light('Лампа', '192.168.1.5')]);
+  expect(kept.map((l) => l.id)).toEqual(['desk', 'desk-2', 'light', 'light-2']);
+  kept[0].name = 'Window';
+  expect((await save([light('Desk', '192.168.1.6'), ...kept])).map((l) => l.id)).toEqual(['desk-3', 'desk', 'desk-2', 'light', 'light-2']);
+  await page.goto('/panel/');
+  await expect(page.locator('.w-lights .lt-row')).toHaveCount(5);
+});
+
 test('the widget speaks the chosen language', async ({ page }) => {
   await open(page, config({ control: true }, { language: 'de' }));
   await expect(row(page, 'Key Light').getByLabel('Farbtemperatur')).toBeVisible();
