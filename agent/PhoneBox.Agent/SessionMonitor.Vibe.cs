@@ -35,7 +35,13 @@ public sealed partial class SessionMonitor
         var unifiedRoot = Path.Combine(root, "unified");
         var activeRoot = Path.Combine(root, "active");
 
-        if (!Directory.Exists(unifiedRoot)) yield break;
+        if (!Directory.Exists(unifiedRoot))
+        {
+            // nothing to read, so nothing is kept either: a title must not outlive its switch
+            foreach (var dir in _vibeParsed.Keys)
+                if (dir.StartsWith(unifiedRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)) _vibeParsed.TryRemove(dir, out _);
+            yield break;
+        }
 
         var alive = isAlive ?? Alive;
         var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
