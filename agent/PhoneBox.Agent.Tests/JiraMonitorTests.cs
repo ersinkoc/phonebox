@@ -49,10 +49,13 @@ public sealed class JiraMonitorTests : IDisposable
         return (store, new JiraMonitor(store, _log, _jira, _time) { Opener = opened.Add }, opened);
     }
 
+    private static int _saves;
+
     private static void Save(ConfigStore store, string json)
     {
         File.WriteAllText(store.Path, json);
-        File.SetLastWriteTimeUtc(store.Path, File.GetLastWriteTimeUtc(store.Path).AddSeconds(5)); // a new stamp, so the store reads it again
+        // a stamp no save before had, so the store reads it again: on Windows two quick saves can carry the same time
+        File.SetLastWriteTimeUtc(store.Path, DateTime.UtcNow.AddSeconds(5 * Interlocked.Increment(ref _saves)));
     }
 
     private static Task Tick(JiraMonitor monitor) => monitor.Tick(CancellationToken.None);
