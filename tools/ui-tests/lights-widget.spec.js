@@ -71,6 +71,32 @@ test('a change the computer never answers does not hold the widget', async ({ pa
   await expect(fill).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a change without an answer holds its own light only', async ({ page }) => {
+  await open(page, config({ control: true }));
+  const key = row(page, 'Key Light').getByRole('button'), fill = row(page, 'Fill Light').getByRole('button');
+  await expect(key).toBeEnabled();
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.__fill = { state: 'connected', on: false, brightness: 10, temperature: 4000 };
+    window.__set = [];
+    window.fetch = (url, init) => {
+      const u = String(url);
+      if (u.includes('/lights/set/')) { window.__set.push(u.match(/set\/([^?]+)/)[1]); return new Promise(() => {}); }
+      if (/\/lights$/.test(u)) return Promise.resolve(new Response(JSON.stringify({ enabled: true, lights: [
+        { id: 'key-light', name: 'Key Light', state: 'connected', on: false, brightness: 77, temperature: 4000 }, { id: 'fill-light', name: 'Fill Light', ...window.__fill }] }), { headers: { 'Content-Type': 'application/json' } }));
+      return real(url, init);
+    };
+  });
+  await expect(row(page, 'Key Light').getByLabel('Brightness')).toHaveValue('77', { timeout: 10_000 });
+  await slide(row(page, 'Key Light').getByLabel('Brightness'), 30);
+  await page.evaluate(() => { window.__fill.brightness = 55; });
+  await expect(row(page, 'Fill Light').getByLabel('Brightness')).toHaveValue('55', { timeout: 8_000 }); // still follows its light
+  await expect(row(page, 'Key Light').getByLabel('Brightness')).toHaveValue('30'); // not pulled back while its change is on the way
+  await key.click();
+  await fill.click();
+  expect(await page.evaluate(() => window.__set)).toEqual(['key-light', 'fill-light']);
+});
+
 test('one light by its name, and a word for each thing that is missing', async ({ page }) => {
   await open(page, config({ light: 'fill light' }));
   await expect(page.locator('.w-lights .lt-row')).toHaveCount(1);
@@ -123,8 +149,12 @@ test('two new lights with the same name are two lights in the demo, and keep the
   expect(kept.map((l) => l.id)).toEqual(['desk', 'desk-2', 'light', 'light-2']);
   kept[0].name = 'Window';
   expect((await save([light('Desk', '192.168.1.6'), ...kept])).map((l) => l.id)).toEqual(['desk-3', 'desk', 'desk-2', 'light', 'light-2']);
+  // an id the agent would not take is replaced, and a long name gives one it takes
+  const odd = await save([{ ...light('Desk', '192.168.1.2'), id: 'Not An Id' }, { ...light('Shelf', '192.168.1.3'), id: 'x'.repeat(49) }, light('a'.repeat(60), '192.168.1.4')]);
+  expect(odd.map((l) => l.id)).toEqual(['desk', 'shelf', 'a'.repeat(40)]);
+  await save(kept);
   await page.goto('/panel/');
-  await expect(page.locator('.w-lights .lt-row')).toHaveCount(5);
+  await expect(page.locator('.w-lights .lt-row')).toHaveCount(4);
 });
 
 test('the widget speaks the chosen language', async ({ page }) => {

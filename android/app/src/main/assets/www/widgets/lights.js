@@ -18,17 +18,19 @@ W.lights = {
     const body = h('div', 'lt-body', h('div', 'empty', t('w.loading')));
     box.append(body);
     const rows = new Map(); // light id → its row, updated in place so a poll never ends a drag
-    let shown = '', sent = 0;
+    const sent = new Map(); // light id → its changes without an answer yet: they hold that light only
+    const busy = (id) => sent.get(id) > 0;
+    let shown = '';
 
     const send = async (light, field, value) => {
       haptic();
-      sent++;
+      sent.set(light, (sent.get(light) || 0) + 1);
       try {
         const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value) });
         await api(`/lights/set/${encodeURIComponent(light)}?${q}`, 'POST', 10000); // a light that is off the network takes the agent a few seconds
       } catch (e) {
         toast(e.status === 429 ? tp('Too many taps. Try again in a moment.') : t(e.status ? 'w.lights.refused' : 'panel.pcNoAnswer'), 'err');
-      } finally { sent--; }
+      } finally { sent.set(light, sent.get(light) - 1); }
       await load(); // what the light made of it, or its old state after a refusal
     };
 
@@ -50,7 +52,7 @@ W.lights = {
       const head = h(control ? 'button' : 'div', 'lt-head', control ? null : h('span', 'lt-bulb'), h('span', 'lt-text', name, state), control ? h('span', 'lt-switch') : null);
       const r = { el: h('div', 'lt-row', head), head, name, state, on: null, sliders: control ? { brightness: slider(id, 'brightness'), temperature: slider(id, 'temperature') } : {} };
       r.el.append(...Object.values(r.sliders).map((s) => s.el));
-      if (control) head.addEventListener('click', () => { if (r.on != null && !sent) send(id, 'on', !r.on); });
+      if (control) head.addEventListener('click', () => { if (r.on != null && !busy(id)) send(id, 'on', !r.on); });
       return r;
     };
     const draw = (l) => {
@@ -71,19 +73,20 @@ W.lights = {
       if (!a.lights.length) return say('w.lights.none');
       const list = a.lights.filter((l) => !want || l.name.toLowerCase() === want), key = JSON.stringify(list.map((l) => l.id));
       if (!list.length) return say('w.lights.notFound');
-      if (key !== shown) {
+      const fresh = key !== shown;
+      if (fresh) {
         shown = key;
         rows.clear();
         for (const l of list) rows.set(l.id, build(l.id));
         body.replaceChildren(...[...rows.values()].map((r) => r.el));
       }
-      list.forEach(draw);
+      for (const l of list) if (fresh || !busy(l.id)) draw(l);
     };
 
     let asked = 0;
     const load = async () => {
       const mine = ++asked, a = await api('/lights').catch(() => null);
-      if (mine === asked && !sent) render(a); // an answer from before a change, or before a newer one, is not shown
+      if (mine === asked) render(a); // an answer from before a newer one is not shown
     };
     // ticks also reach the neighbouring pages and the Smart Stack cards that aren't showing
     const visible = () => box.isConnected && !document.hidden && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
