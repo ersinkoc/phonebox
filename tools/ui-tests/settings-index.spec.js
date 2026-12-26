@@ -124,6 +124,47 @@ test('the filter follows a redrawn heading and its visibility without another ke
   await expect(control.locator('.idx-match')).toHaveText('New actions');
 });
 
+test('the filter finds the cutout switch in Appearance', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  await page.locator('#idxFilter').fill('cutout');
+  const appearance = page.locator('#nav a[data-slug="appearance"]');
+  await expect(appearance.locator('.idx-match')).toHaveText('Use the cutout strip');
+  await appearance.click();
+  await expect(page.locator('#pageEdgesCutoutLabel')).toBeVisible();
+});
+
+test('a formatted OBS switch caption appears as plain text in the filter', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  await page.locator('#idxFilter').fill('connect to obs');
+  const match = page.locator('#nav a[data-slug="obs"] .idx-match');
+  await expect(match).toHaveText('Connect to OBS (for the OBS widget, the On air widget and rules)');
+  await expect(match.locator('b')).toHaveCount(0);
+});
+
+test('reordering results keeps focus on a link only while it still matches', async ({ page }) => {
+  await page.goto('/settings/#s/layout');
+  await settled(page);
+  const display = page.locator('#nav a[data-slug="display"]');
+  const appearance = page.locator('#nav a[data-slug="appearance"]');
+  await page.locator('#idxFilter').fill('theme');
+  await display.focus();
+  await expect(display).toBeFocused();
+
+  // A new match in System moves the Device group containing the focused link.
+  await page.locator('#appearanceSettings').evaluate((card) => {
+    card.append(Object.assign(document.createElement('label'), { textContent: 'Theme options' }));
+  });
+  await expect(appearance).toBeVisible();
+  await expect(display).toBeFocused();
+
+  await appearance.focus();
+  await page.locator('#appearanceSettings label').filter({ hasText: 'Theme options' }).evaluate((label) => label.remove());
+  await expect(appearance).toBeHidden();
+  await expect(appearance).not.toBeFocused();
+});
+
 test('the filter ignores private rows, field values, placeholders, options and live readouts', async ({ page }) => {
   await page.goto('/settings/#s/layout');
   await settled(page);

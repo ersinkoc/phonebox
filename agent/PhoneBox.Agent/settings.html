@@ -9717,7 +9717,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
       fields.push(h('div', { class: 'field' },
         h('div', { class: 'row', style: { gap: '8px' } },
           h('label', { class: 'switch' }, cutout, h('span')),
-          h('span', { id: 'pageEdgesCutoutLabel' }, t('s.display.pageEdgesCutout'))),
+          h('span', { id: 'pageEdgesCutoutLabel', 'data-i18n': 's.display.pageEdgesCutout' }, t('s.display.pageEdgesCutout'))),
         h('span', { class: 'hint', id: 'pageEdgesCutoutHint' }, t('s.display.pageEdgesCutoutHint'))));
     }
     // A page's own album art tint (#1802): pages only. The global level is Display's, and a widget has no background.
@@ -12623,7 +12623,7 @@ function currentRoute() {
 // These lists use labels for the user's own devices, accounts, apps and pages, not setting names.
 const indexPrivateLists = '#netAdapters, #mediaAppsList, #rotationPages, .phone-pages, #githubHosts, #cdOutputs';
 // Switches draw the translated caption beside the slider.
-const indexLabelSelector = 'label:not(.switch), label.switch + span[data-i18n], h1, h2, h3, h4, h5, h6';
+const indexLabelSelector = 'label:not(.switch), label.switch + span[data-i18n], label.switch + span[data-i18n-html], h1, h2, h3, h4, h5, h6';
 const indexLabels = new Map();
 let labelObserver;
 
@@ -12642,9 +12642,13 @@ function cardLabels(card) {
   for (const el of card.querySelectorAll(indexLabelSelector)) {
     if (el === title || el.closest(indexPrivateLists) || !visible(el)) continue;
     // Read only the caption. A label can wrap a form control, output or live brightness value.
-    const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE
-      || (n.matches?.('span:not(.hint):not(#nbv)') && !n.childElementCount && visible(n)))
-      .map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    const text = [...el.childNodes].filter((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return true;
+      if (n.nodeType !== Node.ELEMENT_NODE || n.childElementCount) return false;
+      // Translated captions such as OBS can emphasize a word within the sentence.
+      const inline = el.hasAttribute('data-i18n-html') && n.matches('b, i, strong, em, code');
+      return (inline || n.matches('span:not(.hint):not(#nbv)')) && visible(n);
+    }).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
     if (text) labels.add(text);
   }
   return [...labels].map((text) => ({ text, lower: text.toLowerCase() }));
@@ -12808,6 +12812,7 @@ function showIndexRows(items, rows) {
 }
 
 function filterIndex(query) {
+  const focused = document.activeElement?.closest('#idxList a');
   const needle = (query || '').trim().toLowerCase();
   const wordStart = (text) => text.startsWith(needle) || text.includes(' ' + needle);
   const main = [], extra = [];
@@ -12847,6 +12852,11 @@ function filterIndex(query) {
   showIndexRows($('idxList'), [...main, ...extra]);
   const empty = $('idxEmpty');
   if (empty) empty.hidden = !needle || laterDirect || extra.length > 0;
+  // A live caption update can move the focused link or its group and drop focus to the body.
+  if (focused && document.activeElement === document.body && focused.isConnected
+      && !focused.closest('[hidden]') && focused.getClientRects().length) {
+    focused.focus({ preventScroll: true });
+  }
 }
 
 function bindIndex() {
