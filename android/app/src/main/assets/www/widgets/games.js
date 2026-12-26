@@ -1,4 +1,4 @@
-import { D, ago, gpusOf, h, haptic, r1, t } from '../main.js';
+import { D, ago, api, degText, gpusOf, h, haptic, highContrast, r1, t } from '../main.js';
 import { W } from '../registry.js';
 import { gameInitials } from './steam-library.js';
 
@@ -11,7 +11,8 @@ import { gameInitials } from './steam-library.js';
 
 // Durations in seconds, as the add-on's widget showed them ("6 min", "1 h 05 min", a 0:31 session timer).
 const hm = (s) => {
-  s = Math.max(0, Math.round(Number(s) || 0));
+  if (!Number.isFinite(s)) return '—';
+  s = Math.max(0, Math.round(s));
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return h ? `${h} h ${m < 10 ? '0' : ''}${m} min` : `${m} min`;
 };
@@ -24,6 +25,8 @@ const nf1 = { format: (v) => { const n = Number(v) || 0; return Number.isInteger
 
 // The fields of one pushed game, read defensively: an unknown or older collector must degrade, not throw.
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+// A partial sum (for example, just the live session) isn't a known play-time total.
+const addTime = (a, b) => a == null || b == null ? null : a + b;
 const cleanGame = (g) => (g && typeof g === 'object' ? {
   // an exe-derived fallback name keeps its build suffix ("FortniteClient-Win64-Shipping"): show the game, not the binary
   id: g.id ?? null, name: String(g.n || '').replace(/-(Win64|Win32)-Shipping$/i, '').replace(/-Shipping$/i, '').replace(/-Win64$/i, ''), exe: String(g.exe || ''), store: String(g.store || ''),
@@ -36,10 +39,29 @@ const cleanLive = (d) => ({
   hist: Array.isArray(d?.hist) ? d.hist.filter((v) => typeof v === 'number' && Number.isFinite(v)) : [],
   cpu: num(d?.cpu), ram: num(d?.ram), gpu: num(d?.gpu),
 });
-const cleanSession = (s) => (s && typeof s === 'object' ? {
-  n: String(s.n || ''), start: num(s.start), sec: num(s.sec) || 0,
+const cleanSession = (s) => (typeof s?.n === 'string' && s.n ? {
+  n: s.n, start: num(s.start), sec: num(s.sec),
   avg: num(s.avg), low1: num(s.low1), img: typeof s.img === 'string' ? s.img : '',
   icon: typeof s.icon === 'string' ? s.icon : '',
+} : null);
+// A pushed gamestats object is read as defensively as a game push: a malformed row (null, a string, a session
+// that is not a tuple) is dropped instead of throwing inside paint and taking the whole widget down.
+const cleanStatGame = (g) => (typeof g?.n === 'string' && g.n ? {
+  n: g.n, sec: num(g.sec), avg: num(g.avg), last: num(g.last),
+  img: typeof g.img === 'string' ? g.img : '', icon: typeof g.icon === 'string' ? g.icon : '',
+  ss: Array.isArray(g.ss) ? g.ss.filter(Array.isArray)
+    .map((s) => [num(s[0]), num(s[1]), num(s[2])])
+    .filter((s) => s.some((v) => v != null)) : [],
+  ssMore: Math.max(0, Math.floor(num(g.ssMore) || 0)),
+} : null);
+const cleanStatPeriod = (p) => (p && typeof p === 'object' ? {
+  since: num(p.since),
+  games: Array.isArray(p.games) ? p.games.map(cleanStatGame).filter(Boolean) : null,
+  others: { count: num(p.others?.count) == null ? null : Math.max(0, Math.floor(p.others.count)), sec: num(p.others?.sec) },
+} : null);
+const cleanStats = (d) => (d && typeof d === 'object' ? {
+  week: cleanStatPeriod(d.week), total: cleanStatPeriod(d.total),
+  cur: typeof d.cur?.n === 'string' && d.cur.n ? { n: d.cur.n, sec: num(d.cur.sec) } : null,
 } : null);
 
 /** A pushed image may be loaded only when it is local (collector icon) or an HTTPS cover from Steam/Microsoft:
@@ -58,16 +80,16 @@ const pickImg = (game, coversOn) => {
   return coversOn && imgOk(game.img) ? game.img : icon;
 };
 
-function coverEl(game, coversOn) {
-  const wrap = h('div', 'gm-cover', h('span', 'gm-initials', gameInitials(game.name)));
-  const src = pickImg(game, coversOn);
+/** A game's picture over its initials, which stay when there is none or it fails to load. */
+function artEl(tag, cls, name, src, failed) {
+  const wrap = h(tag, cls, h('span', 'gm-initials', gameInitials(name)));
   if (src) {
     const img = h('img', 'gm-art');
     img.alt = '';
     img.decoding = 'async';
     img.loading = 'lazy';
     img.addEventListener('load', () => wrap.classList.add('has-art'), { once: true });
-    img.addEventListener('error', () => img.remove(), { once: true });
+    img.addEventListener('error', () => { img.remove(); failed(); }, { once: true });
     img.src = src;
     wrap.append(img);
   }
@@ -76,8 +98,8 @@ function coverEl(game, coversOn) {
 
 const fpsClass = (v) => v == null ? '' : v >= 60 ? 'good' : v >= 30 ? 'mid' : 'bad';
 
-/** The 2-minute FPS chart: filled area, average and max dashed. Only redrawn when the history changes. */
-function drawChart(cv, hist, avg, max) {
+/** The 2-minute (collector) or 60-second (RTSS) FPS chart: filled area, average and max dashed. */
+function drawChart(cv, hist, avg, max, opts) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = cv.clientWidth, hgt = cv.clientHeight;
   if (!w || !hgt) return;
@@ -85,9 +107,16 @@ function drawChart(cv, hist, avg, max) {
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, hgt);
-  const top = Math.max(max || 0, avg || 0, ...hist);
-  const ceil = [30, 60, 120, 144, 240, 360, 480, 720, 1000].find((v) => v >= top * 1.15) || Math.ceil(top * 1.2);
-  const yOf = (v) => hgt - 4 - Math.min(v, ceil) / ceil * (hgt - 12);
+  const fullWidth = !!(opts && opts.fullWidth);
+  const clean = Array.isArray(hist) ? hist.filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0) : [];
+  const top = Math.max(max || 0, avg || 0, ...(clean.length ? clean : [0]));
+  const ceil = fullWidth
+    ? Math.max(30, Math.ceil((top * 1.12) / 10) * 10)
+    : ([30, 60, 120, 144, 240, 360, 480, 720, 1000].find((v) => v >= top * 1.15) || Math.max(30, Math.ceil(top * 1.2)));
+  const padTop = fullWidth ? 6 : 8;
+  const padBot = fullWidth ? 4 : 4;
+  const usableH = Math.max(1, hgt - padTop - padBot);
+  const yOf = (v) => hgt - padBot - (Math.min(Math.max(0, v), ceil) / ceil) * usableH;
   const accent = getComputedStyle(cv).getPropertyValue('--accent').trim() || '#60a5fa';
   // --accent is rgb(...) on the panel: appending a hex alpha would be an invalid color and throw
   const withAlpha = (a, hexSuffix, numAlpha) => {
@@ -95,28 +124,47 @@ function drawChart(cv, hist, avg, max) {
     const m = a.match(/(\d+)[^\d]+(\d+)[^\d]+(\d+)/);
     return m ? `rgba(${m[1]},${m[2]},${m[3]},${numAlpha})` : a;
   };
-  const n = Math.max(2, hist.length);
-  const x0 = w - Math.min(w, n * 3) + 8;   // the window is the pushed samples: a young session fills from the left edge of its own window
-  const grad = g.createLinearGradient(0, 0, 0, hgt);
-  grad.addColorStop(0, withAlpha(accent, '55', 0.33));
-  grad.addColorStop(1, withAlpha(accent, '08', 0.03));
-  g.beginPath();
-  hist.forEach((v, i) => {
-    const x = x0 + (w - x0 - 8) * (i / (n - 1));
-    i ? g.lineTo(x, yOf(v)) : g.moveTo(x, yOf(v));
-  });
-  g.strokeStyle = accent;
-  g.lineWidth = 1.6;
-  g.stroke();
-  if (hist.length) {
-    g.lineTo(w - 8, hgt);
-    g.lineTo(x0, hgt);
+  const strong = highContrast();
+  if (fullWidth) {
+    g.strokeStyle = strong ? '#666' : 'rgba(255,255,255,0.08)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, hgt - padBot + 0.5);
+    g.lineTo(w, hgt - padBot + 0.5);
+    g.moveTo(0, yOf(ceil / 2));
+    g.lineTo(w, yOf(ceil / 2));
+    g.stroke();
+  }
+  const n = Math.max(2, clean.length);
+  const x0 = fullWidth ? 2 : w - Math.min(w, n * 3) + 8;   // collector fills from right; RTSS spans full chart width
+  const xEnd = fullWidth ? w - 2 : w - 8;
+  const spanX = Math.max(1, xEnd - x0);
+  if (clean.length) {
+    const grad = g.createLinearGradient(0, 0, 0, hgt);
+    grad.addColorStop(0, withAlpha(accent, '55', 0.33));
+    grad.addColorStop(1, withAlpha(accent, '08', 0.03));
+    g.beginPath();
+    if (clean.length === 1) {
+      const y = yOf(clean[0]);
+      g.moveTo(x0, y);
+      g.lineTo(xEnd, y);
+    } else {
+      clean.forEach((v, i) => {
+        const x = x0 + spanX * (i / (clean.length - 1));
+        i ? g.lineTo(x, yOf(v)) : g.moveTo(x, yOf(v));
+      });
+    }
+    g.strokeStyle = accent;
+    g.lineWidth = strong ? 3 : 1.6;
+    g.stroke();
+    g.lineTo(xEnd, hgt - padBot);
+    g.lineTo(x0, hgt - padBot);
     g.closePath();
     g.fillStyle = grad;
-    g.fill();
+    if (!strong) g.fill();
   }
   const dash = (v, color) => {
-    if (v == null || !hist.length) return;
+    if (v == null || !clean.length) return;
     g.beginPath();
     g.setLineDash([4, 4]);
     g.strokeStyle = color;
@@ -135,6 +183,7 @@ export const gamesWidgetForTest = { cleanGame, cleanLive, cleanSession, fpsClass
 W.games = {
   needs: ['push', 'state', 'tick'],
   create(box, { o }) {
+    const source = o.source === 'rtss' ? 'rtss' : 'collector';
     const coversOn = o.covers === true;   // opt-in: a cover address carries the Steam app id (PRIVACY.md)
     const chartOn = o.chart !== false;
     const hardwareOn = o.hardware !== false;
@@ -148,6 +197,17 @@ W.games = {
     let seenT = null, seenAt = 0;   // when this device first saw the current payload (the PC clock may differ)
     let lastKey = '';
 
+    // Every pc sample, about one a second, rebuilds the widget. A new picture starts empty and fades in, so the pictures
+    // on the screen keep their elements from one paint to the next; one that failed is tried again, as a new element.
+    let pics = new Map(), lastPics = pics;
+    const art = (tag, cls, name, game) => {
+      const src = pickImg(game, coversOn), key = JSON.stringify([cls, name, src]);
+      const el = lastPics.get(key) || artEl(tag, cls, name, src, () => { pics.delete(key); lastPics.delete(key); });
+      pics.set(key, el);
+      return el;
+    };
+    const cover = (game) => art('div', 'gm-cover', game.name, game);
+
     const root = h('div', 'gm-root');
     box.append(h('div', 'w-title', o.title || t('w.games.title')), root);
 
@@ -158,8 +218,7 @@ W.games = {
     };
     const statsPayload = () => {
       const item = Object.prototype.hasOwnProperty.call(D.push, 'gamestats') ? D.push.gamestats : null;
-      const d = item?.data;
-      return d && typeof d === 'object' ? d : null;
+      return cleanStats(item?.data);
     };
 
     const meter = (label, value, max, text, color) => {
@@ -178,9 +237,9 @@ W.games = {
       const gcol = h('div', 'gm-sys-group');
       gcol.append(h('div', 'gm-lbl', `GPU${gpu?.name ? ' · ' + gpu.name.replace(/NVIDIA |GeForce |Laptop GPU/g, '').trim() : ''}`));
       gcol.append(meter(t('w.games.load'), gpu?.util, 100, gpu?.util != null ? `${Math.round(gpu.util)}%` : null));
-      gcol.append(meter(t('w.games.temp'), gpu?.temp, gpu?.tempMax || 95, gpu?.temp != null ? `${Math.round(gpu.temp)} °C` : null,
+      gcol.append(meter(t('w.games.temp'), gpu?.temp, gpu?.tempMax || 95, gpu?.temp != null ? degText(gpu.temp, true) : null,
         gpu?.temp >= 85 ? '#f87171' : gpu?.temp >= 75 ? '#fbbf24' : '#4ade80'));
-      gcol.append(meter('VRAM', gpu?.vramUsed, gpu?.vramTotal || 1, gpu?.vramUsed != null ? `${nf1.format(gpu.vramUsed)}/${gpu.vramTotal ? Math.round(gpu.vramTotal) : '?'} GB` : null));
+      gcol.append(meter('VRAM', gpu?.vramUsed, gpu?.vramTotal || 1, gpu?.vramUsed != null ? `${nf1.format(gpu.vramUsed)}/${gpu.vramTotal ? nf1.format(gpu.vramTotal) : '?'} GB` : null));
       if (live?.gpu != null) gcol.append(meter(t('w.games.game'), live.gpu, 100, `${Math.round(live.gpu)}%`));
       if (gpu?.power != null) gcol.append(meter(t('w.games.power'), gpu.power, gpu.powerLimit || 130, `${Math.round(gpu.power)} W`));
       col.append(gcol);
@@ -200,25 +259,29 @@ W.games = {
       const st = statsPayload();
       const p = st?.[period === 'total' ? 'total' : 'week'];
       if (p && Array.isArray(p.games)) {
-        const cur = st.cur && currentName && st.cur.n === currentName ? (st.cur.sec || 0) : 0;
-        return { sec: (p.sec || 0), since: p.since, games: p.games, others: p.others, live: cur, fromStats: true };
+        const cur = st.cur && currentName && st.cur.n === currentName ? st.cur.sec : 0;
+        return { since: p.since, games: p.games, others: p.others, live: cur, fromStats: true };
       }
       // an older collector without gamestats: rebuild the week from the game push alone
       const recent = Array.isArray(d?.recent) ? d.recent.map(cleanSession).filter(Boolean) : [];
       const byName = new Map();
       for (const s of recent) {
         const cur = byName.get(s.n) || { n: s.n, sec: 0, avg: s.avg, last: s.start, img: s.img, icon: s.icon, ss: [] };
-        cur.sec += s.sec;
-        cur.ss.push([s.start, s.sec, s.avg != null ? Math.round(s.avg) : null]);
+        cur.sec = addTime(cur.sec, s.sec);
+        if (s.start != null || s.sec != null || s.avg != null) cur.ss.push([s.start, s.sec, s.avg]);
         byName.set(s.n, cur);
       }
-      if (currentName && d?.sec != null) {
-        const cur = byName.get(currentName) || { n: currentName, sec: 0, avg: num(d.avg), last: d.t, img: cleanGame(d.g)?.img || '', icon: '', ss: [] };
-        cur.sec += d.sec;
-        byName.set(currentName, cur);
+      if (currentName) {
+        const liveSec = num(d.sec);
+        const cur = byName.get(currentName);
+        if (!cur) {
+          byName.set(currentName, { n: currentName, sec: liveSec, avg: num(d.avg), last: d.t, img: cleanGame(d.g)?.img || '', icon: '', ss: [] });
+        } else if (liveSec != null) {
+          cur.sec = addTime(cur.sec, liveSec);
+        }
       }
-      const games = [...byName.values()].sort((a, b) => b.sec - a.sec).slice(0, 5);
-      return { sec: games.reduce((a, x) => a + x.sec, 0), since: null, games, others: null, live: 0, fromStats: false };
+      const games = [...byName.values()].sort((a, b) => (b.sec ?? -1) - (a.sec ?? -1)).slice(0, 5);
+      return { since: null, games, others: null, live: 0, fromStats: false };
     };
 
     const totalsCol = (d, currentName) => {
@@ -247,7 +310,7 @@ W.games = {
           for (const s of [...(g.ss || [])].reverse()) {
             const row = h('div', 'gm-session-row',
               h('span', 'gm-session-when', s[0] ? ago(s[0]) : ''),
-              h('span', 'gm-session-len', hm(s[1] || 0)),
+              h('span', 'gm-session-len', s[1] != null ? hm(s[1]) : ''),
               h('span', 'gm-session-fps', s[2] != null ? `${Math.round(s[2])} fps` : ''));
             list.append(row);
           }
@@ -257,25 +320,17 @@ W.games = {
         return col;
       }
       const rows = h('div', 'gm-trows');
-      const top = Math.max(1, ...p.games.map((x) => x.sec));
-      for (const g of p.games.slice(0, 5)) {
-        const sec = g.sec + (g.n === currentName && p.fromStats ? p.live : 0);
+      const entries = p.games.slice(0, 5).map((g) => ({
+        g, sec: g.n === currentName && p.fromStats && p.live != null ? addTime(g.sec, p.live) : g.sec,
+      }));
+      const top = Math.max(1, ...entries.map(({ sec }) => sec ?? 0));
+      for (const { g, sec } of entries) {
         const row = h('button', 'gm-trow');
         row.type = 'button';
         row.dataset.fk = 'game:' + g.n;
-        const thumb = h('span', 'gm-thumb', h('span', 'gm-initials', gameInitials(g.n)));
-        const src = pickImg(g, coversOn);
-        if (src) {
-          const img = h('img', 'gm-art');
-          img.alt = '';
-          img.decoding = 'async';
-          img.loading = 'lazy';
-          img.addEventListener('error', () => img.remove(), { once: true });
-          img.src = src;
-          thumb.append(img);
-        }
+        const thumb = art('span', 'gm-thumb', g.n, g);
         const bar = h('i');
-        bar.style.width = `${Math.min(100, sec / top * 100)}%`;
+        bar.style.width = sec == null ? '0%' : `${sec / top * 100}%`;
         row.append(thumb,
           h('span', 'gm-trow-main', h('span', 'gm-trow-name', g.n), h('span', 'gm-trow-bar', bar)),
           h('span', 'gm-trow-meta', h('span', 'gm-trow-time', hm(sec)), h('span', 'gm-trow-avg', g.avg != null ? `${Math.round(g.avg)} fps` : '')));
@@ -284,7 +339,7 @@ W.games = {
       }
       col.append(rows);
       if (p.others && (p.others.count > 0 || p.others.sec > 0)) {
-        col.append(h('div', 'gm-sub', t('w.games.others', { count: p.others.count, time: hm(p.others.sec || 0) })));
+        col.append(h('div', 'gm-sub', t('w.games.others', { count: p.others.count ?? '—', time: hm(p.others.sec) })));
       }
       if (p.since) col.append(h('div', 'gm-sub', t('w.games.since', { date: ago(p.since) })));
       return col;
@@ -294,7 +349,8 @@ W.games = {
       const bar = h('div', 'gm-picker');
       for (const item of games) {
         const g = item.g;
-        const b = h('button', 'gm-game-chip' + (String(g.id) === String(displayedId) ? ' on' : ''), `${g.name} · ${Math.round(item.live.fps || 0)} fps`);
+        const label = item.live.fps == null ? g.name : `${g.name} · ${Math.round(item.live.fps)} fps`;
+        const b = h('button', 'gm-game-chip' + (String(g.id) === String(displayedId) ? ' on' : ''), label);
         b.type = 'button';
         b.dataset.fk = 'chip:' + g.id;
         b.setAttribute('aria-pressed', String(String(g.id) === String(displayedId)));
@@ -311,14 +367,180 @@ W.games = {
       return bar;
     };
 
+    let rtssBusy = false;
+    const rtssAction = async (action) => {
+      if (rtssBusy) return;
+      rtssBusy = true;
+      haptic();
+      try {
+        const snap = await api(`/games/rtss/${action}`, 'POST');
+        if (snap && typeof snap === 'object' && D.state) {
+          D.state.rtss = snap;
+        }
+      } catch (_) {
+        // next state tick reconciles
+      } finally {
+        rtssBusy = false;
+        lastKey = '';
+        paint();
+      }
+    };
+
+    const rtssStatusText = (code) => {
+      const key = code === 'not_installed' || code === 'not_running' || code === 'no_game' || code === 'game_not_detected'
+        ? code : 'not_running';
+      return t('w.games.rtss.status.' + key);
+    };
+
+    let rtssView = null;
+    const ensureRtssView = () => {
+      if (rtssView) return rtssView;
+      root.replaceChildren();
+      root.classList.add('gm-rtss');
+
+      const tabs = h('div', 'gm-tabs');
+      const tabEls = new Map();
+      const tabList = [['session', t('w.games.sessionTab')], ...(hardwareOn ? [['pc', t('w.games.pc')]] : [])];
+      for (const [value, label] of tabList) {
+        const tb = h('button', 'gm-tab');
+        tb.type = 'button';
+        tb.dataset.fk = 'tab:' + value;
+        tb.textContent = label;
+        tb.addEventListener('click', (e) => { e.stopPropagation(); tab = value; lastKey = ''; paint(); });
+        tabEls.set(value, tb);
+        tabs.append(tb);
+      }
+
+      const body = h('div', 'gm-body gm-rtss-body');
+      const main = h('div', 'gm-col gm-fpscol');
+      const topRow = h('div', 'gm-rtss-head');
+      const tags = h('div', 'gm-tags');
+      const actions = h('div', 'gm-rtss-actions');
+
+      const makeBtn = (action, labelKey) => {
+        const b = h('button', 'gm-chip gm-rtss-btn', t(labelKey));
+        b.type = 'button';
+        b.dataset.rtssAction = action;
+        b.addEventListener('click', (e) => { e.stopPropagation(); rtssAction(action); });
+        return b;
+      };
+      const btnMeasure = makeBtn('measure', 'w.games.rtss.measure');
+      const btnPause = makeBtn('pause', 'w.games.rtss.pause');
+      const btnNew = makeBtn('new', 'w.games.rtss.new');
+      actions.append(btnMeasure, btnPause, btnNew);
+      topRow.append(tags, actions);
+
+      const content = h('div', 'gm-rtss-content');
+      const kpis = h('div', 'gm-kpis');
+      const chartBox = chartOn ? h('div', 'gm-chart') : null;
+      const chartLbl = chartOn ? h('div', 'gm-lbl', t('w.games.rtss.chart')) : null;
+      const cv = chartOn ? h('canvas', 'gm-canvas') : null;
+      if (chartBox) chartBox.append(chartLbl, cv);
+
+      main.append(topRow, content, kpis);
+      if (chartBox) main.append(chartBox);
+      body.append(main);
+
+      const sysWrap = hardwareOn ? h('div', 'gm-rtss-sys') : null;
+      if (sysWrap) body.append(sysWrap);
+
+      root.append(tabs, body);
+      rtssView = { tabs, tabEls, tags, btnMeasure, btnPause, btnNew, content, kpis, chartLbl, cv, sysWrap };
+      return rtssView;
+    };
+
+    const paintRtss = () => {
+      const r = D.state?.rtss;
+      const key = JSON.stringify(['rtss', highContrast(), r, D.state?.pc, box.clientWidth, box.clientHeight, tab, chartOn, hardwareOn, lowsOn]);
+      if (key === lastKey) return;
+      lastKey = key;
+      const v = ensureRtssView();
+      box.classList.toggle('gm-play', r?.status === 'ok');
+      box.classList.toggle('gm-bgonly', false);
+
+      const status = typeof r?.status === 'string' ? r.status : 'not_running';
+      const state = r?.state === 'measuring' || r?.state === 'paused' ? r.state : 'idle';
+      const message = rtssStatusText(status);
+      const appName = typeof r?.app === 'string' ? r.app : '';
+      const fps = num(r?.fps);
+      const ft = num(r?.frameTimeMs);
+      const avg = num(r?.avg);
+      const low1 = num(r?.low1);
+      const low01 = num(r?.low01);
+      const max = num(r?.max);
+      const measuredSec = num(r?.measuredSec) ?? 0;
+      const hist = Array.isArray(r?.hist) ? r.hist.filter((x) => typeof x === 'number' && Number.isFinite(x)) : [];
+
+      // Update tags in place (never touches the buttons).
+      const tagNodes = [h('span', 'gm-tag', 'RTSS')];
+      if (appName) tagNodes.push(h('span', 'gm-tag', appName));
+      tagNodes.push(h('span', 'gm-tag gm-rtss-state gm-rtss-' + state, t('w.games.rtss.' + state)));
+      if (measuredSec > 0) tagNodes.push(h('span', 'gm-tag', hms(measuredSec)));
+      v.tags.replaceChildren(...tagNodes);
+
+      // Mutate persistent button DOM elements in place so taps are never lost across state updates.
+      v.btnMeasure.textContent = t('w.games.rtss.measure');
+      v.btnMeasure.classList.toggle('on', state === 'measuring');
+      v.btnMeasure.setAttribute('aria-pressed', String(state === 'measuring'));
+      v.btnMeasure.disabled = false;
+
+      v.btnPause.textContent = t('w.games.rtss.pause');
+      v.btnPause.classList.toggle('on', state === 'paused');
+      v.btnPause.setAttribute('aria-pressed', String(state === 'paused'));
+      v.btnPause.disabled = state !== 'measuring';
+
+      v.btnNew.textContent = t('w.games.rtss.new');
+      v.btnNew.disabled = false;
+
+      // Live FPS or translated missing-state message.
+      if (status !== 'ok') {
+        const note = h('div', 'gm-note gm-rtss-note', message);
+        if (appName && status === 'game_not_detected') note.append(h('div', 'gm-sub', appName));
+        v.content.replaceChildren(note);
+      } else {
+        const fb = h('div', 'gm-fpsbox',
+          h('span', 'gm-fps ' + fpsClass(fps), fps != null ? Math.round(fps) : '—'),
+          h('span', 'gm-fps-unit', 'FPS'));
+        if (ft != null) fb.append(h('span', 'gm-sub gm-ft', `${r1(ft)} ms`));
+        v.content.replaceChildren(fb);
+      }
+
+      const kpiNodes = [];
+      if (lowsOn) {
+        kpiNodes.push(
+          kpi(low1 != null ? Math.round(low1) : null, '1% low', fpsClass(low1)),
+          kpi(low01 != null ? Math.round(low01) : null, t('w.games.low01'), fpsClass(low01))
+        );
+      }
+      kpiNodes.push(
+        kpi(avg != null ? Math.round(avg) : null, t('w.games.avg'), fpsClass(avg)),
+        kpi(max != null ? Math.round(max) : null, t('w.games.max'), '')
+      );
+      v.kpis.replaceChildren(...kpiNodes);
+
+      if (v.chartLbl) v.chartLbl.textContent = t('w.games.rtss.chart');
+      if (v.sysWrap) v.sysWrap.replaceChildren(sysCol(null));
+
+      if (tab === 'totals' || (tab === 'pc' && !hardwareOn)) tab = 'session';
+      for (const [val, tb] of v.tabEls.entries()) {
+        tb.classList.toggle('on', tab === val);
+        tb.setAttribute('aria-pressed', String(tab === val));
+        tb.textContent = val === 'pc' ? t('w.games.pc') : t('w.games.sessionTab');
+      }
+      root.dataset.tab = tab;
+
+      if (v.cv) requestAnimationFrame(() => drawChart(v.cv, hist, avg, max, { fullWidth: true }));
+    };
+
     const paint = () => {
+      if (source === 'rtss') { paintRtss(); return; }
       const d = payload();
       const st = statsPayload();
       // staleness is judged before the unchanged-key return: a tick after 15 s of silence must still turn the
       // playing display into the stopped one even though the payload itself never changed
       if (d && d.t !== seenT) { seenT = d.t; seenAt = performance.now(); }
       const stale = !!d?.on && performance.now() - seenAt > 15000;
-      const key = JSON.stringify([d, st, D.state?.pc, box.clientWidth, box.clientHeight, pinnedId, period, openGame, tab, stale,
+      const key = JSON.stringify([highContrast(), d, st, D.state?.pc, box.clientWidth, box.clientHeight, pinnedId, period, openGame, tab, stale,
         coversOn, chartOn, hardwareOn, lowsOn, totalsOn, pickerOn]);
       if (key === lastKey) return;
       lastKey = key;
@@ -326,6 +548,8 @@ W.games = {
       const scrolls = [...root.querySelectorAll('.gm-trows,.gm-sessions,.gm-sys,.gm-body')].map((el) => [el.className, el.scrollTop]);
       const focusKey = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset?.fk : null;
       root.replaceChildren();
+      lastPics = pics;
+      pics = new Map();
       if (!d) {
         root.append(h('div', 'gm-note', t('w.games.noCollector')));
         return;
@@ -352,16 +576,17 @@ W.games = {
       const body = h('div', 'gm-body');
       if (live && shownGame) {
         const a = h('div', 'gm-col gm-id');
-        a.append(coverEl(shownGame, coversOn), h('div', 'gm-name', shownGame.name));
+        a.append(cover(shownGame), h('div', 'gm-name', shownGame.name));
         const tags = h('div', 'gm-tags');
         if (shownGame.store) tags.append(h('span', 'gm-tag', shownGame.store));
         if (liveData.api) tags.append(h('span', 'gm-tag', liveData.api));
         if (!shown.front) tags.append(h('span', 'gm-tag gm-tag-bg', t('w.games.background')));
         a.append(tags);
-        if (shown.sec != null) a.append(h('div', 'gm-lbl gm-accent', t('w.games.session')), h('div', 'gm-timer', hms(shown.sec)));
-        const s1 = h('div', 'gm-sub'); s1.append(t('w.games.today') + ' '); s1.append(h('b', null, hm(shown.today || 0))); a.append(s1);
+        const sessionSec = num(shown.sec);
+        if (sessionSec != null) a.append(h('div', 'gm-lbl gm-accent', t('w.games.session')), h('div', 'gm-timer', hms(sessionSec)));
+        const s1 = h('div', 'gm-sub'); s1.append(t('w.games.today') + ' '); s1.append(h('b', null, hm(shown.today))); a.append(s1);
         if (shownGame.steamMin != null) {
-          const s2 = h('div', 'gm-sub'); s2.append(t('w.games.steam') + ' '); s2.append(h('b', null, hm(shownGame.steamMin * 60 + (shown.sec || 0)))); a.append(s2);
+          const s2 = h('div', 'gm-sub'); s2.append(t('w.games.steam') + ' '); s2.append(h('b', null, hm(shownGame.steamMin * 60 + (sessionSec ?? 0)))); a.append(s2);
         } else {
           // Epic/Xbox expose no played total the way Steam does: the collector's own all-time for this game is the honest number
           const tot = statsPayload()?.total?.games?.find((x) => x.n === shownGame.name)?.sec;
@@ -395,17 +620,20 @@ W.games = {
       } else {
         const a = h('div', 'gm-col gm-idle');
         if (stale) a.append(h('div', 'gm-lbl gm-warn', t('w.games.stale')));
-        const last = cleanSession(d.last) || (Array.isArray(d.recent) ? d.recent.map(cleanSession).filter(Boolean)[0] : null);
+        const lastFromPush = cleanSession(d.last);
+        const last = lastFromPush || (Array.isArray(d.recent) ? d.recent.map(cleanSession).filter(Boolean)[0] : null);
         if (last) {
-          const lastGame = { name: last.n, img: last.img, icon: d.last ? (typeof d.lastIcon === 'string' ? d.lastIcon : '') : last.icon };
-          a.append(h('div', 'gm-lbl gm-accent', t('w.games.lastSession')), coverEl(lastGame, coversOn), h('div', 'gm-name', last.n));
-          const ls = h('div', 'gm-sub'); ls.append(h('b', null, hm(last.sec)), ' · ' + (last.start ? ago(last.start) : '')); a.append(ls);
-          if (last.avg) { const la = h('div', 'gm-sub'); la.append(t('w.games.avgFps') + ' '); la.append(h('b', null, `${Math.round(last.avg)} fps`)); if (last.low1) la.append(` · 1% low ${Math.round(last.low1)}`); a.append(la); }
+          const lastGame = { name: last.n, img: last.img, icon: lastFromPush ? (typeof d.lastIcon === 'string' ? d.lastIcon : '') : last.icon };
+          a.append(h('div', 'gm-lbl gm-accent', t('w.games.lastSession')), cover(lastGame), h('div', 'gm-name', last.n));
+          const ls = h('div', 'gm-sub', h('b', null, hm(last.sec)));
+          if (last.start) ls.append(' · ' + ago(last.start));
+          a.append(ls);
+          if (last.avg != null) { const la = h('div', 'gm-sub'); la.append(t('w.games.avgFps') + ' '); la.append(h('b', null, `${Math.round(last.avg)} fps`)); if (last.low1 != null) la.append(` · 1% low ${Math.round(last.low1)}`); a.append(la); }
         } else if (!bgOnly) {
           a.append(h('div', 'gm-idle', t('w.games.open')));
         }
         if (typeof d.err === 'string' && d.err) a.append(h('div', 'gm-warn', t('w.games.noFps') + d.err));
-        a.append(h('div', 'gm-lbl gm-today-l', t('w.games.todayL')), h('div', 'gm-today', hm(d.today || 0)));
+        a.append(h('div', 'gm-lbl gm-today-l', t('w.games.todayL')), h('div', 'gm-today', hm(d.today)));
         if (bgOnly) a.append(h('div', 'gm-lbl gm-warn', t('w.games.bgOpen')));
         body.append(a);
         if (totalsOn) body.append(totalsCol(d, null));

@@ -24,7 +24,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "fr": {
     "strings": {
-      "s.conn.phoneMissing": "« Téléphone à utiliser » est réglé sur {phone}, qui n'est pas connecté pour le moment. Tant que ce réglage reste, aucun autre téléphone n'est configuré ni mis à jour. Connectez-le ou choisissez « Tous les appareils connectés ».",
+      "s.conn.phoneMissing": "« Téléphone à utiliser » est réglé sur {phone}, qui n'est pas connecté pour le moment. Tant que ce réglage est en place, aucun autre téléphone n'est configuré ni mis à jour. Connectez-le ou choisissez « Tous les appareils connectés ».",
       "s.conn.ignoredNow": "Appareils ignorés actuellement connectés : {devices}",
       "s.phones.appVersion": "Appli {version}"
     }
@@ -115,7 +115,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
-      "s.conn.phoneMissing": "“사용할 전화”가 {phone}(으)로 설정되어 있지만 지금 연결되어 있지 않습니다. 이 설정이 유지되는 동안 다른 전화는 설정되거나 업데이트되지 않습니다. 연결하거나 “모든 연결된 장치”를 선택하세요.",
+      "s.conn.phoneMissing": "‘사용할 핸드폰’으로 선택한 {phone} 기기가 현재 연결되어 있지 않습니다. 이 설정을 유지하면 다른 핸드폰은 설정하거나 업데이트하지 않습니다. 해당 기기를 연결하거나 ‘모든 연결된 장치’를 선택하세요.",
       "s.conn.ignoredNow": "현재 연결된 무시 기기: {devices}",
       "s.phones.appVersion": "앱 {version}"
     }

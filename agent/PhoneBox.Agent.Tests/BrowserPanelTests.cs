@@ -471,7 +471,11 @@ public sealed class BrowserPanelUnitTests
     [InlineData("/api/clipboard")]
     [InlineData("/api/clipboard/clear")]
     [InlineData("/api/dictate")]
+    [InlineData("/api/dictate/clipboard")]
+    [InlineData("/api/camera/video")]
+    [InlineData("/api/camera/displays")]
     [InlineData("/api/conversation/process")]
+    [InlineData("/api/opencode/chat")] // the chat POST is phone-only, like the conversation process
     [InlineData("/api/controls/listen")]
     [InlineData("/api/phone/battery")]
     [InlineData("/api/push")]

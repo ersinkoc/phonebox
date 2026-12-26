@@ -55,6 +55,7 @@ preview data and catalog entries do not replace those checks.
    creation does not install external applications or create executable bindings automatically.
 
 In the Media remote widget options, turn on **Hide widget title** to make more room for the track and playback controls.
+With no source selected, the remote follows the session that is playing, and stays on it when it is paused. A manually selected source takes precedence while available. A pinned remote stays on its player.
 
 Turn on **Show media sources** in the Media remote widget options to put a source picker in its header.
 It shares the standalone **Media sources** selection. Tapping a badge selects a player. Playback continues in its current state. The picker hides for a pinned player or when fewer than two players are available.
@@ -146,7 +147,7 @@ Plex control needs a Plex Companion player such as Caldera Amp on this computer.
 - The agent talks to the server you entered and to the player address. It does not use `plex.tv` and does not start any program.
 - PhoneBox reads and controls Plex only while an enabled page shows a Plex queue or Plex playlists widget, or while you use the Plex section of the settings page. Hide the page and it stops on the next poll. The settings page sends a request only when you press **Check Plex connection** or **Load Plex playlists**, or when you open a Plex playlists widget's options and no list is loaded yet. These requests use the settings you saved: with unsaved Plex fields the page asks you to save first.
 - Caldera Amp listens on all network interfaces and accepts Plex Companion commands without a token. That is Caldera's own behavior, not PhoneBox's: anyone on your local network can control it. PhoneBox opens no port and does not pass the player's address on.
-- The queue widget shows the current track and the next 30. Covers, the rating button and a generic music source are not part of this step.
+- The queue widget shows the current track, with previous, play / pause and next (**Player buttons**, on by default), and the next 30. A button your player says it can't take right now is greyed out. Covers, the rating button and a generic music source are not part of this step.
 
 Tasks and development servers use executable shortcut IDs. Only processes launched by that binding are stopped;
 output is bounded to the latest 64 KiB and readable only from desktop settings. Task timeout is thirty minutes;
@@ -191,8 +192,11 @@ mute, and switching the default output and microphone, so the device volume, mic
 audio profiles and output/input selection widgets (Output selection, Microphone selection, Audio devices) work. A
 device with both directions, such as a USB or Bluetooth headset, is listed once as an output and once as a microphone;
 its id is `output:` or `input:` followed by Core Audio's device UID, which stays the same across reconnects and
-restarts. macOS has one default device per direction, so all three Windows roles follow it, as on Linux. Hidden devices
-are left out; a Continuity microphone (an iPhone) is listed while it is there. macOS has no public interface for
+restarts. macOS has one default device per direction, so all three Windows roles follow it, as on Linux. A device
+without a volume macOS can set, such as a monitor's speakers, shows *Unavailable* instead of a slider; a device that
+has only a mute, such as some microphones, keeps its mute button, panic mutes it, and an audio profile sets only its
+mute. Hidden devices are left out; a
+Continuity microphone (an iPhone) is listed while it is there. macOS has no public interface for
 application streams, so the application mixer and application volume say they are only on Windows, and the channel
 balance does too, as per-channel volumes are not listed; level meters stay at 0. A widget saved with the system output
 that macOS listed before (`default`) follows the default output. On Linux without `pactl`, and on Linux
@@ -220,7 +224,12 @@ Icons belong to this widget and follow the same device ids as the checklist. Cho
 The agent keeps uploads under `icons/outputs` in the settings folder and removes unused pictures on the next save.
 
 Listening is an explicit desktop opt-in and a user-started phone action. It streams default-output loopback PCM to the
-phone (on Linux the default output's monitor through `parec`, on PipeWire only, as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. A Listen widget with **Keep playing on other pages** on (off by default) instead keeps playing while another page is shown — still stopping when the panel is hidden — and the panel shows a 🎧 sign while it plays: tap the sign or any Listen button to stop. The media (Now Playing) widget can carry the same button in its volume row with its **Listen to PC audio** option on (the agent then authorizes that widget by name only with the option on, and its own **Keep playing on other pages** option decides the same way). The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
+phone (on Linux, on PipeWire only, the default output through `pw-cat`, or its monitor through `parec` when `pw-cat` is not installed, cannot start or stops before it sends any sound, or the default output keeps changing while the agent looks it up; without `parec` the phone is then told that listening is unavailable (503); as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. A Listen widget with **Keep playing on other pages** on (off by default) instead keeps playing while another page is shown — still stopping when the panel is hidden — and the panel shows a 🎧 sign while it plays: tap the sign or any Listen button to stop. The media (Now Playing) widget can carry the same button in its volume row with its **Listen to PC audio** option on (the agent then authorizes that widget by name only with the option on, and its own **Keep playing on other pages** option decides the same way). The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
+With **Start again by itself after an interruption** on (off by default, on both widgets) a stream that was playing and
+ended without you goes on when it can: after the network dropped, the computer or the agent restarted, the phone went from
+USB to Wi-Fi or back, or the computer's default output changed. The panel tries again after 1, 2, 5, 10 and then every 30
+seconds, at once when the computer is back, and shows that it waits; a tap on the button or the sign ends it. It never
+starts sound you did not start since the panel was opened, and it stops for good when the computer refuses it.
 On Windows, **Settings › Control Deck › Output to listen to** can pick another playback device, for example a virtual
 cable (VB-Cable's `CABLE Input`) that applications play into, so their sound reaches the phone without the PC's
 speakers. If the chosen output is not there when listening starts, nothing is sent: the agent does not fall back to

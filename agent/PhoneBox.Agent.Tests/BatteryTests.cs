@@ -159,6 +159,54 @@ public class BatteryTests
         Assert.Null(BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/mouse_hidpp_battery_0", "  mouse\n    present:             yes\n"));
     }
 
+    // #1803: UPower knows only "normal" for this mouse and prints a percentage it tells everyone to ignore. The kernel's
+    // hid-logitech-hidpp names its battery hidpp_battery_N and keeps the Bluetooth address as its serial number.
+    [Fact]
+    public void ABluetoothMouseWithACoarseLevelTakesThePercentageOfBluez()
+    {
+        const string path = "/org/freedesktop/UPower/devices/battery_hidpp_battery_0";
+        const string info = """
+              native-path:          hidpp_battery_0
+              vendor:               Logitech
+              model:                MX Master 2S
+              serial:               00:11:22:aa:bb:cc
+              power supply:         no
+              mouse
+                present:             yes
+                state:               discharging
+                battery-level:       normal
+                percentage:          55% (should be ignored)
+            """;
+        Assert.Null(BatteryMonitor.LinuxDevice(path, info)); // 55 % is never shown
+        Assert.Equal("00:11:22:AA:BB:CC", BatteryMonitor.CoarseBluetoothAddress(info));
+        var level = BatteryMonitor.BluezBatteryLevel("Device 00:11:22:AA:BB:CC (public)\n\tConnected: yes\n\tBattery Percentage: 0x32 (50)\n");
+        Assert.Equal(new DeviceBattery("MX Master 2S", 50, "mouse", false), BatteryMonitor.LinuxDevice(path, info, level));
+    }
+
+    [Theory]
+    [InlineData("  serial: 00:11:22:aa:bb:cc\n  percentage: 55%\n", null)] // a real percentage needs no second source
+    [InlineData("  native-path: hidpp_battery_0\n  serial: 4069-55-6c-7d-8e\n  percentage: 55% (should be ignored)\n", null)] // on a receiver
+    [InlineData("  native-path: hid-00:11:22:aa:bb:cc-battery\n  percentage: 55% (should be ignored)\n", "00:11:22:AA:BB:CC")]
+    [InlineData("  native-path: /org/bluez/hci0/dev_00_11_22_AA_BB_CC\n  percentage: 55% (should be ignored)\n", "00:11:22:AA:BB:CC")]
+    public void OnlyABluetoothDeviceWithACoarseLevelIsLookedUpInBluez(string info, string? expected)
+        => Assert.Equal(expected, BatteryMonitor.CoarseBluetoothAddress(info));
+
+    [Fact]
+    public void TwoMiceOfOneModelAreToldApartByTheirAddress()
+    {
+        var first = new DeviceBattery("MX Master 2S", 50, "mouse", false);
+        var second = first with { Level = 80 };
+        // UPower has a percentage for 01 after all, and lists 02 twice
+        Assert.Equal([second], BatteryMonitor.WithoutExact([("00:00:00:00:00:01", first), ("00:00:00:00:00:02", second), ("00:00:00:00:00:02", second)],
+            new HashSet<string> { "00:00:00:00:00:01" }));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Device 00:11:22:AA:BB:CC not available")]
+    [InlineData("\tBattery Percentage: 0xff (255)")]
+    public void BluezWithoutAUsableLevelGivesNone(string? info) => Assert.Null(BatteryMonitor.BluezBatteryLevel(info));
+
     [Theory]
     [InlineData(false, 0, true)]
     [InlineData(true, 0, false)]
@@ -996,7 +1044,7 @@ public class BatteryTests
     }
 
     [Fact]
-    public void DisambiguateSonixNames_TellsTwoDevicesOfTheSameModelApart()
+    public void DisambiguateDeviceNames_TellsTwoDevicesOfTheSameModelApart()
     {
         var readings = new List<DeviceBattery>
         {
@@ -1005,7 +1053,7 @@ public class BatteryTests
             new("MX Master", 50, "mouse", null),
         };
 
-        BatteryMonitor.DisambiguateSonixNames(readings);
+        BatteryMonitor.DisambiguateDeviceNames(readings);
 
         Assert.Equal("F108Pro", readings[0].Name);
         Assert.Equal("F108Pro (2)", readings[1].Name);
@@ -1021,12 +1069,150 @@ public class BatteryTests
             new("F108Pro", 90, "mouse", null),
         };
 
-        BatteryMonitor.DisambiguateSonixNames(readings);
+        BatteryMonitor.DisambiguateDeviceNames(readings);
         var merged = BatteryMonitor.MergeRazerIntoBluetooth([], readings);
 
         // the merge keeps one reading per name: the devices have to be told apart before it
         Assert.Equal(2, merged.Count);
     }
+    // ---------------------------------------------------------------- VGN (vendor collection, 64-byte reports)
+
+    private static byte[] VgnFrame(int level)
+    {
+        var frame = new byte[BatteryMonitor.VgnReportLength];
+        frame[0] = BatteryMonitor.VgnReplyReportId;
+        frame[1] = BatteryMonitor.VgnGetDeviceInfo;
+        frame[BatteryMonitor.VgnBatteryIndex] = (byte)level;
+        return frame;
+    }
+
+    [Fact]
+    public void BuildVgnRequest_AsksForTheDeviceInfo()
+    {
+        var request = BatteryMonitor.BuildVgnRequest();
+
+        Assert.Equal(BatteryMonitor.VgnReportLength, request.Length);
+        Assert.Equal(0xB3, request[0]); // the report id
+        Assert.Equal(0x06, request[1]); // getDeviceInfo
+        Assert.All(request[2..], b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public void ParseVgnReply_ReadsTheLevelInThe20thByte()
+    {
+        Assert.Equal(96, BatteryMonitor.ParseVgnReply(VgnFrame(96)));
+        Assert.Equal(100, BatteryMonitor.ParseVgnReply(VgnFrame(100)));
+
+        // the high bit of the byte is not part of the level
+        var highBit = VgnFrame(96);
+        highBit[BatteryMonitor.VgnBatteryIndex] = 0xE0;
+        Assert.Equal(96, BatteryMonitor.ParseVgnReply(highBit));
+
+        // 0 is not a level, and neither is an answer to another request
+        Assert.Null(BatteryMonitor.ParseVgnReply(VgnFrame(0)));
+        var otherRequest = VgnFrame(96);
+        otherRequest[1] = 0x05;
+        Assert.Null(BatteryMonitor.ParseVgnReply(otherRequest));
+        Assert.Null(BatteryMonitor.ParseVgnReply(new byte[8]));
+    }
+
+    [Fact]
+    public void NumberVgnMice_TellsTwoOfTheSameModelApartByPathNotByWhoAnswers()
+    {
+        var mice = new List<(string Path, string Name)>
+        {
+            (@"\\?\hid#b", "VGN F1"),
+            (@"\\?\hid#a", "VGN F1"),
+            (@"\\?\hid#c", "VGN Dragonfly"),
+        };
+        var named = BatteryMonitor.NumberVgnMice(mice);
+        // the list keeps its order; the numbers follow the paths, so the same mouse gets the same name every scan
+        Assert.Equal([(@"\\?\hid#b", "VGN F1 (2)"), (@"\\?\hid#a", "VGN F1"), (@"\\?\hid#c", "VGN Dragonfly")], named);
+        // in the other order, each path keeps its name
+        Assert.Equal("VGN F1 (2)",
+            BatteryMonitor.NumberVgnMice([mice[1], mice[0]]).Single(m => m.Path == @"\\?\hid#b").Name);
+    }
+
+    [Fact]
+    public void ReleaseFinished_FreesOnlyTheRequestsThatAreDone()
+    {
+        var pending = new List<int> { 1, 2, 3, 4 };
+        var freed = new List<int>();
+        Assert.Equal(2, BatteryMonitor.ReleaseFinished(pending, n => n % 2 == 0, freed.Add));
+        Assert.Equal([1, 3], pending);
+        Assert.Equal([4, 2], freed);
+        Assert.Equal(0, BatteryMonitor.ReleaseFinished(pending, _ => false, freed.Add));
+    }
+
+    [Fact]
+    public void ParseVgnReply_ReadsTheAnswerAMouseSent()
+    {
+        // the 64 bytes a Dragonfly 3 Turbo+ (391D:1A21) answered on its dongle, with 96 % in the 20th byte
+        var frame = Convert.FromHexString(
+            "b40600212161900120034006800c0019810604016050c300000000bb0000010404040404040404040450c3010001020304050705ff0097010000080000db0100");
+
+        Assert.Equal(BatteryMonitor.VgnReportLength, frame.Length);
+        Assert.Equal(96, BatteryMonitor.ParseVgnReply(frame));
+    }
+
+    [Fact]
+    public void ParseVgnReply_RefusesALevelAbove100()
+    {
+        // the low seven bits hold up to 127, but a level is 1 to 100
+        Assert.Equal(100, BatteryMonitor.ParseVgnReply(VgnFrame(100)));
+        Assert.Null(BatteryMonitor.ParseVgnReply(VgnFrame(101)));
+        Assert.Null(BatteryMonitor.ParseVgnReply(VgnFrame(127)));
+    }
+
+    [Fact]
+    public void ParseVgnReply_RefusesAnotherReportId()
+    {
+        // only the answer to the device info request is read
+        var frame = VgnFrame(96);
+        frame[0] = 0xB5;
+        Assert.Null(BatteryMonitor.ParseVgnReply(frame));
+    }
+
+    [Theory]
+    [InlineData(@"\\?\hid#vid_391d&pid_1a21&mi_01&col02#7&1a2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 1)]
+    [InlineData(@"\\?\hid#vid_391d&pid_1a3e&mi_02&col02#7&1a2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 2)]
+    [InlineData(@"\\?\hid#vid_391d&pid_1a21&col02#7&1a2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", null)]
+    public void VgnInterfaceNumber_TakesTheUsbInterfaceFromThePath(string path, int? expected)
+        => Assert.Equal(expected, BatteryMonitor.VgnInterfaceNumber(path));
+
+    [Fact]
+    public void VgnDevices_KeepThe3RtPlusOnTheSecondInterface()
+    {
+        Assert.Equal(2, BatteryMonitor.VgnDevices[BatteryMonitor.VgnPidDragonfly3RtPlus].Interface);
+        Assert.All(BatteryMonitor.VgnDevices.Where(p => p.Key != BatteryMonitor.VgnPidDragonfly3RtPlus),
+            p => Assert.Equal(1, p.Value.Interface));
+        // the Turbo+ is the model the protocol was checked on
+        Assert.Equal(1, BatteryMonitor.VgnDevices[0x1A21].Interface);
+    }
+
+    [Fact]
+    public void VgnDevices_ShowVgnsOwnRetailName()
+    {
+        // the English names, as VGN's own English software shows them; the widget shows them in every language
+        Assert.Equal("VGN Dragonfly 3 Turbo+", BatteryMonitor.VgnDevices[0x1A21].Name);
+        Assert.All(BatteryMonitor.VgnDevices.Values, mouse => Assert.False(string.IsNullOrWhiteSpace(mouse.Name)));
+    }
+
+    [Fact]
+    public void VgnEnabled_IsOffWithoutTheSetting()
+        => Assert.False(new BatteryMonitor(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance).VgnEnabled);
+
+    [Fact]
+    public void VgnStopped_StopsTheScanWhenTheSettingIsTurnedOff()
+    {
+        // a scan that does not watch the setting is never stopped
+        Assert.False(BatteryMonitor.VgnStopped(null));
+        Assert.False(BatteryMonitor.VgnStopped(() => true));
+        // turned off while the scan runs: no more requests
+        Assert.True(BatteryMonitor.VgnStopped(() => false));
+    }
+
     // ---------------------------------------------------------------- Logitech (HID++ 2.0)
 
     [Fact]
@@ -1220,6 +1406,56 @@ public class BatteryTests
     }
 
     [Fact]
+    public void QueryLogitechDevice_ReadsTheMeasuredVoltageOfAHeadset()
+    {
+        var device = new FakeLogitechDevice();
+        device.Has(0x1F20, 5); // the measured voltage is all this headset has
+        device.Has(0x0005, 3);
+        device.Answers[(5, 0x00)] = [0x0F, 0x13, 0x01]; // 3859 mV
+        device.Answers[(3, 0x00)] = [(byte)"G535 Wireless Gaming Headset".Length, 0, 0];
+        device.Answers[(3, 0x02)] = [0x08];
+        device.DeviceName = "G535 Wireless Gaming Headset";
+
+        Assert.Equal(new DeviceBattery("Logitech G535", 60, "headphones", false), BatteryMonitor.QueryLogitechDevice(0xFF, device.Call));
+
+        device.Answers[(5, 0x00)] = [0, 0, 0]; // switched off: the receiver answers without a voltage
+        Assert.Null(BatteryMonitor.QueryLogitechDevice(0xFF, device.Call));
+    }
+
+    [Fact]
+    public void ParseLogitechAdcMeasurement_ReadsTheVoltageAndTheState()
+    {
+        Assert.Equal((60, false), BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x01]));
+        Assert.Equal((60, true), BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x03]));
+        Assert.Equal((100, true), BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x07]));
+        Assert.Null(BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13, 0x0F]));
+        Assert.Null(BatteryMonitor.ParseLogitechAdcMeasurement([0x00, 0x00, 0x01]));
+        Assert.Null(BatteryMonitor.ParseLogitechAdcMeasurement([0x0F, 0x13]));
+    }
+
+    [Theory]
+    [InlineData(0xFF00, 0x0001, 7, 7, true)]
+    [InlineData(0xFF00, 0x0002, 20, 20, true)]
+    [InlineData(0xFF00, 0x0004, 32, 32, false)]
+    [InlineData(0xFF43, 0x0202, 20, 20, true)]
+    [InlineData(0xFF43, 0x0202, 0, 20, false)]
+    [InlineData(0x000C, 0x0001, 20, 20, true)]
+    [InlineData(0x000C, 0x0001, 0, 5, false)] // the media keys of a keyboard
+    [InlineData(0x000C, 0x0001, 2, 20, false)]
+    [InlineData(0x0001, 0x0006, 20, 20, false)]
+    public void IsLogitechHidppCollection_TakesOnlyTheOnesThatAnswer(int usagePage, int usage, int output, int input, bool expected)
+        => Assert.Equal(expected, BatteryMonitor.IsLogitechHidppCollection((ushort)usagePage, (ushort)usage, output, input));
+
+    [Fact]
+    public void LogitechIndices_AsksAHeadsetItselfAlsoThroughItsReceiver()
+    {
+        Assert.Equal([1, 2, 3, 4, 5, 6], BatteryMonitor.LogitechIndices(0xFF00, "USB Receiver"));
+        Assert.Equal([0xFF], BatteryMonitor.LogitechIndices(0xFF00, "G502 LIGHTSPEED"));
+        Assert.Equal([0xFF], BatteryMonitor.LogitechIndices(0xFF43, "G733 Receiver"));
+        Assert.Equal([0xFF], BatteryMonitor.LogitechIndices(0x000C, "USB Receiver"));
+    }
+
+    [Fact]
     public void ParseLogitechUnifiedBattery_KeepsAZeroPercentOfAStateOfChargeDevice()
     {
         // a state-of-charge device that really reports 0 % is empty, not low: no level-code fallback
@@ -1378,5 +1614,75 @@ public class BatteryTests
 
         // the merge keeps one reading per name: the devices have to be told apart before it
         Assert.Equal(2, merged.Count);
+    }
+
+    // what the widget lists after one scan, with nothing on Bluetooth
+    private static List<DeviceBattery> LogitechListed(List<DeviceBattery> fresh, Dictionary<string, (DeviceBattery Reading, long At)> seen, long now) =>
+        BatteryMonitor.AddKept(fresh, BatteryMonitor.LogitechKeepRecent(fresh, seen, now));
+
+    [Fact]
+    public void LogitechKeepRecent_KeepsTheLastReadingOfADeviceThatStoppedAnswering()
+    {
+        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
+        var mouse = new DeviceBattery("MX Master 3S", 55, "mouse", false);
+        var keyboard = new DeviceBattery("MX Keys S", 30, "keyboard", false);
+
+        Assert.Equal(2, LogitechListed([mouse, keyboard], seen, 0).Count);
+
+        // the keyboard went to sleep: it stays, with its last level
+        var next = LogitechListed([mouse with { Level = 54 }], seen, 20_000);
+        Assert.Equal(2, next.Count);
+        Assert.Equal(54, next.Single(d => d.Name == "MX Master 3S").Level);
+        Assert.Equal(30, next.Single(d => d.Name == "MX Keys S").Level);
+
+        // a scan that finds nothing does not empty the widget either
+        Assert.Equal(2, LogitechListed([], seen, 40_000).Count);
+    }
+
+    [Fact]
+    public void LogitechKeepRecent_ForgetsADeviceThatStaysSilentTooLong()
+    {
+        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
+        LogitechListed([new DeviceBattery("MX Keys S", 30, "keyboard", false)], seen, 0);
+
+        Assert.Single(LogitechListed([], seen, BatteryMonitor.LogitechKeepMs));
+        Assert.Empty(LogitechListed([], seen, BatteryMonitor.LogitechKeepMs + 1));
+        Assert.Empty(seen);
+    }
+
+    [Fact]
+    public void LogitechKeepRecent_DoesNotKeepTheNumberedTwinOfAnIdenticalDevice()
+    {
+        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
+        // while both answer, both are listed
+        Assert.Equal([("G502", 10), ("G502 (2)", 90)],
+            LogitechListed([new("G502", 10, "mouse", null), new("G502 (2)", 90, "mouse", null)], seen, 0).Select(d => (d.Name, (int)d.Level)));
+
+        // only the second one answers and is now named "G502": no stale "G502 (2)" next to it
+        var next = LogitechListed([new("G502", 89, "mouse", null)], seen, 20_000);
+
+        Assert.Equal(89, Assert.Single(next).Level);
+    }
+
+    [Fact]
+    public void AKeptLogitechReadingNeverReplacesACurrentBluetoothOne()
+    {
+        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
+        LogitechListed([new("MX Keys S", 80, "keyboard", false)], seen, 0);
+
+        // the keyboard went over to Bluetooth, which gives no charging state: its reading is the current one
+        var kept = BatteryMonitor.LogitechKeepRecent([], seen, 20_000);
+        Assert.Equal(80, Assert.Single(kept).Level);
+        Assert.Equal(70, Assert.Single(BatteryMonitor.AddKept([new("mx keys s", 70, "keyboard", null)], kept)).Level);
+    }
+
+    [Fact]
+    public void LogitechKeepRecent_DoesNotKeepADeviceThatHasNotSaidItsName()
+    {
+        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
+        Assert.Single(LogitechListed([new(BatteryMonitor.LogitechUnnamed, 60, "other", null)], seen, 0));
+
+        // the next scan has its name: one device, not two
+        Assert.Equal("MX Keys S", Assert.Single(LogitechListed([new("MX Keys S", 60, "keyboard", null)], seen, 20_000)).Name);
     }
 }

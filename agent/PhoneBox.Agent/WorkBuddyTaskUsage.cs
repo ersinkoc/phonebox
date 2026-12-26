@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -59,8 +60,10 @@ public static class WorkBuddyTaskUsage
     /// <summary>Read one task's usage. <paramref name="enabled"/> is the workbuddy.sessions
     /// switch: while it is off the projects tree is not even touched — the "off means forgotten"
     /// privacy promise shared with the history and usage endpoints.</summary>
-    public static WorkBuddyTaskUsageResult Read(string? sessionId, bool enabled, string? homeDir = null, string? day = null)
+    public static WorkBuddyTaskUsageResult Read(string? sessionId, bool enabled, string? homeDir = null, string? day = null,
+        WorkBuddyEdition? edition = null)
     {
+        edition ??= WorkBuddyEdition.Cn;
         var today = day ?? Day();
         if (!enabled) return WorkBuddyTaskUsageResult.Disabled;
         // A session id is used as a file name below; refusing anything that could name a
@@ -70,14 +73,14 @@ public static class WorkBuddyTaskUsage
         var home = homeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (home.Length == 0) return WorkBuddyTaskUsageResult.Unavailable;
 
-        var path = Find(home, sessionId!);
+        var path = Find(home, sessionId!, edition);
         if (path is null) return WorkBuddyTaskUsageResult.NotFound;
 
         FileInfo info;
         try
         {
             info = new FileInfo(path);
-            if (!info.Exists) { ForgetPath(home, sessionId!, path); return WorkBuddyTaskUsageResult.NotFound; }
+            if (!info.Exists) { ForgetPath(home, sessionId!, edition, path); return WorkBuddyTaskUsageResult.NotFound; }
             if (info.Length > MaxFileBytes) return WorkBuddyTaskUsageResult.Unavailable;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -86,7 +89,10 @@ public static class WorkBuddyTaskUsage
         }
 
         var stamp = info.LastWriteTimeUtc.Ticks + "." + info.Length + "." + today;
-        var key = home + "|" + sessionId + "|" + today;
+        // every cache here is keyed by the edition as well: a CN miss must not answer
+        // a Global lookup for the same id, or a Global chat's usage would be read
+        // out of the CN edition's transcript
+        var key = edition.Id + "|" + home + "|" + sessionId + "|" + today;
         lock (Gate)
         {
             if (Cache.TryGetValue(key, out var hit) && hit.Stamp == stamp) return hit.Value;
@@ -126,11 +132,12 @@ public static class WorkBuddyTaskUsage
             .Where(sub => (new DirectoryInfo(sub).Attributes & FileAttributes.ReparsePoint) == 0); // skip directory links that could cycle (#1696)
 
     /// <summary>The transcript of one session, or null when the projects tree holds no such file.
-    /// The index is keyed by home so a test's temporary tree cannot answer a lookup for the real one.</summary>
-    private static string? Find(string home, string sessionId)
+    /// The index is keyed by home and edition, so a test's temporary tree cannot answer a
+    /// lookup for the real one, and one edition's miss never answers the other's.</summary>
+    private static string? Find(string home, string sessionId, WorkBuddyEdition edition)
     {
-        var root = Path.Combine(home, ".workbuddy", "projects");
-        var key = home + "|" + sessionId;
+        var root = Path.Combine(home, edition.Folder, "projects");
+        var key = edition.Id + "|" + home + "|" + sessionId;
         // The miss, Clear, rebuild and final lookup are one critical section: no other reader
         // (nor Forget/ForgetPath) may observe an index that was emptied but not yet refilled.
         // Enumerating the tree inside the lock costs a little concurrency on a miss, but a miss
@@ -142,7 +149,7 @@ public static class WorkBuddyTaskUsage
             if (Index.TryGetValue(key, out var hit) && File.Exists(hit)) return hit;
             // no entry, or a stale one: rebuild the whole index once and try again
             Index.Clear();
-            if (Directory.Exists(root)) IndexTranscripts(root, home);
+            if (Directory.Exists(root)) IndexTranscripts(root, home, edition);
             // A folder that could not be listed costs only its own transcripts: files from every
             // readable folder were kept, so one unreadable folder cannot hide another's chat.
             if (Index.TryGetValue(key, out var found)) { Misses.Remove(key); return found; }
@@ -156,14 +163,14 @@ public static class WorkBuddyTaskUsage
     /// wrapped on its own so an IOException/UnauthorizedAccessException on one folder skips just that
     /// folder — the way SessionMonitor's DiscoverWorkBuddyTranscripts keeps other folders' chats —
     /// while everything already indexed stays. All writes are under Find's lock, never concurrent.</summary>
-    private static void IndexTranscripts(string dir, string home)
+    private static void IndexTranscripts(string dir, string home, WorkBuddyEdition edition)
     {
         try
         {
             foreach (var file in EnumerateFilesInDir(dir))
             {
                 var name = Path.GetFileNameWithoutExtension(file);
-                Index[home + "|" + name] = file;
+                Index[IndexKey(home, edition, name)] = file;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -171,20 +178,26 @@ public static class WorkBuddyTaskUsage
         try
         {
             foreach (var sub in EnumerateSubDirs(dir))
-                IndexTranscripts(sub, home);
+                IndexTranscripts(sub, home, edition);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    private static void ForgetPath(string home, string sessionId, string path)
+    private static void ForgetPath(string home, string sessionId, WorkBuddyEdition edition, string path)
     {
         lock (Gate)
         {
-            if (Index.TryGetValue(home + "|" + sessionId, out var indexed) && indexed == path)
-                Index.Remove(home + "|" + sessionId);
-            Misses.Remove(home + "|" + sessionId); // a hit clears the walk's memory too
+            var key = IndexKey(home, edition, sessionId);
+            if (Index.TryGetValue(key, out var indexed) && indexed == path)
+                Index.Remove(key);
+            Misses.Remove(key); // a hit clears the walk's memory too
         }
     }
+
+    /// <summary>The cache key for one edition's index: the edition namespaces it, so a
+    /// CN miss can never answer a Global lookup for the same id.</summary>
+    private static string IndexKey(string home, WorkBuddyEdition edition, string sessionId) =>
+        edition.Id + "|" + home + "|" + sessionId;
 
     /// <summary>Walk the transcript's lines. Each assistant turn can carry a rawUsage object —
     /// WorkBuddy writes the token counts there while the friendlier "usage" field is often null.
@@ -192,15 +205,25 @@ public static class WorkBuddyTaskUsage
     /// carries no usage is skipped, the way a partly written transcript is skipped elsewhere.</summary>
     internal static WorkBuddyTaskUsageResult Parse(string path, string today)
     {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return Parse(fs, today, MaxFileBytes);
+    }
+
+    /// <summary>Parse a transcript stream while enforcing <paramref name="maxBytes"/> on the bytes
+    /// actually read, so a file that grows past the cap after the initial size check (or holds one
+    /// huge line with no newline) stops immediately instead of stalling the API (#1696).</summary>
+    internal static WorkBuddyTaskUsageResult Parse(Stream stream, string today, long maxBytes)
+    {
         var month = today.Length >= 7 ? today[..7] : today;
         var todayAcc = new Acc();
         var monthAcc = new Acc();
         var allAcc = new Acc();
         var byModel = new Dictionary<string, Acc>(StringComparer.Ordinal);
 
-        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        using (var reader = new StreamReader(fs))
+        try
         {
+            using var bounded = new BoundedReadStream(stream, maxBytes);
+            using var reader = new StreamReader(bounded, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
             string? line;
             while ((line = reader.ReadLine()) is not null)
             {
@@ -237,6 +260,10 @@ public static class WorkBuddyTaskUsage
                 }
             }
         }
+        catch (TranscriptTooLargeException)
+        {
+            return WorkBuddyTaskUsageResult.Unavailable;
+        }
 
         // A transcript with no billable turn is still a task we found — it answers with three
         // zero periods and no models, not "unavailable" (that word is for a file we could not read).
@@ -266,6 +293,41 @@ public static class WorkBuddyTaskUsage
             return dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
         catch (ArgumentOutOfRangeException) { return today; }
+    }
+
+    private sealed class TranscriptTooLargeException : Exception;
+
+    /// <summary>Counts bytes read from the underlying stream and aborts as soon as the read exceeds
+    /// <paramref name="maxBytes"/>. Reads at most one byte past the cap to distinguish exact-cap EOF
+    /// from an oversized stream without buffering unbounded input.</summary>
+    private sealed class BoundedReadStream(Stream inner, long maxBytes) : Stream
+    {
+        private long _read;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => _read; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (buffer.Length == 0) return 0;
+            var remaining = maxBytes - _read;
+            if (remaining < 0) throw new TranscriptTooLargeException();
+            var allowed = remaining >= int.MaxValue ? buffer.Length : (int)Math.Min(buffer.Length, remaining + 1);
+            var n = inner.Read(buffer[..allowed]);
+            _read += n;
+            if (_read > maxBytes) throw new TranscriptTooLargeException();
+            return n;
+        }
     }
 
     private sealed class Acc

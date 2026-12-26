@@ -33,7 +33,7 @@ probably several features.
 | Template | A ready page made of existing widgets. | `templates.json`; `tools/check-release.py` fails when the README count or the demo's `PAGES` list in `tools/pages/demo.js` disagree. |
 | Plugin | A folder that adds widgets to the catalog; declarative, reads only declared state and push keys, runs nothing on the computer. | `PluginStore.cs`, `PluginManifest.cs`, `PluginCatalog.cs`, `PluginApi.cs`; design in `docs/PLUGINS-DESIGN.md`. |
 | Escape hatches | A widget the user programs: Custom HTML (`html`), Command (`command`), Pushed value (`push`). | `widgets.json`, `widgets/pc.js` (`HTML_KINDS`). |
-| Strings | `t()` for interface keys, `tc()` for catalog and editor captions, `tp()` for panel labels. New strings go in a new `locale-zz-<name>.js`, listed in both `index.html` and `settings.html`, in all 25 languages. | `android/app/src/main/assets/www/`, `docs/DEVELOPMENT.md` (Translations), `tools/ui-tests/i18n*.spec.js`. |
+| Strings | `t()` for interface keys, `tc()` for catalog and editor captions, `tp()` for panel labels. New strings go in a new `locale-zz-<name>.js` in all 25 languages, added to the list `TEXTS` in `index.html` and as a script tag in `settings.html`. | `android/app/src/main/assets/www/`, `docs/DEVELOPMENT.md` (Translations), `tools/ui-tests/i18n*.spec.js`. |
 | Privacy and docs | Every new outbound connection has a row; user-visible behaviour has a line in the guide. | `PRIVACY.md` ("Connections made only when you use a feature"), `docs/GUIDE.md`, `docs/ROADMAP.md`. |
 
 Two facts that shape most decisions:
@@ -175,7 +175,7 @@ proposes targets; it does not consolidate anything.
 
 - **Home:** the **Metric tile** (`stat`, with `gauge` and `chart` on the same metric ids), fed by `SystemMonitor.cs`,
   `Gpus.cs` (nvidia-smi, LibreHardwareMonitor, the OS), `NvidiaDemand.cs`, `Unix/UnixSystem.cs`, `Unix/AppleSmc.cs`.
-  Device batteries: `BatteryMonitor*.cs` (Corsair, Razer, Sonix) behind `batteries`.
+  Device batteries: `BatteryMonitor*.cs` (Corsair, Razer, Sonix, Vgn) behind `batteries`.
 - **Fragmented:** `stat` offers 13 metrics and `chart` 13 series with different ids (`net` against `down`/`up`);
   `gauge` is `stat` as a ring; `meters`, `gpu` and `topprocs` overlap with them. Battery: `battery` (phone),
   `chargecare` (phone, with a band), `batteries` (devices), in two categories (Personal and Computer), with a Device

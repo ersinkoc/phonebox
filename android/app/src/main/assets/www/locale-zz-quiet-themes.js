@@ -32,7 +32,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
           "s.display.font.mono": "Monospace"
     } },
   "fr": { "strings": {
-          "s.display.theme.umber": "Ombre",
+          "s.display.theme.umber": "Terre d'ombre",
           "s.display.theme.slate": "Ardoise",
           "s.display.theme.paper": "Papier",
           "s.display.font": "Police",
@@ -42,7 +42,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
           "s.display.font.mono": "Chasse fixe"
     } },
   "es": { "strings": {
-          "s.display.theme.umber": "Umber",
+          "s.display.theme.umber": "Sombra",
           "s.display.theme.slate": "Pizarra",
           "s.display.theme.paper": "Papel",
           "s.display.font": "Tipografía",

@@ -35,3 +35,75 @@ test('typing an own-state command drops them too, and another command keeps them
   await cmd.fill('builtin:phone-mic');
   expect(await leftovers(page)).toEqual([]);
 });
+
+test('leaving an own-state command brings the on / off controls back at once, typed or picked, and keeps the caret', async ({ page }) => {
+  await editor(page);
+  const toggle = page.locator('#editor label.check input[type="checkbox"]').first();
+  const presets = page.locator('#editor select:has(option[value="builtin:screens"])');
+  await presets.selectOption('builtin:phone-mic');
+  await expect(toggle).toBeDisabled();
+  await presets.selectOption('builtin:lock');
+  await expect(toggle).toBeEnabled();
+  await expect(page.locator('#keyCmd')).toBeFocused();
+
+  const cmd = page.locator('#keyCmd');
+  await cmd.fill('');
+  await cmd.pressSequentially('builtin:mute');
+  await expect(toggle).toBeDisabled();
+  await expect(cmd).toBeFocused();
+  await cmd.press('x');
+  await expect(toggle).toBeEnabled();
+  await expect(page.locator('#keyCmd')).toHaveValue('builtin:mutex');
+  await expect(page.locator('#keyCmd')).toBeFocused();
+});
+
+test('moving within the own-state set redraws the switch label, and other keys still open their editor', async ({ page }) => {
+  await editor(page);
+  const label = page.locator('#editor label.check').first();
+  const presets = page.locator('#editor select:has(option[value="builtin:screens"])');
+  await presets.selectOption('builtin:mute');
+  await expect(label).toContainText('muted');
+  await presets.selectOption('builtin:screens');
+  await expect(label).not.toContainText('muted');
+  await expect(page.locator('#editor label.check input[type="checkbox"]').first()).toBeDisabled();
+  await expect(page.locator('#keyCmd')).toHaveValue('builtin:screens');
+});
+
+test('the command field stays the same field into and out of the own-state set, so undo still works', async ({ page }) => {
+  await editor(page);
+  const cmd = page.locator('#keyCmd');
+  const toggle = page.locator('#editor label.check input[type="checkbox"]').first();
+  await page.evaluate(() => { window.cmdField = document.getElementById('keyCmd'); });
+  const same = () => page.evaluate(() => document.getElementById('keyCmd') === window.cmdField);
+
+  await cmd.fill('');
+  await cmd.pressSequentially('builtin:mute');
+  await expect(toggle).toBeDisabled();
+  expect(await same()).toBe(true);
+  await cmd.press('x');
+  await expect(toggle).toBeEnabled();
+  await expect(page.locator('#editor input[placeholder="e.g. teams-muted"]')).toBeVisible();
+  expect(await same()).toBe(true);
+
+  // a redraw would have put a new field there, with nothing to undo
+  await cmd.press('ControlOrMeta+z');
+  await expect(cmd).not.toHaveValue('builtin:mutex');
+  expect(await same()).toBe(true);
+});
+
+test('a command of another kind pasted over an own-state one opens that kind\'s editor', async ({ page }) => {
+  await editor(page);
+  await page.locator('#editor select:has(option[value="builtin:screens"])').selectOption('builtin:mute');
+  await page.locator('#keyCmd').fill('builtin:cycle');
+  expect(await page.evaluate(() => cfg.shortcuts[0].cmd)).toBe('builtin:cycle');
+  await expect(page.locator('#editor select:has(option[value="cycle"])')).toHaveValue('cycle');
+  await expect(page.locator('#keyCmd')).toHaveCount(0);
+});
+
+test('a cycle command pasted over an on / off key clears the switch, as picking the kind does', async ({ page }) => {
+  await editor(page);
+  await page.locator('#keyCmd').fill('builtin:cycle');
+  await expect(page.locator('#editor select:has(option[value="cycle"])')).toHaveValue('cycle');
+  expect(await page.evaluate(() => cfg.shortcuts[0].toggle)).toBe(false);
+  await expect(page.locator('#editor input[placeholder="e.g. teams-muted"]')).toHaveCount(0);
+});
