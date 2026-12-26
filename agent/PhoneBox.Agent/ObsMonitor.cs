@@ -162,7 +162,7 @@ public sealed partial class ObsMonitor(ConfigStore config, ILogger<ObsMonitor> l
     /// <summary>The OBS widget's buttons: record, pause, stream, scene, mic.</summary>
     public async Task<string?> ActAsync(string action, string? scene)
     {
-        if (!config.Get().Widgets(enabledPagesOnly: true).Any(w => (w.Type == "obs" || w.Type.StartsWith("obs-")) && w.Bool("control") == true))
+        if (!DeckControlAllowed())
             return "controlling OBS is turned off in the widget's settings";
         try
         {

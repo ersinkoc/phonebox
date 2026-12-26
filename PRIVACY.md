@@ -823,7 +823,8 @@ Last updated: 2026-12-26 (PhoneBox 0.13.1).
   shared memory (read only, for the CPU temperature and power while LibreHardwareMonitor isn't running; PhoneBox has no
   switch of its own for it: it stops while Afterburner isn't running or LibreHardwareMonitor answers), a running Antigravity language server
   (loopback, over HTTP or HTTPS), the Docker / Podman socket, OBS WebSocket and the Discord desktop app's local connection (a named pipe
-  or socket on this computer) are local connections.
+  or socket on this computer) are local connections. A Custom HTML widget gets OBS's scenes, sources and audio inputs only with its
+  **Receive OBS state** option on (off by default); your own HTML can send on what it receives, so use only HTML you trust.
 
 [`scripts/uninstall.ps1 -Purge`](scripts/uninstall.ps1) and [`scripts/uninstall.sh --purge`](scripts/uninstall.sh)
 remove the agent together with its settings, pushed data and log (without the switch, settings are kept). Uninstalling
