@@ -3902,7 +3902,75 @@ function addWidget(d, cell = null) {
   if (count) count.textContent = p.widgets.length;
 }
 
+// A device field first draws saved ids, then replaces them with the live list.
+const deviceListReady = new WeakMap();
+let pendingDeviceFocus = null;
+// A click on a heading or other non-focusable area never fires focusin.
+function cancelPendingDeviceFocus() { pendingDeviceFocus = null; }
+document.addEventListener('focusin', cancelPendingDeviceFocus, true);
+document.addEventListener('pointerdown', cancelPendingDeviceFocus, true);
+
+function inspectorFieldKey(el) {
+  return el.closest('[data-inspector-field]')?.dataset.inspectorField ?? el.getAttribute('aria-controls');
+}
+
+// An OS-specific option can appear or disappear ahead of the focused control. Never guess by position.
+function inspectorFocusTarget(box, active) {
+  const device = (el) => el.closest('[data-inspector-device]')?.dataset.inspectorDevice;
+  const key = inspectorFieldKey(active), deviceId = device(active);
+  const { localName, type, value, selectionStart, selectionEnd, selectionDirection } = active;
+  const find = () => {
+    const matches = [...box.querySelectorAll(localName)].filter(el =>
+      inspectorFieldKey(el) === key && el.type === type && device(el) === deviceId && !el.closest('[hidden]') &&
+      (type !== 'checkbox' || el.value === value));
+    return matches.length === 1 ? matches[0] : null;
+  };
+  if (find() !== active) return null;
+  const restore = () => {
+    if (document.activeElement !== document.body) return;
+    const next = find();
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    if (selectionStart != null) next.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+  };
+  return { key, deviceId, restore };
+}
+
+function refreshInspectorForInfo() {
+  const box = $('inspector'), active = document.activeElement;
+  if (!box) return;
+  const widget = curPage()?.widgets[selWidget];
+  const pending = pendingDeviceFocus;
+  const target = box.contains(active) ? inspectorFocusTarget(box, active)
+    : active === document.body && pending?.list.isConnected && pending.widget === widget ? pending.target : null;
+
+  // Search filters belong to the editor, not the saved settings. Keep them even when focus is elsewhere.
+  const searches = () => [...box.querySelectorAll('input[type="search"]')];
+  const filters = new Map(searches().map(el => [inspectorFieldKey(el), el.value]));
+  if (box.contains(active)) active.blur(); // commit pending edits, including the widget's position and size
+  renderInspector();
+  for (const el of searches()) {
+    const query = filters.get(inspectorFieldKey(el));
+    if (query == null || query === el.value) continue;
+    el.value = query;
+    el.dispatchEvent(new Event('input'));
+  }
+  if (!target || document.activeElement !== document.body) return;
+  if (target.deviceId == null) { target.restore(); return; }
+  const list = box.querySelector(`[data-inspector-field="${CSS.escape(target.key)}"]`);
+  const ready = deviceListReady.get(list);
+  if (!ready) return;
+  const request = { list, widget, target };
+  pendingDeviceFocus = request;
+  ready.then(() => {
+    if (pendingDeviceFocus !== request) return;
+    pendingDeviceFocus = null;
+    if (list.isConnected) target.restore();
+  });
+}
+
 function renderInspector() {
+  pendingDeviceFocus = null;
   const box = $('inspector'), p = curPage();
   if (!box) return;
   const w = p?.widgets[selWidget];
@@ -3914,7 +3982,7 @@ function renderInspector() {
   const shownPlan = autoPlan();
   const at = shownPlan ? shownPlan.get(w) : place(w);
   const num = (key, label, min, max) => h('div', { class: 'field', style: { flex: '1' } }, h('label', {}, label),
-    h('input', { type: 'number', min, max, value: at ? at[key] : '', disabled: !at, onchange: (e) => {
+    h('input', { type: 'number', 'data-inspector-field': 'place:' + key, min, max, value: at ? at[key] : '', disabled: !at, onchange: (e) => {
       const start = autoPlan();
       const cur = start ? start.get(w) : place(w);
       if (!cur) return;
@@ -4001,7 +4069,7 @@ function anyWidgetUsesCpuPower() {
   return false;
 }
 function raplCopyButton(cmd) {
-  const btn = h('button', { type: 'button', class: 'btn sm', onclick: async () => {
+  const btn = h('button', { type: 'button', class: 'btn sm', 'data-inspector-field': 'rapl:copy', onclick: async () => {
     try {
       await navigator.clipboard.writeText(cmd);
       btn.textContent = t('s.rapl.copied');
@@ -4384,6 +4452,11 @@ function nasServerType(w) {
   return ['unraid', 'synology'].includes(s?.type) ? s.type : 'truenas';
 }
 function optionField(w, o, onValChange, stack) {
+  const field = buildOptionField(w, o, onValChange, stack);
+  field.dataset.inspectorField = stack ? 'card:' + o.key : 'option:' + o.key;
+  return field;
+}
+function buildOptionField(w, o, onValChange, stack) {
   if (o.type === 'stack-widgets' || (w.type === 'stack' && o.key === 'widgets')) {
     return renderStackWidgetsOption(w, o);
   }
@@ -4740,7 +4813,7 @@ function optionField(w, o, onValChange, stack) {
         const live = new Set((items || []).map((item) => item.id));
         devices = items;
         const icons = outputs ? outputIconMap(w) : new Map();
-        const row = (id, text) => outputs ? outputDeviceRow(check(id, text), text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
+        const deviceRow = (id, text) => outputs ? outputDeviceRow(check(id, text), text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
           if (!list.isConnected) return finishDetachedOutputUpload(page, w, stack, id, previous, next);
           const updated = outputIconMap(w);
           if (replaced && updated.get(id) !== previous) return;
@@ -4748,6 +4821,11 @@ function optionField(w, o, onValChange, stack) {
           set('outputIcons', updated.size ? Object.fromEntries(updated) : undefined);
           if (replaced) render(devices); // Refresh replaced the rows while the file was in flight
         }) : check(id, text);
+        const row = (id, text) => {
+          const el = deviceRow(id, text);
+          el.dataset.inspectorDevice = id;
+          return el;
+        };
         // An unplugged output may have an icon without being checked. Keep it editable without filtering the list.
         const known = new Set([...cur(), ...icons.keys()]);
         list.replaceChildren(...(items || []).map((item) => row(item.id, item.name || item.id)),
@@ -4766,8 +4844,9 @@ function optionField(w, o, onValChange, stack) {
         } catch (_) { }
       };
       render(null);
-      load();
-      return field(h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } }, list, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+      const editor = field(h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } }, list, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+      deviceListReady.set(editor, load());
+      return editor;
     }
     case 'number':
       return field(h('input', { type: 'number', min: o.min, max: o.max, step: o.step, value: v ?? '', style: { maxWidth: '140px' }, onchange: (e) => set(o.key, e.target.value === '' ? o.default : Number(e.target.value)) }));
@@ -10329,10 +10408,7 @@ async function loadInfo() {
     raplStatus = i.sensors?.rapl ?? null;
     raplRuleExists = i.sensors?.raplRule === true;
     if ((osName !== osBefore || raplStatus !== raplBefore || raplRuleExists !== raplRuleBefore) && selWidget >= 0) {
-      // Commit an uncommitted inspector edit before the inspector is rebuilt.
-      const f = document.activeElement;
-      if (f && $('inspector')?.contains(f)) f.blur();
-      renderInspector(); // widget options such as silenceSpeakers and Linux RAPL hint are per system
+      refreshInspectorForInfo();
     }
     if (osName !== osBefore) {
       if (cfg?.pages) renderRules(); // some conditions are per system
