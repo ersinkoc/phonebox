@@ -88,7 +88,11 @@ export function startBrowserPanel({ api, headers, t }) {
   const check = () => {
     if (document.getElementById('browserPair') || document.hidden) return;
     fetch(api + '/browser/session', { cache: 'no-store', credentials: 'same-origin', headers })
-      .then((r) => { if (r.status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t); })
+      .then((r) => {
+        if (r.status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t);
+        // a view-only browser: main.js says so when the agent refuses one of its taps
+        else if (r.ok) r.json().then((j) => { window.__pbViewOnly = !!(j && j.viewOnly === true); }).catch(() => {});
+      })
       .catch(() => { /* not reachable: the panel says "PC not connected" itself */ });
   };
   check();

@@ -8,12 +8,12 @@ const path = require('path');
 const WWW = path.resolve(__dirname, '..', '..', 'android', 'app', 'src', 'main', 'assets', 'www');
 const rawIndex = fs.readFileSync(path.join(WWW, 'index.html'), 'utf-8');
 
-const config = (widgets) => ({ night: { enabled: false }, shortcuts: [],
+const config = (widgets) => ({ night: { enabled: false }, shortcuts: [{ id: 'calc', label: 'Calculator', cmd: 'calc.exe', icon: '🧮' }],
   pages: [{ id: 'test', title: 'Test', enabled: true, widgets }] });
 
 /** Opens /panel/ as a browser on another device would: the panel's own page, the agent's answers from `api`. */
-async function open(page, { session = 200, widgets = [], wakeLock = true } = {}) {
-  const calls = { wake: 0, claims: [] };
+async function open(page, { session = 200, widgets = [], wakeLock = true, viewOnly = false } = {}) {
+  const calls = { wake: 0, claims: [], runs: 0 };
   await page.exposeFunction('__pbWakeRequested', () => { calls.wake++; });
   await page.addInitScript((stub) => {
     if (!stub) return;
@@ -25,7 +25,9 @@ async function open(page, { session = 200, widgets = [], wakeLock = true } = {})
   await page.route('**/agent/api/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname.replace(/^\/agent\/api/, '');
-    if (p === '/browser/session') return route.fulfill({ status: session, contentType: 'application/json', body: session === 200 ? '{"ok":true}' : '' });
+    if (p === '/browser/session') return route.fulfill({ status: session, contentType: 'application/json', body: session === 200 ? JSON.stringify({ ok: true, viewOnly }) : '' });
+    // a view-only browser is refused every write, the way the agent's gate does it
+    if (p.startsWith('/run/')) { calls.runs++; return route.fulfill({ status: viewOnly ? 403 : 200, contentType: 'application/json', body: viewOnly ? '' : '{"ok":true}' }); }
     if (p === '/pair/browser') {
       calls.claims.push(route.request().postDataJSON());
       session = 200;
@@ -94,4 +96,23 @@ test('a web page on the panel\'s own address is not framed in a browser panel', 
   await expect(page.locator('.w-html .empty')).toHaveText('This web page is on the panel\'s own address, so the browser panel does not show it');
   await expect(page.locator(`.w-html iframe[src="${own}"]`)).toHaveCount(0);
   await expect(page.locator('.w-html iframe[src="https://example.com/dashboard"]')).toHaveCount(1);
+});
+
+const shortcutsWidget = { id: 'keys', type: 'shortcuts', x: 0, y: 0, w: 6, h: 6, options: {} };
+
+test('a view-only browser says so when a tap is refused', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 4000 });
+});
+
+test('a full-control browser is not told it is view only', async ({ page }) => {
+  const calls = await open(page, { viewOnly: false, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(false);
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(500);
+  await expect(page.locator('#toast')).not.toContainText('view only');
 });
