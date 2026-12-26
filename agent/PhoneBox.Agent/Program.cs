@@ -378,6 +378,7 @@ app.MapPost("/api/controls/plex/action/{action}", async (string action, string? 
 // settings page only (not in Lan.AllowedOverLan, not gated): Check connection and the playlist picker
 app.MapGet("/api/controls/plex/check", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Check(ct)));
 app.MapGet("/api/controls/plex/playlists", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Playlists(ct)));
+app.MapGet("/api/controls/streamerbot/actions", async (string? port, ControlDeck deck, CancellationToken ct) => Results.Json(await deck.StreamerBot.List(port, ct)));
 app.MapGet("/api/controls/spotify/connect", (SpotifyControl spotify) =>
 { try { return Results.Json(new { url = spotify.Begin(), redirectUri = spotify.RedirectUri }); } catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); } });
 app.MapPost("/api/controls/spotify/disconnect", async (SpotifyControl spotify, CancellationToken ct) => { await spotify.Disconnect(ct); return Results.Ok(); });

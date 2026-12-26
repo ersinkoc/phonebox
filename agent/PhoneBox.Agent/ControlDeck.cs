@@ -66,6 +66,7 @@ public sealed partial class ControlDeck : BackgroundService
     private readonly PushStore? _push;
     private readonly AudioControl? _master;
     private readonly IVirtualCamera? _camera;
+    internal StreamerBot StreamerBot { get; init; } = new();
     private Task _silenceRecovery = Task.CompletedTask;
     public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PlexControl plex, PushStore push, ObsMonitor obs)
         : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify, plex: plex, camera: obs) { }
@@ -768,6 +769,7 @@ public sealed partial class ControlDeck : BackgroundService
                     if (res.Ok) StopAllRadios(clearLast: true);
                     return res;
                 }, ct);
+            case StreamerBot.Kind: return await StreamerBot.Run(action, ct);
             case "audio-route": return await RouteAudio(action.Target, action.Device, ct, action.Id);
             case "mixer": case "mixer-mute": return MixerAction(action, value);
             default:
@@ -985,6 +987,7 @@ public sealed partial class ControlDeck : BackgroundService
         _silenceSink.Dispose();
         _native.Dispose();
         _logos.Dispose();
+        StreamerBot.Dispose();
     }
     private async Task Tick(CancellationToken ct)
     {
