@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.2 — 2026-12-27
 
 New widget: **Lights** (Web & data).
 
@@ -12,10 +12,14 @@ New widget: **Lights** (Web & data).
 - **An own icon for Codex** ([#2522](https://github.com/ersinkoc/phonebox/issues/2522), [#2548](https://github.com/ersinkoc/phonebox/pull/2548), thanks @metergames) in the sessions, the quotas and the approval prompts, in place of a double circle.
 - **Logitech headsets on the Device batteries widget** ([#2547](https://github.com/ersinkoc/phonebox/issues/2547), [#2550](https://github.com/ersinkoc/phonebox/pull/2550), thanks @henrik813): the G535 and others that report only a voltage, with the "Read Logitech device batteries" switch. Not yet tried on a real headset.
 - **Device batteries on Linux: Bluetooth mice such as the MX Master 2S** ([#1803](https://github.com/ersinkoc/phonebox/issues/1803), [#2552](https://github.com/ersinkoc/phonebox/pull/2552), thanks @TimoTielens): when UPower knows only "normal" or "low", the percentage comes from BlueZ. Not yet tried on a real mouse.
+- **Importing pages: update before you import a file from someone else** ([#2580](https://github.com/ersinkoc/phonebox/pull/2580)). Names in the file now count only as PhoneBox writes them, so the question about code in it covers everything the file brings.
 - **Importing pages** ([#2553](https://github.com/ersinkoc/phonebox/pull/2553)): Custom HTML inside a Smart Stack is now listed in the question about code in the file.
 - **Settings: a save is no longer refused after a notification sound key** ([#2570](https://github.com/ersinkoc/phonebox/issues/2570), [#2572](https://github.com/ersinkoc/phonebox/pull/2572), thanks @Arianshabaani): switching the notification sound or the phone mic with a key while Settings was open cost the open page its edits.
 - **Settings: typing in a widget's options is no longer interrupted** ([#2546](https://github.com/ersinkoc/phonebox/pull/2546), thanks @metergames): when the page learns something new about the computer, the focus, the cursor and the selected text stay.
 - **Device batteries no longer stays on "Loading"** ([#2545](https://github.com/ersinkoc/phonebox/pull/2545), thanks @metergames) when no device reports a battery.
+- **Wi-Fi debugging: a phone that doesn't answer for a moment keeps its address** ([#2581](https://github.com/ersinkoc/phonebox/pull/2581)); it was taken for another device.
+- **OpenCode: a long compaction still shows as working** ([#2581](https://github.com/ersinkoc/phonebox/pull/2581)).
+- **Stricter checks** ([#2581](https://github.com/ersinkoc/phonebox/pull/2581)) of file names, session ids, USB serials and unexpected answers from Spotify, Unraid, Gitea and OBS. A permission request that a newer one replaced no longer closes the newer card.
 
 ## 0.13.1 — 2026-12-26
 
