@@ -1306,8 +1306,8 @@ app.MapGet("/api/jira", (string? widget, HttpRequest req, JiraMonitor jira, Http
     return jira.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } board ? Results.Json(board) : Results.NotFound();
 });
 // Opens one of those issues in this computer's browser by its key (only with the asking widget's own option on)
-app.MapPost("/api/jira/open", (string? widget, string? key, HttpRequest req, JiraMonitor jira) =>
-    jira.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
+app.MapPost("/api/jira/open", (string? widget, string? key, string? list, HttpRequest req, JiraMonitor jira) =>
+    jira.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
 {

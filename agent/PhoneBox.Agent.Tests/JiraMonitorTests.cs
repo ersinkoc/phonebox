@@ -59,6 +59,8 @@ public sealed class JiraMonitorTests : IDisposable
 
     private static JiraSnapshot Shown(JiraMonitor monitor) => monitor.Board(null, "p/t")!.Snapshot;
 
+    private static bool Open(JiraMonitor monitor, string widget, string? key) => monitor.Open(null, widget, key, monitor.Board(null, widget)?.List);
+
     // ---------------------------------------------------------------- when and where it asks
 
     [Fact]
@@ -215,7 +217,7 @@ public sealed class JiraMonitorTests : IDisposable
         Save(store, Json(scoped: false, open: true) + " ");
         Assert.Equal("refused", Shown(monitor).ErrorKind); // on again, before the monitor's next turn
         Assert.Empty(Shown(monitor).Issues);
-        Assert.False(monitor.Open(null, "p/t", "AB-1"));
+        Assert.False(Open(monitor, "p/t", "AB-1"));
         Assert.Empty(opened);
     }
 
@@ -292,7 +294,7 @@ public sealed class JiraMonitorTests : IDisposable
     {
         var (_, monitor, opened) = Start(Json(open: true));
         await Tick(monitor);
-        Assert.True(monitor.Open(null, "p/t", "AB-1"));
+        Assert.True(Open(monitor, "p/t", "AB-1"));
         Assert.Single(opened);
         _jira.Status = HttpStatusCode.Unauthorized;
         _time.Now += JiraMonitor.PollEvery;
@@ -308,14 +310,31 @@ public sealed class JiraMonitorTests : IDisposable
     public async Task AnIssueOpensOnlyFromTheListAndOnlyForAWidgetThatAllowsIt()
     {
         var (_, monitor, opened) = Start(Json(open: true));
-        Assert.False(monitor.Open(null, "p/t", "AB-1")); // nothing read yet
+        Assert.False(Open(monitor, "p/t", "AB-1")); // nothing read yet
         await Tick(monitor);
-        Assert.False(monitor.Open(null, "p/other", "AB-1")); // another widget's option does not count
-        Assert.False(monitor.Open(null, "p/t", "AB-2"));
-        Assert.False(monitor.Open(null, "p/t", null));
+        Assert.False(Open(monitor, "p/other", "AB-1")); // another widget's option does not count
+        Assert.False(Open(monitor, "p/t", "AB-2"));
+        Assert.False(Open(monitor, "p/t", null));
         Assert.Empty(opened);
-        Assert.True(monitor.Open(null, "p/t", "AB-1"));
+        Assert.True(Open(monitor, "p/t", "AB-1"));
         Assert.Equal(new Uri(Site + "/browse/AB-1"), Assert.Single(opened));
+    }
+
+    [Fact]
+    public async Task ATapOnTheListOfAnotherSiteOpensNothing()
+    {
+        var (store, monitor, opened) = Start(Json(open: true));
+        await Tick(monitor);
+        var old = monitor.Board(null, "p/t")!.List;
+        Save(store, Json(site: "https://other.atlassian.net", open: true));
+        Assert.False(monitor.Open(null, "p/t", "AB-1", old)); // the new site is saved, its list not read yet
+        await Tick(monitor);
+        Assert.Single(Shown(monitor).Issues); // the new site has an issue with the same key
+        Assert.False(monitor.Open(null, "p/t", "AB-1", old));
+        Assert.False(monitor.Open(null, "p/t", "AB-1", null));
+        Assert.Empty(opened);
+        Assert.True(Open(monitor, "p/t", "AB-1"));
+        Assert.Equal(new Uri("https://other.atlassian.net/browse/AB-1"), Assert.Single(opened));
     }
 
     [Fact]
@@ -324,7 +343,7 @@ public sealed class JiraMonitorTests : IDisposable
         var (_, monitor, opened) = Start(Json());
         await Tick(monitor);
         Assert.False(monitor.Board(null, "p/t")!.CanOpen);
-        Assert.False(monitor.Open(null, "p/t", "AB-1"));
+        Assert.False(Open(monitor, "p/t", "AB-1"));
         Assert.Empty(opened);
         Assert.Null(monitor.Board(null, "p/nothing"));
         Assert.Null(monitor.Board(null, null));

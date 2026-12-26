@@ -42,7 +42,8 @@ empty.
 ## Open an issue on the PC
 
 **Open issues on the PC** (off by default) is an option of each widget: a tap opens the issue in the computer's browser. The
-phone sends only the issue's key; the agent opens it only if that widget's option is on and the issue is in its own list.
+phone sends only the issue's key and a random id of the list it is on; the agent opens it only if that widget's option is on, the
+list is still the current one and the issue is in it. After a change of the site, a tap on the old list opens nothing.
 
 ## Turning it off
 

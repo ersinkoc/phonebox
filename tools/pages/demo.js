@@ -1493,7 +1493,7 @@
         return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
       };
       const issue = (key, summary, status, priority, due = null) => ({ key, summary, status, priority, due });
-      return json({ enabled: c.jira?.enabled !== false, canOpen, snapshot: { connected: true, errorKind: null, updated: now() - 60000, issues: [
+      return json({ enabled: c.jira?.enabled !== false, canOpen, list: 'demo', snapshot: { connected: true, errorKind: null, updated: now() - 60000, issues: [
         issue('SHOP-118', 'Checkout keeps an expired voucher', 'In Progress', 'High', day(-1)),
         issue('SHOP-124', 'Write the release notes', 'To Do', 'Medium', day(0)),
         issue('APP-37', 'Dark theme for the order list', 'In Review', 'Medium', day(6)),

@@ -40,7 +40,7 @@ test('a tap sends the key only, with the option on', async ({ page }) => {
   const box = await show(page, config({ openIssue: true }));
   await box.getByRole('button', { name: /Write the release notes/ }).click();
   await expect(page.locator('#toast')).toContainText('Opening on the PC');
-  expect((await page.evaluate(() => window.jiraCalls)).filter((c) => c.startsWith('POST'))).toEqual(['POST /jira/open?widget=one%2Ftb&key=SHOP-124']);
+  expect((await page.evaluate(() => window.jiraCalls)).filter((c) => c.startsWith('POST'))).toEqual(['POST /jira/open?widget=one%2Ftb&key=SHOP-124&list=demo']);
 });
 
 test("Trello's own option does not make issues open", async ({ page }) => {

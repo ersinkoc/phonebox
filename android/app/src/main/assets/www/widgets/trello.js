@@ -93,9 +93,13 @@ W.trello = {
       if (busy) return;
       busy = true;
       if (jira) {
-        // only the key goes back: the agent makes the address itself, for an issue of its own list
-        try { await api('/jira/open' + mine + '&key=' + encodeURIComponent(card.id), 'POST', 8000); toast(t('w.trello.opening'), 'ok'); }
-        catch (e) { toast(t(e.status ? 'w.jira.openFailed' : 'panel.pcNoAnswer'), 'err'); }
+        // only the key and the list it is on go back: the agent makes the address itself, for an issue of its own list
+        const list = data?.list || '';
+        try { await api('/jira/open' + mine + '&key=' + encodeURIComponent(card.id) + '&list=' + encodeURIComponent(list), 'POST', 8000); toast(t('w.trello.opening'), 'ok'); }
+        catch (e) {
+          toast(t(e.status ? 'w.jira.openFailed' : 'panel.pcNoAnswer'), 'err');
+          if (e.status) { await load(); render(); } // the list may be another site's by now
+        }
         finally { busy = false; }
         return;
       }

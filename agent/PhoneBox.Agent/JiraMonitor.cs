@@ -20,8 +20,8 @@ public sealed record JiraIssue(string Key, string Summary, string? Status, strin
 /// </summary>
 public sealed record JiraSnapshot(bool Connected, string? ErrorKind, long? Updated, IReadOnlyList<JiraIssue> Issues);
 
-/// <summary>What one Task board gets; canOpen is that widget's own option.</summary>
-public sealed record JiraBoard(bool Enabled, bool CanOpen, JiraSnapshot Snapshot);
+/// <summary>What one Task board gets; canOpen is that widget's own option. List: which account's issues these are, a random id that a tap sends back.</summary>
+public sealed record JiraBoard(bool Enabled, bool CanOpen, JiraSnapshot Snapshot, string? List = null);
 
 /// <summary>
 /// Reads the Jira Cloud issues that are assigned to the user and not done, for the Task board widgets whose source is Jira:
@@ -41,7 +41,7 @@ public sealed partial class JiraMonitor : BackgroundService
     internal static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan LongestWait = TimeSpan.FromDays(1);
 
-    private sealed record Published(JiraSnapshot Value, string? Account);
+    private sealed record Published(JiraSnapshot Value, string? Account, string? List = null);
 
     private readonly ConfigStore _config;
     private readonly ILogger<JiraMonitor> _log;
@@ -49,6 +49,7 @@ public sealed partial class JiraMonitor : BackgroundService
     private readonly TimeProvider _time;
     private volatile Published _published = new(Empty(null), null);
     private string? _account;
+    private string? _list; // a new one for each site and account, so a tap on an older list opens nothing
     private string? _refused; // the account Jira refused: it stays refused when Jira is turned off and on
     private string? _cloudId;
     private DateTimeOffset _nextPoll = DateTimeOffset.MinValue;
@@ -81,23 +82,25 @@ public sealed partial class JiraMonitor : BackgroundService
     private static bool IsActive(AgentConfig c, string account) => c.Jira.Enabled && Wanted(c) && AccountOf(c) == account;
 
     /// <summary>The last answer for the Task board this phone names as "page/widget", null when it is not one with Jira; never asks Jira.</summary>
-    public JiraBoard? Board(string? deviceId, string? widget)
+    public JiraBoard? Board(string? deviceId, string? widget) => Board(_config.Get(), deviceId, widget);
+
+    private JiraBoard? Board(AgentConfig c, string? deviceId, string? widget)
     {
-        var c = _config.Get();
         if (PanelWidgets.Find(c, deviceId, widget, TrelloMonitor.WidgetType) is not { } w || !IsJira(w)) return null;
         var published = _published;
-        return new(c.Jira.Enabled, w.Bool("openIssue") == true,
-            c.Jira.Enabled && published.Account == AccountOf(c) ? published.Value : Empty(null));
+        var current = c.Jira.Enabled && published.Account == AccountOf(c);
+        return new(c.Jira.Enabled, w.Bool("openIssue") == true, current ? published.Value : Empty(null), current ? published.List : null);
     }
 
     /// <summary>
     /// Opens an issue of the current list in this computer's browser, for a widget with its own option on. The address is made
-    /// here from the site in Settings and the key Jira gave. False when it is not allowed, not in the list or did not work.
+    /// here from the site in Settings and the key Jira gave. False when it is not allowed, not in the list, tapped on a list of another site or did not work.
     /// </summary>
-    public bool Open(string? deviceId, string? widget, string? key)
+    public bool Open(string? deviceId, string? widget, string? key, string? list)
     {
-        if (Board(deviceId, widget) is not { Enabled: true, CanOpen: true } board || board.Snapshot.Issues.All(i => i.Key != key)) return false;
-        if (_config.Get().Jira.Site is not { } site) return false;
+        var c = _config.Get(); // one read: the list and the site belong together
+        if (Board(c, deviceId, widget) is not { Enabled: true, CanOpen: true, List: { } current } board || current != list
+            || board.Snapshot.Issues.All(i => i.Key != key) || c.Jira.Site is not { } site) return false;
         try { Opener(new Uri(site + "/browse/" + key)); }
         catch (Exception ex) { _log.LogWarning("jira: could not open an issue: {Msg}", ex.GetType().Name); return false; }
         _log.LogInformation("jira issue opened from the phone");
@@ -142,7 +145,7 @@ public sealed partial class JiraMonitor : BackgroundService
             // null: turned off, the widget removed or another account while it read: the next turn starts over
             if (await Read(site, c.Jira.Scoped, login, account, ct) is not { } issues || !IsActive(_config.Get(), account)) return;
             var end = _time.GetUtcNow();
-            _published = new(new(true, null, end.ToUnixTimeMilliseconds(), issues), account);
+            _published = new(new(true, null, end.ToUnixTimeMilliseconds(), issues), account, _list);
             _failures = 0;
             _nextPoll = end + PollEvery;
         }
@@ -160,7 +163,7 @@ public sealed partial class JiraMonitor : BackgroundService
             _failures++;
             _nextPoll = _time.GetUtcNow() + RetryDelay(_failures, retryAfter);
             // a refusal takes the issues off the phone; after any other failure the last ones stay, marked as not current
-            _published = new(refused ? Empty("refused") : _published.Value with { Connected = false, ErrorKind = "failed" }, account);
+            _published = new(refused ? Empty("refused") : _published.Value with { Connected = false, ErrorKind = "failed" }, account, _list);
             // never the site, the email, the token or an issue
             _log.LogInformation("jira: {Msg}", answer is null ? ex.GetType().Name : "HTTP " + (int)answer.Status);
         }
@@ -175,6 +178,7 @@ public sealed partial class JiraMonitor : BackgroundService
 
     private void Reset(string? account)
     {
+        if (account != _account) _list = Guid.NewGuid().ToString("N");
         _account = account;
         _cloudId = null;
         _failures = 0;
