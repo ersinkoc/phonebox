@@ -429,6 +429,24 @@ public sealed class MailMonitorTests : IDisposable
     }
 
     [Fact]
+    public async Task TurningASenderRuleOnKeepsTheCountForTheOtherRules()
+    {
+        Inbox(new FakeMessage(1, false, "Ana Lima", "ana@example.test", "Hello", Day));
+        var both = WithSenderRule("ana@example.test", on: false).Replace("\"rules\":[", """
+            "rules":[{"id":"u","name":"Any","enabled":true,"when":"mail-unread","then":"notify"},
+            """);
+        var store = Store(both);
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        Assert.Equal(1, await Until(() => monitor.Unread([]).Unread, n => n == 1));
+        Assert.Equal(0, monitor.UnreadFrom(["ana@example.test"]));
+        // from here on the count is never missing, while the account is read anew with the senders
+        Save(store, both.Replace("\"enabled\":false", "\"enabled\":true"));
+        Assert.Equal(1, await Until(() => { Assert.Equal(1, monitor.Unread([]).Unread); return monitor.UnreadFrom(["ana@example.test"]); }, n => n == 1));
+        await monitor.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task AFolderThatIsDeletedEndsWhatTheSenderRuleSawInIt()
     {
         _imap.Unseen["Clients"] = 1;

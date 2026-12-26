@@ -165,8 +165,9 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                     if (!wanted.TryGetValue(name, out var a) || Signature(a, cfg) != link.Signature || latest.GetValueOrDefault(name) != link.Latest || senders != link.Senders)
                     {
                         link.Cancel();
-                        // for the rules, a link that is only read in another way stays readable until its successor takes over
-                        if (senders && link.Senders && a is not null && Signature(a, cfg) == link.Signature) kept[name] = link;
+                        // the same account read in another way (a widget's option, a rule): what was read stands until its
+                        // successor has read, so that a rule does not end and start again
+                        if (a is not null && Signature(a, cfg) == link.Signature) kept[name] = link;
                         else _links.TryRemove(name, out _);
                         if (link.Work is { } work) finished.Add(work);
                     }
@@ -180,7 +181,13 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
                 foreach (var (name, a) in wanted)
                 {
                     if (_links.ContainsKey(name) && !kept.ContainsKey(name)) continue;
-                    var link = new Link { Signature = Signature(a, cfg), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Latest = latest.GetValueOrDefault(name), Senders = senders, Headers = kept.GetValueOrDefault(name)?.Headers ?? [] };
+                    var link = new Link { Signature = Signature(a, cfg), Stop = CancellationTokenSource.CreateLinkedTokenSource(ct), Latest = latest.GetValueOrDefault(name), Senders = senders };
+                    if (kept.GetValueOrDefault(name) is { } before)
+                    {
+                        if (senders) link.Headers = before.Headers;
+                        // no senders or subjects for a widget that no longer shows them
+                        link.Last = before.Last is { } last && link.Latest == 0 ? last with { Latest = null } : before.Last;
+                    }
                     _links[name] = link;
                     if (_refused.TryGetValue(name, out var refusal) && refusal.Signature == link.Signature)
                     {
@@ -221,7 +228,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
             if (link.Last?.ErrorKind != status.ErrorKind || link.Last?.State != status.State)
                 log.LogInformation("mail {Name}: {State} {Kind}", a.Name, status.State, status.ErrorKind ?? ""); // never the server or the user
             // what could not be read this time stands as it was, folder by folder; a refused password ends it
-            if (headers is not null) link.Headers = [.. headers, .. link.Headers.Where(m => unread.Contains(m.Message.Folder))];
+            if (headers is not null) link.Headers = MailLatest.Newest([.. headers, .. link.Headers.Where(m => unread.Contains(m.Message.Folder))], MailLatest.RuleCount);
             else if (status.ErrorKind == "auth") link.Headers = [];
             link.Last = status;
             // a refused password is not tried again until the settings change: a server may lock an account that keeps trying
