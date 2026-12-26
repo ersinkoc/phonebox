@@ -39,6 +39,27 @@ test('a chosen action keeps its own name, and a wrong port says so', async ({ pa
   expect(await page.evaluate(() => cfg.controls.actions[0].label)).toBe('Pause');
 });
 
+test('another port empties the list and drops an answer still on its way', async ({ page }) => {
+  const box = await openControl(page, { id: 'c1', label: 'Pause', kind: 'streamerbot', target: ID, enabled: true });
+  const load = box.getByRole('button', { name: 'Load Streamer.bot actions' }), pick = box.getByLabel('Choose an action…'), device = box.getByLabel(/^Device/);
+  await load.click();
+  await expect(pick).toBeVisible();
+  await device.fill('8080');
+  await expect(pick).toBeHidden();
+  await expect(pick.locator('option')).toHaveCount(0);
+  await device.fill('');
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = (url, options) => (String(url).includes('/streamerbot/actions') ? new Promise((done) => { window.__answer = () => done(real(url, options)); }) : real(url, options));
+  });
+  await load.click();
+  await device.fill('8080');
+  await page.evaluate(() => window.__answer());
+  await page.waitForTimeout(300);
+  await expect(pick).toBeHidden();
+  expect(await page.evaluate(() => { const { target, label, device } = cfg.controls.actions[0]; return { target, label, device }; })).toEqual({ target: ID, label: 'Pause', device: '8080' });
+});
+
 for (const type of ['macro-pad', 'script-pad'])
   test(`${type} shows it and sends only the control's id`, async ({ page }) => {
     await page.goto('/panel/style.css');

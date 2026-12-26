@@ -9664,6 +9664,8 @@ function renderControlSettings() {
         changed();
       } });
       let botSeq = 0;
+      // another port is another server: its list is not loaded yet, and an answer still on its way is for the old one
+      deviceField.querySelector('input').addEventListener('input', () => { botSeq++; botPick.hidden = true; botPick.replaceChildren(); botStatus.textContent = ''; });
       const botLoad = btn(t('s.cd.streamerbotLoad'), async () => {
         const mine = ++botSeq; botStatus.textContent = t('panel.connecting');
         let r;
