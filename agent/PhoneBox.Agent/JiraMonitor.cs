@@ -150,7 +150,8 @@ public sealed partial class JiraMonitor : BackgroundService
         catch (Exception ex)
         {
             var answer = ex as JiraAnswerException;
-            var refused = answer?.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
+            // only a request with the token can have it refused
+            var refused = answer is { WithToken: true, Status: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
             // it counts even when Jira was turned off meanwhile: turning it on again must not send that token again
             if (refused) _refused = account;
             if (!IsActive(_config.Get(), account)) return;
@@ -229,10 +230,8 @@ public sealed partial class JiraMonitor : BackgroundService
         using var response = await _http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
-            // only a request with the token can have it refused
-            if (login is null) throw new HttpRequestException();
             var wait = response.Headers.RetryAfter;
-            throw new JiraAnswerException(response.StatusCode, wait?.Delta ?? wait?.Date - _time.GetUtcNow());
+            throw new JiraAnswerException(response.StatusCode, wait?.Delta ?? wait?.Date - _time.GetUtcNow(), login is not null);
         }
         return JsonNode.Parse(await response.Content.ReadAsStringAsync(ct)) as JsonObject;
     }
@@ -240,8 +239,9 @@ public sealed partial class JiraMonitor : BackgroundService
     private static string? Text(JsonNode? value) => value is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 }
 
-internal sealed class JiraAnswerException(HttpStatusCode status, TimeSpan? retryAfter) : Exception
+internal sealed class JiraAnswerException(HttpStatusCode status, TimeSpan? retryAfter, bool withToken) : Exception
 {
     public HttpStatusCode Status { get; } = status;
     public TimeSpan? RetryAfter { get; } = retryAfter;
+    public bool WithToken { get; } = withToken;
 }

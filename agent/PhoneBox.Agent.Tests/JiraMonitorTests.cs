@@ -251,6 +251,24 @@ public sealed class JiraMonitorTests : IDisposable
         Assert.Equal("failed", Shown(monitor).ErrorKind);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task AWaitTheSiteAsksForBeforeItsIdIsKeptAndIsNoRefusedToken(HttpStatusCode status)
+    {
+        (_jira.TenantStatus, _jira.RetryAfter) = (status, TimeSpan.FromMinutes(10));
+        var (_, monitor, _) = Start(Json());
+        await Tick(monitor);
+        Assert.Equal("failed", Shown(monitor).ErrorKind);
+        _time.Now += TimeSpan.FromMinutes(9);
+        await Tick(monitor);
+        Assert.Null(Assert.Single(_jira.Calls).Auth);
+        _jira.TenantStatus = HttpStatusCode.OK;
+        _time.Now += TimeSpan.FromMinutes(1);
+        await Tick(monitor);
+        Assert.True(Shown(monitor).Connected);
+    }
+
     [Fact]
     public async Task TheLogNamesNeitherTheAccountNorAnIssue()
     {
@@ -370,6 +388,7 @@ public sealed class JiraMonitorTests : IDisposable
     {
         public readonly List<(HttpMethod Method, Uri Uri, string? Auth)> Calls = [];
         public HttpStatusCode Status = HttpStatusCode.OK;
+        public HttpStatusCode TenantStatus = HttpStatusCode.OK;
         public TimeSpan? RetryAfter;
         public string TenantInfo = $$"""{"cloudId":"{{CloudId}}"}""";
         public JsonObject[][] Pages = [[Issue("AB-1", "One", "2026-12-09")]];
@@ -379,7 +398,7 @@ public sealed class JiraMonitorTests : IDisposable
         {
             var uri = request.RequestUri!;
             Calls.Add((request.Method, uri, request.Headers.Authorization?.ToString()));
-            if (uri.AbsolutePath == "/_edge/tenant_info") return Answer(HttpStatusCode.OK, TenantInfo);
+            if (uri.AbsolutePath == "/_edge/tenant_info") return Answer(TenantStatus, TenantInfo);
             OnSearch?.Invoke();
             if (Status != HttpStatusCode.OK) return Answer(Status, "no");
             var at = uri.Query.Split("nextPageToken=page%3D") is [_, var n] ? int.Parse(n) : 0;
