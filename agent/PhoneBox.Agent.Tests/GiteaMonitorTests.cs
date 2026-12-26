@@ -418,7 +418,9 @@ public sealed class GiteaMonitorTests : IDisposable
             store.Save($$"""{"gitea":{"enabled":true,"host":"{{Host}}","token":"{{Token}}"},"pages":[{"id":"p","title":"P","widgets":[{"type":"gitea","x":0,"y":0,"w":4,"h":3}]}]}""");
             var monitor = new GiteaMonitor(store, Microsoft.Extensions.Logging.Abstractions.NullLogger<GiteaMonitor>.Instance, handler, new FakeTime(DateTimeOffset.UtcNow));
             await monitor.Tick(CancellationToken.None);
-            Assert.DoesNotContain(paths, p => p.Contains("/commits/", StringComparison.Ordinal));
+            // every request there may be: a bad id could hide in a query or walk out of /commits/ in the path
+            string[] expected = ["/api/v1/user", "/api/v1/repos/issues/search", "/api/v1/notifications", "/api/v1/repos/phonebox/agent/pulls/1"];
+            Assert.Empty(paths.Except(expected));
             Assert.Null(Assert.Single(monitor.Snapshot().MyPrs).Ci);
         }
         finally { try { File.Delete(path); } catch { } }
