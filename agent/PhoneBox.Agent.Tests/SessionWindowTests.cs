@@ -119,6 +119,7 @@ public class SessionWindowTests
         Assert.True(CanBeSession(null, Ms(T)));
         Assert.True(CanBeSession(T.AddMinutes(10), 0)); // a session file without a start
         Assert.True(CanBeSession(T.AddMinutes(10), long.MaxValue)); // or with one out of range: no exception
+        Assert.True(CanBeSession(T, DateTimeOffset.MaxValue.AddSeconds(-3).ToUnixTimeMilliseconds())); // nor at the very end
     }
 
     [Fact]

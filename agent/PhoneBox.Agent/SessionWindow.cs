@@ -165,8 +165,9 @@ internal static class SessionWindow
     /// daylight saving change in between doesn't count. A start that is missing or out of range is not held against it.</summary>
     internal static bool CanBeSession(DateTime? processStartedUtc, long sessionStartedMs) =>
         processStartedUtc is not { } started || sessionStartedMs <= 0 || sessionStartedMs > MaxUnixMs
-        // ps rounds the running time down to the second, so the process can look a second younger than it is
-        || started <= DateTimeOffset.FromUnixTimeMilliseconds(sessionStartedMs).UtcDateTime.AddSeconds(5);
+        // ps rounds the running time down to the second, so the process can look a second younger than it is; the slack is
+        // taken off the process's start, a time of today, as the session's may lie at the end of the calendar
+        || started.AddSeconds(-5) <= DateTimeOffset.FromUnixTimeMilliseconds(sessionStartedMs).UtcDateTime;
 
     private static readonly long MaxUnixMs = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
 
