@@ -3008,10 +3008,11 @@ public partial class Program
 
     /// <summary>
     /// What the phone may see of a failed shortcut: an error can carry configured command text, so only the agent's own
-    /// fixed hint (it tells the user what to do) goes through as it is; anything else becomes a generic message.
+    /// fixed hints (they tell the user what to do) go through as they are; anything else becomes a generic message.
     /// </summary>
     internal static string HintOrGeneric(string error) =>
         error.Contains(KeySender.AccessibilityHint, StringComparison.Ordinal)
             ? KeySender.AccessibilityHint
+            : error == PhoneMic.SetupHint ? PhoneMic.SetupHint
             : "The shortcut failed. The agent log on the computer has the details.";
 }

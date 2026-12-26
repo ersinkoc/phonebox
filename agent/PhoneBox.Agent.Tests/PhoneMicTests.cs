@@ -380,7 +380,8 @@ public sealed class PhoneMicTests
             Assert.False(Saved());
 
             PhoneDevices.Mic = new PhoneMic(store, null, NullLogger<PhoneMic>.Instance, (_, _, _) => new NoOutput());
-            Assert.Contains("Set up the phone mic", Run("p"));
+            Assert.Equal(PhoneMic.SetupHint, Run("p"));
+            Assert.Equal(PhoneMic.SetupHint, Program.HintOrGeneric(Run("p")!)); // the phone sees it too
             Assert.False(Saved());
 
             var server = store.Get().PhoneMic.ServerPath!;
