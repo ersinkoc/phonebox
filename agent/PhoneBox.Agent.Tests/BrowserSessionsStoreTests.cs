@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PhoneBox.Agent;
 using Xunit;
@@ -200,10 +201,12 @@ public sealed class BrowserSessionsStoreTests : IDisposable
         Assert.Equal((id, true), sessions.FindAccess(key, 2)); // refused from now on all the same
         Assert.Equal((id, false), new BrowserSessions(file).FindAccess(key, 2)); // what a restart would bring back
         Assert.Equal(BrowserSessions.AccessChange.NotSaved, sessions.SetViewOnly(id, true));
+        Assert.Contains("\"accessUnsaved\":true", JsonSerializer.Serialize(sessions.List())); // Settings offers to save it again
 
         Directory.Delete(file + ".tmp");
         Assert.Equal(BrowserSessions.AccessChange.Saved, sessions.SetViewOnly(id, true)); // already view only, still written
         Assert.Equal((id, true), new BrowserSessions(file).FindAccess(key, 3));
+        Assert.Contains("\"accessUnsaved\":false", JsonSerializer.Serialize(sessions.List()));
     }
 
     [Fact]

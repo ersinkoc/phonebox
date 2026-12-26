@@ -322,6 +322,7 @@ public sealed class BrowserSessions
     private bool _saveFailureLogged;
     /// <summary>The file does not hold what is in memory: the last save failed, or saving is off for this run.</summary>
     private bool _unsaved;
+    private readonly HashSet<string> _accessUnsaved = []; // browsers whose new access is not in the file yet
 
     /// <summary>
     /// Loads <paramref name="path"/>. A file that is empty, not JSON, not a list, too large or unreadable is treated as "no
@@ -488,7 +489,9 @@ public sealed class BrowserSessions
             var entry = _entries.FirstOrDefault(e => e.Id == id);
             if (entry is null) return AccessChange.NoSuchBrowser;
             if (entry.ViewOnly != viewOnly || _unsaved) { entry.ViewOnly = viewOnly; Save(); }
-            return _unsaved ? AccessChange.NotSaved : AccessChange.Saved;
+            if (!_unsaved) return AccessChange.Saved;
+            _accessUnsaved.Add(id);
+            return AccessChange.NotSaved;
         }
     }
 
@@ -500,6 +503,7 @@ public sealed class BrowserSessions
         {
             removed = _entries.RemoveAll(e => e.Id == id) > 0;
             _savedSeen.Remove(id);
+            _accessUnsaved.Remove(id);
             if (removed) Save();
         }
         // after the lock is released: every open stream re-checks its own access (StillAuthorized) and the revoked
@@ -508,12 +512,12 @@ public sealed class BrowserSessions
         return removed;
     }
 
-    /// <summary>The paired browsers for Settings: id, name, created and last seen (never the hash).</summary>
+    /// <summary>The paired browsers for Settings: id, name, created, last seen and access (never the hash).</summary>
     public IReadOnlyList<object> List()
     {
         lock (_lock)
             return _entries.OrderByDescending(e => e.LastSeen)
-                .Select(e => (object)new { id = e.Id, name = e.Name, created = e.Created, lastSeen = e.LastSeen, viewOnly = e.ViewOnly }).ToList();
+                .Select(e => (object)new { id = e.Id, name = e.Name, created = e.Created, lastSeen = e.LastSeen, viewOnly = e.ViewOnly, accessUnsaved = _accessUnsaved.Contains(e.Id) }).ToList();
     }
 
     public int Count { get { lock (_lock) return _entries.Count; } }
@@ -529,6 +533,7 @@ public sealed class BrowserSessions
             AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(_entries, Json));
             File.Move(tmp, path, overwrite: true);
             _unsaved = false;
+            _accessUnsaved.Clear();
             _saveFailureLogged = false;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
