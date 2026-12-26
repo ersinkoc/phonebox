@@ -247,7 +247,7 @@ test('does not carry observed or pending offset changes between computers', asyn
   expect(markers).toEqual({ observed: 3 / 8, sameOffset: 4 / 9, pending: 4 / 9, withoutRunId: 3 / 8, newHost: 4 / 9 });
 });
 
-test('does not report exhaustion without elapsed active time or a forecast without remaining active time', async ({ page }) => {
+test('reports full quotas even before activity and skips forecasts without elapsed or remaining active time', async ({ page }) => {
   const now = Date.parse('2026-03-08T11:00:00Z');
   await page.clock.install({ time: new Date(now - 60_000) });
   await page.clock.pauseAt(new Date(now));
@@ -264,13 +264,17 @@ test('does not report exhaustion without elapsed active time or a forecast witho
     return {
       beforeFirstShift: getPace(['sun'], '09:00', '12:00', 100),
       skippedShift: getPace(['sun'], '02:00', '03:00', 100),
+      beforeFirstShiftBelowLimit: getPace(['sun'], '09:00', '12:00', 99),
+      skippedShiftBelowLimit: getPace(['sun'], '02:00', '03:00', 99),
       afterLastShift: getPace(['sun'], '00:00', '01:00', 90),
       afterLastShiftAtLimit: getPace(['sun'], '00:00', '01:00', 100),
     };
   }, { now, HOUR, WEEK });
-  expect(result.beforeFirstShift).toMatchObject({ elapsed: 0, cls: 'calm' });
-  expect(result.skippedShift).toMatchObject({ cls: 'calm', text: result.beforeFirstShift.text });
+  expect(result.beforeFirstShift).toEqual({ elapsed: 0, cls: 'over', text: 'Limit reached' });
+  expect(result.skippedShift).toMatchObject({ cls: 'over', text: 'Limit reached' });
   expect(Number.isFinite(result.skippedShift.elapsed)).toBe(true);
+  expect(result.beforeFirstShiftBelowLimit).toEqual({ elapsed: 0, cls: 'calm', text: 'Plenty left' });
+  expect(result.skippedShiftBelowLimit).toMatchObject({ cls: 'calm', text: 'Plenty left' });
   expect(result.afterLastShift).toEqual({ elapsed: 1, cls: '', text: 'On pace' });
   expect(result.afterLastShiftAtLimit).toEqual({ elapsed: 1, cls: 'over', text: 'Limit reached' });
 });
