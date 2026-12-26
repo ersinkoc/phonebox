@@ -154,10 +154,12 @@ internal static partial class WifiAdb
         }
         string? kind;
         try { kind = await Adb("-s", address, "shell", "getprop", "ro.serialno") == serial ? null : "identityMismatch"; }
-        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception) { kind = "connectFailed"; }
+        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception or OperationCanceledException) { kind = "connectFailed"; }
         if (kind is null) return null;
-        try { await Adb("disconnect", address); }
+        // also when the check was given up (the code was hidden meanwhile): an unchecked device does not stay connected
+        try { await ToolProcess.RunAsync(new ProcessStartInfo(exe) { ArgumentList = { "disconnect", address } }, Timeout, CancellationToken.None); }
         catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception) { }
+        ct.ThrowIfCancellationRequested();
         return kind;
     }
 

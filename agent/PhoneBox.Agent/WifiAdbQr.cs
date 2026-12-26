@@ -116,16 +116,18 @@ internal sealed partial class WifiAdbQr
         }
     }
 
+    /// <summary>The settings page still asks how it goes.</summary>
+    private bool Watched(Session s) { lock (_lock) return Environment.TickCount64 - s.SeenAt <= Unwatched.TotalMilliseconds; }
+
     private async Task<Status> PairAsync(Session s, IAdb adb, CancellationToken ct)
     {
         while (true)
         {
-            var now = Environment.TickCount64;
-            long seen;
-            lock (_lock) seen = s.SeenAt;
-            if (now >= s.EndsAt || now - seen > Unwatched.TotalMilliseconds) return new(Expired);
+            if (Environment.TickCount64 >= s.EndsAt || !Watched(s)) return new(Expired);
             foreach (var address in Addresses(await adb.Services(ct), s.Name, "_adb-tls-pairing._tcp"))
             {
+                // adb may have taken its time
+                if (Environment.TickCount64 >= s.EndsAt || !Watched(s)) return new(Expired);
                 var paired = await adb.Pair(address, s.Password, ct);
                 if (paired.Ok)
                 {
@@ -155,11 +157,13 @@ internal sealed partial class WifiAdbQr
             // an adb that doesn't say the name (null): any port at that address
             foreach (var address in Addresses(list, guid, ConnectType).Where(a => HostOf(a) == HostOf(pairedAt)))
             {
+                if (!Watched(s)) return new(Expired);
                 var connected = await adb.Connect(address, s.Remember, SerialOf(guid), ct);
                 if (connected.Ok) return new(Done, Remembered: connected.Remembered);
                 if (connected.ErrorKind == "identityMismatch") return new(Failed, connected.ErrorKind);
                 kind = connected.ErrorKind;
             }
+            if (!Watched(s)) return new(Expired);
             // paired all the same: the page says that connecting is left
             if (Environment.TickCount64 >= end) return new(Failed, kind is null or "busy" ? "qrNoPort" : kind);
             await Task.Delay(Every, ct);

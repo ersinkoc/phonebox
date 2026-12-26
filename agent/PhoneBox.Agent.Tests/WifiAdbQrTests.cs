@@ -152,6 +152,26 @@ public sealed class WifiAdbQrTests
     }
 
     [Fact]
+    public async Task ASlowListDoesNotPairOnceTheTimeIsOver()
+    {
+        var qr = Quick(life: 0.05);
+        var adb = new Adb();
+        adb.List = _ => { Thread.Sleep(150); return Line(qr.ShownName ?? "?", "_adb-tls-pairing._tcp", "192.168.1.20:37000"); };
+        Assert.Equal(WifiAdbQr.Expired, (await End(qr, qr.Start(adb, false).Id)).State);
+        Assert.Empty(adb.Paired);
+    }
+
+    [Fact]
+    public async Task APageThatWasClosedAfterThePairingGetsNoConnection()
+    {
+        var qr = Quick(unwatched: 0.1);
+        var adb = new Adb { PairAnswer = _ => { Thread.Sleep(200); return new(true) { Guid = "adb-A-b" }; } };
+        adb.List = _ => Line(qr.ShownName ?? "?", "_adb-tls-pairing._tcp", "192.168.1.20:37000") + Line("adb-A-b", "_adb-tls-connect._tcp", "192.168.1.20:41000");
+        Assert.Equal(WifiAdbQr.Expired, (await End(qr, qr.Start(adb, true).Id)).State);
+        Assert.Empty(adb.Connected);
+    }
+
+    [Fact]
     public async Task HidingItOrShowingAnotherEndsACode()
     {
         var qr = Quick();

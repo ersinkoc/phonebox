@@ -5841,6 +5841,8 @@ async function wifiAdb(pair) {
 // Pairing by QR code (#2317): the agent makes the code and looks for the phone that scanned it while this page asks how it
 // goes, once a second. The code's password is only in the picture.
 let wifiAdbQrId = null; // the code on screen; another one, or none, ends the asking
+let wifiAdbQrAsked = 0; // counts requests for a code: one hidden before its answer came is not shown
+const wifiAdbQrGone = (id) => { if (id) fetch('/api/adb/wifi/qr/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => { }); };
 function wifiAdbQrEnd(text) {
   wifiAdbQrId = null;
   $('wifiAdbQrCode').hidden = $('wifiAdbQrHint').hidden = $('wifiAdbQrHide').hidden = true;
@@ -5848,7 +5850,7 @@ function wifiAdbQrEnd(text) {
   $('wifiAdbQrStatus').textContent = text;
 }
 async function wifiAdbQr() {
-  const button = $('wifiAdbQrShow');
+  const button = $('wifiAdbQrShow'), asked = ++wifiAdbQrAsked;
   button.disabled = true;
   let shown;
   try {
@@ -5857,6 +5859,7 @@ async function wifiAdbQr() {
     if (!r.ok) { wifiAdbQrEnd(t('s.conn.wifiErr.' + (WIFI_ADB_ERRORS.includes(j.errorKind) ? j.errorKind : 'pairFailed'))); return; }
     shown = j;
   } catch { wifiAdbQrEnd(t('s.phoneMic.setupFailed')); return; } finally { button.disabled = false; }
+  if (asked !== wifiAdbQrAsked) { wifiAdbQrGone(shown.id); return; }
   const id = wifiAdbQrId = shown.id;
   // through an <img>, so the picture cannot run anything
   $('wifiAdbQrCode').src = 'data:image/svg+xml;utf8,' + encodeURIComponent(shown.svg);
@@ -5866,6 +5869,8 @@ async function wifiAdbQr() {
   while (wifiAdbQrId === id) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     if (wifiAdbQrId !== id) return;
+    // another card was opened: nothing is looked for while the code can't be seen
+    if ($('wifiAdbQr').offsetParent === null) { wifiAdbQrEnd(''); wifiAdbQrGone(id); return; }
     let s = null;
     try {
       const r = await fetch('/api/adb/wifi/qr?id=' + encodeURIComponent(id));
@@ -5946,8 +5951,9 @@ $('wifiAdbConnect').onclick = () => wifiAdb(false);
 $('wifiAdbQrShow').onclick = () => wifiAdbQr();
 $('wifiAdbQrHide').onclick = () => {
   const id = wifiAdbQrId;
+  wifiAdbQrAsked++;
   wifiAdbQrEnd('');
-  if (id) fetch('/api/adb/wifi/qr/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => { });
+  wifiAdbQrGone(id);
 };
 for (const [id, pair] of [['wifiAdbPairAddress', true], ['wifiAdbCode', true], ['wifiAdbAddress', false]])
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); wifiAdb(pair); } });

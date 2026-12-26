@@ -59,6 +59,27 @@ test('hiding the code tells the agent and stops asking', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__sent.at(-1))).toBe('/api/adb/wifi/qr/hide {"id":"one"}');
 });
 
+test('a code hidden before it arrived is not shown, and opening another card ends one', async ({ page }) => {
+  await open(page);
+  await page.click('#wifiAdbQrShow');
+  await expect(code(page)).toBeVisible();
+  await page.evaluate(() => { // a second code, whose answer comes late
+    const now = window.fetch;
+    window.__start.body = { ...window.__start.body, id: 'two' };
+    window.fetch = async (input, init) => { const r = await now(input, init); if (String(input).endsWith('/qr')) await new Promise((f) => { window.__late = f; }); return r; };
+  });
+  await page.click('#wifiAdbQrShow');
+  await page.click('#wifiAdbQrHide');
+  await page.evaluate(() => window.__late());
+  await expect.poll(() => page.evaluate(() => window.__sent.at(-1))).toBe('/api/adb/wifi/qr/hide {"id":"two"}');
+  await expect(code(page)).toBeHidden();
+  await page.click('#wifiAdbQrShow');
+  await page.evaluate(() => window.__late());
+  await expect(code(page)).toBeVisible();
+  await page.evaluate(() => { location.hash = '#s/data/mediaArtwork'; });
+  await expect.poll(() => page.evaluate(() => window.__sent.filter((x) => x.includes('/hide')).length)).toBe(3);
+});
+
 test('failures and an expired code are said in the page\'s language', async ({ page }) => {
   await open(page, 'tr');
   for (const [s, text] of [[{ state: 'failed', errorKind: 'qrNoPort' }, /^Eşleştirildi ama/], [{ state: 'expired' }, /^Kodun süresi doldu\./], [null, /^Kodun süresi doldu\./]]) {
