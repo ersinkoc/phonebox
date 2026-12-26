@@ -157,7 +157,7 @@ public sealed class LightsMonitor : BackgroundService
         {
             while (!ct.IsCancellationRequested)
             {
-                await PollOnce(ct);
+                _ = PollOnce(ct); // not waited for: a light that takes its time must not hold back the others
                 await Task.Delay(ConfigCheck, ct);
             }
         }
@@ -165,7 +165,7 @@ public sealed class LightsMonitor : BackgroundService
         finally { _slots.Clear(); }
     }
 
-    /// <summary>Reads each shown light whose turn it is, all at once, and forgets the ones no longer shown.</summary>
+    /// <summary>Reads each shown light whose turn it is and that is not busy, all at once, and forgets the ones no longer shown.</summary>
     internal Task PollOnce(CancellationToken ct)
     {
         var shown = Shown(_config.Get());
@@ -174,8 +174,7 @@ public sealed class LightsMonitor : BackgroundService
         return Task.WhenAll(shown.Select(async l =>
         {
             var slot = SlotOf(l);
-            if (DateTime.UtcNow < slot.Due) return;
-            await slot.Turn.WaitAsync(ct);
+            if (DateTime.UtcNow < slot.Due || !slot.Turn.Wait(0, CancellationToken.None)) return; // busy: being read, or changed and then read
             try { await Read(l, slot, ct); } finally { slot.Turn.Release(); }
         }));
     }

@@ -85,6 +85,20 @@ public sealed class LightsTests
     }
 
     [Fact]
+    public async Task ALightThatTakesItsTimeDoesNotHoldBackTheOthers()
+    {
+        var f = new Fixture();
+        using var hold = new ManualResetEventSlim();
+        f.Override = r => { if (r.RequestUri!.Host == "192.168.1.30") hold.Wait(TimeSpan.FromSeconds(10)); return Json(KeyLight); };
+        var slow = Task.Run(() => f.Set("left", on: true));
+        while (true) { lock (f.Calls) if (f.Calls.Count > 0) break; await Task.Delay(5); }
+        await f.Monitor.PollOnce(default).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal([LightsMonitor.Connecting, LightsMonitor.Connected], f.Monitor.Snapshot(f.Config.Get().Lights).Select(l => l.State));
+        hold.Set();
+        Assert.Null(await slow);
+    }
+
+    [Fact]
     public async Task AChangeIsOnePutAndTheLightIsReadAgain()
     {
         var f = new Fixture();
