@@ -190,6 +190,11 @@
   // The pull requests are read only while a Gitea widget is on an enabled page, every 5 minutes, with GET requests to that
   // server only.
   "gitea": { "enabled": false },
+  // Jira Cloud as a source of the Task board widget (off by default; Settings › General › Jira, see docs/JIRA.md). "site" is
+  // "https://name.atlassian.net", "email" the account's and "token" an API token (write-only); "scoped" says that the token
+  // was made with scopes. None of them reaches the phone. The issues are read only while a Task board widget with Jira as
+  // its source is on an enabled page, every 5 minutes, with GET requests.
+  "jira": { "enabled": false },
   // Mail (off by default; Settings › General › Mail, see docs/MAIL.md). Each account: "name", "host", "port" (993, or 143
   // with "startTls"), "username", "password" (write-only; an app password for Gmail) and "folders" (comma-separated,
   // INBOX when empty). Only unread counts are read, with STATUS, every "everySec" (at least 60) seconds while a Mail

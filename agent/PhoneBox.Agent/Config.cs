@@ -218,6 +218,8 @@ public sealed class AgentConfig
     public TrelloConfig Trello { get; set; } = new();
     /// <summary>The user's own Gitea server for the Gitea widget (off by default). The address and the access token stay on this computer.</summary>
     public GiteaConfig Gitea { get; set; } = new();
+    /// <summary>Jira Cloud as a source of the Task board widget (off by default). The site, the email and the token stay on this computer; the token is write-only.</summary>
+    public JiraConfig Jira { get; set; } = new();
 
     /// <summary>IMAP accounts whose unread messages the Mail widget and the "unread mail" rule count (off by default). Passwords are write-only; the phone gets names and counts, and the latest senders and subjects only for a widget with that option on.</summary>
     public MailConfig Mail { get; set; } = new();
@@ -2389,7 +2391,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords and the Gitea access token. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords, the Gitea access token and the Jira token. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -2411,6 +2413,7 @@ public sealed partial class ConfigStore(string path)
         kept |= TrueNasConfig.KeepApiKeys(proposed, current.TrueNas);
         kept |= TrelloConfig.KeepSecrets(proposed, current.Trello);
         kept |= GiteaConfig.KeepSecrets(proposed, current.Gitea);
+        kept |= JiraConfig.KeepSecrets(proposed, current.Jira);
         kept |= MailConfig.KeepPasswords(proposed, current.Mail);
         kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
         kept |= KodiConfig.KeepPassword(proposed, current.Kodi);
@@ -3272,6 +3275,7 @@ public sealed partial class ConfigStore(string path)
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
         c.Gitea = GiteaConfig.Normalized(c.Gitea);
+        c.Jira = JiraConfig.Normalized(c.Jira);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
         c.Kodi = KodiConfig.Normalized(c.Kodi);
