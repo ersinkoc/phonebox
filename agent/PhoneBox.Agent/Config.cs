@@ -2644,18 +2644,25 @@ public sealed partial class ConfigStore(string path)
     /// Switches Display › Sound when a notification arrives (and nothing else) under the settings lock: on, off, or the
     /// other one for null. A value it already has writes nothing. Returns an error message or null.
     /// </summary>
-    public string? SetNotifySound(bool? on)
+    public string? SetNotifySound(bool? on) =>
+        SetSwitch(on, "the notification sound", c => c.Display.NotifySound, (c, v) => c.Display.NotifySound = v);
+
+    /// <summary>Switches Phone mic on or off (#1780), as <see cref="SetNotifySound"/> does for its setting.</summary>
+    public string? SetPhoneMic(bool? on) =>
+        SetSwitch(on, "the phone mic", c => c.PhoneMic.Enabled, (c, v) => c.PhoneMic.Enabled = v);
+
+    private string? SetSwitch(bool? on, string what, Func<AgentConfig, bool> read, Action<AgentConfig, bool> write)
     {
         lock (_lock)
         {
             RefreshLocked();
-            if (UnreadableLocked()) return "The settings file could not be read; the notification sound was not changed.";
-            var next = on ?? !_config.Display.NotifySound;
-            if (next == _config.Display.NotifySound) return null;
+            if (UnreadableLocked()) return $"The settings file could not be read; {what} was not changed.";
+            var next = on ?? !read(_config);
+            if (next == read(_config)) return null;
             if (KeepIgnoredLocked() is { } notKept) return notKept;
             // like the plugin approvals: the rest is written back as it was read, without the settings page's checks
             var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
-            cfg.Display.NotifySound = next;
+            write(cfg, next);
             try { WriteLocked(cfg); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
             return null;

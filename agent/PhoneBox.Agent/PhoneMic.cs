@@ -91,6 +91,21 @@ public sealed class PhoneMic : BackgroundService
 
     public bool Enabled => _cfg.Get().PhoneMic.Enabled && _outputFactory is not null;
 
+    /// <summary>
+    /// Switches the setting on or off (null: the other one) and saves it; the capture loop follows within a second.
+    /// Returns an error message or null. It is not switched on before Set up in Settings has fetched what it needs.
+    /// </summary>
+    public string? SetEnabled(bool? on)
+    {
+        var c = _cfg.Get().PhoneMic;
+        if (on ?? !c.Enabled)
+        {
+            if (_outputFactory is null) return "The phone mic works on Windows only";
+            if (ServerFile(c) is not { } file || !File.Exists(file)) return "Set up the phone mic in Settings first";
+        }
+        return _cfg.SetPhoneMic(on);
+    }
+
     /// <summary>Loudest recent level in dBFS (-90 for silence), from what was played in the last second or two.</summary>
     public int LevelDb => Buffer.HeldPeak is var p and > 0 ? (int)Math.Round(Math.Max(-90, 20 * Math.Log10(p))) : -90;
 

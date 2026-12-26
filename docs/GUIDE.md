@@ -1258,6 +1258,11 @@ Mute is the built-in key (`builtin:mute`), and a web address as the command open
 on and a tap switches it; with `on` or `off` as its arguments it only sets it. A rule can run it like any other key; it does so
 once, also with *while active*, and leaves the setting as it is afterwards.
 
+`builtin:phone-mic-power` (Windows) does the same for the **phone mic**: a tap starts or stops recording, `on` and `off` set
+it. Off really ends the recording on the phone, so Android's microphone sign goes away, which `builtin:phone-mic` (mute)
+doesn't do. Add such a key to an **audio profile's actions** to switch the phone mic together with the outputs. The mic has
+to be set up once in Settings first.
+
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
 and leaves the clipboard alone if the capture fails:

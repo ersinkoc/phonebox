@@ -344,8 +344,8 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 break;
             case "shortcut" when !string.IsNullOrWhiteSpace(r.Shortcut):
                 var cfgNow = config.Get();
-                // a further event of the same hold must not switch the notification sound a second time
-                if (refreshing && cfgNow.Shortcuts.Any(s => s.Id == r.Shortcut && s.Cmd == Shortcuts.NotifySoundCmd)) break;
+                // a further event of the same hold must not switch a saved setting (the notification sound) a second time
+                if (refreshing && cfgNow.Shortcuts.Any(s => s.Id == r.Shortcut && Shortcuts.ChangesSetting(s.Cmd))) break;
                 if (r.WhileActive && cfgNow.Shortcuts.FirstOrDefault(s => s.Id == r.Shortcut) is { } target
                     && Shortcuts.SwitchesBack(target))
                 {
