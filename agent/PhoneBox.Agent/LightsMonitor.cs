@@ -78,9 +78,8 @@ public sealed class LightsMonitor : BackgroundService
     internal static readonly Refusal TooFast = new(StatusCodes.Status429TooManyRequests, "rate", $"At most {ValueRateGate.PerSecond} changes a second for one light.");
     internal static readonly Refusal NotTaken = new(StatusCodes.Status502BadGateway, "refused", "The light did not take the change.");
 
-    private sealed class Slot(string address)
+    private sealed class Slot
     {
-        public readonly string Address = address;
         /// <summary>One request at a time, so an answer from before a change never lands after it.</summary>
         public readonly SemaphoreSlim Turn = new(1, 1);
         public volatile Reading Last = new(Connecting, null, null, null, null);
@@ -93,7 +92,7 @@ public sealed class LightsMonitor : BackgroundService
     private readonly ILogger<LightsMonitor> _log;
     private readonly HttpClient _http;
     private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
-    private readonly ConcurrentDictionary<string, Slot> _slots = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<(string Id, string Address), Slot> _slots = new(); // one queue per light and address
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
     internal TimeSpan ConfigCheck { get; init; } = TimeSpan.FromSeconds(1);
@@ -132,9 +131,9 @@ public sealed class LightsMonitor : BackgroundService
     /// <summary>Every light in the settings, in their order; "off" for one that no widget shows.</summary>
     public IReadOnlyList<LightStatus> Snapshot(LightsConfig c) => c.Elgato.Select(l =>
     {
-        var slot = c.Enabled ? _slots.GetValueOrDefault(l.Id!) : null;
+        var slot = c.Enabled ? _slots.GetValueOrDefault(KeyOf(l)) : null;
         // an address changed a moment ago: the last reading is another light's
-        var r = slot is null ? new(Off, null, null, null, null) : slot.Address != Address(l) ? new(Connecting, null, null, null, null) : slot.Last;
+        var r = slot?.Last ?? new(c.Enabled && _slots.Keys.Any(k => k.Id == l.Id) ? Connecting : Off, null, null, null, null);
         return new LightStatus(l.Id!, l.Name!, r.State, r.ErrorKind, r.On, r.Brightness, r.Temperature, TargetOf(l));
     }).ToList();
 
@@ -170,8 +169,13 @@ public sealed class LightsMonitor : BackgroundService
     {
         var shown = Shown(_config.Get());
         // a busy one stays until it is done: a light shown again meanwhile keeps its one queue, so changes stay in order
-        foreach (var (id, old) in _slots)
-            if (old.Turn.CurrentCount > 0 && !shown.Any(l => l.Id == id)) _slots.TryRemove(id, out _);
+        var keys = shown.Select(KeyOf).ToHashSet();
+        foreach (var (key, old) in _slots)
+        {
+            if (keys.Contains(key) || !old.Turn.Wait(0, CancellationToken.None)) continue;
+            _slots.TryRemove(key, out _);
+            old.Turn.Release(); // whoever got it just before finds it gone and takes the new one (TurnOf)
+        }
         return Task.WhenAll(shown.Select(async l =>
         {
             var slot = SlotOf(l);
@@ -180,8 +184,20 @@ public sealed class LightsMonitor : BackgroundService
         }));
     }
 
-    private Slot SlotOf(ElgatoLight l) =>
-        _slots.AddOrUpdate(l.Id!, _ => new Slot(Address(l)), (_, old) => old.Address == Address(l) ? old : new Slot(Address(l)));
+    private static (string, string) KeyOf(ElgatoLight l) => (l.Id!, Address(l));
+    private Slot SlotOf(ElgatoLight l) => _slots.GetOrAdd(KeyOf(l), _ => new Slot());
+
+    /// <summary>Waits for the light's turn. A queue that was forgotten in between is not used: another change may have the new one.</summary>
+    private async Task<Slot> TurnOf(ElgatoLight l, CancellationToken ct)
+    {
+        while (true)
+        {
+            var slot = SlotOf(l);
+            await slot.Turn.WaitAsync(ct);
+            if (ReferenceEquals(_slots.GetValueOrDefault(KeyOf(l)), slot)) return slot;
+            slot.Turn.Release();
+        }
+    }
 
     private async Task Read(ElgatoLight l, Slot slot, CancellationToken ct)
     {
@@ -210,8 +226,7 @@ public sealed class LightsMonitor : BackgroundService
         if (LightChange.From(on, brightness, temperature) is not { } change) return BadValue;
         if (target != TargetOf(light)) return Changed;
         if (!gate.TryTake("light:" + id)) return TooFast;
-        var slot = SlotOf(light);
-        await slot.Turn.WaitAsync(ct);
+        var slot = await TurnOf(light, ct);
         try
         {
             // Settings may have changed while this waited: what was taken away then is not sent any more. Read past the

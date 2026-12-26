@@ -159,8 +159,10 @@ public sealed class LightsTests
         Assert.Single(f.Calls, c => c.StartsWith("PUT"));
     }
 
-    [Fact]
-    public async Task ALightTakenAwayAndPutBackKeepsItsChangesInOrder()
+    [Theory]
+    [InlineData("Right", "192.168.1.30")] // no widget shows it
+    [InlineData("", "192.168.1.99")] // another address
+    public async Task ALightTakenAwayAndPutBackKeepsItsChangesInOrder(string light, string host)
     {
         var f = new Fixture();
         using var hold = new ManualResetEventSlim();
@@ -168,9 +170,10 @@ public sealed class LightsTests
         var first = Task.Run(() => f.Set("left", brightness: 10));
         while (true) { lock (f.Calls) if (f.Calls.Count > 0) break; await Task.Delay(5); }
         var second = f.Set("left", brightness: 20);
-        f.Write(light: "Right");
+        f.Write(light: light, host: host);
         await f.Monitor.PollOnce(default);
         f.Write();
+        await f.Monitor.PollOnce(default);
         var third = Task.Run(() => f.Set("left", brightness: 30));
         await Task.Delay(200);
         lock (f.Calls) Assert.Single(f.Calls, c => c.StartsWith("PUT")); // the third waits as well
