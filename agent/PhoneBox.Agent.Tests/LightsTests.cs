@@ -34,6 +34,7 @@ public sealed class LightsTests
             File.WriteAllText(_file, JsonSerializer.Serialize(new
             {
                 lights = new { enabled, elgato = new[] { new { name = "Left", host, port = 9123 }, new { name = "Right", host = "192.168.1.31", port = 9123 } } },
+                phones = new[] { new { id = "hall", name = "Hall", pages = new[] { "home" } } },
                 pages = new object[] { new { id = "home", title = "Home", widgets = Array.Empty<object>() }, new { id = "desk", title = "Desk", enabled = page, widgets = new[] { new { id = "l1", type = "lights", x = 0, y = 0, w = 4, h = 3, options = new { control, light } } } } },
             }));
             File.SetLastWriteTimeUtc(_file, DateTime.UtcNow.AddSeconds(Interlocked.Increment(ref _writes)));
@@ -180,6 +181,8 @@ public sealed class LightsTests
         Assert.Equal(["Left", "Right"], Names(new()));
         Assert.Equal(["Right"], Names(new(light: "right")));
         Assert.Empty(Names(new(page: false)));
+        var f = new Fixture();
+        Assert.Empty(f.Monitor.ForPhone(f.Config.Get(), "hall")); // its only page has no Lights widget
     }
 
     [Fact]
