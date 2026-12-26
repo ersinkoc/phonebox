@@ -22,11 +22,11 @@ W.lights = {
     const busy = (id) => sent.get(id) > 0;
     let shown = '';
 
-    const send = async (light, field, value) => {
+    const send = async (light, field, value, target = rows.get(light)?.target) => {
       haptic();
       sent.set(light, (sent.get(light) || 0) + 1);
       try {
-        const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value), target: rows.get(light)?.target || '' });
+        const q = new URLSearchParams({ widget: `${page.id}/${w.id}`, [field]: String(value), target: target || '' });
         await api(`/lights/set/${encodeURIComponent(light)}?${q}`, 'POST', 10000); // a light that is off the network takes the agent a few seconds
       } catch (e) {
         toast(e.status === 429 ? tp('Too many taps. Try again in a moment.') : t(e.status ? 'w.lights.refused' : 'panel.pcNoAnswer'), 'err');
@@ -38,12 +38,13 @@ W.lights = {
       const input = h('input', 'lt-range ' + field), value = h('span', 'lt-value'), [min, max, step] = RANGES[field];
       Object.assign(input, { type: 'range', min, max, step });
       input.setAttribute('aria-label', t('w.lights.' + field));
-      const s = { el: h('div', 'lt-slider', input, value), held: false };
+      const s = { el: h('div', 'lt-slider', input, value), held: false, from: undefined };
       const label = () => { value.textContent = show[field](+input.value); input.setAttribute('aria-valuetext', value.textContent); };
-      input.addEventListener('pointerdown', () => { s.held = true; });
+      input.addEventListener('pointerdown', () => { s.held = true; s.from = rows.get(light)?.target; }); // a drag is for the light it began on
+      input.addEventListener('keydown', () => { s.from = undefined; });
       for (const end of ['pointerup', 'pointercancel']) input.addEventListener(end, () => { s.held = false; });
       input.addEventListener('input', label);
-      input.addEventListener('change', () => { s.held = false; send(light, field, +input.value); });
+      input.addEventListener('change', () => { s.held = false; send(light, field, +input.value, s.from); s.from = undefined; });
       s.set = (v) => { s.el.hidden = v == null; if (v != null && !s.held) { input.value = v; label(); } };
       return s;
     };
