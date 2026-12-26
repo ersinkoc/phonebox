@@ -1440,6 +1440,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             var seen = new Dictionary<string, (long Length, DateTime Active)>();
             foreach (var f in new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories))
             {
+                // On Windows the directory entry can lag behind an open writer in both size and
+                // write time. Query the file itself before recording or comparing its size.
+                if (OperatingSystem.IsWindows()) f.Refresh();
+                if (!f.Exists) continue;
                 var last = f.LastWriteTimeUtc;
                 if (before is not null && before.TryGetValue(f.FullName, out var was))
                 {

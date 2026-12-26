@@ -56,6 +56,29 @@ public sealed class SessionDetailsTests : IDisposable
     }
 
     [Fact]
+    public void CodexFindsAppendsWhileTheRolloutWriterStaysOpen()
+    {
+        var file = Rollout(40);
+        using var writer = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        void Append(string type)
+        {
+            writer.Write(Encoding.UTF8.GetBytes(Line("event_msg", new { type, turn_id = "next" })));
+            writer.Flush();
+        }
+
+        // Simulate a writer that was already open when the rollout aged out. Closing it between
+        // appends would let Windows update the directory entry before discovery can read it.
+        Append("token_count");
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddHours(-5));
+        Assert.Empty(_monitor.ReadCodex(_root));
+
+        Append("task_started");
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root, rescan: true)).Status);
+        Append("task_complete");
+        Assert.Equal("completed", Assert.Single(_monitor.ReadCodex(_root)).Outcome);
+    }
+
+    [Fact]
     public void CodexDoesNotReviveAnOldRolloutWhenItShrinks()
     {
         var file = Rollout();
