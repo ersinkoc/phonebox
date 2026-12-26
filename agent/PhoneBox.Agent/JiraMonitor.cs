@@ -153,7 +153,8 @@ public sealed partial class JiraMonitor : BackgroundService
             // only a request with the token can have it refused
             var refused = answer is { WithToken: true, Status: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
             // it counts even when Jira was turned off meanwhile: turning it on again must not send that token again
-            if (refused) _refused = account;
+            // and its issues are gone for whoever turns it on before the next turn
+            if (refused) (_refused, _published) = (account, new(Empty("refused"), account));
             if (!IsActive(_config.Get(), account)) return;
             retryAfter = answer?.RetryAfter;
             _failures++;

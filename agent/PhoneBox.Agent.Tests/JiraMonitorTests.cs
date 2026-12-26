@@ -201,6 +201,24 @@ public sealed class JiraMonitorTests : IDisposable
         Assert.True(Shown(monitor).Connected);
     }
 
+    [Fact]
+    public async Task ARefusalWhileJiraIsOffTakesTheIssuesAtOnce()
+    {
+        var (store, monitor, opened) = Start(Json(scoped: false, open: true));
+        await Tick(monitor);
+        var list = monitor.Board(null, "p/t")!;
+        Assert.Single(list.Snapshot.Issues);
+        _jira.Status = HttpStatusCode.Unauthorized;
+        _jira.OnSearch = () => Save(store, Json(enabled: false, scoped: false, open: true));
+        _time.Now += JiraMonitor.PollEvery;
+        await Tick(monitor);
+        Save(store, Json(scoped: false, open: true) + " ");
+        Assert.Equal("refused", Shown(monitor).ErrorKind); // on again, before the monitor's next turn
+        Assert.Empty(Shown(monitor).Issues);
+        Assert.False(monitor.Open(null, "p/t", "AB-1"));
+        Assert.Empty(opened);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Redirect)]
     [InlineData(HttpStatusCode.TooManyRequests)]
