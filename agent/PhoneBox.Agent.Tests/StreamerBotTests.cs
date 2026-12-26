@@ -88,6 +88,18 @@ public sealed class StreamerBotTests : IDisposable
         Assert.Empty(_calls);
     }
 
+    [Theory]
+    [InlineData(Id, null, true)]
+    [InlineData(Id, "8080", true)]
+    [InlineData(Id, "70000", false)]
+    [InlineData(Id, "abc", false)]
+    [InlineData("Be right back", null, false)]
+    public void OneThatCannotRunShowsAsUnavailable(string target, string? device, bool available)
+    {
+        using var deck = Deck(target, device);
+        Assert.Equal(available, deck.Describe(new() { Id = "brb", Label = "Be right back", Kind = StreamerBot.Kind, Target = target, Device = device }).Available);
+    }
+
     [Fact]
     public void TheListIsForTheSettingsPageOnly() =>
         Assert.False(Lan.AllowedOverLan(new PathString("/api/controls/streamerbot/actions")));
