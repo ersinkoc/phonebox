@@ -411,6 +411,11 @@ the providers there.
 The Quota ring's provider picker offers only the providers in this list, plus Cursor. A ring keeps the provider it
 already shows, so a ring set to Grok still asks for Grok quotas after Grok is turned off here.
 
+**The white mark on a quota ring** is the pace: how much of the limit's time has passed, so halfway through a five-hour
+window it stands at 50 %. The coloured ring and the number are what you have used. A ring behind the mark means that you use
+less than the time allows, a ring past it that the limit may be full before it resets. With **Show remaining quota instead of
+used** on, the ring is what is left and the mark is the time that is left.
+
 **Active hours.** In **Settings › General › AI quotas & CodexBar**, choose the days and hours when you normally use AI
 services. For limits lasting at least seven days with a known reset time and window length, the pace marker and exhaustion
 forecast count only those hours in your computer’s time zone. An overnight schedule belongs to the day it starts. The
