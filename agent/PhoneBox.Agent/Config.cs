@@ -809,6 +809,9 @@ public sealed class DisplayConfig
     public string ApprovalTone { get; set; } = SoundTone.Beeps;
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string NotifyTone { get; set; } = SoundTone.Beeps;
+    /// <summary>How a notification is announced (#1835): "both" (its message and a vibration), "show" (the message only) or
+    /// "vibrate" (a vibration only; a phone that can't vibrate then shows the message). A notification's own "vibrate" wins.</summary>
+    public string NotifyWith { get; set; } = "both";
     /// <summary>Sound volume (% of the phone's media volume).</summary>
     public int FinishSoundVolume { get; set; } = 70;
     /// <summary>The phone's volume keys switch pages.</summary>
@@ -2936,6 +2939,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.FinishTone = SoundTone.Snap(c.Display.FinishTone, SoundTone.Rising);
         c.Display.ApprovalTone = SoundTone.Snap(c.Display.ApprovalTone, SoundTone.Beeps);
         c.Display.NotifyTone = SoundTone.Snap(c.Display.NotifyTone, SoundTone.Beeps);
+        c.Display.NotifyWith = c.Display.NotifyWith?.Trim().ToLowerInvariant() is "show" or "vibrate" ? c.Display.NotifyWith.Trim().ToLowerInvariant() : "both";
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
         c.Lan ??= new();

@@ -765,6 +765,15 @@ public class ConfigTests
         Assert.Equal((expected ?? "rising", expected ?? "beeps", expected ?? "beeps"), (d.FinishTone, d.ApprovalTone, d.NotifyTone));
     }
 
+    [Theory] // how a notification is announced (#1835)
+    [InlineData("show", "show")]
+    [InlineData(" Vibrate ", "vibrate")]
+    [InlineData("both", "both")]
+    [InlineData("loud", "both")]
+    [InlineData(null, "both")]
+    public void NotifyWithTakesOnlyItsThreeValues(string? given, string kept) =>
+        Assert.Equal(kept, ConfigStore.Normalize(new AgentConfig { Display = new() { NotifyWith = given! } }).Display.NotifyWith);
+
     [Fact]
     public void SavingAnUnknownToneKeepsTheDefaultAndPreservesOtherSettings()
     {

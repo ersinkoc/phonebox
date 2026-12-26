@@ -50,3 +50,22 @@ for (const os of ['windows', 'linux', 'macos']) test(`the preset is offered on $
   await expect(toggle).toBeChecked();
   await expect(toggle).toBeDisabled();
 });
+
+// Settings › Display › When a notification arrives: its message, a vibration, or both; the notification's own "vibrate" wins
+for (const [notifyWith, body, toast, buzz, extra = {}] of [
+  ['both', {}, true, true], ['show', {}, true, false], ['vibrate', {}, false, true],
+  ['show', { vibrate: true }, true, true], ['both', { vibrate: false }, true, false], ['vibrate', { vibrate: false }, true, false],
+  ['vibrate', {}, true, false, { vibrate: false }], // vibration switched off: the message is all there is
+]) test(`${notifyWith}${JSON.stringify(body)}${JSON.stringify(extra)}: ${[toast && 'message', buzz && 'vibration'].filter(Boolean).join(' and ')}`, async ({ page }) => {
+  await page.addInitScript(() => { window.__buzzed = 0; window.Android = { buzz() { window.__buzzed++; }, haptic() {} }; });
+  await load(page, { notifyWith, ...extra });
+  const got = await page.evaluate(async (d) => {
+    const m = await import('/panel/main.js');
+    window.__buzzed = 0;
+    document.getElementById('toast').classList.remove('on', 'show');
+    document.getElementById('toast').textContent = '';
+    m.handleNotify({ title: 'Build done', ...d });
+    return { toast: document.getElementById('toast').textContent.includes('Build done'), buzz: window.__buzzed === 1, listed: m.D.notes[0].title };
+  }, body);
+  expect(got).toEqual({ toast, buzz, listed: 'Build done' });
+});
