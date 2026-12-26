@@ -218,3 +218,20 @@ test('a rule for unread mail from a sender says who, and saves the senders as ty
   await page.locator('#save').click();
   await expect.poll(async () => { const r = await savedRule(page); return [r.when, r.match]; }).toEqual(['mail-from', 'ana@example.com|@example.org']);
 });
+
+test('the night action can also turn the phone\'s screen off, off by default (#944)', async ({ page }) => {
+  const card = (await openRules(page, 'en', [{ id: 'n', name: 'Away', enabled: true, when: 'idle', value: 5, then: 'night' }])).first();
+  const box = card.getByLabel('Also turn the phone\'s screen off');
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect(sentence(card)).toContainText('show the night screen and turn the phone\'s screen off.');
+  await page.locator('#save').click();
+  await expect.poll(() => savedRule(page).then((r) => r.screenOff)).toBe(true);
+  await box.uncheck();
+  await expect(sentence(card)).toContainText('show the night screen.');
+  await page.locator('#save').click();
+  await expect.poll(() => savedRule(page).then((r) => r.screenOff)).toBeUndefined();
+  // another action has no such option
+  await card.locator('select').nth(1).selectOption('notify');
+  await expect(box).toHaveCount(0);
+});

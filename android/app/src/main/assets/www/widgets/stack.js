@@ -371,9 +371,10 @@ W.stack = {
           try { child.inst.theme?.(); } catch (e) { console.warn(child.item.type, e); }
         }
       },
-      // a child that fills the screen (a Pet) keeps the stack updated whichever page is current (main.js: pinned)
-      pinned() {
-        return children.some((child) => { try { return child.inst?.pinned?.() === true; } catch (_) { return false; } });
+      // a child that fills the screen (a Pet) keeps the stack updated whichever page is current (main.js: pinned),
+      // but only with the data that child needs: its other cards are hidden, and nothing is read for them
+      pinned(kind) {
+        return children.some((child) => { try { return (!kind || child.needs.includes(kind)) && child.inst?.pinned?.() === true; } catch (_) { return false; } });
       },
       /**
        * Handles periodic tick and widget data updates for the stack and its children.

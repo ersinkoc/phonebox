@@ -249,6 +249,7 @@ builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
+AddMonitor<RuleScreenOff>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
 // the phone's microphone into a virtual cable (off by default)
 AddMonitor<PhoneMic>(builder.Services);
@@ -755,8 +756,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
-// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the two below change
-// only a Discord widget's favourites and a Checklist widget's items.
+// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the three below change
+// only a Discord widget's favourites, an All apps widget's favourites and a Checklist widget's items.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>
 {
@@ -785,6 +786,23 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
     return r.Status switch
     {
         200 => Results.Ok(new { version = r.Version }),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
+// The same for an All apps widget's favourites: only an app of the agent's own scan, only into that widget's
+// "Apps shown first" list (AppFavorites). Query string only.
+app.MapPost("/api/widget/{pageId}/{widgetId}/app-favorite", (string pageId, string widgetId, string? id, bool? on, string? version, ConfigStore cfg, AppCatalog apps) =>
+{
+    if (!long.TryParse(version, NumberStyles.Integer, CultureInfo.InvariantCulture, out var expected)) return Results.BadRequest(new { error = "version is missing" });
+    apps.List(); // a first scan happens before the lock, not under it
+    AppFavorites.Result r;
+    lock (IconCommit) r = AppFavorites.Apply(cfg, pageId, widgetId, id, on ?? true, apps.Find, expected);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version, pinned = r.Pinned }),
         404 => Results.NotFound(new { error = r.Error }),
         409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
         _ => Results.BadRequest(new { error = r.Error }),
@@ -841,7 +859,7 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
 {
     version = AppPaths.Version,
     os = AppPaths.Os,
-    sensors = new { lhm = monitor.LhmStatus, source = monitor.SensorSource },
+    sensors = new { lhm = monitor.LhmStatus, source = monitor.SensorSource, rapl = monitor.RaplStatus, raplRule = monitor.RaplRuleExists },
     fps = new { source = RtssMonitor.ActiveSource(cfg.Get()), rtss = rtss.Info() },
     configPath = cfg.Path,
     logPath = AppPaths.LogPath,
@@ -1913,8 +1931,9 @@ app.MapGet("/api/work/history", (string? window, long? beforeMs, string? beforeI
 
 // A tap on a session's message brings its window to the front (Settings › Display, off by default); the phone names the
 // session, and the computer finds the window (#1164)
-app.MapPost("/api/work/show", (string? id, ConfigStore cfg, SessionMonitor sessions) =>
-    SessionWindow.Show(cfg.Get(), sessions.Snapshot(), id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+app.MapPost("/api/work/show", (string? id, ConfigStore cfg, SessionMonitor sessions, CancellationToken cancel) =>
+    SessionWindow.Show(cfg.Get(), sessions.Snapshot(), id, cancel: cancel) is { } error
+        ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
 // The recent messages and steps of one running session, for the phone's session details. Off until the matching
 // "Show the conversation on the phone" setting is on; only a session the monitor currently sees.
@@ -3008,10 +3027,11 @@ public partial class Program
 
     /// <summary>
     /// What the phone may see of a failed shortcut: an error can carry configured command text, so only the agent's own
-    /// fixed hint (it tells the user what to do) goes through as it is; anything else becomes a generic message.
+    /// fixed hints (they tell the user what to do) go through as they are; anything else becomes a generic message.
     /// </summary>
     internal static string HintOrGeneric(string error) =>
         error.Contains(KeySender.AccessibilityHint, StringComparison.Ordinal)
             ? KeySender.AccessibilityHint
+            : error == PhoneMic.SetupHint ? PhoneMic.SetupHint
             : "The shortcut failed. The agent log on the computer has the details.";
 }

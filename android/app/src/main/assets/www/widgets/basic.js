@@ -1069,12 +1069,14 @@ W.chart = {
     const single = keys.length === 1 ? metrics[keys[0]] : null;
     const isNet = keys.every((k) => k === 'down' || k === 'up');
     const floor = networkScaleFloor(o.netMinKBps);
+    const hideTitle = o.hideTitle === true;
     const label = single ? metricLabel(single, 'name') : isNet ? tp('Network') : keys.map((k) => metricLabel(metrics[k], 'name')).join(' · ');
     box.style.setProperty('--c', color((single || metrics[keys[0]]).color));
-    const head = h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
+    const head = hideTitle ? null : h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
     const main = h('div', 's-main');
     const canvas = h('canvas');
-    box.append(head, main, canvas);
+    if (head) box.append(head, main, canvas);
+    else box.append(main, canvas);
     if (missing) {
       const message = t('w.chartUnknownMetrics', { metrics: missing });
       const note = h('div', 'chart-missing', message);
@@ -1091,7 +1093,7 @@ W.chart = {
         if (single) {
           const [v, u] = metricText(single, s);
           main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', single.sub?.(s) ? h('span', 'chip', h('bdi', null, single.sub(s))) : ''));
-          head.lastChild.textContent = single.title?.(s) || '';
+          if (head) head.lastChild.textContent = single.title?.(s) || '';
         } else {
           const white = document.body.dataset.theme === 'white';
           main.replaceChildren(...keys.map((k, i) => {
@@ -1117,8 +1119,10 @@ W.chart = {
             }
             return e;
           }));
-          head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct })
-            : metrics.pcbattery?.sub(s) || '';
+          if (head) {
+            head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct })
+              : metrics.pcbattery?.sub(s) || '';
+          }
         }
         chart(canvas, keys.map((k) => {
           const m = metrics[k];

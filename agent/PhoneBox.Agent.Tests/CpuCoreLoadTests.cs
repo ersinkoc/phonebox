@@ -58,15 +58,73 @@ public sealed class CpuCoreLoadTests
     [Fact]
     public void TheyAreReadOnlyForAShownWidget()
     {
-        static AgentConfig Page(bool enabled, string type)
+        static AgentConfig Page(bool enabled, string type, string optionsJson = "{}")
         {
             var path = Path.Combine(Path.GetTempPath(), $"phonebox-cores-{Guid.NewGuid():N}.json");
-            File.WriteAllText(path, $$"""{"pages":[{"id":"p","title":"P","enabled":{{(enabled ? "true" : "false")}},"widgets":[{"id":"w","type":"{{type}}","x":0,"y":0,"w":4,"h":4}]},{"id":"q","title":"Q","enabled":true,"widgets":[]}]}""");
+            File.WriteAllText(path, $$"""{"pages":[{"id":"p","title":"P","enabled":{{(enabled ? "true" : "false")}},"widgets":[{"id":"w","type":"{{type}}","x":0,"y":0,"w":4,"h":4,"options":{{optionsJson}}}]},{"id":"q","title":"Q","enabled":true,"widgets":[]}]}""");
             try { return new ConfigStore(path).Get(); }
             finally { File.Delete(path); }
         }
-        Assert.True(SystemMonitor.CpuCoresWanted(Page(true, "cpu")));
-        Assert.False(SystemMonitor.CpuCoresWanted(Page(false, "cpu")));
-        Assert.False(SystemMonitor.CpuCoresWanted(Page(true, "gpu")));
+        Assert.True(SystemMonitor.CpuCoresWanted(Page(true, "cpu"), isLinux: true));
+        Assert.True(SystemMonitor.CpuCoresWanted(Page(true, "cpu"), isLinux: false));
+        Assert.False(SystemMonitor.CpuCoresWanted(Page(false, "cpu"), isLinux: true));
+        Assert.False(SystemMonitor.CpuCoresWanted(Page(true, "gpu"), isLinux: true));
+
+        // On Linux, stat/gauge/chart widgets showing a CPU clock metric also request core readings
+        foreach (var metric in new[] { "cpuclock", "cpuclockavg", "cpuclockcore" })
+        {
+            Assert.True(SystemMonitor.CpuCoresWanted(Page(true, "stat", $$"""{"metric":"{{metric}}"}"""), isLinux: true));
+            Assert.True(SystemMonitor.CpuCoresWanted(Page(true, "gauge", $$"""{"metric":"{{metric}}"}"""), isLinux: true));
+            Assert.True(SystemMonitor.CpuCoresWanted(Page(true, "chart", $$"""{"metrics":["ram","{{metric}}"]}"""), isLinux: true));
+            Assert.False(SystemMonitor.CpuCoresWanted(Page(false, "stat", $$"""{"metric":"{{metric}}"}"""), isLinux: true));
+            Assert.False(SystemMonitor.CpuCoresWanted(Page(true, "stat", $$"""{"metric":"{{metric}}"}"""), isLinux: false));
+        }
+
+        Assert.False(SystemMonitor.CpuCoresWanted(Page(true, "stat", """{"metric":"cpu"}"""), isLinux: true));
+        Assert.False(SystemMonitor.CpuCoresWanted(Page(true, "gauge", """{"metric":"ram"}"""), isLinux: true));
+        Assert.False(SystemMonitor.CpuCoresWanted(Page(true, "chart", """{"metrics":["cpu","ram"]}"""), isLinux: true));
+    }
+
+    [Fact]
+    public void CoreClockFallsBackToCpuInfoCurFreqAndReadsProcCpuInfoOncePerSample()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"phonebox-cpufreq-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "cpu0", "cpufreq"));
+            Directory.CreateDirectory(Path.Combine(root, "cpu1", "cpufreq"));
+            File.WriteAllText(Path.Combine(root, "cpu0", "cpufreq", "scaling_cur_freq"), "2394725\n");
+            File.WriteAllText(Path.Combine(root, "cpu1", "cpufreq", "cpuinfo_cur_freq"), "3600000\n");
+
+            const string procCpuInfo = """
+                processor	: 0
+                cpu MHz		: 1000.000
+
+                processor	: 2
+                cpu MHz		: 4199.6
+
+                processor	: 3
+                cpu MHz		: 3200.2
+
+                processor	: 4
+                cpu MHz		: 0
+                """;
+            var procReads = 0;
+            string ReadProc() { procReads++; return procCpuInfo; }
+
+            Dictionary<int, double>? cache = null;
+            Assert.Equal(2395.0, SystemMonitor.CoreClockFrom(0, root, ref cache, ReadProc));
+            Assert.Equal(3600.0, SystemMonitor.CoreClockFrom(1, root, ref cache, ReadProc));
+            Assert.Equal(0, procReads); // cpufreq satisfied both cores without reading /proc/cpuinfo
+
+            Assert.Equal(4200.0, SystemMonitor.CoreClockFrom(2, root, ref cache, ReadProc));
+            Assert.Equal(3200.0, SystemMonitor.CoreClockFrom(3, root, ref cache, ReadProc));
+            Assert.Null(SystemMonitor.CoreClockFrom(4, root, ref cache, ReadProc));
+            Assert.Equal(1, procReads); // /proc/cpuinfo read only once across all fallback cores
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
     }
 }

@@ -1,4 +1,4 @@
-import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
+import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, online, phoneAudio, phoneVolume, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { wholeTitle } from './helpers.js';
 import { trackpadLink } from './trackpad-link.js';
@@ -1002,7 +1002,20 @@ const markListening = (owner, on) => {
 // the computer's sound never plays unnoticed. A widget with "Keep playing on other pages" (#1364) instead keeps
 // playing across page switches — the agent only checks that the widget named at start is on an enabled page this
 // phone shows, not which page is showing now — and a visible sign stays on the panel while it plays, also a stop.
-const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null, ready: false, silence: false };
+// With "Start again by itself" (#2520) a stream that was playing and ended by itself (the network, the computer
+// restarting, another default output) is asked for again: `again` holds what played until then. Only the user's stop, the
+// guard above, a refusal by the computer or the option turned off ends that; a fresh panel never starts by itself.
+const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null, ready: false, silence: false, again: null, retry: 0 };
+// The Listen widgets on the pages now, by key: a rebuilt page brings the same widget back in a new box
+const listenWidgets = new Map();
+const listenShown = (key) => {
+  const box = listenWidgets.get(key)?.box;
+  if (!box) return false;
+  const r = box.getBoundingClientRect();
+  const stackItem = box.closest('.stack-item');   // a stack card rotated away is hidden in place, still in bounds
+  return !(r.right <= 0 || r.left >= innerWidth || (stackItem && !stackItem.classList.contains('active')));
+};
+const listenWaits = () => !!listenPlayer.again && !listenPlayer.ready;
 const paintListenViews = () => {
   for (const paint of listenPlayer.views) paint();
   if (!listenPlayer.sign) {
@@ -1012,11 +1025,11 @@ const paintListenViews = () => {
     document.body.appendChild(listenPlayer.sign);
   }
   const sign = listenPlayer.sign;
-  sign.textContent = '🎧 ' + t('w.listeningOn');
+  sign.textContent = '🎧 ' + t(listenWaits() ? 'w.listeningWaits' : 'w.listeningOn');
   sign.setAttribute('aria-label', sign.textContent);
-  sign.hidden = !(listenPlayer.ctl && listenPlayer.keep);
+  sign.hidden = !(listenPlayer.again ? listenPlayer.again.keep : listenPlayer.ctl && listenPlayer.keep);
 };
-const stopListenPlayer = () => {
+const endListenStream = () => {
   listenPlayer.ctl?.abort(); listenPlayer.ctl = null;
   listenPlayer.context?.close(); listenPlayer.context = null; listenPlayer.next = 0;
   clearInterval(listenPlayer.check); listenPlayer.check = 0; listenPlayer.keep = false;
@@ -1024,7 +1037,31 @@ const stopListenPlayer = () => {
   invalidatePhoneAudio();
   markListening(listenPlayer, false); paintListenViews();
 };
-async function startListenPlayer(key, box, keep, silence = false) {
+const stopListenPlayer = () => {
+  listenPlayer.again = null; clearInterval(listenPlayer.retry); listenPlayer.retry = 0;
+  endListenStream();
+};
+// The stream ended without the user: wait for the next try, longer after each one that brought nothing
+const RETRY_SEC = [1, 2, 5, 10, 30];
+function listenAgainLater() {
+  const again = listenPlayer.again;
+  if (again.since && Date.now() - again.since > 10_000) again.tries = 0;
+  again.since = 0;
+  again.at = Date.now() + RETRY_SEC[Math.min(again.tries++, RETRY_SEC.length - 1)] * 1000;
+  if (!listenPlayer.retry) listenPlayer.retry = setInterval(listenAgain, 500);
+  paintListenViews();
+}
+function listenAgain() {
+  const again = listenPlayer.again;
+  if (listenPlayer.ctl || document.hidden) return;   // a hidden panel plays nothing; it goes on when it shows again
+  const o = listenWidgets.get(again.key)?.o;   // the options as they are now: they may have changed while it waited
+  if (again.keep !== (o?.keepPlaying === true)) { again.keep = !again.keep; paintListenViews(); }
+  if (o?.autoResume !== true || (!again.keep && !listenShown(again.key))) { stopListenPlayer(); return; }
+  if (!online) { again.at = 0; again.tries = 0; return; }   // the computer is away: try as soon as it is back
+  again.silence = listenWidgets.get(again.key).silence();
+  if (Date.now() >= again.at) startListenPlayer(again.key, again.keep, again.silence);
+}
+async function startListenPlayer(key, keep, silence = false) {
   if (PREVIEW || listenPlayer.ctl) return;   // the settings preview is another document: starting there would play a second, out-of-sync stream on the same device
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio || !window.ReadableStream) { fail(new Error(tp('This WebView does not support live audio'))); return; }
@@ -1037,31 +1074,35 @@ async function startListenPlayer(key, box, keep, silence = false) {
   } catch (e) {
     if (listenPlayer.ctl === own) { listenPlayer.ctl = null; listenPlayer.context = null; }
     mine.close();
-    if (!own.signal.aborted) fail(e);
+    if (own.signal.aborted) return;
+    if (listenPlayer.again) listenAgainLater(); else fail(e);
     return;
   }
   if (listenPlayer.ctl !== own || listenPlayer.context !== mine) { mine.close(); return; }   // stopped while starting
   listenPlayer.keep = !!keep;
-  markListening(listenPlayer, true); paintListenViews();
+  if (!listenPlayer.again) markListening(listenPlayer, true);   // a new try after an interruption: once it plays, below
+  paintListenViews();
   // reopenListenOutput waits for check (startup finished): a reopen during resume() would close this output under the
   // code above, which would then take the swap for a stop. If the link moved meanwhile, reopen now instead (after the
   // same settling time as a route change: Android may still be moving its routes).
   if (callLink !== linkAt) { clearTimeout(routeTimer); routeTimer = setTimeout(reopenListenOutput, 500); }
   listenPlayer.check = setInterval(() => {
-    if (document.hidden) stopListenPlayer();
-    else if (!keep) {
-      const r = box.getBoundingClientRect();
-      const stackItem = box.closest('.stack-item');   // a stack card rotated away is hidden in place, still in bounds
-      if (r.right <= 0 || r.left >= innerWidth || (stackItem && !stackItem.classList.contains('active'))) stopListenPlayer();
-    }
+    if (document.hidden) { if (listenPlayer.again) { endListenStream(); listenAgainLater(); } else stopListenPlayer(); }
+    else if (!keep && !listenShown(key)) stopListenPlayer();
   }, 250);
   try {
     // the agent listens only for a Listen widget this phone shows, named as pageId/widgetId
     const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
+    if (response.status === 403) listenPlayer.again = null;   // listening was turned off, or the widget is gone: not an interruption
     if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
+    // a try of its own, and the option was turned off while it was asking
+    if (listenPlayer.ctl === own && listenPlayer.again && listenWidgets.get(key)?.o?.autoResume !== true) { stopListenPlayer(); return; }
     if (listenPlayer.ctl === own) {
       listenPlayer.ready = true;
+      if (listenWidgets.get(key)?.o?.autoResume === true)
+        listenPlayer.again = { key, keep: !!keep, silence, tries: listenPlayer.again?.tries || 0, at: 0, since: Date.now() };
       listenPlayer.silence = !!silence;
+      markListening(listenPlayer, true);
       invalidatePhoneAudio();
       paintListenViews();
     }
@@ -1074,10 +1115,13 @@ async function startListenPlayer(key, box, keep, silence = false) {
       while ((newline = text.indexOf('\n')) >= 0) {
         const packet = JSON.parse(text.slice(0, newline)); text = text.slice(newline + 1);
         if (!packet.data) continue;
+        const out = listenPlayer.context;   // swapped by reopenListenOutput when the way to the earphones changes
+        // half a second already waits to be played (the network held the packets back and then sent them all at once):
+        // leave this one out. Starting over from now would play it on top of what is waiting.
+        if (listenPlayer.next > out.currentTime + 0.5) continue;
         const raw = Uint8Array.from(atob(packet.data), c => c.charCodeAt(0)); const view = new DataView(raw.buffer);
         const bytes = packet.bits / 8, frames = raw.length / bytes / packet.channels;
         if (!Number.isInteger(frames) || ![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
-        const out = listenPlayer.context;   // swapped by reopenListenOutput when the way to the earphones changes
         const buffer = out.createBuffer(packet.channels, frames, packet.rate);
         for (let channel = 0; channel < packet.channels; channel++) {
           const samples = buffer.getChannelData(channel);
@@ -1089,12 +1133,16 @@ async function startListenPlayer(key, box, keep, silence = false) {
         }
         const source = out.createBufferSource(); source.buffer = buffer; source.connect(out.destination);
         let next = listenPlayer.next;
-        if (next < out.currentTime || next > out.currentTime + 0.5) next = out.currentTime + 0.06;
+        if (next < out.currentTime) next = out.currentTime + 0.06;
         source.start(next); listenPlayer.next = next + buffer.duration;
       }
     }
-  } catch (e) { if (!own.signal.aborted) fail(e); }
-  finally { if (listenPlayer.ctl === own) stopListenPlayer(); }
+  } catch (e) { if (!own.signal.aborted && !listenPlayer.again) fail(e); }
+  finally {
+    if (listenPlayer.ctl === own) {
+      if (listenPlayer.again) { endListenStream(); listenAgainLater(); } else stopListenPlayer();
+    }
+  }
 }
 
 export const isListening = () => !!listenPlayer.ctl && listenPlayer.ready;
@@ -1130,16 +1178,17 @@ addEventListener('pb-audio-route', (e) => {
 // both drive the one shared player above. compact keeps only the headphone glyph (the words stay in the aria-label).
 export function listenToggleButton(key, o, guardBox, compact = false, onState = null, { canSilence = false } = {}) {
   let allowed = false, lastState = '';   // the desktop permission from render(); toggle.disabled also flaps while a tap is handled
+  const widget = { box: guardBox, o, silence: () => canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux' };
+  listenWidgets.set(key, widget);
   // not awaited: the stream loop runs until stopped, and button() keeps the button disabled while its handler runs
   const toggle = button(t('w.listen'), async () => {
-    if (listenPlayer.ctl) stopListenPlayer();
+    if (listenPlayer.ctl || listenPlayer.again) stopListenPlayer();
     else {
-      const silence = canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux';
-      startListenPlayer(key, guardBox, o?.keepPlaying === true, silence);
+      startListenPlayer(key, o?.keepPlaying === true, widget.silence());
     }
   });
   const paint = () => {
-    const on = !!listenPlayer.ctl;
+    const on = !!(listenPlayer.ctl || listenPlayer.again);
     toggle.textContent = compact ? '🎧' : t(on ? 'w.stopListening' : 'w.listen');
     toggle.setAttribute('aria-label', t(on ? 'w.stopListening' : 'w.listen'));
     toggle.setAttribute('aria-pressed', String(on));
@@ -1158,7 +1207,7 @@ export function listenToggleButton(key, o, guardBox, compact = false, onState = 
       toggle.disabled = PREVIEW || !allowed;   // inert in the layout/appearance preview, like stepPage
       paint();
     },
-    destroy() { listenPlayer.views.delete(paint); },
+    destroy() { listenPlayer.views.delete(paint); if (listenWidgets.get(key) === widget) listenWidgets.delete(key); },
     get allowed() { return allowed; },
   };
 }
@@ -1176,7 +1225,8 @@ function listening(box, key, o, heading) {
   const row = h('label', 'listen-volume', icon('volume-2'), volume.input, volume.number);
   row.hidden = true;
   const paintCaption = () => {
-    if (listenPlayer.ctl) state.textContent = t('w.listeningOn');
+    if (listenWaits()) state.textContent = t('w.listeningWaits');
+    else if (listenPlayer.ctl) state.textContent = t('w.listeningOn');
     else if (parts.allowed) state.textContent = t('w.listeningOff');
     const audio = readVolume();
     row.hidden = !(audio?.canControl && Number.isFinite(audio.volume));

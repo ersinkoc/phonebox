@@ -782,7 +782,7 @@ public sealed class DisplayConfig
     /// </summary>
     [JsonConverter(typeof(LenientStringJsonConverter))]
     public string FinishStyle { get; set; } = "banner";
-    /// <summary>A tap on such a message brings the session's window to the front on the computer (Windows, #1164).</summary>
+    /// <summary>A tap on such a message brings the session's window to the front on the computer (Windows and macOS, #1164).</summary>
     public bool SessionTap { get; set; }
     /// <summary>Play a chime when a session finishes.</summary>
     public bool FinishSound { get; set; }
@@ -816,6 +816,8 @@ public sealed class DisplayConfig
     public int FinishSoundVolume { get; set; } = 70;
     /// <summary>The phone's volume keys switch pages.</summary>
     public bool VolumeKeys { get; set; } = true;
+    /// <summary>The volume keys the other way round (#2521): for a screen that never turns and has them on its other side.</summary>
+    public bool VolumeKeysSwap { get; set; }
     /// <summary>Whether the panel releases its keep-awake hold when the computer goes away: "off" (today's
     /// behaviour - hold the screen while the panel runs and keep it lit at system level while plugged), "power"
     /// (when USB charge is cut) or "data" (when the agent stops answering, whatever the cable reports). Any
@@ -1782,6 +1784,11 @@ public sealed class RuleConfig : RuleCondition
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     [JsonPropertyOrder(27)]
     public bool Sound { get; set; }
+    /// <summary>Night action: also turns the screen of the phone chosen in "Phone to use" off, over USB (<see cref="RuleScreenOff"/>).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonPropertyOrder(28)]
+    public bool ScreenOff { get; set; }
     /// <summary>Why the rule was turned off when the file was read (a file edited by hand), for the log; never saved.</summary>
     [JsonIgnore]
     public string? LoadProblem { get; set; }
@@ -2644,18 +2651,25 @@ public sealed partial class ConfigStore(string path)
     /// Switches Display › Sound when a notification arrives (and nothing else) under the settings lock: on, off, or the
     /// other one for null. A value it already has writes nothing. Returns an error message or null.
     /// </summary>
-    public string? SetNotifySound(bool? on)
+    public string? SetNotifySound(bool? on) =>
+        SetSwitch(on, "the notification sound", c => c.Display.NotifySound, (c, v) => c.Display.NotifySound = v);
+
+    /// <summary>Switches Phone mic on or off (#1780), as <see cref="SetNotifySound"/> does for its setting.</summary>
+    public string? SetPhoneMic(bool? on) =>
+        SetSwitch(on, "the phone mic", c => c.PhoneMic.Enabled, (c, v) => c.PhoneMic.Enabled = v);
+
+    private string? SetSwitch(bool? on, string what, Func<AgentConfig, bool> read, Action<AgentConfig, bool> write)
     {
         lock (_lock)
         {
             RefreshLocked();
-            if (UnreadableLocked()) return "The settings file could not be read; the notification sound was not changed.";
-            var next = on ?? !_config.Display.NotifySound;
-            if (next == _config.Display.NotifySound) return null;
+            if (UnreadableLocked()) return $"The settings file could not be read; {what} was not changed.";
+            var next = on ?? !read(_config);
+            if (next == read(_config)) return null;
             if (KeepIgnoredLocked() is { } notKept) return notKept;
             // like the plugin approvals: the rest is written back as it was read, without the settings page's checks
             var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
-            cfg.Display.NotifySound = next;
+            write(cfg, next);
             try { WriteLocked(cfg); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
             return null;

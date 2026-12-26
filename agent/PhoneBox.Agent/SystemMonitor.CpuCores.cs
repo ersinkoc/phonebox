@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
@@ -7,12 +8,27 @@ public sealed partial class SystemMonitor
 {
     private readonly CpuCoreLoads _coreLoads = new();
 
-    /// <summary>Whether each core is read by PhoneBox itself: only while an enabled page shows CPU details (#1013).</summary>
-    internal static bool CpuCoresWanted(AgentConfig cfg) => cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "cpu");
+    private static readonly HashSet<string> CpuClockMetrics = ["cpuclock", "cpuclockavg", "cpuclockcore"];
+
+    /// <summary>Whether each core is read by PhoneBox itself: while an enabled page shows CPU details (#1013), or on
+    /// Linux while an enabled page shows a CPU clock metric.</summary>
+    internal static bool CpuCoresWanted(AgentConfig cfg) => CpuCoresWanted(cfg, OperatingSystem.IsLinux());
+
+    internal static bool CpuCoresWanted(AgentConfig cfg, bool isLinux) =>
+        cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "cpu" || (isLinux && WidgetUsesCpuClock(w)));
+
+    private static bool WidgetUsesCpuClock(WidgetConfig w) => w.Type switch
+    {
+        "stat" or "gauge" => w.Str("metric") is { } m && CpuClockMetrics.Contains(m),
+        "chart" => w.Opt("metrics") is { ValueKind: JsonValueKind.Array } list
+            && list.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.String
+                && item.GetString() is { } key && CpuClockMetrics.Contains(key)),
+        _ => false,
+    };
 
     /// <summary>
     /// The cores for this sample: LibreHardwareMonitor's, which know temperature and clock too, or the system's own load of
-    /// each logical processor (with its clock on Linux) while a panel shows CPU details.
+    /// each logical processor (with its clock on Linux) while a panel shows CPU details or a CPU clock metric.
     /// </summary>
     private (IReadOnlyList<CpuCoreReading>? Cores, double? MaxLoad) Cores()
     {
@@ -20,7 +36,8 @@ public sealed partial class SystemMonitor
         if (_cpuCores is { Count: > 0 } known) { _coreLoads.Forget(); return (known, _cpuCoreMaxLoad); }
         if (config is null || !PanelReading || !CpuCoresWanted(config.Get())) { _coreLoads.Forget(); return (_cpuCores, _cpuCoreMaxLoad); }
         IReadOnlyList<CpuCoreReading>? cores;
-        try { cores = _coreLoads.Next(CoreTimes(), CoreClock); }
+        Dictionary<int, double>? procClocks = null;
+        try { cores = _coreLoads.Next(CoreTimes(), core => CoreClock(core, ref procClocks)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or EntryPointNotFoundException)
         {
             log.LogDebug("cpu cores: {Msg}", ex.Message);
@@ -39,10 +56,21 @@ public sealed partial class SystemMonitor
 #endif
     }
 
-    /// <summary>The current clock, on Linux only: what Windows gives without a driver is the rated clock, and macOS gives
-    /// none. None is better than a wrong one.</summary>
-    private static double? CoreClock(int core) => OperatingSystem.IsLinux()
-        ? CpuCoreLoads.Mhz(ReadText($"/sys/devices/system/cpu/cpu{core.ToString(CultureInfo.InvariantCulture)}/cpufreq/scaling_cur_freq")) : null;
+    /// <summary>The current clock, on Linux only: scaling_cur_freq, falling back to cpuinfo_cur_freq and then /proc/cpuinfo
+    /// (read at most once per sample, for VMs without cpufreq). What Windows gives without a driver is the rated clock, and
+    /// macOS gives none. None is better than a wrong one.</summary>
+    private static double? CoreClock(int core, ref Dictionary<int, double>? procClocks) => OperatingSystem.IsLinux()
+        ? CoreClockFrom(core, "/sys/devices/system/cpu", ref procClocks, static () => ReadText("/proc/cpuinfo")) : null;
+
+    internal static double? CoreClockFrom(int core, string cpuRoot, ref Dictionary<int, double>? procClocks, Func<string?> readProcCpuInfo)
+    {
+        var cpufreq = Path.Combine(cpuRoot, $"cpu{core.ToString(CultureInfo.InvariantCulture)}", "cpufreq");
+        var mhz = CpuCoreLoads.Mhz(ReadText(Path.Combine(cpufreq, "scaling_cur_freq")))
+            ?? CpuCoreLoads.Mhz(ReadText(Path.Combine(cpufreq, "cpuinfo_cur_freq")));
+        if (mhz is not null) return mhz;
+        procClocks ??= CpuCoreLoads.ParseProcCpuInfoClocks(readProcCpuInfo());
+        return procClocks.TryGetValue(core, out var fallback) ? fallback : null;
+    }
 
     private static string? ReadText(string file)
     {
@@ -122,4 +150,31 @@ internal sealed class CpuCoreLoads
     /// <summary>A cpufreq file's kHz as MHz; null when the kernel gives none.</summary>
     public static double? Mhz(string? khz) =>
         double.TryParse(khz?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0 ? Math.Round(value / 1000) : null;
+
+    /// <summary>The "cpu MHz" of each processor from Linux's /proc/cpuinfo, keyed by logical processor number.</summary>
+    public static Dictionary<int, double> ParseProcCpuInfoClocks(string? procCpuInfo)
+    {
+        var clocks = new Dictionary<int, double>();
+        if (string.IsNullOrEmpty(procCpuInfo)) return clocks;
+        int? processor = null;
+        foreach (var raw in procCpuInfo.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0) { processor = null; continue; }
+            var colon = line.IndexOf(':');
+            if (colon <= 0) continue;
+            var key = line[..colon].Trim();
+            var val = line[(colon + 1)..].Trim();
+            if (key.Equals("processor", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(val, NumberStyles.None, CultureInfo.InvariantCulture, out var num))
+                processor = num;
+            else if (processor is { } id && key.Equals("cpu MHz", StringComparison.OrdinalIgnoreCase)
+                && double.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out var mhz) && mhz > 0)
+            {
+                clocks[id] = Math.Round(mhz);
+                processor = null;
+            }
+        }
+        return clocks;
+    }
 }

@@ -15,28 +15,28 @@ async function openInspector(page, type, options) {
   await page.evaluate(() => {
     selWidget = 0;
     renderInspector();
-    window.reportedOS = 'windows';
+    window.reportedInfo = { os: 'windows' };
     const read = window.fetch;
     window.fetch = async (url, ...args) => {
       const response = await read(url, ...args);
       if (url !== '/api/info') return response;
-      return Response.json({ ...await response.json(), os: window.reportedOS });
+      return Response.json({ ...await response.json(), ...window.reportedInfo });
     };
   });
   return page.locator('#inspector');
 }
 
-const reportOS = (page, os) => page.evaluate(async os => {
-  window.reportedOS = os;
+const reportInfo = (page, os, sensors = {}) => page.evaluate(async info => {
+  window.reportedInfo = info;
   await loadInfo();
-}, os);
+}, { os, sensors });
 
 test('an OS update keeps the text selection and typing in the same widget field', async ({ page }) => {
   const inspector = await openInspector(page, 'batteries', { title: 'My devices' });
   const title = inspector.getByRole('textbox');
   await title.focus();
   await title.evaluate(el => el.setSelectionRange(3, 10, 'backward'));
-  await reportOS(page, 'linux');
+  await reportInfo(page, 'linux');
   await expect(title).toBeFocused();
   expect(await title.evaluate(el => el.selectionDirection)).toBe('backward');
   await page.keyboard.type('gear');
@@ -49,7 +49,7 @@ test('a Linux-only option appearing above a pending numeric edit keeps its value
   const width = inspector.getByRole('spinbutton', { name: 'Width' });
   await expect(silence).toHaveCount(0);
   await width.fill('7');
-  await reportOS(page, 'linux');
+  await reportInfo(page, 'linux');
   await expect(silence).toBeVisible();
   await expect(width).toBeFocused();
   await expect(width).toHaveValue('7');
@@ -57,7 +57,7 @@ test('a Linux-only option appearing above a pending numeric edit keeps its value
 
   // If the focused option goes away, don't land on the next checkbox.
   await silence.focus();
-  await reportOS(page, 'windows');
+  await reportInfo(page, 'windows');
   await expect(silence).toHaveCount(0);
   await expect(inspector.locator(':focus')).toHaveCount(0);
 });
@@ -70,13 +70,29 @@ test('an OS update follows the same Smart Stack option without stealing focus fr
   const skip = inspector.getByRole('checkbox', { name: 'Skip buttons', exact: true });
   const silence = inspector.getByRole('checkbox', { name: "Silence the computer's speakers while listening" });
   await skip.focus();
-  await reportOS(page, 'linux');
+  await reportInfo(page, 'linux');
   await expect(silence).toBeVisible();
   await expect(skip).toBeFocused();
 
   const search = page.locator('#palSearch');
   await search.focus();
-  await reportOS(page, 'windows');
+  await reportInfo(page, 'windows');
   await expect(silence).toHaveCount(0);
   await expect(search).toBeFocused();
+});
+
+test('a CPU power permission update on the same OS keeps focus when the hint appears', async ({ page }) => {
+  const inspector = await openInspector(page, 'stat', { metric: 'cpupower' });
+  await reportInfo(page, 'linux', { rapl: 'available' });
+  const width = inspector.getByRole('spinbutton', { name: 'Width' });
+  await width.focus();
+  await reportInfo(page, 'linux', { rapl: 'permission' });
+  const hint = inspector.locator('#linuxRaplHint');
+  await expect(hint).toBeVisible();
+  await expect(width).toBeFocused();
+
+  await hint.getByRole('button').focus();
+  await reportInfo(page, 'linux', { rapl: 'available' });
+  await expect(hint).toHaveCount(0);
+  await expect(inspector.locator(':focus')).toHaveCount(0);
 });

@@ -3788,9 +3788,10 @@ export function activeSet() {
   // in a ring the first and last pages are neighbours too: the one that comes in under the finger is already up to date
   return ringOn() && curPage < n ? new Set([(curPage + n - 1) % n, curPage, (curPage + 1) % n]) : new Set([curPage - 1, curPage, curPage + 1]);
 }
-// a pinned widget (pinned(): a Pet that fills the screen) is on screen whichever page is current
-const pinned = (m) => { try { return m.inst?.pinned?.() === true; } catch (_) { return false; } };
-export const pageOf = (kind) => mounted.filter((m) => (m.pi === curPage || pinned(m)) && m.def.needs.includes(kind)).length > 0;
+// a pinned widget (pinned(): a Pet that fills the screen) is on screen whichever page is current. With a kind of data:
+// only when what fills the screen needs that kind (a Smart Stack's other cards are hidden then)
+const pinned = (m, kind) => { try { return m.inst?.pinned?.(kind) === true; } catch (_) { return false; } };
+export const pageOf = (kind) => mounted.filter((m) => (m.pi === curPage || pinned(m, kind)) && m.def.needs.includes(kind)).length > 0;
 export const anyNeeds = (kind) => mounted.some((m) => m.def.needs.includes(kind));
 
 export function runUpdate(m, kind, background = false) {
@@ -3804,7 +3805,7 @@ export function emit(kind, alarmsOnly = false) {
     if (!m.def.needs.includes(kind)) continue;
     if (alarmsOnly) { if (m.def.always && kind === 'tick') runUpdate(m, kind, true); continue; }
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
-    if (act.has(m.pi) || pinned(m)) runUpdate(m, kind);
+    if (act.has(m.pi) || pinned(m, kind)) runUpdate(m, kind);
     else if (m.def.always && kind === 'tick') runUpdate(m, kind, true);
     else m.dirty = true;
   }
@@ -5361,7 +5362,7 @@ function recordInteraction(now = Date.now()) {
 }
 
 /** Called by the Android shell (volume keys) and by arrow keys in a desktop browser. */
-window.onAndroidKey = (k) => {
+const turnPage = (k) => {
   const wasNight = nightOn;
   recordInteraction();
   if (wasNight) return;
@@ -5373,6 +5374,9 @@ window.onAndroidKey = (k) => {
     else if (k === 'prev') goPage(base - 1 < 0 ? mainCount - 1 : base - 1, true);
   }
 };
+// A volume key, from the app: it already follows the screen's rotation (#1319). A screen that never turns and has its
+// keys on the other side swaps them in the settings (#2521); the arrow keys and the mouse wheel are not swapped.
+window.onAndroidKey = (k) => turnPage(cfg.display?.volumeKeysSwap !== true ? k : k === 'next' ? 'prev' : k === 'prev' ? 'next' : k);
 // A TV remote or keyboard has no tap in AOD (#1321): an arrow, Enter (a remote's centre button) or Space shows the way
 // out and focuses it, so a second Enter ends AOD; Escape, Backspace or Back show it too and end AOD once it is showing.
 function aodKey(back) {
@@ -5405,8 +5409,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || document.querySelector('.note-edit')) return;
-  if (e.key === 'ArrowRight') window.onAndroidKey('next');
-  else if (e.key === 'ArrowLeft') window.onAndroidKey('prev');
+  if (e.key === 'ArrowRight') turnPage('next');
+  else if (e.key === 'ArrowLeft') turnPage('prev');
   else if (e.key === 'o') ($('overview').hidden ? openOverview() : closeOverview());
 });
 // Mouse wheel over the panel turns one page, like the arrow keys (#966): one page per gesture, with ~300 ms of
@@ -5438,7 +5442,7 @@ document.addEventListener('wheel', (e) => {
   if (PREVIEW || (aodOn && nightOn)) return;
   if (sheet || !$('overview').hidden || !$('approval').hidden) return;
   if (wheelOverScrollable(e.target)) return;
-  window.onAndroidKey(d > 0 ? 'next' : 'prev');
+  turnPage(d > 0 ? 'next' : 'prev');
   wheelTurned = true;
 }, { passive: true });
 window.onAndroidBack = () => {
