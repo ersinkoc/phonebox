@@ -27,6 +27,22 @@ public sealed class RuleScreenOffTests : IDisposable
         Assert.False(new RuleConfig().ScreenOff);
     }
 
+    [Fact]
+    public void TheOptionIsReadStrictlyAndSurvivesASave()
+    {
+        var path = Path.Combine(_dir, "rules.json");
+        bool[] Read(ConfigStore store) => [.. store.Get().Rules.Select(r => r.ScreenOff)];
+        File.WriteAllText(path, """
+            {"rules":[{"id":"a","name":"A","when":"idle","then":"night","screenOff":true},
+                      {"id":"b","name":"B","when":"idle","then":"night","screenOff":"yes"},
+                      {"id":"c","name":"C","when":"idle","then":"night"}]}
+            """);
+        var store = new ConfigStore(path);
+        Assert.Equal([true, false, false], Read(store));
+        Assert.Null(store.Save(System.Text.Json.JsonSerializer.Serialize(store.Get(), ConfigStore.WriteOpts), store.Version, out _));
+        Assert.Equal([true, false, false], Read(new ConfigStore(path)));
+    }
+
     // ---- when
 
     private sealed class Rig
@@ -147,6 +163,22 @@ public sealed class RuleScreenOffTests : IDisposable
     {
         Assert.Empty(await Adb([device], chosen, wakefulness).SleepLitUsbAsync(default));
         Assert.DoesNotContain(Calls(), c => c.Contains("keyevent"));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(null, false)] // it can't be read: the rule's own end wakes the phone
+    public void OnAMacAndLinuxTheUnlockWakesOnlyWhenThePhoneFollowsTheLock(bool? locked, bool holds)
+    {
+        var unix = OperatingSystem.IsMacOS() || OperatingSystem.IsLinux(); // Windows has its own follower
+        foreach (var follow in new[] { true, false })
+        {
+            var cfg = Path.Combine(_dir, "lock.json");
+            File.WriteAllText(cfg, System.Text.Json.JsonSerializer.Serialize(new { display = new { followComputerLock = follow } }));
+            var adb = new AdbReverse(new ConfigStore(cfg), NullLogger<AdbReverse>.Instance) { ComputerLocked = _ => locked };
+            Assert.Equal(unix && follow && holds, adb.ComputerLockHoldsPhone(default));
+        }
     }
 
     [Fact]

@@ -10,9 +10,6 @@ public sealed class RuleScreenOff(ConfigStore config, RuleEngine rules, AdbRever
     private readonly RuleScreenPolicy _policy = new(
         () => Wanted(config.Get(), rules.Active()), () => AdbReverse.SessionEnding, adb.ComputerLockHoldsPhone, adb.SleepLitUsbAsync, adb.WakeAsleepAsync);
 
-    /// <summary>While a rule keeps the phone dark, a panel with Standby on lets go of its screen hold, as for the computer lock.</summary>
-    public bool HoldsPanelDark => _policy.Slept.Length > 0;
-
     /// <summary>Whether a rule that holds now asks for the screen to be off.</summary>
     internal static bool Wanted(AgentConfig cfg, IReadOnlyList<string> active) =>
         active.Count > 0 && cfg.Rules.Any(r => r.Enabled && r.Then == "night" && r.ScreenOff && active.Contains(r.Id));

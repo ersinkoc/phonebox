@@ -1027,9 +1027,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         toggles = StateParts.Read("toggles", () => cfgNow is null ? null : Shortcuts.States(cfgNow, push, audioControl, () => audioNow)),
         cycles = StateParts.Read("cycles", () => cfgNow is null ? null : Shortcuts.CycleStates(cfgNow)),
         phoneMic = StateParts.Read("phoneMic", () => sp.GetRequiredService<PhoneMic>().PhoneState(phoneMicCaptured)),
-        // Windows "follow the computer lock" and a rule that turns the screen off: a panel with Standby on lets go of its
-        // screen hold meanwhile
-        sessionLocked = WindowsSessionState.Locked || sp.GetRequiredService<RuleScreenOff>().HoldsPanelDark,
+        // Windows "follow the computer lock": while the session is locked, a panel with Standby on lets go of its screen hold
+        sessionLocked = WindowsSessionState.Locked,
     };
 }
 
