@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #jiraToken { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -1214,6 +1214,19 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label for="trelloToken" data-i18n="s.trello.token">Token</label><input id="trelloToken" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="trelloTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
         </div>
+      </div>
+
+      <div class="card" data-status="jira.enabled" data-area="connections">
+        <h3>Jira</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="jira.enabled" aria-labelledby="jiraEnabledLabel"><span></span></label> <span id="jiraEnabledLabel" data-i18n="s.jira.enable">Connect Jira Cloud (for the Task board widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.jira.hint">Read-only: every 5 minutes the agent reads the issues that are assigned to you and not done, only while a Task board widget with Jira as its source is on an enabled page, and never changes anything in Jira. Enter your site's address, your Atlassian account's email and an API token. The token is write-only: it goes only to Atlassian, never to the phone or the log. Step by step: docs/JIRA.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="jiraSite" data-i18n="s.jira.site">Site address</label><input id="jiraSite" type="text" autocomplete="off" spellcheck="false" placeholder="https://example.atlassian.net"></div>
+          <div class="field"><label for="jiraEmail" data-i18n="s.jira.email">Account email</label><input id="jiraEmail" type="text" inputmode="email" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="jiraToken" data-i18n="s.trello.token">Token</label><input id="jiraToken" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="jiraTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="jira.scoped" aria-labelledby="jiraScopedLabel"><span></span></label> <span id="jiraScopedLabel" data-i18n="s.jira.scoped">The token has scopes (it can be limited to reading; recommended)</span></div>
       </div>
 
       <div class="card" data-status="gitea.enabled" data-area="connections">
@@ -2351,6 +2364,7 @@ codex</pre>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
+<script src="../panel/locale-zz-jira.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -6469,6 +6483,25 @@ $('giteaToken').oninput = () => {
   changed();
 };
 $('giteaTokenRemove').onclick = () => { markRemoving(cfg.gitea); cfg.gitea.token = ''; $('giteaToken').value = ''; renderGitea(); changed(); };
+// Jira: the API token is write-only like the Gitea one ("tokenSet" instead); "Remove" sends an empty one
+function renderJira() {
+  const saved = !!cfg.jira.tokenSet && cfg.jira.token !== '';
+  if (cfg.jira.tokenSet && cfg.jira.token === '') markRemoving(cfg.jira);
+  $('jiraSite').value = typeof cfg.jira.site === 'string' ? cfg.jira.site : '';
+  $('jiraEmail').value = typeof cfg.jira.email === 'string' ? cfg.jira.email : '';
+  $('jiraToken').value = typeof cfg.jira.token === 'string' ? cfg.jira.token : '';
+  $('jiraToken').placeholder = saved ? '••••••••' : '';
+  $('jiraTokenRemove').hidden = !saved;
+}
+$('jiraSite').oninput = () => { cfg.jira.site = $('jiraSite').value; changed(); };
+$('jiraEmail').oninput = () => { cfg.jira.email = $('jiraEmail').value; changed(); };
+$('jiraToken').oninput = () => {
+  if ($('jiraToken').value) cfg.jira.token = $('jiraToken').value;
+  else if (cfg.jira.tokenSet && cfg.jira.removing) cfg.jira.token = '';
+  else delete cfg.jira.token;
+  changed();
+};
+$('jiraTokenRemove').onclick = () => { markRemoving(cfg.jira); cfg.jira.token = ''; $('jiraToken').value = ''; renderJira(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -10157,6 +10190,7 @@ function bindForm() {
   renderSlack();
   renderTrello();
   renderGitea();
+  renderJira();
   renderOllamaKey();
   renderBasaltKey();
   renderZaiKey();
@@ -10634,6 +10668,8 @@ function fillDefaults() {
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
   cfg.gitea ??= { enabled: false };
+  cfg.jira ??= { enabled: false };
+  cfg.jira.scoped ??= true;
   cfg.ollama ??= {};
   cfg.basalt ??= { url: '', refreshSeconds: 30 };
   cfg.zai ??= {};
@@ -11066,7 +11102,7 @@ const trI18n = () => window.PhoneBoxI18n;
 const TR_WIDGETS = { a: 'Audio', bambu: 'Bambu Lab', camera: 'Camera', checklist: 'Checklist', computerTime: 'Computer time', console: 'App console',
   dictate: 'Dictate', discord: 'Discord', gh: 'GitHub', ghstars: 'GitHub stars', haVoice: 'Home Assistant voice', hermes: 'Hermes', jellyfin: 'Jellyfin', isp: 'Internet box', freebox: 'Freebox',
   klipper: 'Klipper', lyrics: 'Lyrics', mail: 'Mail', note: 'Note', octoprint: 'OctoPrint', spl: 'Spotify playlists', steam: 'Steam friends',
-  steamlib: 'Steam library', trello: 'Trello', websites: 'Websites' };
+  steamlib: 'Steam library', trello: 'Trello', jira: 'Jira', websites: 'Websites' };
 
 // every string of the interface: the dictionary keys, then the catalog and panel entries by their English text
 function trKeys() {
