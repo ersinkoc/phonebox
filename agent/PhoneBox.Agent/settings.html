@@ -8167,7 +8167,8 @@ function ruleCard(r, i) {
       h('button', { class: 'btn sm danger', onclick: () => { cfg.rules.splice(i, 1); renderRules(); changed(); } }, t('s.r.del'))),
     ...whenLine,
     h('div', { class: 'line' }, h('b', {}, t('s.r.then')), sel(r.then, pulse ? instantActions : ACTIONS, (v) => { if (v === 'goto' && !cfg.pages.some((p) => p.id === r.page)) r.page = cfg.pages[0]?.id || null; set('then', v, true); }), ...act),
-    r.then === 'night' ? h('span', { class: 'hint' }, t('s.r.onlyWhileNight')) :
+    r.then === 'night' ? h('span', { class: 'hint' }, t('s.r.onlyWhileNight')) : null,
+    r.then === 'night' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.screenOff === true, onchange: (e) => set('screenOff', e.target.checked || undefined) }), t('s.r.screenOff')) :
       r.then !== 'notify' && !ruleUses(r, 'session-ended') ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.whileActive !== false, onchange: (e) => set('whileActive', e.target.checked, pulse && r.then === 'push') }),
         r.then === 'goto' ? t('s.r.onlyWhileGoto') : r.then === 'shortcut' ? t('s.r.onlyWhileShortcut') : t('s.r.onlyWhileValue')) : null,
     sentence,
@@ -8226,7 +8227,7 @@ function ruleSentence(r) {
     notify: () => r.text ? sn('then.notifyText', { text: r.text }) : sn('then.notify'),
     push: () => sn('then.push', { key: r.key || '…', value: r.pushValue ?? 'true' }),
     shortcut: () => sn('then.shortcut', { name: shortcut ? plain(shortcut.label) || shortcut.id : '…' }),
-    night: () => sn('then.night'),
+    night: () => sn(r.screenOff === true ? 'then.nightOff' : 'then.night'),
   }[r.then]?.() || '…';
   const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then }) : sn('rule', { when, then })];
   if (r.then === 'night' || (r.then !== 'notify' && r.whileActive !== false && !ruleUses(r, 'session-ended'))) out.push(sn('undo.' + r.then));

@@ -1784,6 +1784,11 @@ public sealed class RuleConfig : RuleCondition
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     [JsonPropertyOrder(27)]
     public bool Sound { get; set; }
+    /// <summary>Night action: also turns the screen of the phone chosen in "Phone to use" off, over USB (<see cref="RuleScreenOff"/>).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonPropertyOrder(28)]
+    public bool ScreenOff { get; set; }
     /// <summary>Why the rule was turned off when the file was read (a file edited by hand), for the log; never saved.</summary>
     [JsonIgnore]
     public string? LoadProblem { get; set; }

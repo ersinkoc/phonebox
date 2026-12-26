@@ -1,0 +1,167 @@
+using System.Reflection;
+using Microsoft.Extensions.Logging.Abstractions;
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>A rule's night action that also turns the phone's screen off (#944): the decisions, and the phone side with a fake adb.</summary>
+[Collection("adb session")] // the session-ending window (and WindowsSessionState) are static
+public sealed class RuleScreenOffTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "phonebox-rulescreen-" + Guid.NewGuid().ToString("N"));
+    public RuleScreenOffTests() { AdbReverse.ResetSessionEnding(); WindowsSessionState.Active = null; Directory.CreateDirectory(_dir); }
+    public void Dispose() { AdbReverse.ResetSessionEnding(); WindowsSessionState.Active = null; try { Directory.Delete(_dir, true); } catch { } }
+
+    // ---- the option
+
+    [Fact]
+    public void OnlyAnActiveNightRuleWithTheOptionAsksForIt()
+    {
+        AgentConfig Cfg(string then, bool screenOff, bool enabled = true) =>
+            new() { Rules = [new RuleConfig { Id = "r", Then = then, ScreenOff = screenOff, Enabled = enabled }] };
+        Assert.True(RuleScreenOff.Wanted(Cfg("night", true), ["r"]));
+        Assert.False(RuleScreenOff.Wanted(Cfg("night", true), []));
+        Assert.False(RuleScreenOff.Wanted(Cfg("night", true), ["other"]));
+        Assert.False(RuleScreenOff.Wanted(Cfg("night", false), ["r"]));
+        Assert.False(RuleScreenOff.Wanted(Cfg("notify", true), ["r"])); // left over from when the rule was a night one
+        Assert.False(RuleScreenOff.Wanted(Cfg("night", true, enabled: false), ["r"]));
+        Assert.False(new RuleConfig().ScreenOff);
+    }
+
+    // ---- when
+
+    private sealed class Rig
+    {
+        public bool Wanted, Ending, LockHolds, Absent;
+        public string[] Lit = ["P1"];
+        public List<string> Calls = [];
+        public RuleScreenPolicy Policy;
+        public Rig() => Policy = new(() => Wanted, () => Ending, _ => LockHolds,
+            _ => { Calls.Add("sleep"); return Task.FromResult(Lit); },
+            (ids, _) => { Calls.Add("wake:" + string.Join(",", ids)); return Task.FromResult(Absent ? [] : ids.ToArray()); });
+        public async Task Step(bool wanted, int times = 1) { Wanted = wanted; for (var i = 0; i < times; i++) await Policy.StepAsync(default); }
+    }
+
+    [Fact]
+    public async Task OneSleepKeyWhenTheRuleStartsAndOneWakeWhenItEnds()
+    {
+        var rig = new Rig();
+        await rig.Step(false, 3);
+        Assert.Empty(rig.Calls);
+        await rig.Step(true, 5); // a phone switched on by hand meanwhile is not put to sleep again
+        Assert.Equal(["sleep"], rig.Calls);
+        Assert.Equal(["P1"], rig.Policy.Slept);
+        await rig.Step(false, 3);
+        Assert.Equal(["sleep", "wake:P1"], rig.Calls);
+        Assert.Empty(rig.Policy.Slept);
+    }
+
+    [Fact]
+    public async Task APhoneThatWasDarkAlreadyIsNotWoken()
+    {
+        var rig = new Rig { Lit = [] };
+        await rig.Step(true);
+        await rig.Step(false);
+        Assert.Equal(["sleep"], rig.Calls);
+    }
+
+    [Fact]
+    public async Task AWakeThatDoesNotReachThePhoneIsTriedAgainForAWhile()
+    {
+        var rig = new Rig { Absent = true };
+        await rig.Step(true);
+        await rig.Step(false, 2);
+        Assert.Equal(["P1"], rig.Policy.Slept);
+        await rig.Step(false, 100);
+        Assert.Empty(rig.Policy.Slept);
+        Assert.Equal(RuleScreenPolicy.WakeTries, rig.Calls.Count(c => c == "wake:P1"));
+
+        // it starts over the next time
+        rig.Absent = false;
+        await rig.Step(true);
+        await rig.Step(false);
+        Assert.Empty(rig.Policy.Slept);
+    }
+
+    [Fact]
+    public async Task WhileTheComputersLockKeepsThePhoneDarkTheUnlockWakesIt()
+    {
+        var rig = new Rig { LockHolds = true };
+        await rig.Step(true);
+        await rig.Step(false); // the mouse moved on the lock screen
+        rig.LockHolds = false;
+        await rig.Step(false);
+        Assert.Equal(["sleep"], rig.Calls);
+    }
+
+    [Fact]
+    public async Task NothingIsStartedWhileTheSessionEnds()
+    {
+        var rig = new Rig();
+        await rig.Step(true);
+        rig.Ending = true;
+        await rig.Step(false);
+        await rig.Policy.ReleaseAsync(default);
+        Assert.Equal(["sleep"], rig.Calls);
+    }
+
+    // ---- the phone
+
+    [Theory]
+    [InlineData("Power Manager State:\r\n  mWakefulness=Awake\r\n  mWakefulnessChanging=false", false)]
+    [InlineData("  mWakefulness=Asleep\n", true)]
+    [InlineData("  mWakefulness=Dozing\n", true)]
+    [InlineData("  mWakefulness=Dreaming\n", false)]
+    [InlineData("  mWakefulnessChanging=false\n", null)]
+    [InlineData("", null)]
+    public void ThePowerDumpTellsWhetherThePhoneSleeps(string dump, bool? asleep) => Assert.Equal(asleep, AdbReverse.Asleep(dump));
+
+    private AdbReverse Adb(string[] devices, string? chosen, string wakefulness)
+    {
+        var win = OperatingSystem.IsWindows();
+        var path = Path.Combine(_dir, win ? "adb.cmd" : "adb");
+        File.WriteAllText(path, win
+            ? string.Join("\r\n", "@echo off", ">>\"%~dp0calls.log\" echo %*", $"if \"%5\"==\"power\" echo   mWakefulness={wakefulness}", "exit /b 0", "")
+            : string.Join("\n", "#!/bin/sh", "echo \"$*\" >> \"$(dirname \"$0\")/calls.log\"", $"if [ \"$5\" = power ]; then echo '  mWakefulness={wakefulness}'; fi", "exit 0", ""));
+        if (!win) File.SetUnixFileMode(path, (UnixFileMode)0b111_101_101);
+        var cfg = Path.Combine(_dir, "config.json");
+        File.WriteAllText(cfg, System.Text.Json.JsonSerializer.Serialize(new { adbPath = path, deviceSerial = chosen ?? "" }));
+        var adb = new AdbReverse(new ConfigStore(cfg), NullLogger<AdbReverse>.Instance) { Finder = _ => path };
+        foreach (var field in new[] { "_devices", "_all" })
+            typeof(AdbReverse).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(adb, devices);
+        return adb;
+    }
+    private string[] Calls() => File.Exists(Path.Combine(_dir, "calls.log")) ? [.. File.ReadAllLines(Path.Combine(_dir, "calls.log")).Select(l => l.Trim())] : [];
+
+    [Fact]
+    public async Task OnlyTheChosenPhoneOverUsbGetsTheSleepKey()
+    {
+        Assert.Equal(["P1"], await Adb(["P1", "P2"], "P1", "Awake").SleepLitUsbAsync(default));
+        Assert.Equal(["-s P1 shell dumpsys power", "-s P1 shell input keyevent KEYCODE_SLEEP"], Calls());
+    }
+
+    [Theory]
+    [InlineData("P1", null, "Awake")]                               // no phone chosen
+    [InlineData("192.168.1.20:5555", "192.168.1.20:5555", "Awake")] // over Wi-Fi: only the night screen
+    [InlineData("P1", "P1", "Asleep")]                              // dark already: not ours to wake later
+    public async Task OtherwiseNoKeyIsSent(string device, string? chosen, string wakefulness)
+    {
+        Assert.Empty(await Adb([device], chosen, wakefulness).SleepLitUsbAsync(default));
+        Assert.DoesNotContain(Calls(), c => c.Contains("keyevent"));
+    }
+
+    [Fact]
+    public async Task APhoneSwitchedOnByHandIsLeftAloneAtTheEnd()
+    {
+        Assert.Equal(["P1"], await Adb(["P1"], "P1", "Awake").WakeAsleepAsync(["P1"], default));
+        Assert.Equal(["-s P1 shell dumpsys power"], Calls());
+    }
+
+    [Fact]
+    public async Task ASleepingPhoneIsWokenWithThePanelInFront()
+    {
+        Assert.Equal(["P1"], await Adb(["P1"], "P1", "Asleep").WakeAsleepAsync(["P1"], default));
+        Assert.Contains("-s P1 shell input keyevent KEYCODE_WAKEUP", Calls());
+        Assert.Contains("-s P1 shell am start -n " + AdbReverse.PanelActivity, Calls());
+        Assert.DoesNotContain(Calls(), c => c.Contains("input text") || c.Contains("input swipe"));
+    }
+}

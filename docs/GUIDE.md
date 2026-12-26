@@ -1958,6 +1958,13 @@ Every rule can also be limited to **some days** and **some hours**, act only whe
 rule ends 4 s after its condition), **rest** for a while before acting again, and has a **priority** and its own
 **countdown** for page switches.
 
+**Night screen, and the phone's screen off.** *Show the night screen* lasts as long as the rule holds, for example while you
+are away from the keyboard for 5 minutes. **Also turn the phone's screen off** (off by default) sends the phone chosen in
+**Phone to use** to sleep too, over USB only: over Wi-Fi a sleeping phone may drop its connection, so there it keeps the night
+screen. When the rule ends, PhoneBox wakes the phone with the panel in front, but only if it put the phone to sleep itself
+and nobody has switched it on since; a PIN, pattern or password still asks. While the computer is locked and the phone
+follows its lock, the unlock wakes it.
+
 <a id="a-website-in-front"></a>**A website in front.** Write the address as the browser shows it. `example.com` also covers its subdomains, one word such
 as `github` matches that part of the address's host, and `github.com/pulls` only the pages below it. Another port is another site:
 `192.168.1.50` is not `192.168.1.50:32400`; `192.168.1.50:*` covers every port. For a site whose tab keeps the same name,
