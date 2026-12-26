@@ -58,8 +58,8 @@ public sealed partial class AdbReverse
     /// <summary>
     /// Wakes the phones in <paramref name="ids"/> that are connected and chosen: wake key, <c>wm dismiss-keyguard</c> (the
     /// phone itself refuses a PIN, pattern or password, so a secure lock screen stays and asks) and the panel in front.
-    /// Nothing else is ever sent to a lock screen. Returns the ids that need no further try: a phone that is not connected
-    /// right now (a USB phone is often still re-enumerating after a resume) or did not answer stays pending, unless no
+    /// Nothing else is ever sent to a lock screen, but for the menu key to a swipe lock that stayed up. Returns
+    /// the ids that need no further try: a phone that is not connected right now (a USB phone is often still re-enumerating after a resume) or did not answer stays pending, unless no
     /// phone is chosen any more.
     /// </summary>
     internal async Task<string[]> WakeChosenAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
@@ -80,12 +80,7 @@ public sealed partial class AdbReverse
             try
             {
                 await Adb(adb, ["-s", d, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], ct);
-                try { await Adb(adb, ["-s", d, "shell", "wm", "dismiss-keyguard"], ct); }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex) when (ex is IOException or TimeoutException or System.ComponentModel.Win32Exception)
-                {
-                    log.LogInformation("{Device}: the lock screen could not be stepped over ({Why})", d, ex.Message);
-                }
+                await StepOverKeyguardAsync(adb, d, ct);
                 await Adb(adb, ["-s", d, "shell", "am", "start", "-n", PanelActivity], ct);
                 done.Add(id);
                 log.LogInformation("{Device}: phone screen awake, panel opened (computer unlock or resume)", d);

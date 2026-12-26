@@ -1401,6 +1401,11 @@
     }
     // Jellyfin: the agent's answer from a made-up server with two users. As in the agent, only the sections a widget on an
     // enabled page shows are filled, a user is needed for the two lists, and a poster is served only for an id handed out
+    // Kodi in Now playing: the demo has none, so only the test button answers (any local-looking name does)
+    if (path === '/api/kodi/test' && method === 'POST') {
+      const sent = parse(body) || {};
+      return json(/^[\w.-]+$/.test(String(sent.host || '').trim()) ? { ok: true, errorKind: null } : { ok: false, errorKind: 'config' });
+    }
     if (path === '/api/jellyfin/test' && method === 'POST') {
       const sent = parse(body) || {}, stored = (await config()).jellyfin || {};
       if (!jfServer(sent.url)) return json({ ok: false, errorKind: 'config', users: [] });
@@ -2066,7 +2071,7 @@
     if (path === '/api/settings/file') return json(window.__demoSettingsFile || { ignored: [], kept: null });
     if (path === '/api/settings') {
       if (method === 'PUT') {
-        const old = (await config()).jellyfin || {}; // read first: nothing is waited for between the version check and the save
+        const { jellyfin: old = {}, kodi: oldKodi = {} } = await config(); // read first: nothing is waited for between the version check and the save
         // a save over settings that changed since this page loaded them is refused, as by the agent (X-Config-Version)
         const loaded = headers.get('X-Config-Version');
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
@@ -2089,12 +2094,20 @@
           if (!j.apiKey) delete j.apiKey;
           delete j.apiKeySet;
         }
+        if (c.kodi) { // write-only too: kept for the same address, port and user name, and "" removes it
+          const k = c.kodi, port = (c) => (+c.port > 0 && +c.port <= 65535 ? Math.trunc(+c.port) : 8080), kept = port(k) === port(oldKodi) && ['host', 'user'].every((f) => String(k[f] || '').trim().toLowerCase() === String(oldKodi[f] || '').trim().toLowerCase());
+          k.password ??= kept ? oldKodi.password : null;
+          if (!k.password) delete k.password;
+          delete k.passwordSet;
+          k.port = port(k);
+        }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);
         return json({ version: cfgVersion() });
       }
       const shown = JSON.parse(JSON.stringify(await config()));
       if (shown.jellyfin) { shown.jellyfin.apiKeySet = !!shown.jellyfin.apiKey; delete shown.jellyfin.apiKey; }
+      if (shown.kodi) { shown.kodi.passwordSet = !!shown.kodi.password; delete shown.kodi.password; }
       return json(shown, 200, { 'X-Config-Version': String(cfgVersion()), 'X-GitHub-Wanted': githubWanted(shown) ? '1' : '0' });
     }
     if (path === '/api/games/rtss/measure' && method === 'POST') { demoRtss.state = 'measuring'; return json(demoRtssSnapshot(false)); }

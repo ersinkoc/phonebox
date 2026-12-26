@@ -59,6 +59,8 @@ public sealed class AgentConfig
     /// <summary>Which of this computer's media apps Now playing follows (<see cref="PhoneBox.Agent.MediaApps"/>); kept here only,
     /// it is not in <see cref="ToPublic"/>.</summary>
     public MediaAppsConfig MediaApps { get; set; } = new();
+    /// <summary>A Kodi on the local network that Now playing shows too (off by default). The address, the user name and the password stay on this computer.</summary>
+    public KodiConfig Kodi { get; set; } = new();
     public WeatherConfig Weather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();
     public NightConfig Night { get; set; } = new();
@@ -2365,7 +2367,7 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Ollama and Jellyfin API keys, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords and the Gitea access token. Every check runs on its own; true when any
+    /// Ollama and Jellyfin API keys, the Kodi password, the Klipper and OctoPrint printers' API keys, the Bambu Lab printers' access codes, the TrueNAS servers' API keys, the Trello key and token the mail accounts' passwords and the Gitea access token. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
@@ -2389,6 +2391,7 @@ public sealed partial class ConfigStore(string path)
         kept |= GiteaConfig.KeepSecrets(proposed, current.Gitea);
         kept |= MailConfig.KeepPasswords(proposed, current.Mail);
         kept |= JellyfinConfig.KeepApiKey(proposed, current.Jellyfin);
+        kept |= KodiConfig.KeepPassword(proposed, current.Kodi);
         return kept;
     }
 
@@ -3194,6 +3197,7 @@ public sealed partial class ConfigStore(string path)
         c.Gitea = GiteaConfig.Normalized(c.Gitea);
         c.Mail = MailConfig.Normalized(c.Mail);
         c.Jellyfin = JellyfinConfig.Normalized(c.Jellyfin);
+        c.Kodi = KodiConfig.Normalized(c.Kodi);
         c.Isp = IspConfig.Normalized(c.Isp);
         c.ComputerTime = ComputerTimeConfig.Normalized(c.ComputerTime);
         c.Translations = TranslationOverrides.Normalized(c.Translations, out var droppedTranslations);

@@ -1019,7 +1019,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       </div>
 
       <!-- the id stays: the card's address (#s/data/mediaArtwork) and its search words ("artwork") are the ones it had -->
-      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc">
+      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec">
         <h3 data-i18n="s.mediaApps.title">Now playing</h3>
         <div class="field">
           <label for="mediaAppsMode" data-i18n="s.mediaApps.mode">Apps on this computer</label>
@@ -1048,6 +1048,19 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p class="hint" id="lyricsServerBad" role="status" hidden data-i18n="s.lyrics.serverBad">This address can't be used, so no lyrics are looked up. Enter an https address without a user name or a question mark.</p>
         <p class="hint" id="lyricsServerHint" data-i18n="s.lyrics.serverHint">Leave it empty for lrclib.net. With an address, the widgets that look lyrics up ask that server instead, and lrclib.net is not asked at all.</p>
         <p class="hint" data-i18n="s.mediaApps.hint">Now playing, the rules, the lyrics and the Control Deck follow the same apps. All the tabs of a browser are one app.</p>
+        <div class="row" style="margin:14px 0 8px"><label class="switch"><input type="checkbox" data-bind="kodi.enabled" aria-labelledby="kodiEnabledLabel"><span></span></label> <span id="kodiEnabledLabel" data-i18n="s.kodi.enable">Show what Kodi plays too</span></div>
+        <div id="kodiFields" hidden>
+          <p class="hint" style="margin:0 0 12px" data-i18n="s.kodi.hint">For a Kodi on your local network. In Kodi, open Settings › Services › Control and allow remote control via HTTP. What plays on this computer comes first. The buttons of Now playing do not control Kodi. The password goes to Kodi unencrypted over your network, so use one you use nowhere else.</p>
+          <div class="grid2">
+            <div class="field"><label for="kodiHost" data-i18n="s.ha.address">Address</label><input id="kodiHost" type="text" data-bind="kodi.host" maxlength="253" placeholder="192.168.1.20" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="kodiPort" data-i18n="s.lhm.port">Port</label><input id="kodiPort" type="number" min="1" max="65535" data-bind="kodi.port" data-type="int"></div>
+            <div class="field"><label for="kodiUser" data-i18n="s.mqtt.user">User name</label><input id="kodiUser" type="text" data-bind="kodi.user" maxlength="128" placeholder="kodi" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="kodiPassword" data-i18n="s.obs.password">Password</label><input id="kodiPassword" type="password" maxlength="256" autocomplete="new-password" aria-describedby="kodiPasswordAgain">
+              <span class="hint" id="kodiPasswordAgain" data-i18n="s.kodi.again" hidden>The address or the user name changed: enter the password again.</span>
+              <button class="btn sm" id="kodiPasswordRemove" data-i18n="s.mqtt.removePassword" hidden>Remove the saved password</button></div>
+          </div>
+          <div class="row" style="margin-bottom:12px"><button class="btn sm" id="kodiTest" data-i18n="s.test">Test</button><span class="hint" id="kodiState" role="status"></span></div>
+        </div>
         <div id="mediaArtworkRow" hidden>
           <div class="field" style="margin-top:12px">
             <label for="mediaArtworkOrigin" data-i18n="s.mediaArt.origin">Trusted artwork server</label>
@@ -2202,6 +2215,7 @@ codex</pre>
 <script src="../panel/locale-zz-phoneapps.js"></script>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
+<script src="../panel/locale-zz-kodi.js"></script>
 <script src="../panel/locale-zz-phonechoice.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
@@ -6889,6 +6903,41 @@ $('jellyfinConnect').onclick = async () => {
   $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
 };
 
+// Kodi in Now playing (#1278): the password is write-only ("passwordSet" instead), and the agent keeps it only for the
+// address, port and user name it was saved for, so the page says when it has to be typed again.
+let kodiSavedFor = '', kodiSeq = 0; // the newest test: an older answer, or one for other values, is dropped
+const kodiPort = (k) => { const n = Math.trunc(+k?.port); return n > 0 && n <= 65535 ? n : 8080; }; // emptied: Kodi's own, as the agent takes it
+const kodiFor = (k) => JSON.stringify([String(k?.host ?? '').trim().toLowerCase(), kodiPort(k), String(k?.user ?? '').trim()]);
+function renderKodi() {
+  const k = cfg.kodi, moved = kodiFor(k) !== kodiSavedFor;
+  if (k.password === '') markRemoving(k);
+  const kept = !!k.passwordSet && k.password !== '';
+  $('kodiFields').hidden = k.enabled !== true;
+  if ($('kodiPassword').value !== (k.password ?? '')) $('kodiPassword').value = k.password ?? '';
+  $('kodiPassword').placeholder = kept && !moved ? '••••••••' : '';
+  $('kodiPasswordAgain').hidden = !(kept && moved && !k.password);
+  $('kodiPasswordRemove').hidden = !kept || moved;
+}
+const kodiChanged = () => { kodiSeq++; $('kodiState').textContent = ''; renderKodi(); };
+for (const id of ['kodiHost', 'kodiPort', 'kodiUser']) $(id).addEventListener('input', () => setTimeout(kodiChanged)); // once data-bind has written it
+document.querySelector('[data-bind="kodi.enabled"]').addEventListener('change', () => setTimeout(kodiChanged));
+$('kodiPassword').oninput = () => {
+  const k = cfg.kodi, typed = $('kodiPassword').value;
+  if (typed) k.password = typed;
+  else if (k.removing) k.password = ''; // removed first: it stays removed
+  else delete k.password;
+  kodiChanged(); changed();
+};
+$('kodiPasswordRemove').onclick = () => { markRemoving(cfg.kodi); cfg.kodi.password = ''; kodiChanged(); changed(); };
+$('kodiTest').onclick = async () => {
+  const seq = ++kodiSeq, form = cfg, { host, user, password } = cfg.kodi, port = kodiPort(cfg.kodi); // no password typed: the agent uses the saved one
+  $('kodiState').textContent = t('panel.connecting');
+  let r;
+  try { r = await (await fetch('/api/kodi/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host, port, user, password }) })).json(); } catch (_) { r = {}; }
+  if (seq !== kodiSeq) return;
+  $('kodiState').textContent = form !== cfg ? '' : r.ok ? t('s.kodi.ok') : t('s.kodi.err.' + (['config', 'auth', 'notKodi'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
+};
+
 // Computer time: the recorded apps, longest first; a click adds one to the ignore list (recorded apps go when it is saved)
 let computerTimeApps = null, computerTimeWhy = 'w.loading', computerTimeShown = '', computerTimeAsked = 0; // null: not read, which is not "nothing recorded"
 function renderComputerTimeApps() {
@@ -9860,6 +9909,7 @@ function bindForm() {
   renderWebsites();
   renderMail();
   renderJellyfin();
+  renderKodi();
   readFreeboxPairing();
   renderComputerTimeApps();
   renderSlack();
@@ -10288,6 +10338,7 @@ function fillDefaults() {
   cfg.trueNas ??= { enabled: false, servers: [] };
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.jellyfin ??= { enabled: false };
+  cfg.kodi ??= { enabled: false, port: 8080 };
   cfg.isp ??= {};
   cfg.isp.freebox ??= { enabled: false };
   cfg.computerTime = { enabled: false, idleMin: 5, ignore: [], ...cfg.computerTime };
@@ -10586,6 +10637,7 @@ async function load({ keepView = false, submitted, submittedRows = null } = {}) 
   forgetDeckPics();
   forgetPagePics();
   jellyfinSavedUrl = cfg.jellyfin?.url || ''; // the address the saved key belongs to
+  kodiSavedFor = kodiFor(cfg.kodi); // and the Kodi the saved password belongs to
   // the saved corrections of the interface text apply to this page too (i18n.js checks each one again); the panel
   // preview shows the ones being edited
   window.PhoneBoxI18n?.setOverrides?.(cfg.translations);

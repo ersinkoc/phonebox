@@ -146,6 +146,8 @@ builder.Services.AddSingleton(sp => new MicrosoftTodo(configPath + ".todo-read",
         { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4 * 1024 * 1024 }, TimeProvider.System));
 builder.Services.AddSingleton<PlexControl>();
 builder.Services.AddSingleton<JellyfinMonitor>();
+builder.Services.AddSingleton<KodiMonitor>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<KodiMonitor>());
 builder.Services.AddSingleton<FreeboxMonitor>();
 builder.Services.AddSingleton<ControlDeck>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ControlDeck>());
@@ -265,6 +267,8 @@ if (UsbTrust.Migrate(configStore, configExisted, configRanBefore, usb.KnownSeria
         app.Services.GetRequiredService<ILogger<UsbTrust>>()))
     app.Services.GetRequiredService<UsbTrust>().StartGrace();
 
+// Now playing shows a Kodi on the local network too (#1278)
+app.Services.GetRequiredService<ControlDeck>().OtherPlayer = app.Services.GetRequiredService<KodiMonitor>().Peek;
 // Spectrum bars in Now playing mode follow the shown player's own sound (ControlDeck maps it to its processes or, on Linux, its streams)
 {
     var spectrumDeck = app.Services.GetRequiredService<ControlDeck>();
@@ -1545,7 +1549,7 @@ app.MapPost("/api/steam/launch", (string? id, string? widget, HttpRequest req, S
 app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor media, ControlDeck deck, LyricsService lyrics, CancellationToken ct) =>
 {
     var shown = deck.EffectiveMedia(media.Snapshot());
-    if (shown?.App == "Internet Radio") shown = null;
+    if (shown?.App == "Internet Radio" || shown is { NotMusic: true }) shown = null;
     return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
 });
 // settings page only (not in Lan.AllowedOverLan): how many .lrc files the typed folder has; null when it can't be used
@@ -2255,8 +2259,9 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (MediaMonitor media) =>
-    media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
+app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi) =>
+    id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
+    : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
 // only while one does (on macOS each reading starts nowplaying-cli, #523)
@@ -2265,12 +2270,20 @@ app.MapGet("/api/art", (MediaMonitor media) =>
 app.MapGet("/api/media/apps", (HttpRequest req, MediaMonitor media) =>
     req.HttpContext.Connection.LocalPort != Port ? Results.NotFound()
         : Results.Json(new { apps = media.Players().Select(p => new { key = p.Key, name = p.Name }) }));
-app.MapGet("/api/media", (MediaMonitor media, ControlDeck deck) => Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) }));
+app.MapGet("/api/media", (MediaMonitor media, ControlDeck deck, KodiMonitor kodi) =>
+{
+    kodi.Want();
+    return Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) });
+});
+// settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
+app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));
 app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>
     {
         var sysSnapshot = media.Snapshot();
+        // the buttons act on the player that is shown, and this one takes none: not on another one behind it
+        if (deck.EffectiveMedia(sysSnapshot) is { ReadOnly: true } shown) return (Ok: false, Media: shown);
         if (await deck.TryControlRadioMediaCoreAsync(action, sysSnapshot, token) is { } radioHandled)
             return (Ok: radioHandled, Media: deck.EffectiveMedia(media.Snapshot()));
         var starting = action is "next" or "prev" || (action == "playpause" && sysSnapshot?.Playing != true);
@@ -2298,7 +2311,9 @@ app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, Co
 {
     // only while an enabled Now Playing widget allows the volume row to control the playing app
     if (!ControlDeck.MediaVolumeAllowed(cfg.Get())) return Results.NotFound();
-    var result = deck.SetMediaAppVolume(deck.EffectiveMedia(media.Peek()), level, op);
+    var shown = deck.EffectiveMedia(media.Peek());
+    if (shown is { ReadOnly: true }) return Results.BadRequest(); // a player elsewhere: this computer's volume is not its own
+    var result = deck.SetMediaAppVolume(shown, level, op);
     if (result.Outcome == MediaVolumeOutcome.Applied && result.Audio is { } app)
     {
         StateSignal.Poke();

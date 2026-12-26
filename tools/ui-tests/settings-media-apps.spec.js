@@ -80,3 +80,33 @@ test('a Now playing widget says next to Source which apps count, with the way to
   await line.locator('a').click();
   await expect(page.locator('#mediaArtworkCard')).toBeVisible();
 });
+
+test('Kodi: the fields come with the switch, and the saved password belongs to its address', async ({ page }) => {
+  await openCard(page);
+  await expect(page.locator('#kodiFields')).toBeHidden();
+  await page.locator('label.switch', { has: page.locator('[data-bind="kodi.enabled"]') }).click();
+  await expect(page.locator('#kodiFields')).toBeVisible();
+  await expect(page.locator('#kodiPort')).toHaveValue('8080');
+  await page.fill('#kodiHost', 'http://kodi');
+  await page.click('#kodiTest');
+  await expect(page.locator('#kodiState')).toHaveText('Enter the name or the address of a computer on your local network, without http://');
+  await page.fill('#kodiHost', '192.168.1.20');
+  await expect(page.locator('#kodiState')).toHaveText('');
+  await page.click('#kodiTest');
+  await expect(page.locator('#kodiState')).toHaveText('Kodi answers.');
+  await page.fill('#kodiUser', 'kodi');
+  await page.fill('#kodiPassword', 'demo-word');
+  await page.click('#save');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).kodi?.password)).toBe('demo-word');
+
+  await page.reload();
+  await expect(page.locator('#kodiPassword')).toHaveValue('');
+  await expect(page.locator('#kodiPassword')).toHaveAttribute('placeholder', '••••••••');
+  await expect(page.locator('#kodiPasswordAgain')).toBeHidden();
+  await page.fill('#kodiHost', '192.168.1.21');
+  await expect(page.locator('#kodiPasswordAgain')).toBeVisible();
+  await page.fill('#kodiHost', '192.168.1.20');
+  await expect(page.locator('#kodiPasswordAgain')).toBeHidden();
+  await page.click('#kodiPasswordRemove');
+  expect(await page.evaluate(() => cfg.kodi.password)).toBe('');
+});

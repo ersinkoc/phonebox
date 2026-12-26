@@ -54,6 +54,8 @@ internal static class SettingsSave
             return new(body, proposed, siteError);
         if (JellyfinConfig.Invalid(proposed?.Jellyfin, current.Jellyfin) is { } jellyfinError)
             return new(body, proposed, jellyfinError);
+        if (KodiConfig.Invalid(proposed?.Kodi, current.Kodi) is { } kodiError)
+            return new(body, proposed, kodiError);
         if (proposed?.MediaArtworkOrigin is { } artOrigin && !string.IsNullOrWhiteSpace(artOrigin)
             && ConfigStore.NormalizeMediaArtworkOrigin(artOrigin) is null)
             return new(body, proposed, "Enter an HTTP(S) artwork server origin with only a scheme, host and optional port.");
