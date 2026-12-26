@@ -13,7 +13,9 @@ public sealed partial class AdbReverse
         if (ResolveAdb() is not { } adb) return;
         foreach (var d in ChosenUsbPhones())
         {
-            if (await AsleepAsync(adb, d, ct) != false) continue; // dark already, or it can't be told: not ours to wake later
+            var asleep = await AsleepAsync(adb, d, ct);
+            if (asleep == true) _ruleWoken.TryRemove(StableIdOf(d), out _); // somebody put it to sleep since: an old wake is over
+            if (asleep != false) continue; // dark already, or it can't be told: not ours to wake later
             if (!ChosenUsbPhones().Contains(d)) continue;         // another phone was chosen meanwhile
             _ruleWoken.TryRemove(StableIdOf(d), out _);
             ours(StableIdOf(d));
@@ -41,13 +43,15 @@ public sealed partial class AdbReverse
         List<string> done = [];
         foreach (var id in ids)
         {
-            if (_devices.FirstOrDefault(d => StableIdOf(d) == id) is not { } device) continue;
+            // among all attached phones: _devices holds only the chosen one. One that lost its trust meanwhile gets nothing
+            var c = cfg.Get();
+            if (_all.FirstOrDefault(d => StableIdOf(d) == id && (trust is null || UsbTrust.IsTrusted(c, d))
+                && !c.IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)) is not { } device) continue;
             var asleep = await AsleepAsync(adb, device, ct);
             if (asleep is null) continue;
             if (asleep == true || _ruleWoken.ContainsKey(id))
             {
-                _ruleWoken[id] = true;
-                try { await WakeWithPanelAsync(adb, device, ct); }
+                try { await WakeWithPanelAsync(adb, device, ct, () => _ruleWoken[id] = true); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex) { log.LogWarning(ex, "{Device}: failed to wake phone screen", device); continue; }
                 log.LogInformation("{Device}: phone screen on, panel opened (rule)", device);

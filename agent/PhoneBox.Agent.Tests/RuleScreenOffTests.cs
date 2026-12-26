@@ -162,8 +162,9 @@ public sealed class RuleScreenOffTests : IDisposable
         var cfg = Path.Combine(_dir, "config.json");
         File.WriteAllText(cfg, System.Text.Json.JsonSerializer.Serialize(new { adbPath = path, deviceSerial = chosen ?? "" }));
         var adb = new AdbReverse(new ConfigStore(cfg), NullLogger<AdbReverse>.Instance) { Finder = _ => path };
-        foreach (var field in new[] { "_devices", "_all" })
-            typeof(AdbReverse).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(adb, devices);
+        void Set(string field, string[] value) => typeof(AdbReverse).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(adb, value);
+        Set("_all", devices);
+        Set("_devices", chosen is null ? devices : [.. devices.Where(d => d == chosen)]); // as a round leaves it: the chosen phone only
         return adb;
     }
     private string[] Calls() => File.Exists(Path.Combine(_dir, "calls.log")) ? [.. File.ReadAllLines(Path.Combine(_dir, "calls.log")).Select(l => l.Trim())] : [];
@@ -236,18 +237,56 @@ public sealed class RuleScreenOffTests : IDisposable
         Assert.DoesNotContain(Calls(), c => c.Contains("keyevent") || c.Contains("am start"));
     }
 
+    // the fake adb from now on: the phone's state, and a word of "adb shell" that fails
+    private void Phone(string wakefulness, string? fails = null)
+    {
+        var path = Path.Combine(_dir, OperatingSystem.IsWindows() ? "adb.cmd" : "adb");
+        var text = _adb.Replace("Asleep", wakefulness);
+        File.WriteAllText(path, fails is null ? text : OperatingSystem.IsWindows()
+            ? text.Replace("exit /b 0", $"if \"%4\"==\"{fails}\" exit /b 1\r\nexit /b 0")
+            : text.Replace("exit 0", $"if [ \"$4\" = {fails} ]; then exit 1; fi\nexit 0"));
+    }
+    private string _adb = "";
+    private AdbReverse AsleepPhone()
+    {
+        var adb = Adb(["P1"], "P1", "Asleep");
+        _adb = File.ReadAllText(Path.Combine(_dir, OperatingSystem.IsWindows() ? "adb.cmd" : "adb"));
+        return adb;
+    }
+    private int Panels() => Calls().Count(c => c.Contains("am start"));
+
     [Fact]
     public async Task APanelThatDidNotOpenIsTriedAgainAlthoughThePhoneIsAwakeByThen()
     {
-        var adb = Adb(["P1"], "P1", "Asleep");
-        var path = Path.Combine(_dir, OperatingSystem.IsWindows() ? "adb.cmd" : "adb");
-        var works = File.ReadAllText(path);
-        File.WriteAllText(path, OperatingSystem.IsWindows()
-            ? works.Replace("exit /b 0", "if \"%4\"==\"am\" exit /b 1\r\nexit /b 0")
-            : works.Replace("exit 0", "if [ \"$4\" = am ]; then exit 1; fi\nexit 0"));
+        var adb = AsleepPhone();
+        Phone("Asleep", fails: "am");
         Assert.Empty(await adb.WakeAsleepAsync(["P1"], default));
-        File.WriteAllText(path, works.Replace("Asleep", "Awake"));
+        Phone("Awake");
         Assert.Equal(["P1"], await adb.WakeAsleepAsync(["P1"], default));
-        Assert.Equal(2, Calls().Count(c => c.Contains("am start")));
+        Assert.Equal(2, Panels());
+    }
+
+    [Fact]
+    public async Task AWakeKeyThatDidNotGetThroughLeavesALaterWakeToItsUser()
+    {
+        var adb = AsleepPhone();
+        Phone("Asleep", fails: "input");
+        Assert.Empty(await adb.WakeAsleepAsync(["P1"], default));
+        Phone("Awake"); // switched on by hand meanwhile
+        Assert.Equal(["P1"], await adb.WakeAsleepAsync(["P1"], default));
+        Assert.Equal(0, Panels());
+    }
+
+    [Fact]
+    public async Task APanelLeftOverFromAnEarlierWakeIsForgottenOnceThePhoneSleepsAgain()
+    {
+        var adb = AsleepPhone();
+        Phone("Asleep", fails: "am");
+        Assert.Empty(await adb.WakeAsleepAsync(["P1"], default));
+        Phone("Asleep");
+        await adb.SleepLitUsbAsync(_ => Assert.Fail("dark already"), default); // the next hold
+        Phone("Awake"); // switched on by hand during it
+        Assert.Equal(["P1"], await adb.WakeAsleepAsync(["P1"], default));
+        Assert.Equal(1, Panels());
     }
 }

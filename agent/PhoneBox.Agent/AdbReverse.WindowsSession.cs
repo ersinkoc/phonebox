@@ -89,9 +89,11 @@ public sealed partial class AdbReverse
         return [.. done];
     }
 
-    private async Task WakeWithPanelAsync(string adb, string d, CancellationToken ct)
+    /// <param name="woken">Told once the wake key got through, before the lock screen and the panel.</param>
+    private async Task WakeWithPanelAsync(string adb, string d, CancellationToken ct, Action? woken = null)
     {
         await Adb(adb, ["-s", d, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], ct);
+        woken?.Invoke();
         await StepOverKeyguardAsync(adb, d, ct);
         await Adb(adb, ["-s", d, "shell", "am", "start", "-n", PanelActivity], ct);
     }
