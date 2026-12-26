@@ -19,6 +19,11 @@ public sealed class CommandRunner(ConfigStore cfg, ILogger<CommandRunner> log, I
     private readonly ConcurrentDictionary<string, CommandResult> _results = new();
     private readonly ConcurrentDictionary<string, byte> _running = new();
 
+    /// <summary>The answer of <c>GET /api/widget/{page}/{widget}</c>: the cached result, started afresh when it is stale or
+    /// (not for a view-only browser) when <paramref name="force"/> asks.</summary>
+    public static IResult Answer(string page, string widget, bool? force, HttpContext ctx, CommandRunner runner) =>
+        runner.Get(page, widget, BrowserPanel.ForceAllowed(ctx, force)) is { } r ? Results.Json(r) : Results.NotFound();
+
     /// <returns>The cached result (possibly stale or empty while the first run is in progress), or null if there is no such widget.</returns>
     public CommandResult? Get(string pageId, string widgetId, bool force = false)
     {

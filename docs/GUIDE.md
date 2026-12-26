@@ -1124,7 +1124,8 @@ only**. A view-only browser shows the whole panel and keeps it up to date, but t
 read: running a shortcut, a media or volume button, a Control Deck action, answering a prompt, power keys. It suits a
 tablet on a wall or a TV that anyone can walk up to. The choice belongs to that one pairing (the next code starts as
 **Full control** again), and a paired browser can be switched with **Make view only** or **Allow control** in the list
-without pairing it again; a browser paired before this option existed keeps full control.
+without pairing it again; a browser paired before this option existed keeps full control. The panel's buttons do not
+change for a view-only browser yet: a tap on one is refused by the agent and nothing happens.
 
 **The certificate warning.** On your network the agent uses its own certificate (the one the app pins), which a
 browser doesn't know: it warns once, as *Not secure* / *This connection is not private*. Check that the fingerprint

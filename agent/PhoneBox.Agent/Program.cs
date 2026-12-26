@@ -574,9 +574,12 @@ app.MapPost("/api/browsers/cancel", (long attempt) => { browserCodes.Cancel(atte
 app.MapGet("/api/browsers", () => Results.Json(new { claims = browserCodes.Claims, browsers = browserSessions.List() }));
 app.MapPost("/api/browsers/{id}/access", (string id, bool viewOnly) =>
 {
-    if (!browserSessions.SetViewOnly(id, viewOnly)) return Results.NotFound();
-    app.Logger.LogInformation("browser panel: browser {Id} is now {Access}", id, viewOnly ? "view only" : "full control");
-    return Results.Ok();
+    var change = browserSessions.SetViewOnly(id, viewOnly);
+    if (change == BrowserSessions.AccessChange.NoSuchBrowser) return Results.NotFound();
+    var saved = change == BrowserSessions.AccessChange.Saved;
+    app.Logger.LogInformation("browser panel: browser {Id} is now {Access}{Note}", id, viewOnly ? "view only" : "full control",
+        saved ? "" : " (not saved: only until the agent restarts)");
+    return Results.Json(new { saved });
 });
 app.MapPost("/api/browsers/{id}/revoke", (string id) =>
 {
@@ -2177,8 +2180,7 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 });
 
 // Output of a command widget (the command itself stays here).
-app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? force, CommandRunner runner) =>
-    runner.Get(page, widget, force == true) is { } r ? Results.Json(r) : Results.NotFound());
+app.MapGet("/api/widget/{page}/{widget}", CommandRunner.Answer);
 
 app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore) =>
 {

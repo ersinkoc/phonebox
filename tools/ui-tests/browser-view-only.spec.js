@@ -25,11 +25,14 @@ async function open(page, language = 'en') {
     window.fetch = (url, init) => {
       const u = String(url);
       if (!u.startsWith('/api/browsers')) return real(url, init);
-      window.__asked.push(u);
+      const method = (init && init.method) || 'GET';
+      window.__asked.push(method + ' ' + u);
       const json = (o) => Promise.resolve(new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } }));
+      // like the agent: the list is read, everything else here is a POST
+      if (method !== (u === '/api/browsers' ? 'GET' : 'POST')) return Promise.resolve(new Response('', { status: 405 }));
       const m = u.match(/^\/api\/browsers\/(\w+)\/access\?viewOnly=(true|false)$/);
-      if (m) { window.__browsers.find((b) => b.id === m[1]).viewOnly = m[2] === 'true'; return json({}); }
-      if (u.startsWith('/api/browsers/start')) return json({ enabled: false });
+      if (m) { window.__browsers.find((b) => b.id === m[1]).viewOnly = m[2] === 'true'; return json({ saved: window.__saved !== false }); }
+      if (u.startsWith('/api/browsers/start')) return json({ enabled: true, code: 'ABCD-1234', expiresAt: Date.now() + 300000, attempt: 1, claims: 0, urls: ['https://192.0.2.1:8767/panel/'], qr: null, check: '00' });
       return json({ claims: 0, browsers: window.__browsers });
     };
   });
@@ -53,20 +56,33 @@ test('a paired browser changes access without pairing again', async ({ page }) =
   const desk = page.locator('#browserList .row', { hasText: 'Desk laptop' });
   await desk.getByRole('button', { name: 'Make view only' }).click();
   await expect(page.locator('#browserList .row', { hasText: 'Desk laptop' })).toContainText('View only');
-  expect(await page.evaluate(() => window.__asked)).toContain('/api/browsers/b2/access?viewOnly=true');
+  expect(await page.evaluate(() => window.__asked)).toContain('POST /api/browsers/b2/access?viewOnly=true');
   await page.locator('#browserList .row', { hasText: 'Desk laptop' }).getByRole('button', { name: 'Allow control' }).click();
   await expect(page.locator('#browserList .row', { hasText: 'Desk laptop' })).not.toContainText('View only');
-  expect(await page.evaluate(() => window.__asked)).toContain('/api/browsers/b2/access?viewOnly=false');
+  expect(await page.evaluate(() => window.__asked)).toContain('POST /api/browsers/b2/access?viewOnly=false');
 });
 
 test('the new browser is started as view only or as full control by the choice beside the button', async ({ page }) => {
   await open(page);
+  const starts = () => page.evaluate(() => window.__asked.filter((u) => u.includes('/api/browsers/start')));
   await expect(page.locator('#browserAccess')).toHaveValue('full');
-  await page.locator('#browserAdd').click();
-  await expect.poll(() => page.evaluate(() => window.__asked.filter((u) => u.startsWith('/api/browsers/start')))).toEqual(['/api/browsers/start?viewOnly=false']);
   await page.locator('#browserAccess').selectOption('view');
   await page.locator('#browserAdd').click();
-  await expect.poll(() => page.evaluate(() => window.__asked.filter((u) => u.startsWith('/api/browsers/start')).pop())).toBe('/api/browsers/start?viewOnly=true');
+  await expect(page.locator('#browserCode')).toBeVisible();
+  expect(await starts()).toEqual(['POST /api/browsers/start?viewOnly=true']);
+  // the choice was for that one browser: the next one starts as full control again
+  await expect(page.locator('#browserAccess')).toHaveValue('full');
+  await page.evaluate(() => closeModal());
+  await page.locator('#browserAdd').click();
+  await expect.poll(starts).toEqual(['POST /api/browsers/start?viewOnly=true', 'POST /api/browsers/start?viewOnly=false']);
+});
+
+test('a change the agent could not save says so', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { window.__saved = false; });
+  await page.locator('#browserList .row', { hasText: 'Desk laptop' }).getByRole('button', { name: 'Make view only' }).click();
+  await expect(page.getByText('it could not be saved')).toBeVisible();
+  await expect(page.locator('#browserList .row', { hasText: 'Desk laptop' })).toContainText('View only'); // it does hold now
 });
 
 test('the choice is translated', async ({ page }) => {

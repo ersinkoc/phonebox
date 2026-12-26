@@ -5290,7 +5290,10 @@ async function loadBrowsers() {
     h('span', { class: 'hint' }, `${t('s.browser.pairedOn', { date: new Date(b.created).toLocaleDateString() })} · ${ago(b.lastSeen)}${b.viewOnly ? ' · ' + t('s.browser.accessView') : ''}`),
     h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: async (e) => {
       e.currentTarget.disabled = true;
-      try { await fetch(`/api/browsers/${encodeURIComponent(b.id)}/access?viewOnly=${b.viewOnly ? 'false' : 'true'}`, { method: 'POST' }); } catch (_) { }
+      try {
+        const done = await fetch(`/api/browsers/${encodeURIComponent(b.id)}/access?viewOnly=${b.viewOnly ? 'false' : 'true'}`, { method: 'POST' });
+        if (done.ok && (await done.json()).saved === false) toast(t('s.browser.accessNotSaved'), true);
+      } catch (_) { }
       loadBrowsers();
     } }, t(b.viewOnly ? 's.browser.allowControl' : 's.browser.makeViewOnly')),
     h('button', { type: 'button', class: 'btn sm', onclick: async (e) => {
@@ -5309,6 +5312,7 @@ async function addBrowser() {
   const cancel = () => fetch('/api/browsers/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
   if (mine !== browserAttempt) { if (r.enabled) cancel(); return; }
   if (!r.enabled) { toast(t('s.browser.turnOnFirst'), true); return; }
+  $('browserAccess').value = 'full'; // the choice was for this pairing only
   const svg = (markup) => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(markup)));
   const left = h('small', { class: 'hint' }, '');
   const codeBox = h('div', { class: 'pair-qr' },
