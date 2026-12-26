@@ -166,6 +166,21 @@ public sealed class SonosTests
     }
 
     [Fact]
+    public async Task ACoverThatFailedAtOneAddressIsAskedForAtTheNext()
+    {
+        using var f = new Fixture { Addresses = [IPAddress.Parse("192.168.1.41")] };
+        f.Write(host: "speaker.local");
+        f.Override = r => r.Method == HttpMethod.Get ? new(HttpStatusCode.NotFound) : null;
+        await f.Monitor.ReadOnce(default);
+        Assert.Equal(0, f.Monitor.Peek()!.ArtId);
+        f.Override = _ => throw new HttpRequestException("gone");
+        await f.Monitor.ReadOnce(default); // one missed answer: the song stays
+        (f.Addresses, f.Override) = ([IPAddress.Parse("192.168.1.42")], null);
+        await f.Monitor.ReadOnce(default);
+        Assert.NotEqual(0, f.Monitor.Peek()!.ArtId);
+    }
+
+    [Fact]
     public async Task ADocumentTypeOrAnAnswerThatIsTooLargeIsRefused()
     {
         const string bomb = """<!DOCTYPE x [<!ENTITY a "aaaaaaaaaa">]>""";

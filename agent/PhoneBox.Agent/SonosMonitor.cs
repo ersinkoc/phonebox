@@ -179,7 +179,7 @@ public sealed class SonosMonitor : BackgroundService
             _failures = 0;
             if (Current() != speaker) return TimeSpan.Zero; // changed meanwhile: not shown, read again with the new address
             if (read is not var (at, picture, media)) { Show(null); return IdlePoll; }
-            var key = $"{picture}\n{media.Title}";
+            var key = $"{at}\n{picture}\n{media.Title}"; // of this address: the next one is asked for its own
             var known = _cover is { } c && c.Speaker == speaker && c.Key == key ? c : null;
             Show(new(speaker, media with { ArtId = known is { Art: not null } ? known.Id : 0 }));
             if (known is null)
