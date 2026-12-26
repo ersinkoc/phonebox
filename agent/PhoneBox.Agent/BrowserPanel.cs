@@ -172,7 +172,10 @@ public static class BrowserPanel
         if (!SameOrigin(r)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null);
         if (claim)
             return HttpMethods.IsPost(r.Method) ? (Verdict.Claim, 0, null) : (Verdict.Denied, StatusCodes.Status405MethodNotAllowed, null);
-        if (sessions.Find(r.Cookie, nowMs) is not { } id) return (Verdict.Denied, StatusCodes.Status401Unauthorized, null);
+        var (id, viewOnly) = sessions.FindAccess(r.Cookie, nowMs);
+        if (id is null) return (Verdict.Denied, StatusCodes.Status401Unauthorized, null);
+        // a view-only browser reads: everything that changes something on this computer is a write
+        if (viewOnly && !HttpMethods.IsGet(r.Method) && !HttpMethods.IsHead(r.Method)) return (Verdict.Denied, StatusCodes.Status403Forbidden, null);
         return AllowedForBrowser(r.Path, r.Method) ? (Verdict.Session, 0, id) : (Verdict.Denied, StatusCodes.Status403Forbidden, null);
     }
 
@@ -207,9 +210,10 @@ public static class BrowserPanel
         var code = NormalizeCode(body?.Code);
         var lan = cfg.Get().Lan;
         var now = DateTimeOffset.UtcNow;
-        if (code is not { Length: > 0 and <= 64 } || !lan.Enabled || !lan.BrowserPanel || !codes.Claim(code, now.ToUnixTimeMilliseconds()))
+        var viewOnly = false;
+        if (code is not { Length: > 0 and <= 64 } || !lan.Enabled || !lan.BrowserPanel || !codes.Claim(code, now.ToUnixTimeMilliseconds(), out viewOnly))
             return Results.StatusCode(StatusCodes.Status403Forbidden);
-        var (id, key) = sessions.Add(body!.Name ?? "", now.ToUnixTimeMilliseconds());
+        var (id, key) = sessions.Add(body!.Name ?? "", now.ToUnixTimeMilliseconds(), viewOnly);
         SetCookie(res, key, now);
         log.LogInformation("browser panel: browser {Id} paired", id);
         return Results.Json(new { ok = true });
@@ -285,6 +289,9 @@ public sealed class BrowserSessions
         public string Name { get; set; } = "";
         public long Created { get; set; }
         public long LastSeen { get; set; }
+        /// <summary>A view-only browser shows the panel and reads from it, and is refused everything that is not a read.
+        /// Entries from before this existed have no value and keep the access they had: full.</summary>
+        public bool ViewOnly { get; set; }
         /// <summary>SHA-256 of the key, hex.</summary>
         public string KeyHash { get; set; } = "";
     }
@@ -416,7 +423,7 @@ public sealed class BrowserSessions
     internal static string Hash(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
 
     /// <summary>Adds a browser and returns its key (for the cookie only; the file keeps its hash).</summary>
-    public (string Id, string Key) Add(string name, long nowMs)
+    public (string Id, string Key) Add(string name, long nowMs, bool viewOnly = false)
     {
         var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
@@ -424,7 +431,7 @@ public sealed class BrowserSessions
         {
             while (_entries.Count >= MaxBrowsers)
                 _entries.Remove(_entries.OrderBy(e => e.LastSeen).First());
-            _entries.Add(new Entry { Id = id, Name = BrowserPanel.CleanName(name), Created = nowMs, LastSeen = nowMs, KeyHash = Hash(key) });
+            _entries.Add(new Entry { Id = id, Name = BrowserPanel.CleanName(name), Created = nowMs, LastSeen = nowMs, ViewOnly = viewOnly, KeyHash = Hash(key) });
             _savedSeen[id] = nowMs;
             Save();
         }
@@ -453,6 +460,26 @@ public sealed class BrowserSessions
         }
     }
 
+    /// <summary>As <see cref="Find"/>, with the browser's access. Null (an unmatched key) is <c>(null, false)</c>.</summary>
+    public (string? Id, bool ViewOnly) FindAccess(string? key, long nowMs)
+    {
+        var id = Find(key, nowMs);
+        if (id is null) return (null, false);
+        lock (_lock) return (id, _entries.FirstOrDefault(e => e.Id == id)?.ViewOnly ?? false);
+    }
+
+    /// <summary>Changes what a paired browser may do, without pairing it again. False when there is no such browser.</summary>
+    public bool SetViewOnly(string id, bool viewOnly)
+    {
+        lock (_lock)
+        {
+            var entry = _entries.FirstOrDefault(e => e.Id == id);
+            if (entry is null) return false;
+            if (entry.ViewOnly != viewOnly) { entry.ViewOnly = viewOnly; Save(); }
+            return true;
+        }
+    }
+
     /// <summary>Unpairs a browser: its cookie stops working at once, open live streams included.</summary>
     public bool Revoke(string id)
     {
@@ -474,7 +501,7 @@ public sealed class BrowserSessions
     {
         lock (_lock)
             return _entries.OrderByDescending(e => e.LastSeen)
-                .Select(e => (object)new { id = e.Id, name = e.Name, created = e.Created, lastSeen = e.LastSeen }).ToList();
+                .Select(e => (object)new { id = e.Id, name = e.Name, created = e.Created, lastSeen = e.LastSeen, viewOnly = e.ViewOnly }).ToList();
     }
 
     public int Count { get { lock (_lock) return _entries.Count; } }

@@ -98,6 +98,8 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         app.MapPost("/api/push/{key}", () => Results.Text("pushed"));
         app.MapDelete("/api/push/{key}", () => Results.Text("deleted"));
         app.MapDelete("/api/push", () => Results.Text("cleared"));
+        app.MapPost("/api/run/{id}", () => Results.Text("ran"));
+        app.MapPost("/api/volume", () => Results.Text("volume"));
         app.MapGet("/api/console", () => Results.Text("console"));
         app.MapPost("/api/clipboard/clear", () => Results.Text("cleared"));
         app.MapPost("/api/pair/claim", () => Results.Text("phone key"));
@@ -141,7 +143,114 @@ public sealed class BrowserPanelTests : IAsyncLifetime
 
     private string Paired() => _sessions.Add("Test", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).Key;
 
+    private string PairedViewOnly() => _sessions.Add("Wall tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), viewOnly: true).Key;
+
     private string Code() => _codes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).Code;
+
+    // ---- view only ----
+
+    [Fact]
+    public async Task AViewOnlyBrowserReadsButCannotRunOrChangeAnything()
+    {
+        var key = PairedViewOnly();
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", key)));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, BrowserPanel.SessionPath, key)));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/push", key)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", key, body: "{}")));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/volume", key, body: "{}")));
+        // a request that says it is not a write does not turn one into a read
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push/x", key)));
+    }
+
+    [Fact]
+    public async Task AFullControlBrowserStillRunsShortcuts()
+    {
+        var key = Paired();
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", key, body: "{}")));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/volume", key, body: "{}")));
+    }
+
+    [Fact]
+    public async Task ABrowserIsPairedAsViewOnlyWhenItsCodeWasStartedThatWay()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var viewOnlyCode = _codes.Start(now, viewOnly: true).Code;
+        using var claim = Panel(HttpMethod.Post, BrowserPanel.ClaimPath, null, body: "{\"code\":\"" + viewOnlyCode + "\",\"name\":\"TV\"}");
+        using var res = await _http!.SendAsync(claim);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var cookie = res.Headers.GetValues("Set-Cookie").Single().Split(';')[0].Split('=', 2)[1];
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", cookie)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", cookie, body: "{}")));
+        // the next code is full control again: the choice is made for one pairing, not remembered
+        var next = _codes.Start(now).Code;
+        using var claim2 = Panel(HttpMethod.Post, BrowserPanel.ClaimPath, null, body: "{\"code\":\"" + next + "\",\"name\":\"Laptop\"}");
+        using var res2 = await _http!.SendAsync(claim2);
+        var cookie2 = res2.Headers.GetValues("Set-Cookie").Single().Split(';')[0].Split('=', 2)[1];
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", cookie2, body: "{}")));
+    }
+
+    [Fact]
+    public async Task AnOpenBrowserChangesAccessAtOnceWithoutPairingAgain()
+    {
+        var added = _sessions.Add("Tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
+        Assert.True(_sessions.SetViewOnly(added.Id, true));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", added.Key)));
+        Assert.True(_sessions.SetViewOnly(added.Id, false));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
+        Assert.False(_sessions.SetViewOnly("nobody", true));
+    }
+
+    [Fact]
+    public void ViewOnlyIsKeptAcrossARestartAndOlderEntriesKeepFullControl()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pb-browser-viewonly-" + Guid.NewGuid());
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var file = Path.Combine(dir, "browsers.json");
+            var sessions = new BrowserSessions(file);
+            var (viewId, viewKey) = sessions.Add("wall", 1, viewOnly: true);
+            var (fullId, fullKey) = sessions.Add("desk", 2);
+            var again = new BrowserSessions(file);
+            Assert.Equal((viewId, true), again.FindAccess(viewKey, 3));
+            Assert.Equal((fullId, false), again.FindAccess(fullKey, 3));
+            Assert.Equal((null, false), again.FindAccess("nope", 3));
+            // a browsers.json written before access existed has no such field
+            var old = File.ReadAllText(file).Replace("\"viewOnly\": true,", "").Replace("\"viewOnly\": false,", "");
+            Assert.DoesNotContain("viewOnly", old);
+            File.WriteAllText(file, old);
+            var legacy = new BrowserSessions(file);
+            Assert.Equal((viewId, false), legacy.FindAccess(viewKey, 4));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ThePairedBrowsersListSaysWhichAreViewOnly()
+    {
+        var sessions = new BrowserSessions();
+        sessions.Add("wall", 1, viewOnly: true);
+        sessions.Add("desk", 2);
+        var json = System.Text.Json.JsonSerializer.Serialize(sessions.List());
+        Assert.Contains("\"viewOnly\":true", json);
+        Assert.Contains("\"viewOnly\":false", json);
+    }
+
+    [Fact]
+    public void ACodeKeepsItsAccessOnlyUntilTheNextOne()
+    {
+        var codes = PairingCodes.ForBrowsers();
+        var (first, _, _) = codes.Start(0, viewOnly: true);
+        var (second, _, _) = codes.Start(1);
+        Assert.False(codes.Claim(first, 2, out _));
+        Assert.True(codes.Claim(second, 2, out var viewOnly));
+        Assert.False(viewOnly);
+        var (third, _, _) = codes.Start(3, viewOnly: true);
+        Assert.True(codes.Claim(third, 4, out viewOnly));
+        Assert.True(viewOnly);
+    }
 
     // ---- the switch ----
 

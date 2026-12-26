@@ -551,12 +551,12 @@ app.MapPost("/api/pair/claim", (HttpRequest req, ConfigStore cfg, PairingCodes c
 // ---------------------------------------------------------------- browser panel (#41, see BrowserPanel.cs)
 // Settings › Wi-Fi & Tailscale › Add a browser: a short one-time code and the addresses to open (local only: not on any
 // phone list). The browser trades the code for its own key in a cookie at POST /api/pair/browser on the Wi-Fi port.
-app.MapPost("/api/browsers/start", (ConfigStore cfg) =>
+app.MapPost("/api/browsers/start", (ConfigStore cfg, bool? viewOnly) =>
 {
     var lan = cfg.Get().Lan;
     if (!lan.Enabled || lanCert is null || !lan.BrowserPanel)
         return Results.Json(new { enabled = false, wifi = lan.Enabled && lanCert is not null, panel = lan.BrowserPanel });
-    var (code, expiresAt, attempt) = browserCodes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    var (code, expiresAt, attempt) = browserCodes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), viewOnly == true);
     var urls = BrowserPanel.Urls(BrowserPanel.NormalizeHosts(lan.BrowserHosts).Concat(Lan.Addresses(lan.ExtraHosts)).Distinct(), lanCfg.Port);
     return Results.Json(new
     {
@@ -572,6 +572,12 @@ app.MapPost("/api/browsers/start", (ConfigStore cfg) =>
 });
 app.MapPost("/api/browsers/cancel", (long attempt) => { browserCodes.Cancel(attempt); return Results.Ok(); });
 app.MapGet("/api/browsers", () => Results.Json(new { claims = browserCodes.Claims, browsers = browserSessions.List() }));
+app.MapPost("/api/browsers/{id}/access", (string id, bool viewOnly) =>
+{
+    if (!browserSessions.SetViewOnly(id, viewOnly)) return Results.NotFound();
+    app.Logger.LogInformation("browser panel: browser {Id} is now {Access}", id, viewOnly ? "view only" : "full control");
+    return Results.Ok();
+});
 app.MapPost("/api/browsers/{id}/revoke", (string id) =>
 {
     if (!browserSessions.Revoke(id)) return Results.NotFound();
