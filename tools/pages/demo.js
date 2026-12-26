@@ -1033,6 +1033,12 @@
       else return refused;
       return json({ ok: true });
     }
+    // Streamer.bot: a made-up list on its own port; nothing answers on another one
+    if (path === '/api/controls/streamerbot/actions') {
+      const port = (q.get('port') || '').trim() || '7474';
+      if (port !== '7474') return json({ actions: [], errorKind: /^\d{1,5}$/.test(port) && +port > 0 && +port <= 65535 ? 'unreachable' : 'port' });
+      return json({ actions: [{ id: '4af4bdef-f396-421f-a1a5-02983ae638cb', name: 'Be right back' }, { id: '7c1d2e60-55aa-4c1e-9f0a-1d3b5c7e9f10', name: 'Play a sound' }], errorKind: null });
+    }
     if (path === '/api/controls/plex/state') return json(deckPlex());
     if (path === '/api/controls/plex/check') return json(deckPlex());
     if (path === '/api/controls/plex/playlists') return json([{ id: '12', name: 'Chill' }, { id: '13', name: 'Focus' }]);
