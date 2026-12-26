@@ -28,12 +28,14 @@ public sealed class SonosTests
         public long Clock = 1_000_000;
         public string State = "PLAYING", Metadata = Song, Uri = "x-sonos-spotify:track", Duration = "0:03:45", Station = "";
         public Func<HttpRequestMessage, HttpResponseMessage?>? Override;
+        public IPAddress[] Addresses = [IPAddress.Parse("192.168.1.41"), IPAddress.Parse("192.168.1.42")];
+        public readonly List<string> Asked = [];
 
         public Fixture()
         {
             Write();
             Config = new ConfigStore(Path.Combine(_dir, "config.json"));
-            Monitor = new(Config, NullLogger<SonosMonitor>.Instance, new HttpClient(this, false), () => Clock);
+            Monitor = new(Config, NullLogger<SonosMonitor>.Instance, new HttpClient(this, false), (_, _) => Task.FromResult(Addresses), () => Clock);
             Monitor.Want();
         }
 
@@ -47,6 +49,7 @@ public sealed class SonosTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
             var action = r.Headers.TryGetValues("SOAPACTION", out var a) ? a.Single().Trim('"').Split('#')[1] : null;
+            Asked.Add(r.RequestUri!.Host);
             Calls.Add(action ?? r.RequestUri!.AbsoluteUri);
             return Task.FromResult(Override?.Invoke(r) ?? action switch
             {
@@ -137,6 +140,29 @@ public sealed class SonosTests
         await f.Monitor.ReadOnce(default);
         Assert.Equal(read, f.Monitor.Peek()!.ArtId != 0);
         Assert.Equal(read ? 3 : 2, f.Calls.Count);
+    }
+
+    [Fact]
+    public async Task TheCoverComesFromTheAddressThatSaidWhatPlays()
+    {
+        using var f = new Fixture();
+        f.Write(host: "speaker.local");
+        f.Override = r => r.RequestUri!.Host == "192.168.1.41" ? throw new HttpRequestException("another device") : null;
+        await f.Monitor.ReadOnce(default);
+        Assert.NotEqual(0, f.Monitor.Peek()!.ArtId);
+        Assert.Equal(["192.168.1.41", "192.168.1.42", "192.168.1.42", "192.168.1.42"], f.Asked);
+        f.Addresses = [IPAddress.Parse("192.168.1.43")]; // the name leads elsewhere now, the speaker still answers
+        await f.Monitor.ReadOnce(default);
+        Assert.All(f.Asked[1..], h => Assert.Equal("192.168.1.42", h));
+        f.Override = r => r.RequestUri!.Host != "192.168.1.43" ? throw new HttpRequestException("gone") : null;
+        await f.Monitor.ReadOnce(default);
+        await f.Monitor.ReadOnce(default);
+        Assert.Equal("192.168.1.43", f.Asked[^1]);
+        f.Addresses = [IPAddress.Parse("203.0.113.9")]; // never one outside the local network
+        f.Write(host: "elsewhere.local");
+        var asked = f.Asked.Count;
+        await f.Monitor.ReadOnce(default);
+        Assert.Equal(asked, f.Asked.Count);
     }
 
     [Fact]

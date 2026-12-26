@@ -92,21 +92,24 @@ public sealed class SonosMonitor : BackgroundService
     private readonly ConfigStore _config;
     private readonly ILogger<SonosMonitor> _log;
     private readonly HttpClient _http;
+    private readonly Func<string, CancellationToken, Task<IPAddress[]>> _resolve;
     private readonly Func<long> _now;
     private readonly TimeSpan _limit;
     private readonly SemaphoreSlim _wake = new(0, 1);
     private volatile Reading? _last;
     private volatile Cover? _cover;
+    private (Uri Speaker, Uri At)? _peer; // the address that answered for a speaker entered by name
     private long _wanted = long.MinValue / 2;
     private int _artId = FirstArtId, _failures;
 
-    public SonosMonitor(ConfigStore config, ILogger<SonosMonitor> log) : this(config, log, KlipperMonitor.NewClient(Dns.GetHostAddressesAsync)) { }
+    public SonosMonitor(ConfigStore config, ILogger<SonosMonitor> log) : this(config, log, KlipperMonitor.NewClient(Dns.GetHostAddressesAsync), Dns.GetHostAddressesAsync) { }
 
-    internal SonosMonitor(ConfigStore config, ILogger<SonosMonitor> log, HttpClient http, Func<long>? now = null, TimeSpan? limit = null)
+    internal SonosMonitor(ConfigStore config, ILogger<SonosMonitor> log, HttpClient http, Func<string, CancellationToken, Task<IPAddress[]>> resolve, Func<long>? now = null, TimeSpan? limit = null)
     {
         _config = config;
         _log = log;
         _http = http; // local addresses only, no redirects, no proxy, no cookies
+        _resolve = resolve;
         _now = now ?? (() => Environment.TickCount64);
         _limit = limit ?? TimeSpan.FromSeconds(5);
     }
@@ -170,13 +173,13 @@ public sealed class SonosMonitor : BackgroundService
             if (_failures > 1) _log.LogInformation("sonos: answers again");
             _failures = 0;
             if (Current() != speaker) return TimeSpan.Zero; // changed meanwhile: not shown, read again with the new address
-            if (read is not var (picture, media)) { Show(null); return IdlePoll; }
+            if (read is not var (at, picture, media)) { Show(null); return IdlePoll; }
             var key = $"{picture}\n{media.Title}";
             var known = _cover is { } c && c.Speaker == speaker && c.Key == key ? c : null;
             Show(new(speaker, media with { ArtId = known is { Art: not null } ? known.Id : 0 }));
             if (known is null)
             {
-                var art = SonosReport.Picture(speaker, picture) is { } at ? await ReadArt(at, ct) : null;
+                var art = SonosReport.Picture(at, picture) is { } cover ? await ReadArt(cover, ct) : null;
                 if (Current() != speaker) return TimeSpan.Zero;
                 _cover = new(speaker, key, art, ++_artId); // a cover that can't be read is not asked for again for this track
                 if (art is not null) Show(new(speaker, media with { ArtId = _artId }));
@@ -186,6 +189,7 @@ public sealed class SonosMonitor : BackgroundService
         catch (Exception) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
         catch (Exception e)
         {
+            _peer = null; // it may have another address by now
             // one missed answer does not take the song off the panel
             if (++_failures == 1) return PlayingPoll;
             if (_failures == 2) _log.LogInformation("sonos: {Kind}", KindOf(e)); // never the address
@@ -194,11 +198,34 @@ public sealed class SonosMonitor : BackgroundService
         }
     }
 
-    private async Task<(string? Picture, MediaSnapshot Media)?> ReadSpeaker(Uri speaker, CancellationToken ct)
+    /// <summary>
+    /// Asks <paramref name="speaker"/> and says at which address it answered. A name can lead to several devices: everything
+    /// after this, the cover too, goes to the one that said what plays.
+    /// </summary>
+    private async Task<(Uri At, Dictionary<string, string> Answer)> First(Uri speaker, string action, CancellationToken ct)
     {
-        var state = (await Call(speaker, "GetTransportInfo", ct)).GetValueOrDefault("CurrentTransportState");
+        if (IPAddress.TryParse(speaker.DnsSafeHost, out _)) return (speaker, await Call(speaker, action, ct));
+        if (_peer is { } known && known.Speaker == speaker) return (known.At, await Call(known.At, action, ct));
+        var addresses = await KlipperMonitor.LocalAddressesAsync(speaker.DnsSafeHost, _resolve, ct);
+        for (var i = 0; ; i++)
+        {
+            var at = new UriBuilder(speaker) { Host = addresses[i].ToString() }.Uri;
+            try
+            {
+                var answer = await Call(at, action, ct);
+                _peer = (speaker, at);
+                return (at, answer);
+            }
+            catch (Exception e) when (i < addresses.Count - 1 && (e is HttpRequestException or SonosException) && !ct.IsCancellationRequested) { }
+        }
+    }
+
+    private async Task<(Uri At, string? Picture, MediaSnapshot Media)?> ReadSpeaker(Uri speaker, CancellationToken ct)
+    {
+        var (at, transport) = await First(speaker, "GetTransportInfo", ct);
+        var state = transport.GetValueOrDefault("CurrentTransportState");
         if (state is not ("PLAYING" or "TRANSITIONING" or "PAUSED_PLAYBACK")) return null;
-        var position = await Call(speaker, "GetPositionInfo", ct);
+        var position = await Call(at, "GetPositionInfo", ct);
         var sampledAt = Stopwatch.GetTimestamp();
         var uri = position.GetValueOrDefault("TrackURI");
         var durMs = SonosReport.Millis(position.GetValueOrDefault("TrackDuration"));
@@ -207,7 +234,7 @@ public sealed class SonosMonitor : BackgroundService
         bool notMusic = false, albumIsStation = false;
         if (item.Radio)
         {
-            var station = SonosReport.Station((await Call(speaker, "GetMediaInfo", ct)).GetValueOrDefault("CurrentURIMetaData"));
+            var station = SonosReport.Station((await Call(at, "GetMediaInfo", ct)).GetValueOrDefault("CurrentURIMetaData"));
             // a programme, an artist alone, or the station's own name (some send "Station - News"), is no song to look up
             notMusic = title.Length == 0 || artist.Length == 0 || Same(artist, station) || Same(title, station);
             if (title.Length == 0) title = station;
@@ -216,7 +243,7 @@ public sealed class SonosMonitor : BackgroundService
         }
         if (title.Length == 0) return null;
         if (artist == title) artist = "";
-        return (item.Picture, new MediaSnapshot(App, title, artist, album, state != "PAUSED_PLAYBACK", SonosReport.Millis(position.GetValueOrDefault("RelTime")), durMs, 0, false)
+        return (at, item.Picture, new MediaSnapshot(App, title, artist, album, state != "PAUSED_PLAYBACK", SonosReport.Millis(position.GetValueOrDefault("RelTime")), durMs, 0, false)
         {
             SampledAt = sampledAt, ReadOnly = true, NotMusic = notMusic, AlbumIsStation = albumIsStation,
         });
