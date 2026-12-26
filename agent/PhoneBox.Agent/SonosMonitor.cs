@@ -98,7 +98,8 @@ public sealed class SonosMonitor : BackgroundService
     private readonly SemaphoreSlim _wake = new(0, 1);
     private volatile Reading? _last;
     private volatile Cover? _cover;
-    private (Uri Speaker, Uri At)? _peer; // the address that answered for a speaker entered by name
+    private (Uri Speaker, Uri At, long Since)? _peer; // the address that answered for a speaker entered by name
+    private const long PeerForMs = 60_000; // then the name is looked up again: it may lead to another speaker by now
     private long _wanted = long.MinValue / 2;
     private int _artId = FirstArtId, _failures;
 
@@ -210,18 +211,21 @@ public sealed class SonosMonitor : BackgroundService
     private async Task<(Uri At, Dictionary<string, string> Answer)> First(Uri speaker, string action, CancellationToken ct)
     {
         if (IPAddress.TryParse(speaker.DnsSafeHost, out _)) return (speaker, await Call(speaker, action, ct));
-        if (_peer is { } known && known.Speaker == speaker) return (known.At, await Call(known.At, action, ct));
+        var known = _peer is { } p && p.Speaker == speaker ? p : default;
+        if (known.At is not null && _now() - known.Since < PeerForMs) return (known.At, await Call(known.At, action, ct));
         var addresses = await KlipperMonitor.LocalAddressesAsync(speaker.DnsSafeHost, _resolve, ct);
+        // the one that answered before comes first, as long as the name still leads to it
+        var all = addresses.Select(a => new UriBuilder(speaker) { Host = a.ToString() }.Uri).OrderByDescending(a => a == known.At).ToList();
         for (var i = 0; ; i++)
         {
-            var at = new UriBuilder(speaker) { Host = addresses[i].ToString() }.Uri;
+            var at = all[i];
             try
             {
                 var answer = await Call(at, action, ct);
-                _peer = (speaker, at);
+                _peer = (speaker, at, _now());
                 return (at, answer);
             }
-            catch (Exception e) when (i < addresses.Count - 1 && (e is HttpRequestException or SonosException) && !ct.IsCancellationRequested) { }
+            catch (Exception e) when (i < all.Count - 1 && (e is HttpRequestException or SonosException) && !ct.IsCancellationRequested) { }
         }
     }
 

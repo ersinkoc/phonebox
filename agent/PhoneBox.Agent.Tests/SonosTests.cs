@@ -184,6 +184,28 @@ public sealed class SonosTests
     }
 
     [Fact]
+    public async Task ANameThatLeadsToAnotherSpeakerIsFollowedWithinAMinute()
+    {
+        using var f = new Fixture();
+        f.Write(host: "speaker.local");
+        async Task<string[]> Read(long after)
+        {
+            f.Clock += after;
+            f.Monitor.Want();
+            f.Asked.Clear();
+            await f.Monitor.ReadOnce(default);
+            return f.Asked.Distinct().ToArray();
+        }
+        f.Override = r => r.RequestUri!.Host == "192.168.1.41" ? throw new HttpRequestException("gone") : null;
+        Assert.Equal(["192.168.1.41", "192.168.1.42"], await Read(0));
+        f.Override = null;
+        Assert.Equal(["192.168.1.42"], await Read(61_000)); // still one of the name's: no change to the other one
+        f.Addresses = [IPAddress.Parse("192.168.1.43")]; // the old one would still answer
+        Assert.Equal(["192.168.1.42"], await Read(30_000));
+        Assert.Equal(["192.168.1.43"], await Read(31_000));
+    }
+
+    [Fact]
     public async Task ADocumentTypeOrAnAnswerThatIsTooLargeIsRefused()
     {
         const string bomb = """<!DOCTYPE x [<!ENTITY a "aaaaaaaaaa">]>""";
