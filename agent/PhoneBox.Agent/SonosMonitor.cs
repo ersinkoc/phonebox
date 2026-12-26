@@ -208,8 +208,8 @@ public sealed class SonosMonitor : BackgroundService
         if (item.Radio)
         {
             var station = SonosReport.Station((await Call(speaker, "GetMediaInfo", ct)).GetValueOrDefault("CurrentURIMetaData"));
-            // a programme, or the station's own name (some send "Station - News"), is no song to look up
-            notMusic = artist.Length == 0 || Same(artist, station) || Same(title, station);
+            // a programme, an artist alone, or the station's own name (some send "Station - News"), is no song to look up
+            notMusic = title.Length == 0 || artist.Length == 0 || Same(artist, station) || Same(title, station);
             if (title.Length == 0) title = station;
             else if (artist.Length == 0) artist = station;
             else if (album.Length == 0) album = station;
