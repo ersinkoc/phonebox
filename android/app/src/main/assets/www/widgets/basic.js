@@ -368,7 +368,8 @@ W.media = {
     img.addEventListener('error', () => { img.classList.remove('on'); if (artKey) setArtColor(null); });
     const onPhoneSide = (sw = resolved(), m = sw.media) => !!m?.phone || source === 'phone' || sw.swapPhone;
     const usePhoneVolume = (sw = resolved(), m = sw.media) => onPhoneSide(sw, m) || isSilencingSpeakers();
-    box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
+    const mediaBtns = [...box.querySelectorAll('[data-media]')];
+    mediaBtns.forEach((btn) => btn.addEventListener('click', async () => {
       haptic();
       const action = btn.dataset.media;
       const sw = resolved(), m = sw.media;
@@ -875,6 +876,7 @@ W.media = {
           if (!volDragging) { vol.value = a.volume; paintVol(a.volume); }
         } else q('.vol-val').textContent = 'n/a';
         box.classList.toggle('idle', !m || !!m.idle);
+        for (const b of mediaBtns) b.disabled = m?.readOnly === true; // shown only (Kodi): the agent takes no command for it
         // a player that gives no length (Firefox's own MPRIS player on Linux, #932): an empty bar and no times, not a
         // "0:00 / 0:00" that reads as the start of the video; a radio stream keeps its LIVE
         box.classList.toggle('no-length', !!m && !(m.durMs > 0) && m.app !== 'Internet Radio');

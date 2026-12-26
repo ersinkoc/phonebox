@@ -184,6 +184,18 @@ position, so a browser video shows no timeline; on KDE Plasma, install the **Pla
 its time and length and seeks. A player that is playing stays shown, though, so a video already shown through Firefox's
 own player keeps showing no timeline; the add-on's player is picked when nothing playing was shown before.
 
+**Kodi in Now playing** (off by default): **Now playing** can also show what a Kodi on your local network plays: a song, a
+film, an episode or a TV channel with its picture, position and length. In Kodi, open **Settings › Services › Control**, turn
+on **Allow remote control via HTTP** and set a user name and a password. In PhoneBox, open **Settings › Now playing**, turn on
+**Show what Kodi plays too** and enter the address (such as `192.168.1.20`), the port (8080 unless you changed it) and the
+same user name and password; **Test** says whether Kodi answers.
+
+- What plays on this computer comes first, then what plays on Kodi, then what is only paused.
+- It is only shown: the widget's buttons are greyed out while Kodi is on it, and rules do not follow Kodi.
+- Synced lyrics follow a song or a music video on Kodi; the title of a film, an episode or a channel is never looked up.
+- Kodi's web server has no encryption by default, so the password is readable on your network: use one you use nowhere else.
+  PhoneBox speaks http only and refuses an address outside your local network.
+
 **Camera** shows an IP camera that streams over RTSP. Add it in **Settings › General › Cameras** with a name and its
 RTSP address (`rtsp://user:password@192.168.1.20:554/…`; the camera's manual or app has the exact path), then pick it
 in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `winget install

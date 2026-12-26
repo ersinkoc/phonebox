@@ -1229,6 +1229,13 @@ public sealed partial class ControlDeck : BackgroundService
         return null;
     }
 
+    /// <summary>What a player elsewhere (Kodi, #1278) plays: its last reading, without waiting. Set when the agent starts.</summary>
+    internal Func<MediaSnapshot?>? OtherPlayer { get; set; }
+
+    /// <summary>
+    /// The media Now playing shows: a radio station that plays, what plays on this computer, what plays on Kodi, then the
+    /// same three paused. So Kodi never hides this computer's own playing song.
+    /// </summary>
     public MediaSnapshot? EffectiveMedia(MediaSnapshot? systemMedia)
     {
         if (GetPlayingRadioAction() is { } playing)
@@ -1244,12 +1251,14 @@ public sealed partial class ControlDeck : BackgroundService
             lock (_radioState) { _lastRadioId = null; _radioStartedAt = 0; _radioElapsedMs = 0; }
             return systemMedia;
         }
+        var other = OtherPlayer?.Invoke();
+        if (other is { Playing: true }) return other;
         string? pausedId; long elapsedMs;
         lock (_radioState) { pausedId = _lastRadioId; elapsedMs = _radioElapsedMs; }
         if (pausedId is not null && _config.Get().Controls.Actions.FirstOrDefault(a => a.Kind == "radio" && a.Id == pausedId) is { } paused)
             return new("Internet Radio", string.IsNullOrWhiteSpace(paused.Label) ? paused.Id : paused.Label,
                 "Paused", "", false, elapsedMs, 0, 0, false);
-        return systemMedia;
+        return systemMedia ?? other;
     }
 
     internal async Task<T> RunWithMediaFocusAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)

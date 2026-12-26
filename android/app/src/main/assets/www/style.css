@@ -838,6 +838,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .w-media.media-btn-large [data-media=playpause] { width: max(50px, min(74px, 27cqw, 45cqh)); height: max(50px, min(74px, 27cqw, 45cqh)); }
 .w-media.media-btn-xlarge [data-media=prev], .w-media.media-btn-xlarge [data-media=next] { width: max(44px, min(78px, 27cqw, 42cqh)); height: max(44px, min(78px, 27cqw, 42cqh)); }
 .w-media.media-btn-xlarge [data-media=playpause] { width: max(50px, min(98px, 34cqw, 54cqh)); height: max(50px, min(98px, 34cqw, 54cqh)); }
+.w-media [data-media]:disabled { opacity: .35; }
 .w-media.media-btn-large [data-media] svg, .w-media.media-btn-xlarge [data-media] svg { width: 54%; height: 54%; }
 .w-media.media-btn-large .m-skip { font-size: max(11px, min(14px, 4cqw)); padding: 7px max(4px, min(12px, 3cqw)); }
 .w-media.media-btn-xlarge .m-skip { font-size: max(11px, min(17px, 4.6cqw)); padding: 9px max(4px, min(14px, 3cqw)); }

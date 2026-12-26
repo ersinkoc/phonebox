@@ -198,6 +198,9 @@
   // Jellyfin widget (off by default; Settings › General › Jellyfin, see docs/JELLYFIN.md): "url" (https, or http to a private
   // address), "apiKey" (write-only in Settings) and "userId", the user whose lists are shown. None of these go to the phone.
   "jellyfin": { "enabled": false, "url": null, "apiKey": null, "userId": null, "userName": null },
+  // Kodi in Now playing (off by default; Settings › Now playing › Kodi, see "Kodi" in docs/GUIDE.md): "host" (a name or an address on
+  // your local network) and "port" of its web server, "user" and "password" (write-only in Settings). None go to the phone.
+  "kodi": { "enabled": false, "host": null, "port": 8080, "user": null, "password": null },
   // Internet providers' boxes (off by default; Settings › Connections › Internet box, see docs/FREEBOX.md). "freebox":
   // read Free's Freebox for the Internet box widget. The token the box grants is in freebox-token.json, not here.
   "isp": { "freebox": { "enabled": false } },

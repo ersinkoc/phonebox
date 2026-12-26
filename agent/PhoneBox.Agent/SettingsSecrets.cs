@@ -57,6 +57,7 @@ internal static class SettingsSecrets
         GiteaConfig.Redact(settings); // and the Gitea access token: "tokenSet" instead
         MailConfig.Redact(settings); // and each mail account's password: "passwordSet" instead
         JellyfinConfig.Redact(settings); // and the Jellyfin API key: "apiKeySet" instead
+        KodiConfig.Redact(settings); // and the Kodi password: "passwordSet" instead
     }
 
     internal static void Redact(JsonObject settings)
