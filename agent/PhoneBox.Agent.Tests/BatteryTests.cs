@@ -159,14 +159,17 @@ public class BatteryTests
         Assert.Null(BatteryMonitor.LinuxDevice("/org/freedesktop/UPower/devices/mouse_hidpp_battery_0", "  mouse\n    present:             yes\n"));
     }
 
-    // #1803: UPower knows only "normal" for this mouse and prints a percentage it tells everyone to ignore.
+    // #1803: UPower knows only "normal" for this mouse and prints a percentage it tells everyone to ignore. The kernel's
+    // hid-logitech-hidpp names its battery hidpp_battery_N and keeps the Bluetooth address as its serial number.
     [Fact]
     public void ABluetoothMouseWithACoarseLevelTakesThePercentageOfBluez()
     {
-        const string path = "/org/freedesktop/UPower/devices/mouse_hid_00o11o22oaaobbocc_battery";
+        const string path = "/org/freedesktop/UPower/devices/battery_hidpp_battery_0";
         const string info = """
-              native-path:          hid-00:11:22:aa:bb:cc-battery
+              native-path:          hidpp_battery_0
+              vendor:               Logitech
               model:                MX Master 2S
+              serial:               00:11:22:aa:bb:cc
               power supply:         no
               mouse
                 present:             yes
@@ -183,7 +186,7 @@ public class BatteryTests
     [Theory]
     [InlineData("  serial: 00:11:22:aa:bb:cc\n  percentage: 55%\n", null)] // a real percentage needs no second source
     [InlineData("  native-path: hidpp_battery_0\n  serial: 4069-55-6c-7d-8e\n  percentage: 55% (should be ignored)\n", null)] // on a receiver
-    [InlineData("  native-path: hidpp_battery_0\n  serial: 00:11:22:aa:bb:cc\n  percentage: 55% (should be ignored)\n", "00:11:22:AA:BB:CC")]
+    [InlineData("  native-path: hid-00:11:22:aa:bb:cc-battery\n  percentage: 55% (should be ignored)\n", "00:11:22:AA:BB:CC")]
     [InlineData("  native-path: /org/bluez/hci0/dev_00_11_22_AA_BB_CC\n  percentage: 55% (should be ignored)\n", "00:11:22:AA:BB:CC")]
     public void OnlyABluetoothDeviceWithACoarseLevelIsLookedUpInBluez(string info, string? expected)
         => Assert.Equal(expected, BatteryMonitor.CoarseBluetoothAddress(info));
