@@ -3885,8 +3885,10 @@ function addWidget(d, cell = null) {
 // A device field first draws saved ids, then replaces them with the live list.
 const deviceListReady = new WeakMap();
 let pendingDeviceFocus = null;
-// A user can focus another field and then click a heading, leaving the body focused again.
-document.addEventListener('focusin', () => { pendingDeviceFocus = null; }, true);
+// A click on a heading or other non-focusable area never fires focusin.
+function cancelPendingDeviceFocus() { pendingDeviceFocus = null; }
+document.addEventListener('focusin', cancelPendingDeviceFocus, true);
+document.addEventListener('pointerdown', cancelPendingDeviceFocus, true);
 
 function inspectorFieldKey(el) {
   return el.closest('[data-inspector-field]')?.dataset.inspectorField ?? el.getAttribute('aria-controls');

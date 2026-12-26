@@ -171,10 +171,23 @@ test('a refresh follows the device id across the saved and live lists without st
 });
 
 test('moving focus away cancels device restoration even after focus returns to the body', async ({ page }) => {
+  const { speakers } = await delayedDevices(page);
+  await speakers.focus();
+  await reportInfo(page, 'linux');
+  const palette = page.locator('#palSearch');
+  await palette.focus();
+  await palette.blur();
+  await expect(page.locator('body')).toBeFocused();
+  await page.evaluate(() => window.releaseDevices());
+  await expect(speakers).toBeVisible();
+  await expect(page.locator('body')).toBeFocused();
+});
+
+test('clicking a heading cancels pending device focus without focusing another control', async ({ page }) => {
   const { inspector, speakers } = await delayedDevices(page);
   await speakers.focus();
   await reportInfo(page, 'linux');
-  await page.locator('#palSearch').focus();
+  await expect(page.locator('body')).toBeFocused();
   await inspector.locator('h3').click();
   await expect(page.locator('body')).toBeFocused();
   await page.evaluate(() => window.releaseDevices());
