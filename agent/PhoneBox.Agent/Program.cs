@@ -1046,6 +1046,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         phoneMic = StateParts.Read("phoneMic", () => sp.GetRequiredService<PhoneMic>().PhoneState(phoneMicCaptured)),
         // Windows "follow the computer lock": while the session is locked, a panel with Standby on lets go of its screen hold
         sessionLocked = WindowsSessionState.Locked,
+        // Show the clock even when automatic phone sleep is disabled.
+        lockClock = WindowsSessionState.Active?.Locked == true,
     };
 }
 

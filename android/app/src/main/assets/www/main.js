@@ -228,6 +228,47 @@ export let lastUserTouch = 0;     // last real touch or key (rules wait a while 
 let lastFrameTouch = 0;           // Custom HTML touches also pause rotation, but don't defer rule switches
 export let wakeUntil = 0;
 let hostLockedSent = false;      // what the standby code of the app was last told about the computer's lock
+let lockDialog, lockTimer;
+function syncLockClock(locked) {
+  if (!locked) {
+    if (!lockDialog) return;
+    clearInterval(lockTimer);
+    lockDialog.close();
+    lockDialog.remove();
+    lockDialog = null;
+    return;
+  }
+  if (lockDialog) return;
+  lockDialog = document.createElement('dialog');
+  lockDialog.id = 'lock-clock';
+  lockDialog.addEventListener('cancel', e => e.preventDefault());
+  const time = document.createElement('time');
+  const period = document.createElement('small');
+  const forecast = document.createElement('div');
+  forecast.className = 'lock-weather';
+  lockDialog.append(time, period, forecast);
+  document.body.append(lockDialog);
+  let lastFace = '';
+  const refresh = () => {
+    const now = wallNow(), hours = now.getHours();
+    const clocks = Array.from(document.querySelectorAll('.w-clock .travel-face'));
+    const home = clocks.find(el => el.clockPage === pages[homeIndex()]?.id) || clocks[0];
+    const art = home?.lockFace?.(now) || '';
+    if (art !== lastFace) {
+      time.innerHTML = lastFace = art;
+      time.classList.toggle('lock-face', !!art);
+      period.textContent = '';
+    }
+    forecast.hidden = !home?.showWeather;
+    if (!forecast.hidden) setText(forecast, clockWeather(true));
+    if (art) return;
+    setText(time, (hour12() ? hours % 12 || 12 : pad(hours)) + ':' + pad(now.getMinutes()));
+    setText(period, hour12() ? clockPeriod(now) : '');
+  };
+  refresh();
+  lockDialog.showModal();
+  lockTimer = setInterval(refresh, 1000);
+}
 // The Bluetooth headset call link the app was last asked for (BluetoothMic.kt), and when. null until the first state:
 // the app outlives a panel reload (switching computers), so the first state must always reach it, a false included.
 let btMicSent = null, btMicAt = 0;
@@ -1499,6 +1540,13 @@ export function wxLines({ humidity = false } = {}) {
     desc: `${desc} · ${weatherCity()}`,
     range: (hi != null ? isolate(`↑${hi}° ↓${lo}°`) + ' · ' : '') + feelsLike + wet,
   };
+}
+
+export function clockWeather(includeCity = false) {
+  const weather = wxLines();
+  if (!weather) return D.weather === null ? t('w.loading') : t('w.weatherUnavailable');
+  const description = includeCity ? weather.desc : weather.desc.split(' · ')[0];
+  return weather.icon + ' ' + weather.temp + (cfg.weather?.unit === 'fahrenheit' ? 'F' : 'C') + '  ·  ' + description;
 }
 
 export function wxBlock(opts = {}) {
@@ -6498,6 +6546,7 @@ export function applyState(s, replayGen = null) {
   // the "back" event can be missed while offline; the list of active rules settles it
   if (ruleHold && Array.isArray(s.rules) && !s.rules.includes(ruleHold.rule) && Date.now() - ruleHold.at > 8000) requestBack(ruleHold.rule);
   rulesPaused = s.rulesPaused || null;
+  syncLockClock((s.lockClock ?? s.sessionLocked) === true);
   // Windows "follow the computer lock": a locked session lets a standby panel release its screen hold until it unlocks
   if ((s.sessionLocked === true) !== hostLockedSent) {
     hostLockedSent = s.sessionLocked === true;

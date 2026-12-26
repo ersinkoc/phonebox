@@ -1,5 +1,6 @@
 import { $, dayReady, dayTime, dayToday, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, linkGitHubPullRequest, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushIsOn, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic, wallNow, clockNow, noteColour, noteTellers, notesChanged, markNotesRead, nightOn, dimmed, setText, boxOf } from '../main.js';
 import { W } from '../registry.js';
+import { mountFaces } from './clock-faces.js';
 import { weatherCity } from '../main.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState, deckState, listenToggleButton, isSilencingSpeakers } from './controls.js';
@@ -158,7 +159,7 @@ const setBdi = (el, text) => { if (el.firstChild?.nodeName !== 'BDI') el.replace
 
 W.clock = {
   bare: true, needs: ['tick', 'state', 'weather', 'quotas', 'work'],
-  create(box, { o }) {
+  create(box, { o, w, page }) {
     const status = o.status !== false ? h('div', 'status') : null;
     const hh = h('span', 'hh', '--'), colon = h('span', 'colon', ':'), mm = h('span', 'mm', '--'), ss = h('span', 'sec'), ap = h('span', 'ap');
     const date = o.date !== false ? h('div', 'date') : null;
@@ -181,6 +182,7 @@ W.clock = {
     const fit = date || wx ? fitClockLines(box, date, wx) : () => {};
     // a card that changes width draws its status line again, the quota readings first: what it gave up may fit now, or
     // more may have to go (renderStatus, then fitClockStatus)
+    const faces = mountFaces(box, page?.id, w?.id, o);
     let statusWidth = 0;
     const refit = () => {
       fit();
@@ -209,11 +211,12 @@ W.clock = {
           const today = date ? now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
           if (date && date.textContent !== today) { date.textContent = today; fit(); }
           if (status && now.getSeconds() % 30 === 0) renderStatus(status, o); // battery
-        } else if (kind === 'weather') { if (wx) { wx.update(); fit(); } }
+          faces.update();
+        } else if (kind === 'weather') { if (wx) { wx.update(); fit(); faces.update(); } }
         else if (status) renderStatus(status, o);
       },
       theme: () => fit(),   // another font or theme has other widths
-      destroy: () => watch?.disconnect(),
+      destroy() { watch?.disconnect(); faces.destroy(); },
     };
   },
 };

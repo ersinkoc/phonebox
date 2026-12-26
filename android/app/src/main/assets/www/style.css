@@ -4650,3 +4650,77 @@ body.card-edit .grid > .w { overflow: visible; }
 #minBtn:active { opacity: .95; transform: scale(.92); }
 #minBtn .ico { width: 14px; height: 14px; }
 body.controls-top #minBtn { bottom: auto; top: max(28px, calc(env(safe-area-inset-top, 0px) + 26px)); }
+.w-clock.travel-active > :not(.travel-face):not(.status) { display: none !important; }
+.w-clock:not(.travel-active) > .travel-face { display: none !important; }
+#lock-clock[open] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(ellipse at center, #101828, #000 78%);
+  color: #edf4ff;
+  font: 600 min(30vw, 56vh)/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.055em;
+  touch-action: none;
+}
+#lock-clock::backdrop { background: black; }
+#lock-clock small {
+  position: absolute;
+  top: calc(50% + .58em * 8);
+  font-size: 12.5%;
+  letter-spacing: .14em;
+  color: #aac7ef;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lock-clock > * { animation: lock-clock-in 650ms cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes lock-clock-in {
+    from { opacity: 0; transform: translateY(3vh) scale(.78); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+#lock-clock .lock-face { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; letter-spacing: normal; direction: ltr; }
+#lock-clock .lock-face svg { border-radius: 0 !important; }
+#lock-clock .lock-face .clock { font-size: min(26vw, 65vh); font-family: var(--font, system-ui); }
+
+#lock-clock .lock-weather {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .6em 4vw max(.65em, env(safe-area-inset-bottom, 0px));
+  background: #090e16;
+  color: #edf4ff;
+  text-align: center;
+  font: 550 clamp(15px, min(5.5vh, 4.6vw), 38px)/1.3 system-ui;
+  letter-spacing: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Clock face picker */
+.face-top{display:flex;align-items:center;gap:12px;padding:0 0 1.8vh;font-size:clamp(15px,4vh,22px)}
+.face-top b{margin-right:auto}.face-top button,.face-grid button{border:1px solid #303c50;color:#d6dfef;background:#141d2c;border-radius:12px;cursor:pointer;font:600 clamp(11px,2.9vh,15px) system-ui}
+.face-top button{min-height:34px;padding:6px 14px}
+.face-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4vh 1vw;flex:1;min-height:0;overflow-y:auto;grid-auto-rows:clamp(94px,14vw,185px);touch-action:pan-y}
+.face-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px;gap:5px;position:relative;min-height:0}
+.face-grid button div{width:100%;min-height:0;flex:1}
+[role=dialog] button.face-chosen{border-color:#76e5c1;box-shadow:inset 0 0 0 1px #76e5c1;color:#76e5c1}
+@media(orientation:portrait){.face-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:110px}.face-grid button{font-size:13px}}
+.face-tabs{display:flex;gap:6px;overflow:auto;flex:none;padding-bottom:12px;touch-action:pan-x}
+.face-tabs button{flex:none;border:0;border-radius:24px;background:#172133;color:#c7d3e6;padding:9px 15px;font:600 13px system-ui}
+.face-tabs button[aria-pressed=true]{background:#91efd1;color:#062c29}
+.face-top span{color:#91efd1;font-size:12px;margin-left:6px}
+.face-grid .face-chosen:after{content:'✓';background:#91efd1;color:#062c29;position:absolute;right:4px;top:4px;width:22px;line-height:22px;border-radius:50%}
+.face-grid button:active{transform:scale(.96)}
+.face-grid button[hidden]{display:none}
+@media(max-height:420px){.face-tabs button{padding:7px 12px}.face-tabs{padding-bottom:7px}}
