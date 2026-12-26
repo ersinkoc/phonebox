@@ -2067,6 +2067,11 @@ codex</pre>
             <textarea id="lanBrowserHosts" rows="2" data-bind="lan.browserHosts" data-type="lines" aria-describedby="lanBrowserHostsHint" spellcheck="false" autocomplete="off" placeholder="pc.tailnet.ts.net"></textarea>
             <p id="lanBrowserHostsHint" class="hint" style="margin:6px 0 0" data-i18n="s.browser.hostsHint">Host names the panel may be opened at besides this computer's addresses and name, such as its Tailscale name (pc.tailnet.ts.net). One per line, up to 6.</p>
           </div>
+          <div class="field" style="margin-top:8px">
+            <label for="browserAccess" data-i18n="s.browser.access">What the new browser may do</label>
+            <select id="browserAccess" aria-describedby="browserAccessHint"><option value="full" data-i18n="s.browser.accessFull">Full control</option><option value="view" data-i18n="s.browser.accessView">View only</option></select>
+            <p id="browserAccessHint" class="hint" style="margin:6px 0 0" data-i18n="s.browser.accessHint">A view-only browser shows the whole panel but cannot run shortcuts, press keys, change a volume or answer a prompt on this computer. Handy for a screen on a wall. You can change it later in the list.</p>
+          </div>
           <div class="row" style="margin-top:8px"><button class="btn" id="browserAdd" data-i18n="s.browser.add">Add a browser</button></div>
           <div class="field" style="margin-top:10px"><label data-i18n="s.browser.list">Paired browsers</label><div id="browserList"><p class="hint" data-i18n="s.browser.none">No browser is paired.</p></div></div>
         </div>
@@ -5282,8 +5287,13 @@ async function loadBrowsers() {
   const ago = (ms) => { const s = (Date.now() - ms) / 1000; return s < 60 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
   $('browserList').replaceChildren(...(list.length ? list.map((b) => h('div', { class: 'row', style: { gap: '10px', marginBottom: '6px' } },
     h('b', {}, b.name),
-    h('span', { class: 'hint' }, `${t('s.browser.pairedOn', { date: new Date(b.created).toLocaleDateString() })} · ${ago(b.lastSeen)}`),
+    h('span', { class: 'hint' }, `${t('s.browser.pairedOn', { date: new Date(b.created).toLocaleDateString() })} · ${ago(b.lastSeen)}${b.viewOnly ? ' · ' + t('s.browser.accessView') : ''}`),
     h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      try { await fetch(`/api/browsers/${encodeURIComponent(b.id)}/access?viewOnly=${b.viewOnly ? 'false' : 'true'}`, { method: 'POST' }); } catch (_) { }
+      loadBrowsers();
+    } }, t(b.viewOnly ? 's.browser.allowControl' : 's.browser.makeViewOnly')),
+    h('button', { type: 'button', class: 'btn sm', onclick: async (e) => {
       if (!confirm(t('s.browser.revokeConfirm'))) return;
       e.currentTarget.disabled = true;
       try { await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST' }); } catch (_) { }
@@ -5295,7 +5305,7 @@ async function loadBrowsers() {
 async function addBrowser() {
   const mine = ++browserAttempt;
   let r;
-  try { r = await (await fetch('/api/browsers/start', { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); return; }
+  try { r = await (await fetch('/api/browsers/start?viewOnly=' + ($('browserAccess').value === 'view'), { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); return; }
   const cancel = () => fetch('/api/browsers/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
   if (mine !== browserAttempt) { if (r.enabled) cancel(); return; }
   if (!r.enabled) { toast(t('s.browser.turnOnFirst'), true); return; }
