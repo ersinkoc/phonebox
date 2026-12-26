@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **AI quotas: active hours** ([#2365](https://github.com/ersinkoc/phonebox/issues/2365), [#2544](https://github.com/ersinkoc/phonebox/pull/2544), thanks @Uguls): pick the weekdays and hours you work, and the pace and the forecast of weekly and monthly limits count only those instead of nights and weekends. Off by default.
+- **OBS in Custom HTML** ([#2177](https://github.com/ersinkoc/phonebox/issues/2177), [#2553](https://github.com/ersinkoc/phonebox/pull/2553), thanks @orlane2c for the idea): `phonebox.on('obs', fn)` gives your own page OBS's scenes, sources, audio and recording state, and `phonebox.obs.act()` controls them. Each is an option of the widget, off by default; a page you import never brings the control with it. Not yet tried against a real OBS.
+- **An own icon for Codex** ([#2522](https://github.com/ersinkoc/phonebox/issues/2522), [#2548](https://github.com/ersinkoc/phonebox/pull/2548), thanks @metergames) in the sessions, the quotas and the approval prompts, in place of a double circle.
+- **Logitech headsets on the Device batteries widget** ([#2547](https://github.com/ersinkoc/phonebox/issues/2547), [#2550](https://github.com/ersinkoc/phonebox/pull/2550), thanks @henrik813): the G535 and others that report only a voltage, with the "Read Logitech device batteries" switch. Not yet tried on a real headset.
+- **Device batteries on Linux: Bluetooth mice such as the MX Master 2S** ([#1803](https://github.com/ersinkoc/phonebox/issues/1803), [#2552](https://github.com/ersinkoc/phonebox/pull/2552), thanks @TimoTielens): when UPower knows only "normal" or "low", the percentage comes from BlueZ. Not yet tried on a real mouse.
+- **Importing pages** ([#2553](https://github.com/ersinkoc/phonebox/pull/2553)): Custom HTML inside a Smart Stack is now listed in the question about code in the file.
+- **Settings: typing in a widget's options is no longer interrupted** ([#2546](https://github.com/ersinkoc/phonebox/pull/2546), thanks @metergames): when the page learns something new about the computer, the focus, the cursor and the selected text stay.
+- **Device batteries no longer stays on "Loading"** ([#2545](https://github.com/ersinkoc/phonebox/pull/2545), thanks @metergames) when no device reports a battery.
+
 ## 0.13.1 — 2026-12-26
 
 New widgets: **Basalt** (AI & code), **CPU details** (Computer) and **Internet box** (Web & data).
