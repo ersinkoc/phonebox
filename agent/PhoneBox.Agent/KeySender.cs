@@ -250,7 +250,8 @@ public static class KeySender
 
     public static void TypeText(string text) => TryTypeText(text, CancellationToken.None);
 
-    /// <summary>Types the text; false when Windows took none or only part of the input (SendInput doesn't wait).</summary>
+    /// <summary>Types the text; false when Windows took none or only part of the input (SendInput doesn't wait), or when
+    /// <paramref name="ct"/> was cancelled before it went out.</summary>
     public static bool TryTypeText(string text, CancellationToken ct)
     {
         var inputs = new List<INPUT>();
@@ -260,6 +261,7 @@ public static class KeySender
             inputs.Add(Unicode(ch, false));
             inputs.Add(Unicode(ch, true));
         }
+        if (ct.IsCancellationRequested) return false; // the text goes out in one call, so this is the last moment to stop it
         return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>()) == inputs.Count;
     }
 
