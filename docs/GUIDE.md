@@ -2031,6 +2031,10 @@ macOS, and on Linux `xdotool` under X11 or KDE Plasma under Wayland. What can't 
 The microphone and the camera are watched only while a macro that asks for them is on an enabled page or run by a rule.
 What nothing has read yet is read once when the macro runs, which can hold it up for about 1.5 seconds.
 
+The app in front is looked up when the macro reaches the `if:`. Keys and text go to whatever window has the focus when
+their own step runs, so if you change windows in between they land there. Don't rely on `app-in-front:` alone to keep a
+password or other private text out of the wrong window.
+
 A wrong condition, or an `if:` without its `endif`, is refused when you save, with the number of the step.
 
 ## Rules
