@@ -78,6 +78,53 @@ public sealed class LyricsFilesTests : IDisposable
         Assert.Null(LyricsFiles.Parse("  "));
     }
 
+    private static string Times(string lrc) => string.Join(" / ", (LyricsFiles.Parse(lrc)!.Words ?? [])
+        .Select(l => $"{l.At}: " + string.Join("|", l.Pieces.Select(p => $"{p.At} {p.Text}"))));
+
+    [Fact]
+    public void TheWordTimesComeInAFieldOfTheirOwn()
+    {
+        const string lrc = "[00:01.20]<00:01.20>One <00:01.60>two<00:02.00>\n[00:03.00] Hel<00:03.50>lo <00:04.00>\n[00:05.00]plain";
+        Assert.Equal("[00:01.20]One two\n[00:03.00] Hello\n[00:05.00]plain", LyricsFiles.Parse(lrc)!.Synced);
+        Assert.Equal("1200: 1200 One |1600 two|2000  / 3000: 3000 Hel|3500 lo |4000 ", Times(lrc));
+        // the pieces are the line's text, whatever the spaces around the marks
+        foreach (var l in LyricsFiles.Parse(lrc)!.Words!)
+            Assert.Contains(string.Concat(l.Pieces.Select(p => p.Text)).Trim(), LyricsFiles.Parse(lrc)!.Synced);
+        Assert.Null(LyricsFiles.Parse("[00:01.00]no marks")!.Words);
+    }
+
+    [Fact]
+    public void TheFilesOwnOffsetMovesTheWordsToo() =>
+        Assert.Equal("700: 700 One |1100 two|1500 ", Times("[offset:+500]\n[00:01.20]<00:01.20>One <00:01.60>two<00:02.00>"));
+
+    [Theory]
+    [InlineData("<00:01.00>One <00:01.80>two <00:01.40>three")] // backwards
+    [InlineData("<00:00.50>One <00:01.80>two")] // before the line
+    [InlineData("<00:01.00>One <00:03.50>two")] // past the next line
+    [InlineData("<00:01.00>One <00:01.50>two<00:03.10>")] // its end too
+    [InlineData("<00:01.00><00:02.00>")] // no words
+    public void ALineWithBrokenMarksIsLeftToTheEstimate(string words)
+    {
+        var lrc = $"[00:01.00]{words}\n[00:03.00]<00:03.00>next";
+        Assert.Equal("3000: 3000 next", Times(lrc));
+        Assert.DoesNotContain("<", LyricsFiles.Parse(lrc)!.Synced);
+    }
+
+    [Fact]
+    public void ALineSungTwiceHasWordTimesWhereTheyFit() =>
+        Assert.Equal("1000: 1000 la |1500 la", Times("[00:01.00][00:09.00]<00:01.00>la <00:01.50>la\n[00:03.00]x"));
+
+    [Fact]
+    public void TheWordTimesHaveLimits()
+    {
+        string Line(int second, int words) => $"[{second / 60:00}:{second % 60:00}.00]" + string.Concat(Enumerable.Repeat($"<{second / 60:00}:{second % 60:00}.10>la ", words));
+        Assert.Null(LyricsFiles.Parse(Line(1, LyricsFiles.MaxWords + 1))!.Words);
+        var song = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(0, 300).Select(i => Line(i, LyricsFiles.MaxWords))))!;
+        Assert.InRange(song.Words!.Sum(l => l.Pieces.Sum(p => p.Text.Length)), 1, LyricsFiles.MaxWordsSize);
+        Assert.InRange(song.Words!.Count, 1, 299);
+        Assert.Equal(300, song.Synced!.Split('\n').Length); // the lines are all there
+    }
+
     [Fact]
     public void AFileWithoutWordsGivesWayToTheNext()
     {
