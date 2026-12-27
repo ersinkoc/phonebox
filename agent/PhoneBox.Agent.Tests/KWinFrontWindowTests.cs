@@ -67,6 +67,32 @@ public sealed class KWinFrontWindowTests
     }
 
     [Fact]
+    public async Task SomeoneWhoAsksOnceGetsTheFirstReportInsteadOfNothing()
+    {
+        var f = new Fake();
+        using var kwin = f.Create();
+        var asked = Task.Run(() => kwin.Current(TimeSpan.FromSeconds(20)));
+        for (var i = 0; i < 500 && !f.Loaded; i++) await Task.Delay(10);
+        await Task.Delay(50);
+        f.Report("firefox");
+        Assert.Equal("firefox", await asked.WaitAsync(TimeSpan.FromSeconds(10)));
+        f.Report(""); // no window is active: that is an answer, not something to wait for
+        var began = DateTime.UtcNow;
+        Assert.Null(kwin.Current(TimeSpan.FromSeconds(20)));
+        Assert.True(DateTime.UtcNow - began < TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public void SomeoneWhoAsksOnceDoesNotWaitPastTheLimit()
+    {
+        var f = new Fake();
+        using var kwin = f.Create();
+        var began = DateTime.UtcNow;
+        Assert.Null(kwin.Current(TimeSpan.FromMilliseconds(100)));
+        Assert.True(DateTime.UtcNow - began < TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
     public void TheScriptIsUnloadedWhenNoRuleAsksAndWhenTheAgentStops()
     {
         var f = new Fake();

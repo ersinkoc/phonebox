@@ -53,6 +53,8 @@ internal sealed partial class KWinFrontWindow : IDisposable
     /// <summary>KWin registered the script but <c>start</c> failed: started again on a later ask.</summary>
     private bool _startPending;
     private volatile string? _current;
+    /// <summary>KWin has told this watcher something, if only that no window is active.</summary>
+    private volatile bool _reported;
 
     /// <param name="busctl">Runs <c>busctl --user</c> with these arguments: its output, or null when it failed.</param>
     /// <param name="listen">Starts the watcher: each output line to the first action, the second when it ends; null when it can't start.</param>
@@ -99,12 +101,26 @@ internal sealed partial class KWinFrontWindow : IDisposable
         return _current;
     }
 
+    /// <summary>
+    /// <see cref="Current"/> for someone who asks once (a macro): the script that this ask has loaded gets up to
+    /// <paramref name="limit"/> for its first report, instead of the answer being "not known yet".
+    /// </summary>
+    public string? Current(TimeSpan limit)
+    {
+        if (Current() is { } known) return known;
+        bool loading;
+        lock (_gate) loading = _watcher is not null;
+        if (loading) SpinWait.SpinUntil(() => _reported, limit);
+        return _current;
+    }
+
     private void Start(long now)
     {
         _startedAt = now;
         try { AppPaths.WriteAllTextPrivate(_scriptPath, Script); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         var generation = ++_generation;
+        _reported = false;
         var awaiting = false; // this watcher's own reading state (its reader thread only)
         IDisposable? watcher = null;
         watcher = _listen(line => OnLine(line, generation, ref awaiting), () =>
@@ -186,7 +202,11 @@ internal sealed partial class KWinFrontWindow : IDisposable
         // an app id, nothing else: a class that isn't one (or a title, should a script ever send one) is dropped
         var value = m.Success && AppClass().IsMatch(m.Groups[1].Value) ? m.Groups[1].Value : null;
         lock (_gate)
-            if (generation == _generation && _watcher is not null) _current = value;
+            if (generation == _generation)
+            {
+                if (_watcher is not null) _current = value;
+                _reported = true;
+            }
     }
 
     public void Dispose()
