@@ -65,9 +65,9 @@ public sealed class BatteryDeviceIdsTests : IDisposable
     [Fact]
     public void StartsAtTheSameMomentNeverReplaceEachOthersKey()
     {
-        if (OperatingSystem.IsWindows()) return; // a move there never replaces a file, and 12,000 private files take long
-        // one round in a few hundred went wrong
-        for (var round = 0; round < 1500; round++)
+        // One round in a few hundred went wrong. Windows needs fewer to find its own gap, and longer for each.
+        var rounds = OperatingSystem.IsWindows() ? 150 : 1500;
+        for (var round = 0; round < rounds; round++)
         {
             var directory = _directory.CreateSubdirectory(round.ToString()).FullName;
             using var together = new Barrier(8);
@@ -81,6 +81,20 @@ public sealed class BatteryDeviceIdsTests : IDisposable
             starts.ForEach(t => t.Join());
             Assert.NotNull(Assert.Single(ids.Distinct()));
         }
+    }
+
+    [Fact]
+    public async Task AKeyThatAnotherProgramHoldsForAMomentIsReadAfterThat()
+    {
+        var id = Start().ForPanel(Mouse).Id;
+        Assert.NotNull(id);
+        Task<string?> read;
+        using (File.Open(KeyPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            read = Task.Run(() => Start().ForPanel(Mouse).Id);
+            await Task.Delay(75);
+        }
+        Assert.Equal(id, await read);
     }
 
     [Fact]

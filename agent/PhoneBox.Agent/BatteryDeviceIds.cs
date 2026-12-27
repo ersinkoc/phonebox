@@ -23,23 +23,34 @@ internal sealed class BatteryDeviceIds(string directory)
         return new(device.Name, device.Level, device.Kind, device.Charging, id);
     }
 
+    private const int Tries = 6;
+
     private static byte[]? LoadOrCreate(string path)
     {
-        try
+        // The answer is kept for the whole run. On Windows another start that moves the key into place, or a virus scanner,
+        // can hold the file for a moment.
+        for (var left = Tries - 1; ; left--)
         {
-            if (!File.Exists(path)) CreateKey(path);
-            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return null;
-            using var file = File.OpenRead(path);
-            if (!Private(file) || file.Length != KeySize) return null;
-            var key = new byte[KeySize];
-            file.ReadExactly(key);
-            return key;
+            try { return ReadOrCreate(path); }
+            catch (Exception ex) when (left > 0 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(50); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
+            {
+                // Preserve the list, but never expose a predictable or temporary device ID.
+                return null;
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
-        {
-            // Preserve the list, but never expose a predictable or temporary device ID.
-            return null;
-        }
+    }
+
+    /// <summary>Null for a key file that is there and can't be used: trying again would not change that.</summary>
+    private static byte[]? ReadOrCreate(string path)
+    {
+        if (!File.Exists(path)) CreateKey(path);
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return null;
+        using var file = File.OpenRead(path);
+        if (!Private(file) || file.Length != KeySize) return null;
+        var key = new byte[KeySize];
+        file.ReadExactly(key);
+        return key;
     }
 
     private static void CreateKey(string path)
