@@ -1083,6 +1083,8 @@ public sealed class LyricsStudioConfig
     public string Align { get; set; } = "center";
     /// <summary>Show subtle floating track title/artist header on Android fullscreen lyrics.</summary>
     public bool ShowHeader { get; set; } = true;
+    /// <summary>Show the song cover art beside the lyrics (split view, works in classic/basic and other modes).</summary>
+    public bool ShowSideArt { get; set; } = false;
     /// <summary>Motion speed for animated backgrounds: off | slow | medium | fast</summary>
     public string Speed { get; set; } = "medium";
     public string WaveStyle { get; set; } = "bars";
@@ -1110,7 +1112,8 @@ public sealed record LyricsStudioPatch(
     string? WaveStyle = null,
     string? WaveColor = null,
     string? WaveSpeed = null,
-    int? WaveSize = null);
+    int? WaveSize = null,
+    bool? ShowSideArt = null);
 
 public sealed class UpdateConfig
 {

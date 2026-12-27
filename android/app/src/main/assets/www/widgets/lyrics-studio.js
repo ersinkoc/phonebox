@@ -8,6 +8,7 @@ const DEFAULT_STUDIO = {
   bg: 'wallpaper',
   align: 'center',
   showHeader: true,
+  showSideArt: false,
   speed: 'medium',
   dim: 25,
   fontScale: 100,
@@ -38,6 +39,7 @@ function normalizeStudio(raw) {
     : (mode === 'canvas' ? 'canvas' : mode === 'default' ? 'black' : 'wallpaper');
   const align = raw?.align === 'left' ? 'left' : 'center';
   const showHeader = raw?.showHeader !== false;
+  const showSideArt = raw?.showSideArt === true;
   const speed = ['off', 'slow', 'medium', 'fast'].includes(raw?.speed) ? raw.speed : 'medium';
   const dim = Math.max(0, Math.min(85, Number(raw?.dim ?? 25)));
   const fontScale = Math.max(75, Math.min(145, Number(raw?.fontScale ?? 100) || 100));
@@ -48,13 +50,13 @@ function normalizeStudio(raw) {
   const waveColor = /^#[a-f0-9]{6}$/i.test(raw?.waveColor) ? raw.waveColor.toLowerCase() : '#a5ead7';
   const waveSpeed = ['slow', 'medium', 'fast'].includes(raw?.waveSpeed) ? raw.waveSpeed : 'medium';
   const waveSize = Math.min(150, Math.max(50, Math.round(Number(raw?.waveSize) || 100)));
-  return { waveStyle, waveColor, waveSpeed, waveSize, mode, textStyle, bg, align, showHeader, speed, dim: Number.isFinite(dim) ? dim : 25, fontScale, offsetMs, photos };
+  return { waveStyle, waveColor, waveSpeed, waveSize, mode, textStyle, bg, align, showHeader, showSideArt, speed, dim: Number.isFinite(dim) ? dim : 25, fontScale, offsetMs, photos };
 }
 
 function sameStudio(a, b) {
   if (!a || !b) return false;
   return a.textStyle === b.textStyle && a.bg === b.bg && a.align === b.align
-    && a.showHeader === b.showHeader && a.speed === b.speed && a.dim === b.dim
+    && a.showHeader === b.showHeader && a.showSideArt === b.showSideArt && a.speed === b.speed && a.dim === b.dim
     && a.fontScale === b.fontScale && a.offsetMs === b.offsetMs
     && a.waveStyle === b.waveStyle && a.waveColor === b.waveColor && a.waveSpeed === b.waveSpeed && a.waveSize === b.waveSize
     && a.photos[0] === b.photos[0] && a.photos[1] === b.photos[1] && a.photos[2] === b.photos[2];
@@ -176,14 +178,33 @@ function updateGap(host, wave, engine, st) {
   paintWave(wave, st, gap, media?.playing);
 }
 
-// A title is never enough to identify a recording. Only use the authenticated player's track URI.
+// A title is never enough to identify a recording. Only use the authenticated player's track URI,
+// with tolerant normalization for punctuation, featured-artist suffixes, and artist list separators.
 function matchingTrack(song, track) {
-  const norm = v => String(v || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+  const norm = v => String(v || '')
+    .normalize('NFC')
+    .replace(/[\u2018\u2019\u2032]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  const baseTitle = v => norm(v).replace(/\s*[\(\[](?:feat\.?|ft\.?|with|remaster(?:ed)?|radio edit|explicit|clean|deluxe|version)[^\)\]]*[\)\]]/gi, '').replace(/\s+-\s+(?:remaster(?:ed)?|radio edit|single version|bonus track).*$/i, '').trim();
+  const splitArtists = v => norm(v).split(/\s*(?:,|;|•|·|\||&|\bx\b|\bfeat\.?\b|\bft\.?\b)\s*/i).map(s => s.trim()).filter(Boolean);
+
   const id = /^(?:spotify:track:)?([a-zA-Z0-9]{22})$/.exec(track?.uri || track?.id || '')?.[1];
-  if (!id || !song?.title || !song.artist || norm(track.name) !== norm(song.title)) return '';
-  const artist = norm(song.artist), artists = norm(track.artist);
-  if (artist !== artists && artist !== artists.split(', ')[0]) return '';
-  if (song.durMs && track.durationMs && Math.abs(song.durMs - track.durationMs) > 2000) return '';
+  const tName = track?.name || track?.title || '';
+  if (!id || !song?.title || !tName) return '';
+  if (norm(tName) !== norm(song.title) && baseTitle(tName) !== baseTitle(song.title)) return '';
+  const tArtist = Array.isArray(track?.artists) ? track.artists.map(a => a?.name || a).join(', ') : (track?.artist || '');
+  if (song.artist && tArtist) {
+    const sa = splitArtists(song.artist);
+    const ta = splitArtists(tArtist);
+    const overlap = sa.some(a => ta.includes(a));
+    if (!overlap && norm(song.artist) !== norm(tArtist)) return '';
+  }
+  const dur = Number(track?.durationMs || track?.duration_ms || 0);
+  if (song.durMs && dur && Math.abs(song.durMs - dur) > 4000) return '';
   return id;
 }
 
@@ -212,7 +233,13 @@ async function findCanvas(song, current) {
 function videoLayer(parent, before, caption) {
   const video = document.createElement('video');
   video.className = 'ly-video';
-  video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+  video.muted = video.defaultMuted = video.loop = video.playsInline = video.autoplay = true;
+  video.preload = 'auto';
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  video.setAttribute('autoplay', '');
+  video.setAttribute('loop', '');
   video.disablePictureInPicture = true;
   video.setAttribute('aria-hidden', 'true');
   const cover = document.createElement('img');
@@ -221,7 +248,7 @@ function videoLayer(parent, before, caption) {
   cover.hidden = true;
   parent.insertBefore(cover, before);
   parent.insertBefore(video, before);
-  let key = '', generation = 0, enabled = false, visible = false, speed, disposed = false;
+  let key = '', generation = 0, enabled = false, visible = true, speed = 'medium', disposed = false;
   let pending = false, failed = false, timer, retries = 0;
   const note = text => { if (caption && caption.textContent !== text) caption.textContent = text; };
   function reset() {
@@ -247,15 +274,27 @@ function videoLayer(parent, before, caption) {
     video.classList.remove('ready');
     note('Cover art');
   }
-  video.onerror = () => { if (video.hasAttribute('src')) fallback(); };
-  video.onplaying = () => {
+  function markReady() {
     if (!failed && video.hasAttribute('src')) {
       clearTimeout(timer);
       video.classList.add('ready');
       cover.hidden = true;
-      note('Spotify Canvas');
+      note(media?.playing ? 'Spotify Canvas' : 'Canvas paused');
     }
-  };
+  }
+  function tryPlay() {
+    if (disposed || failed || !video.hasAttribute('src') || !visible || document.hidden || !media?.playing) return;
+    const rate = speed === 'slow' ? 0.65 : speed === 'fast' ? 1.35 : 1;
+    if (video.playbackRate !== rate) video.playbackRate = rate;
+    const epoch = generation;
+    if (video.paused) video.play().then(markReady).catch(err => {
+      if (epoch === generation && err?.name !== 'AbortError' && err?.name !== 'NotAllowedError') fallback();
+    });
+  }
+  video.onerror = () => { if (video.hasAttribute('src')) fallback(); };
+  video.onloadeddata = () => { markReady(); tryPlay(); };
+  video.oncanplay = () => { tryPlay(); };
+  video.onplaying = () => { markReady(); };
   function sync() {
     if (disposed) return;
     const next = enabled && media?.title && speed !== 'off'
@@ -265,9 +304,8 @@ function videoLayer(parent, before, caption) {
     if (art && cover.getAttribute('src') !== art) cover.src = art;
     cover.hidden = !art || video.classList.contains('ready');
     if (!key) { note(speed === 'off' ? 'Motion off' : 'Cover art'); return; }
-    if (!visible || document.hidden || !media.playing) {
+    if (!visible || document.hidden) {
       video.pause();
-      if (!media.playing) note('Paused');
       return;
     }
     if (failed) { note('Cover art'); return; }
@@ -279,39 +317,41 @@ function videoLayer(parent, before, caption) {
       const current = () => !disposed && epoch === generation;
       timer = setTimeout(async () => {
         if (!current()) return;
-        if (!visible || document.hidden || !media?.playing) { pending = false; return; }
+        if (!visible || document.hidden) { pending = false; return; }
         const url = await findCanvas(song, current).catch(() => '');
         if (!current()) return;
         pending = false;
         if (!url) { fallback(); return; }
         video.src = url;
+        video.load();
         timer = setTimeout(() => {
-          if (current() && visible && !document.hidden && media?.playing && !video.classList.contains('ready')) fallback();
+          if (current() && visible && !document.hidden && !video.classList.contains('ready')) fallback();
         }, 12000);
         sync();
-      }, 650);
+      }, 450);
       return;
     }
-    const rate = speed === 'slow' ? 0.65 : speed === 'fast' ? 1.35 : 1;
-    if (video.playbackRate !== rate) video.playbackRate = rate;
-    const epoch = generation;
-    if (video.paused) video.play().catch(err => {
-      if (epoch === generation && err.name !== 'AbortError') fallback();
-    });
+    if (!media?.playing) {
+      video.pause();
+      note(video.classList.contains('ready') ? 'Canvas paused' : 'Paused');
+      return;
+    }
+    tryPlay();
   }
   const observer = new IntersectionObserver(entries => {
-    visible = entries[entries.length - 1].isIntersecting;
+    const entry = entries[entries.length - 1];
+    visible = entry ? (entry.isIntersecting || !parent.hidden) : true;
     sync();
-  });
+  }, { threshold: 0.01 });
   observer.observe(parent);
   document.addEventListener('visibilitychange', sync);
   return {
-    update(st) { enabled = st.bg === 'video'; speed = st.speed; sync(); },
+    update(st) { enabled = st.bg === 'video'; speed = st.speed || 'medium'; if (enabled && !parent.hidden) visible = true; sync(); },
     destroy() {
       disposed = true;
       observer.disconnect();
       document.removeEventListener('visibilitychange', sync);
-      video.onerror = video.onplaying = null;
+      video.onerror = video.onplaying = video.onloadeddata = video.oncanplay = null;
       reset();
     },
   };
@@ -393,16 +433,29 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   const pvHeadTxt = h('span', '', 'Song · Artist');
   const pvHeader = h('div', 'lyc-pv-hdr', pvHeadArt, pvHeadTxt);
   const pvStateTag = h('span', 'lyc-pv-tag', 'LIVE');
+  const pvSideImg = document.createElement('img'); pvSideImg.className = 'lyc-pv-side-img'; pvSideImg.alt = '';
+  const pvSideTitle = h('div', 'lyc-pv-side-t', 'Song Title');
+  const pvSideArtist = h('div', 'lyc-pv-side-a', 'Artist');
+  const pvSide = h('div', 'lyc-pv-side', pvSideImg, pvSideTitle, pvSideArtist);
+  pvSide.hidden = true;
   const pvLines = h('div', 'lyc-pv-lines');
-  const pvScreen = h('div', 'lyc-pv-screen', pvAmb, ...pvCards.map((x) => x.c), pvScrim, pvHeader, pvStateTag, pvLines);
+  const pvBody = h('div', 'lyc-pv-body', pvSide, pvLines);
+  const pvScreen = h('div', 'lyc-pv-screen', pvAmb, ...pvCards.map((x) => x.c), pvScrim, pvHeader, pvStateTag, pvBody);
 
   const caption = h('span', 'lyc-video-caption');
   const movie = videoLayer(pvScreen, pvScrim, caption);
+  const pvStageSideImg = document.createElement('img'); pvStageSideImg.className = 'ly-side-img'; pvStageSideImg.alt = '';
+  const pvStageSideTitle = h('div', 'ly-side-title', '');
+  const pvStageSideArtist = h('div', 'ly-side-artist', '');
+  const pvStageSide = h('div', 'ly-side-art', pvStageSideImg, pvStageSideTitle, pvStageSideArtist);
+  pvStageSide.hidden = true;
   const stage = h('div', 'ly-studio-host');
+  const viewerWave = makeWave();
+  const stageLyricsCol = h('div', 'ly-lyrics-col', stage, viewerWave);
+  const stageWrap = h('div', 'ly-stage-wrap', pvStageSide, stageLyricsCol);
   const expand = h('button', 'lyc-expand', 'Show lyrics');
   expand.type = 'button';
-  const viewerWave = makeWave();
-  pvScreen.append(caption, stage, viewerWave, expand);
+  pvScreen.append(caption, stageWrap, expand);
   let viewer, viewerKey;
   function stopViewer() {
     if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {});
@@ -529,11 +582,12 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
 
   // 3. Wrapped Quick Hybrid Presets (all visible cleanly, active highlight when matching!)
   const COMBOS = [
-    { name: 'Wall Float', patch: { textStyle: 'classic', bg: 'wallpaper', dim: 15, showHeader: true } },
-    { name: 'Brat × Canvas', patch: { textStyle: 'brat', bg: 'canvas', dim: 42, speed: 'medium', showHeader: false } },
-    { name: '3-Photo Studio', patch: { textStyle: 'classic', bg: 'canvas', dim: 45, speed: 'medium', showHeader: true } },
-    { name: 'Focus Ambient', patch: { textStyle: 'focus', bg: 'ambient', dim: 48, speed: 'slow', showHeader: true } },
-    { name: 'Pure OLED', patch: { textStyle: 'classic', bg: 'black', dim: 0, showHeader: true } },
+    { name: 'Basic + Cover', patch: { textStyle: 'classic', bg: 'black', showSideArt: true, align: 'left', dim: 0 } },
+    { name: 'Wall Float', patch: { textStyle: 'classic', bg: 'wallpaper', showSideArt: false, dim: 15, showHeader: true } },
+    { name: 'Brat × Canvas', patch: { textStyle: 'brat', bg: 'canvas', showSideArt: false, dim: 42, speed: 'medium', showHeader: false } },
+    { name: '3-Photo Studio', patch: { textStyle: 'classic', bg: 'canvas', showSideArt: false, dim: 45, speed: 'medium', showHeader: true } },
+    { name: 'Focus Ambient', patch: { textStyle: 'focus', bg: 'ambient', showSideArt: false, dim: 48, speed: 'slow', showHeader: true } },
+    { name: 'Pure OLED', patch: { textStyle: 'classic', bg: 'black', showSideArt: false, dim: 0, showHeader: true } },
   ];
   const comboBtns = COMBOS.map((c) => {
     const b = document.createElement('button');
@@ -673,6 +727,10 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
   headerBtn.type = 'button'; headerBtn.className = 'lyc-toggle';
   headerBtn.onclick = () => { haptic(); setDraft({ showHeader: !draft.showHeader }); };
 
+  const sideArtBtn = document.createElement('button');
+  sideArtBtn.type = 'button'; sideArtBtn.className = 'lyc-toggle';
+  sideArtBtn.onclick = () => { haptic(); setDraft({ showSideArt: !draft.showSideArt }); };
+
   const speedBtns = new Map();
   const speedRow = h('div', 'lyc-pills', ...[['off', 'Still'], ['slow', 'Slow'], ['medium', 'Med'], ['fast', 'Fast']].map(([val, lbl]) => {
     const b = document.createElement('button');
@@ -707,7 +765,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
 
   const tuneCard = h('div', 'lyc-card',
     h('div', 'lyc-sec-head', h('span', '', 'Fine Tuning'), h('small', '', 'Preview updates live')),
-    h('div', 'lyc-row', h('label', '', 'Layout'), alignRow, headerBtn),
+    h('div', 'lyc-row', h('label', '', 'Layout'), alignRow, headerBtn, sideArtBtn),
     h('div', 'lyc-row', h('label', '', 'Motion'), speedRow),
     h('div', 'lyc-row', h('label', '', 'Dim', dimVal), dimRange),
     h('div', 'lyc-row', h('label', '', 'Size', sizeVal), sizeRange),
@@ -803,6 +861,8 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     }
     headerBtn.classList.toggle('on', !!st.showHeader);
     headerBtn.textContent = st.showHeader ? 'Header: On' : 'Header: Off';
+    sideArtBtn.classList.toggle('on', !!st.showSideArt);
+    sideArtBtn.textContent = st.showSideArt ? 'Side Art: On' : 'Side Art: Off';
     dimRange.value = String(st.dim); dimVal.textContent = `${st.dim}%`;
     sizeRange.value = String(st.fontScale); sizeVal.textContent = `${st.fontScale}%`;
     offVal.textContent = `${st.offsetMs > 0 ? '+' : ''}${st.offsetMs} ms`;
@@ -823,10 +883,26 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     }
 
     // Update Live 16:9 Mini Screen Preview!
-    pvScreen.className = `lyc-pv-screen pv-bg-${st.bg} pv-txt-${st.textStyle} pv-al-${st.align}`;
+    pvScreen.className = `lyc-pv-screen pv-bg-${st.bg} pv-txt-${st.textStyle} pv-al-${st.align}${st.showSideArt ? ' pv-side-on' : ''}`;
     pvScreen.dataset.speed = st.speed;
     pvScreen.style.setProperty('--pv-dim', String((st.dim ?? 25) / 100));
     pvScreen.style.setProperty('--pv-scale', String((st.fontScale ?? 100) / 100));
+
+    pvSide.hidden = !st.showSideArt;
+    pvStageSide.hidden = !st.showSideArt;
+    pvSideTitle.textContent = media?.title || 'Song Title';
+    pvSideArtist.textContent = media?.artist || 'Artist';
+    pvStageSideTitle.textContent = media?.title || 'Song Title';
+    pvStageSideArtist.textContent = media?.artist || 'Artist';
+    if (coverUrl) {
+      if (pvSideImg.dataset.src !== coverUrl) { pvSideImg.dataset.src = coverUrl; pvSideImg.src = coverUrl; }
+      if (pvStageSideImg.dataset.src !== coverUrl) { pvStageSideImg.dataset.src = coverUrl; pvStageSideImg.src = coverUrl; }
+      pvSideImg.hidden = false;
+      pvStageSideImg.hidden = false;
+    } else {
+      pvSideImg.hidden = true;
+      pvStageSideImg.hidden = true;
+    }
 
     const ambSrc = st.bg === 'video' ? coverUrl : st.photos[0] || coverUrl;
     if ((st.bg === 'canvas' || st.bg === 'ambient' || st.bg === 'video') && ambSrc) {
@@ -845,7 +921,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
       }
     });
 
-    pvHeader.hidden = !st.showHeader;
+    pvHeader.hidden = !st.showHeader || !!st.showSideArt;
     pvHeadTxt.textContent = `${media?.title || 'Song Title'} · ${media?.artist || 'Artist'}`;
     if (coverUrl) {
       if (pvHeadArt.dataset.src !== coverUrl) { pvHeadArt.dataset.src = coverUrl; pvHeadArt.src = coverUrl; }
@@ -958,9 +1034,18 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   const trackPill = h('div', 'ly-track-pill', pillArt, h('div', 'ly-tp-txt', pillTitle, pillArtist));
   trackPill.hidden = true;
 
+  const sideImg = document.createElement('img');
+  sideImg.className = 'ly-side-img'; sideImg.alt = '';
+  const sideTitle = h('div', 'ly-side-title', '');
+  const sideArtist = h('div', 'ly-side-artist', '');
+  const sideArt = h('div', 'ly-side-art', sideImg, sideTitle, sideArtist);
+  sideArt.hidden = true;
+
   const host = h('div', 'ly-studio-host');
   const wave = makeWave();
-  box.append(canvasLayer, trackPill, host, wave);
+  const lyricsCol = h('div', 'ly-lyrics-col', host, wave);
+  const stageWrap = h('div', 'ly-stage-wrap', sideArt, lyricsCol);
+  box.append(canvasLayer, trackPill, stageWrap);
 
   let activeEngine = '';
   let activeOffset = 0;
@@ -970,7 +1055,19 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
   const syncTrackAndPhotos = () => {
     const st = studioCache;
     const coverUrl = artUrlFor(media);
-    const showPill = st.showHeader && !!media?.title;
+    const showSide = !!st.showSideArt && !!media?.title;
+    sideArt.hidden = !showSide;
+    if (showSide) {
+      sideTitle.textContent = media.title || '';
+      sideArtist.textContent = media.artist || '';
+      if (coverUrl) {
+        if (sideImg.dataset.src !== coverUrl) { sideImg.dataset.src = coverUrl; sideImg.src = coverUrl; }
+        sideImg.hidden = false;
+      } else {
+        sideImg.hidden = true;
+      }
+    }
+    const showPill = st.showHeader && !showSide && !!media?.title;
     trackPill.hidden = !showPill;
     if (showPill) {
       pillTitle.textContent = media.title || '';
@@ -1007,9 +1104,10 @@ export function createAndroidLyricsStudio(box, ctx, createStandard, createBrat) 
     box.classList.remove(
       'ly-bg-wallpaper', 'ly-bg-black', 'ly-bg-canvas', 'ly-bg-ambient', 'ly-bg-video',
       'ly-text-classic', 'ly-text-brat', 'ly-text-focus',
-      'ly-align-center', 'ly-align-left'
+      'ly-align-center', 'ly-align-left', 'ly-with-side-art'
     );
     box.classList.add('ly-bg-' + bg, 'ly-text-' + textStyle, 'ly-align-' + (st.align || 'center'));
+    if (st.showSideArt) box.classList.add('ly-with-side-art');
     box.dataset.lySpeed = st.speed || 'medium';
     box.style.setProperty('--ly-dim', String((st.dim ?? 25) / 100));
     box.style.setProperty('--ly-scale', String((st.fontScale ?? 100) / 100));

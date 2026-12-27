@@ -5407,7 +5407,8 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .w.w-lyrics-studio.ly-bg-wallpaper { background:rgba(0,0,0,var(--ly-dim,.25)) !important; }
 .w.w-lyrics-studio.ly-bg-black { background:#000000 !important; }
 .w.w-lyrics-studio.ly-bg-canvas,
-.w.w-lyrics-studio.ly-bg-ambient { background:#000000 !important; }
+.w.w-lyrics-studio.ly-bg-ambient,
+.w.w-lyrics-studio.ly-bg-video { background:#000000 !important; }
 .ly-studio-host { position:relative; z-index:2; width:100%; height:100%; min-height:0; display:flex; flex-direction:column; background:transparent !important; border:0 !important; box-shadow:none !important; }
 .w-lyrics-inner { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; padding:18px 28px 14px; box-sizing:border-box; }
 .w-lyrics-studio .ly-line { font-size:calc(clamp(20px, 11.2cqh, 38px) * var(--ly-scale, 1)); text-shadow:0 2px 16px rgba(0,0,0,.85); }
@@ -5586,8 +5587,11 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 }
 
 /* Auto Video shares a single player between the PWA editor and lyrics view. */
-.ly-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; pointer-events:none; opacity:0; transition:opacity .35s; }
+.ly-video { position:absolute; z-index:1; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; pointer-events:none; opacity:0; transition:opacity .35s; }
 .ly-video.ready { opacity:1; }
+.ly-canv-scrim, .lyc-pv-scrim { z-index:2; }
+.ly-video-cover { position:absolute; z-index:0; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+.ly-video-cover[hidden] { display:none; }
 .lyc-auto-video { grid-column:1/-1; order:1; flex-direction:row; gap:12px; align-items:center; }
 .lyc-auto-video .bgv-video { width:29%; margin:0; flex:none; }
 .bgv-video { background:radial-gradient(ellipse at 80% 130%,#142541 44%,#8bf3da 46%,#3b7889 48%,#382c66 57%,#0c0e1d 75%); }
@@ -5596,10 +5600,10 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .lyc-video-caption,.lyc-expand { position:absolute; z-index:4; bottom:6px; background:#06060ac9; color:#fff; border-radius:12px; font:600 11px system-ui; }
 .lyc-video-caption { left:8px; padding:5px 8px; max-width:55%; }
 .lyc-expand { right:8px; min-height:40px; padding:0 12px; border:1px solid #ffffff45; }
-.w-lyrics-ctrl:not(.lyc-viewing) .ly-studio-host { display:none; }
+.w-lyrics-ctrl:not(.lyc-viewing) .ly-stage-wrap { display:none; }
 .lyc-viewing .lyc-scroll { overflow:hidden; padding:0; }
 .lyc-viewing .lyc-scroll > :not(.lyc-pane),.lyc-viewing .lyc-pv-wrap > :not(.lyc-pv-screen),
-.lyc-viewing .lyc-pv-lines,.lyc-viewing .lyc-pv-tag,.lyc-viewing .w-title { display:none; }
+.lyc-viewing .lyc-pv-body,.lyc-viewing .lyc-pv-tag,.lyc-viewing .w-title { display:none; }
 .lyc-viewing .lyc-pv-wrap,.lyc-viewing .lyc-pv-screen { height:100%; width:100%; max-height:none; max-width:none; padding:0; margin:0; aspect-ratio:auto; }
 .lyc-viewing .ly-studio-host { padding:40px 14px 54px; box-sizing:border-box; }
 .lyc-viewing .pv-al-left .ly-list { text-align:left; }
@@ -5698,6 +5702,29 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .lyp-meta-inputs { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
 .lyp-text-inp { width:100%; height:36px; padding:0 10px; border-radius:10px; border:1px solid rgba(255,255,255,.14); background:#141417; color:#ffffff; font:600 12.5px Manrope,system-ui,sans-serif; outline:none; }
 .lyp-text-inp:focus { border-color:#a5ead7; }
+.lyc-pv-body { position:absolute; z-index:3; inset:0; display:flex; align-items:center; justify-content:center; gap:5%; padding:6% 6% 4%; box-sizing:border-box; }
+.lyc-pv-side { flex:0 0 32%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; }
+.lyc-pv-side-img { width:100%; max-width:92px; aspect-ratio:1/1; border-radius:9px; object-fit:cover; box-shadow:0 8px 22px rgba(0,0,0,.65); border:1px solid rgba(255,255,255,.16); }
+.lyc-pv-side-t { font-size:clamp(8px,2.5cqw,12px); font-weight:800; color:#fff; width:100%; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 4px #000; }
+.lyc-pv-side-a { font-size:clamp(7px,2cqw,10px); color:rgba(255,255,255,.72); width:100%; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 4px #000; }
+.lyc-pv-body .lyc-pv-lines { position:relative; inset:auto; flex:1; min-width:0; padding:0; }
+.lyc-pv-hdr, .lyc-pv-tag { z-index:4; }
+
+/* Split-view Song Cover Art beside Live Lyrics (Android fullscreen + PWA fullscreen viewer) */
+.ly-stage-wrap { position:relative; z-index:3; width:100%; height:100%; min-height:0; display:flex; align-items:stretch; }
+.ly-lyrics-col { position:relative; flex:1; min-width:0; min-height:0; height:100%; display:flex; flex-direction:column; }
+.ly-side-art { flex:0 0 clamp(170px, 34%, 310px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px 14px 20px 26px; box-sizing:border-box; min-width:0; }
+.ly-side-img { width:min(100%, 240px, 56vh); aspect-ratio:1/1; border-radius:18px; object-fit:cover; display:block; box-shadow:0 18px 48px rgba(0,0,0,.72); border:1px solid rgba(255,255,255,.16); }
+.ly-side-title { width:100%; max-width:250px; font-size:clamp(14px, 3.2vmin, 20px); font-weight:800; color:#ffffff; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 2px 10px rgba(0,0,0,.85); }
+.ly-side-artist { width:100%; max-width:250px; font-size:clamp(12px, 2.5vmin, 15px); font-weight:600; color:rgba(255,255,255,.72); text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-6px; text-shadow:0 2px 8px rgba(0,0,0,.85); }
+.w-lyrics-studio.ly-with-side-art .w-lyrics-inner { padding-left:14px; }
+@media (orientation: portrait) {
+  .ly-stage-wrap { flex-direction:column; }
+  .ly-side-art { flex:0 0 auto; flex-direction:row; justify-content:flex-start; padding:18px 20px 6px; gap:14px; }
+  .ly-side-img { width:68px; height:68px; border-radius:12px; }
+  .ly-side-title, .ly-side-artist { text-align:left; max-width:none; }
+}
+
 @container (height < 460px) {
   .lyp-preview-card { position:relative; }
 }
