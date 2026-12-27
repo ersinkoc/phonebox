@@ -233,6 +233,7 @@ AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<LightsMonitor>(builder.Services);
 AddMonitor<HueMonitor>(builder.Services);
+AddMonitor<OpenRgbMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<BambuCamera>();
@@ -1228,24 +1229,35 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
 });
 // Lights widget: each light's id, name and how it is set (never its address), and one change to one light, which the agent
 // checks against the asking widget. The test, which asks the address typed in Settings, and connecting a Hue bridge stay local.
-app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, HueMonitor hue, ConfigStore cfg) =>
+app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, ConfigStore cfg) =>
 {
     var c = cfg.Get(); // one read: the switch and the lights come from the same save
     var phone = req.Headers["X-PhoneBox-Device"].ToString();
-    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0 || hue.Paired, lights = lights.ForPhone(c, phone).Concat(hue.ForPhone(c, phone)) });
+    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0 || hue.Paired || c.Lights.OpenRgb.Enabled,
+        lights = lights.ForPhone(c, phone).Concat(hue.ForPhone(c, phone)).Concat(rgb.ForPhone(c, phone)), profiles = rgb.ProfilesForPhone(c, phone) });
 });
-app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, CancellationToken ct) =>
+// a change can wait for the bridge or OpenRGB: a phone blocked, or a browser unpaired or made view only meanwhile, sends no more
+Func<bool> LightsStillAllowed(HttpRequest req)
 {
     var device = req.Headers["X-PhoneBox-Device"].ToString();
-    // a change can wait for the bridge: a phone blocked, or a browser unpaired or made view only meanwhile, sends no more
     var (port, browser) = (req.HttpContext.Connection.LocalPort, BrowserPanel.Request.From(req));
-    bool StillAllowed() => port == Port || gate.PhoneAllowed(port, req.IsHttps, req.Method, req.Path, req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), device)
+    return () => port == Port || gate.PhoneAllowed(port, req.IsHttps, req.Method, req.Path, req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), device)
         || gate.BrowserAllowed(port, req.IsHttps, browser);
-    var refused = id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
-        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, StillAllowed)
-        : await lights.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct);
-    return refused is null ? Results.Json(new { ok = true }) : Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status);
+}
+IResult LightsAnswer(LightsMonitor.Refusal? refused) =>
+    refused is null ? Results.Json(new { ok = true }) : Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status);
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, CancellationToken ct) =>
+{
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    return LightsAnswer(id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
+        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        : id.StartsWith(OpenRgbMonitor.IdPrefix, StringComparison.Ordinal)
+        ? await rgb.Set(device, widget, id, on, brightness, temperature, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        : await lights.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct));
 });
+// one of the profiles saved in OpenRGB, by the id the agent gave it
+app.MapPost("/api/lights/profile/{id}", async (string id, string? widget, HttpRequest req, OpenRgbMonitor rgb, CancellationToken ct) =>
+    LightsAnswer(await rgb.LoadProfile(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, ValueRateGate.Shared, ct, LightsStillAllowed(req))));
 app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));
 app.MapGet("/api/lights/hue", (HueMonitor hue) => Results.Json(hue.Pairing()));
 app.MapPost("/api/lights/hue", async (string? host, HueMonitor hue, CancellationToken ct) => Results.Json(await hue.Pair(host, ct)));
