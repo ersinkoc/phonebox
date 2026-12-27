@@ -261,6 +261,23 @@ public sealed class JiraMonitorTests : IDisposable
         Assert.Equal(2, _jira.Calls.Count);
     }
 
+    [Fact]
+    public async Task AWaitJiraAsksForHoldsWhenJiraIsTurnedOffAndOn()
+    {
+        var (store, monitor, _) = Start(Json(scoped: false));
+        (_jira.Status, _jira.RetryAfter) = (HttpStatusCode.TooManyRequests, TimeSpan.FromMinutes(40));
+        await Tick(monitor);
+        Save(store, Json(enabled: false, scoped: false));
+        await Tick(monitor);
+        Save(store, Json(scoped: false) + " ");
+        _time.Now += TimeSpan.FromMinutes(39);
+        await Tick(monitor);
+        Assert.Single(_jira.Calls);
+        _time.Now += TimeSpan.FromMinutes(1);
+        await Tick(monitor);
+        Assert.Equal(2, _jira.Calls.Count);
+    }
+
     [Theory]
     [InlineData("<html>")]
     [InlineData("{}")]
