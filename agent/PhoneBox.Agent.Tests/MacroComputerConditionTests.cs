@@ -188,6 +188,30 @@ public sealed class MacroComputerConditionTests : IDisposable
     }
 
     [Fact]
+    public async Task ASlowCameraDoesNotHoldUpTheMicrophone()
+    {
+        var store = Store();
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair"}]}]}"""));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store) { ReadsBoth = false };
+        using var go = new ManualResetEventSlim();
+        var n = 0;
+        privacy.Probe = (_, camera) =>
+        {
+            if (!camera) return (["call " + Interlocked.Increment(ref n)], []);
+            go.Wait(TimeSpan.FromSeconds(30));
+            return ([], ["Zoom"]);
+        };
+        await privacy.StartAsync(default);
+        for (var i = 0; i < 2000 && privacy.Snapshot()?.MicApps is not ["call 2"]; i++) await Task.Delay(10);
+        Assert.Equal(["call 2"], privacy.Snapshot()!.MicApps); // read, and read again, while the camera's still runs
+        Assert.Null(privacy.Apps(camera: true, null));
+        go.Set();
+        for (var i = 0; i < 2000 && privacy.Apps(camera: true, null) is null; i++) await Task.Delay(10);
+        Assert.Equal(["Zoom"], privacy.Apps(camera: true, null));
+        await privacy.StopAsync(default);
+    }
+
+    [Fact]
     public async Task EachOfTheTwoAgesFromItsOwnReading()
     {
         var store = Store();
@@ -204,7 +228,7 @@ public sealed class MacroComputerConditionTests : IDisposable
             return ([], ["Zoom"]);
         };
         await privacy.StartAsync(default);
-        for (var i = 0; i < 1000 && privacy.Snapshot() is null; i++) await Task.Delay(2);
+        for (var i = 0; i < 1000 && privacy.Apps(camera: true, null) is null; i++) await Task.Delay(2);
         await privacy.StopAsync(default);
         Interlocked.Add(ref clock, 1);
         Assert.Null(privacy.Apps(camera: false, null));
@@ -310,6 +334,7 @@ public sealed class MacroComputerConditionTests : IDisposable
     [InlineData("""{"type":"app-dock","options":{"ids":["off"]}}""", false)] // a disabled action
     [InlineData("""{"type":"app-dock","options":{"ids":["song"]}}""", false)] // its target is a file, not a shortcut
     [InlineData("""{"type":"app-dock","options":{"ids":["held"]}}""", false)] // a pad can't hold a key for its long press
+    [InlineData("""{"type":"steam-library","options":{"games":["x"]}}""", false)] // nor can a game's tile
     [InlineData("""{"type":"button","options":{"id":"x"}}""", true)] // a key on a page can
     [InlineData("""{"type":"soundboard"}""", false)]
     [InlineData("""{"type":"audio-profiles"}""", true)] // the profile starts the action
