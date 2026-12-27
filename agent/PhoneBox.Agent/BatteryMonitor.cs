@@ -510,6 +510,19 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         return list;
     }
 
+    // ioreg may put a Bluetooth address in DeviceAddress or in the serial field. Match only
+    // complete addresses: partial strings and arbitrary serials are not Bluetooth identities.
+    private static string? MacAddress(string? value)
+    {
+        if (value is null || !Regex.IsMatch(value, @"\A[0-9A-Fa-f]{2}([:-]?)(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\z")) return null;
+        var hex = value.Replace(":", "").Replace("-", "").ToUpperInvariant();
+        return hex is "000000000000" or "FFFFFFFFFFFF" ? null : hex;
+    }
+
+    // An entry without an address or serial is only identifiable while it remains registered.
+    // Don't let a reused registry number after a restart inherit a saved gauge.
+    private static readonly string MacRegistrySession = Guid.NewGuid().ToString("N");
+
     // Properties within an ioreg entry can arrive in any order, including the serial after the level.
     internal static IEnumerable<DeviceBattery> MacHidBatteries(string io)
     {
@@ -518,8 +531,15 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
             var product = Regex.Match(entry, "\"Product\" = \"([^\"]+)\"").Groups[1].Value;
             if (product.Length == 0 || !int.TryParse(Regex.Match(entry, "\"BatteryPercent\" = (\\d+)").Groups[1].Value, out var level)) continue;
             var device = new DeviceBattery(product, level, KindOf(product), null);
-            var serial = Regex.Match(entry, "\"SerialNumber\" = \"([^\"]+)\"").Groups[1].Value;
-            yield return serial.Length > 0 ? device.IdentifiedBy("mac-hid", serial) : device;
+            var serial = Regex.Match(entry, "\"SerialNumber\" = \"([^\"]+)\"").Groups[1].Value.Trim();
+            var address = Regex.Match(entry, "\"DeviceAddress\" = \"([^\"]+)\"").Groups[1].Value;
+            if ((MacAddress(address) ?? MacAddress(serial)) is { } key)
+                device = device.IdentifiedBy("mac-bt", key);
+            else if (serial.Length > 0)
+                device = device.IdentifiedBy("mac-hid", serial);
+            else if (Regex.Match(entry, @"^[^\r\n]*, id (0x[0-9a-fA-F]+),") is { Success: true } registry)
+                device = device.IdentifiedBy("mac-registry", MacRegistrySession + ":" + registry.Groups[1].Value);
+            yield return device;
         }
     }
 
@@ -528,9 +548,6 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("SPBluetoothDataType", out var sections) || sections.ValueKind != JsonValueKind.Array) return;
 
-        // Keep ioreg's reading if the same accessory is also in system_profiler. Two Bluetooth
-        // accessories can have the same model name and different addresses.
-        var hidNames = list.Select(d => d.Name).ToHashSet();
         foreach (var section in sections.EnumerateArray())
         {
             if (section.ValueKind != JsonValueKind.Object ||
@@ -546,12 +563,14 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString()?.TrimEnd('%'), out var level) ? level : null;
 
                     var levels = new[] { Level("device_batteryLevelLeft"), Level("device_batteryLevelRight"), Level("device_batteryLevelMain") }.Where(x => x is not null).ToList();
-                    if (levels.Count == 0 || hidNames.Contains(prop.Name)) continue;
+                    if (levels.Count == 0) continue;
                     var kind = KindOf(prop.Name);
                     var reading = new DeviceBattery(prop.Name, levels.Min()!.Value, kind is "other" ? "headphones" : kind, null);
                     if (prop.Value.TryGetProperty("device_address", out var address) && address.ValueKind == JsonValueKind.String
-                        && address.GetString() is { Length: > 0 } key) reading = reading.IdentifiedBy("mac-bt", key);
-                    if (!list.Any(d => reading.Id != null ? d.Id == reading.Id : d.Name == reading.Name))
+                        && MacAddress(address.GetString()) is { } key) reading = reading.IdentifiedBy("mac-bt", key);
+                    // Prefer the HID reading for the same address. A name alone cannot disprove
+                    // a distinct address. Keep the old fallback for two anonymous reports.
+                    if (!list.Any(d => reading.Id != null ? d.Id == reading.Id : d.Id == null && d.Name == reading.Name))
                         list.Add(reading);
                 }
             }
