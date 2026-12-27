@@ -137,6 +137,16 @@ public sealed class HueTests
     }
 
     [Fact]
+    public void TwoSettingsFilesInOneFolderDoNotShareABridge()
+    {
+        var dir = Directory.CreateTempSubdirectory("phonebox-hue-").FullName;
+        string At(string file) => new HueMonitor(new ConfigStore(Path.Combine(dir, file)), NullLogger<HueMonitor>.Instance).GrantPath;
+        Assert.Equal(Path.Combine(dir, "hue-bridge.json"), At("config.json"));
+        Assert.Equal(3, new[] { At("config.json"), At("second.json"), At("hue-bridge.json") }.Distinct().Count());
+        Assert.DoesNotContain(At("hue-bridge.json"), new[] { Path.Combine(dir, "hue-bridge.json") });
+    }
+
+    [Fact]
     public async Task ForgettingTheBridgeDeletesTheKey()
     {
         var f = await new Fixture().Ready();
@@ -230,5 +240,15 @@ public sealed class HueTests
         var f = await new Fixture().Ready();
         f.Override = r => r.Method == HttpMethod.Put ? Json("""{"errors":[{"description":"no"}],"data":[]}""", HttpStatusCode.BadRequest) : null;
         Assert.Equal(LightsMonitor.NotTaken, await f.Set(Sofa, on: false));
+    }
+
+    [Fact]
+    public async Task AChangeTheBridgeOnlyMayHaveTakenIsNotCalledASuccessAndTheLightsAreReadAgain()
+    {
+        var f = await new Fixture().Ready();
+        f.Override = r => r.Method == HttpMethod.Put ? Json("""{"data":[{"rid":"x","rtype":"light"}],"errors":[{"description":"device is off, command may not have effect"}]}""", HttpStatusCode.MultiStatus) : null;
+        Assert.Equal(LightsMonitor.NotTaken, await f.Set(Shelf, brightness: 40));
+        Assert.StartsWith("GET", f.Calls[^1]);
+        Assert.Equal(LightsMonitor.Connected, f.Phone()[0].State);
     }
 }

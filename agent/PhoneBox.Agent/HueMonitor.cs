@@ -47,6 +47,13 @@ internal static class HueReport
         : c.Brightness is { } level ? $$$"""{"dimming":{"brightness":{{{level}}}}}"""
         : $$$"""{"color_temperature":{"mirek":{{{Math.Clamp((int)Math.Round(1_000_000.0 / c.Temperature!.Value), MinMired, MaxMired)}}}}}""";
 
+    /// <summary>Whether the bridge took a change: it can answer 207 with an error, for example for a lamp that is off.</summary>
+    internal static bool Taken(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return Get(doc.RootElement, "errors") is not { ValueKind: JsonValueKind.Array } errors || errors.GetArrayLength() == 0;
+    }
+
     /// <summary>The bridge's answer to a request for a key: the key, or the number of its error (<see cref="LinkButton"/>: not pressed).</summary>
     internal static (string? Key, int Error) Granted(string json)
     {
@@ -122,14 +129,17 @@ public sealed class HueMonitor : BackgroundService
 
     // ---------------------------------------------------------------- the key
 
-    /// <summary>hue-bridge.json next to the settings file (a settings file itself named so gets a sidecar), readable by this user only.</summary>
+    /// <summary>
+    /// hue-bridge.json next to config.json, readable by this user only. A settings file of another name has its own beside it,
+    /// so two agents with their settings in one folder do not share a bridge.
+    /// </summary>
     internal string GrantPath
     {
         get
         {
             var settings = Path.GetFullPath(_config.Path);
-            var path = Path.Combine(Path.GetDirectoryName(settings) ?? AppPaths.ConfigDir, "hue-bridge.json");
-            return string.Equals(path, settings, StringComparison.OrdinalIgnoreCase) ? settings + ".hue-bridge.json" : path;
+            return string.Equals(Path.GetFileName(settings), "config.json", StringComparison.OrdinalIgnoreCase)
+                ? Path.Combine(Path.GetDirectoryName(settings) ?? AppPaths.ConfigDir, "hue-bridge.json") : settings + ".hue-bridge.json";
         }
     }
 
@@ -317,9 +327,9 @@ public sealed class HueMonitor : BackgroundService
         {
             // Settings, or the bridge, may have changed while this waited
             if (!ReferenceEquals(Current(), link) || Controlled(_config.GetLive().Config, link, deviceId, widget, id) is null) return LightsMonitor.NotAllowed;
-            await Ask(link, HttpMethod.Put, "clip/v2/resource/light/" + light.Id, HueReport.Body(change), ct);
+            var taken = HueReport.Taken(await Ask(link, HttpMethod.Put, "clip/v2/resource/light/" + light.Id, HueReport.Body(change), ct));
             await Read(link, ct); // what the bridge made of it
-            return null;
+            return taken ? null : LightsMonitor.NotTaken;
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
