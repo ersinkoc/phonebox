@@ -1702,6 +1702,121 @@ public class BatteryTests
     }
 
     [Fact]
+    public void LogitechPollOrder_GivesTheInterruptedReceiverSlotTheNextTurn()
+    {
+        var state = new BatteryMonitor.LogitechInterfaceState();
+        state.Indices.AddRange([1, 2]);
+        var devices = new[] { LogitechMouse("G Pro X Superlight 2", 80), LogitechMouse("G Pro X Superlight 2", 40) };
+
+        List<DeviceBattery> Poll(int latency)
+        {
+            long elapsed = 0;
+            bool Exhausted() => elapsed >= BatteryMonitor.LogitechTotalBudgetMs;
+            return state.BatteryOrder.Read(state.Indices, Exhausted, index =>
+            {
+                var device = devices[index - 1];
+                byte[]? Ask(byte feature, byte function, byte[]? parameters)
+                {
+                    Assert.False(Exhausted());
+                    elapsed += latency;
+                    return Exhausted() ? null : device.Call(feature, function, parameters);
+                }
+                var reading = BatteryMonitor.QueryLogitechDevice(index, Ask, state);
+                return reading is null ? null : BatteryMonitor.IdentifyLogitech(reading, "receiver", index);
+            });
+        }
+
+        // Eight 200 ms replies fit once in three seconds. The next device times out mid-query.
+        var first = Assert.Single(Poll(200));
+        Assert.Equal(80, first.Level);
+        var second = Assert.Single(Poll(200));
+        Assert.Equal(40, second.Level);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal([first, second], Poll(10));
+    }
+
+    [Fact]
+    public void LogitechPollOrder_RestoresDiscoveryOrderAndHandlesRemovedSlots()
+    {
+        var order = new BatteryMonitor.LogitechPollOrder();
+        string[] slots = ["one", "two", "three"];
+        var asked = new List<string>();
+        string Read(string slot) { asked.Add(slot); return slot; }
+
+        Assert.Equal(["one"], order.Read(slots, () => asked.Count == 1, Read));
+        asked.Clear();
+        Assert.Empty(order.Read(slots, () => true, Read)); // discovery took the whole budget
+        Assert.Equal(slots, order.Read(slots, () => false, Read));
+        Assert.Equal(["two", "three", "one"], asked);
+
+        asked.Clear();
+        Assert.Equal(["two"], order.Read(slots, () => asked.Count == 1, Read));
+        Assert.Equal(["one"], order.Read(slots[..1], () => false, Read));
+        Assert.Empty(order.Read(Array.Empty<string>(), () => false, Read));
+    }
+
+    [Fact]
+    public void LogitechPollOrder_YieldsWhenEvenTheFirstQueryCannotFinish()
+    {
+        var order = new BatteryMonitor.LogitechPollOrder();
+        string[] slots = ["slow", "ready"];
+        List<string> Poll()
+        {
+            var expired = false;
+            return order.Read(slots, () => expired, slot =>
+            {
+                if (slot == "ready") return slot;
+                expired = true;
+                return null;
+            });
+        }
+
+        Assert.Empty(Poll());
+        Assert.Empty(Poll());
+        Assert.Equal(["ready"], Poll());
+    }
+
+    [Fact]
+    public void LogitechPollOrder_GivesOtherReceiversTimeWhenTheFirstUsesTheBudget()
+    {
+        var order = new BatteryMonitor.LogitechPollOrder();
+        string[] receivers = ["A", "B"];
+        List<string> Poll()
+        {
+            var expired = false;
+            return order.Read(receivers, () => expired, receiver =>
+            {
+                expired = true;
+                return receiver;
+            });
+        }
+
+        Assert.Equal(["A"], Poll());
+        Assert.Equal(["B"], Poll());
+    }
+
+    [Fact]
+    public void LogitechPollOrder_RetriesTheInterruptedSlotAfterDiscovery()
+    {
+        var state = new BatteryMonitor.LogitechInterfaceState();
+        state.Indices.AddRange([1, 2]);
+        List<string> Poll(int remaining) => state.BatteryOrder.Read(state.Indices, () => remaining <= 0, slot =>
+        {
+            remaining -= slot == 1 ? 2000 : 1800;
+            return remaining < 0 ? null : $"slot {slot}";
+        });
+
+        Assert.Equal(["slot 1"], Poll(3000));
+        Assert.Empty(Poll(1200)); // another receiver used the start of this scan
+        state.BeginSweep();
+        state.Found(1);
+        state.Found(2);
+        state.EndSweep(60_000);
+        Assert.Empty(Poll(1400)); // discovery took 1600 ms
+        Assert.Equal(["slot 2"], Poll(3000));
+    }
+
+    [Fact]
     public void LogitechSweep_KeepsTheSlotWhosePingTheBudgetCutShort()
     {
         byte[] indices = [1, 2, 3, 4];

@@ -85,6 +85,7 @@ public sealed partial class BatteryMonitor
         public bool SweepComplete { get; set; }
         /// <summary>The devices the sweep in progress found, in the passes it took so far.</summary>
         public List<byte> SweepFound { get; } = [];
+        public LogitechPollOrder BatteryOrder { get; } = new();
         private LogitechDeviceCache? _directDevice;
 
         // A receiver slot can change hands between any two polls, even during an unfinished
@@ -117,6 +118,7 @@ public sealed partial class BatteryMonitor
             SweptTo = 0;
             SweepComplete = true;
             _directDevice = null;
+            BatteryOrder.AfterDiscovery();
         }
     }
 
@@ -518,6 +520,47 @@ public sealed partial class BatteryMonitor
     internal static List<DeviceBattery> AddKept(List<DeviceBattery> current, IEnumerable<DeviceBattery> kept) =>
         [.. current, .. kept.Where(k => !current.Any(d => string.Equals(d.Name, k.Name, StringComparison.OrdinalIgnoreCase)))];
 
+    // Receiver slots and physical receivers share the same deadline. Resume a cut query
+    // from scratch, without keeping any part of the previous device's identity.
+    internal sealed class LogitechPollOrder
+    {
+        private int _next;
+        private bool _firstCut;
+
+        // Discovery can consume most of a scan. Keep the pending position but give it
+        // another chance with a full budget before yielding to the following slot.
+        public void AfterDiscovery() => _firstCut = false;
+
+        public List<TResult> Read<T, TResult>(IReadOnlyList<T> items, Func<bool> exhausted, Func<T, TResult?> query)
+            where TResult : class
+        {
+            if (_next >= items.Count) { _next = 0; _firstCut = false; }
+            var results = new TResult?[items.Count];
+            for (var offset = 0; offset < items.Count; offset++)
+            {
+                var position = (_next + offset) % items.Count;
+                if (exhausted())
+                {
+                    _next = position;
+                    break;
+                }
+                results[position] = query(items[position]);
+                // Discovery or a previous receiver may have used most of the time. Give a
+                // cut first item one retry, then yield so one very slow device cannot block all others.
+                if (exhausted())
+                {
+                    var retry = results[position] is null && (offset > 0 || !_firstCut);
+                    _firstCut = retry && offset == 0;
+                    _next = retry ? position : (position + 1) % items.Count;
+                    break;
+                }
+                _firstCut = false;
+            }
+            // Duplicate names are numbered in discovery order, independent of polling order.
+            return results.OfType<TResult>().ToList();
+        }
+    }
+
     /// <summary>What a ping of a device index came to: an answer, silence, or the scan budget cutting the wait short.</summary>
     internal enum LogitechPingOutcome { Answer, Silent, Cut }
 
@@ -539,7 +582,9 @@ public sealed partial class BatteryMonitor
     }
 
 #if WINDOWS
-    private static (List<DeviceBattery> Devices, string? Error) WindowsLogitech(Func<bool>? stillEnabled = null)
+    private readonly LogitechPollOrder _logitechOrder = new();
+
+    private (List<DeviceBattery> Devices, string? Error) WindowsLogitech(Func<bool>? stillEnabled = null)
     {
         var readings = new List<DeviceBattery>();
         var deadline = Environment.TickCount64 + LogitechTotalBudgetMs;
@@ -597,15 +642,14 @@ public sealed partial class BatteryMonitor
 
                 // One device exposes several collections (a short and a long one): it is asked once, on the
                 // collection its answers come in.
-                foreach (var group in collections.GroupBy(c => GetPhysicalDeviceId(c.Path, c.DevInst)))
-                {
-                    if (Environment.TickCount64 >= deadline) break;
-                    if (LogitechStopped(stillEnabled)) break;
-                    var collection = group.OrderBy(c => c.Caps.UsagePage == ConsumerUsagePage)
+                var devices = collections.GroupBy(c => GetPhysicalDeviceId(c.Path, c.DevInst))
+                    .Select(group => group.OrderBy(c => c.Caps.UsagePage == ConsumerUsagePage)
                         .ThenByDescending(c => c.Caps.OutputReportByteLength)
-                        .ThenBy(c => c.Caps.UsagePage != LogitechHidppUsagePage).First();
-                    if (ReadLogitechDevice(collection.Path, collection.Caps, deadline, stillEnabled) is { } found) readings.AddRange(found);
-                }
+                        .ThenBy(c => c.Caps.UsagePage != LogitechHidppUsagePage).First()).ToList();
+                var batches = _logitechOrder.Read(devices,
+                    () => Environment.TickCount64 >= deadline || LogitechStopped(stillEnabled),
+                    device => ReadLogitechDevice(device.Path, device.Caps, deadline, stillEnabled));
+                foreach (var batch in batches) readings.AddRange(batch);
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
 
@@ -637,7 +681,6 @@ public sealed partial class BatteryMonitor
         if (handle.IsInvalid) return null;
 
         var state = LogitechInterfaces.GetOrAdd(path, _ => new LogitechInterfaceState());
-        var found = new List<DeviceBattery>();
         var now = Environment.TickCount64;
 
         // The devices behind a receiver are looked for again now and then: another one may have been paired. A
@@ -668,17 +711,15 @@ public sealed partial class BatteryMonitor
             }
         }
 
-        foreach (var index in state.Indices)
+        bool Stopped() => Environment.TickCount64 >= deadline || LogitechStopped(stillEnabled);
+        var found = state.BatteryOrder.Read(state.Indices, Stopped, index =>
         {
-            if (Environment.TickCount64 >= deadline) break;
-            if (LogitechStopped(stillEnabled)) break;
-            // The setting is checked before every question, not only before the device: a setting that is turned off
-            // while the device is being asked stops it there, and no later question is asked.
-            if (QueryLogitechDevice(index, (feature, function, parameters) =>
-                    LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), state) is { } device)
-                found.Add(IdentifyLogitech(device, path, index));
-        }
-        return found;
+            // Check the setting before every question, including the metadata reads.
+            var device = QueryLogitechDevice(index, (feature, function, parameters) =>
+                Stopped() ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), state);
+            return device is null ? null : IdentifyLogitech(device, path, index);
+        });
+        return found.Count == 0 ? null : found;
     }
 
     /// <summary>The name of a device, as Windows knows it.</summary>
