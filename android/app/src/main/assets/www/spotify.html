@@ -203,6 +203,25 @@ footer:empty{display:none}
   #browse-card{gap:4px}
   .sheet-grid{overflow-y:auto;min-height:0}
 }
+
+/* Keep the wallpaper contrast palette in control when supplied by the host. */
+html:not([data-ink]) #lib-head .tabs {background:#ffffff10;border-radius:14px;gap:2px;padding:3px}
+html:not([data-ink]) #lib-head .pill {border-radius:11px;color:#c3ccc8;min-height:38px;padding-inline:8px}
+html:not([data-ink]) #lib-head .pill[aria-pressed=true] {background:#def9e8;color:#10291c}
+html:not([data-ink]) #lib-head .pill::after {display:none}
+html:not([data-ink]) .row.chosen,html:not([data-ink]) .song-btn.chosen {
+  background:rgba(30,215,96,.1);box-shadow:inset 3px 0 #41df85;border-radius:8px
+}
+html:not([data-ink]) .row.chosen .row-open {padding-inline-start:8px}
+html:not([data-ink]) .sub {font-size:12px;color:#bcc8c2}
+@media(max-width:540px) and (min-height:480px) {
+  #lib-head .pill,#lib-head .icon-btn,#lib-head select {min-height:44px}
+  #lib-head .icon-btn {width:44px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .row,.icon-btn,.song-btn,.pill {transition:none!important}
+  .icon-btn:active {transform:none}
+}
 </style>
 <script>
   window.addEventListener('message', event => {

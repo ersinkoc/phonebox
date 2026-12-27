@@ -1,12 +1,12 @@
 /* Pure neutral dark palette: remove ambient blue tint across all PWA pages */
-:root {--bg:#080808}
+:root {--bg:#090b0e}
 body::before,.album-tint {display:none !important}
-#pbLaunch {position:fixed;inset:0;z-index:2147483645;background:#0a0a0a;color:white;display:grid;place-content:center;justify-items:center;gap:18px;font:650 23px system-ui;letter-spacing:-.6px;transition:opacity .26s}
+#pbLaunch {position:fixed;inset:0;z-index:2147483645;background:#090b0e;color:white;display:grid;place-content:center;justify-items:center;gap:18px;font:650 23px system-ui;letter-spacing:-.6px;transition:opacity .26s}
 #pbLaunch img {width:100px;border-radius:24px;box-shadow:0 10px 60px #34e3cb29}
 #pbLaunch i {height:3px;width:112px;background:#263546;border-radius:4px;overflow:hidden}
 #pbLaunch i:before {content:"";display:block;width:54%;height:100%;background:#70efd9;animation:pbSweep 1.05s infinite alternate ease-in-out}
 @keyframes pbSweep {to{transform:translateX(90%)}}
-#pbPower,#pbMouse,#pbAndroid {position:fixed;top:max(8px,env(safe-area-inset-top));z-index:10;border:1px solid #ffffff47;border-radius:50%;width:40px;height:40px;background:rgba(14,14,14,.74);color:#fff;display:grid;place-items:center;touch-action:manipulation;cursor:pointer;transition:transform .12s,background .12s}
+#pbPower,#pbMouse,#pbAndroid {position:fixed;top:max(8px,env(safe-area-inset-top));z-index:10;border:1px solid #ffffff47;border-radius:50%;width:44px;height:44px;background:rgba(14,14,14,.74);color:#fff;display:grid;place-items:center;touch-action:manipulation;cursor:pointer;transition:transform .12s,background .12s}
 #pbPower:active,#pbMouse:active,#pbAndroid:active {transform:scale(.92);background:rgba(117,234,214,.28)}
 #pbPower:focus-visible,#pbMouse:focus-visible,#pbAndroid:focus-visible {outline:2px solid #75ead6;outline-offset:2px}
 #pbPower {right:max(8px,env(safe-area-inset-right))}
@@ -119,7 +119,7 @@ body:has(#pbPower) .battery-reminder {top:max(56px,calc(env(safe-area-inset-top)
 #pbPowerSheet button:disabled {opacity:.6}
 @media(prefers-reduced-motion:reduce){#pbLaunch i:before{animation:none}}
 /* Safari and installed Home Screen layout */
-#browserPair {background:radial-gradient(ellipse at 28% 0%,#183948,transparent 62%),#080e19;color:#f0f6ff;padding:max(24px,env(safe-area-inset-top)) 26px max(22px,env(safe-area-inset-bottom));overflow:auto;box-sizing:border-box;align-items:flex-start;touch-action:pan-y}
+#browserPair {background:#090b0e;color:#f0f6ff;padding:max(24px,env(safe-area-inset-top)) 26px max(22px,env(safe-area-inset-bottom));overflow:auto;box-sizing:border-box;align-items:flex-start;touch-action:pan-y}
 #browserPair .bp-card {margin:auto;font:16px/1.5 system-ui;text-align:left}
 #browserPair .bp-card img {border-radius:20px;box-shadow:0 12px 38px #06162580}
 #browserPair h1 {font:650 31px/1.12 system-ui;letter-spacing:-1.2px;margin:18px 0 12px}
@@ -131,12 +131,12 @@ body:has(#pbPower) .battery-reminder {top:max(56px,calc(env(safe-area-inset-top)
 #browserPair button {background:#83ecd6;color:#092720;min-height:52px;border-radius:14px;margin-top:15px}
 #browserPair .bp-status {color:#ffadad}
 @media(orientation:portrait) {
-  #pbPower,#pbMouse,#pbAndroid {top:max(8px,env(safe-area-inset-top));width:40px;height:40px;background:rgba(14,14,14,.62);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-color:rgba(255,255,255,.2)}
+  #pbPower,#pbMouse,#pbAndroid {top:max(8px,env(safe-area-inset-top));width:44px;height:44px;background:rgba(14,14,14,.62);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-color:rgba(255,255,255,.2)}
   #pbPower {right:max(8px,env(safe-area-inset-right))}
   #pbMouse {right:calc(max(8px,env(safe-area-inset-right)) + 46px)}
   #pbAndroid {right:calc(max(8px,env(safe-area-inset-right)) + 92px)}
-  #pager>.page {padding-top:max(56px,calc(env(safe-area-inset-top) + 52px));padding-bottom:max(70px,calc(env(safe-area-inset-bottom) + 66px));padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));gap:8px;height:100dvh}
-  .toast {bottom:calc(env(safe-area-inset-bottom) + 74px)}
+  #pager>.page {padding-top:max(56px,calc(env(safe-area-inset-top) + 52px));padding-bottom:max(78px,calc(env(safe-area-inset-bottom) + 74px));padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));gap:8px;height:100dvh}
+  .toast {bottom:calc(env(safe-area-inset-bottom) + 82px)}
   #pager>.page .w {border-radius:16px;overflow:hidden}
   #pager>.page .w-clock {padding:6px 12px}
   #pager>.page .w-clock .clock {font-size:min(16vw,64px);line-height:.94}
@@ -179,7 +179,7 @@ body:has(#pbPower) .battery-reminder {top:max(56px,calc(env(safe-area-inset-top)
   #dots.pagebar:not(.pb-vertical)::-webkit-scrollbar {display:none}
   #dots.pagebar:not(.pb-vertical) .dot,
   #dots.pagebar:not(.pb-vertical) .page-all,
-  #dots.pagebar:not(.pb-vertical) .page-pause {flex:0 0 auto;height:38px;min-height:38px}
+  #dots.pagebar:not(.pb-vertical) .page-pause {flex:0 0 auto;height:44px;min-height:44px}
   #dots.pagebar:not(.pb-vertical) .dot {padding:0 11px;gap:6px;border-radius:14px}
   #dots.pagebar:not(.pb-vertical) .dot.on {background:color-mix(in srgb,var(--accent,#2dd4bf) 26%,transparent);color:#fff}
   #pager .w-spotify-library .spl-tabs {overflow-x:auto;flex-wrap:nowrap;touch-action:pan-x;scrollbar-width:none}
@@ -187,4 +187,81 @@ body:has(#pbPower) .battery-reminder {top:max(56px,calc(env(safe-area-inset-top)
   #pager .w-spotify-library .spl-tabs button {flex-shrink:0}
   #pager .w-quotas .q-rings {gap:10px}
   body.lyrics-only #pbPower {opacity:.45}
+}
+
+/* Standalone panel: leave alternative palettes and custom widget fills intact. */
+body[data-theme="default"] {
+  --bg:#090b0e; --card-alpha:.063; --line:rgba(227,237,247,.115);
+  --muted:#adb7c2; --dim:#939fab; --text:#f5f7fa;
+}
+body[data-theme="default"] .w-title {color:var(--muted);font-weight:600;letter-spacing:.075em}
+body[data-theme="default"] .clock {font-weight:500;font-variant-numeric:tabular-nums}
+body[data-theme="default"] .clock .colon {color:var(--accent,#68e0cc)}
+body[data-theme="default"] .date {font-weight:500;color:#c6cfd8}
+body[data-theme="default"] .device-levels {color:var(--muted);gap:4px 14px}
+body[data-theme="default"] .deck-grid .key {
+  border-radius:14px;box-shadow:inset 0 1px #ffffff13,0 2px 3px #0002;
+}
+body[data-theme="default"] .key .k-label {font-weight:600}
+.shortcut-dashboard .shortcut-shelf-head h2 {letter-spacing:-.025em;font-weight:650}
+#pbPower,#pbMouse,#pbAndroid {
+  background:#181c21;border-color:#ffffff29;box-shadow:inset 0 1px #ffffff0c;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+#pbPower {color:#ffb7af}
+body[data-theme="default"] #dots.pagebar {
+  background:rgba(21,25,30,.96);border-color:var(--line);box-shadow:0 5px 16px #0004;
+}
+body[data-theme="default"] #dots.pagebar .dot:not(.on) {color:#b8c2ce}
+body[data-theme="default"] #dots.pagebar .dot.on {
+  background:#283f40;background:color-mix(in srgb,var(--accent,#2dd4bf) 18%,#161a20);
+  color:white;box-shadow:inset 0 0 0 1px #ffffff24;font-weight:650;
+}
+body[data-theme="default"] #dots.pagebar .dot.on .dot-ic {
+  color:color-mix(in srgb,var(--accent,#2dd4bf) 65%,white);
+}
+
+/* Pairing and remote controls use the same surfaces as desktop setup. */
+#browserPair .bp-card {width:100%;max-width:390px;box-sizing:border-box}
+#browserPair .bp-card img {box-shadow:none;border-radius:18px}
+#browserPair p,#browserPair label {color:#c6cfd8}
+#browserPair input {box-sizing:border-box;background:#171b21;border-color:#ffffff30;font-size:16px}
+#browserPair #bpCode {font-size:clamp(18px,5.6vw,23px);letter-spacing:.09em;color:#a2f3e4}
+#browserPair button {font-weight:650}
+#pbMouseSheet,#pbAndroidSheet,#pbPowerSheet {
+  background:#15191e;color:#f5f7fa;border:1px solid #ffffff24;border-radius:24px;
+  box-shadow:0 16px 44px #0006;
+}
+#pbMouseSheet h2,#pbAndroidSheet h2,#pbPowerSheet h2 {font-size:20px;letter-spacing:-.025em}
+#pbMouseSheet .close,#pbPowerSheet .close,#pbAndroidSheet .close {
+  width:44px;height:44px;min-height:44px;border-radius:50%;color:#edf2f7;background:#ffffff0d;padding:0;
+}
+#pbMouseSheet .pb-pad:not(.active):not(.holding) {background:#0d1116;color:#bac6d2;border-color:#ffffff26}
+#pbMouseSheet .pb-kbd-extra button,#pbPowerSheet button,#pbAndroidSheet .pb-android-pages button {min-height:44px}
+#pbAndroidSheet .pb-android-pages button[aria-current="true"],
+#pbPowerSheet .targets button[aria-pressed="true"],
+#pbMouseSheet .pb-mouse-btns button[aria-pressed="true"] {
+  background:#203c38;color:#acfae8;box-shadow:inset 0 0 0 1px #75ead687;
+}
+#pbPowerSheet .danger,#pbPowerSheet [data-command=off] {background:#52262e;color:#ffd7d4}
+#pbPowerSheet button:focus-visible,#pbAndroidSheet button:focus-visible,#pbMouseSheet button:focus-visible,
+#browserPair button:focus-visible,#dots.pagebar .dot:focus-visible,.deck-grid .key:focus-visible {
+  outline:2px solid currentColor;outline-offset:-3px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #pbPowerSheet button,#pbAndroidSheet button,#pbMouseSheet button,#browserPair button,
+  body[data-theme="default"] .deck-grid .key {transition:transform 150ms cubic-bezier(.2,.8,.2,1),background-color 150ms ease}
+  #pbPowerSheet button:enabled:active,#pbAndroidSheet button:enabled:active,#pbMouseSheet button:enabled:active,
+  #browserPair button:enabled:active,body[data-theme="default"] .deck-grid .key:active {transform:scale(.965);transition-duration:65ms}
+}
+@media (prefers-reduced-motion:reduce) {
+  #pbLaunch,#pbPower,#pbMouse,#pbAndroid,#pbMouseSheet .pb-pad,#dots.pagebar .dot,
+  #pbPowerSheet button,#pbMouseSheet button,#pbAndroidSheet button,.deck-grid .key {transition:none!important}
+  #pbPower:active,#pbMouse:active,#pbAndroid:active,.deck-grid .key:active {transform:none!important}
+}
+
+#pbMouseSheet .pb-kbd-input {font-size:16px}
+@media(min-height:540px) {
+  #pbMouseSheet .pb-kbd-clear,#pbMouseSheet .pb-kbd-bksp,#pbMouseSheet .pb-kbd-input,
+  #pbMouseSheet .pb-kbd-keys-toggle,#pbMouseSheet .pb-pc-toggle,#pbMouseSheet .pb-kbd-focus {height:44px}
 }

@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "fullscreen"],
-  "background_color": "#080d19",
-  "theme_color": "#080d19",
+  "background_color": "#090b0e",
+  "theme_color": "#090b0e",
   "icons": [
     { "src": "phonebox-touch-v192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "phonebox-touch-v512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
