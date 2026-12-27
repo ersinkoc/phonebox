@@ -131,6 +131,10 @@ W.exchange = {
     const useCbr = o.cbr === true;
     const useBcra = o.bcra === true;
     const useBanrep = o.banrep === true;
+    const listed = `${syms}`; // as an older version named its cache
+    // switching a central bank on shows its currency, also when nobody added it to the list (#2606)
+    for (const [on, currency] of [[useCbr, 'RUB'], [useBcra, 'ARS'], [useBanrep, 'COP']])
+      if (on && currency !== base && !syms.includes(currency)) syms.push(currency);
     let alive = true;
     const list = h('div', 'fx-list', h('div', 'empty', t('w.loading')));
     const subtitle = h('span', 'w-sub', '');
@@ -367,7 +371,7 @@ W.exchange = {
           } catch (error) {
             // Older versions cached rates in the widget's original base-currency format.
             // Convert that legacy history to USD-relative rates instead of treating it as a USD response.
-            const legacy = store.get(`nc:fx:${base}:${syms}`, null);
+            const legacy = store.get(`nc:fx:${base}:${listed}`, null);
             const legacyRates = legacy?.data?.rates;
             if (!legacyRates) throw error;
             if (base === 'USD') data = legacy.data;
