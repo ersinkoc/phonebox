@@ -143,10 +143,13 @@ W.trello = {
       // this widget's own option: the agent checks it again for the widget that asks
       const canOpen = !todo && (issues || o.open === true) && !!data.canOpen;
       // the list is drawn again each minute (today becomes overdue): keep where it was scrolled to and the focused card
-      const before = body.querySelector('.tb-list');
+      // (only on the same list: another account's can have an issue with the same key)
+      const last = body.querySelector('.tb-list'), from = data.list || '';
+      const before = last?.dataset.list === from ? last : null;
       const top = before?.scrollTop || 0;
       const focused = before?.contains(document.activeElement) ? document.activeElement.dataset.card : null;
       const list = h('div', 'tb-list', ...shown.map((c) => row(c, canOpen, open)));
+      list.dataset.list = from;
       body.replaceChildren(list);
       list.scrollTop = top;
       if (focused) [...list.children].find((r) => r.dataset.card === focused)?.focus({ preventScroll: true }); // not scrolled back to it

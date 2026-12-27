@@ -6537,14 +6537,14 @@ $('jiraTokenRemove').onclick = () => { markRemoving(cfg.jira); cfg.jira.token = 
 // Linear: the API key is write-only as well ("apiKeySet" instead)
 function renderLinear() {
   const saved = !!cfg.linear.apiKeySet && cfg.linear.apiKey !== '';
-  if (cfg.linear.apiKeySet && cfg.linear.apiKey === '') markRemoving(cfg.linear);
+  if (cfg.linear.apiKey === '') markRemoving(cfg.linear); // also from Apply JSON without "apiKeySet"
   $('linearKey').value = typeof cfg.linear.apiKey === 'string' ? cfg.linear.apiKey : '';
   $('linearKey').placeholder = saved ? '••••••••' : '';
   $('linearKeyRemove').hidden = !saved;
 }
 $('linearKey').oninput = () => {
   if ($('linearKey').value) cfg.linear.apiKey = $('linearKey').value;
-  else if (cfg.linear.apiKeySet && cfg.linear.removing) cfg.linear.apiKey = '';
+  else if (cfg.linear.removing) cfg.linear.apiKey = '';
   else delete cfg.linear.apiKey;
   changed();
 };

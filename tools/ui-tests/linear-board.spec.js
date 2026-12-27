@@ -15,7 +15,7 @@ async function show(page, cfg, answer) {
       const u = String(url && url.url || url);
       if (/\/(linear|jira)(\/open)?\?/.test(u)) {
         window.linearCalls.push((opts && opts.method || 'GET') + ' ' + u.slice(u.search(/\/(linear|jira)/)));
-        if (a) return Promise.resolve(new Response(JSON.stringify(a), { headers: { 'Content-Type': 'application/json' } }));
+        if (a) return Promise.resolve(new Response(JSON.stringify(window.nextAnswer || a), { headers: { 'Content-Type': 'application/json' } }));
       }
       return real(url, opts);
     }, set: (f) => { real = f; } });
@@ -53,6 +53,35 @@ for (const [name, enabled, errorKind, language, text] of [
     await expect(box.locator('.empty')).toContainText(text);
   });
 }
+
+test('the focus stays on an issue while the list is read again, but not on the same identifier of another account', async ({ page }) => {
+  await page.clock.install();
+  const answer = (list, summary) => ({ enabled: true, canOpen: true, list, snapshot: { connected: true, errorKind: null, updated: 1, issues: [{ key: 'ENG-1', summary, status: 'Todo', priority: null, due: null }] } });
+  const box = await show(page, config({ openIssue: true }), answer('first', 'Mine'));
+  const issue = box.locator('button.tb-row');
+  await expect(issue).toContainText('Mine');
+  await issue.focus();
+  const next = async (a) => { await page.evaluate((x) => { window.nextAnswer = x; }, a); await page.clock.runFor(65_000); };
+  await next(answer('first', 'Mine, renamed'));
+  await expect(issue).toContainText('renamed');
+  await expect(issue).toBeFocused();
+  await next(answer('second', 'Of another workspace'));
+  await expect(issue).toContainText('another workspace');
+  await expect(issue).not.toBeFocused();
+});
+
+test('an empty key from Apply JSON stays a removal without "apiKeySet" too', async ({ page }) => {
+  await page.goto('/settings/');
+  await page.waitForFunction(() => typeof cfg === 'object' && cfg && typeof renderLinear === 'function');
+  expect(await page.evaluate(() => {
+    const c = JSON.parse(JSON.stringify(cfg));
+    c.linear = { enabled: true, apiKey: '' };
+    document.getElementById('json').value = JSON.stringify(c);
+    document.getElementById('applyJson').click();
+    for (const v of ['typed', '']) { $('linearKey').value = v; $('linearKey').dispatchEvent(new Event('input')); }
+    return cfg.linear.apiKey;
+  })).toBe('');
+});
 
 test('the option to open issues shows for Jira and Linear only, and the key is write-only', async ({ page }) => {
   await page.goto('/settings/');
