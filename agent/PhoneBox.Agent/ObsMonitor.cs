@@ -26,7 +26,8 @@ public sealed partial class ObsMonitor(ConfigStore config, ILogger<ObsMonitor> l
     private readonly SemaphoreSlim _send = new(1, 1);
 
     public ObsSnapshot Snapshot() => _snap;
-    public bool Live => _snap.Connected && (_snap.Streaming || (_snap.Recording && !_snap.RecordPaused));
+    public bool Live => Recording || _snap is { Connected: true, Streaming: true };
+    public bool Recording => _snap is { Connected: true, Recording: true, RecordPaused: false };
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

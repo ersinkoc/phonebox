@@ -523,6 +523,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 if (Str(root, "kind") == "prewarm") continue;
                 var sessionId = Str(root, "sessionId");
                 var cwd = Str(root, "cwd") ?? "";
+                // the host daemon's session is not a chat (see IsWorkBuddyHostDaemon): dropped
+                // before the name is looked up, so the daemon's temp folder name never
+                // leaves as the row's name
+                if (IsWorkBuddyHostDaemon(cwd)) continue;
                 // the workspace's display name wins, then the chat's own title — the
                 // transcript's ai-title first (the word WorkBuddy wrote when it titled the
                 // chat), the sidebar snapshot second (it catches up on its own save cadence)
@@ -1266,6 +1270,16 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     // They are not the user's work, and each one that finished showed a "finished" toast on the phone (#275).
     internal static bool IsClaudeMemObserver(string cwd) =>
         (cwd.Replace('\\', '/').TrimEnd('/') + "/").Contains("/.claude-mem/observer-sessions/", StringComparison.OrdinalIgnoreCase);
+
+    // WorkBuddy 5.13's host registers a daemon session in ~/.workbuddy/sessions whose pid is the
+    // main WorkBuddy-app.exe process, whose session id is interactive-<pid>, and whose cwd is a
+    // temp folder under <temp>/workbuddy-host-cli/__workbuddy_cli_host__-<n>-<hash>. The process
+    // lives as long as the app does and its heartbeat stays fresh, and the session has no
+    // transcript, so its row read busy forever while the user ran nothing — it is not the
+    // user's work. Matching the daemon's own folder pair, not a suffix, keeps a real project
+    // that merely carries those words visible.
+    internal static bool IsWorkBuddyHostDaemon(string cwd) =>
+        cwd.Replace('\\', '/').TrimEnd('/').Contains("/workbuddy-host-cli/__workbuddy_cli_host__", StringComparison.OrdinalIgnoreCase);
 
     /// <param name="linuxAlive">For sessions running inside WSL (<paramref name="homeDir"/> is then the distro user's
     /// home on the \\wsl.localhost share): whether the Linux process with this PID and start time (the status file's
@@ -2032,15 +2046,33 @@ public static class WorkFeed
         // null rather than zeroes: a card of four zeros reads as "you did nothing today", which is not what a
         // switched-off feature means. The card is simply absent.
         if (!show) return null;
-        var day = WorkBuddyDaily.Read(homeDir);
+        // Both editions, each summed on its own: the sessions widget's edition filter (All / China / Global)
+        // answers about this card too, so a Global selection must not carry the CN edition's numbers. A
+        // single-edition machine reads only the folder it has; the other side is plain zero. One clock value
+        // is taken here and handed to both reads, so a frame landing across midnight cannot pair the CN
+        // edition's last day with the Global edition's new one.
+        var at = DateTime.Now;
+        var cnDay = WorkBuddyDaily.ReadFor(WorkBuddyEdition.Cn, homeDir, at);
+        var globalDay = WorkBuddyDaily.ReadFor(WorkBuddyEdition.Global, homeDir, at);
         // the frame's rows carry Claude, Codex and the rest too — only WorkBuddy's own chats
         // are what a WorkBuddy card counts. A chat running a command is working as much as one
         // writing a reply, and the phone already paints the two the same colour; "waiting" is
-        // the opposite — it is a chat stopped on a question, not one making progress
-        var live = 0;
+        // the opposite — it is a chat stopped on a question, not one making progress.
+        // A row's id prefix names its edition (workbuddy-ai: is Global, workbuddy: is CN), the
+        // same rule the edition filter itself uses.
+        var liveCn = 0;
+        var liveGlobal = 0;
         foreach (var row in rows)
-            if (row.Tool == "workbuddy" && row.Status is "busy" or "shell") live++;
-        return new WorkBuddyTodayCard(day.TasksDone, day.Files, day.Additions, day.Deletions, live, day.Capped);
+        {
+            if (row.Tool != "workbuddy" || row.Status is not ("busy" or "shell")) continue;
+            if (row.Id.StartsWith(WorkBuddyEdition.Global.IdPrefix, StringComparison.Ordinal)) liveGlobal++;
+            else liveCn++;
+        }
+        var cn = new WorkBuddyTodayNumbers(cnDay.TasksDone, cnDay.Files, cnDay.Additions, cnDay.Deletions, liveCn, cnDay.Capped);
+        var global = new WorkBuddyTodayNumbers(globalDay.TasksDone, globalDay.Files, globalDay.Additions, globalDay.Deletions, liveGlobal, globalDay.Capped);
+        return new WorkBuddyTodayCard(cnDay.TasksDone + globalDay.TasksDone, cnDay.Files + globalDay.Files,
+            cnDay.Additions + globalDay.Additions, cnDay.Deletions + globalDay.Deletions, liveCn + liveGlobal,
+            cnDay.Capped || globalDay.Capped, cn, global);
     }
 
     /// <summary>
@@ -2121,11 +2153,19 @@ public static class WorkFeed
     }
 }
 
+/// <summary>One edition's share of the today card: its own finished tasks, changed files and line totals,
+/// plus how many of its chats are working right now. <see cref="Capped"/> is per edition because each
+/// edition is read on its own: a CN count can be short while the Global one was fully read.</summary>
+public readonly record struct WorkBuddyTodayNumbers(int TasksDone, int Files, long Additions, long Deletions, int Live, bool Capped = false);
+
 /// <summary>
 /// The "today" card's numbers. <paramref name="Live"/> is counted from the rows in the same frame rather than from
 /// a second snapshot, so it always agrees with the list drawn beneath it; the other four come from files and are
-/// therefore cached (see <see cref="WorkBuddyDaily"/>).
+/// therefore cached (see <see cref="WorkBuddyDaily"/>). <paramref name="Cn"/> and <paramref name="Global"/> carry
+/// each edition's own share so the widget's edition filter can show the edition the user picked instead of the
+/// machine-wide total; both are null only for an older agent that did not send them.
 /// </summary>
 /// <param name="Live">WorkBuddy chats working right now (busy or running a command).</param>
 /// <param name="Capped">True when one read pass hit its file limit, so the counts carry a "+" until the next pass.</param>
-public readonly record struct WorkBuddyTodayCard(int TasksDone, int Files, long Additions, long Deletions, int Live, bool Capped = false);
+public readonly record struct WorkBuddyTodayCard(int TasksDone, int Files, long Additions, long Deletions, int Live,
+    bool Capped = false, WorkBuddyTodayNumbers? Cn = null, WorkBuddyTodayNumbers? Global = null);

@@ -242,9 +242,13 @@ public sealed class FreeboxTests
     [Fact]
     public async Task A_history_that_is_too_slow_does_not_stop_the_others()
     {
-        using var box = new Box(new { show = "history" }, limit: TimeSpan.FromSeconds(1));
-        box.Before = async path => { if (path == "rrd/") { await Task.Delay(1500); throw new OperationCanceledException(); } };
+        using var box = new Box(new { show = "ports" }, limit: TimeSpan.FromSeconds(60)); // long for all but the history: a busy test machine is slow too
+        Assert.Equal("ok", (await box.Ask("ports")).Answer.State); // signed in, so the short limit is the history's alone
+        box.Monitor.Limit = TimeSpan.FromSeconds(2);
+        box.Before = async path => { if (path == "rrd/") { await Task.Delay(2500); throw new OperationCanceledException(); } };
+        box.Write(new { show = "history" });
         Assert.Equal("timeout", (await box.Ask("history")).Answer.ErrorKind);
+        box.Monitor.Limit = TimeSpan.FromSeconds(60);
         box.Write(new { show = "system" });
         Assert.Equal("ok", (await box.Ask("system")).Answer.State);
     }

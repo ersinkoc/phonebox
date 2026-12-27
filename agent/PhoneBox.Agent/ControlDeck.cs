@@ -691,12 +691,12 @@ public sealed partial class ControlDeck : BackgroundService
                 if (!action.StartsWith("shortcut:", StringComparison.Ordinal)
                     && configuredActions.FirstOrDefault(a => a.Id == action) is { Enabled: false })
                     continue;
-                var result = await Action(action, "", null, ct);
+                var result = await Action(action, "", null, ct, press: false); // a step that did not run ends the profile
                 if (!result.Ok) return result;
             }
-            Invalidate(); return new(true);
+            return new(true);
         }
-        finally { _profiles.Release(); }
+        finally { Invalidate(); _profiles.Release(); } // read again also after a profile that ended half way
         static bool audioRole(string text, out int role)
         {
             var pieces = text.Split(':'); role = -1;
@@ -716,11 +716,11 @@ public sealed partial class ControlDeck : BackgroundService
         Invalidate();
     }
 
-    private async Task<DeckResult> Action(string id, string op, int? value, CancellationToken ct)
+    private async Task<DeckResult> Action(string id, string op, int? value, CancellationToken ct, bool press = true)
     {
         var c = _config.Get();
         if (id.StartsWith("shortcut:", StringComparison.Ordinal))
-            return await ShortcutAction(c, id[9..], op, ct);
+            return await ShortcutAction(c, id[9..], op, press, ct);
         var action = c.Controls.Actions.FirstOrDefault(a => a.Id == id);
         if (action is null) return new(false, "Choose a configured control in desktop settings");
         if (!action.Enabled && !(op == "stop" && action.Kind is "task" or "server" or "sound" or "radio"))
@@ -728,8 +728,8 @@ public sealed partial class ControlDeck : BackgroundService
         switch (action.Kind)
         {
             case "task": case "server": return _tasks.Start(action, op == "stop");
-            case "shortcut": case "macro": case "snippet": case "meeting": case "discord": case "project": case "app": case "focus":
-                return await ShortcutAction(c, action.Target, op, ct);
+            case var kind when RunsShortcut(kind):
+                return await ShortcutAction(c, action.Target, op, press, ct);
             case "keys": KeySender.SendKeys(action.Target); return new(true);
             case "text": KeySender.TypeText(action.Target); return new(true);
             case "sound":
@@ -795,9 +795,43 @@ public sealed partial class ControlDeck : BackgroundService
         }
         catch { return false; }
     }
-    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, s.Cmd switch
-    { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" }, ShortcutRunning(s) ? "Running" : null);
-    private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, CancellationToken ct)
+    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, ShortcutKind(s), ShortcutRunning(s) ? "Running" : null);
+    /// <summary>What kind of control a shortcut is to the pads, which show only their own kinds.</summary>
+    internal static string ShortcutKind(Shortcut s) => s.Cmd switch
+    { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" };
+
+    /// <summary>The kinds each pad shows, for the pads whose controls can run a shortcut (<c>groups</c> in controls.js).</summary>
+    private static readonly Dictionary<string, string[]> PadKinds = new()
+    {
+        ["app-dock"] = ["app", "shortcut"], ["macro-pad"] = ["macro"], ["project-launcher"] = ["project", "app"], ["snippets"] = ["snippet"],
+        ["focus-profile"] = ["focus", "macro"], ["meeting-controls"] = ["meeting"], ["discord-controls"] = ["discord"],
+        ["meeting-profile"] = ["meeting", "macro"], ["script-pad"] = ["shortcut"], ["audio-profiles"] = [],
+    };
+
+    /// <summary>
+    /// The shortcuts a pad's controls run: the ones it shows itself (chosen as shortcut:&lt;id&gt;), the targets of its enabled
+    /// actions, and what the profiles on it start. Without a choice a pad shows everything of its kinds.
+    /// </summary>
+    internal static IEnumerable<string> ShortcutsOn(AgentConfig cfg, WidgetConfig w)
+    {
+        if (!PadKinds.TryGetValue(w.Type, out var kinds)) return [];
+        var all = w.Type == "audio-profiles" || !w.HasChoice("ids");
+        var chosen = w.Strings("ids");
+        bool Shown(string id) => all || chosen.Contains(id);
+        var targets = cfg.Controls.Actions.Where(a => a.Enabled && RunsShortcut(a.Kind)).ToList();
+        var profiles = w.Type is "focus-profile" or "meeting-profile" or "audio-profiles" ? cfg.Controls.Profiles.Where(p => Shown(p.Id)) : [];
+        var started = profiles.SelectMany(p => p.Actions).ToHashSet(StringComparer.Ordinal);
+        return [
+            .. cfg.Shortcuts.Where(s => kinds.Contains(ShortcutKind(s)) && Shown("shortcut:" + s.Id)).Select(s => s.Id),
+            .. targets.Where(a => kinds.Contains(a.Kind) && Shown(a.Id) || started.Contains(a.Id)).Select(a => a.Target),
+            .. started.Where(id => id.StartsWith("shortcut:", StringComparison.Ordinal)).Select(id => id[9..]),
+        ];
+    }
+
+    /// <summary>The kinds of action whose target is a shortcut.</summary>
+    private static bool RunsShortcut(string kind) => kind is "shortcut" or "macro" or "snippet" or "meeting" or "discord" or "project" or "app" or "focus";
+
+    private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, bool press, CancellationToken ct)
     {
         var shortcut = config.Shortcuts.FirstOrDefault(s => s.Id == id);
         if (shortcut is null) return new(false, "Configured shortcut is missing");
@@ -806,7 +840,7 @@ public sealed partial class ControlDeck : BackgroundService
             var focused = await _native.PlatformAction("focus", shortcut.Cmd, null, 0, ct);
             return new(focused, focused ? null : "Windows could not focus the running application");
         }
-        var error = Shortcuts.Run(config, id, _log, _push, _master);
+        var error = Shortcuts.Run(config, id, _log, _push, _master, press: press);
         return new(error is null, error is null ? null : "Configured shortcut failed");
     }
 

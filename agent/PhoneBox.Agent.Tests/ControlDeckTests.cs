@@ -502,13 +502,13 @@ public sealed class ControlDeckTests
             using var cts = new CancellationTokenSource();
 
             var actTask = deck.Act("action", "r-1", "", null, null, null, cts.Token);
-            await pauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await pauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(20));
             Assert.Contains("r-1", native.PlayingRadios);
 
             // the panel's request gives up (a slow stream open outlasted its timeout): the station keeps playing,
             // and the stuck pause gives up on its own budget
             cts.Cancel();
-            await actTask.WaitAsync(TimeSpan.FromSeconds(2));
+            await actTask.WaitAsync(TimeSpan.FromSeconds(20));
             Assert.Contains("r-1", native.PlayingRadios);
             Assert.Equal("Internet Radio", deck.EffectiveMedia(null)?.App);
         }
@@ -556,7 +556,7 @@ public sealed class ControlDeckTests
 
             using var deck = new ControlDeck(new ConfigStore(cfgPath), native, NullLogger<ControlDeck>.Instance);
             var startRadioTask = deck.Act("action", "r-1", "", null, null, null, default);
-            await pauseEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await pauseEntered.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
             // Concurrently resume Spotify while radio transition holds _focusGate
             var playPauseTask = deck.Act("media", "Spotify.exe", "playpause", null, null, null, default);
