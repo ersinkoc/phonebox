@@ -36,6 +36,7 @@ headers or save settings of its own.
 The local port (`127.0.0.1:8765`) has no password because only programs on this computer can reach it, and only those
 of the account the agent runs as: every account on a computer shares `127.0.0.1`, so on Windows and Linux the agent
 looks up which account's program opened each connection and closes one from another account before reading any of it.
+It also closes one when the system can't say who opened it; loading the page again is then usually enough.
 Programs run as administrator (elevated) by the same Windows user, and root on Linux, are let through. A program in a
 WSL2 distro has no Windows process behind its connection; it is let through only when `%USERPROFILE%\.wslconfig` turns
 on mirrored networking (the one setup in which WSL reaches the local port), and then a program in another account's

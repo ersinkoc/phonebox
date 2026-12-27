@@ -91,6 +91,27 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     /// </summary>
     public void Recheck() => Interlocked.Exchange(ref _recheck, 1);
 
+    private readonly AdbTransports _transports = new();
+    private string[] _posing = [];
+
+    /// <summary>What adb says about its devices of one kind ("-d" USB, "-e" TCP). No answer in time says nothing.</summary>
+    private static async Task<AdbTransports.Kind> AskKind(string adb, string kind, CancellationToken ct)
+    {
+        if (SessionEnding) throw new OperationCanceledException("the session is ending");
+        var psi = new ProcessStartInfo(adb)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppPaths.NeutralCwd,
+        };
+        psi.ArgumentList.Add(kind);
+        psi.ArgumentList.Add("get-serialno");
+        try
+        {
+            var r = await ToolProcess.RunAsync(psi, TimeSpan.FromSeconds(8), ct);
+            return AdbTransports.Kind.Parse(r.ExitCode == 0, r.Output, r.Error);
+        }
+        catch (TimeoutException) { return default; }
+    }
+
     private void ForgetChecks()
     {
         _ruleSeenAt.Clear();
@@ -1262,7 +1283,8 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         }
 
         // only track-devices reports the changes that drop a rule; without it every round asks again (see RuleCheckInterval)
-        if (Interlocked.Exchange(ref _recheck, 0) == 1 || prelisted is null) ForgetChecks();
+        var cameOrWent = Interlocked.Exchange(ref _recheck, 0) == 1 || prelisted is null;
+        if (cameOrWent) ForgetChecks();
         (string Serial, string State)[] entries;
         if (prelisted is null)
         {
@@ -1280,6 +1302,17 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         else entries = prelisted;
         // every state (unauthorized phones for the page, the remembered phones' links), but only "device" is set up
         var devices = DevicesOf(entries);
+        // a phone on the cable that calls itself a network address is not used at all (see AdbTransports)
+        var real = await _transports.Filter(devices, cameOrWent, kind => AskKind(adb, kind, ct));
+        var posing = devices.Except(real, StringComparer.Ordinal).ToArray();
+        foreach (var d in posing.Except(_posing, StringComparer.Ordinal))
+            log.LogWarning("adb: {Serial} looks like a Wi-Fi connection, but adb does not confirm that it is one: it is left alone", d);
+        _posing = posing;
+        if (posing.Length > 0)
+        {
+            devices = real;
+            entries = [.. entries.Where(e => !posing.Contains(e.Serial, StringComparer.Ordinal))];
+        }
         if (_restarted) { _restarted = false; log.LogInformation("adb server answers again after the restart"); }
         _all = devices;
         foreach (var key in _stepRefused.Keys.Where(k => !devices.Any(d => k.StartsWith(d + ":", StringComparison.Ordinal))).ToList())

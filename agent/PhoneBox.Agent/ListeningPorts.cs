@@ -87,21 +87,32 @@ internal static class ListeningPorts
 
     /// <summary>
     /// Reads a <c>TCP_TABLE_CLASS</c> table of one address family (the listeners by default); the table can grow between
-    /// the size query and the read. Empty on any failure.
+    /// the size query and the read, so the buffer has room for that. Empty on any failure.
     /// </summary>
-    internal static byte[] ReadTcpTable(int family, int tableClass = TcpTableOwnerPidListener)
+    internal static byte[] ReadTcpTable(int family, int tableClass = TcpTableOwnerPidListener) =>
+        ReadTcpTable((nint table, ref int size) => GetExtendedTcpTable(table, ref size, false, family, tableClass, 0));
+
+    /// <summary>More than every port of many addresses at once; only a bound for what one read may allocate.</summary>
+    internal const int MaxTableBytes = 256 << 20;
+
+    internal delegate uint TableReader(nint table, ref int size);
+
+    internal static byte[] ReadTcpTable(TableReader read)
     {
-        var size = 0;
-        for (var attempt = 0; attempt < 4; attempt++)
+        for (var attempt = 0; attempt < 8; attempt++)
         {
-            var result = GetExtendedTcpTable(0, ref size, false, family, tableClass, 0);
-            if (result != ErrorInsufficientBuffer || size <= 0 || size > 16 << 20) return [];
-            var buffer = Marshal.AllocHGlobal(size);
+            var size = 0;
+            var result = read(0, ref size);
+            if (result != ErrorInsufficientBuffer || size is <= 0 or > MaxTableBytes) return [];
+            var room = size + size / 4 + (64 << 10);
+            size = room;
+            var buffer = Marshal.AllocHGlobal(room);
             try
             {
-                result = GetExtendedTcpTable(buffer, ref size, false, family, tableClass, 0);
+                result = read(buffer, ref size);
                 if (result == 0)
                 {
+                    size = Math.Clamp(size, 0, room); // the size used, or still the whole buffer's: the row count is in the table
                     var bytes = new byte[size];
                     Marshal.Copy(buffer, bytes, 0, size);
                     return bytes;
