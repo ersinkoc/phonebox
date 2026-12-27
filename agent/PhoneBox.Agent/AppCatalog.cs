@@ -118,9 +118,6 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         {
             if (WindowsCatalogAfterDiscovery(_apps, list, windowsDiscoveryFailed) is { } kept && !ReferenceEquals(kept, list))
                 return;
-        }
-        lock (_lock)
-        {
             _apps = list;
             _byId = found;
             _linuxIcons = icons;
