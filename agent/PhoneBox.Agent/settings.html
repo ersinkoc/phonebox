@@ -10139,7 +10139,7 @@ function renderLhmSetup() {
   if (Number.isInteger(port) && port >= 1 && port <= 65535) $('lhmSetup').textContent = t('s.lhm.setup', { port });
 }
 // tc() with {name} placeholders filled in after the lookup; a declaration so code above may call it too
-function tcv(s, vars) { return Object.entries(vars).reduce((r, [k, v]) => r.split(`{${k}}`).join(String(v)), tc(s)); }
+function tcv(s, vars) { return tc(s).replace(/\{([^{}]+)\}/g, (m, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m); } // one pass, as in i18n.js translate(): a value is never re-scanned for placeholders
 
 /** The catalog ships English names, descriptions and option labels; translate a copy so every render site
  *  keeps working unchanged. The English original stays in catalogRaw for the next language switch. */
