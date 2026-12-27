@@ -1282,22 +1282,46 @@ app.MapPost("/api/lyrics-studio", async (HttpRequest req, ConfigStore cfg, PushS
             }
         }
         if (patch.TextStyle is { } ts)
-            ls.TextStyle = ts.Trim().ToLowerInvariant() is "brat" or "focus" ? ts.Trim().ToLowerInvariant() : "classic";
+        {
+            var tsv = ts.Trim().ToLowerInvariant();
+            ls.TextStyle = tsv is "classic" or "focus" or "brat" or "karaoke" or "cinema" or "typewriter"
+                or "sing" or "neon" or "poster" or "flash" or "vinyl" or "thread"
+                ? tsv : "classic";
+        }
         if (patch.Bg is { } bg)
-            ls.Bg = bg.Trim().ToLowerInvariant() is "black" or "canvas" or "ambient" or "video" ? bg.Trim().ToLowerInvariant() : "wallpaper";
+        {
+            var bgv = bg.Trim().ToLowerInvariant();
+            ls.Bg = bgv is "wallpaper" or "black" or "canvas" or "ambient" or "video" or "mesh" or "gradient" or "spotlight"
+                ? bgv : "wallpaper";
+        }
+        static bool IsHex(string? c) => c is { Length: 7 } && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit);
+        if (IsHex(patch.BgColor1)) ls.BgColor1 = patch.BgColor1!.ToLowerInvariant();
+        if (IsHex(patch.BgColor2)) ls.BgColor2 = patch.BgColor2!.ToLowerInvariant();
+        if (patch.BgBlur is int bgBlur) ls.BgBlur = Math.Clamp(bgBlur, 0, 100);
         if (patch.Align is { } al)
-            ls.Align = al.Trim().ToLowerInvariant() == "left" ? "left" : "center";
+        {
+            var alv = al.Trim().ToLowerInvariant();
+            ls.Align = alv is "left" or "right" ? alv : "center";
+        }
         if (patch.ShowHeader.HasValue) ls.ShowHeader = patch.ShowHeader.Value;
         if (patch.ShowSideArt.HasValue) ls.ShowSideArt = patch.ShowSideArt.Value;
+        if (patch.ShowProgress.HasValue) ls.ShowProgress = patch.ShowProgress.Value;
         if (patch.CanvasLayout is { } cl)
             ls.CanvasLayout = cl.Trim().ToLowerInvariant() == "triptych" ? "triptych" : "drift";
         if (patch.Speed is { } sp)
             ls.Speed = sp.Trim().ToLowerInvariant() is "off" or "slow" or "fast" ? sp.Trim().ToLowerInvariant() : "medium";
-        if (patch.WaveStyle is "off" or "bars" or "dots" or "ripple") ls.WaveStyle = patch.WaveStyle;
+        if (patch.WaveStyle is "off" or "bars" or "dots" or "ripple" or "orbit" or "equalizer") ls.WaveStyle = patch.WaveStyle;
         if (patch.WaveSpeed is "slow" or "medium" or "fast") ls.WaveSpeed = patch.WaveSpeed;
         if (patch.WaveSize is int size) ls.WaveSize = Math.Clamp(size, 50, 150);
-        if (patch.WaveColor is { Length: 7 } color && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit))
-            ls.WaveColor = color.ToLowerInvariant();
+        if (IsHex(patch.WaveColor)) ls.WaveColor = patch.WaveColor!.ToLowerInvariant();
+        if (patch.Font is "sans" or "serif" or "mono" or "display" or "hand" or "rounded" or "condensed") ls.Font = patch.Font;
+        if (patch.Case is "normal" or "upper" or "lower") ls.Case = patch.Case;
+        if (patch.TextFx is "solid" or "gradient" or "outline" or "pill" or "shadow3d") ls.TextFx = patch.TextFx;
+        if (patch.Fx is "none" or "grain" or "vhs" or "aurora" or "sparkle" or "vignette" or "rain" or "prism" or "grid") ls.Fx = patch.Fx;
+        if (patch.Glow is int glow) ls.Glow = Math.Clamp(glow, 0, 100);
+        if (patch.Accent is { } accent)
+            ls.Accent = IsHex(accent) ? accent.ToLowerInvariant() : "";
+        if (patch.LineGap is "compact" or "normal" or "airy") ls.LineGap = patch.LineGap;
         if (patch.Dim.HasValue) ls.Dim = Math.Clamp(patch.Dim.Value, 0, 85);
         if (patch.FontScale.HasValue) ls.FontScale = Math.Clamp(patch.FontScale.Value, 75, 145);
         if (patch.OffsetMs.HasValue) ls.OffsetMs = Math.Clamp(patch.OffsetMs.Value, -3000, 3000);

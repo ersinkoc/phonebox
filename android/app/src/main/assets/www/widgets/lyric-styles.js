@@ -6,7 +6,7 @@
 // Copyright (c) 2026 VedSoni-dev. Rebuilt for this panel: plain DOM instead of React, container units instead of the
 // viewport's, colours as r, g, b triplets (so no colour-mix()) and system fonts only.
 
-export const LOOKS = ['thread', 'sing', 'poster', 'flash', 'neon', 'vinyl', 'scroll'];
+export const LOOKS = ['thread', 'sing', 'poster', 'flash', 'neon', 'vinyl', 'scroll', 'karaoke', 'cinema', 'typewriter'];
 
 /** A small seeded random, so a line's tilts and colours stay put whenever it is drawn. */
 function rnd(seed) {
@@ -82,6 +82,10 @@ export function createStage(look, env) {
     });
   };
 
+  const fmtTime = (ms) => {
+    const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
   const BUILD = {
     // ---- Thread: a conversation, one bubble a line, the words typing themselves in
     thread() {
@@ -288,6 +292,59 @@ export function createStage(look, env) {
         S.ol.style.transform = `translateY(${Math.round(S.root.clientHeight * 0.42 - y)}px)`;
       };
       return S.root;
+    },
+    // ---- Karaoke: big sing-along line with liquid accent sweep + next-line cue bar
+    karaoke() {
+      const prev = textLine(index - 1, -1), next = textLine(index + 1, 1);
+      const cur = h('p', 'ka-cur');
+      if (index < 0) cur.append(h('span', 'kw past', env.title() || 'Ready to sing'));
+      else if (lines[index]?.text) cur.append(words(groupsOf(index), 'kw'));
+      else cur.append(dots());
+      const cue = h('div', 'ka-next',
+        next ? h('span', 'ka-badge', 'NEXT') : '',
+        h('span', 'ka-ntxt', index < 0 ? env.artist() : (next ? next.text : '')));
+      return h('div', 'ka',
+        h('p', 'ka-prev', prev ? prev.text : ''),
+        cur,
+        cue);
+    },
+    // ---- Cinema: 2.39:1 widescreen letterbox bars + classic lower-third movie subtitles
+    cinema() {
+      const cur = index >= 0 ? lines[index] : null;
+      const next = textLine(index + 1, 1);
+      const sub = h('p', 'ci-sub');
+      if (index < 0) sub.append(h('span', 'ciw past', env.title() || ''));
+      else if (cur?.text) sub.append(words(groupsOf(index), 'ciw'));
+      else sub.append(dots());
+      const tc = index >= 0 && cur ? fmtTime(cur.ms) : '00:00';
+      const meta = [env.title(), env.artist()].filter(Boolean).join(' — ');
+      return h('div', 'ci',
+        h('div', 'ci-bar top', h('span', 'ci-meta', meta)),
+        h('div', 'ci-stage',
+          sub,
+          h('p', 'ci-next', index < 0 ? env.artist() : (next ? next.text : ''))),
+        h('div', 'ci-bar bot',
+          h('span', 'ci-reel', `SCENE ${String(Math.max(1, index + 1)).padStart(2, '0')}`),
+          h('span', 'ci-tc', tc)));
+    },
+    // ---- Typewriter: timestamped terminal log typing word-by-word with blinking cursor
+    typewriter() {
+      const history = [];
+      for (let i = Math.max(0, index - 3); i < index; i++) {
+        if (lines[i]?.text) history.push(h('p', 'ty-old',
+          h('span', 'ty-ts', `[${fmtTime(lines[i].ms)}]`),
+          h('span', '', lines[i].text)));
+      }
+      const cur = index >= 0 ? lines[index] : null;
+      const live = h('p', 'ty-cur',
+        h('span', 'ty-ts', `[${cur ? fmtTime(cur.ms) : '00:00'}]`),
+        h('span', 'ty-txt', ...(index < 0 ? [h('span', 'tyw past', env.title() || 'waiting for audio...')] : cur?.text ? [words(groupsOf(index), 'tyw')] : [dots()])),
+        h('span', 'ty-cursor'));
+      const next = textLine(index + 1, 1);
+      return h('div', 'ty',
+        ...history,
+        live,
+        next ? h('p', 'ty-next', h('span', 'ty-ts', `[${fmtTime(next.ms)}]`), h('span', '', next.text)) : '');
     },
   };
 

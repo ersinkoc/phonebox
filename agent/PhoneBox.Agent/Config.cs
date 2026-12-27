@@ -1075,27 +1075,50 @@ public sealed class LyricsStudioConfig
 {
     /// <summary>Legacy preset id (default | brat | wallpaper | canvas) kept synced with TextStyle + Bg.</summary>
     public string Mode { get; set; } = "default";
-    /// <summary>Text engine: classic | brat | focus</summary>
+    /// <summary>Text engine: classic | focus | brat | karaoke | cinema | typewriter | sing | neon | poster | flash | vinyl | thread</summary>
     public string TextStyle { get; set; } = "classic";
-    /// <summary>Background layer: wallpaper | black | canvas | ambient | video</summary>
+    /// <summary>Background layer: wallpaper | black | canvas | ambient | video | mesh | gradient | spotlight</summary>
     public string Bg { get; set; } = "wallpaper";
-    /// <summary>Text alignment: center | left</summary>
+    /// <summary>Primary backdrop colour (#rrggbb) for mesh / gradient / spotlight backgrounds.</summary>
+    public string BgColor1 { get; set; } = "#1f2a52";
+    /// <summary>Secondary backdrop colour (#rrggbb) for mesh / gradient / spotlight backgrounds.</summary>
+    public string BgColor2 { get; set; } = "#6a2c70";
+    /// <summary>Extra backdrop blur intensity 0-100.</summary>
+    public int BgBlur { get; set; }
+    /// <summary>Text alignment: center | left | right</summary>
     public string Align { get; set; } = "center";
     /// <summary>Show subtle floating track title/artist header on Android fullscreen lyrics.</summary>
     public bool ShowHeader { get; set; } = true;
     /// <summary>Show the song cover art beside the lyrics (split view, works in classic/basic and other modes).</summary>
     public bool ShowSideArt { get; set; } = false;
+    /// <summary>Show live song progress bar and timestamps along the stage bottom.</summary>
+    public bool ShowProgress { get; set; } = false;
     /// <summary>3-Photo Canvas layout: drift (floating cards) | triptych (3 side-by-side horizontal panels)</summary>
     public string CanvasLayout { get; set; } = "drift";
     /// <summary>Motion speed for animated backgrounds: off | slow | medium | fast</summary>
     public string Speed { get; set; } = "medium";
+    /// <summary>Instrumental wave style: off | bars | dots | ripple | orbit | equalizer</summary>
     public string WaveStyle { get; set; } = "bars";
     public string WaveColor { get; set; } = "#a5ead7";
     public string WaveSpeed { get; set; } = "medium";
     public int WaveSize { get; set; } = 100;
     public int Dim { get; set; } = 45;
     public int FontScale { get; set; } = 100;
+    /// <summary>Vertical rhythm / line spacing: compact | normal | airy</summary>
+    public string LineGap { get; set; } = "normal";
     public int OffsetMs { get; set; }
+    /// <summary>Lyric typeface: sans | serif | mono | display | hand | rounded | condensed</summary>
+    public string Font { get; set; } = "sans";
+    /// <summary>Letter case: normal | upper | lower</summary>
+    public string Case { get; set; } = "normal";
+    /// <summary>Text finish: solid | gradient | outline | pill | shadow3d</summary>
+    public string TextFx { get; set; } = "solid";
+    /// <summary>Highlight colour for the sung line (#rrggbb) or empty for default white.</summary>
+    public string Accent { get; set; } = "";
+    /// <summary>Text glow strength 0-100.</summary>
+    public int Glow { get; set; }
+    /// <summary>Screen effect: none | grain | vhs | aurora | sparkle | vignette | rain | prism | grid</summary>
+    public string Fx { get; set; } = "none";
     /// <summary>Up to 3 custom photo URLs or data URIs for the 3-photo canvas; empty strings auto-use the playing song's cover art.</summary>
     public List<string> Photos { get; set; } = ["", "", ""];
 }
@@ -1116,7 +1139,18 @@ public sealed record LyricsStudioPatch(
     string? WaveSpeed = null,
     int? WaveSize = null,
     bool? ShowSideArt = null,
-    string? CanvasLayout = null);
+    string? CanvasLayout = null,
+    string? Font = null,
+    string? Case = null,
+    string? Accent = null,
+    int? Glow = null,
+    string? Fx = null,
+    string? BgColor1 = null,
+    string? BgColor2 = null,
+    int? BgBlur = null,
+    bool? ShowProgress = null,
+    string? LineGap = null,
+    string? TextFx = null);
 
 public sealed class UpdateConfig
 {

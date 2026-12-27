@@ -341,7 +341,8 @@ function createStandardLyrics(box, ctx) {
     const plainToo = o.plain !== false;
     // Lyric style: the whole song as a list (as it always was), or one line at a time, or a stack of bubbles, with the sung
     // line's words landing one by one. Only timed lyrics with a position take a style; others stay a list or a page.
-    let look = LOOKS.includes(o.style) && stylesAllowed() ? o.style : 'list';
+    const allowStudioLook = () => !eInk && cfg?.display?.eInk !== true && !document.documentElement.classList.contains('safe-gfx');
+    let look = LOOKS.includes(o.style) && (o.allowStyle === true ? allowStudioLook() : stylesAllowed()) ? o.style : 'list';
     const noCover = () => ({ id: '', url: '', colours: null, state: 'none' }); // state: wait (looking for it), ok, none
     let cover = noCover();
     let stage = null, stageAt = -2, stageN = 0, stageFill = null, sizeW = 0, sizeH = 0, tickTimer = 0, haze = null;
@@ -391,7 +392,8 @@ function createStandardLyrics(box, ctx) {
         if (cover.state === 'wait') { list.replaceChildren(); say(t('w.lyrics.loading')); return; }
         paintColours(box, cover.colours);
         stage = createStage(look, {
-          h, lines, center: look !== 'thread' && look !== 'scroll',
+          h, lines,
+          center: o.align ? o.align === 'center' : (look !== 'thread' && look !== 'scroll' && look !== 'typewriter'),
           scriptOf: (i) => scriptOf(lines[i]?.text),
           wordsOf: (i) => { const l = lines[i], { ws, span } = timingOf(i); return ws.map((w) => ({ t: l.ms + w.at * span, text: w.text, glue: w.glue })); },
           colours: () => cover.colours || FALLBACK_COLOURS,
@@ -400,7 +402,7 @@ function createStandardLyrics(box, ctx) {
         });
         stage.setSeekable(canSeek());
         list.replaceChildren(stage.el);
-        if (look === 'scroll') {
+        if (look === 'scroll' && o.studioBg !== true) {
           // behind the words: the cover itself, dimmed and drifting slowly
           haze = h('div', 'haze', h('i'));
           if (cover.url) haze.firstChild.style.backgroundImage = `url("${cover.url}")`; else haze.firstChild.style.background = `linear-gradient(120deg, ${(cover.colours || FALLBACK_COLOURS).join(', ')})`;
@@ -626,7 +628,8 @@ function createStandardLyrics(box, ctx) {
       },
       update(kind) {
         // a setting that came after the widget was built (Reduced motion, the e-ink theme, Graphics: Safe) takes the look away: the list
-        if (look !== 'list' && !stylesAllowed()) { look = 'list'; resetCover(); paint(); return; }
+        const lookOk = o.allowStyle === true ? allowStudioLook() : stylesAllowed();
+        if (look !== 'list' && !lookOk) { look = 'list'; resetCover(); paint(); return; }
         const key = trackKey(media);
         // a lyrics folder was chosen or removed in Settings: this song is asked again
         if (files !== (cfg.lyrics?.files === true)) { files = !files; fetcher.reset(); if (key && key === track) { fetchFor(key); return; } }
