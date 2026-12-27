@@ -129,11 +129,19 @@ public sealed class SteelSeriesBatteryTests : IDisposable
 
     [Theory]
     [InlineData("""{"devices":5}""")]
+    [InlineData("{}")]
     [InlineData("[]")]
     [InlineData("""{"devices":[5,null,{"name":"x"},{"name":"x","connected":0,"genericDevicePropertiesStatus":["batteryLevels"]}]}""")]
     [InlineData("""{"devices":[{"name":"x&loadoutId=1","connected":1,"genericDevicePropertiesStatus":["batteryLevels"]}]}""")]
     [InlineData("""{"devices":[{"name":"x","connected":1,"genericDevicePropertiesStatus":"batteryLevels"}]}""")]
     public void OtherDevicesAreLeftOut(string json) => Assert.Empty(BatteryMonitor.ParseSteelSeriesDevices(JsonDocument.Parse(json).RootElement));
+
+    [Fact]
+    public void ABareListOfDevicesIsTakenAsWell()
+    {
+        var list = JsonDocument.Parse(Devices).RootElement.GetProperty("devices");
+        Assert.Equal("aerox_3_wireless", Assert.Single(BatteryMonitor.ParseSteelSeriesDevices(list)).Name);
+    }
 
     [Theory]
     [InlineData("Headset", "Something", "headphones")]

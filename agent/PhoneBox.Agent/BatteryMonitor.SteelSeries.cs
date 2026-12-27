@@ -86,7 +86,8 @@ public sealed partial class BatteryMonitor
     internal static List<SteelSeriesDevice> ParseSteelSeriesDevices(JsonElement root)
     {
         var found = new List<SteelSeriesDevice>();
-        if (Member(root, "devices") is not { ValueKind: JsonValueKind.Array } devices) return found;
+        // recorded as a list under "devices"; the bare list is taken as well
+        if ((Member(root, "devices") ?? root) is not { ValueKind: JsonValueKind.Array } devices) return found;
         foreach (var d in devices.EnumerateArray())
         {
             if (found.Count == SteelSeriesMaxDevices) break;
