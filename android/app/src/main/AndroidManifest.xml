@@ -84,6 +84,12 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="userLandscape">
+            <!-- Android 16 ignores an app's orientation on screens 600 dp and wider: a tablet held upright would show the panel in
+                 portrait although General › Display › Orientation says landscape. This keeps the owner's choice; Android drops it
+                 for apps that target API 37. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

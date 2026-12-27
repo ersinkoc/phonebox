@@ -258,7 +258,7 @@ saved one. When the port is taken and the agent can't start to show its settings
   `/TASKS=` or `/MERGETASKS=` leaves it as it is). The installer is not code-signed, and neither is the agent yet (see
   above), so SmartScreen may ask once: *More info › Run anyway*.
 - **From source** (for development): needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and `adb`. To build
-  the phone app it also needs **JDK 17** and **Android SDK Platform 35** (for example through Android Studio), with
+  the phone app it also needs **JDK 17** and **Android SDK Platform 36** (for example through Android Studio), with
   `JAVA_HOME` set and `ANDROID_HOME` or `android/local.properties` (`sdk.dir`) pointing at the SDK.
 
   ```powershell

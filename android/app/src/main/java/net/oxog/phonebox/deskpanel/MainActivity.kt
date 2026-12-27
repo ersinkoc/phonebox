@@ -40,6 +40,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.window.OnBackInvokedDispatcher
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -678,6 +679,7 @@ class MainActivity : Activity(), SensorEventListener {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleBackGesture()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         decideGraphics() // before the WebView is made: it is drawn in software from its first frame
         link = AgentLink(this) { standbyHandler.post { updateStandbyMode() } }
@@ -1269,6 +1271,17 @@ class MainActivity : Activity(), SensorEventListener {
     private fun displayRotation(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display?.rotation ?: Surface.ROTATION_0
         else @Suppress("DEPRECATION") windowManager.defaultDisplay.rotation
+
+    /**
+     * Android 16 no longer calls [onBackPressed] in an app that targets it: Back would leave the panel. It asks this
+     * callback instead. Android 13 to 15 ignore the callback unless the manifest opts in, and still call [onBackPressed].
+     */
+    private fun handleBackGesture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+            @Suppress("DEPRECATION") onBackPressed()
+        }
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {

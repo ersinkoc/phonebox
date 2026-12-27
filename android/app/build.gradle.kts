@@ -23,12 +23,12 @@ fun signingValue(name: String): String? =
 
 android {
     namespace = "net.oxog.phonebox.deskpanel"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 90
         versionName = "0.13.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
