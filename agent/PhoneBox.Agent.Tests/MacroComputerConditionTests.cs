@@ -103,6 +103,34 @@ public sealed class MacroComputerConditionTests : IDisposable
         Assert.False(Holds("mic"));
     }
 
+    [Fact]
+    public async Task WhatNobodyAskedForIsNotPassedOn()
+    {
+        var store = Store();
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair","options":{"source":"mic"}}]}]}"""));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store);
+        privacy.Probe = (_, _) => (["Teams"], ["Zoom"]); // Windows and macOS read both together
+        await privacy.StartAsync(default);
+        for (var i = 0; i < 200 && privacy.Snapshot() is null; i++) await Task.Delay(10);
+        Assert.Equal(["Teams"], privacy.Snapshot()!.MicApps);
+        Assert.Empty(privacy.Snapshot()!.CameraApps);
+        Assert.False(privacy.Snapshot()!.Camera);
+        await privacy.StopAsync(default);
+    }
+
+    [Fact]
+    public void AMacroThatThisSaveBreaksIsRefused()
+    {
+        var store = Store();
+        const string macro = """{"id":"m","label":"Night","cmd":"builtin:macro","steps":["keys:a","if:on:lamp","endif"]}""";
+        Assert.Null(store.Save($$"""{"shortcuts":[{{macro}},{"id":"lamp","label":"Lamp","cmd":"x","toggle":true}]}"""));
+        Assert.StartsWith("Shortcut 'Night': step 2: ", store.Save($$"""{"shortcuts":[{{macro}}]}"""));
+    }
+
+    [Fact]
+    public void AnIfWithoutItsEndifNamesTheStepItStartsAt() =>
+        Assert.StartsWith("Shortcut 'm': step 2: ", Store().Save("""{"shortcuts":[{"id":"m","label":"m","cmd":"builtin:macro","steps":["keys:a","if:mic","else","keys:b"]}]}"""));
+
     [Theory]
     [InlineData("if:app-in-front:", "needs a value")]
     [InlineData("if:time:25:00-26:00", "22:00-07:00")]
@@ -133,7 +161,14 @@ public sealed class MacroComputerConditionTests : IDisposable
         { """[{"id":"w","type":"button","options":{"id":"folder"}}]""", "[]", true },
         { """[{"id":"w","type":"button","options":{"id":"hold"}}]""", "[]", true },
         { """[{"id":"w","type":"button","options":{"id":"outer"}}]""", "[]", true }, // a macro that runs it
-        { """[{"id":"w","type":"macro-pad","options":{"items":["shortcut:m"]}}]""", "[]", true },
+        { """[{"id":"w","type":"macro-pad","options":{"ids":["shortcut:m"]}}]""", "[]", true },
+        { """[{"id":"w","type":"macro-pad"}]""", "[]", true }, // every macro
+        { """[{"id":"w","type":"macro-pad","options":{"ids":["other"]}}]""", "[]", false },
+        { """[{"id":"w","type":"steam-library","options":{"games":["m"]}}]""", "[]", true },
+        { """[{"id":"w","type":"steam-library"}]""", "[]", false },
+        { """[{"id":"w","type":"text","options":{"text":"m"}}]""", "[]", false }, // a text that happens to be its id
+        { """[{"id":"w","type":"stack","options":{"widgets":[{"type":"button","options":{"id":"m"}}]}}]""", "[]", true },
+        { """[{"id":"w","type":"stack","options":{"widgets":[{"type":"button","enabled":false,"options":{"id":"m"}}]}}]""", "[]", false },
         { """[]""", """[{"id":"r","when":"always","then":"shortcut","shortcut":"m","enabled":true}]""", true },
         { """[]""", """[{"id":"r","when":"always","then":"shortcut","shortcut":"m","enabled":false}]""", false },
     };
