@@ -82,7 +82,7 @@ test('a one-row battery tile shows a complete reading and scrolls to other devic
 
 test('a 2×2 gauge follows the selected device across sleep and reconnect', async ({ page }) => {
   const other = { ...mouse, kind: 'keyboard', level: 79 };
-  const options = { layout: 'single', device: 'mouse:' + mouse.name };
+  const options = { layout: 'single', device: { name: mouse.name, kind: mouse.kind } };
   const widget = await showBatteries(page, [other, { ...mouse, level: 100, charging: true }], 2, 2, options);
   const pct = widget.locator('.bt-pct');
   await expect(pct).toHaveText('100%');
@@ -111,6 +111,21 @@ test('a 2×2 gauge follows the selected device across sleep and reconnect', asyn
   await expect(pct).toHaveText('—');
 });
 
+test('a sleeping mouse never picks up the reading of another mouse of the same model', async ({ page }) => {
+  const device = { id: 'mouse-a', name: mouse.name, kind: mouse.kind };
+  const other = { ...mouse, id: 'mouse-b', level: 87 };
+  const widget = await showBatteries(page, [other, { ...mouse, id: device.id }], 2, 2, { layout: 'single', device });
+  const pct = widget.locator('.bt-pct');
+  await expect(pct).toHaveText('29%');
+  await page.evaluate(other => {
+    window.batteryDevices = [other];
+    const now = Date.now() + 21_000;
+    Date.now = () => now;
+  }, other);
+  await expect(pct).toHaveText('—');
+  await expect(widget.locator('.bt-name')).toHaveText(mouse.name);
+});
+
 test('the single phone gauge reads the panel battery even if the list hides it', async ({ page }) => {
   await page.addInitScript(() => {
     window.Android = { transport: () => 'usb', battery: () => JSON.stringify({ level: 63, plugged: true }) };
@@ -122,7 +137,7 @@ test('the single phone gauge reads the panel battery even if the list hides it',
 });
 
 test('a battery picture loads inside the gauge and a missing picture keeps the device icon', async ({ page }) => {
-  const options = { layout: 'single', device: 'mouse:' + mouse.name, picture: 'a'.repeat(64) };
+  const options = { layout: 'single', device: { name: mouse.name, kind: mouse.kind }, picture: 'a'.repeat(64) };
   await page.route('**/shortcuts/icon?output=true&id=' + options.picture, route => route.fulfill({
     contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"></svg>',
   }));
@@ -137,7 +152,7 @@ test('a battery picture loads inside the gauge and a missing picture keeps the d
   await expect(missing.locator('.bt-pct')).toHaveText('29%');
 });
 
-test('battery settings keep a sleeping device selected and store only the uploaded picture id', async ({ page }) => {
+async function batteryEditor(page) {
   await page.goto('/settings/#pages');
   await page.waitForFunction(() => typeof cfg === 'object' && cfg && widgetDef('batteries'));
   await page.evaluate(() => {
@@ -155,6 +170,40 @@ test('battery settings keep a sleeping device selected and store only the upload
   await expect(layouts).toHaveValue('list');
   await expect(devices).toHaveCount(0);
   await layouts.selectOption('single');
+  return { probe, devices };
+}
+
+test('Settings distinguishes identical models and restores the saved device after it disappears', async ({ page }) => {
+  const { devices } = await batteryEditor(page);
+  await page.evaluate(() => {
+    const original = window.fetch;
+    const mouse = { name: 'Desk mouse', kind: 'mouse' };
+    window.fetch = (url, init) => url === '/api/batteries' ? Promise.resolve(Response.json({ devices: [
+      { ...mouse, id: 'device-one', level: 21 }, { ...mouse, id: 'device-two', level: 88 },
+    ] })) : original(url, init);
+  });
+  await page.locator('#inspector').getByRole('button', { name: 'Refresh' }).click();
+  const choices = devices.locator('option').filter({ hasText: 'Desk mouse' });
+  await expect(choices).toHaveCount(2);
+  await expect(choices.first()).toContainText('21%');
+  await devices.selectOption('device-two');
+  const saved = await page.evaluate(() => {
+    const selected = curPage().widgets[selWidget].options.device;
+    seenBatteries.clear();
+    const original = window.fetch;
+    window.fetch = (url, init) => url === '/api/batteries' ? Promise.resolve(Response.json({ devices: [
+      { name: 'Desk mouse', kind: 'mouse', id: 'device-one', level: 21 },
+    ] })) : original(url, init);
+    renderInspector();
+    return selected;
+  });
+  expect(saved).toEqual({ name: 'Desk mouse', kind: 'mouse', id: 'device-two' });
+  await expect(devices).toHaveValue('device-two');
+  await expect(devices.locator('option:checked')).toContainText('Unavailable');
+});
+
+test('battery settings keep a sleeping device selected and store only the uploaded picture id', async ({ page }) => {
+  const { probe, devices } = await batteryEditor(page);
   await expect(devices.locator('option')).toContainText(['This phone', 'MX Master 3S']);
   await devices.selectOption({ label: 'MX Master 3S' });
   await page.evaluate(() => {
@@ -180,5 +229,5 @@ test('battery settings keep a sleeping device selected and store only the upload
     name: 'mouse.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
   });
   await expect(probe.locator('.output-device img')).toHaveAttribute('src', /^blob:/);
-  expect(await page.evaluate(() => curPage().widgets[selWidget].options)).toMatchObject({ layout: 'single', device: 'mouse:MX Master 3S', picture: 'a'.repeat(64) });
+  expect(await page.evaluate(() => curPage().widgets[selWidget].options)).toMatchObject({ layout: 'single', device: { kind: 'mouse', name: 'MX Master 3S' }, picture: 'a'.repeat(64) });
 });

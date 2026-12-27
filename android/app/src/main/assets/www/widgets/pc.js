@@ -427,15 +427,14 @@ function panelBattery() {
 const batteryColor = (level, low) => level <= low ? '#ef4444' : level <= low * 2 ? '#f59e0b' : '#22c55e';
 
 function batteryGauge(box, o, low) {
-  const id = typeof o.device === 'string' ? o.device : '';
-  if (!id) {
+  const selected = o.device;
+  const phone = selected === 'phone';
+  if (!phone && (!selected?.name || !selected.kind)) {
     box.append(h('div', 'empty', t('s.batteries.choose')));
     return { update() {} };
   }
-  const phone = id === 'phone';
-  const split = id.indexOf(':');
-  const name = phone ? tp('This phone') : id.slice(split + 1);
-  const kind = phone ? 'phone' : id.slice(0, split);
+  const name = phone ? tp('This phone') : selected.name;
+  const kind = phone ? 'phone' : selected.kind;
   const picture = h('div', 'bt-picture', emo(BAT_ICONS[kind] || '🔋'));
   const pct = h('b', 'bt-pct');
   const dial = h('div', 'g-dial', h('div', 'g-val', picture, pct));
@@ -469,7 +468,8 @@ function batteryGauge(box, o, low) {
     let devices;
     try { devices = (await api('/batteries')).devices; } catch (_) {}
     // A sleeping device must not show another device's charge or a stale reading.
-    const matches = devices?.filter(d => d.kind + ':' + d.name === id);
+    const matches = devices?.filter(d => selected.id ? d.id === selected.id
+      : !d.id && d.kind === kind && d.name === name);
     render(matches?.length === 1 ? matches[0] : null);
   });
   return { update: phone ? () => render(panelBattery()) : update };

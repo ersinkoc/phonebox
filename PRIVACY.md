@@ -819,8 +819,10 @@ Last updated: 2026-12-27 (PhoneBox 0.13.2).
   switches, each off by default): with a switch on, the agent asks that device — or its USB receiver, the device on
   its cable, or its 2.4 GHz dongle — for the battery level over USB on this computer. Nothing is sent over the
   network: no request leaves the computer, and what is carried away is what the widget shows, to paired phones as
-  every other panel value: the device's name and kind, its battery level and whether it is charging
-  (`/api/batteries`). A device that does not answer is asked again after a pause that grows from one to five minutes
+  every other panel value: the device's name and kind, its battery level, whether it is charging and, where
+  available, an opaque identifier to distinguish devices of the same model (`/api/batteries`). The agent hashes
+  the source identifier locally. The panel can also request a picture you assigned to a battery widget.
+  A device that does not answer is asked again after a pause that grows from one to five minutes
   (an AULA, AJAZZ or VGN mouse that is switched off), or not until it is plugged in again.
 - **Local services**: LibreHardwareMonitor's web server (`127.0.0.1`, port 8085 by default), MSI Afterburner's monitoring
   shared memory (read only, for the CPU temperature and power while LibreHardwareMonitor isn't running; PhoneBox has no

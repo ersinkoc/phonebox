@@ -192,6 +192,19 @@ public class BatteryTests
         => Assert.Equal(expected, BatteryMonitor.CoarseBluetoothAddress(info));
 
     [Fact]
+    public void GaugeIdentitySurvivesRenamingAndTheSwitchBetweenUpowerAndBluez()
+    {
+        var mouse = new DeviceBattery("MX Master", 50, "mouse", false);
+        var one = BatteryMonitor.IdentifyUpower(mouse, "mouse_0", "native-path: /org/bluez/hci0/dev_00_11_22_AA_BB_CC");
+        var two = BatteryMonitor.IdentifyUpower(mouse, "mouse_1", "serial: 00:11:22:AA:BB:DD");
+        var renamed = BatteryMonitor.IdentifyUpower(mouse with { Name = "Office", Level = 70 }, "mouse_2", "serial: 00:11:22:aa:bb:cc");
+        Assert.Matches("^[0-9a-f]{32}$", one.Id);
+        Assert.Equal(one.Id, renamed.Id);
+        Assert.NotEqual(one.Id, two.Id);
+        Assert.NotEqual(BatteryMonitor.IdentifyUpower(mouse, "a", "").Id, BatteryMonitor.IdentifyUpower(mouse, "b", "").Id);
+    }
+
+    [Fact]
     public void TwoMiceOfOneModelAreToldApartByTheirAddress()
     {
         var first = new DeviceBattery("MX Master 2S", 50, "mouse", false);
@@ -226,7 +239,7 @@ public class BatteryTests
             new(@"BTHLE\DEV_123456AABBDD\four", null, "Unknown connection mouse", 80),
         ]);
         Assert.Equal([new("Galaxy Buds4 Pro", 93, "headphones", null),
-            new("M720 Triathlon", 100, "mouse", null), new("Unknown connection mouse", 80, "mouse", null)], devices);
+            new("M720 Triathlon", 100, "mouse", null), new("Unknown connection mouse", 80, "mouse", null)], devices.Select(d => d with { Id = null }));
     }
 
     [Fact]
@@ -244,6 +257,12 @@ public class BatteryTests
             new(@"BTHENUM\service\branch&123456ABCDED_C00000000", false, "Bose headphones", 40),
         ]);
         Assert.Equal(["Bose headphones (CDEF)", "Bose headphones (CDEC)"], devices.Select(d => d.Name));
+        var alone = Assert.Single(BatteryMonitor.WindowsBluetoothBatteries([
+            new(@"BTHLE\DEV_123456abcdec\other", true, "Bose headphones", 62),
+        ]));
+        Assert.NotNull(alone.Id);
+        Assert.NotEqual(devices[0].Id, alone.Id);
+        Assert.Equal(devices[1].Id, alone.Id);
     }
 
     [Theory]
@@ -648,7 +667,8 @@ public class BatteryTests
         public List<(int ProductId, int Level, bool Charging)> Read(params (byte, byte, string)[] replies)
         {
             Sent.Clear();
-            return BatteryMonitor.QueryCorsairInterface(0x0A6B, State, CorsairReplies(Sent, replies), clock: () => Now);
+            return BatteryMonitor.QueryCorsairInterface(0x0A6B, State, CorsairReplies(Sent, replies), clock: () => Now)
+                .Select(d => (d.ProductId, d.Level, d.Charging)).ToList();
         }
 
         public int SentTo(byte target) => Sent.Count(s => s.Target == target);
@@ -876,7 +896,7 @@ public class BatteryTests
         var found = BatteryMonitor.QueryCorsairInterface(0x1B4C, new(),
             CorsairReplies(sent, (0x08, Level, "00000200E803"), (0x08, State, "000002000300")));
 
-        Assert.Equal([(0x1B4C, 100, true)], found);
+        Assert.Equal([(0x1B4C, 100, true, (byte)0x08)], found);
         Assert.All(sent, s => Assert.Equal(0x08, s.Target));
     }
 

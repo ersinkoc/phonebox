@@ -1,11 +1,21 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
 
 /// <param name="Kind">headphones, mouse, keyboard, controller, laptop or other (for the icon).</param>
-public sealed record DeviceBattery(string Name, int Level, string Kind, bool? Charging);
+public sealed record DeviceBattery(string Name, int Level, string Kind, bool? Charging)
+{
+    // Display names and their duplicate suffixes can change between scans. Keep raw device paths,
+    // addresses and serial numbers out of the panel response and saved widget settings.
+    public string? Id { get; init; }
+
+    internal DeviceBattery IdentifiedBy(string source, string key) =>
+        this with { Id = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source + ":" + key)))[..32] };
+}
 
 /// <summary>
 /// Battery levels of wireless devices: headphones, mice, keyboards, controllers (and a laptop's own battery on Linux).
@@ -304,14 +314,15 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
             .Select(group => group.OrderByDescending(d => d.Node.Connected == true)
                 .ThenByDescending(d => KindOf(d.Node.Name ?? "") != "other")
                 .ThenByDescending(d => !string.IsNullOrWhiteSpace(d.Node.Name)).First())
-            .Select(d => (Name: d.Node.Name ?? "Bluetooth device", Level: d.Node.Level!.Value, d.Address)).ToList();
+            .Select(d => (Name: d.Node.Name ?? "Bluetooth device", Level: d.Node.Level!.Value, d.Address, d.Node.Id)).ToList();
 
         return readings.Select(d =>
         {
             // The same model can be paired more than once. Show the address suffix in that case only.
             var duplicate = readings.Count(x => string.Equals(x.Name, d.Name, StringComparison.OrdinalIgnoreCase)) > 1;
             var name = duplicate && d.Address.Length > 0 ? $"{d.Name} ({d.Address[^4..]})" : d.Name;
-            return new DeviceBattery(name, d.Level, KindOf(d.Name), null);
+            return new DeviceBattery(name, d.Level, KindOf(d.Name), null)
+                .IdentifiedBy("bluetooth", (d.Address.Length > 0 ? d.Address : d.Id).ToUpperInvariant());
         }).ToList();
     }
 
@@ -374,12 +385,13 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
             var info = Sh.Run("upower", "-i", path) ?? "";
             if (LinuxDevice(path, info) is { } device)
             {
-                list.Add(device);
+                list.Add(IdentifyUpower(device, path, info));
                 if (UpowerBluetoothAddress(info) is { } own) exact.Add(own);
             }
             else if (CoarseBluetoothAddress(info) is { } address
                 && BluezBatteryLevel(Sh.Run("bluetoothctl", "info", address)) is { } level
-                && LinuxDevice(path, info, level) is { } bluetooth) coarse.Add((address, bluetooth));
+                && LinuxDevice(path, info, level) is { } bluetooth)
+                coarse.Add((address, IdentifyUpower(bluetooth, path, info)));
         }
         // UPower can list the same device a second time with a real percentage: that one is kept
         list.AddRange(WithoutExact(coarse, exact));
@@ -392,6 +404,15 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     /// </summary>
     internal static IEnumerable<DeviceBattery> WithoutExact(IEnumerable<(string Address, DeviceBattery Reading)> coarse, IReadOnlySet<string> exact)
         => coarse.Where(c => !exact.Contains(c.Address)).DistinctBy(c => c.Address).Select(c => c.Reading);
+
+    // BlueZ and UPower can take turns reporting the same mouse. Prefer its address over
+    // a changing UPower object path, then a serial number or the source's own device path.
+    internal static DeviceBattery IdentifyUpower(DeviceBattery reading, string path, string info)
+    {
+        if (UpowerBluetoothAddress(info) is { } address) return reading.IdentifiedBy("bluez", address);
+        var serial = UpowerField(info, "serial");
+        return reading.IdentifiedBy("upower", string.IsNullOrWhiteSpace(serial) ? path : serial);
+    }
 
     /// <summary>The Bluetooth address in `upower -i`, from the path or the serial number; null for a device without one.</summary>
     internal static string? UpowerBluetoothAddress(string info)
@@ -474,15 +495,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         var list = new List<DeviceBattery>();
         // Magic Mouse / Keyboard / Trackpad and other HID devices that report BatteryPercent
         var io = Sh.Run("ioreg", "-r", "-l", "-k", "BatteryPercent") ?? "";
-        string? product = null;
-        foreach (var raw in io.Split('\n'))
-        {
-            var line = raw.Trim();
-            var p = System.Text.RegularExpressions.Regex.Match(line, "\"Product\" = \"(.+)\"");
-            if (p.Success) product = p.Groups[1].Value;
-            var b = System.Text.RegularExpressions.Regex.Match(line, "\"BatteryPercent\" = (\\d+)");
-            if (b.Success && product is not null) { list.Add(new DeviceBattery(product, int.Parse(b.Groups[1].Value), KindOf(product), null)); product = null; }
-        }
+        list.AddRange(MacHidBatteries(io));
         // AirPods and other headphones: system_profiler lists their battery levels
         try
         {
@@ -497,11 +510,27 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         return list;
     }
 
+    // Properties within an ioreg entry can arrive in any order, including the serial after the level.
+    internal static IEnumerable<DeviceBattery> MacHidBatteries(string io)
+    {
+        foreach (var entry in io.Split("+-o", StringSplitOptions.RemoveEmptyEntries))
+        {
+            var product = Regex.Match(entry, "\"Product\" = \"([^\"]+)\"").Groups[1].Value;
+            if (product.Length == 0 || !int.TryParse(Regex.Match(entry, "\"BatteryPercent\" = (\\d+)").Groups[1].Value, out var level)) continue;
+            var device = new DeviceBattery(product, level, KindOf(product), null);
+            var serial = Regex.Match(entry, "\"SerialNumber\" = \"([^\"]+)\"").Groups[1].Value;
+            yield return serial.Length > 0 ? device.IdentifiedBy("mac-hid", serial) : device;
+        }
+    }
+
     internal static void AddMacBluetoothBatteries(JsonElement root, List<DeviceBattery> list)
     {
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("SPBluetoothDataType", out var sections) || sections.ValueKind != JsonValueKind.Array) return;
 
+        // Keep ioreg's reading if the same accessory is also in system_profiler. Two Bluetooth
+        // accessories can have the same model name and different addresses.
+        var hidNames = list.Select(d => d.Name).ToHashSet();
         foreach (var section in sections.EnumerateArray())
         {
             if (section.ValueKind != JsonValueKind.Object ||
@@ -517,9 +546,13 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString()?.TrimEnd('%'), out var level) ? level : null;
 
                     var levels = new[] { Level("device_batteryLevelLeft"), Level("device_batteryLevelRight"), Level("device_batteryLevelMain") }.Where(x => x is not null).ToList();
-                    if (levels.Count == 0 || list.Any(d => d.Name == prop.Name)) continue;
+                    if (levels.Count == 0 || hidNames.Contains(prop.Name)) continue;
                     var kind = KindOf(prop.Name);
-                    list.Add(new DeviceBattery(prop.Name, levels.Min()!.Value, kind is "other" ? "headphones" : kind, null));
+                    var reading = new DeviceBattery(prop.Name, levels.Min()!.Value, kind is "other" ? "headphones" : kind, null);
+                    if (prop.Value.TryGetProperty("device_address", out var address) && address.ValueKind == JsonValueKind.String
+                        && address.GetString() is { Length: > 0 } key) reading = reading.IdentifiedBy("mac-bt", key);
+                    if (!list.Any(d => reading.Id != null ? d.Id == reading.Id : d.Name == reading.Name))
+                        list.Add(reading);
                 }
             }
         }

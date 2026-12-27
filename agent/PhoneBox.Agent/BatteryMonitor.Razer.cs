@@ -402,7 +402,7 @@ public sealed partial class BatteryMonitor
                         if (dev is not null)
                         {
                             handledDevices.Add(physicalId);
-                            readings.Add(dev);
+                            readings.Add(dev.IdentifiedBy("razer", path));
                         }
                     }
                     catch (Exception ex) { lastError ??= ex.Message; }

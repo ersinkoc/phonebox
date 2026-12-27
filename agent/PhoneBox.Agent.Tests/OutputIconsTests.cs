@@ -47,7 +47,7 @@ public sealed class OutputIconsTests : IDisposable
         Assert.Null(_icons.Save("image/svg+xml", Svg, out var id, battery: true));
         var widget = new WidgetConfig { Type = "batteries", W = 2, H = 2 };
         widget.Set("layout", "single");
-        widget.Set("device", "mouse:Desk mouse");
+        widget.Set("device", new { id = "opaque-id", kind = "mouse", name = "Desk mouse" });
         widget.Set("picture", id);
         var config = new AgentConfig { Pages = [new() { Widgets = [widget] }] };
         var store = new ConfigStore(Path.Combine(_dir, "config.json"));
@@ -56,7 +56,7 @@ public sealed class OutputIconsTests : IDisposable
         Assert.Equal(Svg, _icons.Read(id, saved)?.Bytes);
         var panel = JsonSerializer.SerializeToElement(saved.ToPublic(), ConfigStore.WriteOpts);
         var options = panel.GetProperty("pages")[0].GetProperty("widgets")[0].GetProperty("options");
-        Assert.Equal("mouse:Desk mouse", options.GetProperty("device").GetString());
+        Assert.Equal("opaque-id", options.GetProperty("device").GetProperty("id").GetString());
         Assert.Equal(id, options.GetProperty("picture").GetString());
 
         // A previous release only knows about audio outputs and sees no live files here.

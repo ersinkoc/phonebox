@@ -662,7 +662,7 @@ public sealed partial class BatteryMonitor
             var cache = state.Devices.TryGetValue(index, out var known) ? known : state.Devices[index] = new LogitechDeviceCache();
             if (QueryLogitechDevice(index, (feature, function, parameters) =>
                     LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), cache) is { } device)
-                found.Add(device);
+                found.Add(device.IdentifiedBy("logitech", $"{path}:{index}"));
         }
         return found;
     }
