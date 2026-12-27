@@ -2050,8 +2050,8 @@ The steps between `repeat:` and `endrepeat` run that many times, from 1 to 50. A
 `repeat:` inside an `if:`, but not one `repeat:` inside another, also not through a macro that a `shortcut:` step runs.
 
 - **Time:** a macro with a `repeat:` may run for 30 seconds, with its waits and the macros it calls; then it is stopped.
-- **Once at a time:** pressing its key again while it runs does nothing. A rule or battery care that needs it meanwhile
-  tries again.
+- **Once at a time:** pressing its key again while it runs does nothing. Battery care tries again when
+  it needs it meanwhile, and so does a rule that has to switch it back off. A rule that would start it does not.
 - **Not in a `repeat:`:** keys and shortcuts that switch power, lock the computer or put it to sleep: the built-in ones,
   battery care's two shortcuts, Win + L, and commands such as `shutdown` or `systemctl suspend`. PhoneBox can't look into
   a script of your own, so don't repeat one that does this.
