@@ -16,6 +16,7 @@
 <link rel="apple-touch-icon-precomposed" href="phonebox-touch-v3.png">
 <link rel="icon" type="image/png" sizes="512x512" href="phonebox-touch-v512.png">
 <link rel="icon" type="image/png" sizes="192x192" href="phonebox-touch-v192.png">
+<style>html,body{background:#000000;color:#f4f4f5;margin:0;padding:0}</style>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="widgets/numpad/widget.css">
 <link rel="stylesheet" href="controls.css">
@@ -210,7 +211,19 @@ if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && w
       // (a media session that ended while its cover loaded answers 404), and it would stay here for good (#200)
       var tag = String(t.tagName || '').toUpperCase();
       if (/\/locale-[\w-]+\.js/.test(t.src || '')) window.__pbTextsFailed = true; // incomplete: not kept for the next start
-      if (tag === 'SCRIPT' || tag === 'LINK') window.__pbFail('LOAD FAIL ' + (t.src || t.href));
+      if (tag === 'SCRIPT' || tag === 'LINK') {
+        window.__pbFail('LOAD FAIL ' + (t.src || t.href));
+        // If the PC agent restarted mid-load in the PWA, retry automatically instead of staying broken.
+        if (location.pathname.indexOf('/panel/') === 0 && !window.__pbRetryScheduled) {
+          var tries = 0;
+          try { tries = Number(sessionStorage.getItem('pb-load-retry') || '0'); } catch (_) {}
+          if (tries < 3) {
+            window.__pbRetryScheduled = true;
+            try { sessionStorage.setItem('pb-load-retry', String(tries + 1)); } catch (_) {}
+            setTimeout(function () { if (!window.__pbUp) location.reload(); }, 2500);
+          }
+        }
+      }
       return;
     }
     if (e && e.message) window.__pbFail('ERR ' + e.message + (e.filename ? '  ' + String(e.filename).split('/').pop() + ':' + e.lineno : ''));
@@ -229,7 +242,10 @@ if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && w
   // message is stale, so take it back instead of leaving a working panel reporting a failure for the rest of the session.
   var bootStart = Date.now(), bootLast = bootStart, bootSeen = 0, triedRecovery = false;
   function bootCheck() {
-    if (window.__pbUp || window.__pbTooOld) return;
+    if (window.__pbUp || window.__pbTooOld) {
+      try { sessionStorage.removeItem('pb-load-retry'); } catch (_) {}
+      return;
+    }
     var now = Date.now();
     if (!document.hidden) bootSeen += now - bootLast; // time with the page hidden does not count against the cap
     bootLast = now;
