@@ -961,7 +961,8 @@ words typing themselves in), **Sing** (one big line, each word filling with ligh
 row filling the width), **Flash** (one word at a time), **Neon** (glowing tubes), **Vinyl** (a record turning, the words beside it)
 and **Scroll** (the whole song gliding, the sung line in focus, the cover softly behind it). The cover's colours tint the
 look, the words light one after the other (LRCLIB times lines, not words, so the time of each word is an estimate from its
-length), and any script works, including right-to-left lines. The looks use system fonts and move a lot, so they need the
+length; your own `.lrc` file can carry the real times, as in `[00:12.00]<00:12.00>One <00:12.40>more <00:12.90>time`, and a line
+whose word times don't fit it is estimated), and any script works, including right-to-left lines. The looks use system fonts and move a lot, so they need the
 phone's graphics chip: with **Reduced motion**, the **e-ink** theme, **Graphics: Safe**, or a phone with no hardware
 acceleration, the widget shows the list instead, whatever the option says. LRCLIB stays credited in the corner. Untimed lyrics
 and players with no position are a page, as before. The looks are adapted from [backlit](https://github.com/VedSoni-dev/backlit) (MIT).
