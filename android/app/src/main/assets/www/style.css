@@ -1805,7 +1805,8 @@ html.pb-native-video .cam-video { visibility: hidden !important; }
 }
 .bt-single { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .bt-single .g-dial { height: 74%; height: min(77cqh, 94cqw); }
-.bt-single .g-val { flex-direction: column; gap: 3%; }
+/* Keep wide readings such as 100% nearer the widest part of the ring. */
+.bt-single .g-val { flex-direction: column; gap: 3%; padding-bottom: 8%; }
 .bt-picture { display: flex; justify-content: center; width: 46%; height: 33%; }
 .bt-picture img { width: 100%; height: 100%; object-fit: contain; }
 .bt-single .g-val svg { transform: none; }
@@ -1817,6 +1818,7 @@ html.pb-native-video .cam-video { visibility: hidden !important; }
   .bt-single { flex-direction: row; gap: 6px; }
   .bt-single .g-dial { height: min(98cqh, 50cqw); }
   .bt-single .bt-pct { font-size: min(23cqh, 12cqw); }
+  .bt-single .g-val { padding-bottom: 0; }
   .bt-single .bt-picture { display: none; }
 }
 .w-obs { padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; }
