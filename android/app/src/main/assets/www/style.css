@@ -967,6 +967,10 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .q-plan { font-size: .73em; color: var(--q); background: color-mix(in srgb, var(--q) 15%, transparent); padding: 2px 8px; border-radius: 7px; font-weight: 600; white-space: nowrap; flex: none; max-width: 55%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .q-hidden-note { margin-block-start: auto; margin-block-end: auto; color: var(--muted); font-size: 14px; font-size: clamp(12px, 7cqmin, 18px); }
 .q-upd { margin-inline-start: auto; font-size: .73em; color: var(--dim); white-space: nowrap; }
+/* ↻ on a Claude card (.sl-refresh, the Slack widget's button) ends the header, after the age when there is one. */
+.q-head .q-refresh { align-self: center; margin-inline-start: auto; margin-inline-end: 0; }
+.q-upd + .q-refresh { margin-inline-start: 0; }
+.q-card.q-paged .q-refresh { margin-inline-end: 4px; } /* clear of the page dots */
 /* The rings take the room the head, details and foot leave, in a grid of [dial, labels] columns: every dial shares the
    first row, so they are the same size and top-aligned however many lines their labels have, and each dial is as large
    as both its cell's width and height allow. */
@@ -1023,7 +1027,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .q-overview-card .q-foot { display: none; } }
 @container (max-height: 175px) { .q-reset, .q-left, .q-card:not(.q-overview-card) .q-foot { display: none; } }
 @container (max-height: 175px) { .q-card-error:not(.q-overview-card) .q-foot { display: flex; } }
-@container (max-height: 120px) { .q-plan, .q-upd, .q-left, .q-reset, .q-pace { display: none; } .q-head { font-size: 13px; } .q-rings { column-gap: 4px; } .q-meta { padding-top: 0; overflow: hidden; } .q-label { font-size: 9px; overflow: hidden; overflow-wrap: normal; word-break: normal; } }
+@container (max-height: 120px) { .q-upd + .q-refresh { margin-inline-start: auto; } .q-plan, .q-upd, .q-left, .q-reset, .q-pace { display: none; } .q-head { font-size: 13px; } .q-rings { column-gap: 4px; } .q-meta { padding-top: 0; overflow: hidden; } .q-label { font-size: 9px; overflow: hidden; overflow-wrap: normal; word-break: normal; } }
 @container (max-height: 72px) { .q-meta { display: none; } .q-rings:not(.q-rings-grid) { grid-template-rows: minmax(0, var(--q-col)); } }
 /* A 2×2 card keeps its one-line short names even when the card is shorter than 72px. */
 .q-card.q-short .q-meta { display: flex; }
@@ -2406,6 +2410,12 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .w-lights { padding: 9px 12px; }
 .lt-body { height: 100%; display: flex; flex-direction: column; gap: 12px; overflow-x: hidden; overflow-y: auto; touch-action: pan-x pan-y; }
 .lt-row:first-child { margin-top: auto; }
+/* each dot has 44px to tap */
+.lt-colors { display: flex; flex-wrap: wrap; margin: 0 -8px; }
+.lt-colors[hidden] { display: none; }
+.lt-color { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.lt-color::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--lt-color); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .5); }
+.lt-color[aria-pressed="true"]::before { box-sizing: border-box; width: 34px; height: 34px; padding: 3px; border: 2px solid; background-clip: content-box; box-shadow: none; }
 .lt-row:last-child, .lt-profiles { margin-bottom: auto; }
 .lt-profiles { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
 .lt-profile { max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, .08); font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

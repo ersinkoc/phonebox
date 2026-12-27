@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -6,7 +7,12 @@ using System.Text.Json;
 namespace PhoneBox.Agent;
 
 /// <summary>One light as a Hue bridge lists it. The temperatures are in kelvin, null for a light that has none (or shows a colour).</summary>
-internal sealed record HueLight(string Id, string Name, bool On, int? Brightness, int? Temperature, int? MinTemperature, int? MaxTemperature);
+internal sealed record HueLight(string Id, string Name, bool On, int? Brightness, int? Temperature, int? MinTemperature, int? MaxTemperature)
+{
+    /// <summary>Whether it is a colour lamp, and the preset it shows (<see cref="LightColors"/>); null while it is white or another colour.</summary>
+    public bool Colors { get; init; }
+    public string? Color { get; init; }
+}
 
 /// <summary>What a Hue bridge sends and takes (its API v2). Pure, so the tests feed it saved answers.</summary>
 internal static class HueReport
@@ -39,14 +45,32 @@ internal static class HueReport
             if (min > max) (min, max) = (null, null); // too narrow for a step: nothing to choose
             else if (Number(Get(ct, "mirek")) is > 0 and { } mired) now = Math.Clamp((int)Math.Round(1_000_000.0 / mired / Step) * Step, min.Value, max.Value);
         }
+        var xy = Get(Get(l, "color"), "xy");
         return new(id.ToString("D"), name.Length == 0 ? "Light" : name, on.ValueKind == JsonValueKind.True,
-            Number(Get(Get(l, "dimming"), "brightness")) is { } level ? (int)Math.Clamp(Math.Round(level), 1, 100) : null, now, min, max);
+            Number(Get(Get(l, "dimming"), "brightness")) is { } level ? (int)Math.Clamp(Math.Round(level), 1, 100) : null, now, min, max)
+        {
+            Colors = xy is not null,
+            Color = now is null && Number(Get(xy, "x")) is { } x && Number(Get(xy, "y")) is { } y ? LightColors.Near(x, y)?.Id : null,
+        };
     }
 
-    internal static string Body(LightChange c) =>
-        c.On is { } on ? on ? """{"on":{"on":true}}""" : """{"on":{"on":false}}"""
-        : c.Brightness is { } level ? $$$"""{"dimming":{"brightness":{{{level}}}}}"""
-        : $$$"""{"color_temperature":{"mirek":{{{Math.Clamp((int)Math.Round(1_000_000.0 / c.Temperature!.Value), MinMired, MaxMired)}}}}}""";
+    /// <summary>What a colour lamp with a white of its own gets for the white preset, in kelvin: a better white than its colours mix.</summary>
+    private const int PresetWhite = 4000;
+
+    /// <summary>A colour also switches the lamp on, since the bridge refuses one for a lamp that is off.</summary>
+    internal static LightChange For(HueLight light, LightChange c) => c.Color is null ? c
+        : c.Color.Id == LightColors.White && light is { MinTemperature: { } min, MaxTemperature: { } max } ? new(true, null, Math.Clamp(PresetWhite, min, max))
+        : c with { On = true };
+
+    internal static string Body(LightChange c)
+    {
+        var parts = new List<string>();
+        if (c.On is { } on) parts.Add(on ? "\"on\":{\"on\":true}" : "\"on\":{\"on\":false}");
+        if (c.Brightness is { } level) parts.Add($"\"dimming\":{{\"brightness\":{level}}}");
+        if (c.Temperature is { } kelvin) parts.Add($"\"color_temperature\":{{\"mirek\":{Math.Clamp((int)Math.Round(1_000_000.0 / kelvin), MinMired, MaxMired)}}}");
+        if (c.Color?.Xy is var (x, y)) parts.Add(string.Create(CultureInfo.InvariantCulture, $"\"color\":{{\"xy\":{{\"x\":{x},\"y\":{y}}}}}"));
+        return "{" + string.Join(',', parts) + "}";
+    }
 
     /// <summary>Whether the bridge took a change: it can answer 207 with an error, for example for a lamp that is off.</summary>
     internal static bool Taken(string json)
@@ -276,7 +300,7 @@ public sealed class HueMonitor : BackgroundService
         var last = link.Last;
         if (last.State != LightsMonitor.Connected) return [new(IdPrefix, "Philips Hue", last.State, last.ErrorKind, null, null, null, "")];
         return last.Lights.Where(l => widgets.Any(w => ShowsLight(w, l)))
-            .Select(l => new LightStatus(IdPrefix + l.Id, l.Name, last.State, null, l.On, l.Brightness, l.Temperature, TargetOf(link, l)) { MinTemperature = l.MinTemperature, MaxTemperature = l.MaxTemperature }).ToList();
+            .Select(l => new LightStatus(IdPrefix + l.Id, l.Name, last.State, null, l.On, l.Brightness, l.Temperature, TargetOf(link, l)) { MinTemperature = l.MinTemperature, MaxTemperature = l.MaxTemperature, Colors = l.Colors, Color = l.Color }).ToList();
     }
 
     /// <summary>Which light of which bridge, of this run of this agent, as <see cref="LightsMonitor.TargetOf"/> does.</summary>
@@ -334,10 +358,11 @@ public sealed class HueMonitor : BackgroundService
     /// <param name="stillAllowed">Asked again after the wait for the bridge: whether the one who asks may still ask.</param>
     /// <returns>Null when the bridge took it, or why not.</returns>
     public async Task<LightsMonitor.Refusal?> Set(string? deviceId, string? widget, string id, bool? on, int? brightness, int? temperature, string? target, ValueRateGate gate, CancellationToken ct,
-        Func<bool>? stillAllowed = null)
+        Func<bool>? stillAllowed = null, string? color = null)
     {
         if (Current() is not { } link || Controlled(_config.Get(), link, deviceId, widget, id) is not { } light) return LightsMonitor.NotAllowed;
-        if (LightChange.From(on, brightness, temperature, light.MinTemperature ?? 1, light.MaxTemperature ?? 0) is not { } change) return LightsMonitor.BadValue;
+        if (LightChange.From(on, brightness, temperature, light.MinTemperature ?? 1, light.MaxTemperature ?? 0, color) is not { } change || change.Color is not null && !light.Colors) return LightsMonitor.BadValue;
+        change = HueReport.For(light, change);
         if (target != TargetOf(link, light)) return LightsMonitor.Changed;
         if (!gate.TryTake("light:" + id)) return LightsMonitor.TooFast;
         if (!await link.Turn.WaitAsync(TurnLimit, ct)) return LightsMonitor.NotTaken;
@@ -357,7 +382,7 @@ public sealed class HueMonitor : BackgroundService
                     link.Due = DateTime.UtcNow;
                     if (taken)
                         link.Last = link.Last with { Lights = link.Last.Lights.Select(l => l.Id != light.Id ? l
-                            : l with { On = change.On ?? l.On, Brightness = change.Brightness ?? l.Brightness, Temperature = change.Temperature ?? l.Temperature }).ToList() };
+                            : l with { On = change.On ?? l.On, Brightness = change.Brightness ?? l.Brightness, Temperature = change.Temperature ?? (change.Color is null ? l.Temperature : null), Color = change.Color?.Id ?? (change.Temperature is null ? l.Color : null) }).ToList() };
                 }
             }
             return taken ? null : LightsMonitor.NotTaken;
