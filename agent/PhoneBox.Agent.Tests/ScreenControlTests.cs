@@ -303,6 +303,58 @@ public sealed class ScreenControlTests : IDisposable
     }
 
     [Fact]
+    public async Task AViewerThatStopsReadingEndsTheStream()
+    {
+        var store = Store();
+        using var feeds = new CameraFeeds(store, NullLogger<CameraFeeds>.Instance, (_, _, _, _) => new Run(),
+            () => 1_000_000, () => "ffmpeg", timer: false, desktopSupported: true);
+        var video = Video(store, feeds);
+        video.StartMs = 40_000;
+        video.IdleMs = 300;
+        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        var body = new BlockingBody();
+        ctx.Response.Body = body;
+        var ran = video.Run(Stalls.File, Stalls.Args, ctx.Response, () => true, default);
+        Assert.Equal(ScreenVideo.Ran.TimedOut, await ran.WaitAsync(TimeSpan.FromSeconds(45)));
+        Assert.True(body.WriteCanceled);
+    }
+
+    [Fact]
+    public void AnUnpluggedDisplayEndsTheStreamWhenTheDesktopBoundsChange()
+    {
+        var shown = DisplayLayout.Area(3); // unplugged: falls back to the whole desktop
+        var visible = shown ?? DisplayLayout.Area(0);
+        Assert.Null(shown);
+        Assert.True(ScreenVideo.SameLayout(3, shown, visible));
+        // another display is unplugged: display 3 is still absent, but the fallback desktop bounds changed
+        DisplayLayout.Fake = () => [Main];
+        Assert.False(ScreenVideo.SameLayout(3, shown, visible));
+        // display 3 comes back: the fallback stream must also end to switch to it
+        DisplayLayout.Fake = () => [Main, Left, new DisplayRect(2560, 0, 1920, 1080)];
+        Assert.False(ScreenVideo.SameLayout(3, shown, visible));
+    }
+
+    private sealed class BlockingBody : Stream
+    {
+        public bool WriteCanceled { get; private set; }
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => 0;
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] b, int o, int c) => throw new NotSupportedException();
+        public override long Seek(long o, SeekOrigin or) => throw new NotSupportedException();
+        public override void SetLength(long v) => throw new NotSupportedException();
+        public override void Write(byte[] b, int o, int c) => throw new NotSupportedException();
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default)
+        {
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            catch (OperationCanceledException) { WriteCanceled = true; throw; }
+        }
+    }
+
+    [Fact]
     public async Task APhoneThatOpensTheVideoAgainTakesThePlaceOfItsOwnBefore()
     {
         var ffmpeg = Path.GetTempFileName();
