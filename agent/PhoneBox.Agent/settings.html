@@ -7042,9 +7042,12 @@ $('lightsAdd').onclick = () => {
 };
 // Lights › Philips Hue: the agent asks the bridge for a key right after its button is pressed, and keeps it. This page gets
 // the bridge's address and whether it is connected
-let hueRun = 0;
+let hueRun = 0, huePress = false;
 async function huePairing(method, query = '') {
-  const mine = ++hueRun, press = method !== 'GET';
+  const press = method !== 'GET';
+  if (!press && huePress) return; // the form is drawn again while Connect or Forget runs: their answer is the newer one
+  const mine = ++hueRun;
+  huePress = press;
   if (press) { $('hueConnect').disabled = $('hueForget').disabled = true; $('hueState').textContent = t('panel.connecting'); }
   let r = null;
   try {
@@ -7052,6 +7055,7 @@ async function huePairing(method, query = '') {
     if (res.ok) r = await res.json();
   } catch (_) { /* no answer: said below */ }
   if (mine !== hueRun) return;
+  huePress = false;
   $('hueConnect').disabled = $('hueForget').disabled = false;
   if (r) $('hueForget').hidden = !r.paired;
   if (r?.host && !r.errorKind) $('hueHost').value = r.host;

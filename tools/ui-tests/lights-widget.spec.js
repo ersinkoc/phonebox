@@ -206,6 +206,25 @@ test('Settings connects a Hue bridge after a press of its button, and forgets it
   await expect(card.getByRole('button', { name: 'Forget this bridge' })).toBeHidden();
 });
 
+test('drawing the form again while a Hue bridge is being connected does not lose the answer', async ({ page }) => {
+  await open(page, config({ control: true }), '/settings/#s/connections/lights');
+  const card = page.locator('#lightsCard'), state = card.locator('#hueState');
+  await expect(card.getByRole('button', { name: 'Connect the bridge' })).toBeEnabled();
+  await page.evaluate(() => {
+    const real = window.fetch;
+    const answer = (x) => new Response(JSON.stringify(x), { headers: { 'Content-Type': 'application/json' } });
+    window.fetch = (url, o) => !String(url).startsWith('/api/lights/hue') ? real(url, o)
+      : o.method === 'POST' ? new Promise((done) => { window.connected = () => done(answer({ paired: true, host: '192.168.1.50', errorKind: null })); })
+        : Promise.resolve(answer({ paired: false, host: null, errorKind: null }));
+  });
+  await card.getByRole('button', { name: 'Connect the bridge' }).click();
+  await page.evaluate(() => huePairing('GET'));
+  await expect(card.getByRole('button', { name: 'Connect the bridge' })).toBeDisabled();
+  await page.evaluate(() => window.connected());
+  await expect(state).toHaveText('Connected');
+  await expect(card.getByRole('button', { name: 'Forget this bridge' })).toBeVisible();
+});
+
 test('a Hue light has its own range, and one without a color temperature has no slider for it', async ({ page }) => {
   await open(page, config({ control: true }));
   await page.evaluate(() => localStorage.setItem('pb-demo-hue', JSON.stringify({ on: true, host: '192.168.1.50' })));
