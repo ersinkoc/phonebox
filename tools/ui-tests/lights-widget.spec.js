@@ -260,14 +260,45 @@ const RGB = { ...LIGHTS, openRgb: { enabled: true, port: 6742 } };
 
 test('an OpenRGB device has a switch, and one that cannot be switched on says why', async ({ page }) => {
   await open(page, config({ control: true }, { lights: RGB }));
-  const keyboard = row(page, 'Keyboard').getByRole('button'), memory = row(page, 'Memory');
+  const keyboard = row(page, 'Keyboard').locator('.lt-head'), memory = row(page, 'Memory');
   await expect(keyboard).toHaveAttribute('aria-pressed', 'true');
   await expect(row(page, 'Keyboard').getByLabel('Brightness')).toBeHidden();
   await keyboard.click();
   await expect(keyboard).toHaveAttribute('aria-pressed', 'false');
-  await expect(memory).toContainText('Off · PhoneBox did not switch this off. Load a profile, or set it in OpenRGB');
-  await expect(memory.getByRole('button')).toBeDisabled();
+  await expect(memory).toContainText('Off · PhoneBox did not switch this off. Choose a color to switch it on');
+  await expect(memory.locator('.lt-head')).toBeDisabled();
   expect(await memory.locator('.lt-state').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1); // all of it can be read
+});
+
+test('a tap on a color sets it, and switches on what could not be switched on', async ({ page }) => {
+  await open(page, config({ control: true }, { lights: RGB, size: { w: 6, h: 8 } }));
+  const keyboard = row(page, 'Keyboard').getByRole('group', { name: 'Color' }), memory = row(page, 'Memory');
+  await expect(keyboard.getByRole('button', { pressed: true })).toHaveAccessibleName('Purple');
+  await keyboard.getByRole('button', { name: 'Red' }).click();
+  await expect(keyboard.getByRole('button', { pressed: true })).toHaveAccessibleName('Red');
+  await memory.getByRole('button', { name: 'Blue' }).click();
+  await expect(memory.locator('.lt-head')).toBeEnabled();
+  await expect(memory.locator('.lt-head')).toHaveAttribute('aria-pressed', 'true');
+  await expect(row(page, 'Key Light').getByRole('group', { name: 'Color' })).toBeHidden(); // an Elgato light has none
+  const size = await keyboard.getByRole('button').first().boundingBox();
+  expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+});
+
+test('a widget without the option has no colors, and a Hue color lamp trades its white for one', async ({ page }) => {
+  await open(page, config());
+  await page.evaluate(() => localStorage.setItem('pb-demo-hue', JSON.stringify({ on: true, host: '192.168.1.50' })));
+  await page.reload();
+  await expect(row(page, 'Sofa')).toBeVisible();
+  await expect(page.locator('.lt-color')).toHaveCount(0);
+  await open(page, config({ control: true }));
+  await page.evaluate(() => localStorage.setItem('pb-demo-hue', JSON.stringify({ on: true, host: '192.168.1.50' })));
+  await page.reload();
+  const sofa = row(page, 'Sofa');
+  await sofa.getByRole('button', { name: 'Green' }).click();
+  await expect(sofa.getByLabel('Color temperature')).toBeHidden();
+  await sofa.getByRole('button', { name: 'White' }).click();
+  await expect(sofa.getByLabel('Color temperature')).toHaveValue('4000');
+  await expect(row(page, 'Shelf').locator('.lt-colors')).toBeHidden();
 });
 
 test('a saved profile is loaded with a tap, by its id', async ({ page }) => {
