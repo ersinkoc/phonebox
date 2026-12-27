@@ -364,6 +364,21 @@ public sealed class OpenRgbTests
     }
 
     [Fact]
+    public async Task AnOffModeThatStillListsAColorShowsNone()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[1].Modes = [new Mode("Off", 2, 0x0000FF), new Mode("Static", 2, 0x0000FF)];
+        f.Server.Devices[1].Active = 0;
+        await f.Ready();
+        Assert.Equal((false, null), (f.Row("Memory").On, f.Row("Memory").Color));
+        f.Server.Ignore = true;
+        Assert.Equal(LightsMonitor.NotTaken, await Paint(f, "Memory", "red"));
+        f.Server.Ignore = false;
+        Assert.Null(await Paint(f, "Memory", "red"));
+        Assert.Equal((true, "red"), (f.Row("Memory").On, f.Row("Memory").Color));
+    }
+
+    [Fact]
     public async Task AModeChosenInOpenRgbMeanwhileIsLeftAlone()
     {
         using var f = new Fixture();

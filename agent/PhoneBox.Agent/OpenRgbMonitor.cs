@@ -103,9 +103,9 @@ public sealed class OpenRgbMonitor : BackgroundService
         _ => [],
     };
 
-    /// <summary>The preset that all of the device shows, null for anything else.</summary>
+    /// <summary>The preset that all of the device shows, null for anything else. An Off mode may still list colours it doesn't show.</summary>
     internal static string? ColorOf(OpenRgbDevice d) =>
-        Shows(d) is { Length: > 0 } colors && colors.All(c => (c & Rgb) == (colors[0] & Rgb)) ? LightColors.All.FirstOrDefault(c => c.Rgb == (colors[0] & Rgb))?.Id : null;
+        IsOn(d) && Shows(d) is { Length: > 0 } colors && colors.All(c => (c & Rgb) == (colors[0] & Rgb)) ? LightColors.All.FirstOrDefault(c => c.Rgb == (colors[0] & Rgb))?.Id : null;
 
     private static bool IsOffMode(OpenRgbMode m) => string.Equals(m.Name, "Off", StringComparison.OrdinalIgnoreCase);
 
