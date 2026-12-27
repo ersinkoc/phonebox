@@ -67,6 +67,9 @@ public sealed class ScreenControlTests : IDisposable
     [Fact]
     public void ATouchPointsAtThatSpotOfTheDisplayShown()
     {
+        DisplayLayout.Show(null, 1, Main);
+        DisplayLayout.Show(null, 2, Left);
+        DisplayLayout.Show(null, 0, DisplayLayout.Area(0));
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0.5, 0.25, 1));
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0, 1, 2));
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 1, 1, 0));
@@ -76,6 +79,7 @@ public sealed class ScreenControlTests : IDisposable
     [Fact]
     public void APointOutsideThePictureStaysOnItsEdge()
     {
+        DisplayLayout.Show(null, 1, Main);
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, -3, 7, 1));
         Assert.Equal([new KeySender.MouseCall("moveto", 0, 1439, 0)], _calls);
     }
@@ -83,6 +87,8 @@ public sealed class ScreenControlTests : IDisposable
     [Fact]
     public void ADisplayThatIsGoneIsReadOnTheWholeDesktopLikeItsPicture()
     {
+        DisplayLayout.Show(null, 3, DisplayLayout.Area(0));
+        DisplayLayout.Show(null, 0, DisplayLayout.Area(0));
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0.5, 0.5, 3));
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0.5, 0.5, 0));
         Assert.Equal(2, _calls.Count);
@@ -92,6 +98,8 @@ public sealed class ScreenControlTests : IDisposable
     [Fact]
     public void NoMoveForANumberThatIsNotOrWithNoDisplayLeft()
     {
+        DisplayLayout.Show(null, 1, Main);
+        DisplayLayout.Show(null, 0, DisplayLayout.Area(0));
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, double.NaN, 0.5, 1));
         TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0.5, null, 1));
         DisplayLayout.Fake = () => [];
@@ -207,11 +215,35 @@ public sealed class ScreenControlTests : IDisposable
         Send("moveto"); Send("mousedown"); Send("rightClick"); Send("click");
         Assert.Equal(2, _calls.Count);
         // another phone, whose picture is of now, is not held back
+        DisplayLayout.Show("b", 2, moved);
         Send("moveto", "b"); Send("click", "b");
         Assert.Equal(4, _calls.Count);
         DisplayLayout.Show("a", 2, moved);
         Send("moveto"); Send("click");
         Assert.Equal(6, _calls.Count);
+    }
+
+    [Fact]
+    public void ATapWithoutARecordedLayoutDoesNothing()
+    {
+        Assert.Null(DisplayLayout.Touched("a", 1));
+        TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0.5, 0.5, 1), deviceId: "a");
+        TrackpadHandler.Execute(new TrackpadPayload("click", null, null, null, null), deviceId: "a");
+        Assert.Empty(_calls);
+
+        DisplayLayout.Show("a", 1, Main);
+        Assert.Equal(Main, DisplayLayout.Touched("a", 1));
+        // once the table is cleared (or evicted), the missing record is rejected rather than assumed current
+        DisplayLayout.ForgetShown();
+        Assert.Null(DisplayLayout.Touched("a", 1));
+        TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0.5, 0.5, 1), deviceId: "a");
+        TrackpadHandler.Execute(new TrackpadPayload("click", null, null, null, null), deviceId: "a");
+        Assert.Empty(_calls);
+
+        DisplayLayout.Show("a", 1, Main);
+        TrackpadHandler.Execute(new TrackpadPayload("moveto", null, 0.5, 0.5, 1), deviceId: "a");
+        TrackpadHandler.Execute(new TrackpadPayload("click", null, null, null, null), deviceId: "a");
+        Assert.Equal(2, _calls.Count);
     }
 
     [Fact]
