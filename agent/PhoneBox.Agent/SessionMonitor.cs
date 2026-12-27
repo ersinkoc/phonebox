@@ -179,7 +179,11 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             try { list.AddRange(ReadClaude(titles: ShareTitles)); } catch (Exception ex) { log.LogDebug("claude sessions: {Msg}", ex.Message); }
             var (extraRows, extraDirs) = ReadExtraClaude(config?.Get().Claude.ExtraCredentialDirs ?? [], taken: list.Select(s => s.Id).ToList());
             list.AddRange(extraRows);
-            try { list.AddRange(ReadCodex()); } catch (Exception ex) { log.LogDebug("codex sessions: {Msg}", ex.Message); }
+            try
+            {
+                list.AddRange(ReadCodex());
+                list.AddRange(RecentWorkMode(Path.Combine(Home, ".codex", "cache", "computer-use", "computer-use-app-catalog"), list));
+            } catch (Exception ex) { log.LogDebug("codex sessions: {Msg}", ex.Message); }
             list.AddRange(ReadExtraCodex(config?.Get().CodexBar.ExtraCodexHomes ?? []));
             try { list.AddRange(ReadGrok()); } catch (Exception ex) { log.LogDebug("grok sessions: {Msg}", ex.Message); }
             if (config?.Get().WorkBuddy.Sessions == true)
@@ -1427,6 +1431,26 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             foreach (var path in d.Files) { _codexDetails.TryRemove(path, out _); _codexMetadata.TryRemove(path, out _); }
         }
         return list;
+    }
+
+    // Durable Work Mode threads may have no local rollout. Only inspect per-thread
+    // marker timestamps. They indicate recent presence, never a running turn.
+    internal static IEnumerable<AgentSession> RecentWorkMode(string root, List<AgentSession> known)
+    {
+        if (!Directory.Exists(root)) yield break;
+        var now = DateTime.UtcNow;
+        foreach (var dir in new DirectoryInfo(root).EnumerateDirectories())
+        {
+            var id = dir.Name;
+            if (!Guid.TryParseExact(id, "D", out _) || id[14] != '8' ||
+                dir.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                known.Any(s => s.Id.Contains(id, StringComparison.OrdinalIgnoreCase))) continue;
+            var seen = File.GetLastWriteTimeUtc(Path.Combine(dir.FullName, "shell-apps.json"));
+            if (seen < now.AddHours(-3) || seen > now) continue;
+            var stamp = new DateTimeOffset(seen).ToUnixTimeMilliseconds();
+            yield return new AgentSession("codex:work-mode-" + id, "codex", "Work Mode · " + id[^4..],
+                "Work Mode", "idle", null, stamp, Math.Min(stamp, new DateTimeOffset(dir.CreationTimeUtc).ToUnixTimeMilliseconds()));
+        }
     }
 
     internal IEnumerable<AgentSession> ReadCodex(string? sessionsRoot = null, bool rescan = false)

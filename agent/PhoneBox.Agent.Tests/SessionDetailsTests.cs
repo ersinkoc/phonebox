@@ -8,6 +8,20 @@ public sealed class SessionDetailsTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "pb-sessions-" + Guid.NewGuid());
     private readonly SessionMonitor _monitor = new(NullLogger<SessionMonitor>.Instance);
+    [Fact]
+    public void WorkModeUsesRecentMarkersOnceWithoutReadingChat()
+    {
+        const string id = "12345678-1234-8234-8234-123456789012";
+        var folder = Directory.CreateDirectory(Path.Combine(_root, id));
+        var marker = Path.Combine(folder.FullName, "shell-apps.json");
+        File.WriteAllText(marker, "ignored");
+        var row = Assert.Single(SessionMonitor.RecentWorkMode(_root, []));
+        Assert.Equal("idle", row.Status);
+        Assert.Empty(SessionMonitor.RecentWorkMode(_root, [row]));
+        File.SetLastWriteTimeUtc(marker, DateTime.UtcNow.AddHours(-4));
+        Assert.Empty(SessionMonitor.RecentWorkMode(_root, []));
+    }
+
     private string Rollout(int daysAgo = 0)
     {
         var day = DateTime.Now.AddDays(-daysAgo);

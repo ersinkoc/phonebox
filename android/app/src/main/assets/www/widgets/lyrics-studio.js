@@ -148,7 +148,7 @@ function updateGap(host, wave, engine, st) {
 // A title is never enough to identify a recording. Only use the authenticated player's track URI.
 function matchingTrack(song, track) {
   const norm = v => String(v || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
-  const id = /^spotify:track:([a-zA-Z0-9]{22})$/.exec(track?.uri || track?.id || '')?.[1];
+  const id = /^(?:spotify:track:)?([a-zA-Z0-9]{22})$/.exec(track?.uri || track?.id || '')?.[1];
   if (!id || !song?.title || !song.artist || norm(track.name) !== norm(song.title)) return '';
   const artist = norm(song.artist), artists = norm(track.artist);
   if (artist !== artists && artist !== artists.split(', ')[0]) return '';
@@ -165,7 +165,10 @@ async function findCanvas(song, current) {
     id = matchingTrack(song, state?.current);
   }
   if (!id || !current()) return '';
-  const result = await api('/lyrics-studio/canvas/' + id, 'GET', 8500).catch(() => null);
+  let result = await api('/lyrics-studio/canvas/' + id, 'GET', 8500).catch(() => null);
+  if (current() && !result?.url && location.hostname === 'appassets.androidplatform.net') {
+    result = await api('/lyrics-studio/device-canvas/' + id, 'GET', 8500).catch(() => null);
+  }
   if (result?.id !== id || !result.url) return '';
   const url = new URL(result.url);
   return url.origin === 'https://canvaz.scdn.co' && !url.username && !url.password &&

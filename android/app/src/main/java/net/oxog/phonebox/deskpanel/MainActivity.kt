@@ -1129,8 +1129,48 @@ class MainActivity : Activity(), SensorEventListener {
         req.requestHeaders.keys.any { it.equals(PANEL_HEADER, ignoreCase = true) } ||
             (req.method == "GET" && req.url.path in READ_ONLY_IMAGES)
 
+    // Called only after fromPanel. No pairing headers or cookies from the WebView
+    // go to the metadata provider. The shared panel checks the track and CDN.
+    private fun canvasMetadata(id: String): WebResourceResponse {
+        val data = runCatching {
+            val conn = java.net.URI("https://spotify-canva.vercel.app/api/canvas?trackId=$id")
+                .toURL().openConnection() as java.net.HttpURLConnection
+            try {
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 3000
+                conn.readTimeout = 4000
+                require(conn.responseCode == 200)
+                conn.inputStream.use { input ->
+                    val buffer = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(4096)
+                    while (true) {
+                        val n = input.read(chunk)
+                        if (n < 0) break
+                        require(buffer.size() + n <= 131072)
+                        buffer.write(chunk, 0, n)
+                    }
+                    val rows = JSONObject(buffer.toString("UTF-8")).getJSONArray("canvasesList")
+                    val result = JSONObject().put("id", id)
+                    for (i in 0 until rows.length()) {
+                        val row = rows.optJSONObject(i) ?: continue
+                        if (row.optString("trackUri") == "spotify:track:$id") {
+                            result.put("url", row.optString("canvasUrl"))
+                            break
+                        }
+                    }
+                    result.toString()
+                }
+            } finally { conn.disconnect() }
+        }.getOrDefault("{}")
+        return WebResourceResponse("application/json", "utf-8", 200, "OK", NO_STORE, data.byteInputStream())
+    }
+
     private fun proxy(req: WebResourceRequest): WebResourceResponse {
         val path = req.url.encodedPath!!.removePrefix("/agent")
+        if (req.method == "GET" && path.startsWith("/api/lyrics-studio/device-canvas/")) {
+            val id = path.removePrefix("/api/lyrics-studio/device-canvas/")
+            return if (id.matches(Regex("[A-Za-z0-9]{22}"))) canvasMetadata(id) else FORBIDDEN()
+        }
         val query = req.url.encodedQuery?.let { "?$it" } ?: ""
         val wait = req.requestHeaders.entries.firstOrNull { it.key.equals(TIMEOUT_HEADER, ignoreCase = true) }?.value
         // WebResourceRequest does not expose POST bodies. Only this bundled widget uses
