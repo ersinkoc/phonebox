@@ -646,8 +646,10 @@ Last updated: 2026-12-27 (PhoneBox 0.13.2).
 - **Conditions in a macro** (only for a macro you gave one, in **Settings › Shortcuts**): `if:app-in-front:` reads the name
   of the app in front when the macro runs. That name is compared on this computer, and is never written to a file or sent
   to the phone. `if:mic` and `if:camera` read which apps use the microphone or the camera, never any sound or picture:
-  about every two seconds while such a macro's key is on an enabled page or an enabled rule runs it, otherwise once when
-  it runs. While they are watched, the names of those apps are part of the state your phones get, as with the On air
+  about every two seconds while such a macro can be started from an enabled page or by an enabled rule, otherwise once when
+  it runs. That counts its own key and whatever leads to it: another macro, a folder, a long press, a cycle, or a control
+  or profile of the control deck, also when the macro itself has not run yet. To stop it, take the condition out of the
+  macro, or remove or disable every key, widget and rule that leads to it. While they are watched, the names of those apps are part of the state your phones get, as with the On air
   widget and the microphone and camera rules, and a change is noted with those names in the agent's log on this computer.
 - **Computer time** (Windows only, off by default; **Settings › General › Computer time**): while it is on, the agent
   looks every 5 seconds at which program's window is in front and adds up the time, unless the computer is idle,
