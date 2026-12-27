@@ -2197,6 +2197,7 @@ codex</pre>
 <script src="../panel/locale-zz-metric-details.js"></script>
 <script src="../panel/locale-zz-disk-metric.js"></script>
 <script src="../panel/locale-zz-disk-rates.js"></script>
+<script src="../panel/locale-zz-macro-conditions.js"></script>
 <script src="../panel/locale-zz-disk-temp.js"></script>
 <script src="../panel/locale-zz-sensor-sources.js"></script>
 <script src="../panel/locale-zz-any-sensor.js"></script>
@@ -9303,7 +9304,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   } else {
     fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.steps')),
       area((s.steps || []).join('\n'), 'keys:ctrl+c\nwait:200\ntext:Hello\nshortcut:terminal', 6, (e) => { upd('steps', e.target.value.split('\n').map((x) => x.trim()).filter(Boolean), false); renderChargeShortcuts(); }),
-      h('span', { class: 'hint macro-help' }, t('s.k.macroHint')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
+      h('span', { class: 'hint macro-help' }, t('s.k.macroHint')), h('span', { class: 'hint', dir: 'auto' }, t('s.k.macroMore')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
   }
   if (osName === 'macos' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.macosPermission')));
   if (osName === 'linux' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.linuxNeedsXdotool')));

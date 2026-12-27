@@ -1,0 +1,28 @@
+// The line about the newer conditions of a macro's if: (Settings, Shortcuts). Loads after locale-zz-night.js for its deep merge.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"strings": {"s.k.macroMore": "More conditions: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "tr": {"strings": {"s.k.macroMore": "Diğer koşullar: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "de": {"strings": {"s.k.macroMore": "Weitere Bedingungen: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "fr": {"strings": {"s.k.macroMore": "Autres conditions: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "es": {"strings": {"s.k.macroMore": "Más condiciones: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "it": {"strings": {"s.k.macroMore": "Altre condizioni: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "pt": {"strings": {"s.k.macroMore": "Mais condições: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "pt-BR": {"strings": {"s.k.macroMore": "Mais condições: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "ro": {"strings": {"s.k.macroMore": "Alte condiții: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "nl": {"strings": {"s.k.macroMore": "Meer voorwaarden: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "pl": {"strings": {"s.k.macroMore": "Więcej warunków: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "ru": {"strings": {"s.k.macroMore": "Другие условия: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "el": {"strings": {"s.k.macroMore": "Περισσότερες συνθήκες: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "vi": {"strings": {"s.k.macroMore": "Điều kiện khác: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "zh": {"strings": {"s.k.macroMore": "更多条件: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "ja": {"strings": {"s.k.macroMore": "その他の条件: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "ko": {"strings": {"s.k.macroMore": "추가 조건: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "id": {"strings": {"s.k.macroMore": "Kondisi lainnya: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "th": {"strings": {"s.k.macroMore": "เงื่อนไขเพิ่มเติม: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "uk": {"strings": {"s.k.macroMore": "Інші умови: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "hi": {"strings": {"s.k.macroMore": "और शर्तें: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "cs": {"strings": {"s.k.macroMore": "Další podmínky: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "ar": {"strings": {"s.k.macroMore": "شروط أخرى: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "fa": {"strings": {"s.k.macroMore": "شرط‌های بیشتر: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}},
+  "zh-Hant": {"strings": {"s.k.macroMore": "更多條件: app-in-front:code, mic, camera, mic:teams, time:22:00-07:00, obs-recording"}}
+}));
