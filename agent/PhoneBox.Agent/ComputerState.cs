@@ -18,6 +18,8 @@ public sealed class ComputerState(PrivacyMonitor privacy, ObsMonitor obs) : IDis
 
     /// <summary>For tests: a fake front-app reader instead of the OS probes.</summary>
     internal Func<string?>? FrontProbe;
+    /// <summary>For tests: a fake OS probe below the lock and the short memory. Asked with a limit, it may wait that long.</summary>
+    internal Func<TimeSpan?, string?>? FrontReader;
 
     private readonly Lock _frontLock = new(); // a macro runs on another thread than the rules
     private string? _front;
@@ -33,14 +35,22 @@ public sealed class ComputerState(PrivacyMonitor privacy, ObsMonitor obs) : IDis
             if (_frontAt != 0 && Environment.TickCount64 - _frontAt < 1500 && !(once && _front is null)) return _front;
             // timed from the end of the probe: osascript or xdotool can take up to 2 s, and every app-in-front rule in
             // the same pass must reuse that answer instead of starting its own probe
-            _front = FrontAppOs(once);
+            _front = Read(null);
             _frontAt = Environment.TickCount64;
-            return _front;
+            if (_front is not null || !once) return _front;
         }
+        // waits without the lock: the rules go on with "not known yet" meanwhile
+        var front = Read(OnceLimit);
+        if (front is not null)
+            lock (_frontLock) (_front, _frontAt) = (front, Environment.TickCount64);
+        return front;
     }
 
+    private string? Read(TimeSpan? limit) => FrontReader is { } fake ? fake(limit) : limit is { } wait ? FrontAppWait(wait) : FrontAppOs();
+
 #if WINDOWS
-    private static string? FrontAppOs(bool once) => FrontWindow.Current()?.Process;
+    private static string? FrontAppOs() => FrontWindow.Current()?.Process;
+    private static string? FrontAppWait(TimeSpan limit) => null; // nothing to wait for
 
     public void Dispose() { }
 #else
@@ -59,7 +69,10 @@ public sealed class ComputerState(PrivacyMonitor privacy, ObsMonitor obs) : IDis
         return _kwin;
     }
 
-    private string? FrontAppOs(bool once)
+    /// <summary>Only KWin has something to wait for: the first report of a script that was just loaded.</summary>
+    private string? FrontAppWait(TimeSpan limit) => _kwin?.Current(limit) is { Length: > 0 } front ? front : null;
+
+    private string? FrontAppOs()
     {
         // macOS: System Events, same Accessibility permission as sending keys. Linux: xdotool on X11; under Wayland
         // KDE Plasma's KWin tells (a script loaded only while a rule asks); other Wayland desktops have no
@@ -68,7 +81,7 @@ public sealed class ComputerState(PrivacyMonitor privacy, ObsMonitor obs) : IDis
             return Sh.Run("osascript", "-e", "tell application \"System Events\" to get name of first process whose frontmost is true")?.Trim() is { Length: > 0 } app ? app : null;
         if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null)
             return Sh.Run("xdotool", "getactivewindow", "getwindowclassname")?.Trim() is { Length: > 0 } cls ? cls : null;
-        return (once ? KWin()?.Current(OnceLimit) : KWin()?.Current()) is { Length: > 0 } front ? front : null;
+        return KWin()?.Current() is { Length: > 0 } front ? front : null;
     }
 
     public void Dispose() => _kwin?.Dispose(); // unloads the KWin script when the agent stops

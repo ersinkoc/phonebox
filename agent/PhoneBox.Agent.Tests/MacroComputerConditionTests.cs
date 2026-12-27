@@ -51,6 +51,27 @@ public sealed class MacroComputerConditionTests : IDisposable
     }
 
     [Fact]
+    public async Task AMacroThatWaitsForTheAppInFrontDoesNotHoldUpTheRules()
+    {
+        using var waiting = new ManualResetEventSlim(); using var report = new ManualResetEventSlim();
+        _computer.FrontReader = limit =>
+        {
+            if (limit is null) return null; // not known yet
+            waiting.Set();
+            report.Wait(TimeSpan.FromSeconds(20));
+            return "obs64";
+        };
+        var macro = Task.Run(() => _computer.FrontApp(once: true));
+        Assert.True(waiting.Wait(TimeSpan.FromSeconds(20)));
+        var rule = Task.Run(() => _computer.FrontApp());
+        Assert.Same(rule, await Task.WhenAny(rule, Task.Delay(TimeSpan.FromSeconds(10))));
+        Assert.Null(await rule);
+        report.Set();
+        Assert.Equal("obs64", await macro);
+        Assert.Equal("obs64", _computer.FrontApp()); // and the rules have it from the macro
+    }
+
+    [Fact]
     public void TheMicrophoneAndTheCameraAreReadOnTheirOwn()
     {
         _mic = ["Teams"];
