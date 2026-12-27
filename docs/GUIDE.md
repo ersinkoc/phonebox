@@ -1389,7 +1389,7 @@ doesn't do. Add such a key to an **audio profile's actions** to switch the phone
 to be set up once in Settings first.
 
 The **phone mic** (Settings › General › Phone mic, off by default) makes the phone's microphone one of the computer's, over
-adb (USB or Wi-Fi). On Windows it plays into a virtual cable such as VB-CABLE, and apps pick the cable's other end. On Linux it needs
+adb (USB or Wi-Fi). The phone needs Android 11 or later. On Windows it plays into a virtual cable such as VB-CABLE, and apps pick the cable's other end. On Linux it needs
 PipeWire and no cable: while it is on, apps list a microphone called **PhoneBox Mic**. PhoneBox doesn't
 change your default microphone; pick PhoneBox Mic in the app, or in the system's sound settings to use it everywhere. On a
 computer without any other microphone the system may use it by itself. It goes away when the phone mic is turned off. macOS is not supported.
