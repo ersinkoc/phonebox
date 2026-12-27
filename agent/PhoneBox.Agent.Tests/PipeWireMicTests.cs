@@ -115,6 +115,12 @@ public sealed class PipeWireMicTests : IDisposable
         Assert.Contains("\"PhoneBox Mic\"", yes.Message);
         Assert.DoesNotContain("CABLE", yes.Message);
         Assert.Equal((1, true), (fetched, store.Get().PhoneMic.Enabled));
+
+        // the official file put next to the settings by hand is used, as the mic itself would
+        File.Delete(PhoneDeviceSetup.ManagedServerPath(store));
+        File.WriteAllBytes(Path.Combine(_dir, "scrcpy-server"), server);
+        Assert.True((await Run(null)).Ok);
+        Assert.Equal(1, fetched);
     }
 }
 #endif

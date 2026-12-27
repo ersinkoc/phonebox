@@ -74,7 +74,8 @@ public static class PhoneDeviceSetup
         else if (FindPlaybackDevice(playbackDevices(), d => d, endpoint) is null)
             return new(false, $"No playback device named like \"{endpoint}\". Install a virtual cable such as VB-CABLE ({CableUrl}), restart the computer, then press Set up again.");
 
-        var have = new[] { c.ServerPath, ManagedServerPath(cfg), Path.Combine(AppContext.BaseDirectory, "scrcpy-server") }
+        var have = new[] { c.ServerPath, ManagedServerPath(cfg), Path.Combine(AppContext.BaseDirectory, "scrcpy-server"),
+                Path.Combine(Path.GetDirectoryName(cfg.Path) ?? "", "scrcpy-server") } // the places PhoneMic.ServerFile looks in
             .FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p) && Sha256Of(p) == sha256);
         string? serverPath = c.ServerPath;
         if (have is null)
