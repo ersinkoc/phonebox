@@ -6809,20 +6809,28 @@ function applyEInk(enabled) {
 
 // A rect read forces a layout, and emit('fast') has just run the widgets that change the page, so probing the pulsing
 // elements on every tick costs the panel a reflow four times a second while it is awake. Probe at most once a second and
-// step the classes on every tick instead. Matching a selector forces no layout, so the two things that decide whether a
-// probe can see a pulse at all - how many pulses exist and which stack cards are the shown ones - are compared on every
-// tick and probe at once when they change: a pulse that appears or moves card starts on the next tick. A pulse that only
-// comes into view (an open sub page, a scroll) waits for the next probe, never more than a second.
-let pulseSeen = false, pulseProbedAt = -Infinity, pulseCount = -1, pulseCards = null;
+// step the classes on every tick instead. Matching a selector forces no layout, so what decides whether a probe can see a
+// pulse at all - which elements pulse and which stack cards are the shown ones - is compared by identity on every tick
+// and probes at once when it changes: a pulse that appears, is replaced by another, or moves card starts on the next
+// tick. A pulse that only comes into view (an open sub page, a scroll) waits for the next probe, never more than a second.
+let pulseSeen = false, pulseProbedAt = -Infinity, pulseFound = null, pulseCards = null;
+const sameEls = (now, seen) => {
+  if (seen === null || now.length !== seen.length) return false;
+  for (let i = 0; i < now.length; i++) if (now[i] !== seen[i]) return false;
+  return true;
+};
 function beat() {
-  // a for..of leaves the NodeList as it is; spreading it built an array every 250 ms
+  // a for..of leaves the NodeList as it is; spreading it built an array every 250 ms, so the copies are only made when
+  // something changed
   const found = document.querySelectorAll(PULSING);
   // every stack keeps its own active card, so the whole list is compared, not the first one in the document
   const cards = document.querySelectorAll('.stack-item.active');
   const at = performance.now();
-  let moved = found.length !== pulseCount || pulseCards === null || cards.length !== pulseCards.length;
-  if (!moved) for (let i = 0; i < cards.length; i++) if (cards[i] !== pulseCards[i]) { moved = true; break; }
-  if (moved) { pulseCount = found.length; pulseCards = [...cards]; pulseProbedAt = -Infinity; }
+  if (!sameEls(found, pulseFound) || !sameEls(cards, pulseCards)) {
+    pulseFound = [...found];
+    pulseCards = [...cards];
+    pulseProbedAt = -Infinity;
+  }
   if (at - pulseProbedAt >= 1000) {
     pulseProbedAt = at;
     pulseSeen = false;

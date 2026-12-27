@@ -171,3 +171,18 @@ test('a pulse a later stack reveals starts on the next tick', async ({ page }) =
   await page.clock.runFor(500); // two ticks: the first step of the beat is the one that turns beat-2 on
   expect(await page.evaluate(() => document.documentElement.className)).not.toBe(idle);
 });
+// A session row is rebuilt when its status changes, so the pulse that the selector matches can be a different element
+// with the same count: one hidden pulse replaced by one that is on screen.
+test('a pulse element replaced by a visible one starts on the next tick', async ({ page }) => {
+  await load(page);
+  await mount(page, DOT, 'left: 2000px; top: 0'); // counted by the selector, off screen, so nothing pulses
+  await page.clock.runFor(1250); // the last probe has just run and found nothing to pulse
+  const idle = await page.evaluate(() => document.documentElement.className);
+  await page.evaluate(() => {
+    const old = document.querySelector('#pulse-fixture .sess');
+    old.replaceWith(old.cloneNode(true));
+    document.getElementById('pulse-fixture').style.left = '0';
+  });
+  await page.clock.runFor(500); // two ticks: the first step of the beat is the one that turns beat-2 on
+  expect(await page.evaluate(() => document.documentElement.className)).not.toBe(idle);
+});
