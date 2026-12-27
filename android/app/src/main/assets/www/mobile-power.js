@@ -1,4 +1,6 @@
 /* PhoneBox on the local network. All power actions require a fresh paired session. */
+import { installSpeakerUi } from './speaker.js';
+
 export function installPowerMenu(api, headers) {
   const launcher = document.createElement('button');
   launcher.id = 'pbPower';
@@ -509,43 +511,69 @@ export function installPowerMenu(api, headers) {
   androidBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
   const androidSheet = document.createElement('dialog');
   androidSheet.id = 'pbAndroidSheet';
-  androidSheet.innerHTML = `<header><h2>Android screen</h2><button aria-label="Close" class="close">×</button></header>
-    <div class="pb-android-step"><button type="button" data-step="prev">‹ Prev screen</button><button type="button" data-step="next">Next screen ›</button></div>
+  androidSheet.innerHTML = `<header><h2>Android screen</h2><span class="pb-android-badge" id="pbAndroidLockBadge">Unlocked</span><button aria-label="Close" class="close">×</button></header>
+    <button type="button" class="pb-android-lock" aria-pressed="false">
+      <span class="pb-lock-label"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9"/></svg><span>Lock screen (no auto-return)</span></span>
+      <span class="pb-lock-state">Off</span>
+    </button>
+    <div class="pb-android-step"><button type="button" data-step="prev">‹ Prev</button><button type="button" data-step="next">Next ›</button></div>
     <div class="pb-android-pages"></div>
     <p class="pb-android-status" role="status"></p>`;
   document.body.append(androidBtn, androidSheet);
 
   const aPages = androidSheet.querySelector('.pb-android-pages');
   const aStatus = androidSheet.querySelector('.pb-android-status');
-  let aGen = 0, aCurrentId = null;
+  const aLockBtn = androidSheet.querySelector('.pb-android-lock');
+  const aLockBadge = androidSheet.querySelector('#pbAndroidLockBadge');
+  const aLockState = androidSheet.querySelector('.pb-lock-state');
+  let aGen = 0, aCurrentId = null, aLocked = false;
+  const paintLock = () => {
+    aLockBtn.setAttribute('aria-pressed', String(aLocked));
+    aLockBadge.textContent = aLocked ? 'Locked' : 'Unlocked';
+    aLockBadge.classList.toggle('locked', aLocked);
+    aLockState.textContent = aLocked ? 'On' : 'Off';
+    aLockBtn.querySelector('path').setAttribute('d', aLocked ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-1.9');
+  };
   const paintAndroidCurrent = () => {
     for (const b of aPages.querySelectorAll('button[data-page]')) {
       b.setAttribute('aria-current', String(b.dataset.page === aCurrentId));
     }
   };
-  const switchAndroid = async (params, label) => {
+  const switchAndroid = async (params, label, onSuccess) => {
     const mine = ++aGen;
-    aStatus.textContent = 'Switching Android to ' + label + '…';
+    aStatus.textContent = label + '…';
     try {
       const r = await fetch(api + '/browser/android-page?' + new URLSearchParams(params), {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { ...headers },
       });
       const data = await r.json().catch(() => ({}));
       if (mine !== aGen) return;
-      if (!r.ok) throw new Error(data.error || (r.status === 401 ? 'Pair this browser again.' : 'Could not switch Android screen.'));
+      if (!r.ok) throw new Error(data.error || (r.status === 401 ? 'Pair this browser again.' : 'Could not update Android screen.'));
       if (params.page) { aCurrentId = params.page; paintAndroidCurrent(); }
-      aStatus.textContent = 'Android switched to ' + label + '.';
+      if (onSuccess) onSuccess();
+      aStatus.textContent = label + ' done.';
     } catch (e) {
-      if (mine === aGen) aStatus.textContent = e.message || 'Could not switch Android screen.';
+      if (mine === aGen) aStatus.textContent = e.message || 'Could not update Android screen.';
     }
   };
+  aLockBtn.onclick = () => {
+    const next = !aLocked;
+    switchAndroid({ lock: next ? 'on' : 'off' }, next ? 'Locking Android screen' : 'Unlocking Android screen', () => {
+      aLocked = next;
+      paintLock();
+    });
+  };
   for (const b of androidSheet.querySelectorAll('[data-step]')) {
-    b.onclick = () => switchAndroid({ step: b.dataset.step }, b.dataset.step === 'prev' ? 'previous screen' : 'next screen');
+    b.onclick = () => {
+      const params = { step: b.dataset.step };
+      if (aLocked) params.lock = 'on';
+      switchAndroid(params, b.dataset.step === 'prev' ? 'Previous screen' : 'Next screen');
+    };
   }
   const loadAndroidPages = async () => {
     aStatus.textContent = '';
     if (!aPages.childElementCount) {
-      aPages.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#9fb2c7;padding:12px">Loading pages…</div>';
+      aPages.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#8e8e93;padding:12px">Loading pages…</div>';
     }
     try {
       const r = await fetch(api + '/config', { credentials: 'same-origin', cache: 'no-store', headers: { ...headers } });
@@ -558,7 +586,11 @@ export function installPowerMenu(api, headers) {
         b.dataset.page = p.id;
         const iconPrefix = p.icon && !/^[a-z0-9-]+$/i.test(p.icon) ? p.icon + ' ' : '';
         b.textContent = iconPrefix + (p.title || p.id);
-        b.onclick = () => switchAndroid({ page: p.id }, p.title || p.id);
+        b.onclick = () => {
+          const params = { page: p.id };
+          if (aLocked) params.lock = 'on';
+          switchAndroid(params, 'Switch to ' + (p.title || p.id));
+        };
         return b;
       }));
       paintAndroidCurrent();
@@ -576,6 +608,9 @@ export function installPowerMenu(api, headers) {
   androidSheet.addEventListener('click', (e) => { if (e.target === androidSheet) androidSheet.close(); });
   androidSheet.querySelector('.close').onclick = () => androidSheet.close();
   androidBtn.onclick = () => { loadAndroidPages(); androidSheet.showModal(); };
+
+  // ---- Multi-Device Phone Speaker (Web Audio PWA + Remote Android L/R) ----
+  installSpeakerUi({ api, headers, isAndroid: false });
 
   for (const type of ['pointerdown', 'touchstart', 'click']) {
     for (const el of [mouseBtn, mouseSheet, androidBtn, androidSheet]) el.addEventListener(type, e => e.stopPropagation());

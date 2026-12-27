@@ -51,14 +51,14 @@ html[data-custom-font] .w.has-custom-font { --w-font: var(--widget-font); }
 /* An engine that knows :not(a, b) (Chromium 88, with aspect-ratio) reads these at their own specificity, (0,4,0). */
 @supports (aspect-ratio: 1) {
   .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
-    background: linear-gradient(145deg, rgba(255, 255, 255, calc(.16 * var(--tile-fill, 1))), rgba(255, 255, 255, calc(.05 * var(--tile-fill, 1))) 45%, rgba(255, 255, 255, calc(.08 * var(--tile-fill, 1))));
-    border: 1px solid rgba(255, 255, 255, .26);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
+    background: linear-gradient(155deg, rgba(18, 18, 20, calc(.72 * var(--tile-fill, 1))), rgba(10, 10, 12, calc(.58 * var(--tile-fill, 1))));
+    border: 1px solid rgba(255, 255, 255, .15);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 rgba(255, 255, 255, .04);
     isolation: isolate;
   }
   .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
     content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; border-radius: inherit;
-    background: linear-gradient(160deg, rgba(255, 255, 255, calc(.22 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 38%);
+    background: linear-gradient(160deg, rgba(255, 255, 255, calc(.07 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 40%);
   }
 }
 /* Chromium before 88 drops a :not() with a list, so it gets the same as a chain of :not(): (0,10,0), which would beat
@@ -66,29 +66,29 @@ html[data-custom-font] .w.has-custom-font { --w-font: var(--widget-font); }
    and Glass gives it only what they leave alone. */
 @supports not (aspect-ratio: 1) {
   html:not([data-theme="terminal"]) .w.card[data-widget-surface="glass"]:not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) {
-    background: linear-gradient(145deg, rgba(255, 255, 255, calc(.16 * var(--tile-fill, 1))), rgba(255, 255, 255, calc(.05 * var(--tile-fill, 1))) 45%, rgba(255, 255, 255, calc(.08 * var(--tile-fill, 1))));
-    border: 1px solid rgba(255, 255, 255, .26);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
+    background: linear-gradient(155deg, rgba(18, 18, 20, calc(.72 * var(--tile-fill, 1))), rgba(10, 10, 12, calc(.58 * var(--tile-fill, 1))));
+    border: 1px solid rgba(255, 255, 255, .15);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 rgba(255, 255, 255, .04);
     isolation: isolate;
   }
   html[data-theme="terminal"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) { isolation: isolate; }
   .w.card[data-widget-surface="glass"]:not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html)::before {
     content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; border-radius: inherit;
-    background: linear-gradient(160deg, rgba(255, 255, 255, calc(.22 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 38%);
+    background: linear-gradient(160deg, rgba(255, 255, 255, calc(.07 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 40%);
   }
 }
 .w[data-widget-surface="glass"] .key {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, .12)), rgba(255, 255, 255, .04));
-  border-color: color-mix(in srgb, var(--k) 40%, rgba(255, 255, 255, .26));
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .3);
-  transition: transform .18s cubic-bezier(.2, .8, .2, 1), opacity .18s cubic-bezier(.2, .8, .2, 1);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--k) 22%, rgba(20, 20, 23, .72)), rgba(11, 11, 12, .60));
+  border-color: color-mix(in srgb, var(--k) 32%, rgba(255, 255, 255, .15));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .18);
+  transition: transform .18s cubic-bezier(.2, 1.4, .4, 1), opacity .18s cubic-bezier(.2, .8, .2, 1);
 }
-.w[data-widget-surface="glass"] .key:active { transform: scale(.95); filter: none; opacity: .85; }
+.w[data-widget-surface="glass"] .key:active { transform: scale(.96); filter: none; opacity: .88; }
 .w[data-widget-surface="glass"] .proc,
 .w[data-widget-surface="glass"] .q-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04));
-  border-color: rgba(255, 255, 255, .2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
+  background: linear-gradient(155deg, rgba(18, 18, 20, .68), rgba(11, 11, 12, .60));
+  border-color: rgba(255, 255, 255, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
 }
 /* an explicit shadow: false clears all of the glass box-shadow, the inset sheen included, as it does on the widget
    itself (above); the key's status ring is drawn by .key::after and stays */
@@ -100,12 +100,7 @@ html[data-custom-font] .w.has-custom-font { --w-font: var(--widget-font); }
    background; a page photo background paints over it. */
 body:not(.has-wallpaper) .page.has-glass::before {
   content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(45% 55% at 12% 18%, rgba(56, 189, 248, .55), transparent 70%),
-    radial-gradient(40% 50% at 88% 22%, rgba(168, 85, 247, .5), transparent 70%),
-    radial-gradient(50% 60% at 70% 95%, rgba(45, 212, 191, .45), transparent 70%),
-    radial-gradient(45% 55% at 20% 90%, rgba(244, 114, 182, .35), transparent 70%),
-    #070a14;
+  background: #000000;
 }
 body[data-theme="white"]:not(.has-wallpaper) .page.has-glass::before {
   background:

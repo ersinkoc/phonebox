@@ -2,25 +2,26 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spotify</title>
 <style>
+@font-face{font-family:'Manrope';font-style:normal;font-weight:200 800;font-display:swap;src:url('manrope-latin.woff2') format('woff2')}
 *{box-sizing:border-box}
 html{color-scheme:dark}
-html,body{height:100%;margin:0;background:transparent;color:#fff;font:14px "Segoe UI",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-body{position:relative;display:flex;flex-direction:column;padding:clamp(6px,1.5vw,12px);gap:6px;overflow:hidden;text-shadow:0 1px 6px rgba(0,0,0,.65)}
+html,body{height:100%;margin:0;background:transparent;color:#f4f4f5;font:500 14px Manrope,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+body{position:relative;display:flex;flex-direction:column;padding:clamp(6px,1.5vw,12px);gap:6px;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;background:transparent;border:0;padding:0}
-svg{display:block;flex:none;filter:drop-shadow(0 1px 4px rgba(0,0,0,.55))}
+svg{display:block;flex:none}
 
 #browse-card{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
 header{display:flex;align-items:center;gap:8px;min-height:34px;flex:none}
 .tabs{display:flex;align-items:center;gap:14px}
-.pill{position:relative;padding:6px 2px;font-size:13.5px;font-weight:600;color:rgba(245,252,248,.68);display:inline-flex;align-items:center;gap:5px;transition:color .15s}
-.pill[aria-pressed=true]{color:#ffffff}
-.pill[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:#1ed760;box-shadow:0 0 8px rgba(30,215,96,.6)}
-#count{margin-left:auto;color:rgba(240,248,243,.68);font-size:12px;font-variant-numeric:tabular-nums}
-select{background:transparent;color:#fff;border:0;border-bottom:1px solid rgba(255,255,255,.22);border-radius:0;min-height:28px;padding:2px 4px;font-size:12px;outline:none}
-select option{background:#171717;color:#fff}
-.icon-btn{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:rgba(245,252,248,.85);transition:transform .12s,color .12s}
-.icon-btn:active{transform:scale(.88);color:#1ed760}
+.pill{position:relative;padding:6px 2px;font-size:13.5px;font-weight:700;color:#8e8e93;display:inline-flex;align-items:center;gap:5px;transition:color .15s}
+.pill[aria-pressed=true]{color:#f4f4f5}
+.pill[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:#ffffff}
+#count{margin-left:auto;color:#8e8e93;font-size:12px;font-variant-numeric:tabular-nums}
+select{background:rgba(20,20,23,.76);color:#f4f4f5;border:1px solid rgba(255,255,255,.14);border-radius:10px;min-height:30px;padding:2px 8px;font-size:12px;outline:none}
+select option{background:#0b0b0c;color:#f4f4f5}
+.icon-btn{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:#a1a1aa;transition:transform .16s cubic-bezier(.2,1.4,.4,1),color .12s,background-color .12s}
+.icon-btn:active{transform:scale(.9);color:#ffffff;background:rgba(255,255,255,.14)}
 .icon-btn:disabled{opacity:.35;cursor:default}
 
 #detail-head{display:none;align-items:center;gap:8px;min-width:0}
@@ -30,9 +31,9 @@ select option{background:#171717;color:#fff}
 #play-all{display:inline-flex;align-items:center;gap:4px;color:#1ed760;font-size:13px;font-weight:700;flex:none;height:32px;padding:0 4px;transition:transform .12s}
 #play-all:active{transform:scale(.9)}
 
-#search{background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.20);border-radius:0;padding:5px 2px;width:100%;min-height:30px;flex:none;outline:none}
-#search:focus{border-bottom-color:#1ed760}
-#search::placeholder{color:rgba(235,246,239,.56)}
+#search{background:rgba(20,20,23,.72);border:1px solid rgba(255,255,255,.13);border-radius:12px;padding:7px 11px;width:100%;min-height:34px;flex:none;outline:none;color:#f4f4f5}
+#search:focus{border-color:#ffffff}
+#search::placeholder{color:#8e8e93}
 
 #list{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y;padding-right:2px}
 #list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:12px 10px;align-content:start;padding:4px 2px 6px}
@@ -44,7 +45,7 @@ select option{background:#171717;color:#fff}
 .card-open:active,.card-art:active{opacity:.78}
 .card-art{position:relative;width:100%;height:100%;border-radius:10px;background:rgba(255,255,255,.08);overflow:hidden;display:flex;align-items:center;justify-content:center;color:rgba(235,246,239,.55);box-shadow:0 4px 14px rgba(0,0,0,.38)}
 .card-art img{width:100%;height:100%;object-fit:cover;display:block}
-.card-play{position:absolute;right:6px;bottom:6px;width:32px;height:32px;border-radius:999px;background:rgba(0,0,0,.46);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#1ed760;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.45);transition:transform .12s;z-index:2}
+.card-play{position:absolute;right:6px;bottom:6px;width:34px;height:34px;border-radius:999px;background:rgba(12,12,14,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);color:#1ed760;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14);transition:transform .16s cubic-bezier(.2,1.4,.4,1);z-index:2}
 .card-play:active{transform:scale(.88)}
 .card-name{font-size:12.5px;font-weight:600;line-height:1.22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .card-sub{font-size:11px;color:rgba(235,246,239,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -88,26 +89,27 @@ select option{background:#171717;color:#fff}
 .mini-sub{display:flex;align-items:center;gap:5px;font-size:11.5px;color:rgba(235,246,239,.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini-ctrls{
   display:flex;align-items:center;gap:2px;flex:none;
-  padding:3px 6px;border-radius:999px;
-  background:transparent;
-  backdrop-filter:blur(16px) saturate(145%);
-  -webkit-backdrop-filter:blur(16px) saturate(145%);
-  border:1px solid rgba(255,255,255,.16);
-  box-shadow:0 4px 16px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.10);
+  padding:4px 6px;border-radius:999px;
+  background:rgba(12,12,14,.84);
+  backdrop-filter:blur(18px) saturate(150%);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid rgba(255,255,255,.15);
+  box-shadow:0 6px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14);
 }
 
 /* Swipe-up bottom sheet */
-#sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity .22s ease;z-index:20}
+#sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.68);opacity:0;pointer-events:none;transition:opacity .22s ease;z-index:20}
 #sheet-backdrop.open{opacity:1;pointer-events:auto}
 #sheet{
   position:fixed;left:0;right:0;bottom:0;max-height:88%;
   display:flex;flex-direction:column;gap:8px;
-  padding:8px clamp(10px,2vw,16px) clamp(10px,2vw,14px);
-  background:rgba(0,0,0,.76);
-  backdrop-filter:blur(22px) saturate(140%);
-  -webkit-backdrop-filter:blur(22px) saturate(140%);
-  border-top:1px solid rgba(255,255,255,.16);
-  border-radius:18px 18px 0 0;
+  padding:10px clamp(12px,2vw,16px) clamp(12px,2vw,16px);
+  background:rgba(11,11,12,.94);
+  backdrop-filter:blur(24px) saturate(150%);
+  -webkit-backdrop-filter:blur(24px) saturate(150%);
+  border-top:1px solid rgba(255,255,255,.15);
+  border-radius:24px 24px 0 0;
+  box-shadow:0 -16px 48px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);
   transform:translateY(105%);
   transition:transform .24s cubic-bezier(.22,.85,.32,1);
   z-index:21;
@@ -124,12 +126,12 @@ select option{background:#171717;color:#fff}
 .np-artist{font-size:12px;color:rgba(235,246,239,.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .np-ctrls{
   display:flex;align-items:center;justify-content:space-between;gap:6px;
-  padding:4px 10px;border-radius:999px;
-  background:rgba(255,255,255,.07);
+  padding:5px 10px;border-radius:999px;
+  background:rgba(20,20,23,.76);
   backdrop-filter:blur(14px) saturate(140%);
   -webkit-backdrop-filter:blur(14px) saturate(140%);
   border:1px solid rgba(255,255,255,.14);
-  box-shadow:0 4px 14px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.08);
+  box-shadow:0 6px 18px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.1);
 }
 .ctrl-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;color:rgba(248,253,250,.88);transition:transform .12s,color .12s}
 .ctrl-btn.primary{width:42px;height:42px;color:#1ed760}
@@ -205,9 +207,9 @@ footer:empty{display:none}
 }
 
 /* Keep the wallpaper contrast palette in control when supplied by the host. */
-html:not([data-ink]) #lib-head .tabs {background:#ffffff10;border-radius:14px;gap:2px;padding:3px}
+html:not([data-ink]) #lib-head .tabs {background:rgba(18,18,20,.68);border:1px solid rgba(255,255,255,.12);border-radius:14px;gap:2px;padding:3px}
 html:not([data-ink]) #lib-head .pill {border-radius:11px;color:#c3ccc8;min-height:38px;padding-inline:8px}
-html:not([data-ink]) #lib-head .pill[aria-pressed=true] {background:#def9e8;color:#10291c}
+html:not([data-ink]) #lib-head .pill[aria-pressed=true] {background:#ffffff;color:#000000}
 html:not([data-ink]) #lib-head .pill::after {display:none}
 html:not([data-ink]) .row.chosen,html:not([data-ink]) .song-btn.chosen {
   background:rgba(30,215,96,.1);box-shadow:inset 3px 0 #41df85;border-radius:8px
@@ -337,11 +339,12 @@ html:not([data-ink]) .sub {font-size:12px;color:#bcc8c2}
 
 <script>
 const el=id=>document.getElementById(id);
-const panelBase='/agent/api/controls/spotify/panel/';
+const panelBase=(location.pathname.endsWith('/spotify.html')||location.hostname==='appassets.androidplatform.net')?'/agent/api/controls/spotify/panel/':'';
 function panelFetch(path, options={}) {
-  const headers={'X-PhoneBox-Panel':'1','X-PhoneBox-Timeout':'30000'};
+  const headers={'X-PhoneBox-Panel':'1','X-PhoneBox-Timeout':'30000',...(options.headers||{})};
   if(options.method==='POST'){
     headers['Content-Type']='application/json';
+    if(!panelBase&&!headers['X-PhoneBox'])headers['X-PhoneBox']='library';
     if(location.hostname==='appassets.androidplatform.net')headers['X-Spotify-Body']=encodeURIComponent(options.body || '{}');
   }
   return fetch(panelBase+path,{...options,headers,credentials:'same-origin',cache:'no-store'});

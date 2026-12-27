@@ -179,6 +179,14 @@ class MainActivity : Activity(), SensorEventListener {
     }
     private val haVoiceTts by haVoiceTtsLazy
     private lateinit var link: AgentLink
+    private val speakerPlayerLazy = lazy {
+        PhoneSpeakerPlayer(this, link) { running ->
+            runOnUiThread {
+                if (!destroyed) web.evaluateJavascript("window.onPhoneSpeakerChanged && window.onPhoneSpeakerChanged($running)", null)
+            }
+        }
+    }
+    private val speakerPlayer by speakerPlayerLazy
     // The other paired computers' waiting cards, for the panel's banner (#2169): asked only while the panel is on screen
     // and not released by standby, and only while the panel wants them (its Display switch, not the night screen)
     private val otherPcsWatchLazy = lazy {
@@ -706,9 +714,22 @@ class MainActivity : Activity(), SensorEventListener {
         // often, up to every 30 s (#1035): each attempt costs a connection, and the panel's own poll still notices the computer coming back
         stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS, quickRetries = PANEL_STREAM_QUICK_RETRIES) { event, data ->
             markHostAnswer()   // a beat on the live stream is proof of life too
+            if (event == "event") {
+                runCatching {
+                    val evObj = JSONObject(data)
+                    if (evObj.optString("kind") == "speaker") {
+                        val v = evObj.optJSONObject("data")
+                        val targetId = v?.optString("id") ?: ""
+                        if (targetId == "*" || targetId == speakerPlayer.deviceId) {
+                            speakerPlayer.setEnabled(v?.optBoolean("listen", false) == true)
+                        }
+                    }
+                }
+            }
             val js = "window.onAgentStream && window.onAgentStream(${JSONObject.quote(event)}, ${JSONObject.quote(data)})"
             runOnUiThread { if (!destroyed) web.evaluateJavascript(js, null) }
         }
+        speakerPlayer.restoreIfEnabled()
 
         web = createPanelWebView() ?: run { showWebViewFailure(); return }
         setContentView(web)
@@ -782,7 +803,7 @@ class MainActivity : Activity(), SensorEventListener {
                     if (url.toString() != "$PANEL_ORIGIN/assets/www/spotify.html") return FORBIDDEN()
                     r.responseHeaders = mapOf(
                         "X-Frame-Options" to "SAMEORIGIN",
-                        "Content-Security-Policy" to "frame-ancestors 'self'; default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+                        "Content-Security-Policy" to "frame-ancestors 'self'; default-src 'none'; img-src 'self'; font-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
                     )
                 }
                 // The panel's own host never goes to the network: over plain http someone on the network could answer
@@ -1617,6 +1638,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyHandler.removeCallbacks(headsetCheck)
         headsetChecks.shutdownNow()
         if (bluetoothMicLazy.isInitialized()) bluetoothMic.release()
+        if (speakerPlayerLazy.isInitialized()) speakerPlayer.stop()
         if (haVoiceTtsLazy.isInitialized()) haVoiceTts.destroy()
         if (phoneAppsLazy.isInitialized()) phoneApps.close()
         if (appUpdateLazy.isInitialized()) { AppUpdate.onState = null; appUpdateLazy.value.close() }
@@ -2010,6 +2032,20 @@ class MainActivity : Activity(), SensorEventListener {
         /** Drops the pointer events still waiting, except the release of a button already pressed. */
         @JavascriptInterface
         fun trackpadDrop(key: String) { if (ok(key)) link.dropTrackpad() }
+
+        @JavascriptInterface
+        fun speakerSetEnabled(key: String, enable: Boolean) {
+            if (ok(key)) speakerPlayer.setEnabled(enable)
+        }
+
+        @JavascriptInterface
+        fun speakerIsRunning(key: String): Boolean = ok(key) && speakerPlayer.isRunning
+
+        @JavascriptInterface
+        fun speakerDeviceId(key: String): String = if (ok(key)) speakerPlayer.deviceId else ""
+
+        @JavascriptInterface
+        fun speakerDeviceName(key: String): String = if (ok(key)) speakerPlayer.deviceName else ""
 
         /**
          * The Camera widget's enlarged picture of the computer's screen, decoded by the app in that box (CSS px). The

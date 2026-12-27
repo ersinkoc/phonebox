@@ -209,6 +209,7 @@ builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Numpad>();
 builder.Services.AddSingleton<Dictation>();
 builder.Services.AddSingleton<SpectrumAnalyzer>();
+builder.Services.AddSingleton<PhoneSpeaker>();
 AddMonitor<SystemMonitor>(builder.Services);
 AddMonitor<RtssMonitor>(builder.Services);
 AddMonitor<MediaMonitor>(builder.Services);
@@ -730,12 +731,19 @@ app.MapPost("/api/browser/android-page", (HttpRequest req, PushStore push) =>
         if (auth.Verdict != BrowserPanel.Verdict.Session) return Results.StatusCode(401);
     }
     var step = req.Query["step"].ToString();
+    var lockMode = req.Query["lock"].ToString();
+    if (lockMode is not ("on" or "off" or "toggle")) lockMode = "";
     if (step is "next" or "prev")
-        return Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { step, androidOnly = true })));
+        return Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { step, @lock = lockMode, androidOnly = true })));
     var page = req.Query["page"].ToString().Trim();
-    if (string.IsNullOrEmpty(page) || page.Length > 64)
-        return Results.BadRequest(new { error = "Missing page id." });
-    return Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { page, countdown = 0, androidOnly = true })));
+    if (!string.IsNullOrEmpty(page))
+    {
+        if (page.Length > 64) return Results.BadRequest(new { error = "Invalid page id." });
+        return Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { page, countdown = 0, @lock = lockMode, androidOnly = true })));
+    }
+    if (lockMode.Length > 0)
+        return Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { @lock = lockMode, androidOnly = true })));
+    return Results.BadRequest(new { error = "Missing page id." });
 });
 
 // Installed Windows Start Menu apps for adding/removing app shortcuts directly from the Shortcuts & Apps page
@@ -832,7 +840,7 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =
         if (file == "spotify.html")
         {
             res.Headers["X-Frame-Options"] = "SAMEORIGIN";
-            res.Headers["Content-Security-Policy"] = "frame-ancestors 'self'; default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+            res.Headers["Content-Security-Policy"] = "frame-ancestors 'self'; default-src 'none'; img-src 'self'; font-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
         }
         if (file == "version.json") return Results.Json(new { build = panelBuild });
         if (file == "index.html")
@@ -1159,6 +1167,35 @@ app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct
     using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
     var r = await PhoneDeviceSetup.SetupMicAsync(cfg, PhoneDeviceSetup.PlaybackDevices, (url, t) => PhoneDeviceSetup.DownloadAsync(http, url, t), ct);
     return Results.Json(r);
+});
+
+// Multi-device Phone Speaker (Windows loopback -> Android native AudioTrack & multiple Web/PWA clients with L/R/Stereo routing)
+app.MapGet("/api/speaker/state", (PhoneSpeaker speaker) => Results.Json(speaker.Snapshot()));
+app.MapPost("/api/speaker/action", async (HttpRequest req, PhoneSpeaker speaker, CancellationToken ct) =>
+{
+    PhoneSpeaker.ActionRequest? body = null;
+    try { body = await req.ReadFromJsonAsync<PhoneSpeaker.ActionRequest>(ct); }
+    catch (JsonException) { return Results.BadRequest(new { error = "Invalid JSON." }); }
+    if (body is null) return Results.BadRequest(new { error = "Missing body." });
+    return Results.Json(speaker.ApplyAction(body));
+});
+app.MapGet("/api/speaker/stream", async (HttpContext ctx, string? id, string? name, string? kind, PhoneSpeaker speaker, IHostApplicationLifetime life) =>
+{
+    var devId = !string.IsNullOrWhiteSpace(id) ? id : ctx.Request.Headers["X-PhoneBox-Device"].ToString();
+    var devName = !string.IsNullOrWhiteSpace(name) ? name : ctx.Request.Headers["X-PhoneBox-Model"].ToString();
+    using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
+    await speaker.ServeHttpStreamAsync(ctx, devId, devName, kind ?? "android", linked.Token);
+});
+app.Map("/api/speaker/ws", async (HttpContext ctx, string? id, string? name, string? kind, PhoneSpeaker speaker, IHostApplicationLifetime life) =>
+{
+    if (!ctx.WebSockets.IsWebSocketRequest)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+    using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
+    await speaker.ServeWebSocketAsync(ws, id, name, kind ?? "pwa", linked.Token);
 });
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });
 

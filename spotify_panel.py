@@ -733,7 +733,7 @@ def serve():
     from phonebox_replies import ReplyError, relayed_messages, reply_status, submit_reply
 
     base = "/" + panel_key()
-    page = Path(__file__).with_name("spotify_panel.html")
+    page = Path(__file__).parent / "android" / "app" / "src" / "main" / "assets" / "www" / "spotify.html"
     dashboards = Path(__file__).with_name("phonebox_dashboards.html")
     swipe = Path(__file__).with_name("phonebox_swipe.js")
     data_routes = {
@@ -755,7 +755,7 @@ def serve():
             self.send_header("X-Content-Type-Options", "nosniff")
             if mime.startswith("text/html"):
                 self.send_header("Content-Security-Policy",
-                                 "default-src 'none'; connect-src 'self'; img-src 'self'; "
+                                 "default-src 'none'; connect-src 'self'; img-src 'self'; font-src 'self'; "
                                  "script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()

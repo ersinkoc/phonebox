@@ -231,6 +231,8 @@ public sealed class AgentConfig
     public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
+    /// <summary>Multi-device phone speakers (Windows loopback streamed to Android + PWA clients with Left/Right/Stereo routing).</summary>
+    public SpeakerConfig Speaker { get; set; } = new();
     /// <summary>The user's corrections of the shipped interface text (Settings › System › Translations), by language and
     /// key: dictionary keys as they are, catalog and panel entries as "tc:" or "tp:" and their English text. Text only
     /// (<see cref="TranslationOverrides"/>); the settings page, the panel preview and the phones show them.</summary>
@@ -1046,11 +1048,28 @@ public sealed class LanConfig
     public List<string> BrowserHosts { get; set; } = [];
 }
 
+public sealed class SpeakerDeviceConfig
+{
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "pwa";
+    public string Channel { get; set; } = "stereo";
+    public int Volume { get; set; } = 100;
+    public bool Muted { get; set; }
+    public int DelayMs { get; set; }
+    public bool AutoListen { get; set; }
+}
+
+public sealed class SpeakerConfig
+{
+    public bool Enabled { get; set; } = true;
+    public Dictionary<string, SpeakerDeviceConfig> Devices { get; set; } = new(StringComparer.Ordinal);
+}
+
 public sealed class UpdateConfig
 {
     /// <summary>Install new GitHub releases automatically (phone app over USB, agent in place).</summary>
     public bool Auto { get; set; } = true;
-    public string Repo { get; set; } = "ersinkoc/phonebox";
+    public string Repo { get; set; } = "MohaMedTArEk912/phonebox";
 }
 
 public sealed class ClaudeConfig
@@ -2694,6 +2713,21 @@ public sealed partial class ConfigStore(string path)
     /// <summary>Switches Phone mic on or off (#1780), as <see cref="SetNotifySound"/> does for its setting.</summary>
     public string? SetPhoneMic(bool? on) =>
         SetSwitch(on, PhoneMicSwitch);
+
+    public string? SetSpeaker(Action<SpeakerConfig> mutate)
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            if (UnreadableLocked()) return "The settings file could not be read; speaker settings were not changed.";
+            if (KeepIgnoredLocked() is { } notKept) return notKept;
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
+            mutate(cfg.Speaker);
+            try { WriteLocked(cfg); }
+            catch (Exception ex) { return ex.Message; }
+            return null;
+        }
+    }
 
     /// <summary>One saved setting that a key can switch without the settings page.</summary>
     private sealed record KeySwitch(string What, Func<AgentConfig, bool> Read, Action<AgentConfig, bool> Write);
