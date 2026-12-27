@@ -92,7 +92,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     public void Recheck() => Interlocked.Exchange(ref _recheck, 1);
 
     private readonly AdbTransports _transports = new();
-    private string[] _posing = [];
+    private volatile string[] _posing = []; // attached, but not confirmed as what they look like
 
     /// <summary>What adb says about its devices of one kind ("-d" USB, "-e" TCP). No answer in time says nothing.</summary>
     private static async Task<AdbTransports.Kind> AskKind(string adb, string kind, CancellationToken ct)
@@ -206,7 +206,8 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     /// "Phone to use" naming a remembered phone's serial number, its USB / Wi-Fi choice and its Wi-Fi connection all count.
     /// For whoever acts on a phone outside the round (installing and updating the app), checked again just before acting.
     /// </summary>
-    public bool UsesDevice(string serial) => Uses(serial, _all, cfg.Get(), _hwView, auto?.Phones ?? [])
+    public bool UsesDevice(string serial) => !_posing.Contains(serial, StringComparer.Ordinal)
+        && Uses(serial, _all, cfg.Get(), _hwView, auto?.Phones ?? [])
         && (trust is null || UsbTrust.IsTrusted(cfg.Get(), serial)); // a USB phone nobody trusted here is not installed to either
 
     internal static bool Uses(string serial, string[] all, AgentConfig settings, IReadOnlyDictionary<string, string> hw,
@@ -669,7 +670,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     {
         // The selected phones, and any other attached phone this agent set its rule on: Settings › Phone connection may
         // have switched to another phone since, which leaves the earlier one out of _devices with the rule still on it.
-        var attached = _all;
+        var attached = _all.Union(_posing).ToArray(); // the rule may be from before adb stopped confirming the connection
         var phones = _devices.Union(_setHere.Keys.Where(attached.Contains)).Union(_pending.Where(attached.Contains)).ToArray();
         if (SessionEnding || phones.Length == 0 || ResolveAdb() is not { } adb) return;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -1329,11 +1330,12 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         usb?.Attached(devices); // before Retain below drops an unchosen Wireless-debugging phone's key
         _unauthorized = entries.Where(e => e.State == "unauthorized").Select(e => e.Serial).ToArray();
         await ReadHwSerialsAsync(adb, devices, ct);
-        foreach (var gone in _setHere.Keys.Except(devices).ToList()) _setHere.Remove(gone); // unplugged: adb dropped its rule
+        foreach (var gone in _setHere.Keys.Except(devices).Except(posing).ToList()) _setHere.Remove(gone); // unplugged: adb dropped its rule
         var settings = cfg.Get();
         var serial = settings.DeviceSerial;
         var ignored = devices.Where(d => settings.IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)
             && (_setHere.ContainsKey(d) || _reverseSet.Contains(d) || _pending.Contains(d))).ToArray();
+        ignored = [.. ignored, .. posing.Where(d => _setHere.ContainsKey(d) || _reverseSet.Contains(d) || _pending.Contains(d))];
         devices = AdbAutoConnect.Choose(devices, settings, _hwView, auto?.Phones ?? []);
         if (trust is not null)
         {

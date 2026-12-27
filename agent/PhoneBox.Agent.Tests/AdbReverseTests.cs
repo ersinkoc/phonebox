@@ -220,6 +220,28 @@ public sealed class AdbReverseTests : IDisposable
         Assert.Equal("", adb.Devices);
         Assert.Empty(adb.AllDevices);
         Assert.DoesNotContain(Calls(), call => call.StartsWith("-s ", StringComparison.Ordinal)); // nothing was asked of it, not even its key
+        Assert.False(adb.UsesDevice(serial)); // nor is the app installed on it
+    }
+
+    [Fact]
+    public async Task AWifiPhoneThatAdbNoLongerConfirmsGivesTheRuleBack()
+    {
+        const string network = "192.168.1.20:41000", rule = "(reverse) tcp:8765 tcp:8765";
+        string Fake(string[] onCable) => FakeAdb([network], rule, null, sdk: 30, onCable: onCable);
+        var store = new ConfigStore(Path.Combine(_dir, "config.json"));
+        Assert.Null(store.Save(JsonSerializer.Serialize(new
+        {
+            adbPath = Fake([]), deviceSerial = network, display = new { homeScreen = false, keepAwake = false, openOnConnect = false },
+        })));
+        using var adb = new AdbReverse(store, NullLogger<AdbReverse>.Instance);
+        await Pass(adb);
+        Assert.Equal(network, adb.Devices);
+        Assert.True(adb.UsesDevice(network));
+        Fake([network]);
+        await Pass(adb);
+        Assert.Equal("", adb.Devices);
+        Assert.False(adb.UsesDevice(network));
+        Assert.Contains("-s " + network + " reverse --remove tcp:8765", Calls());
     }
 
     [Fact]

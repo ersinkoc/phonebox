@@ -20,7 +20,7 @@ public class AdbTransportsTests
                 : AdbTransports.Kind.Parse(false, "", of.Length > 1 ? "error: more than one " + (kind == "-d" ? "USB device" : "emulator")
                     : kind == "-d" ? "error: no devices found\n" : "error: no emulators found\n"));
         }, () => Task.FromResult(_connections is { } fake ? fake(_looks++)
-            : usb.Concat(tcp).Distinct().Select((s, i) => (s, i)).ToDictionary(x => x.s, x => x.i.ToString())));
+            : usb.Concat(tcp).Distinct().ToDictionary(s => s, s => "of " + s)));
 
     [Fact]
     public async Task ARealWifiConnectionPassesWithOrWithoutAPhoneOnTheCable()
@@ -46,6 +46,10 @@ public class AdbTransportsTests
         Assert.Equal([Cable, "second"], await Filter([Cable, "second"], [Net, Net2]));
         await Filter([Cable], [Net, Net2]);
         Assert.Equal([Cable, Net, Net2], await Filter([Cable, "x:1"], [Net, Net2]));
+        // the same names, but the connection is another one: a phone on the cable may have taken its place
+        _connections = _ => new Dictionary<string, string> { [Cable] = "of " + Cable, ["x:1"] = "of x:1", [Net] = "another", [Net2] = "of " + Net2 };
+        Assert.Equal([Cable, Net2], await Filter([Cable, "x:1"], [Net, Net2]));
+        _connections = null;
         await Filter([Cable, "x:1"], [Net2]); // it left the list
         Assert.DoesNotContain(Net, await Filter([Cable, "x:1"], [Net, Net2]));
     }

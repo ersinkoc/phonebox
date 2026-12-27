@@ -25,7 +25,7 @@ internal sealed class AdbTransports
         }
     }
 
-    private HashSet<string> _network = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _network = new(StringComparer.Ordinal); // confirmed, each with adb's number of its connection
     private string[] _asked = [];
 
     /// <summary>
@@ -41,12 +41,12 @@ internal sealed class AdbTransports
     {
         var looks = serials.Where(AgentConfig.IsNetworkSerial).ToArray();
         if (looks.Length == 0) { _network.Clear(); _asked = []; return serials; }
-        if (changed || looks.Any(s => !_network.Contains(s)) || !serials.SequenceEqual(_asked, StringComparer.Ordinal))
+        if (changed || looks.Any(s => !_network.ContainsKey(s)) || !serials.SequenceEqual(_asked, StringComparer.Ordinal))
         {
             _network = await Network(serials, looks, ask, connections);
             _asked = serials;
         }
-        return [.. serials.Where(s => !AgentConfig.IsNetworkSerial(s) || _network.Contains(s))];
+        return [.. serials.Where(s => !AgentConfig.IsNetworkSerial(s) || _network.ContainsKey(s))];
     }
 
     /// <summary>serial -> <c>transport_id</c> from <c>adb devices -l</c>; empty text for a device listed without one (adb before 28).
@@ -67,19 +67,20 @@ internal sealed class AdbTransports
         return found;
     }
 
-    private async Task<HashSet<string>> Network(string[] serials, string[] looks, Func<string, Task<Kind>> ask,
+    private async Task<Dictionary<string, string>> Network(string[] serials, string[] looks, Func<string, Task<Kind>> ask,
         Func<Task<IReadOnlyDictionary<string, string>?>> connections)
     {
         // an address and port or an mDNS name is plain text, and each connection is listed once
         looks = [.. looks.Where(s => s.All(c => c is > ' ' and < '\x7f') && serials.Count(x => x == s) == 1)];
-        if (looks.Length == 0 || await connections() is not { } before) return [];
-        var found = await Confirmed(serials, looks, ask);
-        if (found.Length == 0 || await connections() is not { } after) return [];
+        if (looks.Length == 0 || await connections() is not { } before) return new(StringComparer.Ordinal);
+        var found = await Confirmed(serials, looks, before, ask);
+        if (found.Length == 0 || await connections() is not { } after) return new(StringComparer.Ordinal);
         // the answers are about the devices of that moment: one that came or went meanwhile is asked about again next time
-        return [.. found.Where(s => before.TryGetValue(s, out var was) && after.TryGetValue(s, out var now) && was == now)];
+        return found.Where(s => before.TryGetValue(s, out var was) && after.TryGetValue(s, out var now) && was == now)
+            .ToDictionary(s => s, s => after[s], StringComparer.Ordinal);
     }
 
-    private async Task<string[]> Confirmed(string[] serials, string[] looks, Func<string, Task<Kind>> ask)
+    private async Task<string[]> Confirmed(string[] serials, string[] looks, IReadOnlyDictionary<string, string> connections, Func<string, Task<Kind>> ask)
     {
         var usb = await ask("-d");
         if (usb.None) return looks;
@@ -88,7 +89,7 @@ internal sealed class AdbTransports
         var tcp = await ask("-e");
         if (tcp.None) return [];
         if (tcp.Only is { } net) return [.. looks.Where(s => s == net)];
-        // several of both: one that was a network connection and never left the list still is
-        return [.. looks.Where(s => _network.Contains(s) && _asked.Contains(s, StringComparer.Ordinal))];
+        // several of both: one that was confirmed before still counts while it is the same connection
+        return [.. looks.Where(s => _network.TryGetValue(s, out var was) && was.Length > 0 && connections.TryGetValue(s, out var now) && was == now)];
     }
 }
