@@ -16,15 +16,38 @@ public sealed record PrivacySnapshot(bool? Mic, bool? Camera, IReadOnlyList<stri
 /// </summary>
 public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? config = null) : BackgroundService
 {
-    /// <summary>A snapshot and which of the two it was read for, in one piece, so nobody sees the one without the other.</summary>
-    private sealed record Reading(PrivacySnapshot Snapshot, bool Mic, bool Camera);
+    /// <summary>A snapshot, which of the two it was read for and when, in one piece, so nobody sees one without the others.</summary>
+    private sealed record Reading(PrivacySnapshot Snapshot, bool Mic, bool Camera, long At);
     private volatile Reading? _reading;
 
     public PrivacySnapshot? Snapshot() => _reading?.Snapshot;
 
-    private readonly Task<(List<string> Mic, List<string> Camera)>?[] _once = new Task<(List<string>, List<string>)>?[2];
-    /// <summary>For tests: the apps, instead of the computer's.</summary>
+    /// <summary>How long a condition goes by a reading when no newer one succeeds; what the phones show stays until then.</summary>
+    internal const int StaleMs = 10_000;
+    /// <summary>For tests: the clock, the apps instead of the computer's, and whether one read gives both.</summary>
+    internal Func<long> Now = () => Environment.TickCount64;
     internal Func<bool, bool, (List<string> Mic, List<string> Camera)>? Probe;
+    internal bool ReadsBoth = !OperatingSystem.IsLinux();
+
+    /// <summary>The reads that run right now: the microphone's and the camera's, one and the same where one read gives both.</summary>
+    private readonly Task<(List<string> Mic, List<string> Camera)>?[] _running = new Task<(List<string>, List<string>)>?[2];
+
+    /// <summary>
+    /// Reads the microphone and the camera, as asked. Whoever asks while such a read still runs, the monitor or a macro,
+    /// gets that one's answer: none is ever started a second time.
+    /// </summary>
+    private async Task<(List<string> Mic, List<string> Camera)> ReadShared(bool mic, bool camera)
+    {
+        Task<(List<string> Mic, List<string> Camera)>? micRead, cameraRead;
+        lock (_running)
+        {
+            if (ReadsBoth && _running[0] is null or { IsCompleted: true }) _running[0] = _running[1] = Task.Run(() => (Probe ?? Read)(true, true));
+            if (!ReadsBoth && mic && _running[0] is null or { IsCompleted: true }) _running[0] = Task.Run(() => (Probe ?? Read)(true, false));
+            if (!ReadsBoth && camera && _running[1] is null or { IsCompleted: true }) _running[1] = Task.Run(() => (Probe ?? Read)(false, true));
+            (micRead, cameraRead) = (mic ? _running[0] : null, camera ? _running[1] : null);
+        }
+        return (micRead is null ? [] : (await micRead).Mic, cameraRead is null ? [] : (await cameraRead).Camera);
+    }
 
     /// <summary>
     /// The apps using the microphone (or the camera), or null when that isn't known. When nothing has it read, a
@@ -32,15 +55,9 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
     /// </summary>
     internal IReadOnlyList<string>? Apps(bool camera, TimeSpan? once)
     {
-        if (_reading is { } r && (camera ? r.Camera : r.Mic)) return camera ? r.Snapshot.CameraApps : r.Snapshot.MicApps;
+        if (_reading is { } r && (camera ? r.Camera : r.Mic) && Now() - r.At <= StaleMs) return camera ? r.Snapshot.CameraApps : r.Snapshot.MicApps;
         if (once is not { } limit) return null;
-        Task<(List<string> Mic, List<string> Camera)> now;
-        lock (_once) // one at a time each: whoever asks while a slow one still runs waits for that one
-        {
-            ref var running = ref _once[camera ? 1 : 0];
-            if (running is null || running.IsCompleted) running = Task.Run(() => (Probe ?? Read)(!camera, camera));
-            now = running;
-        }
+        var now = ReadShared(!camera, camera);
         try { return now.Wait(limit) ? camera ? now.Result.Camera : now.Result.Mic : null; }
         catch (AggregateException ex) { log.LogDebug("privacy: {Msg}", ex.GetBaseException().Message); return null; }
     }
@@ -62,12 +79,18 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
                 }
                 // what is no longer asked for goes at once, also when the reading below fails
                 if (_reading is { } old && (old.Mic && !wantMic || old.Camera && !wantCamera))
-                    _reading = Only(old.Snapshot.MicApps, old.Snapshot.CameraApps, old.Mic && wantMic, old.Camera && wantCamera);
-                var (mic, cam) = (Probe ?? Read)(wantMic, wantCamera);
-                // Windows and macOS read both together: what nobody asked for goes no further than here
+                    _reading = Only(old.Snapshot.MicApps, old.Snapshot.CameraApps, old.Mic && wantMic, old.Camera && wantCamera, old.At);
+                var (mic, cam) = await ReadShared(wantMic, wantCamera).WaitAsync(ct);
+                // a slow read can outlast the last one who asked: only what is still wanted goes to the phones and the log
+                if (config is not null)
+                {
+                    var (stillMic, stillCamera) = Wanted(config.Get());
+                    (wantMic, wantCamera) = (wantMic && stillMic, wantCamera && stillCamera);
+                    if (!wantMic && !wantCamera) continue; // the next pass clears it, or reads what is wanted now
+                }
                 if (!wantMic) mic = [];
                 if (!wantCamera) cam = [];
-                _reading = Only(mic, cam, wantMic, wantCamera);
+                _reading = Only(mic, cam, wantMic, wantCamera, Now());
                 var line = $"mic: {(mic.Count > 0 ? string.Join(", ", mic) : "off")}, camera: {(cam.Count > 0 ? string.Join(", ", cam) : "off")}";
                 if (line != lastLog) { if (lastLog is not null) log.LogInformation("{State}", line); lastLog = line; }
             }
@@ -76,11 +99,11 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
         }
     }
 
-    private static Reading Only(IReadOnlyList<string> mic, IReadOnlyList<string> camera, bool hasMic, bool hasCamera)
+    private static Reading Only(IReadOnlyList<string> mic, IReadOnlyList<string> camera, bool hasMic, bool hasCamera, long at)
     {
         if (!hasMic) mic = [];
         if (!hasCamera) camera = [];
-        return new(new(mic.Count > 0, camera.Count > 0, mic, camera), hasMic, hasCamera);
+        return new(new(mic.Count > 0, camera.Count > 0, mic, camera), hasMic, hasCamera, at);
     }
 
     /// <summary>
