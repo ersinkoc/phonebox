@@ -94,7 +94,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], .truenas-server input[type=password], .cam-onvif input[type=password], #jellyfinKey, #jiraToken { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -1026,7 +1026,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       </div>
 
       <!-- the id stays: the card's address (#s/data/mediaArtwork) and its search words ("artwork") are the ones it had -->
-      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec">
+      <div class="card" data-area="data" id="mediaArtworkCard" data-keywords="artwork cover album art now playing media player apps follow ignore spotify browser lyrics lrc kodi libreelec sonos speaker">
         <h3 data-i18n="s.mediaApps.title">Now playing</h3>
         <div class="field">
           <label for="mediaAppsMode" data-i18n="s.mediaApps.mode">Apps on this computer</label>
@@ -1067,6 +1067,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
               <button class="btn sm" id="kodiPasswordRemove" data-i18n="s.mqtt.removePassword" hidden>Remove the saved password</button></div>
           </div>
           <div class="row" style="margin-bottom:12px"><button class="btn sm" id="kodiTest" data-i18n="s.test">Test</button><span class="hint" id="kodiState" role="status"></span></div>
+        </div>
+        <div class="row" style="margin:14px 0 8px"><label class="switch"><input type="checkbox" data-bind="sonos.enabled" aria-labelledby="sonosEnabledLabel"><span></span></label> <span id="sonosEnabledLabel" data-i18n="s.sonos.enable">Show what a Sonos speaker plays too</span></div>
+        <div id="sonosFields" hidden>
+          <p class="hint" style="margin:0 0 12px" data-i18n="s.sonos.hint">For a Sonos speaker on your local network. Enter its IP address, as your router or the Sonos app lists it; for a group, the speaker that leads it. What plays on this computer comes first. The buttons of Now playing do not control Sonos.</p>
+          <div class="field"><label for="sonosHost" data-i18n="s.ha.address">Address</label><input id="sonosHost" type="text" data-bind="sonos.host" maxlength="253" placeholder="192.168.1.40" autocomplete="off" spellcheck="false"></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn sm" id="sonosTest" data-i18n="s.test">Test</button><span class="hint" id="sonosState" role="status"></span></div>
         </div>
         <div id="mediaArtworkRow" hidden>
           <div class="field" style="margin-top:12px">
@@ -1218,6 +1224,19 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label for="trelloToken" data-i18n="s.trello.token">Token</label><input id="trelloToken" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="trelloTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
         </div>
+      </div>
+
+      <div class="card" data-status="jira.enabled" data-area="connections">
+        <h3>Jira</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="jira.enabled" aria-labelledby="jiraEnabledLabel"><span></span></label> <span id="jiraEnabledLabel" data-i18n="s.jira.enable">Connect Jira Cloud (for the Task board widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.jira.hint">Read-only: every 5 minutes the agent reads the issues that are assigned to you and not done, only while a Task board widget with Jira as its source is on an enabled page, and never changes anything in Jira. Enter your site's address, your Atlassian account's email and an API token. The token is write-only: it goes only to Atlassian, never to the phone or the log. Step by step: docs/JIRA.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="jiraSite" data-i18n="s.jira.site">Site address</label><input id="jiraSite" type="text" autocomplete="off" spellcheck="false" placeholder="https://example.atlassian.net"></div>
+          <div class="field"><label for="jiraEmail" data-i18n="s.jira.email">Account email</label><input id="jiraEmail" type="text" inputmode="email" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="jiraToken" data-i18n="s.trello.token">Token</label><input id="jiraToken" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="jiraTokenRemove" data-i18n="s.trello.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="jira.scoped" aria-labelledby="jiraScopedLabel"><span></span></label> <span id="jiraScopedLabel" data-i18n="s.jira.scoped">The token has scopes (it can be limited to reading; recommended)</span></div>
       </div>
 
       <div class="card" data-status="gitea.enabled" data-area="connections">
@@ -2256,6 +2275,7 @@ codex</pre>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/locale-zz-kodi.js"></script>
+<script src="../panel/locale-zz-sonos.js"></script>
 <script src="../panel/locale-zz-notify-with.js"></script>
 <script src="../panel/locale-zz-phonechoice.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
@@ -2364,6 +2384,7 @@ codex</pre>
 <script src="../panel/locale-zz-notify-sound-key.js"></script>
 <script src="../panel/locale-zz-eink-contrast.js"></script>
 <script src="../panel/locale-zz-quota-active-hours.js"></script>
+<script src="../panel/locale-zz-jira.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/translation-notes.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -6485,6 +6506,25 @@ $('giteaToken').oninput = () => {
   changed();
 };
 $('giteaTokenRemove').onclick = () => { markRemoving(cfg.gitea); cfg.gitea.token = ''; $('giteaToken').value = ''; renderGitea(); changed(); };
+// Jira: the API token is write-only like the Gitea one ("tokenSet" instead); "Remove" sends an empty one
+function renderJira() {
+  const saved = !!cfg.jira.tokenSet && cfg.jira.token !== '';
+  if (cfg.jira.tokenSet && cfg.jira.token === '') markRemoving(cfg.jira);
+  $('jiraSite').value = typeof cfg.jira.site === 'string' ? cfg.jira.site : '';
+  $('jiraEmail').value = typeof cfg.jira.email === 'string' ? cfg.jira.email : '';
+  $('jiraToken').value = typeof cfg.jira.token === 'string' ? cfg.jira.token : '';
+  $('jiraToken').placeholder = saved ? '••••••••' : '';
+  $('jiraTokenRemove').hidden = !saved;
+}
+$('jiraSite').oninput = () => { cfg.jira.site = $('jiraSite').value; changed(); };
+$('jiraEmail').oninput = () => { cfg.jira.email = $('jiraEmail').value; changed(); };
+$('jiraToken').oninput = () => {
+  if ($('jiraToken').value) cfg.jira.token = $('jiraToken').value;
+  else if (cfg.jira.tokenSet && cfg.jira.removing) cfg.jira.token = '';
+  else delete cfg.jira.token;
+  changed();
+};
+$('jiraTokenRemove').onclick = () => { markRemoving(cfg.jira); cfg.jira.token = ''; $('jiraToken').value = ''; renderJira(); changed(); };
 // Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
 // it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
 // redrawing the form) must not turn an emptied field back into "keep the stored one".
@@ -7162,6 +7202,21 @@ $('jellyfinConnect').onclick = async () => {
     changed();
   }
   $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
+};
+
+// Sonos in Now playing (#2555)
+let sonosSeq = 0; // the newest test: an older answer, or one for another address, is dropped
+const renderSonos = () => { $('sonosFields').hidden = cfg.sonos.enabled !== true; };
+const sonosChanged = () => { sonosSeq++; $('sonosState').textContent = ''; renderSonos(); };
+$('sonosHost').addEventListener('input', () => setTimeout(sonosChanged)); // once data-bind has written it
+document.querySelector('[data-bind="sonos.enabled"]').addEventListener('change', () => setTimeout(sonosChanged));
+$('sonosTest').onclick = async () => {
+  const seq = ++sonosSeq, form = cfg;
+  $('sonosState').textContent = t('panel.connecting');
+  let r;
+  try { r = await (await fetch('/api/sonos/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: cfg.sonos.host }) })).json(); } catch (_) { r = {}; }
+  if (seq !== sonosSeq) return;
+  $('sonosState').textContent = form !== cfg ? '' : r.ok ? t('s.sonos.ok') : t('s.sonos.err.' + (['config', 'follower', 'notSonos'].includes(r.errorKind) ? r.errorKind : 'unreachable'));
 };
 
 // Kodi in Now playing (#1278): the password is write-only ("passwordSet" instead), and the agent keeps it only for the
@@ -10229,11 +10284,13 @@ function bindForm() {
   renderMail();
   renderJellyfin();
   renderKodi();
+  sonosChanged(); // another form (Revert, a reload, Apply JSON): what Test said was about the one before
   readFreeboxPairing();
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
   renderGitea();
+  renderJira();
   renderOllamaKey();
   renderBasaltKey();
   renderZaiKey();
@@ -10711,6 +10768,8 @@ function fillDefaults() {
   cfg.slack ??= { enabled: false };
   cfg.trello ??= { enabled: false };
   cfg.gitea ??= { enabled: false };
+  cfg.jira ??= { enabled: false };
+  cfg.jira.scoped ??= true;
   cfg.ollama ??= {};
   cfg.basalt ??= { url: '', refreshSeconds: 30 };
   cfg.zai ??= {};
@@ -10724,6 +10783,7 @@ function fillDefaults() {
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.jellyfin ??= { enabled: false };
   cfg.kodi ??= { enabled: false, port: 8080 };
+  cfg.sonos ??= { enabled: false };
   cfg.isp ??= {};
   cfg.isp.freebox ??= { enabled: false };
   cfg.lights ??= { enabled: false, elgato: [] };
@@ -11145,7 +11205,7 @@ const trI18n = () => window.PhoneBoxI18n;
 const TR_WIDGETS = { a: 'Audio', bambu: 'Bambu Lab', camera: 'Camera', checklist: 'Checklist', computerTime: 'Computer time', console: 'App console',
   dictate: 'Dictate', discord: 'Discord', gh: 'GitHub', ghstars: 'GitHub stars', haVoice: 'Home Assistant voice', hermes: 'Hermes', jellyfin: 'Jellyfin', isp: 'Internet box', freebox: 'Freebox',
   klipper: 'Klipper', lyrics: 'Lyrics', mail: 'Mail', note: 'Note', octoprint: 'OctoPrint', spl: 'Spotify playlists', steam: 'Steam friends',
-  steamlib: 'Steam library', trello: 'Trello', websites: 'Websites' };
+  steamlib: 'Steam library', trello: 'Trello', jira: 'Jira', websites: 'Websites' };
 
 // every string of the interface: the dictionary keys, then the catalog and panel entries by their English text
 function trKeys() {

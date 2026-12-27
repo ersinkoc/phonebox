@@ -1436,6 +1436,12 @@
       const sent = parse(body) || {};
       return json(/^[\w.-]+$/.test(String(sent.host || '').trim()) ? { ok: true, errorKind: null } : { ok: false, errorKind: 'config' });
     }
+    // Sonos in Now playing: likewise; a name with "kitchen" is a speaker that follows another one
+    if (path === '/api/sonos/test' && method === 'POST') {
+      const host = String((parse(body) || {}).host || '').trim();
+      const errorKind = !/^[\w.-]+$/.test(host) ? 'config' : host.includes('kitchen') ? 'follower' : null;
+      return json({ ok: !errorKind, errorKind });
+    }
     if (path === '/api/jellyfin/test' && method === 'POST') {
       const sent = parse(body) || {}, stored = (await config()).jellyfin || {};
       if (!jfServer(sent.url)) return json({ ok: false, errorKind: 'config', users: [] });
@@ -1514,13 +1520,32 @@
         : view === 'important' ? c.star : view === 'planned' ? c.date : true));
       return json({ enabled: true, snapshot: { connected: true, cards } });
     }
+    // Task board with Jira: made-up issues (an overdue one, one due today, one in six days, one without a date)
+    if (path === '/api/jira' || path === '/api/jira/open') {
+      const c = await config(), board = panelWidget(c, q.get('widget'), 'trello');
+      if (board?.options?.source !== 'jira') return json({}, 404);
+      const canOpen = board.options.openIssue === true;
+      if (path === '/api/jira/open') return json({ ok: canOpen }, canOpen ? 200 : 400);
+      const day = (offset) => {
+        const d = new Date(now());
+        d.setDate(d.getDate() + offset);
+        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+      };
+      const issue = (key, summary, status, priority, due = null) => ({ key, summary, status, priority, due });
+      return json({ enabled: c.jira?.enabled !== false, canOpen, list: 'demo', snapshot: { connected: true, errorKind: null, updated: now() - 60000, issues: [
+        issue('SHOP-118', 'Checkout keeps an expired voucher', 'In Progress', 'High', day(-1)),
+        issue('SHOP-124', 'Write the release notes', 'To Do', 'Medium', day(0)),
+        issue('APP-37', 'Dark theme for the order list', 'In Review', 'Medium', day(6)),
+        issue('APP-52', 'Look at the slow start', 'To Do', 'Low'),
+      ] } });
+    }
     // Task board: made-up Trello cards (an overdue one, one due today, one next week, one without a due date)
     if (path === '/api/trello/open' && method === 'POST') return json({ ok: true });
     if (path === '/api/trello') {
       const day = 86_400_000, t0 = new Date(); t0.setHours(17, 0, 0, 0);
       const card = (id, name, due, board, list, labels = [], done = false) => ({ id: id.repeat(24), name, due, done, board, list, labels });
       // as the agent: a tap opens a card only while a Task board widget has "Open cards on the PC" on
-      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github'].includes(w.options?.source) && w.options?.open === true);
+      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github', 'jira'].includes(w.options?.source) && w.options?.open === true);
       return json({ enabled: true, canOpen, snapshot: { connected: true, error: null, updated: now() - 60000, checked: now() - 60000, cards: [
         card('a', 'Send the invoice', t0.getTime() - 2 * day, 'Work', 'Doing', [{ name: 'Urgent', color: 'red' }]),
         card('b', 'Review the release notes', t0.getTime(), 'Work', 'Review', [{ name: 'Docs', color: 'blue' }]),
