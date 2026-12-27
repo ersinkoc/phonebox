@@ -66,6 +66,7 @@ public sealed partial class ControlDeck : BackgroundService
     private readonly PushStore? _push;
     private readonly AudioControl? _master;
     private readonly IVirtualCamera? _camera;
+    internal StreamerBot StreamerBot { get; init; } = new();
     private Task _silenceRecovery = Task.CompletedTask;
     public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PlexControl plex, PushStore push, ObsMonitor obs)
         : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify, plex: plex, camera: obs) { }
@@ -638,8 +639,12 @@ public sealed partial class ControlDeck : BackgroundService
 
     private async Task<DeckResult> Profile(string id, CancellationToken ct)
     {
-        var profile = _config.Get().Controls.Profiles.FirstOrDefault(p => p.Id == id);
+        var c = _config.Get();
+        var profile = c.Controls.Profiles.FirstOrDefault(p => p.Id == id);
         if (profile is null) return new(false, "No such profile");
+        // known before anything changes: no volume is set for a profile that would end at this action (Action checks it again)
+        if (c.Controls.Actions.Any(a => a.Enabled && a.Kind == StreamerBot.Kind && profile.Actions.Contains(a.Id) && !StreamerBot.Allowed(c, a.Id)))
+            return new(false, StreamerBot.NotAllowed);
         await _profiles.WaitAsync(ct);
         try
         {
@@ -768,6 +773,7 @@ public sealed partial class ControlDeck : BackgroundService
                     if (res.Ok) StopAllRadios(clearLast: true);
                     return res;
                 }, ct);
+            case StreamerBot.Kind: return StreamerBot.Allowed(c, action.Id) ? await StreamerBot.Run(action, ct) : new(false, StreamerBot.NotAllowed);
             case "audio-route": return await RouteAudio(action.Target, action.Device, ct, action.Id);
             case "mixer": case "mixer-mute": return MixerAction(action, value);
             default:
@@ -985,6 +991,7 @@ public sealed partial class ControlDeck : BackgroundService
         _silenceSink.Dispose();
         _native.Dispose();
         _logos.Dispose();
+        StreamerBot.Dispose();
     }
     private async Task Tick(CancellationToken ct)
     {

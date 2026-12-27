@@ -3823,6 +3823,7 @@ public sealed partial class ConfigStore(string path)
         var candidate = scheme + "://" + host + (path.Length > 0 ? "/" + path + "/" : "");
         return Uri.TryCreate(candidate, UriKind.Absolute, out var parsed)
             && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps)
+            && parsed.UserInfo.Length == 0
             && !string.IsNullOrWhiteSpace(parsed.Host) ? candidate : "";
     }
 

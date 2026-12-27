@@ -907,6 +907,10 @@
       app.deviceId = output;
       return { ok: true };
     }
+    if (kind === 'action' && (c.controls?.actions || []).some((a) => a.id === id && a.kind === 'streamerbot')
+        && !shownWidgets(c).some((w) => ['macro-pad', 'script-pad'].includes(w.type) && w.options?.streamerbot === true
+          && (!w.options.ids?.length || w.options.ids.includes(id))))
+      return { ok: false, error: "Turn on “Allow Streamer.bot actions from the phone” in this widget's options in Settings" };
     if (kind === 'device' || kind === 'session') {
       // the first output follows the computer's volume (/api/volume, the mute key): start from its current state, so a
       // mute-only command keeps the volume and a volume-only one keeps the mute
@@ -1033,6 +1037,12 @@
       else if (action === 'camera') x.cameraActive = !x.cameraActive;
       else return refused;
       return json({ ok: true });
+    }
+    // Streamer.bot: a made-up list on its own port; nothing answers on another one
+    if (path === '/api/controls/streamerbot/actions') {
+      const port = (q.get('port') || '').trim() || '7474';
+      if (port !== '7474') return json({ actions: [], errorKind: /^\d{1,5}$/.test(port) && +port > 0 && +port <= 65535 ? 'unreachable' : 'port' });
+      return json({ actions: [{ id: '4af4bdef-f396-421f-a1a5-02983ae638cb', name: 'Be right back' }, { id: '7c1d2e60-55aa-4c1e-9f0a-1d3b5c7e9f10', name: 'Play a sound' }], errorKind: null });
     }
     if (path === '/api/controls/plex/state') return json(deckPlex());
     if (path === '/api/controls/plex/check') return json(deckPlex());

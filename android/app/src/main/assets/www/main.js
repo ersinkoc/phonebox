@@ -5,7 +5,7 @@ import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWid
 import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
-import { startBrowserPanel } from './browser.js';
+import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
 import { batteryReminder } from './battery-reminder.js';
@@ -364,6 +364,27 @@ export async function safeFetch(url, opts = {}) {
   }
 }
 
+// A browser paired as view only is refused every write: say why, once in a while, after the caller's own message.
+let viewOnlyAt = 0, viewOnlyShown = 0;
+async function viewOnlyNote() {
+  const now = Date.now();
+  if (now - viewOnlyAt < 4000) return;
+  viewOnlyAt = now;
+  // asked again: Settings may have changed this browser since the last check
+  // (and no longer than this: without an answer the last one known counts)
+  await Promise.race([refreshAccess(API, PANEL_HEADERS), new Promise((done) => setTimeout(done, 2500))]).catch(() => {});
+  if (!window.__pbViewOnly) return;
+  // it takes no message's place, whoever sent that one: it waits until the screen is free, and is dropped after 10 seconds
+  const until = Date.now() + 10_000;
+  const show = () => {
+    if (!window.__pbViewOnly || Date.now() - viewOnlyShown < 4000 || Date.now() > until) return; // full control again meanwhile: nothing to say
+    if ($('toast').classList.contains('on')) { setTimeout(show, 300); return; }
+    viewOnlyShown = Date.now();
+    toast(t('bp.viewOnly'), 'warn');
+  };
+  setTimeout(show, 120); // the caller's own message first
+}
+
 export async function api(path, method = 'GET', timeout = 2500) {
   const ctl = new AbortController();
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body
@@ -382,7 +403,10 @@ export async function api(path, method = 'GET', timeout = 2500) {
       // The same stalled code cache lookup affects fetch. Never extend the lifetime of a control action.
       const r = await fetch(API + path, { method, keepalive: !!window.__pbRecovered && method === 'GET',
         signal: ctl.signal, cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
-      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      if (!r.ok) {
+        if (BROWSER && r.status === 403 && method !== 'GET') viewOnlyNote();
+        throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      }
       const ct = r.headers.get('content-type') || '';
       // Awaited on purpose: the timer is cleared in finally, so returning the promise unawaited let a response that
       // sent its headers and then stalled hold the caller for good, past its own deadline.
