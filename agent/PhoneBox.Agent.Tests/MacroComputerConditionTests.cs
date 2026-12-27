@@ -1,0 +1,154 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>A macro's if: on what the computer is doing: read as the rules read it, and only while something can ask.</summary>
+[Collection("Macro recorders")]
+public sealed class MacroComputerConditionTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-macro-computer-").FullName;
+    private readonly List<string> _events = [];
+    private readonly List<(bool Mic, bool Camera)> _reads = [];
+    private readonly PrivacyMonitor _privacy = new(NullLogger<PrivacyMonitor>.Instance);
+    private readonly ComputerState _computer;
+    private List<string> _mic = [], _camera = [];
+
+    public MacroComputerConditionTests()
+    {
+        _privacy.Probe = (mic, camera) => { lock (_reads) _reads.Add((mic, camera)); return (_mic, _camera); };
+        _computer = new(_privacy, new ObsMonitor(Store(), NullLogger<ObsMonitor>.Instance));
+        Shortcuts.TestKeys = k => _events.Add(k);
+        Shortcuts.Computer = _computer;
+    }
+
+    public void Dispose()
+    {
+        Shortcuts.TestKeys = null; Shortcuts.Computer = null;
+        _computer.Dispose(); _privacy.Dispose();
+        Directory.Delete(_dir, recursive: true);
+    }
+
+    private ConfigStore Store() => new(Path.Combine(_dir, "config.json"));
+
+    private bool Holds(string condition)
+    {
+        _events.Clear();
+        Assert.Null(Shortcuts.Execute(new Shortcut { Id = "m", Label = "m", Cmd = "builtin:macro", Steps = ["if:" + condition, "keys:y", "else", "keys:n", "endif"] }, NullLogger.Instance));
+        return _events.Single() == "y";
+    }
+
+    [Fact]
+    public void TheAppInFrontIsFoundByAPartOfItsName()
+    {
+        _computer.FrontProbe = () => "Code - Insiders";
+        Assert.True(Holds("app-in-front:code"));
+        Assert.True(Holds("app-in-front:obs64|insiders"));
+        Assert.False(Holds("app-in-front:obs64"));
+        Assert.False(Holds("!app-in-front:code"));
+        _computer.FrontProbe = () => null; // can't be told
+        Assert.False(Holds("app-in-front:code"));
+    }
+
+    [Fact]
+    public void TheMicrophoneAndTheCameraAreReadOnTheirOwn()
+    {
+        _mic = ["Teams"];
+        Assert.True(Holds("mic"));
+        Assert.True(Holds("mic:zoom|teams"));
+        Assert.False(Holds("mic:zoom"));
+        Assert.False(Holds("camera"));
+        Assert.Equal([(true, false), (true, false), (true, false), (false, true)], _reads); // nothing had them read: once per press
+    }
+
+    [Fact]
+    public void AReadingThatTakesTooLongDoesNotHoldTheMacro()
+    {
+        using var never = new ManualResetEventSlim();
+        _privacy.Probe = (_, _) => { never.Wait(TimeSpan.FromSeconds(20)); return (["Teams"], []); };
+        var began = DateTime.UtcNow;
+        Assert.False(Holds("mic"));
+        Assert.True(DateTime.UtcNow - began < TimeSpan.FromSeconds(10));
+        never.Set();
+        _privacy.Probe = (_, _) => throw new IOException("no sound system");
+        Assert.False(Holds("mic"));
+    }
+
+    [Fact]
+    public async Task WhatTheMonitorHasReadIsNotReadAgainAndTheOtherPartIsNotTakenAsOff()
+    {
+        var store = Store();
+        Assert.Null(store.Save("""{"pages":[{"id":"p","widgets":[{"id":"o","type":"onair","options":{"source":"mic"}}]}]}"""));
+        using var privacy = new PrivacyMonitor(NullLogger<PrivacyMonitor>.Instance, store);
+        var reads = new List<(bool, bool)>();
+        privacy.Probe = (mic, camera) => { lock (reads) reads.Add((mic, camera)); return (["Teams"], camera ? ["Teams"] : []); };
+        await privacy.StartAsync(default);
+        for (var i = 0; i < 200 && privacy.Apps(camera: false, null) is null; i++) await Task.Delay(10);
+        Assert.Equal(["Teams"], privacy.Apps(camera: false, TimeSpan.FromSeconds(5)));
+        Assert.Null(privacy.Apps(camera: true, null));
+        lock (reads) Assert.DoesNotContain((false, true), reads);
+        Assert.Equal(["Teams"], privacy.Apps(camera: true, TimeSpan.FromSeconds(5)));
+        lock (reads) Assert.Contains((false, true), reads);
+        await privacy.StopAsync(default);
+    }
+
+    [Fact]
+    public void TimesAndObs()
+    {
+        Assert.True(Holds("time:00:00-24:00"));
+        var hour = DateTime.Now.Hour;
+        Assert.False(Holds($"time:{(hour + 2) % 24:00}:00-{(hour + 3) % 24:00}:00"));
+        Assert.False(Holds("obs-recording")); // not connected
+        Shortcuts.Computer = null;
+        Assert.False(Holds("mic"));
+    }
+
+    [Theory]
+    [InlineData("if:app-in-front:", "needs a value")]
+    [InlineData("if:time:25:00-26:00", "22:00-07:00")]
+    [InlineData("if:obs-recording:yes", "takes no value")]
+    [InlineData("if:weather:rain", "unknown condition")]
+    public void AWrongConditionIsRefusedOnSaveAndNamesTheStep(string step, string problem)
+    {
+        var store = Store();
+        string Json(string label, params string[] steps) => JsonSerializer.Serialize(new { shortcuts = new[] { new { id = "m", label, cmd = "builtin:macro", steps } } });
+        var error = store.Save(Json("Meeting", "keys:a", step, "endif"));
+        Assert.StartsWith("Shortcut 'Meeting': step 2: ", error);
+        Assert.Contains(problem, error);
+        Assert.Null(store.Save(Json("Meeting", "if:!mic", "if:camera:zoom", "if:time:22:00-07:00", "endif", "endif", "endif")));
+
+        // one from before this check stays, so that it does not block other changes
+        File.WriteAllText(store.Path, Json("Meeting", step, "endif"));
+        File.SetLastWriteTimeUtc(store.Path, DateTime.UtcNow.AddMinutes(1));
+        Assert.Null(store.Save(Json("Call", step, "endif")));
+        Assert.NotNull(store.Save(Json("Call", step, "keys:a", "endif")));
+    }
+
+    public static TheoryData<string, string, bool> Places => new()
+    {
+        { """[]""", "[]", false },
+        { """[{"id":"w","type":"shortcuts"}]""", "[]", true }, // every key
+        { """[{"id":"w","type":"shortcuts","options":{"ids":["other"]}}]""", "[]", false },
+        { """[{"id":"w","type":"button","options":{"id":"m"}}]""", "[]", true },
+        { """[{"id":"w","type":"button","options":{"id":"folder"}}]""", "[]", true },
+        { """[{"id":"w","type":"button","options":{"id":"hold"}}]""", "[]", true },
+        { """[{"id":"w","type":"button","options":{"id":"outer"}}]""", "[]", true }, // a macro that runs it
+        { """[{"id":"w","type":"macro-pad","options":{"items":["shortcut:m"]}}]""", "[]", true },
+        { """[]""", """[{"id":"r","when":"always","then":"shortcut","shortcut":"m","enabled":true}]""", true },
+        { """[]""", """[{"id":"r","when":"always","then":"shortcut","shortcut":"m","enabled":false}]""", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(Places))]
+    public void TheMicrophoneIsWatchedOnlyWhileTheKeyCanBePressedOrARuleRunsIt(string widgets, string rules, bool watched)
+    {
+        AgentConfig Config(bool page) => JsonSerializer.Deserialize<AgentConfig>($$"""
+            {"pages":[{"id":"p","enabled":{{(page ? "true" : "false")}},"widgets":{{widgets}}}],"rules":{{rules}},"shortcuts":[
+              {"id":"other","label":"o","cmd":"x"},{"id":"m","label":"m","cmd":"builtin:macro","steps":["if:!mic","keys:a","endif"]},
+              {"id":"folder","label":"f","folder":["m"]},{"id":"hold","label":"h","cmd":"x","longPress":"m"},
+              {"id":"outer","label":"u","cmd":"builtin:macro","steps":["shortcut:m"]}]}
+            """, ConfigStore.ReadOpts)!;
+        Assert.Equal((watched, false), PrivacyMonitor.Wanted(Config(page: true)));
+        Assert.Equal((watched && rules != "[]", false), PrivacyMonitor.Wanted(Config(page: false)));
+    }
+}
