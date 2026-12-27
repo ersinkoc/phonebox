@@ -1675,6 +1675,7 @@
     // Settings › NAS servers › Test: a server with a pinned certificate and a key that logs in
     if (path === '/api/truenas/test' && method === 'POST') return json((parse(body) || {}).type === 'unraid'
       ? { ok: true, errorKind: null, fingerprint: null, hostname: 'tower', version: '7.2.0' }
+      : (parse(body) || {}).type === 'proxmox' ? { ok: true, errorKind: null, fingerprint: null, hostname: 'pve1, pve2', version: '9.1.2' }
       : { ok: true, errorKind: null, fingerprint: null, hostname: 'nas', version: '25.04.2.6' });
     // NAS servers: the agent's last read of each server (made up; never an address, a user, a key or a serial number).
     // A TrueNAS server's live figures wander a little, as TrueNAS pushes them every few seconds; an Unraid server has none
@@ -1702,7 +1703,17 @@
         docker: [app('backup', 'EXITED', null, false, null, 9 * 86400, 0), app('database', 'RUNNING', true, true, 2 * 86400), app('downloads', 'RUNNING', null, true, 47 * 3600),
           app('streaming', 'RUNNING', true, true, 2 * 86400), app('photos', 'RUNNING', false, true, 10 * 3600), app('web', 'RUNNING', null, true, 300)],
       };
-      return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
+      // Proxmox VE: a cluster of two nodes with a few machines, a storage on each node and a shared one
+      const node = (name, cpu, mem, memTotal, uptimeSec) => ({ name, up: true, cpu, mem: mem * 2 ** 30, memTotal: memTotal * 2 ** 30, uptimeSec, uptimeAt: t - 10000 });
+      const guest = (name, kind, on, cpu, mem, memTotal) => ({ name, kind, node: on, state: cpu == null ? 'STOPPED' : 'RUNNING', cpu: cpu ?? null,
+        mem: cpu == null ? null : mem * 2 ** 30, memTotal: cpu == null ? null : memTotal * 2 ** 30, uptimeSec: cpu == null ? null : 172800 });
+      const machines = [guest('database', 'vm', 'pve1', 18, 5.2, 8), guest('dns', 'ct', 'pve2', 1, 0.1, 0.5), guest('git', 'ct', 'pve1', 3, 0.9, 2),
+        guest('home', 'vm', 'pve2', 12, 2.8, 4), guest('web', 'ct', 'pve1', 7, 0.4, 1), guest('desktop', 'vm', 'pve1'), guest('test', 'vm', 'pve2')];
+      const proxmox = (s) => ({ name: String(s.name || '').trim() || 'Proxmox', type: 'proxmox', state: on ? 'connected' : 'off', errorKind: null, updated: on ? t - 10000 : null,
+        ...(on ? { version: '9.1.2', nodes: [node('pve1', 24, 38.4, 64, 2160000), node('pve2', 9, 11.2, 32, 777600)], guests: machines, guestCount: 7, guestsRunning: 5,
+          storages: [{ name: 'backup', node: null, shared: true, used: 5.1 * TB, size: 8 * TB }, { name: 'local', node: 'pve1', shared: false, used: 212 * GB, size: 960 * GB },
+            { name: 'local', node: 'pve2', shared: false, used: 96 * GB, size: 480 * GB }] } : {}) });
+      return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : s.type === 'proxmox' ? proxmox(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
         name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'connected', errorKind: null, updated: t - 20000,
         info: { hostname: i ? 'backup' : 'nas', version: '25.04.2.6', uptimeSec: 1714065 - i * 86400, uptimeAt: t - 20000, model: 'AMD Ryzen 7 5700G with Radeon Graphics', cores: 16, load: [0.57, 0.7, 0.7] },
         pools: [
