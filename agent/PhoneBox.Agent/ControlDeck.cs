@@ -691,7 +691,7 @@ public sealed partial class ControlDeck : BackgroundService
                 if (!action.StartsWith("shortcut:", StringComparison.Ordinal)
                     && configuredActions.FirstOrDefault(a => a.Id == action) is { Enabled: false })
                     continue;
-                var result = await Action(action, "", null, ct);
+                var result = await Action(action, "", null, ct, press: false); // a step that did not run ends the profile
                 if (!result.Ok) return result;
             }
             Invalidate(); return new(true);
@@ -716,11 +716,11 @@ public sealed partial class ControlDeck : BackgroundService
         Invalidate();
     }
 
-    private async Task<DeckResult> Action(string id, string op, int? value, CancellationToken ct)
+    private async Task<DeckResult> Action(string id, string op, int? value, CancellationToken ct, bool press = true)
     {
         var c = _config.Get();
         if (id.StartsWith("shortcut:", StringComparison.Ordinal))
-            return await ShortcutAction(c, id[9..], op, ct);
+            return await ShortcutAction(c, id[9..], op, press, ct);
         var action = c.Controls.Actions.FirstOrDefault(a => a.Id == id);
         if (action is null) return new(false, "Choose a configured control in desktop settings");
         if (!action.Enabled && !(op == "stop" && action.Kind is "task" or "server" or "sound" or "radio"))
@@ -729,7 +729,7 @@ public sealed partial class ControlDeck : BackgroundService
         {
             case "task": case "server": return _tasks.Start(action, op == "stop");
             case var kind when RunsShortcut(kind):
-                return await ShortcutAction(c, action.Target, op, ct);
+                return await ShortcutAction(c, action.Target, op, press, ct);
             case "keys": KeySender.SendKeys(action.Target); return new(true);
             case "text": KeySender.TypeText(action.Target); return new(true);
             case "sound":
@@ -831,7 +831,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// <summary>The kinds of action whose target is a shortcut.</summary>
     private static bool RunsShortcut(string kind) => kind is "shortcut" or "macro" or "snippet" or "meeting" or "discord" or "project" or "app" or "focus";
 
-    private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, CancellationToken ct)
+    private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, bool press, CancellationToken ct)
     {
         var shortcut = config.Shortcuts.FirstOrDefault(s => s.Id == id);
         if (shortcut is null) return new(false, "Configured shortcut is missing");
@@ -840,7 +840,7 @@ public sealed partial class ControlDeck : BackgroundService
             var focused = await _native.PlatformAction("focus", shortcut.Cmd, null, 0, ct);
             return new(focused, focused ? null : "Windows could not focus the running application");
         }
-        var error = Shortcuts.Run(config, id, _log, _push, _master, press: true);
+        var error = Shortcuts.Run(config, id, _log, _push, _master, press: press);
         return new(error is null, error is null ? null : "Configured shortcut failed");
     }
 
