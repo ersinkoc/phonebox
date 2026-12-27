@@ -114,6 +114,8 @@ public sealed class HueMonitor : BackgroundService
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
     internal TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(5);
+    /// <summary>How long a change waits for its turn. Later than this it is not sent: the panel gives up after 10 seconds.</summary>
+    internal TimeSpan TurnLimit { get; init; } = TimeSpan.FromSeconds(4);
 
     public HueMonitor(ConfigStore config, ILogger<HueMonitor> log) : this(config, log,
         (pin, trust) => TrueNasRpc.PinnedHandler(pin, Dns.GetHostAddressesAsync, trust),
@@ -316,11 +318,12 @@ public sealed class HueMonitor : BackgroundService
         if (LightChange.From(on, brightness, temperature, light.MinTemperature ?? 1, light.MaxTemperature ?? 0) is not { } change) return LightsMonitor.BadValue;
         if (target != TargetOf(link, light)) return LightsMonitor.Changed;
         if (!gate.TryTake("light:" + id)) return LightsMonitor.TooFast;
-        await link.Turn.WaitAsync(ct);
+        if (!await link.Turn.WaitAsync(TurnLimit, ct)) return LightsMonitor.NotTaken;
         try
         {
             // Settings, the bridge, or what a phone or browser may do can have changed while this waited
-            if (stillAllowed?.Invoke() == false || !ReferenceEquals(Current(), link) || Controlled(_config.GetLive().Config, link, deviceId, widget, id) is null) return LightsMonitor.NotAllowed;
+            var now = _config.GetLive().Config; // first: stillAllowed reads the same settings, from the store's short memory
+            if (stillAllowed?.Invoke() == false || !ReferenceEquals(Current(), link) || Controlled(now, link, deviceId, widget, id) is null) return LightsMonitor.NotAllowed;
             var taken = HueReport.Taken(await Ask(link, HttpMethod.Put, "clip/v2/resource/light/" + light.Id, HueReport.Body(change), ct));
             await Read(link, ct); // what the bridge made of it
             return taken ? null : LightsMonitor.NotTaken;

@@ -29,17 +29,18 @@ public sealed class HueTests
         public readonly List<string> Pins = [];
         public string Certificate = new('a', 64), Grant = Pressed;
         public Func<HttpRequestMessage, HttpResponseMessage?>? Override;
+        public TimeSpan TurnLimit = TimeSpan.FromSeconds(20);
 
-        public Fixture(bool enabled = true, bool control = true, string light = "", bool page = true)
+        public Fixture(bool enabled = true, bool control = true, string light = "", bool page = true, TimeSpan memory = default)
         {
             Write(enabled, control, light, page);
-            Config = new ConfigStore(_file, TimeSpan.Zero);
+            Config = new ConfigStore(_file, memory);
             Monitor = New();
         }
 
         public HueMonitor New() => new(Config, NullLogger<HueMonitor>.Instance,
             (pin, _) => { Pins.Add(pin); return new Handler(this); },
-            (_, _) => Task.FromResult(new TrueNasTestResult(false, "unpinned", Certificate, null, null))) { PollEvery = TimeSpan.Zero };
+            (_, _) => Task.FromResult(new TrueNasTestResult(false, "unpinned", Certificate, null, null))) { PollEvery = TimeSpan.Zero, TurnLimit = TurnLimit };
 
         public void Write(bool enabled = true, bool control = true, string light = "", bool page = true)
         {
@@ -153,6 +154,38 @@ public sealed class HueTests
         go.Set();
         Assert.Null(await first);
         Assert.Equal(LightsMonitor.NotAllowed, await second);
+        Assert.Single(f.Calls, c => c.StartsWith("PUT"));
+    }
+
+    [Fact]
+    public async Task WhoMayStillAskIsLookedUpInTheSettingsAsTheyAreNow()
+    {
+        var f = await new Fixture(memory: TimeSpan.FromHours(1)).Ready();
+        var target = f.Phone().Single(l => l.Id == "hue:" + Sofa).Target;
+        var before = f.Config.Get();
+        f.Write(); // edited by hand meanwhile: the store's short memory still has the old one
+        Assert.Same(before, f.Config.Get());
+        AgentConfig? asked = null;
+        await f.Monitor.Set(null, "desk/l1", "hue:" + Sofa, false, null, null, target, new ValueRateGate(), default, () => { asked = f.Config.Get(); return false; });
+        Assert.NotNull(asked);
+        Assert.NotSame(before, asked);
+        Assert.DoesNotContain(f.Calls, c => c.StartsWith("PUT"));
+    }
+
+    [Fact]
+    public async Task AChangeDoesNotWaitLongForABusyBridgeAndIsNotSentLater()
+    {
+        var f = new Fixture { TurnLimit = TimeSpan.FromMilliseconds(50) };
+        f.Monitor = f.New();
+        await f.Ready();
+        using var sending = new ManualResetEventSlim(); using var go = new ManualResetEventSlim();
+        f.Override = r => { if (r.Method == HttpMethod.Put) { sending.Set(); go.Wait(TimeSpan.FromSeconds(20)); } return null; };
+        var (sofa, shelf) = (f.Phone().Single(l => l.Id == "hue:" + Sofa).Target, f.Phone().Single(l => l.Id == "hue:" + Shelf).Target);
+        var first = Task.Run(() => f.Set(Sofa, on: false, target: sofa));
+        Assert.True(sending.Wait(TimeSpan.FromSeconds(20)));
+        Assert.Equal(LightsMonitor.NotTaken, await f.Set(Shelf, on: false, target: shelf));
+        go.Set();
+        Assert.Null(await first);
         Assert.Single(f.Calls, c => c.StartsWith("PUT"));
     }
 
