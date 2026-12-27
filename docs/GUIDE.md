@@ -848,7 +848,7 @@ the key. From then on the key goes only to that certificate, so another device a
 certificate changes, for example after a reset of the bridge, the widget says so and you connect the bridge again. The key is in `config.json.hue-bridge.json`
 next to your settings, readable by your user only; it is never shown and never sent to the phone. **Forget this bridge**
 deletes it here; the bridge itself keeps PhoneBox in its own list of apps. A **Connect** that fails after the press of the
-button can leave an entry there too; you can remove both in the Hue app.
+button, or connecting another bridge, can leave an entry there too; you can remove them in the Hue app.
 
 ### Jellyfin
 

@@ -114,8 +114,10 @@ public sealed class HueMonitor : BackgroundService
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
     internal TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(5);
-    /// <summary>How long a change waits for its turn. Later than this it is not sent: the panel gives up after 10 seconds.</summary>
-    internal TimeSpan TurnLimit { get; init; } = TimeSpan.FromSeconds(4);
+    /// <summary>How long a change waits for its turn, later it is not sent, and how long its answer waits for the lights to be
+    /// read again. With <see cref="Limit"/> for the change itself that is less than the 10 seconds after which the panel gives up.</summary>
+    internal TimeSpan TurnLimit { get; init; } = TimeSpan.FromSeconds(3);
+    internal TimeSpan ReadbackLimit { get; init; } = TimeSpan.FromSeconds(1);
 
     public HueMonitor(ConfigStore config, ILogger<HueMonitor> log) : this(config, log,
         (pin, trust) => TrueNasRpc.PinnedHandler(pin, Dns.GetHostAddressesAsync, trust),
@@ -136,6 +138,22 @@ public sealed class HueMonitor : BackgroundService
     /// agents with their settings in one folder do not share a bridge.
     /// </summary>
     internal string GrantPath => Path.GetFullPath(_config.Path) + ".hue-bridge.json";
+    private string TempPath => GrantPath + ".tmp";
+
+    /// <summary>Whether this file may be replaced or deleted: there is none, or it starts as <see cref="Keep"/> writes it. An
+    /// agent can be started with a settings file of any name, also this one.</summary>
+    private static bool Ours(string path)
+    {
+        ReadOnlySpan<byte> start = "{\"Host\":"u8;
+        try
+        {
+            using var file = File.OpenRead(path);
+            Span<byte> read = stackalloc byte[start.Length];
+            var n = file.ReadAtLeast(read, read.Length, throwOnEndOfStream: false);
+            return start.StartsWith(read[..n]); // less of it: an interrupted save
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return true; }
+    }
 
     private Link? Current()
     {
@@ -166,9 +184,10 @@ public sealed class HueMonitor : BackgroundService
     {
         lock (_lock)
         {
-            var temp = GrantPath + ".tmp";
-            File.Delete(temp); // an interrupted save's
-            if (link is null) File.Delete(GrantPath);
+            var temp = TempPath;
+            if (Ours(temp)) File.Delete(temp); // an interrupted save's
+            if (link is null) { if (Ours(GrantPath)) File.Delete(GrantPath); }
+            else if (!Ours(GrantPath)) throw new IOException("the file for the key is not PhoneBox's");
             else
             {
                 try
@@ -180,7 +199,7 @@ public sealed class HueMonitor : BackgroundService
                     }
                     File.Move(temp, GrantPath, overwrite: true);
                 }
-                catch { File.Delete(temp); throw; }
+                catch { if (Ours(temp)) File.Delete(temp); throw; }
             }
             var old = _link;
             (_link, _read) = (link, true);
@@ -205,6 +224,11 @@ public sealed class HueMonitor : BackgroundService
         Link? link = null;
         try
         {
+            if (!Ours(GrantPath) || !Ours(TempPath)) // before the bridge gives out a key that could not be kept
+            {
+                _log.LogWarning("hue: not connected, {File} is another file, not the bridge's key; move it away first", Path.GetFileName(GrantPath));
+                return Failed(Unreachable);
+            }
             var seen = await _certificate(host, ct);
             if (seen.Fingerprint is not { } pin) return Failed(seen.ErrorKind == NotLocal ? NotLocal : Unreachable);
             link = Open(new(host, pin, ""));
@@ -325,7 +349,12 @@ public sealed class HueMonitor : BackgroundService
             var now = _config.GetLive().Config; // first: stillAllowed reads the same settings, from the store's short memory
             if (stillAllowed?.Invoke() == false || !ReferenceEquals(Current(), link) || Controlled(now, link, deviceId, widget, id) is null) return LightsMonitor.NotAllowed;
             var taken = HueReport.Taken(await Ask(link, HttpMethod.Put, "clip/v2/resource/light/" + light.Id, HueReport.Body(change), ct));
-            await Read(link, ct); // what the bridge made of it
+            using (var back = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                back.CancelAfter(ReadbackLimit);
+                try { await Read(link, back.Token); } // what the bridge made of it
+                catch (Exception) when (!ct.IsCancellationRequested) { link.Due = DateTime.UtcNow; } // too slow: the next poll reads it
+            }
             return taken ? null : LightsMonitor.NotTaken;
         }
         catch (Exception e) when (!ct.IsCancellationRequested)

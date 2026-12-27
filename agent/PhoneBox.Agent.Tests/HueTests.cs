@@ -29,6 +29,7 @@ public sealed class HueTests
         public readonly List<string> Pins = [];
         public string Certificate = new('a', 64), Grant = Pressed;
         public Func<HttpRequestMessage, HttpResponseMessage?>? Override;
+        public bool SlowReads;
         public TimeSpan TurnLimit = TimeSpan.FromSeconds(20);
 
         public Fixture(bool enabled = true, bool control = true, string light = "", bool page = true, TimeSpan memory = default)
@@ -73,6 +74,7 @@ public sealed class HueTests
                 var key = r.Headers.TryGetValues("hue-application-key", out var k) ? " key=" + k.Single() : "";
                 var body = r.Content is null ? "" : " " + await r.Content.ReadAsStringAsync(ct);
                 lock (f.Calls) f.Calls.Add($"{r.Method} {r.RequestUri}{key}{body}");
+                if (f.SlowReads && r.Method == HttpMethod.Get) await Task.Delay(TimeSpan.FromSeconds(30), ct);
                 return f.Override?.Invoke(r) ?? Json(r.Method == HttpMethod.Post ? f.Grant : r.Method == HttpMethod.Put ? """{"data":[],"errors":[]}""" : Lights);
             }
         }
@@ -187,6 +189,39 @@ public sealed class HueTests
         go.Set();
         Assert.Null(await first);
         Assert.Single(f.Calls, c => c.StartsWith("PUT"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(".tmp")]
+    public async Task AnotherAgentsSettingsWithTheNameOfTheKeyFileAreLeftAlone(string end)
+    {
+        const string settings = """{"pages":[]}""";
+        var f = new Fixture();
+        File.WriteAllText(f.Monitor.GrantPath + end, settings);
+        Assert.False((await f.Monitor.Pair("192.168.1.50", default)).Paired);
+        Assert.Empty(f.Calls); // no key is asked for that could not be kept
+        await f.Monitor.Disconnect(default);
+        Assert.Equal(settings, File.ReadAllText(f.Monitor.GrantPath + end));
+        // half a file of our own is no obstacle
+        File.WriteAllText(f.Monitor.GrantPath + end, """{"Hos""");
+        Assert.True((await f.Monitor.Pair("192.168.1.50", default)).Paired);
+        Assert.True((await f.Monitor.Pair("192.168.1.50", default)).Paired); // and a whole one is replaced
+        Assert.True(f.New().Paired);
+        await f.Monitor.Disconnect(default);
+        Assert.False(File.Exists(f.Monitor.GrantPath));
+    }
+
+    [Fact]
+    public async Task AChangeTheBridgeTookIsASuccessAlsoWhenReadingTheLightsAgainIsSlow()
+    {
+        var f = await new Fixture().Ready();
+        f.SlowReads = true;
+        Assert.Null(await f.Set(Sofa, on: false));
+        Assert.Equal(LightsMonitor.Connected, f.Phone()[0].State); // slow is no error
+        f.SlowReads = false;
+        await f.Monitor.PollOnce(default);
+        Assert.StartsWith("GET", f.Calls[^1]);
     }
 
     [Fact]
