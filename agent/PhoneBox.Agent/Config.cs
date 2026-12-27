@@ -2801,6 +2801,9 @@ public sealed partial class ConfigStore(string path)
         {
             if (string.IsNullOrWhiteSpace(s.Cmd) && s.SubPage is null && s.Folder is null) return $"Shortcut '{s.Label}' has no command";
             if (s.Cmd == "builtin:wake" && WakeOnLan.ParseArgs(s.Args, out _, out _) is { } wakeError) return $"Shortcut '{s.Label}': {wakeError}";
+            // a macro that was already saved this way stays: it says so when it runs, and must not block every other change
+            if (MacroFlow.Problem(s, cfg) is { } macroError && onDisk.Shortcuts.FirstOrDefault(o => o.Id == s.Id) is var old
+                && !(old?.Cmd == s.Cmd && (old.Steps ?? []).SequenceEqual(s.Steps ?? []))) return $"Shortcut '{s.Label}': {macroError}";
             // A toggle with separate off arguments can reuse its main command.
             var offCmd = s.OffCmd ?? (s.Toggle && s.OffArgs is not null ? s.Cmd : null);
             if (offCmd == "builtin:wake" && WakeOnLan.ParseArgs(s.OffArgs, out _, out _) is { } offWakeError) return $"Shortcut '{s.Label}' (off action): {offWakeError}";
