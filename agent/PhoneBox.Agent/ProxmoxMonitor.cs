@@ -18,9 +18,10 @@ public sealed record ProxmoxServerStatus(string Name, string Type, string State,
 
 /// <summary>
 /// The whole cluster's figures, before the lists are cut: the CPU of its busiest node and that node's name, and the sums of
-/// the memory and the space (of the nodes and storages that say both their use and their size), 0 when none does.
+/// the memory and the space (of the nodes and storages that say both their use and their size), 0 when none does; and how many
+/// nodes and storages there are.
 /// </summary>
-public sealed record ProxmoxTotals(int? Cpu, string? CpuNode, long Mem, long MemTotal, long Used, long Size);
+public sealed record ProxmoxTotals(int? Cpu, string? CpuNode, long Mem, long MemTotal, long Used, long Size, int Nodes, int Storages);
 
 /// <summary>
 /// A node: up, down, or neither known (null). Only a node that is up has figures: the CPU in percent, the memory in bytes,
@@ -65,7 +66,7 @@ internal static class ProxmoxReport
         var withMem = nodes.Where(n => n.Mem is not null && n.MemTotal is not null).ToList();
         var withSpace = storages.Where(s => s.Used is not null && s.Size is not null).ToList();
         var totals = new ProxmoxTotals(busiest?.Cpu, busiest?.Name, withMem.Sum(n => n.Mem!.Value), withMem.Sum(n => n.MemTotal!.Value),
-            withSpace.Sum(s => s.Used!.Value), withSpace.Sum(s => s.Size!.Value));
+            withSpace.Sum(s => s.Used!.Value), withSpace.Sum(s => s.Size!.Value), nodes.Count, storages.Count);
         return new ProxmoxAnswer(Cut(nodes, MaxNodes, n => n.Up switch { false => 0, null => 1, _ => 2 }), [.. guests.Take(MaxGuests)], guests.Count,
             guests.Count(g => g.State == "RUNNING"), Cut(storages, MaxStorages, s => s.Used is { } used && s.Size is { } size ? -(double)used / size : 0), totals, refused);
     }

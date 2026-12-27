@@ -104,7 +104,7 @@ public sealed class ProxmoxTests : IDisposable
     public void ManyNodesAndStorages()
     {
         var a = Read(Cluster);
-        Assert.Equal(new ProxmoxTotals(26, "pve1", 24 * GB, 96 * GB, 510 * GB, 1100 * GB), a.Totals);
+        Assert.Equal(new ProxmoxTotals(26, "pve1", 24 * GB, 96 * GB, 510 * GB, 1100 * GB, 3, 3), a.Totals);
 
         var rows = Enumerable.Range(1, 40).Select(i => $$"""{"type":"node","node":"n{{i:00}}","status":"{{(i == 40 ? "offline" : i == 39 ? "unknown" : "online")}}","cpu":{{(i == 38 ? "0.9" : "0.1")}},"maxcpu":4,"mem":1000,"maxmem":4000}""")
             .Concat(Enumerable.Range(1, 38).Select(i => $$"""{"type":"storage","storage":"local","node":"n{{i:00}}","status":"available","disk":{{(i == 38 ? 95 : 10)}},"maxdisk":100}"""));
@@ -112,7 +112,7 @@ public sealed class ProxmoxTests : IDisposable
         Assert.Equal((32, 32), (a.Nodes.Count, a.Storages.Count));
         Assert.Equal(["n30", "n39", "n40"], a.Nodes.TakeLast(3).Select(n => n.Name)); // still by name
         Assert.Equal("n38", a.Storages[^1].Node); // the full one
-        Assert.Equal(new ProxmoxTotals(90, "n38", 38_000, 152_000, 465, 3800), a.Totals);
+        Assert.Equal(new ProxmoxTotals(90, "n38", 38_000, 152_000, 465, 3800, 40, 38), a.Totals);
     }
 
     [Theory(DisplayName = "What is no list of a cluster's resources is not one")]

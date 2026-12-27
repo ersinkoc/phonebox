@@ -671,6 +671,8 @@ function pFrame(s, status) {
   if (s.state === 'error') rows.push(h('div', 'st-error', err(s.errorKind, s.type)));
   return rows;
 }
+/** How many are not in a list the agent cut. */
+const notShown = (all, list) => (all > list.length ? h('div', 'tn-note', t('w.hermes.more', { n: all - list.length })) : null);
 const nodeTone = (n) => (n.up === false ? 'err' : n.up == null ? 'unk' : 'ok');
 /** A storage's name, with its node where the same name can be on several. */
 const storageName = (s, x) => (x.node && s.nodes.length > 1 ? x.name + ' · ' + x.node : x.name);
@@ -709,7 +711,7 @@ function pOverview(s) {
       memPct != null ? opt(gauge(memPct, busyTone(memPct)), 6) : null, line(memTotal && t('w.truenas.usedOf', { used: size(mem), total: size(memTotal) }))),
     storages.length ? blk('tn-meter space' + (full ? ' warn' : ''), 1, top('hard-drive', t('w.truenas.unraid.space')), big(space != null ? space + '%' : '—'),
       space != null ? opt(gauge(space, busyTone(space)), 6) : null, line(total && t('w.truenas.usedOf', { used: usize(used), total: usize(total) }))) : null,
-    ...panels));
+    ...panels, notShown(totals.nodes, nodes)));
   return card(rows);
 }
 
@@ -718,7 +720,7 @@ function pStorages(s) {
   if (!list) return card(rows);
   if (!list.length) { rows.push(h('div', 'tn-note', t('w.truenas.pve.noStorages'))); return card(rows); }
   const tones = list.map(storageTone);
-  rows.push(h('div', 'tn-pools', ...lookFirst(list.map((x, i) => store(storageName(s, x), x.used, x.size, x.size == null ? '?' : 'OK', tones[i])), (i) => SEV[tones[i]])));
+  rows.push(h('div', 'tn-pools', ...lookFirst(list.map((x, i) => store(storageName(s, x), x.used, x.size, x.size == null ? '?' : 'OK', tones[i])), (i) => SEV[tones[i]]), notShown(s.totals.storages, list)));
   return card(rows);
 }
 
@@ -737,7 +739,7 @@ function pGuests(s) {
       g.cpu != null ? t('w.truenas.cpu') + ' ' + g.cpu + '%' : null, share != null ? t('w.truenas.memory') + ' ' + share + '%' : null, s.nodes.length > 1 ? g.node : null];
     return h('div', 'tn-app ' + guestTone(g), h('span', 'tn-face', icon(g.kind === 'ct' ? 'container' : 'monitor', 'tn-ico'), h('span', 'mq-dot')),
       h('div', 'tn-alert-text', h('span', 'tn-msg', g.name), h('span', 'kp-info', sub.filter(Boolean).join(' · '))));
-  }), s.guestCount > list.length ? h('div', 'tn-note', t('w.hermes.more', { n: s.guestCount - list.length })) : null));
+  }), notShown(s.guestCount, list)));
   return card(rows);
 }
 
