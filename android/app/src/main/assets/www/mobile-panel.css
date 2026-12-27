@@ -114,7 +114,7 @@ body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !i
 
 /* Full-bleed flat scrollable page styling for PWA Lyrics Studio & Lyrics Pic (straight on background, zero blur) */
 #pager>.page .w.w-lyrics-ctrl {background:transparent !important}
-#pager>.page .w-lyrics-ctrl .lyc-scroll {padding:0 0 18px}
+#pager>.page .w-lyrics-ctrl .lyc-scroll {padding:0 0 max(48px,calc(env(safe-area-inset-bottom) + 28px));-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto;touch-action:pan-y}
 #pager>.page .w-lyrics-ctrl .lyc-scroll>* {margin-bottom:0}
 #pager>.page .w-lyrics-ctrl .lyc-now {padding:8px 14px;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
 #pager>.page .w-lyrics-ctrl .lyc-tabs {border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.12);background:transparent;padding:0 14px;gap:4px}
@@ -212,9 +212,10 @@ body:has(.cam-big) :is(#pbPower,#pbMouse,#pbAndroid,#pbSpeaker) {display:none !i
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-controls-col,
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-controls-col {
     flex:1 1 0;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;
-    overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
-    padding-bottom:14px;
+    overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+    padding:0 10px 44px 6px;
   }
+  #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyp-lines-list {max-height:none;overflow:visible;padding-right:0}
   #pager>.page .w-lyrics-ctrl:not(.lyc-viewing) .lyc-card {padding:10px 14px}
 }
 

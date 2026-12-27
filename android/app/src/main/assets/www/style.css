@@ -5553,7 +5553,7 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 
 /* Keep scrolling local to the controller inside the horizontal pager. */
 .w.w-lyrics-ctrl { overflow:hidden !important; padding:0 !important; color:white; }
-.lyc-scroll { flex:1 1 0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; touch-action:pan-y; padding:0 4px max(24px,env(safe-area-inset-bottom)); scrollbar-width:thin; }
+.lyc-scroll { flex:1 1 0; min-height:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-y:auto; touch-action:pan-y; padding:0 4px max(48px,env(safe-area-inset-bottom)); scrollbar-width:thin; }
 .lyc-scroll > * { margin-bottom:10px; }
 .lyc-scroll [hidden] { display:none !important; }
 .lyc-scroll button { min-width:0; touch-action:pan-y; cursor:pointer; }
@@ -5713,7 +5713,7 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 .lyp-head-acts { display:flex; gap:6px; flex-wrap:wrap; }
 .lyp-mini-btn { padding:6px 10px; min-height:32px; border-radius:9px; border:1px solid rgba(255,255,255,.14); background:#141417; color:#e4e4e7; font:700 11.5px Manrope,system-ui,sans-serif; cursor:pointer; }
 .lyp-mini-btn.on { background:#ffffff; color:#000000; border-color:#ffffff; }
-.lyp-lines-list { display:flex; flex-direction:column; gap:5px; max-height:220px; overflow-y:auto; overscroll-behavior:contain; padding-right:2px; }
+.lyp-lines-list { display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-y:auto; touch-action:pan-y; padding:2px 14px 4px 0; }
 .lyp-line-item { display:flex; align-items:center; gap:9px; width:100%; padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.09); background:#141417; color:#e4e4e7; text-align:left; font:600 13px/1.35 Manrope,system-ui,sans-serif; cursor:pointer; }
 .lyp-line-item.on { background:rgba(165,234,215,.16); border-color:rgba(165,234,215,.55); color:#ffffff; }
 .lyp-line-num { flex:none; width:22px; height:22px; border-radius:999px; display:grid; place-items:center; background:rgba(255,255,255,.09); color:#a1a1aa; font:800 11px Manrope,system-ui,sans-serif; }
