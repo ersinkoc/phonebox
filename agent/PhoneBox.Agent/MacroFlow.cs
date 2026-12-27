@@ -128,7 +128,7 @@ internal static class MacroFlow
     /// <summary>
     /// Whether a macro that can be run asks for the microphone or the camera: its key is on an enabled page, a rule runs it,
     /// or such a key leads to it (a folder, a long press, a cycle, another macro). Any other macro reads them when it runs. One with a mistake in it
-    /// never runs, so it asks for nothing and leads nowhere.
+    /// never runs, so it asks for nothing and leads nowhere, and neither does one too many calls away.
     /// </summary>
     internal static (bool Mic, bool Camera) Reads(AgentConfig cfg)
     {
@@ -137,8 +137,8 @@ internal static class MacroFlow
         if (asking.Count == 0) return default;
         var known = cfg.Shortcuts.GroupBy(s => s.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         // a key on a page can also be held or opened as a folder; what a rule, a pad, a cycle or a macro starts only runs
-        var reached = new HashSet<(string Id, bool Key)>();
-        var next = new Stack<(string Id, bool Key)>(cfg.Rules.Where(r => r.Enabled && r.Then == "shortcut" && r.Shortcut is not null).Select(r => (r.Shortcut!, false)));
+        var reached = new HashSet<(string Id, bool Key, int Depth)>();
+        var next = new Stack<(string Id, bool Key, int Depth)>(cfg.Rules.Where(r => r.Enabled && r.Then == "shortcut" && r.Shortcut is not null).Select(r => (r.Shortcut!, false, 0)));
         foreach (var w in cfg.Widgets(enabledPagesOnly: true))
         {
             // only the options that hold keys: other text (a label, a page of HTML) can be the same as a key's id by chance
@@ -146,22 +146,24 @@ internal static class MacroFlow
             {
                 var ids = w.Strings(w.Type == "shortcuts" ? "ids" : "games");
                 // without a choice the grid shows every key
-                foreach (var id in w.Type == "shortcuts" && !w.HasChoice("ids") ? [.. known.Keys] : ids) next.Push((id, w.Type == "shortcuts")); // a game's tile only runs
+                foreach (var id in w.Type == "shortcuts" && !w.HasChoice("ids") ? [.. known.Keys] : ids) next.Push((id, w.Type == "shortcuts", 0)); // a game's tile only runs
             }
             else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
-                next.Push((w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id, true)); // as the phone does
+                next.Push((w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id, true, 0)); // as the phone does
             else
-                foreach (var id in ControlDeck.ShortcutsOn(cfg, w)) next.Push((id, false));
+                foreach (var id in ControlDeck.ShortcutsOn(cfg, w)) next.Push((id, false, 0));
         }
         while (next.TryPop(out var at))
         {
             if (!known.TryGetValue(at.Id, out var s) || !reached.Add(at)) continue;
-            if (at.Key && s.LongPress is { } hold) next.Push((hold, false));
-            if (at.Key) foreach (var other in s.Folder ?? []) next.Push((other, true));
-            if (s.Cmd == "builtin:cycle") foreach (var other in s.Cycle ?? []) next.Push((other, false));
-            if (s.Cmd == "builtin:macro" && Problem(s, cfg) is null) foreach (var other in (s.Steps ?? []).Select(ChargeGuard.MacroTarget).OfType<string>()) next.Push((other, false));
+            if (at.Key && s.LongPress is { } hold) next.Push((hold, false, 0));
+            if (at.Key) foreach (var other in s.Folder ?? []) next.Push((other, true, 0));
+            if (at.Depth == Shortcuts.MaxDepth) continue; // what it would start is refused
+            if (s.Cmd == "builtin:cycle") foreach (var other in s.Cycle ?? []) next.Push((other, false, at.Depth + 1));
+            if (s.Cmd == "builtin:macro" && Problem(s, cfg) is null) foreach (var other in (s.Steps ?? []).Select(ChargeGuard.MacroTarget).OfType<string>()) next.Push((other, false, at.Depth + 1));
         }
-        var used = asking.Where(m => reached.Contains((m.Id, true)) || reached.Contains((m.Id, false))).ToList();
+        var run = reached.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var used = asking.Where(m => run.Contains(m.Id)).ToList();
         return (used.Any(m => m.Asks.Contains("mic")), used.Any(m => m.Asks.Contains("camera")));
     }
 

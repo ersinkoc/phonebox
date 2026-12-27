@@ -388,6 +388,28 @@ public sealed class MacroComputerConditionTests : IDisposable
     }
 
     [Theory]
+    [InlineData("m0", false)] // m4 would be the fifth in a row
+    [InlineData("m1", true)]
+    [InlineData("c0", false)] // a cycle counts as one too
+    [InlineData("c1", true)]
+    [InlineData("m0,m1", true)] // the shorter way counts, whichever comes first
+    [InlineData("m1,m0", true)]
+    public void AMacroTooManyCallsAwayIsNotWatchedForAndDoesNotRun(string keys, bool runs)
+    {
+        var cfg = JsonSerializer.Deserialize<AgentConfig>("""
+            {"pages":[{"id":"p","widgets":[{"type":"shortcuts","options":{"ids":["KEYS"]}}]}],"shortcuts":[
+              {"id":"m0","label":"0","cmd":"builtin:macro","steps":["shortcut:m1"]},{"id":"m1","label":"1","cmd":"builtin:macro","steps":["shortcut:m2"]},
+              {"id":"m2","label":"2","cmd":"builtin:macro","steps":["shortcut:m3"]},{"id":"m3","label":"3","cmd":"builtin:macro","steps":["shortcut:m4"]},
+              {"id":"c0","label":"c","cmd":"builtin:cycle","cycle":["m1"]},{"id":"c1","label":"d","cmd":"builtin:cycle","cycle":["m2"]},
+              {"id":"m4","label":"4","cmd":"builtin:macro","steps":["if:mic","keys:y","else","keys:n","endif"]}]}
+            """.Replace("KEYS", keys.Replace(",", "\",\"")), ConfigStore.ReadOpts)!;
+        Assert.Equal(runs, PrivacyMonitor.Wanted(cfg).Mic);
+        _reads.Clear();
+        Assert.Equal(runs, keys.Split(',').Select(k => Shortcuts.Run(cfg, k, NullLogger.Instance)).ToList().Contains(null)); // the two agree
+        Assert.Equal(runs, _reads.Count > 0);
+    }
+
+    [Theory]
     [MemberData(nameof(Places))]
     public void TheMicrophoneIsWatchedOnlyWhileTheKeyCanBePressedOrARuleRunsIt(string widgets, string rules, bool watched)
     {
