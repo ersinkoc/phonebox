@@ -66,7 +66,7 @@ test('the figures of the overview are the whole cluster\'s, also when the lists 
   await expect(card.locator('.tn-meter.cpu .tn-s')).toHaveText('pve40');
   await expect(card.locator('.tn-meter.ram .tn-v')).toHaveText('75%');
   await expect(card.locator('.tn-meter.space .tn-v')).toHaveText('60%');
-  await expect(card.locator('.tn-note')).toHaveText('+38 more');
+  await expect(card.locator('.tn-note')).toHaveText(['+38 more', 'Space: +40 more']);
   await open(page, config({ show: 'pools' }), answer({ storages: [{ name: 'nas', node: null, shared: true, used: 1e9, size: 2e9 }], totals: { nodes: 1, storages: 41 } }));
   await expect(card.locator('.tn-note')).toHaveText('+40 more');
 });
