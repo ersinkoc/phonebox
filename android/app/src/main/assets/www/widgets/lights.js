@@ -2,14 +2,15 @@ import { LOCALE, api, curPage, h, haptic, pages, t, toast, tp } from '../main.js
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
-// ---------------------------------------------------------------- lights (Elgato)
+// ---------------------------------------------------------------- lights (Elgato, Philips Hue)
 // The agent asks the lights in Settings › Connections › Lights only while a Lights widget shows them. This reads /api/lights:
 // ids, names and how each light is set, never an address. With the widget's control option on (off by default) a change goes
 // back as the light's id and one value, and the agent checks the asking widget again.
 
 const RANGES = { brightness: [1, 100, 1], temperature: [2900, 7000, 50] };
 const show = { brightness: (v) => (v / 100).toLocaleString(LOCALE, { style: 'percent' }), temperature: (v) => v.toLocaleString(LOCALE, { useGrouping: false }) + ' K' };
-const ERR = (kind) => 'w.lights.err.' + (['network', 'notLocal', 'notLight'].includes(kind) ? kind : 'network');
+const BRIDGE = 'hue:'; // the row that stands for a Hue bridge's lights while it has not listed them
+const ERR = (kind) => 'w.lights.err.' + (['network', 'notLocal', 'notLight', 'hue', 'hueAgain', 'hueOther'].includes(kind) ? kind : 'network');
 
 W.lights = {
   needs: ['tick'],
@@ -56,7 +57,13 @@ W.lights = {
       input.addEventListener('keydown', () => { if (!s.held) s.from = undefined; });
       input.addEventListener('input', label);
       input.addEventListener('change', () => { send(light, field, +input.value, s.from); if (!s.held) s.from = undefined; });
-      s.set = (v) => { s.el.hidden = v == null; if (v != null && !s.held) { input.value = v; label(); } };
+      s.set = (v, low = min, high = max) => {
+        s.el.hidden = v == null;
+        if (v == null || s.held) return;
+        Object.assign(input, { min: low, max: high }); // before the value: a Hue light has its own range
+        input.value = v;
+        label();
+      };
       return s;
     };
     const build = (id) => {
@@ -77,7 +84,7 @@ W.lights = {
       r.el.classList.toggle('on', r.on === true);
       r.el.classList.toggle('error', l.state === 'error');
       if (control) { r.head.disabled = !ok; r.head.setAttribute('aria-pressed', String(r.on === true)); }
-      for (const [field, s] of Object.entries(r.sliders)) s.set(ok ? l[field] : null);
+      for (const [field, s] of Object.entries(r.sliders)) s.set(ok ? l[field] : null, ...(field === 'temperature' ? [l.minTemperature ?? undefined, l.maxTemperature ?? undefined] : []));
     };
     const say = (key) => { shown = ''; rows.clear(); body.replaceChildren(h('div', 'empty', t(key))); };
     const render = (a) => {
@@ -85,7 +92,9 @@ W.lights = {
       if (!a.enabled) return say('w.lights.turnOn');
       // configured, but none for this phone: a widget not saved yet, or a name no light has
       if (!a.lights.length) return say(!a.configured ? 'w.lights.none' : want ? 'w.lights.notFound' : 'w.loading');
-      const list = a.lights.filter((l) => !want || l.name.toLowerCase() === want), key = JSON.stringify(list.map((l) => l.id));
+      let list = a.lights.filter((l) => !want || l.name.toLowerCase() === want);
+      if (!list.length) list = a.lights.filter((l) => l.id === BRIDGE); // the light may be one of the bridge's
+      const key = JSON.stringify(list.map((l) => l.id));
       if (!list.length) return say('w.lights.notFound');
       const fresh = key !== shown;
       if (fresh) {
