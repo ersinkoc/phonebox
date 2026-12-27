@@ -224,7 +224,8 @@ public sealed class LightsMonitor : BackgroundService
     {
         if (Controlled(_config.Get(), deviceId, widget, id) is not { } light) return NotAllowed;
         if (LightChange.From(on, brightness, temperature) is not { } change) return BadValue;
-        if (target != TargetOf(light)) return Changed;
+        // none at all: a phone app of 0.13.2, which does not send it yet. It keeps working as it did, by the id alone
+        if (target is not null && target != TargetOf(light)) return Changed;
         if (!gate.TryTake("light:" + id)) return TooFast;
         var slot = await TurnOf(light, ct);
         try

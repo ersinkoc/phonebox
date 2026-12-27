@@ -190,11 +190,12 @@ public sealed class LightsTests
         var shown = f.Monitor.Snapshot(f.Config.Get().Lights)[0].Target;
         Assert.NotEqual(shown, new Fixture().Target("left")); // the same light on another computer
         Assert.Equal(LightsMonitor.Changed, await Tap(new Fixture().Target("left")));
-        Assert.Equal(LightsMonitor.Changed, await Tap(null));
+        Assert.Equal(LightsMonitor.Changed, await Tap("")); // a panel that knows of it but had none
         f.Write(host: "192.168.1.99");
         Assert.Equal(LightsMonitor.Changed, await Tap(shown)); // the id stayed, the light behind it did not
         Assert.Empty(f.Calls);
         Assert.Null(await Tap(f.Target("left")));
+        Assert.Null(await Tap(null)); // the app of 0.13.2 sends none
     }
 
     [Fact]
