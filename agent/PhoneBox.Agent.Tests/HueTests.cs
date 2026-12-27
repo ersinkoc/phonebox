@@ -192,19 +192,20 @@ public sealed class HueTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData(".tmp")]
-    public async Task AnotherAgentsSettingsWithTheNameOfTheKeyFileAreLeftAlone(string end)
+    [InlineData("", """{"pages":[]}""")]
+    [InlineData("", """{"Host":"example","pages":[]}""")]
+    [InlineData("", "")]
+    [InlineData(".tmp", """{"pages":[]}""")]
+    public async Task AnotherAgentsSettingsWithTheNameOfTheKeyFileAreLeftAlone(string end, string settings)
     {
-        const string settings = """{"pages":[]}""";
         var f = new Fixture();
         File.WriteAllText(f.Monitor.GrantPath + end, settings);
         Assert.False((await f.Monitor.Pair("192.168.1.50", default)).Paired);
         Assert.Empty(f.Calls); // no key is asked for that could not be kept
         await f.Monitor.Disconnect(default);
         Assert.Equal(settings, File.ReadAllText(f.Monitor.GrantPath + end));
-        // half a file of our own is no obstacle
-        File.WriteAllText(f.Monitor.GrantPath + end, """{"Hos""");
+        File.Delete(f.Monitor.GrantPath + end);
+        File.WriteAllText(f.Monitor.GrantPath + ".tmp", """{"Hos"""); // half a file of an interrupted save is no obstacle
         Assert.True((await f.Monitor.Pair("192.168.1.50", default)).Paired);
         Assert.True((await f.Monitor.Pair("192.168.1.50", default)).Paired); // and a whole one is replaced
         Assert.True(f.New().Paired);

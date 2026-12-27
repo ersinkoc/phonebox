@@ -140,17 +140,30 @@ public sealed class HueMonitor : BackgroundService
     internal string GrantPath => Path.GetFullPath(_config.Path) + ".hue-bridge.json";
     private string TempPath => GrantPath + ".tmp";
 
-    /// <summary>Whether this file may be replaced or deleted: there is none, or it starts as <see cref="Keep"/> writes it. An
-    /// agent can be started with a settings file of any name, also this one.</summary>
-    private static bool Ours(string path)
+    /// <summary>The key kept in the file; null when there is no such file, or it is something else.</summary>
+    private Grant? Saved()
+    {
+        try
+        {
+            var g = JsonSerializer.Deserialize<Grant>(File.ReadAllText(GrantPath));
+            return g is { Host: not null, Key.Length: > 0 } && MqttConfig.CleanFingerprint(g.Fingerprint) is { } pin ? g with { Fingerprint = pin } : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>Whether the file for the key may be replaced or deleted: there is none, or it holds a key. An agent can be
+    /// started with a settings file of any name, also this one.</summary>
+    private bool GrantIsOurs() => !File.Exists(GrantPath) || Saved() is not null;
+
+    /// <summary>The same for the temporary file, which an interrupted save can leave half written.</summary>
+    private bool TempIsOurs()
     {
         ReadOnlySpan<byte> start = "{\"Host\":"u8;
         try
         {
-            using var file = File.OpenRead(path);
+            using var file = File.OpenRead(TempPath);
             Span<byte> read = stackalloc byte[start.Length];
-            var n = file.ReadAtLeast(read, read.Length, throwOnEndOfStream: false);
-            return start.StartsWith(read[..n]); // less of it: an interrupted save
+            return start.StartsWith(read[..file.ReadAtLeast(read, read.Length, throwOnEndOfStream: false)]);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return true; }
     }
@@ -161,12 +174,7 @@ public sealed class HueMonitor : BackgroundService
         {
             if (_read) return _link;
             _read = true;
-            try
-            {
-                var g = JsonSerializer.Deserialize<Grant>(File.ReadAllText(GrantPath));
-                if (g is { Host: not null, Key.Length: > 0 } && MqttConfig.CleanFingerprint(g.Fingerprint) is { } pin) _link = Open(g with { Fingerprint = pin });
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+            if (Saved() is { } g) _link = Open(g);
             return _link;
         }
     }
@@ -185,9 +193,9 @@ public sealed class HueMonitor : BackgroundService
         lock (_lock)
         {
             var temp = TempPath;
-            if (Ours(temp)) File.Delete(temp); // an interrupted save's
-            if (link is null) { if (Ours(GrantPath)) File.Delete(GrantPath); }
-            else if (!Ours(GrantPath)) throw new IOException("the file for the key is not PhoneBox's");
+            if (TempIsOurs()) File.Delete(temp); // an interrupted save's
+            if (link is null) { if (GrantIsOurs()) File.Delete(GrantPath); }
+            else if (!GrantIsOurs()) throw new IOException("the file for the key is not PhoneBox's");
             else
             {
                 try
@@ -199,7 +207,7 @@ public sealed class HueMonitor : BackgroundService
                     }
                     File.Move(temp, GrantPath, overwrite: true);
                 }
-                catch { if (Ours(temp)) File.Delete(temp); throw; }
+                catch { if (TempIsOurs()) File.Delete(temp); throw; }
             }
             var old = _link;
             (_link, _read) = (link, true);
@@ -224,7 +232,7 @@ public sealed class HueMonitor : BackgroundService
         Link? link = null;
         try
         {
-            if (!Ours(GrantPath) || !Ours(TempPath)) // before the bridge gives out a key that could not be kept
+            if (!GrantIsOurs() || !TempIsOurs()) // before the bridge gives out a key that could not be kept
             {
                 _log.LogWarning("hue: not connected, {File} is another file, not the bridge's key; move it away first", Path.GetFileName(GrantPath));
                 return Failed(Unreachable);
