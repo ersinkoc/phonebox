@@ -20,6 +20,23 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
 
     public PrivacySnapshot? Snapshot() => _snap;
 
+    private volatile Tuple<bool, bool>? _read; // whether the snapshot has the microphone and the camera: Linux reads only what is wanted
+    /// <summary>For tests: the apps, instead of the computer's.</summary>
+    internal Func<bool, bool, (List<string> Mic, List<string> Camera)>? Probe;
+
+    /// <summary>
+    /// The apps using the microphone (or the camera), or null when that isn't known. When nothing has it read, a
+    /// <paramref name="once"/> reads it now, for at most that long.
+    /// </summary>
+    internal IReadOnlyList<string>? Apps(bool camera, TimeSpan? once)
+    {
+        if (_snap is { } s && _read is { } read && (camera ? read.Item2 : read.Item1)) return camera ? s.CameraApps : s.MicApps;
+        if (once is not { } limit) return null;
+        var now = Task.Run(() => (Probe ?? Read)(!camera, camera));
+        try { return now.Wait(limit) ? camera ? now.Result.Camera : now.Result.Mic : null; }
+        catch (AggregateException ex) { log.LogDebug("privacy: {Msg}", ex.GetBaseException().Message); return null; }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         string? lastLog = null;
@@ -30,13 +47,16 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
                 var (wantMic, wantCamera) = config is null ? (true, true) : Wanted(config.Get());
                 if (!wantMic && !wantCamera)
                 {
+                    _read = null;
                     _snap = null;
                     lastLog = null;
                     await Task.Delay(2000, ct);
                     continue;
                 }
-                var (mic, cam) = Read(wantMic, wantCamera);
+                var (mic, cam) = (Probe ?? Read)(wantMic, wantCamera);
+                _read = null; // never the new parts with the old snapshot
                 _snap = new(mic.Count > 0, cam.Count > 0, mic, cam);
+                _read = new(wantMic, wantCamera);
                 var line = $"mic: {(mic.Count > 0 ? string.Join(", ", mic) : "off")}, camera: {(cam.Count > 0 ? string.Join(", ", cam) : "off")}";
                 if (line != lastLog) { if (lastLog is not null) log.LogInformation("{State}", line); lastLog = line; }
             }
@@ -47,7 +67,8 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
 
     /// <summary>
     /// What reads the microphone and camera state: an On air widget on an enabled page (or in an enabled Smart Stack
-    /// child) that lights up for them, and an enabled rule on mic-in-use or camera-in-use.
+    /// child) that lights up for them, an enabled rule on mic-in-use or camera-in-use, and a macro with such an if: whose
+    /// key is on an enabled page or that a rule runs.
     /// </summary>
     internal static (bool Mic, bool Camera) Wanted(AgentConfig cfg)
     {
@@ -66,7 +87,8 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
             mic |= r.Uses("mic-in-use");
             camera |= r.Uses("camera-in-use");
         }
-        return (mic, camera);
+        var (macroMic, macroCamera) = MacroFlow.Reads(cfg);
+        return (mic || macroMic, camera || macroCamera);
     }
 
     /// <summary>The apps using the microphone and the camera. Windows and macOS read both together; Linux reads only

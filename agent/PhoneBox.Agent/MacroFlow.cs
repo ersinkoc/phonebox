@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
@@ -9,7 +10,11 @@ namespace PhoneBox.Agent;
 ///   muted          the computer's sound is muted
 ///   on:id          the on / off key with that shortcut id is on
 ///   push:key       the value pushed to /api/push/key is on (true, 1, "on"); push:key=value, it holds that value
-/// A leading ! turns a condition around: <c>if:!running:obs64</c>.
+///   app-in-front:name   the app in front has this in its name (several with |)
+///   mic, camera         an app uses the microphone, the camera; mic:name, only that app (several with |)
+///   time:22:00-07:00    it is between these times
+///   obs-recording       OBS records
+/// The last ones are read as the rules read them (<see cref="ComputerState"/>); what can't be read does not hold. A leading ! turns a condition around: <c>if:!running:obs64</c>.
 /// </summary>
 internal static class MacroFlow
 {
@@ -77,17 +82,18 @@ internal static class MacroFlow
     private static void CheckCondition(string condition, int step, AgentConfig? cfg)
     {
         var (_, name, arg) = Split(condition);
-        var known = name is "muted" or "running" or "on" or "push";
-        if (!known) throw new InvalidOperationException($"step {step}: unknown condition \"{condition}\" (use running:, muted, on: or push:, with ! in front to turn it around)");
-        if (name == "muted" && arg.Length > 0) throw new InvalidOperationException($"step {step}: \"muted\" takes no value");
-        if (name != "muted" && arg.Length == 0) throw new InvalidOperationException($"step {step}: \"{name}:\" needs a value");
+        var known = name is "muted" or "running" or "on" or "push" or "app-in-front" or "mic" or "camera" or "time" or "obs-recording";
+        if (!known) throw new InvalidOperationException($"step {step}: unknown condition \"{condition}\" (use running:, muted, on:, push:, app-in-front:, mic, camera, time: or obs-recording, with ! in front to turn it around)");
+        if (name is "muted" or "obs-recording" && arg.Length > 0) throw new InvalidOperationException($"step {step}: \"{name}\" takes no value");
+        if (name is not ("muted" or "obs-recording" or "mic" or "camera") && arg.Length == 0) throw new InvalidOperationException($"step {step}: \"{name}:\" needs a value");
         // ".exe" alone is no program name: an empty name matches every process on Linux
         if (name == "running" && ProgramName(arg).Length == 0) throw new InvalidOperationException($"step {step}: \"running:\" needs a program name");
+        if (name == "time" && !RuleEngine.ValidWindow(arg)) throw new InvalidOperationException($"step {step}: \"time:\" needs times such as 22:00-07:00");
         // only that the key exists, not its state; a condition in a block that will be skipped is checked too
         if (name == "on" && cfg is not null && !cfg.Shortcuts.Any(s => s.Id == arg)) throw new InvalidOperationException($"step {step}: no such shortcut: {arg}");
     }
 
-    internal static bool Evaluate(string condition, AgentConfig? cfg, PushStore? push, AudioControl? audio)
+    internal static bool Evaluate(string condition, AgentConfig? cfg, PushStore? push, AudioControl? audio, ComputerState? computer = null)
     {
         var (negate, name, arg) = Split(condition);
         var holds = name switch
@@ -98,10 +104,66 @@ internal static class MacroFlow
                 ? Shortcuts.State(other, push, audio) == true
                 : throw new InvalidOperationException($"no such shortcut: {arg}"),
             "push" => Shortcuts.PushIsOn(push, arg),
+            "app-in-front" => computer?.FrontApp(once: true) is { } front && Names(arg, front),
+            "mic" => computer?.MicApps(once: true)?.Any(a => arg.Length == 0 || Names(arg, a)) == true,
+            "camera" => computer?.CameraApps(once: true)?.Any(a => arg.Length == 0 || Names(arg, a)) == true,
+            "time" => RuleEngine.InWindow(arg, DateTime.Now.TimeOfDay),
+            "obs-recording" => computer?.ObsRecording == true,
             _ => throw new InvalidOperationException($"unknown condition \"{condition}\""),
         };
         return holds != negate;
     }
+
+    private static bool Names(string arg, string app) => RuleEngine.RuleNames(arg).Any(n => app.Contains(n, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>What is wrong with a macro's if / else / endif, naming the step, or null.</summary>
+    internal static string? Problem(Shortcut s, AgentConfig cfg)
+    {
+        if (s.Cmd != "builtin:macro") return null;
+        try { Check(s.Steps ?? [], cfg); return null; }
+        catch (InvalidOperationException ex) { return ex.Message; }
+    }
+
+    /// <summary>
+    /// Whether a macro that can be run asks for the microphone or the camera: its key is on an enabled page, a rule runs it,
+    /// or such a key leads to it (a folder, a long press, a cycle, another macro). Any other macro reads them when it runs.
+    /// </summary>
+    internal static (bool Mic, bool Camera) Reads(AgentConfig cfg)
+    {
+        var asking = cfg.Shortcuts.Where(s => s.Cmd == "builtin:macro").Select(s => (s.Id, Asks: (s.Steps ?? [])
+            .Select(step => Classify(step, out var c) == Word.If ? Split(c).Name : "").ToList())).Where(m => m.Asks.Contains("mic") || m.Asks.Contains("camera")).ToList();
+        if (asking.Count == 0) return default;
+        var known = cfg.Shortcuts.GroupBy(s => s.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        var next = new Stack<string>(cfg.Rules.Where(r => r.Enabled && r.Then == "shortcut" && r.Shortcut is not null).Select(r => r.Shortcut!));
+        foreach (var w in cfg.Widgets(enabledPagesOnly: true))
+        {
+            // without a choice the grid shows every key, and the big button the first one
+            if (w.Type == "shortcuts" && !(w.Opt("ids") is { ValueKind: JsonValueKind.Array } ids && ids.GetArrayLength() > 0))
+                foreach (var id in known.Keys) next.Push(id);
+            else if (w.Type == "button" && !known.ContainsKey(w.Str("id") ?? "") && cfg.Shortcuts.Count > 0) next.Push(cfg.Shortcuts[0].Id);
+            foreach (var text in (w.Options?.Values ?? Enumerable.Empty<JsonElement>()).SelectMany(Texts))
+                next.Push(text.StartsWith("shortcut:", StringComparison.Ordinal) ? text["shortcut:".Length..] : text);
+        }
+        while (next.TryPop(out var id))
+        {
+            if (!known.TryGetValue(id, out var s) || !reached.Add(id)) continue;
+            if (s.LongPress is { } hold) next.Push(hold);
+            foreach (var other in s.Folder ?? []) next.Push(other);
+            if (s.Cmd == "builtin:cycle") foreach (var other in s.Cycle ?? []) next.Push(other);
+            if (s.Cmd == "builtin:macro") foreach (var other in (s.Steps ?? []).Select(ChargeGuard.MacroTarget).OfType<string>()) next.Push(other);
+        }
+        var used = asking.Where(m => reached.Contains(m.Id)).ToList();
+        return (used.Any(m => m.Asks.Contains("mic")), used.Any(m => m.Asks.Contains("camera")));
+    }
+
+    private static IEnumerable<string> Texts(JsonElement e) => e.ValueKind switch
+    {
+        JsonValueKind.String => [e.GetString()!],
+        JsonValueKind.Array => e.EnumerateArray().SelectMany(Texts),
+        JsonValueKind.Object => e.EnumerateObject().SelectMany(p => Texts(p.Value)),
+        _ => [],
+    };
 
     private static string ProgramName(string program) => program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? program[..^4].Trim() : program;
 

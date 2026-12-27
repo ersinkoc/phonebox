@@ -47,6 +47,9 @@ public static class Shortcuts
     /// </summary>
     public static Action<AgentConfig>? OnLocked { get; set; }
 
+    /// <summary>What a macro's if: reads about the computer; null in tests, where such a condition does not hold.</summary>
+    internal static ComputerState? Computer { get; set; }
+
     /// <summary>Locks the computer for builtin:lock. A test replaces it, so running the tests never locks the machine.</summary>
     internal static Action LockComputer { get; set; } = PlatformLock;
 
@@ -352,7 +355,7 @@ public static class Shortcuts
                         {
                             case MacroFlow.Word.If:
                                 // a condition inside a block that is skipped is not even looked at
-                                var holds = active && MacroFlow.Evaluate(condition, cfg, push, audio);
+                                var holds = active && MacroFlow.Evaluate(condition, cfg, push, audio, Computer);
                                 open.Push((active, holds));
                                 active = holds;
                                 continue;
