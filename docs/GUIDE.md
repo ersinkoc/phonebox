@@ -1349,6 +1349,12 @@ PipeWire and no cable: while it is on, apps list a microphone called **PhoneBox 
 change your default microphone; pick PhoneBox Mic in the app, or in the system's sound settings to use it everywhere. On a
 computer without any other microphone the system may use it by itself. It goes away when the phone mic is turned off. macOS is not supported.
 
+**Use the phone's call filter** (off by default) records with the filter Android uses in calls, against noise and echo. How
+much it does depends on the phone, and the voice can sound quieter or thinner, so try both. With the Bluetooth headset
+option on, it is used anyway. On Linux you can also put a noise filter of your own, such as RNNoise, behind the microphone
+with PipeWire's [filter chain](https://docs.pipewire.org/page_module_filter_chain.html): the node to capture from is called
+`phonebox_mic`.
+
 The arguments go to the program as they are and are not read by a shell, so a pipe or a `$(...)` belongs in a small
 script that the key runs. This one copies a region of the screen to the clipboard; it stops if the selection is cancelled
 and leaves the clipboard alone if the capture fails:
