@@ -22,6 +22,7 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
 
     public PrivacySnapshot? Snapshot() => _reading?.Snapshot;
 
+    private readonly Task<(List<string> Mic, List<string> Camera)>?[] _once = new Task<(List<string>, List<string>)>?[2];
     /// <summary>For tests: the apps, instead of the computer's.</summary>
     internal Func<bool, bool, (List<string> Mic, List<string> Camera)>? Probe;
 
@@ -33,7 +34,13 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
     {
         if (_reading is { } r && (camera ? r.Camera : r.Mic)) return camera ? r.Snapshot.CameraApps : r.Snapshot.MicApps;
         if (once is not { } limit) return null;
-        var now = Task.Run(() => (Probe ?? Read)(!camera, camera));
+        Task<(List<string> Mic, List<string> Camera)> now;
+        lock (_once) // one at a time each: whoever asks while a slow one still runs waits for that one
+        {
+            ref var running = ref _once[camera ? 1 : 0];
+            if (running is null || running.IsCompleted) running = Task.Run(() => (Probe ?? Read)(!camera, camera));
+            now = running;
+        }
         try { return now.Wait(limit) ? camera ? now.Result.Camera : now.Result.Mic : null; }
         catch (AggregateException ex) { log.LogDebug("privacy: {Msg}", ex.GetBaseException().Message); return null; }
     }
@@ -53,17 +60,27 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
                     await Task.Delay(2000, ct);
                     continue;
                 }
+                // what is no longer asked for goes at once, also when the reading below fails
+                if (_reading is { } old && (old.Mic && !wantMic || old.Camera && !wantCamera))
+                    _reading = Only(old.Snapshot.MicApps, old.Snapshot.CameraApps, old.Mic && wantMic, old.Camera && wantCamera);
                 var (mic, cam) = (Probe ?? Read)(wantMic, wantCamera);
                 // Windows and macOS read both together: what nobody asked for goes no further than here
                 if (!wantMic) mic = [];
                 if (!wantCamera) cam = [];
-                _reading = new(new(mic.Count > 0, cam.Count > 0, mic, cam), wantMic, wantCamera);
+                _reading = Only(mic, cam, wantMic, wantCamera);
                 var line = $"mic: {(mic.Count > 0 ? string.Join(", ", mic) : "off")}, camera: {(cam.Count > 0 ? string.Join(", ", cam) : "off")}";
                 if (line != lastLog) { if (lastLog is not null) log.LogInformation("{State}", line); lastLog = line; }
             }
             catch (Exception ex) { log.LogDebug("privacy: {Msg}", ex.Message); }
             await Task.Delay(2000, ct);
         }
+    }
+
+    private static Reading Only(IReadOnlyList<string> mic, IReadOnlyList<string> camera, bool hasMic, bool hasCamera)
+    {
+        if (!hasMic) mic = [];
+        if (!hasCamera) camera = [];
+        return new(new(mic.Count > 0, camera.Count > 0, mic, camera), hasMic, hasCamera);
     }
 
     /// <summary>
