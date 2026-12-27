@@ -1562,80 +1562,6 @@ public class BatteryTests
         Assert.Empty(state.SweepFound);
     }
 
-    private static FakeLogitechDevice LogitechMouse(string name, byte level, byte battery = 7, byte metadata = 8)
-    {
-        var device = new FakeLogitechDevice { DeviceName = name };
-        device.Has(0x1004, battery);
-        device.Answers[(battery, 0x00)] = [0x0F, 0x02];
-        device.Answers[(battery, 0x01)] = [level, 4, 0];
-        device.Has(0x0005, metadata);
-        device.Answers[(metadata, 0x00)] = [(byte)name.Length];
-        device.Answers[(metadata, 0x02)] = [0x03];
-        return device;
-    }
-
-    [Theory]
-    [InlineData(1, false)]
-    [InlineData(1, true)]
-    [InlineData(BatteryMonitor.LogitechDirectIndex, false)]
-    [InlineData(BatteryMonitor.LogitechDirectIndex, true)]
-    public void QueryLogitechDevice_RetriesMissingTypeWithoutPublishingAnotherId(byte index, bool empty)
-    {
-        const string name = "Logitech G Pro X Superlight 2";
-        var device = LogitechMouse(name, 80);
-        var state = new BatteryMonitor.LogitechInterfaceState();
-        var original = BatteryMonitor.QueryLogitechDevice(index, device.Call, state);
-        Assert.Equal("mouse", original!.Kind);
-        state.BeginSweep();
-        state.Found(index);
-        state.EndSweep(60_000);
-
-        if (empty) device.Answers[(8, 0x02)] = [];
-        else device.Answers.Remove((8, 0x02));
-
-        Assert.Null(BatteryMonitor.QueryLogitechDevice(index, device.Call, state));
-        device.Answers[(8, 0x02)] = [0x03];
-        var retry = BatteryMonitor.QueryLogitechDevice(index, device.Call, state);
-        Assert.Equal(original, retry);
-        Assert.Equal(BatteryMonitor.IdentifyLogitech(original, "path", index).Id,
-            BatteryMonitor.IdentifyLogitech(retry!, "path", index).Id);
-    }
-
-    [Fact]
-    public void QueryLogitechDevice_AllowsUnknownTypeAndAbsentNameFeature()
-    {
-        var device = LogitechMouse("G Pro X Superlight 2", 80);
-        device.Answers[(8, 0x02)] = [0x07];
-        Assert.Equal("other", BatteryMonitor.QueryLogitechDevice(1, device.Call)!.Kind);
-
-        device.Features.Remove(0x0005);
-        var unnamed = BatteryMonitor.QueryLogitechDevice(1, device.Call);
-        Assert.Equal(BatteryMonitor.LogitechUnnamed, unnamed!.Name);
-        Assert.Equal(80, unnamed.Level);
-        Assert.Null(BatteryMonitor.IdentifyLogitech(unnamed, "receiver", 1).Id);
-        Assert.NotNull(BatteryMonitor.IdentifyLogitech(unnamed, "direct", BatteryMonitor.LogitechDirectIndex).Id);
-    }
-
-    [Theory]
-    [InlineData(7, 8)] // the new model accepts the previous model's battery query
-    [InlineData(5, 6)] // its feature indexes changed too
-    public void QueryLogitechDevice_ReidentifiesAReceiverSlotBetweenSweeps(byte battery, byte metadata)
-    {
-        var state = new BatteryMonitor.LogitechInterfaceState();
-        var original = LogitechMouse("G502", 80);
-        var replacement = LogitechMouse("G305", 40, battery, metadata);
-        var first = BatteryMonitor.QueryLogitechDevice(1, original.Call, state);
-        Assert.Equal("Logitech G502", first!.Name);
-        state.BeginSweep();
-        state.Found(1); // the scan ran out of time before EndSweep
-        var next = BatteryMonitor.QueryLogitechDevice(1, replacement.Call, state);
-        Assert.NotNull(next);
-        Assert.Equal("Logitech G305", next.Name);
-        Assert.Equal(40, next.Level);
-        Assert.NotEqual(BatteryMonitor.IdentifyLogitech(first!, "receiver", 1).Id,
-            BatteryMonitor.IdentifyLogitech(next, "receiver", 1).Id);
-    }
-
     [Fact]
     public void LogitechGaugeIdFollowsTheSlotModelAndKind()
     {
@@ -1648,44 +1574,20 @@ public class BatteryTests
         Assert.NotEqual(Id(mouse), BatteryMonitor.IdentifyLogitech(mouse, "receiver", 2).Id);
     }
 
-    [Theory]
-    [InlineData(BatteryMonitor.LogitechDirectIndex, null)] // retry with a cache
-    [InlineData(1, null)] // the second chunk timed out
-    [InlineData(1, " Supe")] // short reply
-    [InlineData(1, " Supe\0\0\0\0\0\0\0\0\0\0\0")] // truncated, then padded
-    public void QueryLogitechDevice_RetriesAnIncompleteNameAfterDiscovery(byte index, string? lastChunk)
-    {
-        const string name = "Logitech G Pro X Superlight 2";
-        var device = LogitechMouse(name, 80);
-        var state = new BatteryMonitor.LogitechInterfaceState();
-        var original = BatteryMonitor.QueryLogitechDevice(index, device.Call, state);
-        Assert.Equal(name, original!.Name);
-        state.BeginSweep();
-        state.Found(index);
-        state.EndSweep(60_000);
-
-        byte[]? Interrupted(byte feature, byte function, byte[]? parameters) =>
-            feature == 8 && function == BatteryMonitor.LogitechFnNameChunk && parameters is [16]
-                ? lastChunk?.Select(c => (byte)c).ToArray()
-                : device.Call(feature, function, parameters);
-
-        Assert.Null(BatteryMonitor.QueryLogitechDevice(index, Interrupted, state));
-
-        // Padding after the declared length is valid. Recover on the very next read.
-        device.DeviceName = name.PadRight(32, '\0');
-        var retry = BatteryMonitor.QueryLogitechDevice(index, device.Call, state);
-        Assert.Equal(original, retry);
-        Assert.Equal(BatteryMonitor.IdentifyLogitech(original, "path", index).Id,
-            BatteryMonitor.IdentifyLogitech(retry!, "path", index).Id);
-    }
-
     [Fact]
-    public void QueryLogitechDevice_CachesTheFeatureIndexesAndTheNameForADirectDevice()
+    public void QueryLogitechDevice_CachesTheFeatureIndexesAndTheNameBetweenReads()
     {
-        var device = LogitechMouse("G502", 80);
-        var state = new BatteryMonitor.LogitechInterfaceState();
+        var device = new FakeLogitechDevice();
+        device.Has(0x1004, 7);
+        device.Answers[(7, 0x00)] = [0x0F, 0x02];
+        device.Answers[(7, 0x01)] = [80, 4, 0];
+        device.Has(0x0005, 8);
+        device.Answers[(8, 0x00)] = [(byte)"G502".Length, 0, 0];
+        device.Answers[(8, 0x02)] = [0x03]; // a mouse
+        device.DeviceName = "G502";
+        var cache = new BatteryMonitor.LogitechDeviceCache();
 
-        var first = BatteryMonitor.QueryLogitechDevice(BatteryMonitor.LogitechDirectIndex, device.Call, state);
+        var first = BatteryMonitor.QueryLogitechDevice(0x01, device.Call, cache);
 
         var rootAsked = device.Asked.Count(a => a.Feature == BatteryMonitor.LogitechRootFeature && a.Function == BatteryMonitor.LogitechFnRootGetFeature);
         Assert.True(rootAsked > 0);
@@ -1693,141 +1595,11 @@ public class BatteryTests
         Assert.Equal("Logitech G502", first.Name);
         Assert.Equal("mouse", first.Kind);
 
-        var second = BatteryMonitor.QueryLogitechDevice(BatteryMonitor.LogitechDirectIndex, device.Call, state);
+        var second = BatteryMonitor.QueryLogitechDevice(0x01, device.Call, cache);
 
         Assert.Equal(first, second);
-        Assert.Single(device.Asked, a => a.Feature == 8 && a.Function == BatteryMonitor.LogitechFnNameChunk);
         Assert.Equal(rootAsked, device.Asked.Count(a => a.Feature == BatteryMonitor.LogitechRootFeature && a.Function == BatteryMonitor.LogitechFnRootGetFeature));
         Assert.Equal(2, device.Asked.Count(a => a.Feature == 7 && a.Function == 0x01)); // the status is still asked every read
-    }
-
-    [Fact]
-    public void LogitechPollOrder_GivesTheInterruptedReceiverSlotTheNextTurn()
-    {
-        var state = new BatteryMonitor.LogitechInterfaceState();
-        state.Indices.AddRange([1, 2]);
-        var devices = new[] { LogitechMouse("G Pro X Superlight 2", 80), LogitechMouse("G Pro X Superlight 2", 40) };
-
-        List<DeviceBattery> Poll(int latency)
-        {
-            long elapsed = 0;
-            bool Exhausted() => elapsed >= BatteryMonitor.LogitechTotalBudgetMs;
-            return state.BatteryOrder.Read(state.Indices, Exhausted, index =>
-            {
-                var device = devices[index - 1];
-                byte[]? Ask(byte feature, byte function, byte[]? parameters)
-                {
-                    Assert.False(Exhausted());
-                    elapsed += latency;
-                    return Exhausted() ? null : device.Call(feature, function, parameters);
-                }
-                var reading = BatteryMonitor.QueryLogitechDevice(index, Ask, state);
-                return reading is null ? null : BatteryMonitor.IdentifyLogitech(reading, "receiver", index);
-            });
-        }
-
-        // Eight 200 ms replies fit once in three seconds. The next device times out mid-query.
-        var first = Assert.Single(Poll(200));
-        Assert.Equal(80, first.Level);
-        var second = Assert.Single(Poll(200));
-        Assert.Equal(40, second.Level);
-        Assert.NotEqual(first.Id, second.Id);
-        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
-        Assert.Equal(first, Assert.Single(LogitechListed([first], seen, 0)));
-        var pair = LogitechListed([second], seen, 20_000);
-        Assert.Equal(2, pair.Count);
-        Assert.Equal([first.Name, first.Name + " (2)"], pair.Select(d => d.Name).Order());
-        Assert.Equal(80, pair.Single(d => d.Id == first.Id).Level);
-        Assert.Equal(40, pair.Single(d => d.Id == second.Id).Level);
-
-        var again = LogitechListed([first with { Level = 79 }], seen, 40_000);
-        Assert.Equal(79, again.Single(d => d.Id == first.Id).Level);
-        Assert.Equal(40, again.Single(d => d.Id == second.Id).Level);
-        var full = Poll(10);
-        Assert.Equal([first, second], full);
-        foreach (var scan in new[] { again, LogitechListed(full, seen, 60_000), LogitechListed([], seen, 80_000) })
-            Assert.Equal(pair.OrderBy(d => d.Id).Select(d => d.Name), scan.OrderBy(d => d.Id).Select(d => d.Name));
-    }
-
-    [Fact]
-    public void LogitechPollOrder_RestoresDiscoveryOrderAndHandlesRemovedSlots()
-    {
-        var order = new BatteryMonitor.LogitechPollOrder();
-        string[] slots = ["one", "two", "three"];
-        var asked = new List<string>();
-        string Read(string slot) { asked.Add(slot); return slot; }
-
-        Assert.Equal(["one"], order.Read(slots, () => asked.Count == 1, Read));
-        asked.Clear();
-        Assert.Empty(order.Read(slots, () => true, Read)); // discovery took the whole budget
-        Assert.Equal(slots, order.Read(slots, () => false, Read));
-        Assert.Equal(["two", "three", "one"], asked);
-
-        asked.Clear();
-        Assert.Equal(["two"], order.Read(slots, () => asked.Count == 1, Read));
-        Assert.Equal(["one"], order.Read(slots[..1], () => false, Read));
-        Assert.Empty(order.Read(Array.Empty<string>(), () => false, Read));
-    }
-
-    [Fact]
-    public void LogitechPollOrder_YieldsWhenEvenTheFirstQueryCannotFinish()
-    {
-        var order = new BatteryMonitor.LogitechPollOrder();
-        string[] slots = ["slow", "ready"];
-        List<string> Poll()
-        {
-            var expired = false;
-            return order.Read(slots, () => expired, slot =>
-            {
-                if (slot == "ready") return slot;
-                expired = true;
-                return null;
-            });
-        }
-
-        Assert.Empty(Poll());
-        Assert.Empty(Poll());
-        Assert.Equal(["ready"], Poll());
-    }
-
-    [Fact]
-    public void LogitechPollOrder_GivesOtherReceiversTimeWhenTheFirstUsesTheBudget()
-    {
-        var order = new BatteryMonitor.LogitechPollOrder();
-        string[] receivers = ["A", "B"];
-        List<string> Poll()
-        {
-            var expired = false;
-            return order.Read(receivers, () => expired, receiver =>
-            {
-                expired = true;
-                return receiver;
-            });
-        }
-
-        Assert.Equal(["A"], Poll());
-        Assert.Equal(["B"], Poll());
-    }
-
-    [Fact]
-    public void LogitechPollOrder_RetriesTheInterruptedSlotAfterDiscovery()
-    {
-        var state = new BatteryMonitor.LogitechInterfaceState();
-        state.Indices.AddRange([1, 2]);
-        List<string> Poll(int remaining) => state.BatteryOrder.Read(state.Indices, () => remaining <= 0, slot =>
-        {
-            remaining -= slot == 1 ? 2000 : 1800;
-            return remaining < 0 ? null : $"slot {slot}";
-        });
-
-        Assert.Equal(["slot 1"], Poll(3000));
-        Assert.Empty(Poll(1200)); // another receiver used the start of this scan
-        state.BeginSweep();
-        state.Found(1);
-        state.Found(2);
-        state.EndSweep(60_000);
-        Assert.Empty(Poll(1400)); // discovery took 1600 ms
-        Assert.Equal(["slot 2"], Poll(3000));
     }
 
     [Fact]
@@ -1915,31 +1687,8 @@ public class BatteryTests
     }
 
     // what the widget lists after one scan, with nothing on Bluetooth
-    private static List<DeviceBattery> LogitechListed(List<DeviceBattery> fresh, Dictionary<string, (DeviceBattery Reading, long At)> seen, long now)
-    {
-        var (current, kept) = BatteryMonitor.LogitechKeepRecent(fresh, seen, now);
-        return BatteryMonitor.WindowsBatteryViews([], current, kept).List;
-    }
-
-    [Fact]
-    public void LogitechKeepRecent_OnlyLiveDevicesReachTheGaugeAndBluetoothBeatsASleepingTwin()
-    {
-        var seen = new Dictionary<string, (DeviceBattery Reading, long At)>();
-        var first = new DeviceBattery("G502", 80, "mouse", false) { Id = "a" };
-        var second = first with { Id = "b", Level = 40 };
-        LogitechListed([second, first], seen, 0);
-        var (fresh, kept) = BatteryMonitor.LogitechKeepRecent([second], seen, 20_000);
-        var bluetooth = first with { Id = "bt", Level = 70, Charging = null };
-        var views = BatteryMonitor.WindowsBatteryViews([bluetooth], fresh, kept);
-
-        Assert.Equal([bluetooth, second with { Name = "G502 (2)" }], views.List);
-        Assert.DoesNotContain(views.Individual, d => d.Id == first.Id);
-        Assert.Equal(second.Id, Assert.Single(fresh).Id);
-        Assert.Equal(first, Assert.Single(kept));
-
-        // Once the first has expired, the remaining mouse has one row with its original name.
-        Assert.Equal(second, Assert.Single(LogitechListed([second], seen, BatteryMonitor.LogitechKeepMs + 1)));
-    }
+    private static List<DeviceBattery> LogitechListed(List<DeviceBattery> fresh, Dictionary<string, (DeviceBattery Reading, long At)> seen, long now) =>
+        BatteryMonitor.AddKept(fresh, BatteryMonitor.LogitechKeepRecent(fresh, seen, now));
 
     [Fact]
     public void LogitechKeepRecent_KeepsTheLastReadingOfADeviceThatStoppedAnswering()
@@ -1992,7 +1741,7 @@ public class BatteryTests
         LogitechListed([new("MX Keys S", 80, "keyboard", false)], seen, 0);
 
         // the keyboard went over to Bluetooth, which gives no charging state: its reading is the current one
-        var (_, kept) = BatteryMonitor.LogitechKeepRecent([], seen, 20_000);
+        var kept = BatteryMonitor.LogitechKeepRecent([], seen, 20_000);
         Assert.Equal(80, Assert.Single(kept).Level);
         Assert.Equal(70, Assert.Single(BatteryMonitor.AddKept([new("mx keys s", 70, "keyboard", null)], kept)).Level);
     }

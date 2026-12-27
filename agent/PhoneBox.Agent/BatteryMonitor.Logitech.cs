@@ -85,13 +85,8 @@ public sealed partial class BatteryMonitor
         public bool SweepComplete { get; set; }
         /// <summary>The devices the sweep in progress found, in the passes it took so far.</summary>
         public List<byte> SweepFound { get; } = [];
-        public LogitechPollOrder BatteryOrder { get; } = new();
-        private LogitechDeviceCache? _directDevice;
-
-        // A receiver slot can change hands between any two polls, even during an unfinished
-        // sweep. Only a direct device can reuse its feature indexes, name and type.
-        public LogitechDeviceCache? CacheFor(byte index) =>
-            index == LogitechDirectIndex ? (_directDevice ??= new()) : null;
+        /// <summary>What each device index told about its features and its name, kept between the 20-second reads.</summary>
+        public Dictionary<byte, LogitechDeviceCache> Devices { get; } = [];
 
         /// <summary>A new sweep starts: the answers of the last one are forgotten.</summary>
         public void BeginSweep()
@@ -117,13 +112,13 @@ public sealed partial class BatteryMonitor
             ProbedAt = now;
             SweptTo = 0;
             SweepComplete = true;
-            _directDevice = null;
-            BatteryOrder.AfterDiscovery();
+            foreach (var gone in Devices.Keys.Where(k => !Indices.Contains(k)).ToList()) Devices.Remove(gone);
         }
     }
 
     /// <summary>
-    /// Feature indexes, name and kind of a directly connected device. The battery status is asked every time.
+    /// What one device on a collection told about itself: the feature indexes and its name and kind, kept so that the
+    /// 20-second read does not ask for them again. The battery status itself is asked every time.
     /// </summary>
     internal sealed class LogitechDeviceCache
     {
@@ -137,9 +132,10 @@ public sealed partial class BatteryMonitor
         public byte? Feature(ushort featureId, LogitechCall call, byte deviceIndex)
         {
             if (Features.TryGetValue(featureId, out var known)) return known;
-            if (LogitechFeatureIndex(call, deviceIndex, featureId) is not { } index) return null;
-            Features[featureId] = index;
-            return index;
+            var payload = call(LogitechRootFeature, LogitechFnRootGetFeature, [(byte)(featureId >> 8), (byte)(featureId & 0xFF)]);
+            if (payload is null || payload.Length == 0) return null; // no answer: ask again later
+            Features[featureId] = payload[0];
+            return payload[0];
         }
     }
 
@@ -335,39 +331,38 @@ public sealed partial class BatteryMonitor
     /// <summary>The name and the kind of a device, from the features it has.</summary>
     internal static (string? Name, string? Kind) LogitechNameAndKind(LogitechCall call, byte deviceIndex)
         => LogitechFeatureIndex(call, deviceIndex, LogitechFeatureDeviceName) is { } feature && feature > 0
-            ? ReadLogitechNameAndKind(call, feature) ?? (null, null)
+            ? LogitechNameAndKind(call, deviceIndex, feature)
             : (null, null);
 
-    // A missing reply is retryable. A complete reply can legitimately have no display name.
-    private static (string? Name, string? Kind)? ReadLogitechNameAndKind(LogitechCall call, byte feature)
+    /// <summary>The name and the kind of a device, with the index of its name feature already known.</summary>
+    internal static (string? Name, string? Kind) LogitechNameAndKind(LogitechCall call, byte deviceIndex, byte feature)
     {
-        if (call(feature, LogitechFnNameLength, null) is not { Length: > 0 } length) return null;
-        var text = new StringBuilder(length[0]);
-        for (var offset = 0; offset < length[0]; offset += LogitechNameChunkLength)
+        string? name = null;
+        if (call(feature, LogitechFnNameLength, null) is { Length: > 0 } length)
         {
-            var required = Math.Min(LogitechNameChunkLength, length[0] - offset);
-            var chunk = call(feature, LogitechFnNameChunk, [(byte)offset]);
-            if (chunk is null || chunk.Length < required) return null;
-            // Ignore report padding only beyond the advertised name length.
-            for (var i = 0; i < required; i++)
+            var text = new StringBuilder();
+            for (var offset = 0; offset < length[0]; offset += LogitechNameChunkLength)
             {
-                if (chunk[i] == 0) return null;
-                text.Append((char)chunk[i]);
+                if (call(feature, LogitechFnNameChunk, [(byte)offset]) is not { } chunk) break;
+                foreach (var character in chunk)
+                {
+                    if (character == 0) continue;
+                    if (text.Length >= length[0]) break;
+                    text.Append((char)character);
+                }
             }
+            name = LogitechDeviceName(text.ToString());
         }
-        // A timeout must not turn a known device into a different gauge. Only an actual
-        // type reply with an unrecognized code should fall back to guessing from the name.
-        if (call(feature, LogitechFnDeviceType, null) is not { Length: > 0 } type) return null;
-        return (LogitechDeviceName(text.ToString()), LogitechKind(type[0]));
+        var kind = call(feature, LogitechFnDeviceType, null) is { Length: > 0 } type ? LogitechKind(type[0]) : null;
+        return (name, kind);
     }
 
     /// <summary>
     /// The battery of one device, or null when it has none. The device is asked for the battery feature it has:
     /// the unified one (a percentage), the voltage (a voltage), the plain status or a headset's measured voltage.
     /// </summary>
-    internal static DeviceBattery? QueryLogitechDevice(byte deviceIndex, LogitechCall call, LogitechInterfaceState? state = null)
+    internal static DeviceBattery? QueryLogitechDevice(byte deviceIndex, LogitechCall call, LogitechDeviceCache? cache = null)
     {
-        var cache = state?.CacheFor(deviceIndex);
         byte? Feature(ushort featureId) => cache is null
             ? LogitechFeatureIndex(call, deviceIndex, featureId)
             : cache.Feature(featureId, call, deviceIndex);
@@ -435,13 +430,8 @@ public sealed partial class BatteryMonitor
         {
             var nameFeature = Feature(LogitechFeatureDeviceName);
             if (nameFeature is null) return null;
-            name = kind = null;
-            if (nameFeature > 0)
-            {
-                if (ReadLogitechNameAndKind(call, nameFeature.Value) is not { } metadata) return null;
-                (name, kind) = metadata;
-            }
-            // Never publish a partial name as a new gauge ID or remember it for the next poll.
+            (name, kind) = nameFeature > 0 ? LogitechNameAndKind(call, deviceIndex, nameFeature.Value) : (null, null);
+            // a device that has no name feature, or that answered its name, is remembered; a silent one is asked again
             if (cache is not null && (nameFeature == 0 || name is not null))
             {
                 cache.LooksKnown = true;
@@ -466,8 +456,7 @@ public sealed partial class BatteryMonitor
     internal static void DisambiguateLogitechNames(List<DeviceBattery> readings)
     {
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        // Assign suffixes in a stable order without moving readings across the fresh/kept boundary.
-        foreach (var i in Enumerable.Range(0, readings.Count).OrderBy(i => readings[i].Id, StringComparer.Ordinal))
+        for (var i = 0; i < readings.Count; i++)
         {
             var name = readings[i].Name;
             if (string.IsNullOrWhiteSpace(name)) continue;
@@ -497,70 +486,29 @@ public sealed partial class BatteryMonitor
     /// <summary>How long the last reading of a Logitech device stays on the widget after the device stops answering.</summary>
     internal const long LogitechKeepMs = 10 * 60_000;
 
-    // Remember the original names by device ID. Two identical devices can answer in
-    // alternating scans, so number the combined list before separating the live gauge readings.
-    internal static (List<DeviceBattery> Fresh, List<DeviceBattery> Kept) LogitechKeepRecent(
-        IReadOnlyList<DeviceBattery> fresh, Dictionary<string, (DeviceBattery Reading, long At)> seen, long now)
+    /// <summary>
+    /// A keyboard or mouse that is asleep or busy does not answer one scan, but its battery does not change in a few
+    /// minutes: the last reading stays until <see cref="LogitechKeepMs"/> has passed, so that the widget does not lose
+    /// the device on every missed answer. Readings are kept by name, and two devices of one model are told apart by
+    /// a "(2)" suffix that follows the scan order, not the device: those readings are not kept, so that a twin never
+    /// shows a reading that belongs to the other. Nor is one that has not said its name yet: it would stay next to itself
+    /// once it does. shortcut: the second of two identical devices is not kept while silent; upgrade by keying readings
+    /// on receiver path and index.
+    /// </summary>
+    /// <returns>The kept readings of the devices that did not answer this scan (<paramref name="fresh"/>).</returns>
+    internal static List<DeviceBattery> LogitechKeepRecent(IReadOnlyList<DeviceBattery> fresh,
+        Dictionary<string, (DeviceBattery Reading, long At)> seen, long now)
     {
-        static string Key(DeviceBattery device) => device.Id ?? "name:" + device.Name;
         foreach (var device in fresh)
-        {
-            // Without an ID a display-only suffix cannot tell us which twin answered.
-            if (device.Name == LogitechUnnamed || (device.Id is null && LogitechTwinName().IsMatch(device.Name))) continue;
-            seen[Key(device)] = (device, now);
-        }
-        foreach (var key in seen.Where(s => now - s.Value.At > LogitechKeepMs).Select(s => s.Key).ToList()) seen.Remove(key);
-
-        var answered = fresh.Select(Key).ToHashSet();
-        var combined = fresh.Concat(seen.Where(s => !answered.Contains(s.Key)).Select(s => s.Value.Reading)).ToList();
-        DisambiguateLogitechNames(combined);
-        return (combined.GetRange(0, fresh.Count), combined.GetRange(fresh.Count, combined.Count - fresh.Count));
+            if (device.Name != LogitechUnnamed && !LogitechTwinName().IsMatch(device.Name)) seen[device.Name] = (device, now);
+        foreach (var name in seen.Where(s => now - s.Value.At > LogitechKeepMs).Select(s => s.Key).ToList()) seen.Remove(name);
+        var answered = fresh.Select(d => d.Name).ToHashSet();
+        return seen.Values.Select(s => s.Reading).Where(d => !answered.Contains(d.Name)).ToList();
     }
 
     /// <summary>Adds the kept readings last, and only for a device no source has now: one that Bluetooth reports is newer.</summary>
     internal static List<DeviceBattery> AddKept(List<DeviceBattery> current, IEnumerable<DeviceBattery> kept) =>
         [.. current, .. kept.Where(k => !current.Any(d => string.Equals(d.Name, k.Name, StringComparison.OrdinalIgnoreCase)))];
-
-    // Receiver slots and physical receivers share the same deadline. Resume a cut query
-    // from scratch, without keeping any part of the previous device's identity.
-    internal sealed class LogitechPollOrder
-    {
-        private int _next;
-        private bool _firstCut;
-
-        // Discovery can consume most of a scan. Keep the pending position but give it
-        // another chance with a full budget before yielding to the following slot.
-        public void AfterDiscovery() => _firstCut = false;
-
-        public List<TResult> Read<T, TResult>(IReadOnlyList<T> items, Func<bool> exhausted, Func<T, TResult?> query)
-            where TResult : class
-        {
-            if (_next >= items.Count) { _next = 0; _firstCut = false; }
-            var results = new TResult?[items.Count];
-            for (var offset = 0; offset < items.Count; offset++)
-            {
-                var position = (_next + offset) % items.Count;
-                if (exhausted())
-                {
-                    _next = position;
-                    break;
-                }
-                results[position] = query(items[position]);
-                // Discovery or a previous receiver may have used most of the time. Give a
-                // cut first item one retry, then yield so one very slow device cannot block all others.
-                if (exhausted())
-                {
-                    var retry = results[position] is null && (offset > 0 || !_firstCut);
-                    _firstCut = retry && offset == 0;
-                    _next = retry ? position : (position + 1) % items.Count;
-                    break;
-                }
-                _firstCut = false;
-            }
-            // Duplicate names are numbered in discovery order, independent of polling order.
-            return results.OfType<TResult>().ToList();
-        }
-    }
 
     /// <summary>What a ping of a device index came to: an answer, silence, or the scan budget cutting the wait short.</summary>
     internal enum LogitechPingOutcome { Answer, Silent, Cut }
@@ -583,9 +531,7 @@ public sealed partial class BatteryMonitor
     }
 
 #if WINDOWS
-    private readonly LogitechPollOrder _logitechOrder = new();
-
-    private (List<DeviceBattery> Devices, string? Error) WindowsLogitech(Func<bool>? stillEnabled = null)
+    private static (List<DeviceBattery> Devices, string? Error) WindowsLogitech(Func<bool>? stillEnabled = null)
     {
         var readings = new List<DeviceBattery>();
         var deadline = Environment.TickCount64 + LogitechTotalBudgetMs;
@@ -643,14 +589,15 @@ public sealed partial class BatteryMonitor
 
                 // One device exposes several collections (a short and a long one): it is asked once, on the
                 // collection its answers come in.
-                var devices = collections.GroupBy(c => GetPhysicalDeviceId(c.Path, c.DevInst))
-                    .Select(group => group.OrderBy(c => c.Caps.UsagePage == ConsumerUsagePage)
+                foreach (var group in collections.GroupBy(c => GetPhysicalDeviceId(c.Path, c.DevInst)))
+                {
+                    if (Environment.TickCount64 >= deadline) break;
+                    if (LogitechStopped(stillEnabled)) break;
+                    var collection = group.OrderBy(c => c.Caps.UsagePage == ConsumerUsagePage)
                         .ThenByDescending(c => c.Caps.OutputReportByteLength)
-                        .ThenBy(c => c.Caps.UsagePage != LogitechHidppUsagePage).First()).ToList();
-                var batches = _logitechOrder.Read(devices,
-                    () => Environment.TickCount64 >= deadline || LogitechStopped(stillEnabled),
-                    device => ReadLogitechDevice(device.Path, device.Caps, deadline, stillEnabled));
-                foreach (var batch in batches) readings.AddRange(batch);
+                        .ThenBy(c => c.Caps.UsagePage != LogitechHidppUsagePage).First();
+                    if (ReadLogitechDevice(collection.Path, collection.Caps, deadline, stillEnabled) is { } found) readings.AddRange(found);
+                }
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
 
@@ -663,8 +610,10 @@ public sealed partial class BatteryMonitor
         }
         catch (Exception ex) { lastError ??= ex.Message; }
 
-        // Retain each device's original name until this scan is combined with sleeping devices.
-        return (readings, lastError);
+        // Two devices of the same model have the same name: they are told apart, so that the merge below keeps
+        // both of them.
+        DisambiguateLogitechNames(readings);
+        return (MergeRazerIntoBluetooth([], readings), lastError);
     }
 
     /// <summary>The batteries of the devices on one Logitech collection, or null when it is not one to ask.</summary>
@@ -680,6 +629,7 @@ public sealed partial class BatteryMonitor
         if (handle.IsInvalid) return null;
 
         var state = LogitechInterfaces.GetOrAdd(path, _ => new LogitechInterfaceState());
+        var found = new List<DeviceBattery>();
         var now = Environment.TickCount64;
 
         // The devices behind a receiver are looked for again now and then: another one may have been paired. A
@@ -710,15 +660,18 @@ public sealed partial class BatteryMonitor
             }
         }
 
-        bool Stopped() => Environment.TickCount64 >= deadline || LogitechStopped(stillEnabled);
-        var found = state.BatteryOrder.Read(state.Indices, Stopped, index =>
+        foreach (var index in state.Indices)
         {
-            // Check the setting before every question, including the metadata reads.
-            var device = QueryLogitechDevice(index, (feature, function, parameters) =>
-                Stopped() ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), state);
-            return device is null ? null : IdentifyLogitech(device, path, index);
-        });
-        return found.Count == 0 ? null : found;
+            if (Environment.TickCount64 >= deadline) break;
+            if (LogitechStopped(stillEnabled)) break;
+            // The setting is checked before every question, not only before the device: a setting that is turned off
+            // while the device is being asked stops it there, and no later question is asked.
+            var cache = state.Devices.TryGetValue(index, out var known) ? known : state.Devices[index] = new LogitechDeviceCache();
+            if (QueryLogitechDevice(index, (feature, function, parameters) =>
+                    LogitechStopped(stillEnabled) || Environment.TickCount64 >= deadline ? null : LogitechAsk(handle, caps, index, feature, function, parameters, deadline, out _), cache) is { } device)
+                found.Add(IdentifyLogitech(device, path, index));
+        }
+        return found;
     }
 
     /// <summary>The name of a device, as Windows knows it.</summary>
