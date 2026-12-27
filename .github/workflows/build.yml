@@ -107,7 +107,8 @@ jobs:
           UI_TEST_MANIFEST: ${{ runner.temp }}/ui-expected.json
       - name: Run the tests against the web demo
         working-directory: tools/ui-tests
-        run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        # one worker per core of the runner; Playwright's own choice is half of them (#2631)
+        run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }} --workers=4
         env:
           CI: '1'
           UI_TEST_MANIFEST: ${{ runner.temp }}/ui-shard-${{ matrix.shard }}.json
