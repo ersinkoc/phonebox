@@ -242,6 +242,7 @@ AddMonitor<TrelloMonitor>(builder.Services);
 AddMonitor<GitHubTaskLists>(builder.Services);
 AddMonitor<GiteaMonitor>(builder.Services);
 AddMonitor<JiraMonitor>(builder.Services);
+AddMonitor<LinearMonitor>(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
@@ -1325,6 +1326,14 @@ app.MapGet("/api/jira", (string? widget, HttpRequest req, JiraMonitor jira, Http
 // Opens one of those issues in this computer's browser by its key (only with the asking widget's own option on)
 app.MapPost("/api/jira/open", (string? widget, string? key, string? list, HttpRequest req, JiraMonitor jira) =>
     jira.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
+// The same two for a Task board with Linear as its source
+app.MapGet("/api/linear", (string? widget, HttpRequest req, LinearMonitor linear, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return linear.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } board ? Results.Json(board) : Results.NotFound();
+});
+app.MapPost("/api/linear/open", (string? widget, string? key, string? list, HttpRequest req, LinearMonitor linear) =>
+    linear.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
 {

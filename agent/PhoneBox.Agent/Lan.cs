@@ -256,6 +256,8 @@ public static class Lan
         // a widget of this phone (never the site, the email or the token), and opening one of them on the PC by its key, which
         // the agent checks against the widget's own option (off by default) and its own list
         || path == "/api/jira" || path == "/api/jira/open"
+        // the same two for a Task board with Linear as its source (never the key or an issue's address)
+        || path == "/api/linear" || path == "/api/linear/open"
         // the Gitea widget: the pull requests' repository, number, title, author and CI state (read-only; never the address
         // or the token)
         || path == "/api/gitea"
