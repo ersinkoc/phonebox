@@ -1508,9 +1508,11 @@
       if (q.get('target') !== light.target) return json({ error: 'This is not the light the panel showed.', code: 'changed' }, 409);
       const now = { on: light.on, brightness: light.brightness, temperature: light.temperature, color: light.color };
       if (q.has('color')) {
-        if (!light.colors) return json({ error: 'This light has no colors.', code: 'value' }, 400);
-        Object.assign(now, { on: true, color: q.get('color'), temperature: light.minTemperature && q.get('color') === 'white' ? 4000 : null });
-      } else      if (q.has('on')) now.on = q.get('on') === 'true';
+        const color = q.get('color'), white = color === 'white' && !!light.minTemperature; // a lamp with its own white uses that one
+        if (!light.colors || !['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'white'].includes(color) || ['on', 'brightness', 'temperature'].some((k) => q.has(k)))
+          return json({ error: 'The value is not one this light takes.', code: 'value' }, 400);
+        Object.assign(now, { on: true, color: white ? null : color, temperature: white ? 4000 : null });
+      } else if (q.has('on')) now.on = q.get('on') === 'true';
       else if (q.has('brightness')) now.brightness = +q.get('brightness');
       else Object.assign(now, { temperature: +q.get('temperature'), color: null });
       store.set('pb-demo-lights', { ...set, [light.id]: now });
