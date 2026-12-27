@@ -65,6 +65,10 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
 
     // keyed by the rule's serialized form, so editing a rule ends the old version and starts the new one
     private readonly Dictionary<string, RuleState> _states = [];
+    // toggles a rule could not switch back off because their macro was still repeating: tried again each pass, also when
+    // the rule is gone or the rules are paused, up to a point: a macro that repeats is long done by then
+    private const long LateMs = 60_000;
+    private readonly List<(string Rule, HeldToggle Toggle, long Until)> _late = [];
     // last time each rule (by id) fired, for the cooldown; survives edits of the rule
     private readonly Dictionary<string, long> _fired = [];
     // the problems of rules turned off when the settings file was read, each logged once
@@ -128,6 +132,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             }
             _states.Remove(key);
         }
+        FinishLate();
         if (paused)
         {
             _active = [];
@@ -393,8 +398,41 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             // only the last one to end switches it off
             if (_states.Values.Any(o => !ReferenceEquals(o.Rule, r) && o.Active && o.Rule.WhileActive
                     && o.Rule.Then == "shortcut" && o.Rule.Shortcut == r.Shortcut)) return;
-            if (Shortcuts.Run(cfgNow, sc.Id, log, push, audio) is { } error) // a toggle switches back off
-                log.LogWarning("rule {Id}: could not switch {Shortcut} back off: {Error}", r.Id, sc.Id, error);
+            SwitchOff(cfgNow, sc, r.Id);
+        }
+    }
+
+    private void SwitchOff(AgentConfig cfgNow, Shortcut sc, string rule, long? until = null)
+    {
+        var report = new RunReport();
+        if (Shortcuts.Run(cfgNow, sc.Id, log, push, audio, report: report) is not { } error) return; // a toggle switches back off
+        // only when nothing was done yet: half a macro is not run again every second
+        if (report.NotStarted && Ticks() < (until ??= Ticks() + LateMs))
+        {
+            var toggle = HeldToggle.Of(sc);
+            if (!_late.Any(l => l.Toggle == toggle)) _late.Add((rule, toggle, until.Value));
+        }
+        else log.LogWarning("rule {Id}: could not switch {Shortcut} back off: {Error}", rule, sc.Id, error);
+    }
+
+    /// <summary>Switches off what was left on because its macro was busy, unless another rule holds it by now, it is off
+    /// already, or the key was edited or removed since.</summary>
+    private void FinishLate()
+    {
+        if (_late.Count == 0) return;
+        var cfgNow = config.Get();
+        foreach (var (rule, toggle, until) in _late.ToArray())
+        {
+            _late.Remove((rule, toggle, until));
+            if (Ticks() >= until)
+            {
+                log.LogWarning("rule {Id}: could not switch {Shortcut} back off: its macro was busy for too long", rule, toggle.Id);
+                continue;
+            }
+            if (cfgNow.Shortcuts.FirstOrDefault(s => s.Id == toggle.Id) is not { } sc || HeldToggle.Of(sc) != toggle
+                || !Shortcuts.SwitchesBack(sc) || Shortcuts.State(sc, push, audio) == false
+                || _states.Values.Any(o => o.Active && o.Rule.WhileActive && o.Rule.Then == "shortcut" && o.Rule.Shortcut == toggle.Id)) continue;
+            SwitchOff(cfgNow, sc, rule, until);
         }
     }
 

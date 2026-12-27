@@ -14,18 +14,18 @@ public sealed class TrueNasServer
     /// <summary>The name on the phone, and what a NAS widget's "Server" option matches.</summary>
     public string? Name { get; set; }
     /// <summary>
-    /// The kind of server, which picks the reader and the phone's drawing: "truenas" or "unraid". A server saved before
+    /// The kind of server, which picks the reader and the phone's drawing: one of <see cref="TrueNasConfig.Types"/>. A server saved before
     /// there was a choice, or with a value this version does not know, is a TrueNAS server, as it always was.
     /// </summary>
     public string? Type { get; set; }
     /// <summary>The server's IP address or host name on the local network.</summary>
     public string? Host { get; set; }
-    /// <summary>The web interface's HTTPS port: the type's default (443, or 5001 for Synology) unless it was changed.</summary>
+    /// <summary>The web interface's HTTPS port: the type's default (443, 5001 for Synology, 8006 for Proxmox VE) unless it was changed.</summary>
     [JsonConverter(typeof(TrueNasPortJsonConverter))]
     public int Port { get; set; }
     /// <summary>The NAS user the API key belongs to: a Synology server's login name (its password goes in the key).</summary>
     public string? Username { get; set; }
-    /// <summary>The API key. Write-only: Settings gets "apiKeySet" instead.</summary>
+    /// <summary>The API key; for Proxmox VE the whole token, "user@realm!name=secret". Write-only: Settings gets "apiKeySet" instead.</summary>
     public string? ApiKey { get; set; }
     /// <summary>
     /// The SHA-256 fingerprint of the server's certificate. A NAS usually has its self-signed certificate,
@@ -51,7 +51,10 @@ public sealed class TrueNasConfig
     public const string UnraidType = "unraid";
     /// <summary>A Synology DSM server, whose login credential is a password (CleanSecret's rules).</summary>
     public const string SynologyType = "synology";
-    internal static readonly string[] Types = [TrueNasType, UnraidType, SynologyType];
+    /// <summary>A Proxmox VE server, or a cluster by any of its nodes; its API token names its user.</summary>
+    public const string ProxmoxType = "proxmox";
+    public const int ProxmoxPort = 8006;
+    internal static readonly string[] Types = [TrueNasType, UnraidType, SynologyType, ProxmoxType];
     /// <summary>The longest server name kept.</summary>
     internal const int MaxName = 40;
 
@@ -106,9 +109,9 @@ public sealed class TrueNasConfig
             Name = Clean(s.Name, MaxName),
             Host = host,
             Port = s.Port is > 0 and <= 65535 ? s.Port : DefaultPortOf(type),
-            // the credentials: a Synology user and password keep their characters, a TrueNAS or Unraid
-            // user and key follow their own rules
-            Username = type == UnraidType ? null : type == SynologyType ? CleanDsmUser(s.Username) : CleanUser(s.Username),
+            // the credentials: a Synology user and password keep their characters, the other kinds' user and key
+            // follow their own rules
+            Username = UserOf(type, s.Username),
             ApiKey = type == SynologyType ? CleanSecret(s.ApiKey) : CleanKey(s.ApiKey),
             Fingerprint = MqttConfig.CleanFingerprint(s.Fingerprint),
         };
@@ -125,13 +128,20 @@ public sealed class TrueNasConfig
     internal static string CleanType(string? text) =>
         Types.FirstOrDefault(t => string.Equals(t, text?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? TrueNasType;
 
+    /// <summary>The user as this type keeps it: none where the key alone signs in.</summary>
+    private static string? UserOf(string type, string? user) =>
+        type switch { UnraidType or ProxmoxType => null, SynologyType => CleanDsmUser(user), _ => CleanUser(user) };
+
+    /// <summary>The type whose reader reads this server: the TrueNAS one reads a Synology server too.</summary>
+    internal static string ReaderOf(TrueNasServer s) => CleanType(s.Type) is var type && type == SynologyType ? TrueNasType : type;
+
     /// <summary>The name a server with none gets on the phone: its product's.</summary>
     internal static string DefaultName(string? type) =>
-        CleanType(type) switch { UnraidType => "Unraid", SynologyType => "Synology", _ => "TrueNAS" };
+        CleanType(type) switch { UnraidType => "Unraid", SynologyType => "Synology", ProxmoxType => "Proxmox", _ => "TrueNAS" };
 
-    /// <summary>The HTTPS port a server of this kind starts at: Synology's DSM on 5001, the rest on 443.</summary>
+    /// <summary>The HTTPS port a server of this kind starts at: Synology's DSM on 5001, Proxmox VE on 8006, the rest on 443.</summary>
     internal static int DefaultPortOf(string? type) =>
-        CleanType(type) == SynologyType ? SynologyPort : DefaultPort;
+        CleanType(type) switch { SynologyType => SynologyPort, ProxmoxType => ProxmoxPort, _ => DefaultPort };
 
     /// <summary>True for a typed IP address that is not on the local network (a name is checked when it connects).</summary>
     internal static bool IsPublicLiteral(string? host) => KlipperConfig.IsPublicLiteral(host);
@@ -228,7 +238,7 @@ public sealed class TrueNasConfig
         var type = CleanType(s.Type);
         var host = MqttConfig.CleanHost(s.Host);
         var port = s.Port is > 0 and <= 65535 ? s.Port : DefaultPortOf(type);
-        var user = type == UnraidType ? null : type == SynologyType ? CleanDsmUser(s.Username) : CleanUser(s.Username);
+        var user = UserOf(type, s.Username);
         bool Same(TrueNasServer x) => x.Port == port && string.Equals(x.Host, host, StringComparison.OrdinalIgnoreCase)
             && string.Equals(x.Username, user, StringComparison.Ordinal) && CleanType(x.Type) == type;
         // names are unique, so two rows at one address are told apart by theirs; the address must still match. A renamed
@@ -242,7 +252,7 @@ public sealed class TrueNasConfig
 
 /// <summary>
 /// A server's port: a whole number is kept, and anything else (null, a string, a fraction) is not one at all — 0, which
-/// Normalized turns into the type's default (443, or 5001 for Synology), never an exception that would cost the rest of
+/// Normalized turns into the type's default, never an exception that would cost the rest of
 /// the settings file.
 /// </summary>
 internal sealed class TrueNasPortJsonConverter : JsonConverter<int>

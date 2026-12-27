@@ -15,6 +15,16 @@ public sealed class ElgatoLight
     public int Port { get; set; } = LightsConfig.DefaultPort;
 }
 
+/// <summary>OpenRGB on this computer: whether its devices are read, and the port of its SDK server. There is no setting for another address.</summary>
+public sealed class OpenRgbConfig
+{
+    internal const int DefaultPort = 6742;
+
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Enabled { get; set; }
+    public int Port { get; set; } = DefaultPort;
+}
+
 /// <summary>Lights for the Lights widget (Settings › Connections › Lights). Off by default.</summary>
 public sealed partial class LightsConfig
 {
@@ -24,10 +34,13 @@ public sealed partial class LightsConfig
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Enabled { get; set; }
     public List<ElgatoLight> Elgato { get; set; } = [];
+    public OpenRgbConfig OpenRgb { get; set; } = new();
 
     internal static LightsConfig Normalized(LightsConfig? c)
     {
         c ??= new();
+        c.OpenRgb ??= new();
+        if (c.OpenRgb.Port is < 1 or > 65535) c.OpenRgb.Port = OpenRgbConfig.DefaultPort;
         c.Elgato = (c.Elgato ?? []).Where(l => l is not null).Select(Usable).OfType<ElgatoLight>().Take(MaxLights).ToList();
         // the ids already given come first, so adding a light never moves another one's id
         var ids = new HashSet<string>(StringComparer.Ordinal);

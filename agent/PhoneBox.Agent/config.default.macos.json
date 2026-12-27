@@ -172,9 +172,10 @@
   // application key; write-only in Settings). The agent only reads the job and the temperatures and never sends a command.
   "octoPrint": { "enabled": false, "printers": [] },
   // NAS servers (off by default; Settings › Connections › NAS servers, see docs/TRUENAS.md). Each server: "name", "type"
-  // ("truenas", the default, or "unraid"), "host" (a local address), "port" (the web interface's HTTPS port, 443 by
-  // default), "username" (TrueNAS only: a read-only user), "apiKey" (that user's key, or for Unraid a key with the Viewer
-  // role; write-only in Settings) and "fingerprint" (the pinned certificate, filled in by Test). The agent only reads,
+  // ("truenas", the default, "unraid" or "proxmox"), "host" (a local address), "port" (the web interface's HTTPS port, 443
+  // by default, 8006 for Proxmox VE), "username" (TrueNAS only: a read-only user), "apiKey" (that user's key, for Unraid a
+  // key with the Viewer role, for Proxmox VE a whole token with the PVEAuditor role, "user@realm!name=secret"; write-only
+  // in Settings) and "fingerprint" (the pinned certificate, filled in by Test). The agent only reads,
   // over TLS to the pinned certificate, and never asks for anything that touches a disk.
   "trueNas": { "enabled": false, "servers": [] },
   // Website status (off by default; Settings › General › Website status, see docs/WEBSITES.md). Each site: "name", "url"
@@ -196,6 +197,10 @@
   // was made with scopes. None of them reaches the phone. The issues are read only while a Task board widget with Jira as
   // its source is on an enabled page, every 5 minutes, with GET requests.
   "jira": { "enabled": false },
+  // Linear as a source of the Task board widget (off by default; Settings › General › Linear, see docs/LINEAR.md). "apiKey" is
+  // a personal API key (write-only; it never reaches the phone). The issues are read only while a Task board widget with
+  // Linear as its source is on an enabled page, every 5 minutes, with one fixed query.
+  "linear": { "enabled": false },
   // Mail (off by default; Settings › General › Mail, see docs/MAIL.md). Each account: "name", "host", "port" (993, or 143
   // with "startTls"), "username", "password" (write-only; an app password for Gmail) and "folders" (comma-separated,
   // INBOX when empty). Only unread counts are read, with STATUS, every "everySec" (at least 60) seconds while a Mail
@@ -215,7 +220,9 @@
   "isp": { "freebox": { "enabled": false } },
   // Lights for the Lights widget (off by default; Settings › Connections › Lights). "elgato": Elgato lights on the local
   // network, each with a "name", "host" (its IP address) and "port" (9123). They change only from a widget with "control" on.
-  "lights": { "enabled": false, "elgato": [] },
+  // A Philips Hue bridge is connected in Settings; its address and key are in config.json.hue-bridge.json, not here.
+  // "openRgb": the devices and profiles of OpenRGB on this computer; "port" is the one of its SDK server.
+  "lights": { "enabled": false, "elgato": [], "openRgb": { "enabled": false, "port": 6742 } },
   // Computer time (Windows; off by default; Settings › General › Computer time): records how long each app is in front, for
   // the Computer time widget. The time stops after "idleMin" minutes without the keyboard or the mouse (1 to 60). "ignore":
   // apps never recorded, such as "chrome" or "Google Chrome". Kept on this computer for 30 days.

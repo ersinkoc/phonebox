@@ -11,7 +11,14 @@ namespace PhoneBox.Agent;
 /// how it is set. <paramref name="Temperature"/> is in kelvin, null for a light that has none. Never the address:
 /// <paramref name="Target"/> stands for it, and a change sends it back (<see cref="LightsMonitor.TargetOf"/>).
 /// </summary>
-public sealed record LightStatus(string Id, string Name, string State, string? ErrorKind, bool? On, int? Brightness, int? Temperature, string Target);
+public sealed record LightStatus(string Id, string Name, string State, string? ErrorKind, bool? On, int? Brightness, int? Temperature, string Target)
+{
+    /// <summary>The light's own range in kelvin, when it is not the Elgato one.</summary>
+    public int? MinTemperature { get; init; }
+    public int? MaxTemperature { get; init; }
+    /// <summary>Why this light can't be switched now (<see cref="OpenRgbMonitor.NoOn"/>), null when it can.</summary>
+    public string? Locked { get; init; }
+}
 
 /// <summary>The answer to Settings › Lights › Test: the product's own name, or the kind of failure.</summary>
 public sealed record LightTestResult(bool Ok, string? ErrorKind, string? Product);
@@ -20,10 +27,10 @@ public sealed record LightTestResult(bool Ok, string? ErrorKind, string? Product
 internal sealed record LightChange(bool? On, int? Brightness, int? Temperature)
 {
     /// <summary>The checked change; null when there is none, more than one, or a value out of range.</summary>
-    internal static LightChange? From(bool? on, int? brightness, int? temperature)
+    internal static LightChange? From(bool? on, int? brightness, int? temperature, int minKelvin = ElgatoReport.MinKelvin, int maxKelvin = ElgatoReport.MaxKelvin)
     {
         if ((on is null ? 0 : 1) + (brightness is null ? 0 : 1) + (temperature is null ? 0 : 1) != 1) return null;
-        if (brightness is < 1 or > 100 || temperature is < ElgatoReport.MinKelvin or > ElgatoReport.MaxKelvin) return null;
+        if (brightness is < 1 or > 100 || temperature < minKelvin || temperature > maxKelvin) return null;
         return new(on, brightness, temperature);
     }
 }
@@ -73,7 +80,7 @@ public sealed class LightsMonitor : BackgroundService
     /// <summary>A refusal: the HTTP status, a code the phone translates, and the agent's own words (never an address).</summary>
     public sealed record Refusal(int Status, string Code, string Error);
     internal static readonly Refusal NotAllowed = new(StatusCodes.Status403Forbidden, "not-allowed", "This light is not on a Lights widget that may control it.");
-    internal static readonly Refusal BadValue = new(StatusCodes.Status400BadRequest, "value", "Send one of on, brightness (1 to 100) or temperature (2900 to 7000).");
+    internal static readonly Refusal BadValue = new(StatusCodes.Status400BadRequest, "value", "Send one of on, brightness (1 to 100) or temperature (in kelvin, in the range of the light).");
     internal static readonly Refusal Changed = new(StatusCodes.Status409Conflict, "changed", "This is not the light the panel showed.");
     internal static readonly Refusal TooFast = new(StatusCodes.Status429TooManyRequests, "rate", $"At most {ValueRateGate.PerSecond} changes a second for one light.");
     internal static readonly Refusal NotTaken = new(StatusCodes.Status502BadGateway, "refused", "The light did not take the change.");

@@ -256,6 +256,8 @@ public static class Lan
         // a widget of this phone (never the site, the email or the token), and opening one of them on the PC by its key, which
         // the agent checks against the widget's own option (off by default) and its own list
         || path == "/api/jira" || path == "/api/jira/open"
+        // the same two for a Task board with Linear as its source (never the key or an issue's address)
+        || path == "/api/linear" || path == "/api/linear/open"
         // the Gitea widget: the pull requests' repository, number, title, author and CI state (read-only; never the address
         // or the token)
         || path == "/api/gitea"
@@ -272,8 +274,8 @@ public static class Lan
         || path == "/api/isp"
         // the Lights widget: the lights' ids, names and how they are set (never an address), and a change to one of them: its
         // id and one checked value, sent only for a widget of this phone with its control option on (off by default) that
-        // shows that light. /api/lights/test, which asks a typed address, stays local
-        || path == "/api/lights" || path.StartsWithSegments("/api/lights/set")
+        // shows that light, or the id of a profile saved in OpenRGB. /api/lights/test, which asks a typed address, and /api/lights/hue, which connects a bridge, stay local
+        || path == "/api/lights" || path.StartsWithSegments("/api/lights/set") || path.StartsWithSegments("/api/lights/profile")
         // the Computer time widget: the totals and the top apps' names that one widget shows (read-only; off unless switched
         // on in Settings). The list of all recorded apps and Clear, /api/computer-time/apps and /clear, stay local
         || path == "/api/computer-time"

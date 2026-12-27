@@ -122,12 +122,15 @@ public static class KeySender
     /// </summary>
     internal static bool WinExtended(string k) => k is "numpadenter" or "numpaddivide" or "numlock";
 
-    public static void SendKeys(string spec)
+    /// <param name="beforeEach">Called before each combo; a macro with a time limit throws here once it is over.</param>
+    public static void SendKeys(string spec, Action? beforeEach = null) => SendEach(Parse(spec), Send, beforeEach);
+
+    internal static void SendEach(List<List<string>> combos, Action<List<string>> send, Action? beforeEach)
     {
-        var combos = Parse(spec);
         foreach (var combo in combos)
         {
-            Send(combo);
+            beforeEach?.Invoke();
+            send(combo);
             if (combos.Count > 1) Thread.Sleep(60);
         }
     }
@@ -247,7 +250,8 @@ public static class KeySender
 
     public static void TypeText(string text) => TryTypeText(text, CancellationToken.None);
 
-    /// <summary>Types the text; false when Windows took none or only part of the input (SendInput doesn't wait).</summary>
+    /// <summary>Types the text; false when Windows took none or only part of the input (SendInput doesn't wait), or when
+    /// <paramref name="ct"/> was cancelled before it went out.</summary>
     public static bool TryTypeText(string text, CancellationToken ct)
     {
         var inputs = new List<INPUT>();
@@ -257,6 +261,7 @@ public static class KeySender
             inputs.Add(Unicode(ch, false));
             inputs.Add(Unicode(ch, true));
         }
+        if (ct.IsCancellationRequested) return false; // the text goes out in one call, so this is the last moment to stop it
         return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>()) == inputs.Count;
     }
 

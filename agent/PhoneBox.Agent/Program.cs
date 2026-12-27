@@ -232,17 +232,21 @@ AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<LightsMonitor>(builder.Services);
+AddMonitor<HueMonitor>(builder.Services);
+AddMonitor<OpenRgbMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<BambuCamera>();
 AddMonitor<OctoPrintMonitor>(builder.Services);
 AddMonitor<TrueNasMonitor>(builder.Services);
 AddMonitor<UnraidMonitor>(builder.Services);
+AddMonitor<ProxmoxMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
 AddMonitor<GitHubTaskLists>(builder.Services);
 AddMonitor<GiteaMonitor>(builder.Services);
 AddMonitor<JiraMonitor>(builder.Services);
+AddMonitor<LinearMonitor>(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
@@ -1229,17 +1233,40 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
     return Results.Json(new { enabled = k.Enabled, printers = klipper.Snapshot(k) });
 });
 // Lights widget: each light's id, name and how it is set (never its address), and one change to one light, which the agent
-// checks against the asking widget. The test, which asks the address typed in Settings, stays local.
-app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, ConfigStore cfg) =>
+// checks against the asking widget. The test, which asks the address typed in Settings, and connecting a Hue bridge stay local.
+app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, ConfigStore cfg) =>
 {
     var c = cfg.Get(); // one read: the switch and the lights come from the same save
-    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0, lights = lights.ForPhone(c, req.Headers["X-PhoneBox-Device"].ToString()) });
+    var phone = req.Headers["X-PhoneBox-Device"].ToString();
+    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0 || hue.Paired || c.Lights.OpenRgb.Enabled,
+        lights = lights.ForPhone(c, phone).Concat(hue.ForPhone(c, phone)).Concat(rgb.ForPhone(c, phone)), profiles = rgb.ProfilesForPhone(c, phone) });
 });
-app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
-    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct) is { } refused
-        ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
-        : Results.Json(new { ok = true }));
+// a change can wait for the bridge or OpenRGB: a phone blocked, or a browser unpaired or made view only meanwhile, sends no more
+Func<bool> LightsStillAllowed(HttpRequest req)
+{
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    var (port, browser) = (req.HttpContext.Connection.LocalPort, BrowserPanel.Request.From(req));
+    return () => port == Port || gate.PhoneAllowed(port, req.IsHttps, req.Method, req.Path, req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), device)
+        || gate.BrowserAllowed(port, req.IsHttps, browser);
+}
+IResult LightsAnswer(LightsMonitor.Refusal? refused) =>
+    refused is null ? Results.Json(new { ok = true }) : Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status);
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, OpenRgbMonitor rgb, CancellationToken ct) =>
+{
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    return LightsAnswer(id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
+        ? await hue.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        : id.StartsWith(OpenRgbMonitor.IdPrefix, StringComparison.Ordinal)
+        ? await rgb.Set(device, widget, id, on, brightness, temperature, ValueRateGate.Shared, ct, LightsStillAllowed(req))
+        : await lights.Set(device, widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct));
+});
+// one of the profiles saved in OpenRGB, by the id the agent gave it
+app.MapPost("/api/lights/profile/{id}", async (string id, string? widget, HttpRequest req, OpenRgbMonitor rgb, CancellationToken ct) =>
+    LightsAnswer(await rgb.LoadProfile(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, ValueRateGate.Shared, ct, LightsStillAllowed(req))));
 app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));
+app.MapGet("/api/lights/hue", (HueMonitor hue) => Results.Json(hue.Pairing()));
+app.MapPost("/api/lights/hue", async (string? host, HueMonitor hue, CancellationToken ct) => Results.Json(await hue.Pair(host, ct)));
+app.MapDelete("/api/lights/hue", async (HueMonitor hue, CancellationToken ct) => { await hue.Disconnect(ct); return Results.Json(hue.Pairing()); });
 // GitHub stars widget: each listed repository's star count and its changes, read from api.github.com only while a widget
 // on an enabled page lists it
 app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
@@ -1274,13 +1301,14 @@ app.MapGet("/api/octoprint", (OctoPrintMonitor octo, ConfigStore cfg) =>
 app.MapPost("/api/octoprint/test", async (OctoPrintPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await OctoPrintMonitor.TestTypedAsync(body, cfg.Get().OctoPrint, ct)));
 // NAS servers: each server's name and type, the connection's state and what it last read (a TrueNAS server's system,
-// pools and live figures; an Unraid server's array, pools, disks, notifications and containers), for the NAS widget (never
+// pools and live figures; an Unraid server's array, pools, disks, notifications and containers;
+// a Proxmox VE cluster's nodes, machines and storages), for the NAS widget (never
 // the address, the user, the key or a serial number). The test, which reads the server's certificate to pin it and then
 // sends the key, stays local.
-app.MapGet("/api/truenas", (TrueNasMonitor truenas, UnraidMonitor unraid, ConfigStore cfg) =>
+app.MapGet("/api/truenas", (TrueNasMonitor truenas, UnraidMonitor unraid, ProxmoxMonitor proxmox, ConfigStore cfg) =>
 {
     var n = cfg.Get().TrueNas; // one read: the switch and the servers come from the same save
-    return Results.Json(new { enabled = n.Enabled, servers = TrueNasMonitor.Snapshot(n, truenas, unraid), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+    return Results.Json(new { enabled = n.Enabled, servers = TrueNasMonitor.Snapshot(n, truenas, unraid, proxmox), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
 });
 // The picture of an Unraid container in the answer above, by its id; any other id is not found, so the phone can't fetch anything else
 app.MapGet("/api/truenas/icon", async (string? id, UnraidMonitor unraid, HttpResponse res, CancellationToken ct) =>
@@ -1332,6 +1360,14 @@ app.MapGet("/api/jira", (string? widget, HttpRequest req, JiraMonitor jira, Http
 // Opens one of those issues in this computer's browser by its key (only with the asking widget's own option on)
 app.MapPost("/api/jira/open", (string? widget, string? key, string? list, HttpRequest req, JiraMonitor jira) =>
     jira.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
+// The same two for a Task board with Linear as its source
+app.MapGet("/api/linear", (string? widget, HttpRequest req, LinearMonitor linear, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return linear.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget) is { } board ? Results.Json(board) : Results.NotFound();
+});
+app.MapPost("/api/linear/open", (string? widget, string? key, string? list, HttpRequest req, LinearMonitor linear) =>
+    linear.Open(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, list) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false }));
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
 {
@@ -3066,7 +3102,7 @@ public partial class Program
             if (!(gate ?? ValueRateGate.Shared).TryTake(id))
                 return Results.Json(new { error = $"At most {ValueRateGate.PerSecond} values a second for one shortcut." }, statusCode: StatusCodes.Status429TooManyRequests);
         }
-        return Shortcuts.Run(cfg, id, log, push, audio, hold, number) is { } error ? Results.Problem(HintOrGeneric(error)) : Results.Ok();
+        return Shortcuts.Run(cfg, id, log, push, audio, hold, number, press: true) is { } error ? Results.Problem(HintOrGeneric(error)) : Results.Ok();
     }
 
     /// <summary>
