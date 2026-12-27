@@ -1,6 +1,36 @@
-<p align="center"><img src="agent/PhoneBox.Agent/phonebox.ico" width="72" alt="PhoneBox"></p>
+<p align="center"><img src="agent/PhoneBox.Agent/phonebox.ico" width="72" alt="PhoneBox icon"></p>
 
-<h1 align="center">PhoneBox · Mohamed Tarek’s Edition</h1>
+<h1 align="center">PhoneBox</h1>
+
+<p align="center">
+  <b>English</b> ·
+  <a href="docs/README.tr.md">Türkçe</a> ·
+  <a href="docs/README.de.md">Deutsch</a> ·
+  <a href="docs/README.fr.md">Français</a> ·
+  <a href="docs/README.es.md">Español</a> ·
+  <a href="docs/README.it.md">Italiano</a> ·
+  <a href="docs/README.pt.md">Português</a> ·
+  <a href="docs/README.pt-BR.md">Português (Brasil)</a> ·
+  <a href="docs/README.ro.md">Română</a> ·
+  <a href="docs/README.nl.md">Nederlands</a> ·
+  <a href="docs/README.pl.md">Polski</a> ·
+  <a href="docs/README.ru.md">Русский</a> ·
+  <a href="docs/README.el.md">Ελληνικά</a> ·
+  <a href="docs/README.vi.md">Tiếng Việt</a> ·
+  <a href="docs/README.zh.md">中文 (简体)</a> ·
+  <a href="docs/README.ja.md">日本語</a> ·
+  <a href="docs/README.ko.md">한국어</a> ·
+  <a href="docs/README.id.md">Bahasa Indonesia</a> ·
+  <a href="docs/README.th.md">ไทย</a> ·
+  <a href="docs/README.uk.md">Українська</a> ·
+  <a href="docs/README.hi.md">हिन्दी</a> ·
+  <a href="docs/README.cs.md">Čeština</a> ·
+  <a href="docs/README.ar.md">العربية</a> ·
+  <a href="docs/README.fa.md">فارسی</a> ·
+  <a href="docs/README.zh-Hant.md">中文（繁體）</a>
+</p>
+
+<p align="center"><strong>Mohamed Tarek’s Edition</strong></p>
 
 <p align="center">
   <a href="https://github.com/MohaMedTArEk912/phonebox/releases/latest"><img src="https://img.shields.io/github/v/release/MohaMedTArEk912/phonebox?label=Download&color=196c46" alt="Download latest release"></a>
@@ -28,6 +58,8 @@ Each release includes `SHA256SUMS-<version>.txt`. To check a download, run `Get-
 
 ## What I changed
 
+The visual editor includes **171 widgets** and **36 templates**. Start with a template, resize the widgets, and preview your layout before saving.
+
 | Feature | How I use it |
 | --- | --- |
 | Lyrics Studio | Mix Classic, Brat, or Focus text with wallpaper, pure black, ambient blur, or a moving three-photo canvas. Adjust the size, alignment, and timing from the PWA. |
@@ -47,6 +79,8 @@ Each release includes `SHA256SUMS-<version>.txt`. To check a download, run `Get-
 For a wired Android connection, enable USB debugging, connect a data cable, and approve the computer on the phone. See the [setup guide](docs/SETUP.md) for troubleshooting. Use the downloads above for this fork.
 
 ## Releases and development
+
+[Version 0.13.4.8](https://github.com/MohaMedTArEk912/phonebox/releases/tag/v0.13.4.8) adds a scrollable web controller with preset thumbnails, a live style preview, and Apply and Revert controls. If a save fails, your draft stays available for another attempt.
 
 [Version 0.13.4.7](https://github.com/MohaMedTArEk912/phonebox/releases/tag/v0.13.4.7) merges upstream 0.13.4 with my Studio interface, hybrid lyrics controls, mixer, and phone speaker changes.
 
