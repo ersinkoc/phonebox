@@ -550,8 +550,13 @@ if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && w
     return prefs;
   }
   var prefs = preferences();
-  // changes with every install of the app, and with what the language is chosen from; '' outside the phone app
-  function textsKey(list) { return window.__phoneboxStamp ? window.__phoneboxStamp + '|' + list.join() : ''; }
+  // changes with every install of the app (or PWA build), and with what the language is chosen from
+  var pwaBuildEl = document.querySelector('meta[name="phonebox-build"]');
+  var pwaBuild = pwaBuildEl && /^[a-f0-9]{32}$/.test(pwaBuildEl.content) ? pwaBuildEl.content : '';
+  function textsKey(list) {
+    var stamp = window.__phoneboxStamp || (pwaBuild ? 'pwa:' + pwaBuild : '');
+    return stamp ? stamp + '|' + list.join() : '';
+  }
   var key = textsKey(prefs), kept = null;
   window.__pbTextsKey = function () { return textsKey(preferences()); };
   try {
@@ -572,7 +577,8 @@ if (location.protocol==='https:' && location.pathname.startsWith('/panel/') && w
   window.__pbLocalesReady = false; // the kicker below i18n.js sets it once every pack the boot did not need has merged
   if (kept) { window.PhoneBoxLocaleData = kept; return; }
   if (pack) TEXTS.splice(1, 0, pack); // after locale-existing.js, which would replace it
-  document.write(TEXTS.map(function (src) { return '<script defer src="' + src + '"><\/script>'; }).join(''));
+  var qs = pwaBuild ? ('?v=' + pwaBuild) : '';
+  document.write(TEXTS.map(function (src) { return '<script defer src="' + src + qs + '"><\/script>'; }).join(''));
 })();
 </script>
 <script defer src="i18n.js"></script>
@@ -636,9 +642,14 @@ document.addEventListener('DOMContentLoaded', function () {
       if (window.__pbLocalesReady) I.keepActiveOnly(); else setTimeout(drop, 60000);
     }, 5 * 60000);
   };
-  var isPwa = location.protocol === 'https:' && location.pathname.startsWith('/panel/');
-  if (isPwa) setTimeout(loadOtherPacks, 4000);
-  else loadOtherPacks();
+  var isPwa = location.pathname.indexOf('/panel/') === 0;
+  if (isPwa) {
+    // Keep PWA startup fast over local Wi-Fi: don't download 11 unused foreign language packs (~4 MB)
+    if (I.keepActiveOnly) I.keepActiveOnly();
+    window.__pbLocalesReady = true;
+  } else {
+    loadOtherPacks();
+  }
   delete window.__pbLocalePacks;
 }, { once: true });
 </script>

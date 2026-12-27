@@ -861,7 +861,7 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =
             return Results.Content(body, "text/html; charset=utf-8");
         }
         // Versioned asset URLs (?v=<panelBuild>) are immutable for this build so repeat PWA opens
-        // skip 100+ revalidation round-trips; unversioned ES module imports still revalidate via ETag.
+        // skip 100+ revalidation round-trips; unversioned ES module imports revalidate via ETag 304.
         var tag = "\"" + panelBuild + "\"";
         res.Headers.ETag = tag;
         if (req.Query["v"].ToString() == panelBuild)
@@ -870,10 +870,12 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req, HttpResponse res) =
         }
         else
         {
-            // iOS Home Screen PWAs aggressively cache ES modules with no-cache; force fresh fetch on every build
-            res.Headers.CacheControl = "no-store, no-cache, must-revalidate";
-            res.Headers.Pragma = "no-cache";
+            // Allow storing in local cache and instant 0-byte 304 revalidation on repeat opens,
+            // while immediately serving fresh 200 OK whenever panelBuild changes.
+            res.Headers.CacheControl = "private, max-age=0, must-revalidate";
         }
+        if (req.Headers.IfNoneMatch.Any(v => string.Equals(v, tag, StringComparison.Ordinal) || string.Equals(v, "W/" + tag, StringComparison.Ordinal)))
+            return Results.StatusCode(StatusCodes.Status304NotModified);
     }
     // index.html, main.js, style.css…, the widget modules in widgets/ and the font files in fonts/ (PanelFiles)
     if (PanelFiles.ContentType(file) is not { } type) return Results.NotFound();
@@ -2872,10 +2874,13 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos) =>
-    id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
-    : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
-    : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
+app.MapGet("/api/art", (int? id, string? t, HttpResponse res, MediaMonitor media, KodiMonitor kodi, SonosMonitor sonos) =>
+{
+    if (!string.IsNullOrWhiteSpace(t)) res.Headers.CacheControl = "private, max-age=86400";
+    return id >= SonosMonitor.FirstArtId ? (sonos.Art(id.Value) is { } cover ? Results.File(cover.Bytes, cover.Mime) : Results.NotFound())
+        : id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
+        : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound();
+});
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
 // only while one does (on macOS each reading starts nowplaying-cli, #523)
