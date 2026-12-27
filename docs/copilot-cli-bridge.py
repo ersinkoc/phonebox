@@ -150,7 +150,7 @@ KEEP = {
     "create": ("path", "file_text"),
     "view": ("path",),
 }
-SENSITIVE_KEY = re.compile(r"pass(word|wd)?|secret|token|api[-_]?key|authorization|credential|private[-_]?key", re.I)
+SENSITIVE_KEY = re.compile(r"(?<!by)pass(word|wd)?|secret|token|api[-_]?key|authorization|credential|private[-_]?key", re.I)
 SENSITIVE_VALUE = [
     (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 [redacted]"),
     (re.compile(r"(?i)(\b[\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)[\w.-]*(?:\\?[\"'])?\s*[=:]\s*)(\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|\S+)"), r"\1[redacted]"),
@@ -214,6 +214,11 @@ def make_redactor():
     return redact
 
 
+def hidden(key, value):
+    """Whether a value is left out for its name. A yes or no is no secret, and the card must say which it is."""
+    return not isinstance(value, bool) and value is not None and bool(SENSITIVE_KEY.search(str(key)))
+
+
 def clean(value, redact, depth=0):
     if isinstance(value, str):
         return redact(value)
@@ -224,7 +229,7 @@ def clean(value, redact, depth=0):
     if isinstance(value, list):
         return [clean(v, redact, depth + 1) for v in value]
     if isinstance(value, dict):
-        return {str(k): "[redacted]" if SENSITIVE_KEY.search(str(k)) else clean(v, redact, depth + 1)
+        return {str(k): "[redacted]" if hidden(k, v) else clean(v, redact, depth + 1)
                 for k, v in value.items()}
     return redact(str(value))
 
@@ -257,7 +262,7 @@ def build_request(event, redact, timeout):
         args = {k: args[k] for k in keep if k in args}
     safe = {}
     for key, value in args.items():
-        if SENSITIVE_KEY.search(str(key)):
+        if hidden(key, value):
             safe[str(key)] = "[redacted]"
         elif isinstance(value, str) and key in CONTENT_KEYS:
             safe[key] = redact(value, MAX_CONTENT)
@@ -279,6 +284,7 @@ def build_request(event, redact, timeout):
         "expires_at": (now + timedelta(seconds=timeout)).isoformat(timespec="seconds"),
         "timeout_sec": int(timeout),
         "status": "pending",
+        "complete": True,  # nothing was cut without a word; the script up to 0.13.2 did, and does not send this
     }
 
 

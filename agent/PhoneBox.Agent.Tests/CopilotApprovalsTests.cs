@@ -77,6 +77,19 @@ public sealed class CopilotApprovalsTests : IDisposable
         Assert.Equal("too_long", Prop(_copilot.Get(id, "s1")!, "reason"));
     }
 
+    [Theory]
+    [InlineData(false, "skipped")]
+    [InlineData(true, "pending")]
+    public async Task AToolWithUnknownArgumentsNeedsTheNewBridge(bool complete, string status)
+    {
+        var id = Guid.NewGuid().ToString();
+        var body = System.Text.Json.Nodes.JsonNode.Parse(Body(id, tool: "deploy", args: """{"hosts":["a","b"]}""").GetRawText())!;
+        if (complete) body["complete"] = true;
+        Assert.Equal(200, _copilot.Create(JsonSerializer.SerializeToElement(body)).Status);
+        if (complete) await CardAsync();
+        Assert.Equal(status, await StatusAsync(id, status));
+    }
+
     [Fact]
     public async Task TheCardSaysThatACommandAsksToLeaveTheSandbox()
     {

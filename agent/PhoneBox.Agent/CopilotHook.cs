@@ -86,7 +86,7 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
             EvictOldestFinished();
             _entries.TryAdd(id, entry);
         }
-        entry.Run = Task.Run(() => RunAsync(entry, ToPermissionRequest(tool, args, cwd, session), timeout, CutByOldBridge(args)));
+        entry.Run = Task.Run(() => RunAsync(entry, ToPermissionRequest(tool, args, cwd, session), timeout, !(body.TryGetProperty("complete", out var whole) && whole.ValueKind == JsonValueKind.True) && CutByOldBridge(tool, args)));
         return (200, Status(entry));
     }
 
@@ -188,10 +188,14 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
     }
 
     /// <summary>
-    /// Whether an argument was cut on its way: the bridge up to 0.13.2 cut every text at 3000 characters and put "…" behind
-    /// it. Its copy in the user's hooks folder is not updated with PhoneBox, so such a request is left to Copilot CLI here.
+    /// Whether a request without "complete" may have lost something on its way: the bridge up to 0.13.2 cut every text at 3000
+    /// characters with "…" behind it, and long lists and objects without a word. Its copy in the user's hooks folder is not
+    /// updated with PhoneBox, so such a request is left to Copilot CLI: a cut text, and any tool whose arguments are not known.
     /// </summary>
-    internal static bool CutByOldBridge(JsonNode? node) => node switch
+    internal static bool CutByOldBridge(string tool, JsonObject args) =>
+        tool.ToLowerInvariant() is not ("bash" or "powershell" or "edit" or "create" or "view") || CutByOldBridge(args);
+
+    private static bool CutByOldBridge(JsonNode? node) => node switch
     {
         JsonObject o => o.Any(p => CutByOldBridge(p.Value)),
         JsonArray a => a.Any(CutByOldBridge),

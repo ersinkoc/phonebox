@@ -159,7 +159,7 @@ class ApproveTests(unittest.TestCase):
         event = dict(EVENT, prompt="my secret prompt", env={"TOKEN": "abc"}, transcriptPath="/x")
         self.run_bridge(event, PHONEBOX_APPROVAL_PUSH="false")
         body = next(c[2] for c in FakeAgent.log if c[0] == "POST")
-        self.assertEqual(set(body), {"request_id", "source", "session_id", "tool_name", "tool_args", "cwd",
+        self.assertEqual(set(body), {"request_id", "source", "session_id", "tool_name", "tool_args", "cwd", "complete",
                                      "created_at", "expires_at", "timeout_sec", "status"})
         self.assertEqual(body["source"], "github-copilot-cli")
         self.assertEqual(body["status"], "pending")
@@ -252,6 +252,15 @@ class RedactionTests(unittest.TestCase):
                                    bridge.make_redactor(), 120)
         self.assertEqual(set(req["tool_args"]), {"path", "file_text"})
         self.assertEqual(req["tool_args"]["file_text"], "x" * bridge.MAX_CONTENT + f"… (+{5000 - bridge.MAX_CONTENT} characters)")
+
+    def test_the_sandbox_request_arrives_as_it_is(self):
+        for value in (True, False):
+            args = {"command": "make", "requestSandboxBypass": value}
+            req = bridge.build_request({"toolName": "bash", "toolInput": args}, bridge.make_redactor(), 120)
+            self.assertEqual(req["tool_args"], args)
+            self.assertIs(req["complete"], True)
+        # a secret that is a number stays hidden
+        self.assertEqual(bridge.clean({"password": 1234, "bypass": "x"}, bridge.make_redactor()), {"password": "[redacted]", "bypass": "x"})
 
     def test_a_command_is_sent_whole_or_not_at_all(self):
         def build(**args):

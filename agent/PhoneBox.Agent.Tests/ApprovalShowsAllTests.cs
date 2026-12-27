@@ -77,7 +77,7 @@ public sealed class ApprovalShowsAllTests : IDisposable
     {
         if (!phone) Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, 0);
         var path = Path.Combine(_dir, "config.json");
-        File.WriteAllText(path, """{ "pi": { "phoneApprovals": true }, "gentleShell": { "phoneApprovals": true }, "cursor": { "phoneApprovals": true } }""");
+        File.WriteAllText(path, """{ "pi": { "phoneApprovals": true }, "gentleShell": { "phoneApprovals": true }, "cursor": { "phoneApprovals": true }, "antigravity": { "phoneApprovals": true } }""");
         var cfg = new ConfigStore(path);
         var sessions = new SessionMonitor(NullLogger<SessionMonitor>.Instance);
         var command = new string('x', ApprovalStore.MaxPermissionDetail + 1);
@@ -90,6 +90,9 @@ public sealed class ApprovalShowsAllTests : IDisposable
         var cursor = await CursorHook.HandleAsync(JsonSerializer.SerializeToElement(new { hook_event_name = "beforeShellExecution", command, cwd = "/w" }),
             cfg, _store, sessions, CancellationToken.None);
         Assert.Equal(phone ? "ask" : null, cursor is null ? null : JsonSerializer.SerializeToElement(cursor).GetProperty("permission").GetString());
+        var antigravity = await AntigravityHook.HandleAsync(JsonSerializer.SerializeToElement(new { hookEventName = "PreToolUse", cwd = "/w",
+            toolCall = new { name = "run_command", args = new { CommandLine = command } } }), cfg, _store, sessions, CancellationToken.None);
+        Assert.Equal(phone ? "force_ask" : null, antigravity is null ? null : JsonSerializer.SerializeToElement(antigravity).GetProperty("decision").GetString());
         Assert.Empty(_store.Snapshot());
     }
 

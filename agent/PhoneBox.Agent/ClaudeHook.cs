@@ -430,7 +430,7 @@ public static partial class ClaudeHook
 
     /// <summary>
     /// Whether a phone that is there would get no card because the request is too long to show whole. For a tool that goes on
-    /// by itself without an answer (Pi, and Cursor with its own rules): there "no card" must not mean "run it unseen".
+    /// by itself without an answer (Pi, and Cursor and Antigravity with their own rules): there "no card" must not mean "run it unseen".
     /// </summary>
     internal static bool TooLongForPhone(JsonElement request) => ApprovalStore.PhoneConnected && request.ValueKind == JsonValueKind.Object
         && Detail(Str(request, "tool_name") ?? "a tool", request.TryGetProperty("tool_input", out var ti) ? ti : default).Length > ApprovalStore.MaxPermissionDetail;
