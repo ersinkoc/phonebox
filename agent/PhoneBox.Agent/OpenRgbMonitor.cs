@@ -22,8 +22,9 @@ public sealed class OpenRgbMonitor : BackgroundService
 
     private sealed record Reading(string State, string? ErrorKind, IReadOnlyList<(string Id, OpenRgbDevice Device)> Devices, IReadOnlyList<LightProfile> Profiles);
     private static readonly Reading Waiting = new(LightsMonitor.Connecting, null, [], []);
-    /// <summary>What a device showed before it was switched off.</summary>
-    private sealed record Before(int Mode, string ModeName, byte[] Raw, uint[] Colors);
+    /// <summary>What a device showed before it was switched off. <paramref name="Halfway"/> is the mode it is made dark in, until
+    /// it was seen dark: a failure can come between the mode and the colours.</summary>
+    private sealed record Before(int Mode, string ModeName, byte[] Raw, uint[] Colors, int? Halfway);
 
     private readonly ConfigStore _config;
     private readonly ILogger<OpenRgbMonitor> _log;
@@ -36,7 +37,7 @@ public sealed class OpenRgbMonitor : BackgroundService
     private DateTime _due;
     private TimeSpan _wait;
     private volatile Reading _last = Waiting;
-    private volatile IReadOnlySet<string> _kept = new HashSet<string>(); // the ids in _before, for the phone's answer
+    private volatile IReadOnlyDictionary<string, Before> _kept = new Dictionary<string, Before>(); // a copy of _before, for the phone's answer
 
     internal TimeSpan PollEvery { get; init; } = TimeSpan.FromSeconds(3);
     /// <summary>For one reading or one change with its reading; with <see cref="TurnLimit"/> less than the 10 seconds after
@@ -71,7 +72,7 @@ public sealed class OpenRgbMonitor : BackgroundService
         {
             var on = IsOn(d.Device);
             // the id is of this run and this port already, so there is no other target to tell apart
-            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : kept.Contains(d.Id) ? null : NoOn, Colors = Plain(d.Device, 0) is not null, Color = ColorOf(d.Device) };
+            return new LightStatus(d.Id, d.Device.Name, last.State, null, on, null, null, "") { Locked = on ? Dark(d.Device) is null ? NoOff : null : Fits(d.Device, kept.GetValueOrDefault(d.Id)) ? null : NoOn, Colors = Plain(d.Device, 0) is not null, Color = ColorOf(d.Device) };
         }).ToList();
     }
 
@@ -128,6 +129,9 @@ public sealed class OpenRgbMonitor : BackgroundService
             }
         return null;
     }
+
+    /// <summary>Whether what was kept can be set again: the same mode and as many LEDs as before.</summary>
+    private static bool Fits(OpenRgbDevice d, Before? b) => b is not null && d.Modes.ElementAtOrDefault(b.Mode)?.Name == b.ModeName && d.Colors.Length == b.Colors.Length;
 
     private static async Task Apply(OpenRgbClient client, OpenRgbDevice d, int mode, byte[] raw, uint[]? leds, CancellationToken ct)
     {
@@ -196,8 +200,7 @@ public sealed class OpenRgbMonitor : BackgroundService
     private async Task Read(CancellationToken ct)
     {
         _client ??= await OpenRgbClient.Connect(_port, ct);
-        var devices = await _client.Devices(ct);
-        var profiles = await _client.Profiles(ct);
+        var (devices, profiles) = await _client.Read(ct);
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         var listed = new List<(string, OpenRgbDevice)>();
         foreach (var d in devices)
@@ -205,9 +208,13 @@ public sealed class OpenRgbMonitor : BackgroundService
             var twin = seen[d.Identity] = seen.GetValueOrDefault(d.Identity) + 1; // two that can't be told apart: by their order
             var id = IdOf("device", $"{twin}\n{d.Identity}");
             listed.Add((id, d));
-            if (IsOn(d)) _before.Remove(id); // on again, by whoever: the next "off" keeps what it shows then
+            if (_before.GetValueOrDefault(id) is not { } b) continue;
+            if (!IsOn(d)) _before[id] = b with { Halfway = null };
+            // on again, by whoever: the next "off" keeps what it shows then. Not when that is still its old colours in the new
+            // mode, where an "off" was cut short
+            else if (b.Halfway != d.ActiveMode || !d.Colors.SequenceEqual(b.Colors)) _before.Remove(id);
         }
-        _kept = _before.Keys.ToHashSet(StringComparer.Ordinal);
+        _kept = new Dictionary<string, Before>(_before, StringComparer.Ordinal);
         _last = new(LightsMonitor.Connected, null, listed, profiles.Select(p => new LightProfile(IdOf("profile", p), p)).ToList());
         _wait = TimeSpan.Zero;
         _due = DateTime.UtcNow + PollEvery;
@@ -245,14 +252,14 @@ public sealed class OpenRgbMonitor : BackgroundService
             if (IsOn(device) == want) return true;
             if (want)
             {
-                // the same mode and as many LEDs as before, else this is not what was kept
-                if (_before.GetValueOrDefault(id) is not { } b || device.Modes.ElementAtOrDefault(b.Mode)?.Name != b.ModeName || device.Colors.Length != b.Colors.Length) return false;
+                if (_before.GetValueOrDefault(id) is not { } b || !Fits(device, b)) return false;
                 await Apply(client, device, b.Mode, b.Raw, b.Colors, limit);
             }
             else
             {
                 if (Dark(device) is not { } dark) return false;
-                if (device.Modes.ElementAtOrDefault(device.ActiveMode) is { } mode) _before[id] = new(device.ActiveMode, mode.Name, mode.Raw, device.Colors);
+                // still there only when an earlier "off" was cut short: then that is what the device showed
+                if (device.Modes.ElementAtOrDefault(device.ActiveMode) is { } mode) _before.TryAdd(id, new(device.ActiveMode, mode.Name, mode.Raw, device.Colors, dark.Mode));
                 await Apply(client, device, dark.Mode, dark.Raw, dark.Leds, limit);
             }
             await Read(limit);
@@ -264,7 +271,7 @@ public sealed class OpenRgbMonitor : BackgroundService
     public Task<LightsMonitor.Refusal?> LoadProfile(string? deviceId, string? widget, string id, ValueRateGate gate, CancellationToken ct, Func<bool>? stillAllowed = null)
     {
         if (Offered(_config.Get(), deviceId, widget, id) is null) return Task.FromResult<LightsMonitor.Refusal?>(LightsMonitor.NotAllowed);
-        return Change("profile", c => Offered(c, deviceId, widget, id) is not null, gate, stillAllowed, async (client, limit) =>
+        return Change("profile", c => Controlling(c, deviceId, widget) is { } w && ShowsProfiles(w), gate, stillAllowed, async (client, limit) =>
         {
             if (_last.Profiles.FirstOrDefault(p => p.Id == id) is not { } profile) return false;
             await client.Load(profile.Name, limit);
@@ -284,13 +291,18 @@ public sealed class OpenRgbMonitor : BackgroundService
         if (!await _turn.WaitAsync(TurnLimit, ct)) return LightsMonitor.NotTaken;
         try
         {
-            var now = _config.GetLive().Config; // first: stillAllowed reads the same settings, from the store's short memory
-            if (stillAllowed?.Invoke() == false || !allowed(now) || now.Lights.OpenRgb.Port != _port) return LightsMonitor.NotAllowed;
+            bool Allowed()
+            {
+                var now = _config.GetLive().Config; // first: stillAllowed reads the same settings, from the store's short memory
+                return stillAllowed?.Invoke() != false && allowed(now) && now.Lights.OpenRgb.Port == _port;
+            }
+            if (!Allowed()) return LightsMonitor.NotAllowed;
             // not ended by a phone that hangs up: a device would stay half changed
             using var limit = new CancellationTokenSource(Limit);
             try
             {
                 await Read(limit.Token);
+                if (!Allowed()) return LightsMonitor.NotAllowed; // that can take seconds
                 return await change(_client!, limit.Token) ? null : LightsMonitor.NotTaken;
             }
             catch (Exception e)

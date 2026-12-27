@@ -57,7 +57,10 @@ public sealed class OpenRgbTests
         public readonly List<string> Calls = [];
         public uint Version = 4;
         public int Connections, Open;
-        public volatile bool Ignore, SayListChanged;
+        public volatile bool Ignore, IgnoreLeds;
+        /// <summary>The request during which the devices trade places, once.</summary>
+        public uint? TradeAt;
+        public Action<uint>? Asked;
         /// <summary>Replaces the whole answer to a request, header included; the connection ends after it.</summary>
         public Func<uint, byte[]?>? Raw;
 
@@ -91,6 +94,7 @@ public sealed class OpenRgbTests
                     uint device = Read(header, 4), id = Read(header, 8);
                     var data = new byte[Read(header, 12)];
                     await s.ReadExactlyAsync(data);
+                    Asked?.Invoke(id);
                     if (Raw?.Invoke(id) is { } raw) { await s.WriteAsync(raw); return; }
                     byte[]? answer = null;
                     lock (Calls)
@@ -119,12 +123,12 @@ public sealed class OpenRgbTests
                             case 1050:
                                 Assert.Equal((uint)data.Length, Read(data, 0));
                                 Calls.Add($"{device} leds");
-                                if (!Ignore) Devices[(int)device].Leds = Enumerable.Range(0, (data.Length - 6) / 4).Select(i => Read(data, 6 + 4 * i)).ToArray();
+                                if (!Ignore && !IgnoreLeds) Devices[(int)device].Leds = Enumerable.Range(0, (data.Length - 6) / 4).Select(i => Read(data, 6 + 4 * i)).ToArray();
                                 break;
                         }
-                    if (id == 1 && SayListChanged)
+                    if (id == TradeAt)
                     {
-                        SayListChanged = false;
+                        TradeAt = null;
                         lock (Calls) Devices.Reverse();
                         await s.WriteAsync(Packet(0, 100, []));
                     }
@@ -287,14 +291,72 @@ public sealed class OpenRgbTests
         Assert.True(f.Row("Keyboard").On);
     }
 
-    [Fact]
-    public async Task AChangeGoesToTheSameDeviceWhenTheListChangedMeanwhile()
+    [Theory]
+    [InlineData(1u)] // while the devices are read
+    [InlineData(150u)] // after them, with the profiles
+    public async Task AChangeGoesToTheSameDeviceWhenTheListChangedMeanwhile(uint during)
     {
         using var f = await new Fixture().Ready();
-        f.Server.SayListChanged = true; // while it is read before the change, the devices trade places
+        f.Server.TradeAt = during; // while it is read before the change, the devices trade places
         Assert.Null(await f.Switch("Keyboard", false));
         Assert.Equal(["1 mode Direct", "1 leds"], f.Server.Calls);
         Assert.Equal("Keyboard", f.Server.Devices[1].Name);
+    }
+
+    [Fact]
+    public async Task ADeviceWhoseLedsChangedWhileItWasOffSaysItCannotBeSwitchedOn()
+    {
+        using var f = await new Fixture().Ready();
+        Assert.Null(await f.Switch("Keyboard", false));
+        f.Server.Devices[0].Leds = [0, 0, 0];
+        await f.Monitor.PollOnce(default);
+        Assert.Equal((false, "noOn"), (f.Row("Keyboard").On, f.Row("Keyboard").Locked));
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", true));
+    }
+
+    [Fact]
+    public async Task AnOffThatWasCutShortDoesNotLoseTheMode()
+    {
+        using var f = new Fixture();
+        f.Server.Devices[0].Active = 1; // Rainbow
+        await f.Ready();
+        f.Server.IgnoreLeds = true;
+        Assert.Equal(LightsMonitor.NotTaken, await f.Switch("Keyboard", false));
+        Assert.Equal(0, f.Server.Devices[0].Active); // Direct, with its old colours
+        await f.Monitor.PollOnce(default);
+        f.Server.IgnoreLeds = false;
+        Assert.Null(await f.Switch("Keyboard", false));
+        Assert.Null(await f.Switch("Keyboard", true));
+        Assert.Equal(1, f.Server.Devices[0].Active);
+    }
+
+    [Fact]
+    public async Task WhatWasTakenAwayDuringTheReadingBeforeAChangeIsNotSent()
+    {
+        using var f = await new Fixture().Ready();
+        var (evening, allowed) = (f.Offers()[0].Id, true);
+        f.Server.Asked = id => { if (id == 150) allowed = false; }; // the phone is blocked
+        Assert.Equal(LightsMonitor.NotAllowed, await f.Switch("Keyboard", false, () => allowed));
+        f.Server.Asked = id => { if (id == 150) f.Write(control: false); };
+        Assert.Equal(LightsMonitor.NotAllowed, await f.Switch("Keyboard", false));
+        f.Server.Asked = null;
+        f.Write();
+        f.Server.Asked = id => { if (id == 150) f.Write(control: false); };
+        Assert.Equal(LightsMonitor.NotAllowed, await f.Load(evening));
+        Assert.Empty(f.Server.Calls);
+    }
+
+    [Fact]
+    public async Task ColoursAreNotSentToAPlaceThatIsAnotherDeviceSinceTheMode()
+    {
+        using var f = new Fixture();
+        using var client = await OpenRgbClient.Connect(f.Server.Port, default);
+        var keyboard = (await client.Read(default)).Devices[0];
+        f.Server.TradeAt = 1101;
+        await client.SetMode(0, 0, keyboard.Modes[0].Raw, default);
+        await Task.Delay(300); // OpenRGB says that its list changed
+        await Assert.ThrowsAsync<IOException>(() => client.SetLeds(0, [0, 0], default));
+        Assert.DoesNotContain("0 leds", f.Server.Calls);
     }
 
     [Fact]

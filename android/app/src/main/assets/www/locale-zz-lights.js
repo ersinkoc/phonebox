@@ -94,7 +94,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Işıklar",
       "Light name (empty = all lights)": "Işık adı (boş = tüm ışıklar)",
       "Allow controlling the lights from the phone": "Işıkların telefondan kontrol edilmesine izin ver",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Ağınızdaki Elgato, Philips Hue & OpenRGB ışıkları, örneğin bir Key Light: her birinin açık olup olmadığı, parlaklığı ve renk sıcaklığı; izin verirseniz bir anahtar ve kaydırıcılarla. Ayarlar › Bağlantılar › Işıklar bölümünde kurun."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Ağınızdaki Elgato & Philips Hue ışıkları, örneğin bir Key Light: her birinin açık olup olmadığı, parlaklığı ve renk sıcaklığı; izin verirseniz bir anahtar ve kaydırıcılarla. Ayarlar › Bağlantılar › Işıklar bölümünde kurun. Bu bilgisayardaki OpenRGB'nin RGB cihazlarını da açıp kapatır ve profillerini yükler."
     }
   },
   "de": {
@@ -144,7 +144,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Lichter",
       "Light name (empty = all lights)": "Name des Lichts (leer = alle Lichter)",
       "Allow controlling the lights from the phone": "Steuern der Lichter vom Telefon erlauben",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Elgato, Philips Hue & OpenRGB-Lichter in deinem Netzwerk, etwa ein Key Light: ob jedes an ist, seine Helligkeit und seine Farbtemperatur, mit Schalter und Reglern, wenn du es erlaubst. Einrichten unter Einstellungen › Verbindungen › Lichter."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Elgato & Philips Hue-Lichter in deinem Netzwerk, etwa ein Key Light: ob jedes an ist, seine Helligkeit und seine Farbtemperatur, mit Schalter und Reglern, wenn du es erlaubst. Einrichten unter Einstellungen › Verbindungen › Lichter. Schaltet auch die RGB-Geräte von OpenRGB auf diesem Computer und lädt seine Profile."
     }
   },
   "fr": {
@@ -194,7 +194,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Lumières",
       "Light name (empty = all lights)": "Nom de la lumière (vide = toutes)",
       "Allow controlling the lights from the phone": "Autoriser le contrôle des lumières depuis le téléphone",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Les lumières Elgato, Philips Hue & OpenRGB de votre réseau, comme une Key Light : si chacune est allumée, sa luminosité et sa température de couleur, avec un interrupteur et des curseurs si vous l’autorisez. À configurer dans Paramètres › Connexions › Lumières."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Les lumières Elgato & Philips Hue de votre réseau, comme une Key Light : si chacune est allumée, sa luminosité et sa température de couleur, avec un interrupteur et des curseurs si vous l’autorisez. À configurer dans Paramètres › Connexions › Lumières. Commande aussi les appareils RGB d’OpenRGB sur cet ordinateur et charge ses profils."
     }
   },
   "es": {
@@ -244,7 +244,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Luces",
       "Light name (empty = all lights)": "Nombre de la luz (vacío = todas)",
       "Allow controlling the lights from the phone": "Permitir controlar las luces desde el teléfono",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Luces Elgato, Philips Hue & OpenRGB de tu red, como una Key Light: si cada una está encendida, su brillo y su temperatura de color, con un interruptor y controles deslizantes si lo permites. Configúralas en Ajustes › Conexiones › Luces."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Luces Elgato & Philips Hue de tu red, como una Key Light: si cada una está encendida, su brillo y su temperatura de color, con un interruptor y controles deslizantes si lo permites. Configúralas en Ajustes › Conexiones › Luces. También enciende y apaga los dispositivos RGB de OpenRGB en este ordenador y carga sus perfiles."
     }
   },
   "it": {
@@ -294,7 +294,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Luci",
       "Light name (empty = all lights)": "Nome della luce (vuoto = tutte)",
       "Allow controlling the lights from the phone": "Consenti di controllare le luci dal telefono",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Le luci Elgato, Philips Hue & OpenRGB della tua rete, come una Key Light: se ciascuna è accesa, la sua luminosità e la sua temperatura colore, con un interruttore e dei cursori se lo consenti. Configurale in Impostazioni › Connessioni › Luci."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Le luci Elgato & Philips Hue della tua rete, come una Key Light: se ciascuna è accesa, la sua luminosità e la sua temperatura colore, con un interruttore e dei cursori se lo consenti. Configurale in Impostazioni › Connessioni › Luci. Accende e spegne anche i dispositivi RGB di OpenRGB su questo computer e ne carica i profili."
     }
   },
   "pt": {
@@ -344,7 +344,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Luzes",
       "Light name (empty = all lights)": "Nome da luz (vazio = todas)",
       "Allow controlling the lights from the phone": "Permitir controlar as luzes a partir do telemóvel",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Luzes Elgato, Philips Hue & OpenRGB na sua rede, como uma Key Light: se cada uma está ligada, o brilho e a temperatura da cor, com um interruptor e controlos deslizantes se o permitir. Configure-as em Definições › Ligações › Luzes."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Luzes Elgato & Philips Hue na sua rede, como uma Key Light: se cada uma está ligada, o brilho e a temperatura da cor, com um interruptor e controlos deslizantes se o permitir. Configure-as em Definições › Ligações › Luzes. Também liga e desliga os dispositivos RGB do OpenRGB neste computador e carrega os seus perfis."
     }
   },
   "pt-BR": {
@@ -394,7 +394,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Luzes",
       "Light name (empty = all lights)": "Nome da luz (vazio = todas)",
       "Allow controlling the lights from the phone": "Permitir controlar as luzes pelo celular",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Luzes Elgato, Philips Hue & OpenRGB na sua rede, como uma Key Light: se cada uma está ligada, o brilho e a temperatura de cor, com um interruptor e controles deslizantes se você permitir. Configure em Configurações › Conexões › Luzes."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Luzes Elgato & Philips Hue na sua rede, como uma Key Light: se cada uma está ligada, o brilho e a temperatura de cor, com um interruptor e controles deslizantes se você permitir. Configure em Configurações › Conexões › Luzes. Também liga e desliga os dispositivos RGB do OpenRGB neste computador e carrega os perfis dele."
     }
   },
   "ro": {
@@ -444,7 +444,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Lumini",
       "Light name (empty = all lights)": "Numele luminii (gol = toate)",
       "Allow controlling the lights from the phone": "Permite controlul luminilor de pe telefon",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Lumini Elgato, Philips Hue & OpenRGB din rețeaua ta, cum ar fi un Key Light: dacă fiecare este aprinsă, luminozitatea și temperatura culorii, cu un comutator și glisoare dacă permiți. Configurează-le în Setări › Conexiuni › Lumini."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Lumini Elgato & Philips Hue din rețeaua ta, cum ar fi un Key Light: dacă fiecare este aprinsă, luminozitatea și temperatura culorii, cu un comutator și glisoare dacă permiți. Configurează-le în Setări › Conexiuni › Lumini. Comută și dispozitivele RGB din OpenRGB de pe acest computer și îi încarcă profilurile."
     }
   },
   "nl": {
@@ -494,7 +494,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Lampen",
       "Light name (empty = all lights)": "Naam van de lamp (leeg = alle lampen)",
       "Allow controlling the lights from the phone": "Bediening van de lampen vanaf de telefoon toestaan",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Elgato, Philips Hue & OpenRGB-lampen in je netwerk, zoals een Key Light: of elke lamp aan is, de helderheid en de kleurtemperatuur, met een schakelaar en schuifregelaars als je dat toestaat. Stel ze in via Instellingen › Verbindingen › Lampen."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Elgato & Philips Hue-lampen in je netwerk, zoals een Key Light: of elke lamp aan is, de helderheid en de kleurtemperatuur, met een schakelaar en schuifregelaars als je dat toestaat. Stel ze in via Instellingen › Verbindingen › Lampen. Schakelt ook de RGB-apparaten van OpenRGB op deze computer en laadt de profielen ervan."
     }
   },
   "pl": {
@@ -544,7 +544,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Światła",
       "Light name (empty = all lights)": "Nazwa światła (puste = wszystkie)",
       "Allow controlling the lights from the phone": "Zezwól na sterowanie światłami z telefonu",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Światła Elgato, Philips Hue & OpenRGB w Twojej sieci, takie jak Key Light: czy każde jest włączone, jego jasność i temperatura barwowa, z przełącznikiem i suwakami, jeśli na to pozwolisz. Skonfiguruj je w Ustawienia › Połączenia › Światła."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Światła Elgato & Philips Hue w Twojej sieci, takie jak Key Light: czy każde jest włączone, jego jasność i temperatura barwowa, z przełącznikiem i suwakami, jeśli na to pozwolisz. Skonfiguruj je w Ustawienia › Połączenia › Światła. Przełącza też urządzenia RGB z OpenRGB na tym komputerze i wczytuje jego profile."
     }
   },
   "ru": {
@@ -594,7 +594,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Свет",
       "Light name (empty = all lights)": "Имя светильника (пусто = все)",
       "Allow controlling the lights from the phone": "Разрешить управление светом с телефона",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Светильники Elgato, Philips Hue & OpenRGB в вашей сети, например Key Light: включён ли каждый, его яркость и цветовая температура, с переключателем и ползунками, если вы разрешите. Настройте их в Настройки › Подключения › Свет."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Светильники Elgato & Philips Hue в вашей сети, например Key Light: включён ли каждый, его яркость и цветовая температура, с переключателем и ползунками, если вы разрешите. Настройте их в Настройки › Подключения › Свет. Также включает и выключает RGB-устройства OpenRGB на этом компьютере и загружает его профили."
     }
   },
   "el": {
@@ -644,7 +644,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Φώτα",
       "Light name (empty = all lights)": "Όνομα φωτός (κενό = όλα)",
       "Allow controlling the lights from the phone": "Να επιτρέπεται ο έλεγχος των φώτων από το τηλέφωνο",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Φώτα Elgato, Philips Hue & OpenRGB στο δίκτυό σας, όπως ένα Key Light: αν το καθένα είναι αναμμένο, η φωτεινότητα και η θερμοκρασία χρώματος, με διακόπτη και ρυθμιστικά αν το επιτρέψετε. Ρυθμίστε τα στο Ρυθμίσεις › Συνδέσεις › Φώτα."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Φώτα Elgato & Philips Hue στο δίκτυό σας, όπως ένα Key Light: αν το καθένα είναι αναμμένο, η φωτεινότητα και η θερμοκρασία χρώματος, με διακόπτη και ρυθμιστικά αν το επιτρέψετε. Ρυθμίστε τα στο Ρυθμίσεις › Συνδέσεις › Φώτα. Ανάβει και σβήνει επίσης τις συσκευές RGB του OpenRGB σε αυτόν τον υπολογιστή και φορτώνει τα προφίλ του."
     }
   },
   "vi": {
@@ -694,7 +694,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Đèn",
       "Light name (empty = all lights)": "Tên đèn (để trống = tất cả)",
       "Allow controlling the lights from the phone": "Cho phép điều khiển đèn từ điện thoại",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Đèn Elgato, Philips Hue & OpenRGB trong mạng của bạn, chẳng hạn Key Light: từng đèn đang bật hay tắt, độ sáng và nhiệt độ màu, kèm công tắc và thanh trượt nếu bạn cho phép. Thiết lập trong Cài đặt › Kết nối › Đèn."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Đèn Elgato & Philips Hue trong mạng của bạn, chẳng hạn Key Light: từng đèn đang bật hay tắt, độ sáng và nhiệt độ màu, kèm công tắc và thanh trượt nếu bạn cho phép. Thiết lập trong Cài đặt › Kết nối › Đèn. Cũng bật tắt các thiết bị RGB của OpenRGB trên máy tính này và tải hồ sơ của nó."
     }
   },
   "zh": {
@@ -744,7 +744,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "灯光",
       "Light name (empty = all lights)": "灯的名称（留空 = 全部）",
       "Allow controlling the lights from the phone": "允许从手机控制灯",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "网络中的 Elgato, Philips Hue & OpenRGB 灯，例如 Key Light：每盏灯是否开启、亮度和色温；如果您允许，还有开关和滑块。请在 设置 › 连接 › 灯光 中设置。"
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "网络中的 Elgato & Philips Hue 灯，例如 Key Light：每盏灯是否开启、亮度和色温；如果您允许，还有开关和滑块。请在 设置 › 连接 › 灯光 中设置。还可以开关此电脑上 OpenRGB 的 RGB 设备，并加载其配置文件。"
     }
   },
   "ja": {
@@ -794,7 +794,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "ライト",
       "Light name (empty = all lights)": "ライト名（空欄 = すべて）",
       "Allow controlling the lights from the phone": "スマートフォンからのライトの操作を許可",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Key Light など、ネットワーク上の Elgato, Philips Hue & OpenRGB ライト。それぞれのオン/オフ、明るさ、色温度を表示し、許可すればスイッチとスライダーも使えます。設定 › 接続 › ライト で設定します。"
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Key Light など、ネットワーク上の Elgato & Philips Hue ライト。それぞれのオン/オフ、明るさ、色温度を表示し、許可すればスイッチとスライダーも使えます。設定 › 接続 › ライト で設定します。このパソコンの OpenRGB の RGB デバイスのオン・オフと、プロファイルの読み込みもできます。"
     }
   },
   "ko": {
@@ -844,7 +844,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "조명",
       "Light name (empty = all lights)": "조명 이름 (비우면 모든 조명)",
       "Allow controlling the lights from the phone": "휴대폰에서 조명 제어 허용",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Key Light 같은 네트워크의 Elgato, Philips Hue & OpenRGB 조명: 각 조명이 켜져 있는지, 밝기와 색온도를 보여 주며, 허용하면 스위치와 슬라이더도 표시됩니다. 설정 › 연결 › 조명에서 설정하세요."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Key Light 같은 네트워크의 Elgato & Philips Hue 조명: 각 조명이 켜져 있는지, 밝기와 색온도를 보여 주며, 허용하면 스위치와 슬라이더도 표시됩니다. 설정 › 연결 › 조명에서 설정하세요. 이 컴퓨터의 OpenRGB RGB 기기도 켜고 끄며 프로필을 불러옵니다."
     }
   },
   "id": {
@@ -894,7 +894,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Lampu",
       "Light name (empty = all lights)": "Nama lampu (kosong = semua lampu)",
       "Allow controlling the lights from the phone": "Izinkan mengontrol lampu dari ponsel",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Lampu Elgato, Philips Hue & OpenRGB di jaringan Anda, seperti Key Light: apakah masing-masing menyala, kecerahan dan suhu warnanya, dengan sakelar dan penggeser jika Anda mengizinkan. Atur di Pengaturan › Koneksi › Lampu."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Lampu Elgato & Philips Hue di jaringan Anda, seperti Key Light: apakah masing-masing menyala, kecerahan dan suhu warnanya, dengan sakelar dan penggeser jika Anda mengizinkan. Atur di Pengaturan › Koneksi › Lampu. Juga menyalakan dan mematikan perangkat RGB dari OpenRGB di komputer ini dan memuat profilnya."
     }
   },
   "th": {
@@ -944,7 +944,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "ไฟ",
       "Light name (empty = all lights)": "ชื่อไฟ (ว่าง = ทุกดวง)",
       "Allow controlling the lights from the phone": "อนุญาตให้ควบคุมไฟจากโทรศัพท์",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "ไฟ Elgato, Philips Hue & OpenRGB ในเครือข่ายของคุณ เช่น Key Light: แต่ละดวงเปิดอยู่หรือไม่ ความสว่าง และอุณหภูมิสี พร้อมสวิตช์และแถบเลื่อนหากคุณอนุญาต ตั้งค่าใน การตั้งค่า › การเชื่อมต่อ › ไฟ"
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "ไฟ Elgato & Philips Hue ในเครือข่ายของคุณ เช่น Key Light: แต่ละดวงเปิดอยู่หรือไม่ ความสว่าง และอุณหภูมิสี พร้อมสวิตช์และแถบเลื่อนหากคุณอนุญาต ตั้งค่าใน การตั้งค่า › การเชื่อมต่อ › ไฟ ยังเปิดปิดอุปกรณ์ RGB ของ OpenRGB บนคอมพิวเตอร์เครื่องนี้และโหลดโปรไฟล์ได้ด้วย"
     }
   },
   "uk": {
@@ -994,7 +994,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Світло",
       "Light name (empty = all lights)": "Назва світильника (порожньо = усі)",
       "Allow controlling the lights from the phone": "Дозволити керувати світлом із телефона",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Світильники Elgato, Philips Hue & OpenRGB у вашій мережі, наприклад Key Light: чи ввімкнено кожен, його яскравість і колірна температура, з перемикачем і повзунками, якщо ви дозволите. Налаштуйте їх у Налаштування › Підключення › Світло."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Світильники Elgato & Philips Hue у вашій мережі, наприклад Key Light: чи ввімкнено кожен, його яскравість і колірна температура, з перемикачем і повзунками, якщо ви дозволите. Налаштуйте їх у Налаштування › Підключення › Світло. Також вмикає й вимикає RGB-пристрої OpenRGB на цьому комп’ютері та завантажує його профілі."
     }
   },
   "hi": {
@@ -1044,7 +1044,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "लाइटें",
       "Light name (empty = all lights)": "लाइट का नाम (खाली = सभी लाइटें)",
       "Allow controlling the lights from the phone": "फ़ोन से लाइटें नियंत्रित करने दें",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "आपके नेटवर्क की Elgato, Philips Hue & OpenRGB लाइटें, जैसे Key Light: हर एक चालू है या नहीं, उसकी चमक और रंग तापमान, और आपकी अनुमति हो तो स्विच और स्लाइडर भी। इन्हें सेटिंग्स › कनेक्शन › लाइटें में सेट करें।"
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "आपके नेटवर्क की Elgato & Philips Hue लाइटें, जैसे Key Light: हर एक चालू है या नहीं, उसकी चमक और रंग तापमान, और आपकी अनुमति हो तो स्विच और स्लाइडर भी। इन्हें सेटिंग्स › कनेक्शन › लाइटें में सेट करें। यह इस कंप्यूटर पर OpenRGB के RGB डिवाइस भी चालू-बंद करता है और उसकी प्रोफ़ाइल लोड करता है।"
     }
   },
   "cs": {
@@ -1094,7 +1094,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "Světla",
       "Light name (empty = all lights)": "Název světla (prázdné = všechna)",
       "Allow controlling the lights from the phone": "Povolit ovládání světel z telefonu",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "Světla Elgato, Philips Hue & OpenRGB ve vaší síti, například Key Light: zda je každé zapnuté, jeho jas a teplota barev, s přepínačem a posuvníky, pokud to dovolíte. Nastavte je v Nastavení › Připojení › Světla."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "Světla Elgato & Philips Hue ve vaší síti, například Key Light: zda je každé zapnuté, jeho jas a teplota barev, s přepínačem a posuvníky, pokud to dovolíte. Nastavte je v Nastavení › Připojení › Světla. Přepíná také zařízení RGB z OpenRGB na tomto počítači a načítá jeho profily."
     }
   },
   "ar": {
@@ -1144,7 +1144,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "الأضواء",
       "Light name (empty = all lights)": "اسم الضوء (فارغ = كل الأضواء)",
       "Allow controlling the lights from the phone": "السماح بالتحكم في الأضواء من الهاتف",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "أضواء Elgato, Philips Hue & OpenRGB على شبكتك، مثل Key Light: هل كل منها مضاء، وسطوعه وحرارة لونه، مع مفتاح وأشرطة تمرير إذا سمحت بذلك. اضبطها في الإعدادات › الاتصالات › الأضواء."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "أضواء Elgato & Philips Hue على شبكتك، مثل Key Light: هل كل منها مضاء، وسطوعه وحرارة لونه، مع مفتاح وأشرطة تمرير إذا سمحت بذلك. اضبطها في الإعدادات › الاتصالات › الأضواء. كما تشغّل أجهزة RGB الخاصة بـ OpenRGB على هذا الكمبيوتر وتطفئها وتحمّل ملفات تعريفه."
     }
   },
   "zh-Hant": {
@@ -1194,7 +1194,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "燈光",
       "Light name (empty = all lights)": "燈的名稱（留空 = 全部）",
       "Allow controlling the lights from the phone": "允許從手機控制燈",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "網路中的 Elgato, Philips Hue & OpenRGB 燈，例如 Key Light：每盞燈是否開啟、亮度和色溫；如果您允許，還有開關和滑桿。請在 設定 › 連線 › 燈光 中設定。"
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "網路中的 Elgato & Philips Hue 燈，例如 Key Light：每盞燈是否開啟、亮度和色溫；如果您允許，還有開關和滑桿。請在 設定 › 連線 › 燈光 中設定。也能開關這台電腦上 OpenRGB 的 RGB 裝置，並載入其設定檔。"
     }
   },
   "fa": {
@@ -1244,7 +1244,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Lights": "چراغ‌ها",
       "Light name (empty = all lights)": "نام چراغ (خالی = همهٔ چراغ‌ها)",
       "Allow controlling the lights from the phone": "اجازهٔ کنترل چراغ‌ها از تلفن",
-      "Elgato, Philips Hue & OpenRGB lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights.": "چراغ‌های Elgato, Philips Hue & OpenRGB در شبکهٔ شما، مانند Key Light: روشن بودن هر کدام، روشنایی و دمای رنگ آن، همراه با کلید و لغزنده در صورت اجازهٔ شما. آن‌ها را در تنظیمات › اتصال‌ها › چراغ‌ها تنظیم کنید."
+      "Elgato & Philips Hue lights on your network, such as a Key Light: whether each one is on, its brightness and its color temperature, with a switch and sliders if you allow it. Set them up in Settings › Connections › Lights. It also switches the RGB devices of OpenRGB on this computer and loads its profiles.": "چراغ‌های Elgato & Philips Hue در شبکهٔ شما، مانند Key Light: روشن بودن هر کدام، روشنایی و دمای رنگ آن، همراه با کلید و لغزنده در صورت اجازهٔ شما. آن‌ها را در تنظیمات › اتصال‌ها › چراغ‌ها تنظیم کنید. همچنین دستگاه‌های RGBِ OpenRGB را روی این رایانه روشن و خاموش و نمایه‌هایش را بارگیری می‌کند."
     }
   }
 }));
