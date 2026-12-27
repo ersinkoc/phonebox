@@ -231,6 +231,7 @@ AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<LightsMonitor>(builder.Services);
+AddMonitor<HueMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<BambuCamera>();
@@ -1222,17 +1223,23 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
     return Results.Json(new { enabled = k.Enabled, printers = klipper.Snapshot(k) });
 });
 // Lights widget: each light's id, name and how it is set (never its address), and one change to one light, which the agent
-// checks against the asking widget. The test, which asks the address typed in Settings, stays local.
-app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, ConfigStore cfg) =>
+// checks against the asking widget. The test, which asks the address typed in Settings, and connecting a Hue bridge stay local.
+app.MapGet("/api/lights", (HttpRequest req, LightsMonitor lights, HueMonitor hue, ConfigStore cfg) =>
 {
     var c = cfg.Get(); // one read: the switch and the lights come from the same save
-    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0, lights = lights.ForPhone(c, req.Headers["X-PhoneBox-Device"].ToString()) });
+    var phone = req.Headers["X-PhoneBox-Device"].ToString();
+    return Results.Json(new { enabled = c.Lights.Enabled, configured = c.Lights.Elgato.Count > 0 || hue.Paired, lights = lights.ForPhone(c, phone).Concat(hue.ForPhone(c, phone)) });
 });
-app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
-    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct) is { } refused
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, string? target, HttpRequest req, LightsMonitor lights, HueMonitor hue, CancellationToken ct) =>
+    await (id.StartsWith(HueMonitor.IdPrefix, StringComparison.Ordinal)
+        ? hue.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct)
+        : lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, target, ValueRateGate.Shared, ct)) is { } refused
         ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
         : Results.Json(new { ok = true }));
 app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));
+app.MapGet("/api/lights/hue", (HueMonitor hue) => Results.Json(hue.Pairing()));
+app.MapPost("/api/lights/hue", async (string? host, HueMonitor hue, CancellationToken ct) => Results.Json(await hue.Pair(host, ct)));
+app.MapDelete("/api/lights/hue", async (HueMonitor hue, CancellationToken ct) => { await hue.Disconnect(ct); return Results.Json(hue.Pairing()); });
 // GitHub stars widget: each listed repository's star count and its changes, read from api.github.com only while a widget
 // on an enabled page lists it
 app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
