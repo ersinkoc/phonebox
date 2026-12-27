@@ -347,6 +347,19 @@ public sealed class OpenRgbTests
     }
 
     [Fact]
+    public async Task ColoursAreNotSentToAPlaceThatIsAnotherDeviceSinceTheMode()
+    {
+        using var f = new Fixture();
+        using var client = await OpenRgbClient.Connect(f.Server.Port, default);
+        var keyboard = (await client.Read(default)).Devices[0];
+        f.Server.TradeAt = 1101;
+        await client.SetMode(0, 0, keyboard.Modes[0].Raw, default);
+        await Task.Delay(300); // OpenRGB says that its list changed
+        await Assert.ThrowsAsync<IOException>(() => client.SetLeds(0, [0, 0], default));
+        Assert.DoesNotContain("0 leds", f.Server.Calls);
+    }
+
+    [Fact]
     public async Task TwoOfTheSameDeviceAreTwoLights()
     {
         using var f = new Fixture();
