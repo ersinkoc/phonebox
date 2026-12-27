@@ -233,26 +233,64 @@ async function findCanvas(song, current) {
 }
 
 function videoLayer(parent, before, caption) {
-  const video = document.createElement('video');
-  video.className = 'ly-video';
-  video.muted = video.defaultMuted = video.loop = video.playsInline = video.autoplay = true;
-  video.preload = 'auto';
-  video.setAttribute('muted', '');
-  video.setAttribute('playsinline', '');
-  video.setAttribute('webkit-playsinline', '');
-  video.setAttribute('autoplay', '');
-  video.setAttribute('loop', '');
-  video.disablePictureInPicture = true;
-  video.setAttribute('aria-hidden', 'true');
+  const mkVid = (cls) => {
+    const v = document.createElement('video');
+    v.className = 'ly-video ' + cls;
+    v.muted = v.defaultMuted = v.loop = v.playsInline = v.autoplay = true;
+    v.preload = 'auto';
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.setAttribute('autoplay', '');
+    v.setAttribute('loop', '');
+    v.disablePictureInPicture = true;
+    v.setAttribute('aria-hidden', 'true');
+    return v;
+  };
+  const video = mkVid('ly-video-main');
+  const sideL = mkVid('ly-video-side ly-video-l');
+  const sideR = mkVid('ly-video-side ly-video-r');
+  const sides = [sideL, sideR];
   const cover = document.createElement('img');
   cover.className = 'ly-video-cover';
   cover.alt = '';
   cover.hidden = true;
   parent.insertBefore(cover, before);
+  parent.insertBefore(sideL, before);
   parent.insertBefore(video, before);
-  let key = '', generation = 0, enabled = false, visible = true, speed = 'medium', disposed = false;
+  parent.insertBefore(sideR, before);
+  let key = '', generation = 0, enabled = false, triptych = false, visible = true, speed = 'medium', disposed = false;
   let pending = false, failed = false, timer, retries = 0;
   const note = text => { if (caption && caption.textContent !== text) caption.textContent = text; };
+  function clearSides() {
+    for (const s of sides) {
+      s.pause();
+      s.classList.remove('ready');
+      if (s.hasAttribute('src')) { s.removeAttribute('src'); s.load(); }
+    }
+  }
+  function syncSides() {
+    const url = video.getAttribute('src');
+    if (!enabled || !triptych || failed || !url || !video.classList.contains('ready')) {
+      clearSides();
+      return;
+    }
+    const rate = speed === 'slow' ? 0.65 : speed === 'fast' ? 1.35 : 1;
+    for (const s of sides) {
+      if (s.getAttribute('src') !== url) {
+        s.src = url;
+        s.load();
+      }
+      if (s.playbackRate !== rate) s.playbackRate = rate;
+      s.classList.add('ready');
+      if (!visible || document.hidden || !media?.playing) {
+        s.pause();
+      } else if (s.paused) {
+        try { if (Number.isFinite(video.currentTime)) s.currentTime = video.currentTime; } catch (_) {}
+        s.play().catch(() => {});
+      }
+    }
+  }
   function reset() {
     generation++;
     clearTimeout(timer);
@@ -260,6 +298,7 @@ function videoLayer(parent, before, caption) {
     video.pause();
     video.classList.remove('ready');
     if (video.hasAttribute('src')) { video.removeAttribute('src'); video.load(); }
+    clearSides();
   }
   function fallback() {
     if (disposed || failed) return;
@@ -274,6 +313,7 @@ function videoLayer(parent, before, caption) {
     }
     cover.hidden = !cover.hasAttribute('src');
     video.classList.remove('ready');
+    clearSides();
     note('Cover art');
   }
   function markReady() {
@@ -281,7 +321,8 @@ function videoLayer(parent, before, caption) {
       clearTimeout(timer);
       video.classList.add('ready');
       cover.hidden = true;
-      note(media?.playing ? 'Spotify Canvas' : 'Canvas paused');
+      syncSides();
+      note(media?.playing ? (triptych ? 'Canvas · 3 Side' : 'Spotify Canvas') : 'Canvas paused');
     }
   }
   function tryPlay() {
@@ -292,6 +333,7 @@ function videoLayer(parent, before, caption) {
     if (video.paused) video.play().then(markReady).catch(err => {
       if (epoch === generation && err?.name !== 'AbortError' && err?.name !== 'NotAllowedError') fallback();
     });
+    syncSides();
   }
   video.onerror = () => { if (video.hasAttribute('src')) fallback(); };
   video.onloadeddata = () => { markReady(); tryPlay(); };
@@ -305,9 +347,10 @@ function videoLayer(parent, before, caption) {
     const art = enabled ? artUrlFor(media) : '';
     if (art && cover.getAttribute('src') !== art) cover.src = art;
     cover.hidden = !art || video.classList.contains('ready');
-    if (!key) { note(speed === 'off' ? 'Motion off' : 'Cover art'); return; }
+    if (!key) { clearSides(); note(speed === 'off' ? 'Motion off' : 'Cover art'); return; }
     if (!visible || document.hidden) {
       video.pause();
+      for (const s of sides) s.pause();
       return;
     }
     if (failed) { note('Cover art'); return; }
@@ -335,6 +378,7 @@ function videoLayer(parent, before, caption) {
     }
     if (!media?.playing) {
       video.pause();
+      for (const s of sides) s.pause();
       note(video.classList.contains('ready') ? 'Canvas paused' : 'Paused');
       return;
     }
@@ -348,7 +392,14 @@ function videoLayer(parent, before, caption) {
   observer.observe(parent);
   document.addEventListener('visibilitychange', sync);
   return {
-    update(st) { enabled = st.bg === 'video'; speed = st.speed || 'medium'; if (enabled && !parent.hidden) visible = true; sync(); },
+    update(st) {
+      enabled = st.bg === 'video';
+      triptych = st.canvasLayout === 'triptych';
+      speed = st.speed || 'medium';
+      if (enabled && !parent.hidden) visible = true;
+      sync();
+      syncSides();
+    },
     destroy() {
       disposed = true;
       observer.disconnect();
@@ -601,6 +652,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     { name: 'Brat × Canvas', patch: { textStyle: 'brat', bg: 'canvas', showSideArt: false, dim: 42, speed: 'medium', showHeader: false } },
     { name: '3-Photo Studio', patch: { textStyle: 'classic', bg: 'canvas', canvasLayout: 'drift', showSideArt: false, dim: 45, speed: 'medium', showHeader: true } },
     { name: '3 Side-by-Side', patch: { textStyle: 'classic', bg: 'canvas', canvasLayout: 'triptych', showSideArt: false, dim: 35, speed: 'slow', showHeader: true } },
+    { name: 'Video × 3 Side', patch: { textStyle: 'classic', bg: 'video', canvasLayout: 'triptych', showSideArt: false, dim: 35, speed: 'medium', showHeader: true } },
     { name: 'Focus Ambient', patch: { textStyle: 'focus', bg: 'ambient', showSideArt: false, dim: 48, speed: 'slow', showHeader: true } },
     { name: 'Pure OLED', patch: { textStyle: 'classic', bg: 'black', showSideArt: false, dim: 0, showHeader: true } },
   ];
@@ -724,16 +776,20 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     } catch (_) { statusEl.textContent = 'Could not load photo'; }
   };
   const canvasLayoutBtns = new Map();
-  const canvasLayoutRow = h('div', 'lyc-pills', ...[['drift', 'Floating'], ['triptych', '3 Side-by-Side']].map(([val, lbl]) => {
+  const canvasLayoutRow = h('div', 'lyc-pills', ...[['drift', 'Full / Float'], ['triptych', '3 Side-by-Side']].map(([val, lbl]) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = lbl;
-    b.onclick = () => { haptic(); setDraft({ bg: 'canvas', canvasLayout: val }); };
+    b.onclick = () => {
+      haptic();
+      const keepBg = draft.bg === 'video' || draft.bg === 'canvas' ? draft.bg : 'canvas';
+      setDraft({ bg: keepBg, canvasLayout: val });
+    };
     canvasLayoutBtns.set(val, b);
     return b;
   }));
 
   const canvasBox = h('div', 'lyc-card',
-    h('div', 'lyc-sec-head', h('span', '', '3-Photo Canvas Slots'), h('small', '', 'Tap slot to upload · × = Song Art')),
+    h('div', 'lyc-sec-head', h('span', '', 'Canvas & Video Layout'), h('small', '', '3-Photo & Auto Video · × = Song Art')),
     h('div', 'lyc-row', h('label', '', 'Layout'), canvasLayoutRow),
     h('div', 'lyc-slots', ...slotEls.map((s) => s.slot)),
   );
@@ -894,7 +950,7 @@ export function createPwaLyricsController(box, ctx, createStandard, createBrat) 
     dimRange.value = String(st.dim); dimVal.textContent = `${st.dim}%`;
     sizeRange.value = String(st.fontScale); sizeVal.textContent = `${st.fontScale}%`;
     offVal.textContent = `${st.offsetMs > 0 ? '+' : ''}${st.offsetMs} ms`;
-    canvasBox.classList.toggle('active', st.bg === 'canvas');
+    canvasBox.classList.toggle('active', st.bg === 'canvas' || st.bg === 'video');
 
     // Update Apply button & preview tag
     applyBtn.classList.toggle('dirty', dirty);

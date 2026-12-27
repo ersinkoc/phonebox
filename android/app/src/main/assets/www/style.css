@@ -5616,6 +5616,15 @@ body.page-locked:not(.page-locked-peek) #lockPeekZone { display:block; }
 /* Auto Video shares a single player between the PWA editor and lyrics view. */
 .ly-video { position:absolute; z-index:1; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; pointer-events:none; opacity:0; transition:opacity .35s; }
 .ly-video.ready { opacity:1; }
+.ly-video-side { display:none; }
+.w-lyrics-studio.ly-canv-triptych .ly-video-side,
+.lyc-pv-screen.pv-canv-triptych .ly-video-side { display:block; }
+.w-lyrics-studio.ly-canv-triptych .ly-video-l,
+.lyc-pv-screen.pv-canv-triptych .ly-video-l { left:0; right:auto; width:33.34%; border-right:1px solid rgba(255,255,255,.14); }
+.w-lyrics-studio.ly-canv-triptych .ly-video-main,
+.lyc-pv-screen.pv-canv-triptych .ly-video-main { left:33.333%; right:auto; width:33.34%; border-right:1px solid rgba(255,255,255,.14); }
+.w-lyrics-studio.ly-canv-triptych .ly-video-r,
+.lyc-pv-screen.pv-canv-triptych .ly-video-r { left:66.666%; right:auto; width:33.34%; }
 .ly-canv-scrim, .lyc-pv-scrim { z-index:2; }
 .ly-video-cover { position:absolute; z-index:0; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
 .ly-video-cover[hidden] { display:none; }
