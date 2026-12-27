@@ -1436,8 +1436,10 @@ The recorder goes on after a save. Write the arguments without quotation marks. 
 recorder isn't running, and the phone doesn't tell you so. Wait a moment after starting the recorder: a signal that comes
 before it is ready ends it. For other lengths, see `man gpu-screen-recorder`.
 
-**OBS, on every system.** The **OBS replay buffer** widget starts and stops OBS's own replay buffer and saves it. Turn the
-replay buffer on in OBS first (*Settings › Output*).
+**OBS, on every system.** The **OBS replay buffer** widget starts and stops OBS's own replay buffer and saves it. In OBS,
+turn on the replay buffer (*Settings › Output*) and the WebSocket server (*Tools › WebSocket Server Settings*), then enter
+the address and password in PhoneBox's OBS settings and turn on *Allow OBS controls from the phone* in the widget's own
+options (off by default). See [Control Deck](CONTROL-DECK.md).
 
 ## Wake-on-LAN
 
