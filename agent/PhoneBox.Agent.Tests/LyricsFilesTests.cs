@@ -147,19 +147,29 @@ public sealed class LyricsFilesTests : IDisposable
     }
 
     [Fact]
+    public void ALineTheOffsetPutsBeforeTheSongIsEstimated() =>
+        // the first two are at 0 with the same text; the last starts just there
+        Assert.Equal("0: 0 One |500 two|1000 ", Times("[offset:+5000]\n[00:01.00]<00:01.00>One <00:01.50>two<00:02.00>\n[00:03.00]<00:03.00>One <00:06.00>two<00:07.00>\n"
+            + "[00:08.00][00:05.00]<00:05.00>One <00:05.50>two<00:06.00>"));
+
+    [Fact]
     public void TheWordTimesHaveLimits()
     {
+        static int Bytes(LyricsResult song) => JsonSerializer.SerializeToUtf8Bytes(song.Words, new JsonSerializerOptions(JsonSerializerDefaults.Web)).Length;
         string Line(int second, int words) => $"[{second / 60:00}:{second % 60:00}.00]" + string.Concat(Enumerable.Repeat($"<{second / 60:00}:{second % 60:00}.10>la ", words));
         Assert.Null(LyricsFiles.Parse(Line(1, LyricsFiles.MaxWords + 1))!.Words);
         var song = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(0, 300).Select(i => Line(i, LyricsFiles.MaxWords))))!;
-        Assert.InRange(song.Words!.Sum(l => l.Pieces.Sum(p => p.Text.Length)), 1, LyricsFiles.MaxWordsSize);
+        Assert.InRange(Bytes(song), 1, LyricsFiles.MaxWordsSize);
         Assert.InRange(song.Words!.Count, 1, 299);
         Assert.Equal(300, song.Synced!.Split('\n').Length); // the lines are all there
         // as many bytes as the answer has, not letters
         foreach (var letter in new[] { '\u0001', '歌' }) Assert.Null(LyricsFiles.Parse("[00:01.00]<00:01.00>One" + new string(letter, 60_000))!.Words);
-        // short lines with a word in front of their one mark: that word is a piece too
-        var many = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(0, 10_000).Select(i => $"[{i / 60:000}:{i % 60:00}.00]la<{i / 60:000}:{i % 60:00}.50>")))!;
-        Assert.InRange(many.Words!.Sum(l => l.Pieces.Sum(p => p.Text.Length + LyricsFiles.PieceOverhead)), 1, LyricsFiles.MaxWordsSize);
+        // many short lines, late in the file's longest times: with a word in front of their one mark, which is a piece too, and without
+        foreach (var words in new[] { "la<{0}.50>", "<{0}.00>la" })
+        {
+            var many = LyricsFiles.Parse(string.Join('\n', Enumerable.Range(49_000, 10_000).Select(i => $"{i / 60:000}:{i % 60:00}").Select(t => $"[{t}.00]" + string.Format(words, t))))!;
+            Assert.InRange(Bytes(many), LyricsFiles.MaxWordsSize / 2, LyricsFiles.MaxWordsSize);
+        }
     }
 
     [Fact]
