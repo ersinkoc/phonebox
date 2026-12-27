@@ -155,11 +155,14 @@ internal sealed class OpenRgbClient : IDisposable
 
     internal Task Load(string profile, CancellationToken ct) => Send(0, ProfileLoad, Encoding.UTF8.GetBytes(profile + "\0"), ct);
 
+    /// <summary>Whether OpenRGB said something that was not read yet.</summary>
+    internal bool Unread => _stream.DataAvailable;
+
     /// <summary>Before each write: OpenRGB is told a place in the list, so a change of the list it has announced meanwhile ends
     /// this. It has no way to rule out one in the very moment of the write.</summary>
     private async Task SameList(CancellationToken ct)
     {
-        while (_stream.DataAvailable) await Next(ct);
+        while (Unread) await Next(ct);
         if (_listChanged) throw new IOException("the list of devices changed");
     }
 
