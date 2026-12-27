@@ -333,30 +333,28 @@ public sealed partial class BatteryMonitor
     /// <summary>The name and the kind of a device, from the features it has.</summary>
     internal static (string? Name, string? Kind) LogitechNameAndKind(LogitechCall call, byte deviceIndex)
         => LogitechFeatureIndex(call, deviceIndex, LogitechFeatureDeviceName) is { } feature && feature > 0
-            ? LogitechNameAndKind(call, deviceIndex, feature)
+            ? ReadLogitechNameAndKind(call, feature) ?? (null, null)
             : (null, null);
 
-    /// <summary>The name and the kind of a device, with the index of its name feature already known.</summary>
-    internal static (string? Name, string? Kind) LogitechNameAndKind(LogitechCall call, byte deviceIndex, byte feature)
+    // A missing reply is retryable. A complete reply can legitimately have no display name.
+    private static (string? Name, string? Kind)? ReadLogitechNameAndKind(LogitechCall call, byte feature)
     {
-        string? name = null;
-        if (call(feature, LogitechFnNameLength, null) is { Length: > 0 } length)
+        if (call(feature, LogitechFnNameLength, null) is not { Length: > 0 } length) return null;
+        var text = new StringBuilder(length[0]);
+        for (var offset = 0; offset < length[0]; offset += LogitechNameChunkLength)
         {
-            var text = new StringBuilder();
-            for (var offset = 0; offset < length[0]; offset += LogitechNameChunkLength)
+            var required = Math.Min(LogitechNameChunkLength, length[0] - offset);
+            var chunk = call(feature, LogitechFnNameChunk, [(byte)offset]);
+            if (chunk is null || chunk.Length < required) return null;
+            // Ignore report padding only beyond the advertised name length.
+            for (var i = 0; i < required; i++)
             {
-                if (call(feature, LogitechFnNameChunk, [(byte)offset]) is not { } chunk) break;
-                foreach (var character in chunk)
-                {
-                    if (character == 0) continue;
-                    if (text.Length >= length[0]) break;
-                    text.Append((char)character);
-                }
+                if (chunk[i] == 0) return null;
+                text.Append((char)chunk[i]);
             }
-            name = LogitechDeviceName(text.ToString());
         }
         var kind = call(feature, LogitechFnDeviceType, null) is { Length: > 0 } type ? LogitechKind(type[0]) : null;
-        return (name, kind);
+        return (LogitechDeviceName(text.ToString()), kind);
     }
 
     /// <summary>
@@ -432,8 +430,13 @@ public sealed partial class BatteryMonitor
         {
             var nameFeature = Feature(LogitechFeatureDeviceName);
             if (nameFeature is null) return null;
-            (name, kind) = nameFeature > 0 ? LogitechNameAndKind(call, deviceIndex, nameFeature.Value) : (null, null);
-            // a device that has no name feature, or that answered its name, is remembered; a silent one is asked again
+            name = kind = null;
+            if (nameFeature > 0)
+            {
+                if (ReadLogitechNameAndKind(call, nameFeature.Value) is not { } metadata) return null;
+                (name, kind) = metadata;
+            }
+            // Never publish a partial name as a new gauge ID or remember it for the next poll.
             if (cache is not null && (nameFeature == 0 || name is not null))
             {
                 cache.LooksKnown = true;

@@ -1582,6 +1582,50 @@ public class BatteryTests
         Assert.NotEqual(Id(mouse), BatteryMonitor.IdentifyLogitech(mouse, "receiver", 2).Id);
     }
 
+    [Theory]
+    [InlineData(null)] // the second chunk timed out
+    [InlineData(" Supe")] // short reply
+    [InlineData(" Supe\0\0\0\0\0\0\0\0\0\0\0")] // truncated, then padded
+    public void QueryLogitechDevice_RetriesAnIncompleteNameAfterDiscovery(string? lastChunk)
+    {
+        const string name = "Logitech G Pro X Superlight 2";
+        var device = new FakeLogitechDevice { DeviceName = name };
+        device.Has(0x1004, 7);
+        device.Answers[(7, 0x00)] = [0x0F, 0x02];
+        device.Answers[(7, 0x01)] = [80, 4, 0];
+        device.Has(0x0005, 8);
+        device.Answers[(8, 0x00)] = [(byte)name.Length];
+        device.Answers[(8, 0x02)] = [0x03];
+
+        var state = new BatteryMonitor.LogitechInterfaceState();
+        state.Devices[1] = new();
+        var original = BatteryMonitor.QueryLogitechDevice(1, device.Call, state.Devices[1]);
+        Assert.Equal(name, original!.Name);
+        state.BeginSweep();
+        state.Found(1);
+        state.EndSweep(60_000);
+        Assert.Empty(state.Devices);
+
+        var cache = new BatteryMonitor.LogitechDeviceCache();
+        byte[]? Interrupted(byte feature, byte function, byte[]? parameters) =>
+            feature == 8 && function == BatteryMonitor.LogitechFnNameChunk && parameters is [16]
+                ? lastChunk?.Select(c => (byte)c).ToArray()
+                : device.Call(feature, function, parameters);
+
+        Assert.Null(BatteryMonitor.QueryLogitechDevice(1, Interrupted, cache));
+        Assert.False(cache.LooksKnown);
+        Assert.Null(cache.Name);
+
+        // Padding after the declared length is valid. Recover on the very next read.
+        device.DeviceName = name.PadRight(32, '\0');
+        var retry = BatteryMonitor.QueryLogitechDevice(1, device.Call, cache);
+        Assert.True(cache.LooksKnown);
+        Assert.Equal(name, cache.Name);
+        Assert.Equal(original, retry);
+        Assert.Equal(BatteryMonitor.IdentifyLogitech(original, "receiver", 1).Id,
+            BatteryMonitor.IdentifyLogitech(retry!, "receiver", 1).Id);
+    }
+
     [Fact]
     public void QueryLogitechDevice_CachesTheFeatureIndexesAndTheNameBetweenReads()
     {
