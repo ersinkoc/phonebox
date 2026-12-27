@@ -240,6 +240,24 @@ public sealed class LinearMonitorTests : IDisposable
         Assert.Equal(2, _linear.Calls.Count);
     }
 
+    [Fact]
+    public async Task EachKeyKeepsItsOwnWait()
+    {
+        _linear.Answer = _ => { var r = Ok("", HttpStatusCode.TooManyRequests); r.Headers.RetryAfter = new(TimeSpan.FromMinutes(40)); return r; };
+        var (store, monitor, _) = Start(Json());
+        await Tick(monitor);
+        Save(store, Json(apiKey: Key + "second"));
+        await Tick(monitor); // a new key has no wait yet, and gets its own
+        Assert.Equal([Key, Key + "second"], _linear.Calls.Select(c => c.Auth));
+        Save(store, Json());
+        _time.Now += TimeSpan.FromMinutes(39);
+        await Tick(monitor);
+        Assert.Equal(2, _linear.Calls.Count);
+        _time.Now += TimeSpan.FromMinutes(1);
+        await Tick(monitor);
+        Assert.Equal((3, Key), (_linear.Calls.Count, _linear.Calls[^1].Auth));
+    }
+
     // ---------------------------------------------------------------- opening an issue
 
     [Fact]
