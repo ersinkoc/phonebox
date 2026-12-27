@@ -795,8 +795,10 @@ public sealed partial class ControlDeck : BackgroundService
         }
         catch { return false; }
     }
-    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, s.Cmd switch
-    { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" }, ShortcutRunning(s) ? "Running" : null);
+    private static DeckItem DescribeShortcut(Shortcut s) => new(s.Id, s.Label, ShortcutKind(s), ShortcutRunning(s) ? "Running" : null);
+    /// <summary>What kind of control a shortcut is to the pads, which show only their own kinds.</summary>
+    internal static string ShortcutKind(Shortcut s) => s.Cmd switch
+    { "builtin:keys" => "keys", "builtin:text" => "text", "builtin:macro" => "macro", _ when s.Cmd.StartsWith("builtin:", StringComparison.Ordinal) => "shortcut", _ => "app" };
     private async Task<DeckResult> ShortcutAction(AgentConfig config, string id, string op, CancellationToken ct)
     {
         var shortcut = config.Shortcuts.FirstOrDefault(s => s.Id == id);

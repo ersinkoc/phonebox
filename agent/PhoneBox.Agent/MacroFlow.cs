@@ -140,13 +140,15 @@ internal static class MacroFlow
         foreach (var w in cfg.Widgets(enabledPagesOnly: true))
         {
             // only the options that hold keys: other text (a label, a page of HTML) can be the same as a key's id by chance
-            if (w.Type is "shortcuts" or "steam-library" || DeckPads.Contains(w.Type))
+            if (w.Type is "shortcuts" or "steam-library" || DeckPads.ContainsKey(w.Type))
             {
                 var ids = w.Opt(w.Type == "steam-library" ? "games" : "ids") is { ValueKind: JsonValueKind.Array } list
                     ? list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList() : [];
-                // without a choice the grid shows every key and a pad every macro
+                // without a choice the grid and the pads show every key, a pad only those of its kind
                 if (ids.Count == 0 && w.Type != "steam-library") ids = [.. known.Keys];
-                foreach (var id in ids) next.Push(id.StartsWith("shortcut:", StringComparison.Ordinal) ? id["shortcut:".Length..] : id);
+                var kind = DeckPads.GetValueOrDefault(w.Type);
+                foreach (var id in ids.Select(i => i.StartsWith("shortcut:", StringComparison.Ordinal) ? i["shortcut:".Length..] : i))
+                    if (kind is null || known.TryGetValue(id, out var key) && ControlDeck.ShortcutKind(key) == kind) next.Push(id);
             }
             else if (w.Type == "button" && cfg.Shortcuts.Count > 0)
                 next.Push(w.Str("id") is { } id && known.ContainsKey(id) ? id : cfg.Shortcuts[0].Id); // as the phone does
@@ -163,8 +165,12 @@ internal static class MacroFlow
         return (used.Any(m => m.Asks.Contains("mic")), used.Any(m => m.Asks.Contains("camera")));
     }
 
-    /// <summary>The Control Deck pads that show macros.</summary>
-    private static readonly string[] DeckPads = ["macro-pad", "focus-profile", "meeting-profile"];
+    /// <summary>The Control Deck pads whose keys can run a macro, and the kind of key they show (<c>groups</c> in
+    /// controls.js): a macro itself, or a key such as a cycle that can lead to one.</summary>
+    private static readonly Dictionary<string, string> DeckPads = new()
+    {
+        ["macro-pad"] = "macro", ["focus-profile"] = "macro", ["meeting-profile"] = "macro", ["app-dock"] = "shortcut", ["script-pad"] = "shortcut",
+    };
 
     private static string ProgramName(string program) => program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? program[..^4].Trim() : program;
 
