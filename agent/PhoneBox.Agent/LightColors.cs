@@ -27,7 +27,7 @@ internal static class LightColors
     internal static readonly LightColor[] All =
     [
         new("red", 255, 0, 0), new("orange", 255, 80, 0), new("yellow", 255, 190, 0), new("green", 0, 255, 0), new("cyan", 0, 255, 255),
-        new("blue", 0, 0, 255), new("purple", 128, 0, 255), new("pink", 255, 40, 140), new(White, 255, 255, 255),
+        new("blue", 0, 0, 255), new("purple", 128, 0, 255), new(White, 255, 255, 255),
     ];
 
     internal static LightColor? Find(string? id) => All.FirstOrDefault(c => c.Id == id);
